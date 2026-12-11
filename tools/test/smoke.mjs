@@ -112,8 +112,19 @@ try {
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.xp.add(gs.run.xpNext - gs.run.xp); });
   await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp').sys.isActive(), null, { timeout: 8000 });
   await sleep(2500); // 卡片入场动画在低帧率下要更久
-  await step('04c-levelup-cards');
+  await step('04c-levelup-cards'); // 武器满级 + 满级核心 → 应出现融合卡片
   await pickIfLevelUp();
+
+  // 融合：其余武器按固定组合直接融合（覆盖冷冻光束、火焰旋风、烈焰领域等专属效果）
+  report.fused = await page.evaluate(() => {
+    const w = window.__ES.scene.getScene('Game').weapons;
+    const plan = { laser: 'ice', tornado: 'fire', aura: 'fire', nova: 'water', orbit: 'thunder', missile: 'wind' };
+    for (const [id, el] of Object.entries(plan)) w.fuse(id, el);
+    return [...w.owned.values()].map((x) => `${x.id}:${x.fused}:${x.fusion?.name}`);
+  });
+  await simulate(12);
+  await sleep(1500);
+  await step('04d-fused');
 
   // 快进到 5 分钟，看刷怪密度
   await page.evaluate(() => {

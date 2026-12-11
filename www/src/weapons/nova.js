@@ -26,7 +26,7 @@ export class Nova extends WeaponBase {
       this.timer -= dt;
       if (this.timer <= 0) {
         this.timer = this.stats.cooldown * player.stats.cooldownMul;
-        this.queue = this.stats.waves + player.stats.projectileBonus;
+        this.queue = this.stats.waves + player.stats.projectileBonus + this.mod('wavesAdd', 0);
         this.gapTimer = 0;
       }
       if (this.queue > 0) {
@@ -48,7 +48,7 @@ export class Nova extends WeaponBase {
     const s = this.stats;
     w.id = this.nextId++;
     w.t = 0;
-    w.maxR = s.radius * player.stats.areaMul;
+    w.maxR = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     w.dmg = s.damage * player.stats.damageMul;
     w.kb = s.knockback;
     w.drops = this.ctx.combat.emitter('ember', this.palette.core, { speed: 90, life: 360, scale: 0.6 });

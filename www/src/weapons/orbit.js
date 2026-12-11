@@ -41,9 +41,9 @@ export class Orbit extends WeaponBase {
     this.applyTint();
     const st = this.stats;
     const ps = player.stats;
-    const count = Math.min(MAX_SHARDS, st.count + ps.projectileBonus);
-    const orbit = st.orbit * ps.areaMul;
-    const scale = 1.15 * Math.sqrt(ps.areaMul);
+    const count = Math.min(MAX_SHARDS, st.count + ps.projectileBonus + this.mod('countAdd', 0));
+    const orbit = st.orbit * ps.areaMul * this.mod('orbitMul', 1);
+    const scale = 1.15 * Math.sqrt(ps.areaMul) * this.mod('sizeMul', 1);
     const hitR = this.def.shardRadius * scale;
     const dmg = st.damage * ps.damageMul;
     this.time += dt;

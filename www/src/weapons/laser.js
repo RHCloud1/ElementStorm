@@ -50,7 +50,7 @@ export class Laser extends WeaponBase {
   }
 
   fire() {
-    const count = Math.min(MAX_BEAMS, this.stats.beams + this.ctx.player.stats.projectileBonus);
+    const count = Math.min(MAX_BEAMS, this.stats.beams + this.ctx.player.stats.projectileBonus + this.mod('beamsAdd', 0));
     const pal = this.palette;
     let fired = 0;
     for (const b of this.beams) {
@@ -74,7 +74,11 @@ export class Laser extends WeaponBase {
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
     b.target = t;
-    if (t) t._laserLock = true;
+    if (!t) return;
+    t._laserLock = true;
+    // 冷冻光束：锁定的瞬间冻结目标
+    const freeze = this.mod('freezeOnHit', 0);
+    if (freeze > 0) this.ctx.combat.status.freeze(t, freeze);
   }
 
   end(b) {
@@ -113,7 +117,8 @@ export class Laser extends WeaponBase {
       b.tickT -= dt;
       while (b.tickT <= 0 && !t.dead) {
         b.tickT += this.def.tick;
-        this.hit(t, dmg, px, py, 0, { small: true, procCoef: this.def.procCoef });
+        const bonus = t.frozen > 0 ? this.mod('frozenBonus', 1) : 1;
+        this.hit(t, dmg * bonus, px, py, 0, { small: true, procCoef: this.def.procCoef });
       }
       if (t.dead) continue; // 下一帧转向新目标
 
@@ -123,7 +128,7 @@ export class Laser extends WeaponBase {
       const len = Math.hypot(dx, dy);
       const ang = Math.atan2(dy, dx);
       const flicker = 0.85 + Math.random() * 0.3;
-      const w = s.width;
+      const w = s.width * this.mod('widthMul', 1);
       b.outer.setPosition(px, py).setRotation(ang).setScale(len / BEAM_TEX_W, w * 1.3 * flicker).setAlpha(0.9);
       b.inner.setPosition(px, py).setRotation(ang).setScale(len / BEAM_TEX_W, w * 0.4).setAlpha(1);
       b.impact.setPosition(t.x, t.y).setScale((44 * w * flicker) / 128).setAlpha(0.9);

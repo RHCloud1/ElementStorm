@@ -6,6 +6,8 @@ import { WeaponBase } from './weapon-base.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const BLADE_TEX_RADIUS = 40; // blade 贴图（96）里风臂的半径
+// 火焰旋风留下的火焰地面
+const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
 export class Tornado extends WeaponBase {
   constructor(ctx) {
@@ -28,7 +30,7 @@ export class Tornado extends WeaponBase {
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
       this.timer = this.stats.cooldown * player.stats.cooldownMul;
-      const count = this.stats.count + player.stats.projectileBonus;
+      const count = this.stats.count + player.stats.projectileBonus + this.mod('countAdd', 0);
       for (let i = 0; i < count; i++) this.spawn(i, count);
     }
     this.updateTornados(dt);
@@ -52,9 +54,11 @@ export class Tornado extends WeaponBase {
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * 0.9;
     t.seed = Math.random() * 10;
-    t.radius = s.radius * player.stats.areaMul;
+    t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     t.dmg = s.damage * player.stats.damageMul;
-    t.pull = s.pull;
+    t.pull = Math.max(s.pull, this.mod('pull', 0));
+    t.speed = this.def.speed * this.mod('speedMul', 1);
+    t.trailT = 0;
     t.life = s.life;
     t.maxLife = s.life;
     t.setPosition(player.x, player.y).setTint(pal.color);
@@ -82,8 +86,17 @@ export class Tornado extends WeaponBase {
         const diff = Math.atan2(Math.sin(toP - t.heading), Math.cos(toP - t.heading));
         t.heading += diff * Math.min(1, 3 * dt);
       }
-      t.x += Math.cos(t.heading) * d.speed * dt;
-      t.y += Math.sin(t.heading) * d.speed * dt;
+      t.x += Math.cos(t.heading) * t.speed * dt;
+      t.y += Math.sin(t.heading) * t.speed * dt;
+
+      // 火焰旋风：沿途留下火焰地面
+      if (this.mod('trailFire', 0)) {
+        t.trailT -= dt;
+        if (t.trailT <= 0) {
+          t.trailT = TRAIL.interval;
+          this.dropFire(t.x, t.y, t.dmg * TRAIL.dmgMul);
+        }
+      }
 
       // 出现时长大、消失前缩小淡出
       const age = t.maxLife - t.life;
@@ -119,6 +132,39 @@ export class Tornado extends WeaponBase {
       }
 
       if (t.life <= 0) this.release(t);
+    });
+    if (this.fires) this.updateFires(dt);
+  }
+
+  // ---- 火焰地面（火焰旋风专属） ----
+  dropFire(x, y, dmg) {
+    if (!this.fires) {
+      const scene = this.ctx.scene;
+      this.fires = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD), 40);
+      this.flames = this.ctx.combat.emitter('ember', this.palette.color, { speed: 50, life: 600, scale: 0.8 });
+    }
+    const f = this.fires.obtain();
+    if (!f) return;
+    f.setPosition(x, y).setTint(this.palette.color).setScale((TRAIL.radius * 2.6) / 128).setAlpha(0.55);
+    f.life = TRAIL.life;
+    f.tickT = 0;
+    f.dmg = dmg;
+  }
+
+  updateFires(dt) {
+    const near = this._near;
+    this.fires.forEachActive((f) => {
+      f.life -= dt;
+      f.tickT -= dt;
+      f.setAlpha(0.55 * Math.min(1, f.life / 0.5) * (0.85 + Math.random() * 0.15));
+      if (Math.random() < 0.25) this.flames.emitParticleAt(f.x + (Math.random() - 0.5) * TRAIL.radius, f.y, 1);
+      if (f.tickT <= 0) {
+        f.tickT = TRAIL.tick;
+        for (const e of this.ctx.grid.queryCircle(f.x, f.y, TRAIL.radius, near)) {
+          if (!e.dead) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
+        }
+      }
+      if (f.life <= 0) this.fires.release(f);
     });
   }
 }

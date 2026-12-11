@@ -59,7 +59,7 @@ export class Missile extends WeaponBase {
 
   fire() {
     const { player } = this.ctx;
-    const count = this.stats.count + player.stats.projectileBonus;
+    const count = this.stats.count + player.stats.projectileBonus + this.mod('countAdd', 0);
     const targets = this.nearestTargets(count);
     if (targets.length === 0) return false;
     for (let i = 0; i < count; i++) {
@@ -81,7 +81,7 @@ export class Missile extends WeaponBase {
     p.vx = Math.cos(angle) * sp;
     p.vy = Math.sin(angle) * sp;
     p.life = this.def.projectileLife;
-    p.pierce = this.stats.pierce;
+    p.pierce = this.stats.pierce + this.mod('pierceAdd', 0);
     p.hitSet.clear();
     p.age = 0;
     p.trail = this.ctx.combat.emitter('spark', pal.color, { speed: 30, life: 240, scale: 0.6 });

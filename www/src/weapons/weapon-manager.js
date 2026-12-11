@@ -52,6 +52,12 @@ export class WeaponManager {
     if (w && w.level < this.maxLevel(id)) w.level++;
   }
 
+  // 融合（条件由 upgrades.js 判断）
+  fuse(id, element) {
+    const w = this.owned.get(id);
+    if (w) w.fuse(element);
+  }
+
   update(dt) {
     for (const w of this.owned.values()) w.update(dt);
   }

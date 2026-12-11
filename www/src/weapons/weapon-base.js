@@ -2,6 +2,7 @@
 // 颜色：未融合时是中性的秘法色，融合后换成元素色（每次生成弹体时读取，融合后立即生效）。
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, ARCANE } from '../config/elements.js';
+import { fusionOf, FUSION_DMG_MUL } from '../config/fusions.js';
 
 export class WeaponBase {
   constructor(ctx, id) {
@@ -9,7 +10,21 @@ export class WeaponBase {
     this.id = id;
     this.def = WEAPONS[id];
     this.level = 1;
-    this.fused = null; // 融合的元素 id（R.5）
+    this.fused = null;  // 融合的元素 id
+    this.fusion = null; // 融合配置（config/fusions.js）
+  }
+
+  // 融合：之后命中 100% 附带该元素、伤害提升、颜色变化，并按 mods 调整数值
+  fuse(element) {
+    if (this.fused) return;
+    this.fused = element;
+    this.fusion = fusionOf(this.id, element);
+  }
+
+  // 读取融合的数值调整，没有融合或没配置时返回默认值
+  mod(key, fallback) {
+    const m = this.fusion && this.fusion.mods;
+    return m && m[key] !== undefined ? m[key] : fallback;
   }
 
   get stats() {
@@ -30,7 +45,7 @@ export class WeaponBase {
     o.color = this.palette.text;
     o.small = extra?.small || false;
     o.procCoef = extra?.procCoef ?? 1;
-    this.ctx.combat.hit(e, amount, o);
+    this.ctx.combat.hit(e, this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount, o);
   }
 
   update() {}

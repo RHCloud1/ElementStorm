@@ -35,7 +35,7 @@ export class Aura extends WeaponBase {
     const s = this.stats;
     this.applyTint();
     this.time += dt;
-    const r = s.radius * player.stats.areaMul;
+    const r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     const on = player.alive;
     this.disc.setVisible(on);
     this.edge.setVisible(on);
@@ -65,7 +65,7 @@ export class Aura extends WeaponBase {
 
     this.tickT -= dt;
     if (this.tickT > 0) return;
-    this.tickT = s.tick * player.stats.cooldownMul;
+    this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
     this.pulseT = 0.25;
     const dmg = s.damage * player.stats.damageMul;
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {

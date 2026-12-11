@@ -12,7 +12,7 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm` |
 | 当前阶段 | **R 武器体系重做**（用户调整方向：基础武器 + 元素强化 + 融合 + 关卡制 + 收菜，见第 4 节） |
-| 下一步 | 按 6.4 做 R.1～R.5 → P3 关卡制 → P4 局外与留存 |
+| 下一步 | R.1～R.5 已完成；用户试玩新体系 → P3 关卡制（先拆分任务）→ P4 局外与留存；融合专属效果在 R.6+ 分批补 |
 | 测试 | 测试服务器地址/账号只在记忆文件里（仓库公开）；部署 + 冒烟测试流程见第 9 节 |
 | Git | https://github.com/RHCloud1/ElementStorm ，直接推 `main`。**当前公开（开源）**，用户实测通过后改回私有 |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md` |
@@ -445,6 +445,8 @@ P3～P7 开始前同样先在这里拆分成小任务。
 - R.2 ✅ `weapons/laser.js` 激光（锁定最近且未被其他光束锁定的敌人，持续 0.5～0.8 秒，每 0.1 秒结算，目标死亡自动转向；Lv5 两道；元素触发系数 0.35；伤害数字用小号）；贴图 `beam`（横向拉伸 + 旋转）。
 - R.3 ✅ `weapons/tornado.js` 旋风（朝最近敌人方向放出，游走、离玩家 450 像素外会飘回；命中伤害 + 击飞；Lv5 吸引周围敌人）；`status.knockup()` 击飞状态（浮空 0.8 秒：改贴图原点表现高度 + 旋转，不能移动、不造成接触伤害，落地受 50% 伤害；`def.knockupImmune` 预留给 Boss）。
 - R.4 ✅ `weapons/aura.js` 领域（每 0.5 秒伤害范围内所有敌人，Lv3 起减速 `fieldSlow`，元素触发系数 0.5；地面柔光圆盘 + 呼吸边缘 + 结算时边缘闪光 + 上升光点，画在怪物下面）。单独验证击飞：在旋风上生成敌人 → 浮空 0.8 秒、计数 +1（全武器冒烟时怪死得太快，快照里看不到浮空）。
+- R.5 ✅ 融合：`config/fusions.js` 30 条（名字、描述、`mods` 数值调整）；`WeaponBase.fuse()/mod()`，融合后命中 100% 附带元素、伤害 ×1.5、变元素色；各武器读取 mods（激光 beamsAdd/widthMul/freezeOnHit/frozenBonus，飞刃 countAdd/pierceAdd，旋风 countAdd/radiusMul/speedMul/pull/trailFire，新星 wavesAdd/radiusMul，领域 radiusMul/tickMul，星环 countAdd/orbitMul/sizeMul）；专属代码：冷冻光束（锁定即冻结、打冻结目标 +50%）、火焰旋风（沿途留火焰地面持续灼烧）；漩涡/风暴/烈焰领域等用 mods 实现。升级选项：武器 Lv5 未融合 × Lv5 核心 → 每把武器随机挑一个满级元素作为候选，权重 4，卡片标签"融合"。冒烟测试 0 报错；单独验证火领域 + 水新星 5 秒触发蒸发 36 次（之后水的强击退把怪推出领域，属于玩法表现）。
+- 当前可玩内容：6 武器 + 5 元素核心 + 8 被动 + 30 融合（2 个有专属代码，其余通用效果 + 数值调整）；开局武器暂为飞刃（P4 按角色）。
 
 ## 9. 测试与部署
 
