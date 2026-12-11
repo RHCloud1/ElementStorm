@@ -1,0 +1,124 @@
+// 旋风：放出在敌群中游走的龙卷风（范围 + 控制），卷到的敌人受伤并被击飞（浮空不能行动，落地再受伤）。
+// Lv5 起还会把周围的敌人吸过来。外观：两层反向旋转的螺旋风臂(blade) + 光晕 + 卷起的碎屑，ADD 叠加。
+import { Pool } from '../core/pool.js';
+import { DEPTH } from '../config/game.js';
+import { WeaponBase } from './weapon-base.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const BLADE_TEX_RADIUS = 40; // blade 贴图（96）里风臂的半径
+
+export class Tornado extends WeaponBase {
+  constructor(ctx) {
+    super(ctx, 'tornado');
+    this.timer = 0.5;
+    this.time = 0;
+    const scene = ctx.scene;
+    this.pool = new Pool(() => {
+      const t = scene.add.image(0, 0, 'blade').setDepth(DEPTH.projectile + 1).setBlendMode(ADD);
+      t.outer = scene.add.image(0, 0, 'blade').setDepth(DEPTH.projectile).setBlendMode(ADD);
+      t.halo = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD);
+      return t;
+    }, 12);
+    this._near = [];
+  }
+
+  update(dt) {
+    const { player } = this.ctx;
+    this.time += dt;
+    this.timer -= dt;
+    if (this.timer <= 0 && player.alive) {
+      this.timer = this.stats.cooldown * player.stats.cooldownMul;
+      const count = this.stats.count + player.stats.projectileBonus;
+      for (let i = 0; i < count; i++) this.spawn(i, count);
+    }
+    this.updateTornados(dt);
+  }
+
+  // 朝最近的敌人方向放出（多个时散开），没有敌人就随机方向
+  spawn(i, count) {
+    const t = this.pool.obtain();
+    if (!t) return;
+    const { player, enemies } = this.ctx;
+    let base = Math.random() * Math.PI * 2;
+    let bestD = Infinity;
+    for (const e of enemies.list) {
+      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        base = Math.atan2(e.y - player.y, e.x - player.x);
+      }
+    }
+    const s = this.stats;
+    const pal = this.palette;
+    t.heading = base + (i - (count - 1) / 2) * 0.9;
+    t.seed = Math.random() * 10;
+    t.radius = s.radius * player.stats.areaMul;
+    t.dmg = s.damage * player.stats.damageMul;
+    t.pull = s.pull;
+    t.life = s.life;
+    t.maxLife = s.life;
+    t.setPosition(player.x, player.y).setTint(pal.color);
+    t.outer.setPosition(player.x, player.y).setTint(pal.color).setVisible(true);
+    t.halo.setPosition(player.x, player.y).setTint(pal.color).setVisible(true);
+    t.dust = this.ctx.combat.emitter('spark', pal.core, { speed: 70, life: 380, scale: 0.7 });
+  }
+
+  release(t) {
+    t.outer.setVisible(false);
+    t.halo.setVisible(false);
+    this.pool.release(t);
+  }
+
+  updateTornados(dt) {
+    const { player, grid, combat } = this.ctx;
+    const d = this.def;
+    const near = this._near;
+    this.pool.forEachActive((t) => {
+      t.life -= dt;
+      // 游走：方向缓慢摆动；离玩家太远就转回来
+      t.heading += Math.sin(this.time * 1.7 + t.seed) * 1.4 * dt;
+      const toP = Math.atan2(player.y - t.y, player.x - t.x);
+      if ((player.x - t.x) ** 2 + (player.y - t.y) ** 2 > d.leash * d.leash) {
+        const diff = Math.atan2(Math.sin(toP - t.heading), Math.cos(toP - t.heading));
+        t.heading += diff * Math.min(1, 3 * dt);
+      }
+      t.x += Math.cos(t.heading) * d.speed * dt;
+      t.y += Math.sin(t.heading) * d.speed * dt;
+
+      // 出现时长大、消失前缩小淡出
+      const age = t.maxLife - t.life;
+      const k = Math.min(1, age / 0.25) * Math.min(1, t.life / 0.35);
+      const sc = (t.radius / BLADE_TEX_RADIUS) * (0.4 + 0.6 * k);
+      t.setScale(sc * 0.75).setRotation(this.time * 14).setAlpha(k);
+      t.outer.setPosition(t.x, t.y).setScale(sc * 1.15).setRotation(-this.time * 8).setAlpha(0.5 * k);
+      t.halo.setPosition(t.x, t.y).setScale((t.radius * 2.8) / 128).setAlpha(0.35 * k);
+      if (Math.random() < 0.6) {
+        const a = Math.random() * Math.PI * 2;
+        const r = t.radius * (0.4 + Math.random() * 0.6);
+        t.dust.emitParticleAt(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, 1);
+      }
+
+      // 吸引（Lv5）：外圈的敌人往中心拉
+      if (t.pull > 0) {
+        for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, near)) {
+          if (e.dead || e.airborne > 0) continue;
+          const dx = t.x - e.x;
+          const dy = t.y - e.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          e.x += (dx / dist) * t.pull * dt;
+          e.y += (dy / dist) * t.pull * dt;
+        }
+      }
+
+      // 命中：伤害 + 击飞
+      for (const e of grid.queryCircle(t.x, t.y, t.radius, near)) {
+        if (e.dead || this.time < e.tornadoNext) continue;
+        e.tornadoNext = this.time + d.hitInterval;
+        this.hit(e, t.dmg, t.x, t.y, 0);
+        if (!e.dead) combat.status.knockup(e, d.airTime, t.dmg * d.landMul);
+      }
+
+      if (t.life <= 0) this.release(t);
+    });
+  }
+}

@@ -65,6 +65,8 @@ export class EnemyManager {
     e.chill = 0;
     e.chillTime = 0;
     e.frozen = 0;
+    e.airborne = 0;
+    e.setOrigin(0.5, 0.5).setRotation(0);
     e.slowMul = 1;
     e.auraKind = null;
     e.aura.setVisible(false);
@@ -72,6 +74,7 @@ export class EnemyManager {
     e.novaHit = 0;
     e.orbitNext = 0;
     e._laserLock = false;
+    e.tornadoNext = 0;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;
@@ -138,8 +141,8 @@ export class EnemyManager {
 
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
       const anim = ANIM[e.def.anim];
-      if (e.frozen > 0) {
-        // 冻结：保持当前姿势不动
+      if (e.frozen > 0 || e.airborne > 0) {
+        // 冻结 / 浮空：保持当前姿势
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
         if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing, 1 + w * 0.15);
@@ -184,7 +187,10 @@ export class EnemyManager {
     if (p.alive && p.invuln <= 0) {
       grid.queryCircle(px, py, p.radius, near);
       let maxDmg = 0;
-      for (const e of near) if (e.frozen <= 0 && e.damage > maxDmg) maxDmg = e.damage; // 冻结的怪不造成伤害
+      for (const e of near) {
+        if (e.frozen > 0 || e.airborne > 0) continue; // 冻结、浮空的怪不造成伤害
+        if (e.damage > maxDmg) maxDmg = e.damage;
+      }
       if (maxDmg > 0) p.takeDamage(maxDmg);
     }
   }

@@ -31,6 +31,7 @@ const state = () => page.evaluate(() => {
     enemies: gs.enemies?.count, gems: gs.xp?.pool.size,
     over: gs.run?.over, alive: gs.player?.alive, pending: gs.xp?.pending,
     reactions: gs.combat?.reactionCount || 0,
+    airborne: gs.enemies ? gs.enemies.list.filter((e) => e.airborne > 0).length : 0,
   };
 });
 const step = async (name) => { const s = await state(); report.steps.push({ name, ...s }); await shot(name); };

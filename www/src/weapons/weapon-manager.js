@@ -3,6 +3,7 @@ import { Laser } from './laser.js';
 import { Missile } from './missile.js';
 import { Nova } from './nova.js';
 import { Orbit } from './orbit.js';
+import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
 const REGISTRY = {
@@ -10,6 +11,7 @@ const REGISTRY = {
   missile: Missile,
   nova: Nova,
   orbit: Orbit,
+  tornado: Tornado,
 };
 
 export class WeaponManager {

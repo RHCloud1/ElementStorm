@@ -36,6 +36,24 @@ export const WEAPONS = {
     ],
   },
 
+  // 范围 + 控制：放出游走的龙卷风，卷到的敌人被击飞（浮空不能行动，落地受伤）
+  tornado: {
+    name: '旋风', icon: '旋',
+    desc: '放出游走的龙卷风，卷到的敌人被击飞',
+    speed: 120,              // 移动速度（比玩家慢）
+    leash: 450,              // 离玩家超过这个距离就往回飘
+    hitInterval: 0.6,        // 同一个敌人被旋风再次命中的间隔
+    airTime: 0.8,            // 击飞浮空时间
+    landMul: 0.5,            // 落地伤害 = 命中伤害 × 0.5
+    levels: [
+      { damage: 10, cooldown: 3.0, count: 1, radius: 40, life: 3.0, pull: 0,  desc: '放出游走的龙卷风，卷到的敌人被击飞' },
+      { damage: 13, cooldown: 2.8, count: 1, radius: 40, life: 3.0, pull: 0,  desc: '伤害 +3，冷却缩短' },
+      { damage: 14, cooldown: 2.8, count: 2, radius: 42, life: 3.0, pull: 0,  desc: '龙卷风 +1' },
+      { damage: 17, cooldown: 2.6, count: 2, radius: 52, life: 3.6, pull: 0,  desc: '龙卷风变大，持续更久' },
+      { damage: 20, cooldown: 2.4, count: 3, radius: 54, life: 3.6, pull: 90, desc: '龙卷风 +1，并把周围敌人吸过来' },
+    ],
+  },
+
   // 范围：以自身为中心扩散冲击波，击退
   nova: {
     name: '新星', icon: '星',

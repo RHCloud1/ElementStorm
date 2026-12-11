@@ -1,4 +1,4 @@
-// 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结。
+// 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结；另有控制状态 击飞（旋风）。
 // 负责：挂状态、每帧倒计时、灼烧跳伤害、算减速、敌人背后的状态色光（暗色剪影上着色看不出，改用背光）。
 // 敌人身上的字段在 enemy-manager.js 的 spawn() 里初始化。
 import { STATUS, BURN_TICK, ELEMENTS } from '../config/elements.js';
@@ -6,6 +6,8 @@ import { HEX } from '../config/palette.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
 const AURA_ALPHA = 0.55;
+const AIR_HEIGHT = 70;   // 击飞最高点（像素）
+const AIR_SPIN = 9;      // 浮空时的旋转速度
 
 // 同时有多个状态时，背光显示优先级最高的那个
 const AURA_COLOR = {
@@ -54,6 +56,17 @@ export class StatusSystem {
     e.chill = Math.min(STATUS.chillMaxStacks, e.chill + stacks);
     e.chillTime = STATUS.chillTime;
     if (e.chill >= STATUS.chillMaxStacks) this.freeze(e, STATUS.freezeTime);
+  }
+
+  // 击飞：浮空 time 秒（不能移动、不造成接触伤害），落地时受到 landDamage 伤害。
+  // 浮空的高度用改变贴图原点实现（位置不变，碰撞/索敌照常）。已经浮空的不会再次击飞。
+  knockup(e, time, landDamage) {
+    if (e.dead || e.airborne > 0) return false;
+    if (e.def.knockupImmune) return false;
+    e.airborne = time;
+    e.airTime = time;
+    e.airDamage = landDamage;
+    return true;
   }
 
   freeze(e, time) {
@@ -123,7 +136,22 @@ export class StatusSystem {
         if (e.frozen <= 0) combat.enemies.refreshTint(e);
       }
 
-      e.slowMul = e.frozen > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
+      if (e.airborne > 0) {
+        e.airborne -= dt;
+        const k = 1 - Math.max(0, e.airborne) / e.airTime;  // 0 → 1
+        const lift = Math.sin(Math.PI * k) * AIR_HEIGHT;
+        e.setOrigin(0.5, 0.5 + lift / e.height);
+        e.rotation += AIR_SPIN * dt * e.facing;
+        if (e.airborne <= 0) {
+          e.setOrigin(0.5, 0.5);
+          e.rotation = 0;
+          combat.burst(e.x, e.y + e.radius * 0.5, 0x8b88b0, 4, 'ember', { speed: 90, life: 300, scale: 0.6 });
+          combat.damage(e, e.airDamage, { color: '#ffffff', small: true });
+          if (e.dead) continue;
+        }
+      }
+
+      e.slowMul = e.frozen > 0 || e.airborne > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
       this.updateAura(e);
     }
   }
