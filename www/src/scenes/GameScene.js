@@ -1,7 +1,10 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
-import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
+import { SpatialGrid } from '../core/spatial-grid.js';
 import { Player } from '../entities/player.js';
 import { InputController } from '../systems/input.js';
+import { EnemyManager } from '../systems/enemy-manager.js';
+import { Spawner } from '../systems/spawner.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -25,6 +28,9 @@ export class GameScene extends Phaser.Scene {
 
     this.player = new Player(this, 0, 0);
     this.inputCtl = new InputController(this);
+    this.grid = new SpatialGrid(SPATIAL_CELL);
+    this.enemies = new EnemyManager(this, this.player, this.grid);
+    this.spawner = new Spawner(this, this.enemies, this.player);
 
     const cam = this.cameras.main;
     cam.startFollow(this.player.sprite, false, 1, 1);
@@ -44,8 +50,20 @@ export class GameScene extends Phaser.Scene {
     const dir = this.inputCtl.getDirection();
     this.player.update(dt, dir);
 
+    this.spawner.update(dt, run.time);
+    this.enemies.update(dt);
+
+    if (!this.player.alive) {
+      this.onPlayerDeath();
+      return;
+    }
+
     const cam = this.cameras.main;
     this.ground.tilePositionX = cam.scrollX;
     this.ground.tilePositionY = cam.scrollY;
+  }
+
+  onPlayerDeath() {
+    this.run.over = true; // P1.6 接入结算界面
   }
 }

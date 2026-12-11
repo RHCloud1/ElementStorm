@@ -336,3 +336,4 @@ P2～P7 开始前同样先在这里拆分成小任务。
 ### 2026-12-11 · P1 核心原型（进行中）
 - P1.1 ✅ 基础模块：`config/game.js`（常量/玩家基础属性/上限/经验曲线）、`core/math.js`、`core/pool.js`（对象池，O(1) 释放）、`core/spatial-grid.js`（空间网格，queryCircle 精确查询）。
 - P1.2 ✅ `BootScene` 代码生成全部占位贴图（ground/player/slime/bat/fireball/blast/px/gem，换素材时保持 key 不变）；`GameScene` 编排骨架 + 无限平铺地面 + 镜头跟随；`entities/player.js`（属性 recalc(修正函数列表)、受伤无敌闪烁、回血、revive 预留给复活币）；`systems/input.js` 浮动摇杆（推到 60% 半径满速）+ WASD/方向键。
+- P1.3 ✅ `config/enemies.js`（史莱姆、蝙蝠成群；分段刷怪表，段内刷新速度线性增长；血量随时间 ×(1+t/90)）；`systems/enemy-manager.js`（池化、追踪、击退衰减、网格内互相推开、接触伤害取最大值、受击闪白 hitReact、灼烧着色）；`systems/spawner.js`（屏幕外圆环刷怪、跑太远的怪挪到玩家前方）。
