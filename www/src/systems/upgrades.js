@@ -2,6 +2,7 @@
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
 import { WEAPONS, ELEMENTS } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
+import { HEX } from '../config/palette.js';
 import { weightedSample } from '../core/math.js';
 
 export class UpgradeSystem {
@@ -47,7 +48,7 @@ export class UpgradeSystem {
       picked.push({
         kind: 'heal', id: 'heal', level: 0, isNew: false,
         name: '生命药水', desc: `回复 ${HEAL_FALLBACK * 100}% 生命`,
-        color: 0xff4d5e, icon: '药',
+        color: HEX.hp, icon: '药',
       });
     }
     return picked;

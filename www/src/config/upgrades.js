@@ -1,39 +1,40 @@
 // 被动道具：每个最多 5 级。apply(stats, level) 在玩家基础属性上叠加效果（每次从基础属性重新计算）。
 // pair：与之配对觉醒的元素技能（P2 实现觉醒）。
+import { HEX } from './palette.js';
 
 export const PASSIVES = {
   power: {
-    name: '元素之力', color: 0xff7a59, pair: 'fireball',
+    name: '元素之力', color: HEX.fire, pair: 'fireball',
     levelDesc: (lv) => `所有伤害 +${lv * 10}%`,
     apply: (s, lv) => { s.damageMul += 0.1 * lv; },
   },
   vitality: {
-    name: '生命水晶', color: 0xff4d8a, pair: 'tide',
+    name: '生命水晶', color: HEX.hp, pair: 'tide',
     levelDesc: (lv) => `最大生命 +${lv * 20}，每秒回复 ${(lv * 0.3).toFixed(1)}`,
     apply: (s, lv) => { s.maxHp += 20 * lv; s.regen += 0.3 * lv; },
   },
   boots: {
-    name: '轻灵之靴', color: 0x4fe3a1, pair: 'windblade',
+    name: '轻灵之靴', color: HEX.wind, pair: 'windblade',
     levelDesc: (lv) => `移动速度 +${lv * 8}%`,
     apply: (s, lv) => { s.moveSpeed *= 1 + 0.08 * lv; },
   },
   haste: {
-    name: '咏唱加速', color: 0xc77dff, pair: 'chain',
+    name: '咏唱加速', color: HEX.thunder, pair: 'chain',
     levelDesc: (lv) => `技能冷却 -${lv * 8}%`,
     apply: (s, lv) => { s.cooldownMul *= 1 - 0.08 * lv; },
   },
   area: {
-    name: '法术范围', color: 0x8fe3ff, pair: 'frost',
+    name: '法术范围', color: HEX.ice, pair: 'frost',
     levelDesc: (lv) => `技能范围 +${lv * 10}%`,
     apply: (s, lv) => { s.areaMul += 0.1 * lv; },
   },
   multicast: {
-    name: '多重施法', color: 0xffd166, pair: null,
+    name: '多重施法', color: HEX.uiAccent, pair: null,
     levelDesc: (lv) => `投射物数量 +${multicastBonus(lv)}`,
     apply: (s, lv) => { s.projectileBonus += multicastBonus(lv); },
   },
   magnet: {
-    name: '磁石', color: 0x4fc3ff, pair: null,
+    name: '磁石', color: HEX.xp, pair: null,
     levelDesc: (lv) => `拾取范围 +${lv * 25}%`,
     apply: (s, lv) => { s.pickupRadius *= 1 + 0.25 * lv; },
   },
