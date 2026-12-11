@@ -2,7 +2,7 @@
 import math
 import random
 
-from raster import (Canvas, circle, ellipse, polygon, capsule, union, quad_bezier, path, mix)
+from raster import (Canvas, circle, ellipse, polygon, capsule, union, subtract, quad_bezier, path, mix)
 from palette import rgb
 
 WHITE = (1, 1, 1)
@@ -298,6 +298,31 @@ def wave(size=256):
             i = y * size + x
             c.r[i] = c.g[i] = c.b[i] = c.a[i] = a
     c.glow(3, 0.8)
+    return c
+
+
+def blade(size=96):
+    """疾风刃的旋风：三条渐细的螺旋风臂 + 白热中心；运行时旋转 + 着色"""
+    c = Canvas(size, size)
+    m = size / 2
+    R = size * 0.42
+    steps = 18
+    for k in range(3):
+        a0 = k * math.tau / 3
+        left, right = [], []
+        for i in range(steps + 1):
+            t = 0.12 + 0.88 * i / steps
+            th = a0 + t * 2.4
+            r = R * t
+            w = size * 0.11 * math.sin(math.pi * min(1.0, t * 1.15)) + 0.6
+            x, y = m + math.cos(th) * r, m + math.sin(th) * r
+            # 螺旋切线的法向近似用径向方向
+            nx, ny = math.cos(th), math.sin(th)
+            left.append((x + nx * w / 2, y + ny * w / 2))
+            right.append((x - nx * w / 2, y - ny * w / 2))
+        c.fill(polygon(left + right[::-1]), WHITE, alpha=0.95)
+    c.radial(m, m, size * 0.22, WHITE, 0.9, 1.6, mode='over')
+    c.glow(3, 1.0)
     return c
 
 

@@ -51,6 +51,8 @@ const simulate = (seconds) => page.evaluate((sec) => {
   const gs = window.__ES.scene.getScene('Game');
   const n = Math.round(sec / 0.033);
   for (let i = 0; i < n && !gs.run.over && gs.xp.pending === 0; i++) gs.update(0, 33);
+  // 快进期间粒子只发射不更新会堆积，清掉免得截图失真
+  gs.combat.emitters.forEach((em) => em.killAll());
 }, seconds);
 
 const isActive = (key) => page.evaluate((k) => window.__ES.scene.getScene(k).sys.isActive(), key);
@@ -120,7 +122,7 @@ try {
     gs.xp.pending = 0;
     gs.player.invuln = 0; gs.player.hp = 1; gs.player.takeDamage(999);
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 15000 }).catch(() => {});
   await sleep(800);
   await step('06-gameover');
 

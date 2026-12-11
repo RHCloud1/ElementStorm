@@ -43,6 +43,21 @@ export const WEAPONS = {
       { damage: 24, cooldown: 2.2, radius: 300, waves: 3, knockback: 300, desc: '水波 +1，击退更强' },
     ],
   },
+  windblade: {
+    element: 'wind',
+    name: '疾风刃',
+    desc: '向移动方向发射穿透旋风，多段伤害并击退',
+    projectileSpeed: 380,
+    hitInterval: 0.3,        // 同一个敌人被同一道旋风再次命中的间隔
+    spread: 0.24,            // 多道旋风之间的夹角（弧度）
+    levels: [
+      { damage: 8,  cooldown: 1.4, count: 1, radius: 34, life: 1.1, knockback: 110, desc: '向移动方向发射穿透旋风，多段伤害' },
+      { damage: 10, cooldown: 1.3, count: 1, radius: 36, life: 1.1, knockback: 120, desc: '伤害 +2，冷却缩短' },
+      { damage: 11, cooldown: 1.3, count: 2, radius: 38, life: 1.2, knockback: 120, desc: '旋风 +1' },
+      { damage: 14, cooldown: 1.2, count: 2, radius: 46, life: 1.3, knockback: 140, desc: '伤害 +3，旋风变大' },
+      { damage: 17, cooldown: 1.1, count: 3, radius: 50, life: 1.5, knockback: 150, desc: '旋风 +1，飞得更远' },
+    ],
+  },
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
