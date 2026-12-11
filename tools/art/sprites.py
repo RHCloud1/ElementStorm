@@ -26,8 +26,8 @@ def _glowing(w, h, draw, glow_r, strength, color=None):
 
 # ---------------- 环境 ----------------
 
-def ground_tile(size=256, seed=7):
-    """可无缝平铺的暗色地面：低频明暗斑 + 细裂纹 + 极少量符文"""
+def ground_tile(size=512, seed=7):
+    """可无缝平铺的暗色地面：低频明暗斑 + 稀疏细裂纹（符文图案太显眼会暴露平铺，已去掉）"""
     rnd = random.Random(seed)
     c = Canvas(size, size)
     base, light, line, rune = rgb('ground'), rgb('groundLight'), rgb('groundLine'), rgb('groundRune')
@@ -61,29 +61,43 @@ def ground_tile(size=256, seed=7):
     def wrapped(shape_fn):
         for ox in (-size, 0, size):
             for oy in (-size, 0, size):
-                c.fill(shape_fn(ox, oy), line, alpha=0.55)
+                c.fill(shape_fn(ox, oy), line, alpha=0.4)
 
-    for _ in range(5):
+    for _ in range(7):
         x, y = rnd.uniform(0, size), rnd.uniform(0, size)
         ang = rnd.uniform(0, math.pi * 2)
         for _ in range(rnd.randint(3, 6)):
             nx = x + math.cos(ang) * rnd.uniform(10, 26)
             ny = y + math.sin(ang) * rnd.uniform(10, 26)
-            wrapped(lambda ox, oy, x=x, y=y, nx=nx, ny=ny: capsule(x + ox, y + oy, nx + ox, ny + oy, 0.7))
+            wrapped(lambda ox, oy, x=x, y=y, nx=nx, ny=ny: capsule(x + ox, y + oy, nx + ox, ny + oy, 0.6))
             x, y = nx, ny
             ang += rnd.uniform(-0.9, 0.9)
 
-    # 符文：小圆环 + 短刻线，极低透明度
-    for _ in range(2):
-        cx, cy = rnd.uniform(30, size - 30), rnd.uniform(30, size - 30)
-        r = rnd.uniform(7, 11)
-        ring = (lambda x, y, cx=cx, cy=cy, r=r: r - 1.2 <= math.hypot(x - cx, y - cy) <= r,
-                (cx - r, cy - r, cx + r, cy + r))
-        c.fill(ring, rune, alpha=0.35)
-        for k in range(3):
-            a = rnd.uniform(0, math.pi * 2)
-            c.fill(capsule(cx + math.cos(a) * (r + 2), cy + math.sin(a) * (r + 2),
-                           cx + math.cos(a) * (r + 6), cy + math.sin(a) * (r + 6), 0.8), rune, alpha=0.3)
+    return c
+
+
+def fog(size=384, seed=11):
+    """暗雾层：可平铺的低频暗斑（黑色 + alpha）。尺寸与地面 512 不同，叠加后看不出重复。"""
+    rnd = random.Random(seed)
+    c = Canvas(size, size)
+    n = 3
+    lat = [[rnd.random() for _ in range(n)] for _ in range(n)]
+    lat2 = [[rnd.random() for _ in range(n * 2)] for _ in range(n * 2)]
+
+    def noise(lt, m, x, y):
+        fx, fy = x / size * m, y / size * m
+        x0, y0 = int(fx) % m, int(fy) % m
+        x1, y1 = (x0 + 1) % m, (y0 + 1) % m
+        tx, ty = fx - int(fx), fy - int(fy)
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a = lt[y0][x0] + (lt[y0][x1] - lt[y0][x0]) * tx
+        b = lt[y1][x0] + (lt[y1][x1] - lt[y1][x0]) * tx
+        return a + (b - a) * ty
+
+    for y in range(size):
+        for x in range(size):
+            v = noise(lat, n, x, y) * 0.65 + noise(lat2, n * 2, x, y) * 0.35
+            c.a[y * size + x] = max(0.0, min(1.0, (v - 0.4) * 1.4)) * 0.55
     return c
 
 

@@ -31,6 +31,9 @@ export class GameScene extends Phaser.Scene {
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家
     this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'ground')
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground);
+    // 暗雾层：尺寸和地面不同（384 vs 512），叠加后打破平铺的重复感
+    this.fog = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'fog')
+      .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground + 1);
 
     this.player = new Player(this, 0, 0);
     this.inputCtl = new InputController(this);
@@ -78,6 +81,8 @@ export class GameScene extends Phaser.Scene {
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
     this.ground.tilePositionX = this.player.x - GAME_WIDTH / 2;
     this.ground.tilePositionY = this.player.y - GAME_HEIGHT / 2;
+    this.fog.tilePositionX = this.ground.tilePositionX;
+    this.fog.tilePositionY = this.ground.tilePositionY;
 
     if (!this.player.alive) {
       this.endRun(false);

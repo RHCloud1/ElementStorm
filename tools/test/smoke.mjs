@@ -1,0 +1,118 @@
+// 冒烟测试：无头浏览器打开游戏，自动走一遍主要流程，截图 + 收集报错。
+// 用法（在装了 playwright 的机器上）：node smoke.mjs <url> <截图目录>
+// 结果：截图 01~07.png，标准输出打印 JSON 报告（errors 为空即通过）。
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || './shots';
+fs.mkdirSync(out, { recursive: true });
+
+const report = { errors: [], console: [], steps: [] };
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 }, deviceScaleFactor: 2, hasTouch: true });
+page.on('pageerror', (e) => report.errors.push(String(e.stack || e)));
+page.on('console', (m) => {
+  if (m.type() === 'error' || m.type() === 'warning') report.console.push(`${m.type()}: ${m.text()}`);
+});
+
+const sleep = (ms) => page.waitForTimeout(ms);
+const shot = async (name) => page.screenshot({ path: `${out}/${name}.png` });
+const state = () => page.evaluate(() => {
+  const g = window.__ES;
+  const gs = g.scene.getScene('Game');
+  const active = g.scene.getScenes(true).map((s) => s.sys.settings.key);
+  return {
+    active,
+    renderer: g.renderer.type === 2 ? 'WEBGL' : 'CANVAS',
+    fps: Math.round(g.loop.actualFps),
+    time: gs.run ? +gs.run.time.toFixed(1) : null,
+    kills: gs.run?.kills, level: gs.run?.level, hp: gs.player ? Math.round(gs.player.hp) : null,
+    enemies: gs.enemies?.count, gems: gs.xp?.pool.size,
+    over: gs.run?.over, alive: gs.player?.alive, pending: gs.xp?.pending,
+  };
+});
+const step = async (name) => { const s = await state(); report.steps.push({ name, ...s }); await shot(name); };
+
+// 把游戏坐标转换成页面坐标后点击
+async function tapGame(x, y) {
+  const box = await page.locator('canvas').boundingBox();
+  const px = box.x + (x / 720) * box.width;
+  const py = box.y + (y / 1280) * box.height;
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await sleep(250); // 测试机只有几帧每秒，按太快会落在同一帧里
+  await page.mouse.up();
+}
+
+const isActive = (key) => page.evaluate((k) => window.__ES.scene.getScene(k).sys.isActive(), key);
+
+// 升级界面开着就点第一张卡片，最多重试 5 次
+async function pickIfLevelUp() {
+  for (let i = 0; i < 5 && (await isActive('LevelUp')); i++) {
+    const card = await page.evaluate(() => {
+      const s = window.__ES.scene.getScene('LevelUp');
+      const c = s.children.list.find((o) => o.type === 'Container');
+      return { x: c.x, y: c.y };
+    });
+    await sleep(500);
+    await tapGame(card.x, card.y);
+    await sleep(600);
+  }
+}
+
+try {
+  await page.goto(url, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
+  await sleep(1500);
+  await step('01-start');
+
+  // 移动：按住 D 2 秒、W 1 秒
+  await page.keyboard.down('d'); await sleep(2000); await page.keyboard.up('d');
+  await page.keyboard.down('w'); await sleep(1000); await page.keyboard.up('w');
+  await sleep(6000);
+  await step('02-fighting');
+
+  // 强制升级并点第一张卡片
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.xp.add(gs.run.xpNext - gs.run.xp); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp').sys.isActive(), null, { timeout: 5000 });
+  await sleep(700);
+  await step('03-levelup');
+  await pickIfLevelUp();
+  await step('04-after-pick');
+
+  // 快进到 5 分钟，看刷怪密度
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.run.time = 300;
+    gs.player.stats.maxHp = 99999; gs.player.hp = 99999; // 防止快进时直接死亡
+  });
+  await sleep(10000);
+  await step('05-busy');
+
+  // 死亡 → 结算（先处理掉可能弹出的升级界面）
+  await pickIfLevelUp();
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.xp.pending = 0;
+    gs.player.invuln = 0; gs.player.hp = 1; gs.player.takeDamage(999);
+  });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 8000 }).catch(() => {});
+  await sleep(800);
+  await step('06-gameover');
+
+  // 再来一局
+  for (let i = 0; i < 3 && (await isActive('GameOver')); i++) {
+    await sleep(500);
+    await tapGame(360, 880);
+    await sleep(800);
+  }
+  await sleep(2500);
+  await step('07-restart');
+} catch (e) {
+  report.errors.push('TEST: ' + String(e.stack || e));
+  await shot('99-failure').catch(() => {});
+}
+
+await browser.close();
+console.log(JSON.stringify(report, null, 2));

@@ -32,7 +32,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
     this.add.text(cx, 250, '升 级', {
       fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: CSS.uiAccent,
-    }).setOrigin(0.5).setShadow(0, 0, CSS.uiAccent, 22, false, true);
+    }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 22, false, true);
     this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
@@ -54,7 +54,7 @@ export class LevelUpScene extends Phaser.Scene {
       const iconRing = this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
       const iconText = this.add.text(left + 90, 0, c.icon, {
         fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
-      }).setOrigin(0.5).setShadow(0, 0, cssOf(color), 14, false, true);
+      }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
 
       const title = this.add.text(left + 160, -44, c.name, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,

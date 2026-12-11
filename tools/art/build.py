@@ -24,6 +24,7 @@ OUT_DIR = os.path.join(HERE, 'out')
 
 SPRITES = {
     'ground': sprites.ground_tile,
+    'fog': sprites.fog,
     'vignette': sprites.vignette,
     'light': sprites.light,
     'shadow': sprites.shadow,
@@ -78,6 +79,12 @@ def mock(cache):
     for ty in range(int(H / gs) + 1):
         for tx in range(int(W / gs) + 1):
             c.draw(ground, tx * gs, ty * gs, scale=S)
+
+    fg = get('fog')
+    fs = fg.w * S
+    for ty in range(int(H / fs) + 1):
+        for tx in range(int(W / fs) + 1):
+            c.draw(fg, tx * fs, ty * fs, scale=S)
 
     px, py = W / 2, H / 2
     lt = get('light')

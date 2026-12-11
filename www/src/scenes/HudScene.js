@@ -30,14 +30,15 @@ export class HudScene extends Phaser.Scene {
 
     this.timeText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 18, '', {
       fontFamily: FONT, fontSize: '44px', fontStyle: 'bold', color: CSS.uiText,
-    }).setOrigin(0.5, 0).setShadow(0, 0, CSS.void, 8, false, true);
+    }).setOrigin(0.5, 0).setStroke(CSS.void, 6);
 
     this.add.text(24, XP_BAR_H + 18, '击杀', label);
-    this.killText = this.add.text(24, XP_BAR_H + 44, '', value).setShadow(0, 0, CSS.void, 6, false, true);
+    this.killText = this.add.text(24, XP_BAR_H + 44, '', value).setStroke(CSS.void, 5);
 
     this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
-    this.levelText = this.add.text(GAME_WIDTH - 24, XP_BAR_H + 44, '', { ...value, color: CSS.uiAccent })
-      .setOrigin(1, 0).setShadow(0, 0, CSS.uiAccent, 10, false, true);
+    // 发光文字需要 padding（否则模糊阴影被裁成方块），x 相应右移
+    this.levelText = this.add.text(GAME_WIDTH - 24 + 16, XP_BAR_H + 44 - 16, '', { ...value, color: CSS.uiAccent })
+      .setOrigin(1, 0).setPadding(16).setShadow(0, 0, CSS.uiAccent, 10, false, true);
 
     // 玩家脚下血条
     this.hpBg = this.add.rectangle(0, 0, HP_BAR_W + 4, HP_BAR_H + 4, HEX.void, 0.85).setOrigin(0.5);

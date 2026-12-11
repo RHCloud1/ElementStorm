@@ -23,7 +23,7 @@ export class GameOverScene extends Phaser.Scene {
     this.add.image(cx, 380, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
     this.add.text(cx, 380, data.victory ? '黎 明 已 至' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
-    }).setOrigin(0.5).setShadow(0, 0, accentCss, 24, false, true);
+    }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
 
     // 数据面板
     const panelY = 600;
@@ -47,7 +47,7 @@ export class GameOverScene extends Phaser.Scene {
     const bg = this.add.rectangle(0, 0, 400, 104, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.uiAccent, 1);
     const label = this.add.text(0, 0, '再来一局', {
       fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.uiAccent,
-    }).setOrigin(0.5).setShadow(0, 0, CSS.uiAccent, 12, false, true);
+    }).setOrigin(0.5).setPadding(18).setShadow(0, 0, CSS.uiAccent, 12, false, true);
     btn.add([glow, bg, label]);
     btn.setSize(400, 104).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: glow, alpha: 0.32, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
