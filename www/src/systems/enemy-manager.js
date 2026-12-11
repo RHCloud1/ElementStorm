@@ -66,6 +66,8 @@ export class EnemyManager {
     e.chillTime = 0;
     e.frozen = 0;
     e.airborne = 0;
+    e.fieldSlow = 0;
+    e.fieldSlowT = 0;
     e.setOrigin(0.5, 0.5).setRotation(0);
     e.slowMul = 1;
     e.auraKind = null;

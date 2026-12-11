@@ -1,4 +1,5 @@
 // 管理玩家已拥有的武器。新增武器：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
+import { Aura } from './aura.js';
 import { Laser } from './laser.js';
 import { Missile } from './missile.js';
 import { Nova } from './nova.js';
@@ -7,6 +8,7 @@ import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
 const REGISTRY = {
+  aura: Aura,
   laser: Laser,
   missile: Missile,
   nova: Nova,

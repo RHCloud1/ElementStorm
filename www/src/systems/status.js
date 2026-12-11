@@ -63,6 +63,7 @@ export class StatusSystem {
   knockup(e, time, landDamage) {
     if (e.dead || e.airborne > 0) return false;
     if (e.def.knockupImmune) return false;
+    this.knockupCount = (this.knockupCount || 0) + 1; // 测试脚本读取
     e.airborne = time;
     e.airTime = time;
     e.airDamage = landDamage;
@@ -152,6 +153,10 @@ export class StatusSystem {
       }
 
       e.slowMul = e.frozen > 0 || e.airborne > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
+      if (e.fieldSlowT > 0) {          // 领域减速（由 aura.js 每次结算时刷新）
+        e.fieldSlowT -= dt;
+        e.slowMul *= 1 - e.fieldSlow;
+      }
       this.updateAura(e);
     }
   }

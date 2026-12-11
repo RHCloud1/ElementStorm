@@ -69,6 +69,20 @@ export const WEAPONS = {
     ],
   },
 
+  // 范围持续：自身周围的力场，每 tick 秒对范围内所有敌人造成伤害
+  aura: {
+    name: '领域', icon: '域',
+    desc: '自身周围展开力场，持续伤害范围内的敌人',
+    procCoef: 0.5,           // 持续命中，降低元素触发几率
+    levels: [
+      { damage: 6,  tick: 0.5, radius: 110, slow: 0,    desc: '自身周围展开力场，持续伤害范围内的敌人' },
+      { damage: 8,  tick: 0.5, radius: 120, slow: 0,    desc: '伤害 +2，范围扩大' },
+      { damage: 9,  tick: 0.5, radius: 135, slow: 0.2,  desc: '力场内的敌人减速 20%' },
+      { damage: 12, tick: 0.5, radius: 150, slow: 0.2,  desc: '伤害 +3，范围扩大' },
+      { damage: 15, tick: 0.4, radius: 170, slow: 0.25, desc: '结算更快，范围扩大，减速 25%' },
+    ],
+  },
+
   // 近身防御：棱晶环绕自身旋转，接触伤害（没有冷却）
   orbit: {
     name: '星环', icon: '环',
