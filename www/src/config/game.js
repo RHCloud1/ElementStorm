@@ -37,6 +37,7 @@ export const DEPTH = {
   projectile: 40,
   effect: 50,
   damageText: 60,
+  hpBar: 55,
   joystick: 100,
 };
 
@@ -62,8 +63,7 @@ export const LIMITS = {
   maxProjectiles: 120,
   maxGems: 400,
   maxDamageTexts: 40,
-  learningSlots: 3,       // 元素技能"学习格"：同时最多 3 个没升满的元素技能，升满后腾出格子才能学新的（不硬性限制总数）
-                          // 属性被动不限格子，可以全部选满
+  // 元素技能、属性被动都不限数量：一局经验有限（约 40 级 vs 全部满级要 80+ 级），玩家自己取舍
   maxDt: 0.05,           // 单帧最大时间步长（秒），防止卡顿后瞬移
 };
 
@@ -77,7 +77,8 @@ export const JOYSTICK = {
 
 // 升到 level+1 需要的经验
 export function xpToNext(level) {
-  return Math.floor(5 + (level - 1) * 3.5 + Math.pow(level - 1, 1.55)); // R2.3 前期升级更快
+  // 前期升级快（用户：更快学技能、升技能），后期稍陡，避免太早全满级导致腻
+  return Math.floor(4 + (level - 1) * 3 + Math.pow(level - 1, 1.68));
 }
 
 export const RUN_DURATION = 15 * 60; // 一局时长（秒）

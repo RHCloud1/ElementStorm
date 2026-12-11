@@ -1,10 +1,10 @@
 // 升级：生成三选一选项、应用玩家的选择、根据被动道具重新计算玩家属性。
 // 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
-// 元素技能是软限制：同时最多 LIMITS.learningSlots 个没升满的，升满后腾出格子才能学新的；属性被动不限。
+// 元素技能和属性被动都不限数量（用户：删除学习数量限制，一局经验有限，玩家自己抉择）。
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
-import { ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
+import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { weightedSample } from '../core/math.js';
@@ -41,19 +41,22 @@ export class UpgradeSystem {
     const w = this.weapons;
     const maxedByEl = new Map(); // 元素 -> 满级且未融合的技能实例
     for (const inst of w.owned.values()) {
-      if (!inst.fused && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst);
+      if (!inst.fused && !inst.locked && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst);
     }
     for (const pair of PAIRS) {
       if (pair.reserved) continue;
       const host = w.owned.get(pair.host);
-      if (!host || host.fused || host.level < w.maxLevel(host.id)) continue;
+      if (!host || host.fused || host.locked) continue;
+      // 激光为主体：任意元素技能满级就可能刷出，激光本身不用满级；其他主体要满级
+      if (!host.def.main && host.level < w.maxLevel(host.id)) continue;
       const matEl = pair.els.find((el) => el !== elementOfSkill(host.def));
       const mat = maxedByEl.get(matEl);
       if (!mat || mat === host) continue;
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
         name: pair.name, desc: pair.desc, color: ELEMENTS[matEl].color, icon: ELEMENTS[matEl].name,
-        hint: `${host.def.name} 吸收 ${mat.def.name}（效果保留）`, weight: FUSION_WEIGHT,
+        hint: pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗，效果并入）`,
+        weight: FUSION_WEIGHT,
       });
     }
   }
@@ -67,13 +70,13 @@ export class UpgradeSystem {
     for (const id of w.availableIds()) {
       const def = WEAPONS[id];
       const lv = w.levelOf(id);
-      // 新元素技能：学习格满了（没升满的技能太多）就先不出现；被融合消耗掉的元素不再刷出
-      if (lv === 0 && (def.main || w.consumed.has(def.element) || this.learningCount() >= LIMITS.learningSlots)) continue;
+      // 新元素技能：不限数量（一局经验有限，玩家自己取舍）；被融合吸收的元素不再刷出
+      if (lv === 0 && (def.main || w.consumed.has(def.element))) continue;
       if (lv >= w.maxLevel(id)) continue;
       out.push({
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
         name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
-        color: def.element ? ELEMENTS[def.element].color : HEX.light, icon: def.icon,
+        color: def.element ? ELEMENTS[def.element].color : MAIN_ELEMENTS[def.mainElement].color, icon: def.icon,
         hint: lv === 0 ? this.reactionHint(id) : null,
         weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
       });

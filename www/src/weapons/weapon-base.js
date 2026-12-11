@@ -4,7 +4,7 @@
 //   融合到激光：整体换成材料元素色（激光融合以强化激光为主，用户允许变色）
 //   融合到元素技能：**主色保留主体元素**，高光/粒子/点缀用材料元素色 → 双色，避免全场被同一种元素染成一个颜色
 import { WEAPONS } from '../config/weapons.js';
-import { ELEMENTS, LIGHT } from '../config/elements.js';
+import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
 
 export class WeaponBase {
@@ -40,10 +40,10 @@ export class WeaponBase {
 
   get palette() {
     if (this._pal) return this._pal;
-    const own = this.def.element ? ELEMENTS[this.def.element] : LIGHT;
+    const own = this.def.element ? ELEMENTS[this.def.element] : (MAIN_ELEMENTS[this.def.mainElement] || LIGHT);
     if (!this.fused) {
       this._pal = { ...own, accent: own.color };
-    } else if (!this.def.element) {
+    } else if (this.def.mainElement === 'light') {
       const m = ELEMENTS[this.fused];
       this._pal = { ...m, accent: m.color };
     } else {

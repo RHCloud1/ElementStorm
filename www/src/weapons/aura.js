@@ -1,5 +1,6 @@
-// 火 · 烈焰领域：自身周围的火焰领域，每 tick 秒伤害范围内所有敌人并叠灼烧（范围持续）；Lv3 起领域内减速。
-// 外观：地面上的柔光圆盘 + 边缘波环（呼吸）+ 圈内缓缓上升的火星，画在怪物下面；融合后换成融合元素色。
+// 领域类技能：自身周围的范围，每 tick 秒伤害范围内所有敌人并附带元素（范围持续）；Lv3 起减速。
+// 用于：火 · 烈焰领域（aura，高频灼烧）；毒 · 瘴气（miasma，保留不进选项）。
+// 外观：元素有暗色（毒）时先铺一层普通混合的暗色雾底；柔光圆盘 + 边缘波环（呼吸）+ 圈内上升的光点/气泡，画在怪物下面。
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 
@@ -7,12 +8,13 @@ const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118;
 
 export class Aura extends WeaponBase {
-  constructor(ctx) {
-    super(ctx, 'aura');
+  constructor(ctx, id = 'aura') {
+    super(ctx, id);
     this.tickT = 0.2;
     this.time = 0;
     this.tintedAs = null;
     const scene = ctx.scene;
+    this.fog = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 2).setVisible(false); // 暗色雾底（普通混合）
     this.disc = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
     this.edge = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
     this.pulse = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD).setAlpha(0);
@@ -26,7 +28,10 @@ export class Aura extends WeaponBase {
     this.disc.setTint(pal.color);
     this.edge.setTint(pal.color);
     this.pulse.setTint(pal.core);
-    this.motes = this.ctx.combat.emitter('ember', pal.color, { speed: 50, life: 750, scale: 0.8 });
+    this.dark = pal.dark !== undefined;
+    if (this.dark) this.fog.setTint(pal.dark);
+    this.motes = this.ctx.combat.emitter('ember', this.dark ? pal.core : pal.color,
+      this.dark ? { speed: 22, life: 900, scale: 0.6, gravityY: -30 } : { speed: 30, life: 600, scale: 0.95, gravityY: -220 }); // 火苗往上窜
   }
 
   update(dt) {
@@ -38,14 +43,22 @@ export class Aura extends WeaponBase {
     const on = player.alive;
     this.disc.setVisible(on);
     this.edge.setVisible(on);
+    this.fog.setVisible(on && this.dark);
     if (!on) {
       this.pulse.setVisible(false);
       return;
     }
 
     const breathe = 1 + Math.sin(this.time * 3) * 0.03;
-    this.disc.setPosition(player.x, player.y).setScale((r * 2.3) / 128).setAlpha(0.22);
-    this.edge.setPosition(player.x, player.y).setScale((r * breathe) / WAVE_TEX_RADIUS).setAlpha(0.45);
+    if (this.dark) {
+      // 毒雾：暗色雾底压暗地面，发光弱一些，边缘缓慢起伏
+      this.fog.setPosition(player.x, player.y).setScale((r * 2.5 * breathe) / 128, (r * 2.3) / 128).setAlpha(0.75);
+      this.disc.setPosition(player.x, player.y).setScale((r * 2.2) / 128).setAlpha(0.14);
+      this.edge.setPosition(player.x, player.y).setScale((r * breathe) / WAVE_TEX_RADIUS).setAlpha(0.28);
+    } else {
+      this.disc.setPosition(player.x, player.y).setScale((r * 2.3) / 128).setAlpha(0.22);
+      this.edge.setPosition(player.x, player.y).setScale((r * breathe) / WAVE_TEX_RADIUS).setAlpha(0.45);
+    }
     if (Math.random() < 0.8) {
       const a = Math.random() * Math.PI * 2;
       const d = Math.sqrt(Math.random()) * r;
@@ -82,5 +95,13 @@ export class Aura extends WeaponBase {
     this.disc.setVisible(false);
     this.edge.setVisible(false);
     this.pulse.setVisible(false);
+    this.fog.setVisible(false);
+  }
+}
+
+// 毒 · 瘴气：领域类技能，数值见 config/weapons.js 的 miasma
+export class Miasma extends Aura {
+  constructor(ctx) {
+    super(ctx, 'miasma');
   }
 }

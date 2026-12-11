@@ -5,7 +5,7 @@ import { HEX, CSS } from './palette.js';
 
 // color 主色（光晕/拖尾），core 核心高光（弹体中心/火花），text 伤害数字颜色
 export const ELEMENTS = {
-  fire:    { name: '火', color: HEX.fire,    core: HEX.fireCore,    css: CSS.fire,    text: '#ffb38a' },
+  fire:    { name: '火', color: HEX.fire,    core: HEX.fireCore,    css: CSS.fire,    text: '#ffb38a', scorch: 0x2a0d06 },
   water:   { name: '水', color: HEX.water,   core: HEX.waterCore,   css: CSS.water,   text: '#bfe6ff' },
   wind:    { name: '风', color: HEX.wind,    core: HEX.windCore,    css: CSS.wind,    text: '#c8ffe8' },
   thunder: { name: '电', color: HEX.thunder, core: HEX.thunderCore, css: CSS.thunder, text: '#d6d0ff' },
@@ -14,8 +14,10 @@ export const ELEMENTS = {
   earth:   { name: '土', color: HEX.earth,   core: HEX.earthCore,   css: CSS.earth,   text: '#f0d29a', dark: HEX.earthDark },
 };
 
-// 光：激光主武器（未融合时）的颜色，黄色
+// 主武器的"元素"（不参与反应）：光 = 激光，黄色；暗 = 虚空，深紫 + 品红边
 export const LIGHT = { name: '光', color: HEX.light, core: HEX.lightCore, css: CSS.light, text: '#fff1a0' };
+export const VOID = { name: '暗', color: HEX.voidEl, core: HEX.voidRim, css: CSS.voidEl, text: '#e2b4ff', dark: 0x0b0216 };
+export const MAIN_ELEMENTS = { light: LIGHT, void: VOID };
 
 // 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以把任何元素状态"传染"给周围敌人。
 const REACTION_PAIRS = [
@@ -42,7 +44,7 @@ export const TRAITS = {
   water:   { name: '潮湿', knockbackMul: 1.2 },                           // 潮湿 + 击退加强
   wind:    { name: '传染', knockbackMul: 1.5 },                           // 击退加强；传染反应见 reactions.js
   poison:  { name: '中毒', ratio: 0.08, perLevel: 0.02, time: 4, maxStacks: 10, vuln: 0.02 }, // 每层 dps = 命中伤害 × (ratio + 每级)；每层易伤 +2%（最多 +20%）
-  earth:   { name: '眩晕', time: 0.5, perLevel: 0.08, knockbackMul: 1.3 },  // 眩晕秒数 = time + 每级加成（不能动、不造成接触伤害）
+  earth:   { name: '眩晕', time: 0.5, perLevel: 0.08, knockbackMul: 2.0 },  // 眩晕 + 强击退（用户：土给个击退）
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
@@ -68,5 +70,5 @@ export const REACTIONS = {
   overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
   toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12 }, // 火 ↔ 毒：引爆毒素，层数越多越痛
   shatter:   { name: '碎裂', css: CSS.earthCore,   mul: 2.5 },                         // 土 → 冻结：一击敲碎冰雕
-  swirl:     { name: '传染', css: CSS.windCore,    radius: 150, mul: 0.5, max: 6 },   // 风 → 任意状态：把状态传染给周围（原名扩散，用户觉得不好懂）
+  swirl:     { name: '传染', css: CSS.windCore,    radius: 200, mul: 0.5, max: 8 },   // 风 → 任意状态：把状态传染给周围（原名扩散，用户觉得不好懂）
 };

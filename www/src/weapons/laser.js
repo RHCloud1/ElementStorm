@@ -35,7 +35,7 @@ export class Laser extends WeaponBase {
   }
 
   get range() {
-    return this.def.range * this.mod('rangeMul', 1) * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
+    return (this.stats.range ?? this.def.range) * this.mod('rangeMul', 1) * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
   }
 
   // 颜色随融合元素变化：变了才重新着色
@@ -177,7 +177,7 @@ export class Laser extends WeaponBase {
     const slow = this.mod('splashSlow', 0);
     for (const e of this.ctx.grid.queryCircle(t.x, t.y, R, this._near)) {
       if (e === t || e.dead) continue;
-      this.hit(e, dmg * mul, px, py, 0, { small: true, noTrait: true });
+      this.hit(e, dmg * mul, t.x, t.y, this.mod('splashKnock', 0), { small: true, noTrait: !this.mod('splashTrait', false) });
       if (e.dead) continue;
       if (slow > 0) {
         e.fieldSlow = Math.max(e.fieldSlow, slow);

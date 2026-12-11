@@ -28,6 +28,9 @@ export class EnemyManager {
       return e;
     }, LIMITS.maxEnemies);
     this._near = [];
+    // 血条：只给受过伤、在屏幕内的敌人画；所有血条用同一个 Graphics 每帧重画（约百来个小矩形，开销很小）
+    this.bars = scene.add.graphics().setDepth(DEPTH.hpBar);
+    this.showBars = true; // 以后设置里可关闭（低端机）
     this.recycleDist = 1000; // 由 spawner 设置
     this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方
   }
@@ -40,7 +43,7 @@ export class EnemyManager {
     return this.pool.active;
   }
 
-  spawn(typeId, x, y, hpMul = 1) {
+  spawn(typeId, x, y, hpMul = 1, dmgMul = 1) {
     const def = ENEMIES[typeId];
     const e = this.pool.obtain();
     if (!e) return null;
@@ -50,7 +53,7 @@ export class EnemyManager {
     e.maxHp = def.hp * hpMul;
     e.hp = e.maxHp;
     e.speed = def.speed;
-    e.damage = def.damage;
+    e.damage = def.damage * dmgMul;
     e.radius = def.radius;
     e.xpValue = def.xp;
     e.kbX = 0;
@@ -91,6 +94,8 @@ export class EnemyManager {
     e.tornadoNext = 0;
     e.coldT = 0;            // 冷冻光束累计的寒意
     e.conductAt = 0;        // 上次吃传导电击的时间
+    e.stormMarks = 0;       // 雷霆风暴印记
+    e.stormMarkAt = 0;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;
@@ -209,6 +214,27 @@ export class EnemyManager {
         if (e.damage > maxDmg) maxDmg = e.damage;
       }
       if (maxDmg > 0) p.takeDamage(maxDmg);
+    }
+  }
+
+  drawBars() {
+    const g = this.bars;
+    g.clear();
+    if (!this.showBars) return;
+    const view = this.scene.cameras.main.worldView;
+    const list = this.pool.active;
+    // 先画底，再画血（两次批量填充，减少状态切换）
+    g.fillStyle(0x12060c, 0.75);
+    for (const e of list) {
+      if (e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      const w = e.radius * 1.7;
+      g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 11, w + 2, 6);
+    }
+    g.fillStyle(HEX.hp, 1);
+    for (const e of list) {
+      if (e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      const w = e.radius * 1.7;
+      g.fillRect(e.x - w / 2, e.y - e.radius - 10, w * Math.max(0, e.hp / e.maxHp), 4);
     }
   }
 

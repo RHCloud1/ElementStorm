@@ -7,7 +7,7 @@ export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕外）。
   laser: {
-    name: '激光', icon: '光', element: null, main: true,
+    name: '激光', icon: '光', element: null, main: true, mainElement: 'light',
     desc: '持续照射近处的敌人，单体伤害高',
     range: 300,              // 攻击范围：怪要靠得比较近才开火
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
@@ -16,17 +16,54 @@ export const WEAPONS = {
     rampRate: 0.5,           // 满级"专注"：对同一目标每持续照射 1 秒，伤害 +50%（换目标清零）
     rampMax: 4,              // 专注伤害上限倍数（暂定，等有精英怪后再测要不要限制）
     levels: [
-      { dps: 50,  width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 65,  width: 1.1,  pierce: 0, desc: '伤害 +30%' },
-      { dps: 80,  width: 1.25, pierce: 0, desc: '伤害 +23%，光束变粗' },
-      { dps: 100, width: 1.35, pierce: 0, desc: '伤害 +25%' },
-      { dps: 130, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射，伤害越来越高' },
+      // width 只是视觉（光束越来越粗）；实际效果 = 伤害 + 射程（用户：粗细做视觉就行，效果是增伤 + 增加一定范围）
+      { dps: 57,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 75,  range: 320, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +20' },
+      { dps: 92,  range: 340, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +20' },
+      { dps: 115, range: 360, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +20' },
+      { dps: 150, range: 390, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
+    ],
+  },
+
+  // 主武器 · 暗（虚空）：向最近的敌人发射缓慢的虚空球，穿过的敌人周期受伤（附带最大生命百分比）并被吸向球心；
+  // Lv5 坍缩：球消散时向内塌缩，吸住并重创周围敌人。和激光不分强弱，只是玩法不同（群体控制 + 打厚血怪）。
+  voidorb: {
+    name: '虚空', icon: '暗', element: null, main: true, mainElement: 'void',
+    desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心',
+    range: 420,              // 索敌距离
+    speed: 150,              // 飞行速度（慢）
+    tick: 0.3,               // 同一个敌人在球里的伤害间隔
+    pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
+    pullRange: 2.2,          // 吸引范围 = 半径 × 2.2
+    bonusCap: 1,             // 多重施法最多 +1
+    levels: [
+      { damage: 10, cooldown: 1.4, count: 1, radius: 34, life: 2.4, pull: 60,  desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心' },
+      { damage: 13, cooldown: 1.3, count: 1, radius: 36, life: 2.6, pull: 70,  desc: '伤害 +3，冷却缩短' },
+      { damage: 15, cooldown: 1.3, count: 1, radius: 42, life: 2.8, pull: 85,  desc: '虚空球变大，吸力增强' },
+      { damage: 18, cooldown: 1.2, count: 2, radius: 44, life: 2.8, pull: 90,  desc: '虚空球 +1' },
+      { damage: 22, cooldown: 1.1, count: 2, radius: 48, life: 3.0, pull: 100, collapse: true, desc: '坍缩：虚空球消散时向内塌缩，吸住并重创周围敌人' },
+    ],
+  },
+
+  // 水电合成 · 雷霆风暴（只能通过融合获得）：自身周围风暴，不停向范围内随机敌人劈闪电（感电 + 潮湿），3 次内眩晕
+  storm: {
+    name: '雷霆风暴', icon: '电', element: 'thunder', hidden: true,
+    desc: '自身周围形成风暴，不停劈向范围内的敌人，连续被劈会眩晕',
+    marks: 3,                // 被劈满几次眩晕
+    markTime: 2.5,           // 印记的有效时间
+    stunTime: 0.9,
+    levels: [
+      { damage: 26, interval: 0.14, radius: 230, desc: '' },
+      { damage: 26, interval: 0.14, radius: 230, desc: '' },
+      { damage: 26, interval: 0.14, radius: 230, desc: '' },
+      { damage: 26, interval: 0.14, radius: 230, desc: '' },
+      { damage: 26, interval: 0.14, radius: 230, desc: '' },
     ],
   },
 
   // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
   meteor: {
-    name: '陨火', icon: '火', element: 'fire',
+    name: '陨火', icon: '火', element: 'fire', hidden: true, // 用户觉得像别的游戏的技能 → 不进选项，代码保留
     desc: '向敌群砸下陨石，爆炸并留下燃烧的地面',
     warnTime: 0.45,          // 预警圈时间
     fallTime: 0.28,          // 下落时间
@@ -42,18 +79,33 @@ export const WEAPONS = {
     ],
   },
 
-  // 毒 · 毒沼路径：走过的地方留下毒沼，踩进去的敌人叠加中毒（持续伤害 + 易伤）；站着不动不会留下新毒沼（鼓励走位）
+  // 毒 · 毒沼路径：走过的地方留下毒沼，踩进去的敌人叠加中毒（持续伤害 + 易伤）；站着不动不产生（鼓励走位）
+  // （火 → 路径 → 毒的来回见日志；最终：火 = 烈焰领域高频灼烧，毒 = 路径）
   trail: {
     name: '毒沼路径', icon: '毒', element: 'poison',
     desc: '走过的地方留下毒沼，踩到的敌人叠加中毒（持续伤害、受伤加深）',
     step: 26,                // 每移动多少像素留下一团毒沼
     tick: 0.5,               // 每团毒沼的结算间隔
+    glow: 0.2,               // 发光层透明度（毒暗）
     levels: [
-      { damage: 6,  radius: 30, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
-      { damage: 8,  radius: 34, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 10, radius: 38, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 13, radius: 44, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
-      { damage: 16, radius: 52, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+      { damage: 8,  radius: 30, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
+      { damage: 10,  radius: 34, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 13, radius: 38, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 17, radius: 44, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
+      { damage: 21, radius: 52, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+    ],
+  },
+
+  // 毒 · 瘴气（做了一版，火改成领域后两者重复 → 不进选项，代码保留）
+  miasma: {
+    name: '瘴气', icon: '毒', element: 'poison', hidden: true,
+    desc: '自身周围弥漫毒雾，持续叠加中毒（持续伤害、受伤加深）',
+    levels: [
+      { damage: 6,  tick: 0.5, radius: 115, slow: 0,    desc: '自身周围弥漫毒雾，持续叠加中毒' },
+      { damage: 8,  tick: 0.5, radius: 125, slow: 0,    desc: '伤害 +2，毒雾扩大' },
+      { damage: 9,  tick: 0.5, radius: 140, slow: 0.15, desc: '毒雾中的敌人减速 15%' },
+      { damage: 12, tick: 0.45, radius: 155, slow: 0.15, desc: '伤害 +3，结算更快，毒雾扩大' },
+      { damage: 15, tick: 0.4, radius: 175, slow: 0.2,  desc: '伤害 +3，毒雾扩大，减速 20%' },
     ],
   },
 
@@ -92,16 +144,17 @@ export const WEAPONS = {
     ],
   },
 
-  // 火 · 烈焰领域（R3 起不在升级选项里，代码保留，留作角色特殊能力）
+  // 火 · 烈焰领域：自身周围一圈火，高频（每 0.25 秒）伤害范围内所有敌人并叠灼烧——火 = 高频持续扣血；
+  // 和水（范围挂潮湿 buff）区分开；风的传染可以把灼烧扩散出去（用户）
   aura: {
-    name: '烈焰领域', icon: '火', element: 'fire', hidden: true,
-    desc: '自身周围燃起火焰领域，持续伤害并叠加灼烧',
+    name: '烈焰领域', icon: '火', element: 'fire',
+    desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人',
     levels: [
-      { damage: 8,  tick: 0.5, radius: 120, slow: 0,    desc: '自身周围燃起火焰领域，持续伤害并叠加灼烧' },
-      { damage: 11, tick: 0.5, radius: 130, slow: 0,    desc: '伤害 +3，范围扩大' },
-      { damage: 13, tick: 0.5, radius: 145, slow: 0.15, desc: '领域内敌人减速 15%' },
-      { damage: 17, tick: 0.45, radius: 160, slow: 0.15, desc: '伤害 +4，结算更快，范围扩大' },
-      { damage: 22, tick: 0.4, radius: 180, slow: 0.2,  desc: '伤害 +5，范围扩大，减速 20%' },
+      { damage: 3,  tick: 0.25, radius: 115, slow: 0,    desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人' },
+      { damage: 4,  tick: 0.25, radius: 125, slow: 0,    desc: '伤害 +25%，范围扩大' },
+      { damage: 5,  tick: 0.25, radius: 140, slow: 0.12, desc: '伤害 +20%，火中的敌人减速 12%' },
+      { damage: 7,  tick: 0.22, radius: 155, slow: 0.12, desc: '伤害 +33%，结算更快，范围扩大' },
+      { damage: 8, tick: 0.2,  radius: 175, slow: 0.18, desc: '伤害 +25%，结算更快，范围扩大' },
     ],
   },
 
@@ -112,11 +165,11 @@ export const WEAPONS = {
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 16, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 20, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
-      { damage: 24, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 30, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
-      { damage: 38, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
+      { damage: 13, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 16, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
+      { damage: 19, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 24, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
+      { damage: 30, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
     ],
   },
 
@@ -151,11 +204,11 @@ export const WEAPONS = {
     bounceRange: 190,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
-      { damage: 20, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
-      { damage: 25, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
-      { damage: 28, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
-      { damage: 34, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
-      { damage: 42, cooldown: 1.0, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
+      { damage: 17, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
+      { damage: 21, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
+      { damage: 24, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
+      { damage: 29, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
+      { damage: 36, cooldown: 1.0, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
     ],
   },
 
@@ -167,11 +220,11 @@ export const WEAPONS = {
     maxFreeze: 0.5,          // 满级后被冰锥打中的冻结秒数
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
     levels: [
-      { damage: 12, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结' },
-      { damage: 15, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +3' },
-      { damage: 18, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
-      { damage: 22, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +4' },
-      { damage: 27, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
+      { damage: 16, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结' },
+      { damage: 20, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +3' },
+      { damage: 23, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
+      { damage: 29, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +4' },
+      { damage: 35, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
     ],
   },
 };

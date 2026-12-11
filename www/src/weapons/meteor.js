@@ -36,7 +36,7 @@ export class Meteor extends WeaponBase {
     const s = this.stats;
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
-      this.timer = s.cooldown * player.stats.cooldownMul;
+      this.timer = s.cooldown * player.stats.cooldownMul * this.mod('cooldownMul', 1);
       const count = Math.min(d.maxPerCast, s.count + Math.min(1, player.stats.projectileBonus));
       for (let i = 0; i < count; i++) this.launch(i);
     }
@@ -104,9 +104,12 @@ export class Meteor extends WeaponBase {
     m.warn.setVisible(false);
     m.rock.setVisible(false);
     m.halo.setVisible(false);
-    const dmg = s.damage * player.stats.damageMul;
+    const dmg = s.damage * player.stats.damageMul * this.mod('damageMul', 1);
+    const kb = this.mod('knockback', 200);
     for (const e of grid.queryCircle(m.x, m.y, m.r, this._near)) {
-      if (!e.dead) this.hit(e, dmg, m.x, m.y, 200);
+      if (e.dead) continue;
+      this.hit(e, dmg, m.x, m.y, kb);
+      if (!e.dead && this.mod('stun', 0) > 0) this.ctx.combat.status.stun(e, this.mod('stun', 0));
     }
     const pal = this.palette;
     combat.flash(m.x, m.y, m.r * 2.6, pal.color, 0.9, 280);

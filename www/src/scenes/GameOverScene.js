@@ -1,6 +1,6 @@
 // 结算界面：死亡或胜利后显示本局数据，"再来一局"重新开始。
 // P4 在这里加入复活（复活币 / 魔晶）和金币结算。
-// 启动参数：{ victory, time, kills, level, onRestart() }
+// 启动参数：{ victory, time, kills, level, onRestart(), onChangeWeapon() }
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -62,5 +62,24 @@ export class GameOverScene extends Phaser.Scene {
       armed = false;
       data.onRestart();
     });
+
+    // 次要按钮：更换主武器（回到开局选择）
+    if (data.onChangeWeapon) {
+      const b2 = this.add.container(cx, 1010);
+      const bg2 = this.add.rectangle(0, 0, 320, 76, HEX.uiPanel, 0.9).setStrokeStyle(2, HEX.uiBorder, 1);
+      const l2 = this.add.text(0, 0, '更换主武器', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0.5);
+      b2.add([bg2, l2]);
+      b2.setSize(320, 76).setInteractive({ useHandCursor: true });
+      let armed2 = false;
+      b2.on('pointerover', () => bg2.setStrokeStyle(2, HEX.uiAccent, 1));
+      b2.on('pointerdown', () => { armed2 = true; b2.setScale(0.97); });
+      b2.on('pointerout', () => { armed2 = false; b2.setScale(1); bg2.setStrokeStyle(2, HEX.uiBorder, 1); });
+      b2.on('pointerup', () => {
+        b2.setScale(1);
+        if (!armed2 || this.time.now - openedAt < 400) return;
+        armed2 = false;
+        data.onChangeWeapon();
+      });
+    }
   }
 }

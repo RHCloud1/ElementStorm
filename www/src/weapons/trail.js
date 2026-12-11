@@ -1,6 +1,6 @@
-// 毒 · 毒沼路径（原燃烧路径，用户觉得路径更适合毒）：玩家每移动 step 像素在脚下留下一团毒沼，持续 duration 秒；
-// 每团每 tick 秒伤害范围内的敌人并叠中毒（毒的特性：持续伤害 + 易伤）。站着不动不会产生新毒沼——要走位，不能完全挂机。
-// 外观：黑绿色的沼底（普通混合，压暗地面）+ 深黄绿微光（ADD）+ 冒出的气泡，画在怪物下面。
+// 路径类技能（当前用于 毒 · 毒沼路径）：玩家每移动 step 像素在脚下留下一团，持续 duration 秒；每团每 tick 秒伤害范围内的敌人并附带元素。
+// 站着不动不会产生新的——要走位，不能完全挂机。元素换成火时就是燃烧路径（曾经用过）。
+// 外观：暗色底（毒 = 黑绿沼底 / 火 = 烧焦地面，普通混合）+ 元素色微光（ADD，亮度 def.glow）+ 气泡或火苗，画在怪物下面。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
@@ -52,11 +52,13 @@ export class Trail extends WeaponBase {
     f.dmg = s.damage * player.stats.damageMul;
     f.seed = Math.random() * 10;
     f.setPosition(x, y).setTint(pal.color).setScale((f.r * 2.4) / 128);
-    f.base.setPosition(x, y).setTint(pal.dark ?? 0x000000).setScale((f.r * 2.6) / 128, (f.r * 2.0) / 128).setVisible(true);
+    f.base.setPosition(x, y).setTint(pal.dark ?? pal.scorch ?? 0x000000).setScale((f.r * 2.6) / 128, (f.r * 2.0) / 128).setVisible(true);
     f.core.setPosition(x, y).setTint(pal.core).setScale((f.r * 0.9) / 128).setVisible(true);
     if (!this.flames || this.flamesFor !== pal) {
       this.flamesFor = pal;
-      this.flames = this.ctx.combat.emitter('ember', pal.core, { speed: 25, life: 800, scale: 0.6 }); // 气泡：慢、小
+      this.flames = pal.dark !== undefined
+        ? this.ctx.combat.emitter('ember', pal.core, { speed: 22, life: 850, scale: 0.6, gravityY: -25 })  // 毒：慢慢冒的气泡
+        : this.ctx.combat.emitter('ember', pal.color, { speed: 30, life: 620, scale: 0.95, gravityY: -200 }); // 火：往上飘的火苗
     }
   }
 
@@ -74,10 +76,11 @@ export class Trail extends WeaponBase {
       f.tickT -= dt;
       const fade = Math.min(1, f.life / 0.6) * Math.min(1, (f.maxLife - f.life) / 0.15);
       const flick = 0.8 + Math.sin(f.life * 18 + f.seed) * 0.12 + Math.random() * 0.08;
-      f.setAlpha(0.2 * fade * flick);
-      f.base.setAlpha(0.9 * fade);
-      f.core.setAlpha(0.1 * fade * flick);
-      if (Math.random() < 0.1) this.flames.emitParticleAt(f.x + (Math.random() - 0.5) * f.r * 1.4, f.y + (Math.random() - 0.5) * f.r * 0.8, 1);
+      const glow = this.def.glow ?? 0.3;
+      f.setAlpha(glow * fade * flick);
+      f.base.setAlpha(0.7 * fade);
+      f.core.setAlpha(glow * 0.7 * fade * flick);
+      if (Math.random() < 0.16) this.flames.emitParticleAt(f.x + (Math.random() - 0.5) * f.r * 1.4, f.y + (Math.random() - 0.5) * f.r * 0.8, 1);
       if (f.tickT <= 0) {
         f.tickT = tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {

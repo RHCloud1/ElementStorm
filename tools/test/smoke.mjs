@@ -80,11 +80,16 @@ async function pickIfLevelUp() {
 
 try {
   await page.goto(url, { waitUntil: 'load' });
+  // 开局选择主武器界面 → 截图 → 选激光
+  await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
+  await sleep(1500);
+  await shot('00-weapon-select');
+  await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
   await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
   await sleep(1500);
   await step('01-start');
 
-  // 前期强度：只有开局配置，机器人走位（绕圈 + 躲怪）快进 120 秒，升级时自动选第一项，看能不能活、升到几级
+  // 前期强度：只有开局配置，机器人走位（绕圈 + 躲怪）快进 300 秒，升级时自动选第一项，看能不能活、升到几级
   report.early = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const realDir = gs.inputCtl.getDirection;
@@ -110,7 +115,7 @@ try {
     };
     const picks = [];
     const marks = [];
-    for (let i = 0; i < Math.round(120 / 0.033) && !gs.run.over; i++) {
+    for (let i = 0; i < Math.round(300 / 0.033) && !gs.run.over; i++) {
       gs.update(0, 33);
       while (gs.xp.pending > 0) {
         const c = gs.upgrades.choices(3)[0];
@@ -228,6 +233,26 @@ try {
   }
   await sleep(2500);
   await step('07-restart');
+
+  // 暗主武器：结算 → 更换主武器 → 选虚空，快进看效果
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.changeWeapon();
+  });
+  await page.waitForFunction(() => window.__ES.scene.getScene('WeaponSelect').sys.isActive(), null, { timeout: 10000 });
+  await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('voidorb'));
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive() && window.__ES.scene.getScene('Game').weapons?.has('voidorb'), null, { timeout: 20000 });
+  report.dark = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const w = gs.weapons;
+    while (w.levelOf('voidorb') < 5) w.levelUp('voidorb');
+    gs.player.stats.maxHp = gs.player.hp = 99999;
+    gs.run.time = 120;
+    return w.owned.get('voidorb').level;
+  });
+  await simulate(12);
+  await sleep(1500);
+  await step('08-dark-weapon');
 } catch (e) {
   report.errors.push('TEST: ' + String(e.stack || e));
   await shot('99-failure').catch(() => {});

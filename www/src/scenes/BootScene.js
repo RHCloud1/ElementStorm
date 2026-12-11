@@ -8,7 +8,7 @@ export const SPRITE_KEYS = [
   'player', 'player_core', 'slime', 'bat',
   'glow', 'orb', 'spark', 'ember', 'ring', 'gem',
   'wave', 'blade', 'shard', 'beam', 'bloom', 'tornado',
-  'item_magnet', 'item_shield', 'item_heal', 'item_bomb', 'spike', 'iceblock',
+  'item_magnet', 'item_shield', 'item_heal', 'item_bomb', 'spike', 'iceblock', 'boulder',
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -32,6 +32,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('Game');
+    this.scene.start('WeaponSelect');
   }
 }

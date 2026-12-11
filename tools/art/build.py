@@ -45,6 +45,7 @@ SPRITES = {
     'bloom': sprites.bloom,
     'gem': sprites.gem,
     'spike': sprites.spike,
+    'boulder': sprites.boulder,
     'iceblock': sprites.iceblock,
     'item_magnet': sprites.item_magnet,
     'item_shield': sprites.item_shield,

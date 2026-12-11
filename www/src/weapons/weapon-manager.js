@@ -1,6 +1,7 @@
 // 管理玩家已拥有的技能（主武器激光 + 元素技能）。新增技能：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
-import { Aura } from './aura.js';
+import { Aura, Miasma } from './aura.js';
 import { Laser } from './laser.js';
+import { VoidOrb } from './voidorb.js';
 import { ChainLightning } from './chain.js';
 import { Nova } from './nova.js';
 import { Orbit } from './orbit.js';
@@ -8,12 +9,15 @@ import { Trail } from './trail.js';
 import { Meteor } from './meteor.js';
 import { Fissure } from './fissure.js';
 import { Guard } from './guard.js';
+import { Storm } from './storm.js';
 import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
 const REGISTRY = {
   aura: Aura,
+  miasma: Miasma,
   laser: Laser,
+  voidorb: VoidOrb,
   chain: ChainLightning,
   nova: Nova,
   orbit: Orbit,
@@ -21,6 +25,7 @@ const REGISTRY = {
   meteor: Meteor,
   fissure: Fissure,
   guard: Guard,
+  storm: Storm,
   tornado: Tornado,
 };
 
@@ -61,15 +66,29 @@ export class WeaponManager {
     if (w && w.level < this.maxLevel(id)) w.level++;
   }
 
-  // 融合（条件由 upgrades.js 判断）：主体获得融合加成；材料技能"被吸收"——
-  // 从技能栏移除（不占格子、不能再升级、不再刷出），但它的效果保留，由主体代为运行 → 融合后一定不比原来弱
+  // 融合（条件由 upgrades.js 判断）：材料技能被**消耗**（移除、不再刷出），它的关键效果并入主体，
+  // 主体伤害大幅提升（config/fusions.js 的 dmgMul + mods）→ 融合后不比原来两者弱（用户：要消耗，但要用数值和效果补回来）
   fuse(hostId, materialId, fusion) {
     const host = this.owned.get(hostId);
     const mat = this.owned.get(materialId);
-    if (!host || !mat || host.fused) return;
+    if (!host || !mat || host.fused || host.locked) return;
+    if (fusion.result) {
+      // 合成新技能（例：火土 → 陨火）：新技能满级登场，主体和材料都被消耗，新技能不能再融合
+      const R = new REGISTRY[fusion.result](this.ctx);
+      R.level = this.maxLevel(fusion.result);
+      R.fusion = fusion;
+      R.locked = true;
+      host.destroy();
+      mat.destroy();
+      this.owned.delete(hostId);
+      this.owned.delete(materialId);
+      this.consumed.add(host.def.element);
+      this.consumed.add(mat.def.element);
+      this.owned.set(fusion.result, R);
+      return;
+    }
     host.fuse(mat.def.element, fusion);
-    host.absorbed = mat;
-    mat.absorbedBy = host;
+    mat.destroy();
     this.owned.delete(materialId);
     this.consumed.add(mat.def.element);
   }
@@ -84,7 +103,7 @@ export class WeaponManager {
   update(dt) {
     for (const w of this.owned.values()) {
       w.update(dt);
-      if (w.absorbed) w.absorbed.update(dt); // 被吸收的材料技能继续生效
+      if (w.absorbed) for (const a of w.absorbed) a.update(dt); // 被吸收的技能继续生效
     }
   }
 }

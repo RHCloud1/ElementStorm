@@ -1,5 +1,5 @@
 // 刷怪：按 SPAWN_TABLE 在屏幕外的圆环上生成敌人；把跑太远的敌人挪到玩家前方。
-import { SPAWN_TABLE, ENEMIES, enemyHpMul, SPAWN_MARGIN, RECYCLE_FACTOR } from '../config/enemies.js';
+import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN_MARGIN, RECYCLE_FACTOR } from '../config/enemies.js';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { randRange } from '../core/math.js';
 
@@ -34,6 +34,7 @@ export class Spawner {
 
     this.acc += rate * dt;
     const hpMul = enemyHpMul(t);
+    this.dmgMul = enemyDmgMul(t);
     while (this.acc >= 1) {
       this.acc -= 1;
       this.spawnFrom(seg, hpMul);
@@ -72,7 +73,7 @@ export class Spawner {
       if (this.enemies.count >= this.enemies.pool.max) return;
       const ox = n > 1 ? randRange(-40, 40) : 0;
       const oy = n > 1 ? randRange(-40, 40) : 0;
-      this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul);
+      this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul, this.dmgMul || 1);
     }
   }
 

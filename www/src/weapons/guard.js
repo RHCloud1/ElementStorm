@@ -1,6 +1,6 @@
 // 土 · 岩盾（防御向）：身边环绕 charges 块岩石护甲；受到伤害时消耗一块抵挡这次伤害，并在身边震出一圈岩刺
 // （范围伤害 + 眩晕 + 击退）。护甲每 regen 秒恢复一块；护甲满时每 pulse 秒主动震地一次，保证有输出。
-// 外观：护甲 = 环绕的小岩刺（琥珀褐）+ 微光；震地 = 一圈岩刺破土伸出又下沉 + 冲击环 + 尘土 + 脚下暗色裂痕 + 震屏。
+// 外观：护甲 = 环绕的圆润石块（琥珀褐，轻微浮动）+ 微光；震地 = 一圈岩刺破土伸出又下沉 + 冲击环 + 尘土 + 脚下暗色裂痕 + 震屏。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
@@ -20,7 +20,7 @@ export class Guard extends WeaponBase {
     this.tintedAs = null;
     this.plates = [];
     for (let i = 0; i < MAX_CHARGES; i++) {
-      const p = scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.7).setDepth(DEPTH.player + 1).setVisible(false);
+      const p = scene.add.image(0, 0, 'boulder').setDepth(DEPTH.player + 1).setVisible(false); // 圆润石块（用户觉得岩刺形状怪）
       p.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.player - 1).setBlendMode(ADD).setVisible(false);
       this.plates.push(p);
     }
@@ -87,8 +87,9 @@ export class Guard extends WeaponBase {
       const a = this.angle + (i / Math.max(1, this.charges)) * Math.PI * 2;
       const x = player.x + Math.cos(a) * this.def.orbit;
       const y = player.y + Math.sin(a) * this.def.orbit * 0.6 + 6;
-      p.setPosition(x, y).setScale(0.55).setDepth(Math.sin(a) > 0 ? DEPTH.player + 1 : DEPTH.player - 1);
-      p.glow.setPosition(x, y - 8).setScale(0.4).setAlpha(0.35);
+      p.setPosition(x, y + Math.sin(this.angle * 2 + i) * 3).setScale(0.9).setRotation(Math.sin(this.angle + i) * 0.3)
+        .setDepth(Math.sin(a) > 0 ? DEPTH.player + 1 : DEPTH.player - 1);
+      p.glow.setPosition(x, y).setScale(0.35).setAlpha(0.3);
     }
 
     this.updateSpikes(dt);
@@ -102,7 +103,7 @@ export class Guard extends WeaponBase {
     const r = s.radius * player.stats.areaMul;
     const dmg = s.damage * player.stats.damageMul;
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
-      if (!e.dead) this.hit(e, dmg, player.x, player.y, 220);
+      if (!e.dead) this.hit(e, dmg, player.x, player.y, 260); // × 土的击退倍率 2 → 强击退
     }
     const n = this.def.ringSpikes;
     for (let i = 0; i < n; i++) {
@@ -145,6 +146,8 @@ export class Guard extends WeaponBase {
   }
 
   destroy() {
+    this.charges = 0;
+    this.ctx.player.absorbHit = null; // 被融合消耗：不再挡伤害
     for (const p of this.plates) {
       p.setVisible(false);
       p.glow.setVisible(false);

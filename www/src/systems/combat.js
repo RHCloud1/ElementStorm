@@ -65,8 +65,8 @@ export class Combat {
     o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
     o.color = element ? ELEMENTS[element].text : opts.color;
     o.small = opts.small || false;
-    o.fx = element || 'light'; // 没有元素的命中来自激光（光）→ 光的击杀特效
-    o.fx2 = w.fused ? (w.def.element || 'light') : null; // 融合技能：主体自己的元素作为第二击杀特效
+    o.fx = element || w.def.mainElement || 'light'; // 没有元素的命中来自主武器（光 / 暗）→ 对应击杀特效
+    o.fx2 = w.fused ? (w.def.element || w.def.mainElement || 'light') : null; // 融合技能：主体自己的元素作为第二击杀特效
     const x = e.x;
     const y = e.y;
     this.damage(e, amount, o);
@@ -267,14 +267,15 @@ export class Combat {
     const s = this.streaks.obtain();
     if (!s) return;
     const len = Math.hypot(x2 - x1, y2 - y1);
-    s.setPosition(x1, y1).setRotation(Math.atan2(y2 - y1, x2 - x1)).setTint(color).setAlpha(1).setScale(0.05, 0.5);
+    s.setPosition(x1, y1).setRotation(Math.atan2(y2 - y1, x2 - x1)).setTint(color).setAlpha(1).setScale(0.05, 0.9);
     this.scene.tweens.add({
-      targets: s, scaleX: len / 64, duration: 140, ease: 'Quad.easeOut',
+      targets: s, scaleX: len / 64, duration: 160, ease: 'Quad.easeOut',
       onComplete: () => this.scene.tweens.add({
-        targets: s, alpha: 0, duration: 220, onComplete: () => this.streaks.release(s),
+        targets: s, alpha: 0, duration: 380, onComplete: () => this.streaks.release(s),
       }),
     });
-    this.burst(x2, y2, color, 3, 'spark', { speed: 140, life: 240, scale: 0.6 });
+    this.burst(x2, y2, color, 5, 'spark', { speed: 160, life: 300, scale: 0.7 });
+    this.flash(x2, y2, 60, color, 0.6, 220);
   }
 
   // 冻结特效：冰晶迸开 + 冷光（status.freeze 刚冻住时调用）

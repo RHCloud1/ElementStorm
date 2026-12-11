@@ -6,16 +6,17 @@
 //   风 吹飞：被吹向远离攻击者的方向，边转边飞边淡出，带绿色风痕
 //   光 消散：变成白黄色剪影，缩小消散成光点
 //   毒 腐化：变成黑绿色，慢慢瘫软化成一滩，冒毒泡
+//   暗 湮灭：变成黑紫剪影，边旋转边缩成一点，紫色闪光
 //   土 石化碎裂：变成岩石色，抖动后碎成石块往下掉
 //   其他：眼睛颜色的碎光（原来的效果）
 // 尸体是独立的图片池（敌人对象立刻回收，不影响刷怪上限）；池满了就只放粒子。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
-import { ELEMENTS, LIGHT } from '../config/elements.js';
+import { ELEMENTS, LIGHT, VOID } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const DURATION = { thunder: 0.5, fire: 0.75, ice: 0.12, water: 0.32, wind: 0.5, light: 0.32, poison: 0.6, earth: 0.45 };
+const DURATION = { thunder: 0.5, fire: 0.75, ice: 0.12, water: 0.32, wind: 0.5, light: 0.32, poison: 0.6, earth: 0.45, void: 0.4 };
 const CHAR = 0x2a1a14;      // 烧焦色
 const SHOCKED = 0x1c1c2e;   // 电焦色
 
@@ -79,6 +80,10 @@ export class DeathFx {
       case 'earth':
         if (secondary) c.burst(e.x, e.y, ELEMENTS.earth.color, 6, 'shard', { speed: 200, life: 420, scale: 0.26 });
         return true; // 主元素时碎石在尸体动画末尾放
+      case 'void':
+        c.burst(e.x, e.y, VOID.core, Math.round(7 * n), 'spark', { speed: 160, life: 300, scale: 0.6 });
+        c.flash(e.x, e.y, e.radius * 2.4, VOID.color, 0.6, 220);
+        return true;
       case 'light':
         c.burst(e.x, e.y, LIGHT.core, Math.round(8 * n), 'ember', { speed: 90, life: 520, scale: 0.7 });
         c.flash(e.x, e.y, e.radius * 2.4, LIGHT.color, 0.5, 200);
@@ -120,6 +125,7 @@ export class DeathFx {
     if (kind === 'ice') k.setTintFill(HEX.frozen);
     if (kind === 'water') k.setTintFill(ELEMENTS.water.color);
     if (kind === 'light') k.setTintFill(LIGHT.core);
+    if (kind === 'void') k.setTintFill(VOID.dark);
     if (kind === 'poison') k.setTint(ELEMENTS.poison.dark);
     if (kind === 'earth') k.setTintFill(ELEMENTS.earth.color);
     return k;
@@ -163,6 +169,10 @@ export class DeathFx {
           break;
         case 'light':
           k.setScale(k.sx * (1 - u * 0.8), k.sy * (1 - u * 0.8)).setAlpha(1 - u);
+          break;
+        case 'void':
+          k.rotation += 10 * dt;
+          k.setScale(k.sx * (1 - u), k.sy * (1 - u));
           break;
         case 'poison':
           k.setScale(k.sx * (1 + u * 0.4), k.sy * (1 - u * 0.7)).setAlpha(1 - u * u);

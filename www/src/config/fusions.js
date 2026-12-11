@@ -1,51 +1,66 @@
 // 融合：六个元素（光=激光、火、水、风、电、冰）两两组合，共 15 组（用户指定），先每组一个方向。
 // 条件：两个技能都满级，升级时随机刷出融合卡片。
-// 结果：主体（host）升级成融合技能；材料技能被"吸收"——从技能栏移除、不再刷出、不能再升级，
-//       但它的效果保留（由主体代为运行），所以融合后一定不比原来弱（用户要求）。
+// 结果：主体（host）升级成融合技能；材料技能被**消耗**（移除、不再刷出），它的关键效果做进主体 + 伤害倍数补偿，
+//       融合后不比原来两者弱（用户：要消耗，但要在数值和效果上补回来）。
 // 通用效果：主体保留自己的攻击方式，命中附带材料的元素、伤害 × dmgMul（默认 2，旋风 2.5）；配色主体为主、材料点缀。
-// 用户要求：合成后的伤害至少是原来两者之和——材料技能被吸收后照常释放 + 主体伤害翻倍，总输出一定超过两者之和。
+// 用户要求：合成后至少是原来两者之和——材料消耗，靠 dmgMul + mods 把材料的作用补进主体。
 // dual：命中时额外施加主体自身元素的特性（例如冰潮环既潮湿又叠寒冷）。
-// reserved：不搭的组合，先预留不开放。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
+// reserved：不搭 / 还没想好的组合，先预留不开放。result：合成出一个新技能（主体和材料都被吸收）。
+// 激光为主体的组合：任意元素技能满级后就可能刷出（激光不需要满级；但激光满级的"专注"仍要激光自己 Lv5）。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
 // mods：数值调整/专属效果，由各技能类读取（weapon.mod(key, 默认值)），支持的键：
 //   laser   rangeMul beamsAdd pierceAdd widthMul slowTarget noTrait pushback frozenBonus
-//           splashRadius splashMul splashSlow freezeAfter freezeTime（冷冻光束：目标周围溅射减速、持续照射短暂冻结）
+//           splashRadius splashMul splashSlow splashTrait splashKnock freezeAfter freezeTime（目标周围溅射：减速 / 元素 / 击退 / 持续照射冻结）
 //           pullToBeam pullWidth（真空射线：把光束两侧的敌人吸到光束上）
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰) airTimeMul(浮空时间倍数) lifeMul(持续时间倍数)
 //   nova    wavesAdd radiusMul
-//   orbit   countAdd orbitMul sizeMul
+//   orbit   countAdd orbitMul sizeMul knockback
 //   chain   targetsAdd chainsAdd
+//   voidorb countAdd radiusMul pullMul speedMul lifeMul
+//   meteor  damageMul cooldownMul knockback stun（合成技能）
 
 export const FUSION_WEIGHT = 4;    // 融合卡片的出现权重（随机刷出，不是必出）
-export const FUSION_DMG_MUL = 2;   // 融合技能本身的伤害倍数（被吸收的材料技能还会照常释放，所以总输出 ≥ 两者之和）
-const LOW_DMG_HOST = 2.5;          // 旋风本体伤害低（以控制为主），它的融合给更高倍数，明显增伤
+export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以单独写 dmgMul）
 
+// 每组的补偿思路：材料被消耗 → 把材料的关键效果做进主体（mods）+ 伤害倍数，让融合后 ≥ 原来两者之和
 export const PAIRS = [
-  // 风
-  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风（伤害大幅提升），沿途留下火焰地面', mods: { trailFire: 1, radiusMul: 1.15 }, dmgMul: LOW_DMG_HOST },
-  { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风（伤害大幅提升），命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: LOW_DMG_HOST },
-  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡（伤害大幅提升），强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 }, dmgMul: LOW_DMG_HOST },
-  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久：浮空时间 ×1.8、龙卷风持续更久，叠寒冷减速（伤害大幅提升）', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3 }, dmgMul: LOW_DMG_HOST },
-  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2、传染状态；龙卷风照常推出', mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140 } },
+  // 风（旋风本体伤害低，融合给 ×3）
+  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3、灼烧，沿途留下火焰地面', mods: { trailFire: 1, radiusMul: 1.15 }, dmgMul: 3 },
+  { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
+  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡：伤害 ×3、潮湿，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 }, dmgMul: 3 },
+  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3 }, dmgMul: 3 },
+  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2，伤害 ×2，传染状态', mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140 }, dmgMul: 2 },
   // 电
-  { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '每跳叠寒冷，同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true },
-  { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
-  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '每跳灼烧并可触发超载，弹跳 +2', mods: { targetsAdd: 2 }, dual: true },
-  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程大幅增加，同时照射 3 个目标（连锁闪电照常释放）', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true } },
+  { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.2，每跳叠寒冷（冻结），同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true, dmgMul: 2.2 },
+  // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
+  { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴，不停劈向范围内的敌人（潮湿 + 感电），连续被劈会眩晕', mods: {} },
+  // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
+  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.2，每跳灼烧并可触发超载，弹跳 +2', mods: { targetsAdd: 2 }, dual: true, dmgMul: 2.2 },
+  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
+  // 暗（虚空主武器）：用户说还没想好的组合先不做 → 预留
+  { reserved: true, els: ['void', 'fire'],    host: 'voidorb', name: '炼狱黑洞', desc: '虚空球燃起黑炎，穿过的敌人叠灼烧', mods: { radiusMul: 1.1 } },
+  { reserved: true, els: ['void', 'ice'],     host: 'voidorb', name: '永冻奇点', desc: '球内敌人叠寒冷冻结', mods: { radiusMul: 1.15 } },
+  { reserved: true, els: ['void', 'thunder'], host: 'voidorb', name: '雷暴奇点', desc: '虚空球放出电弧连锁，数量 +1', mods: { countAdd: 1 } },
+  { reserved: true, els: ['void', 'water'],   host: 'voidorb', name: '深渊漩涡', desc: '吸力和范围大幅增强', mods: { radiusMul: 1.35, pullMul: 1.8 } },
+  { reserved: true, els: ['void', 'wind'],    host: 'voidorb', name: '虚空风暴', desc: '飞得更快更远，数量 +1', mods: { countAdd: 1, speedMul: 1.6, lifeMul: 1.3 } },
+  // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
+  { els: ['fire', 'earth'], host: 'aura', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
+    mods: { damageMul: 2, cooldownMul: 0.5, knockback: 340, stun: 0.6 } },
   // 冰
-  { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2 并变大，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25 }, dual: true },
+  { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、变大、击退更强，伤害 ×2.2，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25, orbitMul: 1.2, knockback: 200 }, dual: true, dmgMul: 2.2 },
   { els: ['ice', 'fire'], reserved: true },
-  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '目标减速 60%，目标周围的敌人受到较低伤害并减速，持续被照会短暂冻结；冰锥照常环绕',
-    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 90, splashMul: 0.35, splashSlow: 0.4, freezeAfter: 1.2, freezeTime: 0.45 } },
+  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2；目标减速 60%，周围敌人低伤害 + 减速，持续照射短暂冻结；射程比冰锥远',
+    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 90, splashMul: 0.35, splashSlow: 0.4, freezeAfter: 1.2, freezeTime: 0.45 }, dmgMul: 2 },
   // 水
   { els: ['water', 'fire'], reserved: true },
-  { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '更粗的水柱，穿透 +2，潮湿并推开目标', mods: { widthMul: 1.8, pierceAdd: 2, pushback: 35 } },
+  { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',
+    mods: { widthMul: 1.8, pierceAdd: 2, splashRadius: 95, splashMul: 0.5, splashTrait: true, splashKnock: 240 }, dmgMul: 2 },
   // 火
-  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害大幅提升，持续灼烧叠层', mods: { widthMul: 1.2 }, dmgMul: 2.4 },
+  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害 ×2.4，持续灼烧叠层；目标周围的敌人也被点燃', mods: { widthMul: 1.2, splashRadius: 75, splashMul: 0.3, splashTrait: true }, dmgMul: 2.4 },
 ];
 
-// 技能的元素（激光算"光"）
+// 技能的元素（主武器：激光 = 光、虚空 = 暗）
 export function elementOfSkill(def) {
-  return def.element || 'light';
+  return def.element || def.mainElement || 'light';
 }
 
 // R2 的"主体:元素"融合表：R3 起不再随机刷出，保留留作角色特殊能力（例如某角色可以多融合一次）。

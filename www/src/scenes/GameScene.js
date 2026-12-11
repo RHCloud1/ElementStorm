@@ -18,6 +18,11 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  // data.main：开局选择的主武器 id（laser / voidorb），由 WeaponSelectScene 传入
+  init(data) {
+    this.mainWeapon = (data && data.main) || 'laser';
+  }
+
   create() {
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
@@ -45,7 +50,8 @@ export class GameScene extends Phaser.Scene {
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
-    this.weapons.add('laser'); // 主武器；P4 再按所选角色加一个起始元素技能
+    this.weapons.add(this.mainWeapon); // 开局选的主武器；P4 再按所选角色加一个起始元素技能
+    this.player.setPalette(this.weapons.owned.get(this.mainWeapon).palette);
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
@@ -80,6 +86,7 @@ export class GameScene extends Phaser.Scene {
     this.combat.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);
+    this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
     this.ground.tilePositionX = this.player.x - GAME_WIDTH / 2;
@@ -125,6 +132,7 @@ export class GameScene extends Phaser.Scene {
         kills: run.kills,
         level: run.level,
         onRestart: () => this.restartRun(),
+        onChangeWeapon: () => this.changeWeapon(),
       });
     });
   }
@@ -132,6 +140,13 @@ export class GameScene extends Phaser.Scene {
   restartRun() {
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    this.scene.restart();
+    this.scene.restart({ main: this.mainWeapon });
+  }
+
+  // 结算后回到主武器选择
+  changeWeapon() {
+    this.scene.stop('GameOver');
+    this.scene.stop('Hud');
+    this.scene.start('WeaponSelect');
   }
 }

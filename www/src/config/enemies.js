@@ -6,31 +6,37 @@ import { HEX } from './palette.js';
 export const ENEMIES = {
   slime: {
     name: '史莱姆', texture: 'slime',
-    hp: 22, speed: 70, damage: 8, radius: 20, xp: 2,   // 血量加厚：不再一碰就死，控制效果看得见
+    hp: 38, speed: 70, damage: 8, radius: 20, xp: 3,   // 血量加厚：不再一碰就死，控制效果看得见
     knockbackResist: 0,       // 0 = 完全吃击退，1 = 免疫
     eye: HEX.eyeAcid, anim: 'squash',
   },
   bat: {
     name: '蝙蝠', texture: 'bat',
-    hp: 12, speed: 135, damage: 6, radius: 18, xp: 1,
+    hp: 20, speed: 135, damage: 6, radius: 18, xp: 2,
     knockbackResist: 0,
     group: 4,                 // 成群出现
     eye: HEX.eyeBlood, anim: 'flap',
   },
 };
 
-// 刷怪时间表：time 秒以后使用这一段，rate = 每秒刷新只数（段内随时间线性增长到 rateEnd）
+// 刷怪时间表（数量比最初 ×1.3：用户要怪多一点、经验多一点）：time 秒以后使用这一段，rate = 每秒刷新只数（段内随时间线性增长到 rateEnd）
 export const SPAWN_TABLE = [
-  { time: 0,   rate: 1.0, rateEnd: 2.0, types: [['slime', 1]] },
-  { time: 60,  rate: 2.0, rateEnd: 3.5, types: [['slime', 3], ['bat', 1]] },
-  { time: 180, rate: 3.5, rateEnd: 5.5, types: [['slime', 2], ['bat', 2]] },
-  { time: 360, rate: 5.5, rateEnd: 8.0, types: [['slime', 1], ['bat', 2]] },
-  { time: 600, rate: 8.0, rateEnd: 10,  types: [['slime', 1], ['bat', 1]] },
+  { time: 0,   rate: 1.3, rateEnd: 2.6, types: [['slime', 1]] },
+  { time: 60,  rate: 2.6, rateEnd: 4.5, types: [['slime', 3], ['bat', 1]] },
+  { time: 180, rate: 4.5, rateEnd: 7.2, types: [['slime', 2], ['bat', 2]] },
+  { time: 360, rate: 7.2, rateEnd: 10.4, types: [['slime', 1], ['bat', 2]] },
+  { time: 600, rate: 10.4, rateEnd: 13.0,  types: [['slime', 1], ['bat', 1]] },
 ];
 
 // 敌人血量随时间增长的倍率
 export function enemyHpMul(t) {
-  return 1 + t / 150; // 5 分钟 ×3（R2.3 从 /90 放缓）
+  // 后期加速变强（用户：后期怪的强度增加一点，不然一个技能就够了）：5 分钟 ×4.5、8 分钟 ×8、10 分钟 ×10
+  return 1 + t / 120 + (t / 300) ** 2;
+}
+
+// 敌人接触伤害随时间增长的倍率（10 分钟 ×2）
+export function enemyDmgMul(t) {
+  return 1 + t / 600;
 }
 
 export const SPAWN_MARGIN = 60;   // 在屏幕外多远刷出
