@@ -59,7 +59,7 @@ export class UpgradeSystem {
       out.push({
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
         name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
-        color: def.element ? ELEMENTS[def.element].color : HEX.arcane, icon: def.icon,
+        color: def.element ? ELEMENTS[def.element].color : HEX.light, icon: def.icon,
         hint: lv === 0 ? this.reactionHint(id) : null,
         weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
       });

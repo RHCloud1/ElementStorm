@@ -28,19 +28,23 @@ PALETTE = {
     'playerEye':   '#fff4d6',
 
     # 五元素（主色 / 核心高光）
-    'fire':        '#ff6b2c',
-    'fireCore':    '#ffe2a8',
-    'water':       '#2f9bff',
-    'waterCore':   '#c6ecff',
-    'wind':        '#35f2a8',
-    'windCore':    '#d8fff0',
-    'thunder':     '#b06bff',
-    'thunderCore': '#f3e6ff',
-    'ice':         '#6fe3ff',
+    'fire':        '#ff4a26',   # 红橙，偏红
+    'fireCore':    '#ffd0a0',
+    'water':       '#3a86ff',   # 中蓝
+    'waterCore':   '#cfe2ff',
+    'wind':        '#3ee07a',   # 绿
+    'windCore':    '#dcffe6',
+    'thunder':     '#6a5cff',   # 靛蓝 / 蓝紫
+    'thunderCore': '#e2deff',
+    'ice':         '#bfe9ff',   # 蓝白
     'iceCore':     '#ffffff',
-    'frozen':      '#8fdcff',
+    'frozen':      '#9fd6ff',
 
-    # 未融合武器的中性"秘法"色（融合后换成元素色）
+    # 光（激光主武器，黄色）与龙卷风本体（灰白）
+    'light':       '#ffd23f',
+    'lightCore':   '#fff6cf',
+    'gale':        '#e3ebe7',
+    # 旧的中性"秘法"色（现在不用，保留）
     'arcane':      '#b9a6ff',
     'arcaneCore':  '#f3eeff',   # 冻结时敌人整体填充色（冰雕）
 

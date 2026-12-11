@@ -1,7 +1,7 @@
 // 技能基类：等级、数值、元素/融合元素、颜色。具体技能继承它并实现 update(dt)。
 // 颜色：融合元素色 > 技能自身元素色 > 中性秘法色（激光）。每次生成弹体时读取，融合后立即生效。
 import { WEAPONS } from '../config/weapons.js';
-import { ELEMENTS, ARCANE } from '../config/elements.js';
+import { ELEMENTS, LIGHT } from '../config/elements.js';
 import { fusionOf, FUSION_DMG_MUL } from '../config/fusions.js';
 
 export class WeaponBase {
@@ -34,7 +34,7 @@ export class WeaponBase {
   // { color, core, text }
   get palette() {
     const el = this.fused || this.def.element;
-    return el ? ELEMENTS[el] : ARCANE;
+    return el ? ELEMENTS[el] : LIGHT;
   }
 
   // 命中敌人：统一走 combat.hit（元素核心、融合、暴击、反应都在里面）

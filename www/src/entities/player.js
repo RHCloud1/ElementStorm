@@ -1,7 +1,7 @@
 // 玩家：精灵 + 属性 + 受伤/无敌/回血。
 // 属性 = 基础属性(PLAYER_BASE) 经过若干修正函数后的结果，见 recalc()。
 import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
-import { ARCANE } from '../config/elements.js';
+import { LIGHT } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CORE_OFFSET_Y = 8;   // 胸口核心相对精灵中心的位置
@@ -16,7 +16,7 @@ export class Player {
     this.shadow = scene.add.image(x, y + SHADOW_OFFSET_Y, 'shadow').setDepth(DEPTH.shadow).setAlpha(0.9);
     this.sprite = scene.add.image(x, y, 'player').setDepth(DEPTH.player);
     this.core = scene.add.image(x, y + CORE_OFFSET_Y, 'player_core').setDepth(DEPTH.player + 1).setBlendMode(ADD);
-    this.setPalette(ARCANE);
+    this.setPalette(LIGHT);
     this.time = 0;
     this.stats = { ...PLAYER_BASE };
     this.hp = this.stats.maxHp;

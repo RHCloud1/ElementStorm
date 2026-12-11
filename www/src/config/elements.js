@@ -5,15 +5,15 @@ import { HEX, CSS } from './palette.js';
 
 // color 主色（光晕/拖尾），core 核心高光（弹体中心/火花），text 伤害数字颜色
 export const ELEMENTS = {
-  fire:    { name: '火', color: HEX.fire,    core: HEX.fireCore,    css: CSS.fire,    text: '#ffd27a' },
+  fire:    { name: '火', color: HEX.fire,    core: HEX.fireCore,    css: CSS.fire,    text: '#ffb38a' },
   water:   { name: '水', color: HEX.water,   core: HEX.waterCore,   css: CSS.water,   text: '#bfe6ff' },
   wind:    { name: '风', color: HEX.wind,    core: HEX.windCore,    css: CSS.wind,    text: '#c8ffe8' },
-  thunder: { name: '电', color: HEX.thunder, core: HEX.thunderCore, css: CSS.thunder, text: '#e6ccff' },
-  ice:     { name: '冰', color: HEX.ice,     core: HEX.iceCore,     css: CSS.ice,     text: '#d8f6ff' },
+  thunder: { name: '电', color: HEX.thunder, core: HEX.thunderCore, css: CSS.thunder, text: '#d6d0ff' },
+  ice:     { name: '冰', color: HEX.ice,     core: HEX.iceCore,     css: CSS.ice,     text: '#e6f7ff' },
 };
 
-// 不带元素的技能（激光未融合时）的中性颜色
-export const ARCANE = { color: HEX.arcane, core: HEX.arcaneCore, text: '#ffffff' };
+// 光：激光主武器（未融合时）的颜色，黄色
+export const LIGHT = { name: '光', color: HEX.light, core: HEX.lightCore, css: CSS.light, text: '#fff1a0' };
 
 // 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以扩散任何有状态的元素。
 const REACTION_PAIRS = [
