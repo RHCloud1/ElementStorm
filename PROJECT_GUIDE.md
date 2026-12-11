@@ -11,7 +11,7 @@
 | 项 | 内容 |
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm` |
-| 当前阶段 | **P1 代码完成，等用户浏览器试玩**（本机无法运行 JS，尚未实际跑过） |
+| 当前阶段 | **V1 视觉风格进行中**（V1.1～V1.3 完成，剩 V1.4 界面美化）。P1+V1 代码都尚未实际运行过 |
 | 下一步 | 做 V1 视觉风格（6.2），之后 P2；用户暂不试玩，P3 完成后统一测 |
 | Git | https://github.com/RHCloud1/ElementStorm ，直接推 `main`。**当前公开（开源）**，用户实测通过后改回私有 |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md` |
@@ -369,3 +369,4 @@ P2～P7 开始前同样先在这里拆分成小任务。
 - 用户确定画风：暗黑霓虹风；用户暂不逐步试玩（P3 后统一测，或部署到测试服务器测）。
 - V1.1 ✅ `tools/art/raster.py`（纯 Python：抗锯齿形状、径向光、模糊、外发光、合成、PNG 输出）、`tools/art/palette.py`（唯一颜色来源）→ 自动生成 `www/src/config/palette.js`。
 - V1.2 ✅ `tools/art/sprites.py` + `build.py`：生成 14 张贴图到 `www/assets/sprites/`（ground 可平铺地面、vignette 暗角、light 柔光、shadow、player 兜帽法师、player_core、slime、bat、glow、orb、spark、ember、ring、gem）；模拟截图检查后把玩家斗篷调亮（原先与怪物混在一起）。全部生成约 3 秒。
+- V1.3 ✅ 接入游戏：`BootScene` 改为加载 PNG（带加载条）；颜色全部改用 `palette.js`；玩家自带柔光（ADD，照亮地面）、阴影、胸口元素核心（脉动）、走路摇摆；怪物待机动画（史莱姆伸缩、蝙蝠扇翅，用负缩放代替 flipX）；火球 = 白热核心 + 光晕 + 火星拖尾；爆炸 = 闪光 + 冲击波环 + 火花；死亡 = 眼睛颜色碎光；灼烧改为冒火星（暗色剪影上着色看不出）；HUD 最底层加暗角；经验水晶按经验额分大小，大额变金色。

@@ -6,6 +6,11 @@ import { DEPTH, LIMITS } from '../config/game.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
+// 待机动画：squash 软泥上下伸缩，flap 扇翅（横向缩放）
+const ANIM = {
+  squash: { speed: 6, amount: 0.07 },
+  flap: { speed: 18, amount: 0.22 },
+};
 
 export class EnemyManager {
   constructor(scene, player, grid) {
@@ -30,7 +35,7 @@ export class EnemyManager {
     const def = ENEMIES[typeId];
     const e = this.pool.obtain();
     if (!e) return null;
-    e.setTexture(def.texture).setPosition(x, y).setAlpha(1).setScale(1).clearTint().setFlipX(false);
+    e.setTexture(def.texture).setPosition(x, y).setAlpha(1).setScale(1).clearTint();
     e.typeId = typeId;
     e.def = def;
     e.maxHp = def.hp * hpMul;
@@ -48,6 +53,8 @@ export class EnemyManager {
     e.burnTick = 0;
     e.slowMul = 1;
     e.dead = false;
+    e.phase = Math.random() * Math.PI * 2;
+    e.facing = 1;
     return e;
   }
 
@@ -70,10 +77,9 @@ export class EnemyManager {
     }
   }
 
+  // 暗色剪影上着色看不出来，灼烧改由 combat 冒火星表现；这里只负责受击闪白结束后复原
   refreshTint(e) {
-    if (e.flash > 0) return;
-    if (e.burnTime > 0) e.setTint(0xffb080);
-    else e.clearTint();
+    if (e.flash <= 0) e.clearTint();
   }
 
   update(dt) {
@@ -85,6 +91,8 @@ export class EnemyManager {
 
     const list = this.pool.active;
     const decay = Math.exp(-KNOCKBACK_DECAY * dt);
+    this.time = (this.time || 0) + dt;
+    const t = this.time;
 
     // 1) 移动 + 建网格
     for (let i = list.length - 1; i >= 0; i--) {
@@ -101,7 +109,17 @@ export class EnemyManager {
         e.y += (dy / d) * sp * dt + e.kbY * dt;
         e.kbX *= decay;
         e.kbY *= decay;
-        if (Math.abs(dx) > 4) e.setFlipX(dx < 0);
+        if (Math.abs(dx) > 4) e.facing = dx < 0 ? -1 : 1;
+      }
+
+      // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
+      const anim = ANIM[e.def.anim];
+      if (anim) {
+        const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
+        if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing, 1 + w * 0.15);
+        else e.setScale((1 - w * 0.6) * e.facing, 1 + w);
+      } else {
+        e.setScale(e.facing, 1);
       }
 
       if (e.flash > 0) {

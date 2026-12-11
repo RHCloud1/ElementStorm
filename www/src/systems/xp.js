@@ -1,6 +1,7 @@
 // 经验：经验球掉落、磁吸、拾取、升级计数。升级界面由 GameScene 根据 pending 打开。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
+import { HEX } from '../config/palette.js';
 
 const MAGNET_START_SPEED = 180;
 const MAGNET_ACCEL = 1400;
@@ -32,9 +33,10 @@ export class XpSystem {
 
   setValue(g, value, add) {
     g.value = value !== null ? value : g.value + add;
-    if (g.value >= 10) g.setTint(0xff6ad5).setScale(1.4);
-    else if (g.value >= 4) g.setTint(0x6aff8f).setScale(1.2);
-    else g.clearTint().setScale(1);
+    // 经验越多水晶越大，大额变金色
+    if (g.value >= 10) g.setTint(HEX.gold).setScale(1.25);
+    else if (g.value >= 4) g.clearTint().setScale(1.05);
+    else g.clearTint().setScale(0.8);
   }
 
   // 把所有经验球吸过来（P3 宝箱/道具用）

@@ -1,16 +1,20 @@
 // 敌人数值与刷怪时间表。P3 会扩充更多敌人、精英和 Boss。
+// eye：发光眼睛的颜色，死亡碎屑也用这个颜色；anim：待机动画（squash 软泥伸缩 / flap 扇翅）
+import { HEX } from './palette.js';
 
 export const ENEMIES = {
   slime: {
     name: '史莱姆', texture: 'slime',
     hp: 10, speed: 70, damage: 8, radius: 20, xp: 1,
     knockbackResist: 0,       // 0 = 完全吃击退，1 = 免疫
+    eye: HEX.eyeAcid, anim: 'squash',
   },
   bat: {
     name: '蝙蝠', texture: 'bat',
     hp: 6, speed: 135, damage: 6, radius: 18, xp: 1,
     knockbackResist: 0,
     group: 4,                 // 成群出现
+    eye: HEX.eyeBlood, anim: 'flap',
   },
 };
 

@@ -14,6 +14,9 @@ export class HudScene extends Phaser.Scene {
   create() {
     this.gs = this.scene.get('Game');
 
+    // 暗角：最底层，压暗屏幕四周，把视线集中到中间
+    this.add.image(0, 0, 'vignette').setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+
     // 经验条
     this.add.rectangle(0, 0, GAME_WIDTH, XP_BAR_H, 0x000000, 0.6).setOrigin(0, 0);
     this.xpFill = this.add.rectangle(0, 0, GAME_WIDTH, XP_BAR_H, COLORS.xp, 1).setOrigin(0, 0);

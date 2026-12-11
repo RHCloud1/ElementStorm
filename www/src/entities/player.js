@@ -1,11 +1,23 @@
 // 玩家：精灵 + 属性 + 受伤/无敌/回血。
 // 属性 = 基础属性(PLAYER_BASE) 经过若干修正函数后的结果，见 recalc()。
-import { PLAYER_BASE, DEPTH } from '../config/game.js';
+import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
+import { ELEMENTS } from '../config/elements.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const CORE_OFFSET_Y = 8;   // 胸口核心相对精灵中心的位置
+const SHADOW_OFFSET_Y = 34;
 
 export class Player {
   constructor(scene, x, y) {
     this.scene = scene;
+    // 周围柔光（照亮地面）→ 阴影 → 本体 → 胸口元素核心
+    this.light = scene.add.image(x, y, 'light').setDepth(DEPTH.light).setBlendMode(ADD)
+      .setScale((ATMOSPHERE.lightRadius * 2) / 256).setAlpha(ATMOSPHERE.lightAlpha);
+    this.shadow = scene.add.image(x, y + SHADOW_OFFSET_Y, 'shadow').setDepth(DEPTH.shadow).setAlpha(0.9);
     this.sprite = scene.add.image(x, y, 'player').setDepth(DEPTH.player);
+    this.core = scene.add.image(x, y + CORE_OFFSET_Y, 'player_core').setDepth(DEPTH.player + 1).setBlendMode(ADD);
+    this.setElement('fire');
+    this.time = 0;
     this.stats = { ...PLAYER_BASE };
     this.hp = this.stats.maxHp;
     this.invuln = 0;
@@ -17,6 +29,21 @@ export class Player {
 
   get x() { return this.sprite.x; }
   get y() { return this.sprite.y; }
+
+  // 核心与柔光的颜色跟随角色主元素（P4 按所选角色设置）
+  setElement(element) {
+    const el = ELEMENTS[element];
+    this.core.setTint(el.color);
+    this.light.setTint(el.core);
+  }
+
+  syncVisuals() {
+    const { x, y } = this.sprite;
+    this.light.setPosition(x, y);
+    this.shadow.setPosition(x, y + SHADOW_OFFSET_Y);
+    const pulse = 1 + Math.sin(this.time * 4) * 0.12;
+    this.core.setPosition(x, y + CORE_OFFSET_Y).setScale(pulse);
+  }
 
   // modifiers：[(stats) => void, ...]，按顺序修改属性
   recalc(modifiers) {
@@ -30,6 +57,8 @@ export class Player {
 
   // dir: {x, y}，长度 0~1
   update(dt, dir) {
+    this.time += dt;
+    this.syncVisuals();
     if (!this.alive) return;
     const speed = this.stats.moveSpeed;
     if (dir.x !== 0 || dir.y !== 0) {
@@ -39,7 +68,12 @@ export class Player {
       this.facingX = dir.x / len;
       this.facingY = dir.y / len;
       if (dir.x !== 0) this.sprite.setFlipX(dir.x < 0);
+      // 走动时轻微摇摆
+      this.sprite.setRotation(Math.sin(this.time * 14) * 0.05 * len);
+    } else {
+      this.sprite.setRotation(0);
     }
+    this.syncVisuals();
 
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
 

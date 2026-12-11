@@ -1,9 +1,12 @@
 // 火 · 烈焰弹：向最近的敌人发射火球，命中后范围爆炸并附加灼烧。
+// 外观：白热核心(orb) + 橙色光晕(glow) + 火星拖尾，全部 ADD 叠加。
 import { Pool } from '../core/pool.js';
 import { WEAPONS, ELEMENTS } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
 
-const HIT_RADIUS = 10;
+const HIT_RADIUS = 12;
+const HALO_SIZE = 70;   // 光晕直径（像素）
+const ADD = Phaser.BlendModes.ADD;
 
 export class Fireball {
   constructor(ctx) {
@@ -11,8 +14,15 @@ export class Fireball {
     this.def = WEAPONS.fireball;
     this.level = 1;
     this.timer = 0.3;
-    this.color = ELEMENTS[this.def.element].color;
-    this.pool = new Pool(() => ctx.scene.add.image(0, 0, 'fireball').setDepth(DEPTH.projectile), 60);
+    this.el = ELEMENTS[this.def.element];
+    const scene = ctx.scene;
+    this.pool = new Pool(() => {
+      const core = scene.add.image(0, 0, 'orb').setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setTint(this.el.core);
+      core.halo = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD)
+        .setTint(this.el.color).setScale(HALO_SIZE / 128).setAlpha(0.9);
+      return core;
+    }, 60);
+    this.trail = ctx.combat.emitter('ember', this.el.color, { speed: 30, life: 320, scale: 0.75 });
     this._near = [];
     this._targets = [];
   }
@@ -65,7 +75,7 @@ export class Fireball {
       const t = targets[i % targets.length];
       let angle = Math.atan2(t.y - player.y, t.x - player.x);
       if (i >= targets.length) angle += (Math.random() - 0.5) * 0.5; // 目标不够时散开
-      this.spawnProjectile(player.x, player.y, angle);
+      this.spawnProjectile(player.x, player.y - 6, angle);
     }
     return true;
   }
@@ -74,10 +84,17 @@ export class Fireball {
     const p = this.pool.obtain();
     if (!p) return;
     const sp = this.def.projectileSpeed;
-    p.setPosition(x, y).setRotation(angle).setScale(1);
+    p.setPosition(x, y).setScale(0.7);
+    p.halo.setPosition(x, y).setVisible(true);
     p.vx = Math.cos(angle) * sp;
     p.vy = Math.sin(angle) * sp;
     p.life = this.def.projectileLife;
+    p.age = 0;
+  }
+
+  releaseProjectile(p) {
+    p.halo.setVisible(false);
+    this.pool.release(p);
   }
 
   updateProjectiles(dt) {
@@ -87,7 +104,11 @@ export class Fireball {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      p.setScale(1 + Math.sin(p.life * 30) * 0.08);
+      p.age += dt;
+      const pulse = 1 + Math.sin(p.age * 28) * 0.08;
+      p.setScale(0.7 * pulse);
+      p.halo.setPosition(p.x, p.y).setScale((HALO_SIZE / 128) * pulse);
+      this.trail.emitParticleAt(p.x, p.y, 1);
 
       grid.queryCircle(p.x, p.y, HIT_RADIUS, near);
       let hit = false;
@@ -99,9 +120,9 @@ export class Fireball {
       }
       if (hit) {
         this.explode(p.x, p.y);
-        this.pool.release(p);
+        this.releaseProjectile(p);
       } else if (p.life <= 0) {
-        this.pool.release(p);
+        this.releaseProjectile(p);
       }
     });
   }
@@ -118,7 +139,6 @@ export class Fireball {
       combat.damage(e, dmg, { fromX: x, fromY: y, knockback: this.def.knockback, color: '#ffd27a' });
       if (!e.dead) combat.applyBurn(e, s.burnDps * player.stats.damageMul, s.burnTime);
     }
-    combat.blast(x, y, radius, this.color);
-    combat.burst(x, y, this.color, 10);
+    combat.explosion(x, y, radius, this.def.element);
   }
 }

@@ -1,12 +1,15 @@
 // 元素与元素技能数值表。每一级写完整数值（不继承），方便直接调平衡。
 // P1 只实现火（烈焰弹），P2 补齐水/风/电/冰。
 
+import { HEX, CSS } from './palette.js';
+
+// color 主色（光晕/拖尾），core 核心高光（弹体中心/火花）
 export const ELEMENTS = {
-  fire:    { name: '火', color: 0xff6a2b, css: '#ff6a2b' },
-  water:   { name: '水', color: 0x2e8bff, css: '#2e8bff' },
-  wind:    { name: '风', color: 0x4fe3a1, css: '#4fe3a1' },
-  thunder: { name: '电', color: 0xc77dff, css: '#c77dff' },
-  ice:     { name: '冰', color: 0x8fe3ff, css: '#8fe3ff' },
+  fire:    { name: '火', color: HEX.fire,    core: HEX.fireCore,    css: CSS.fire },
+  water:   { name: '水', color: HEX.water,   core: HEX.waterCore,   css: CSS.water },
+  wind:    { name: '风', color: HEX.wind,    core: HEX.windCore,    css: CSS.wind },
+  thunder: { name: '电', color: HEX.thunder, core: HEX.thunderCore, css: CSS.thunder },
+  ice:     { name: '冰', color: HEX.ice,     core: HEX.iceCore,     css: CSS.ice },
 };
 
 export const WEAPONS = {

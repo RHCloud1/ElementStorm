@@ -1,23 +1,36 @@
 // 全局常量与基础数值。逻辑代码里不要写死数字，统一放这里或其他 config 文件。
+// 颜色统一来自 palette.js（由 tools/art/palette.py 生成）。
+import { HEX, CSS } from './palette.js';
 
 export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 1280;
 
 export const COLORS = {
-  background: 0x0d0f1a,
-  ground: 0x1b2a1f,
-  groundDot: 0x23382a,
-  text: '#ffffff',
-  textDim: '#8a90b0',
-  hp: 0xff4d5e,
-  xp: 0x4fc3ff,
-  panel: 0x161a2e,
-  panelBorder: 0x3a4170,
+  background: HEX.void,
+  text: CSS.uiText,
+  textDim: CSS.uiDim,
+  hp: HEX.hp,
+  hpBack: HEX.hpBack,
+  xp: HEX.xp,
+  panel: HEX.uiPanel,
+  panelBorder: HEX.uiBorder,
+  accent: HEX.uiAccent,
+};
+
+export const FONT = 'system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif';
+
+// 氛围
+export const ATMOSPHERE = {
+  lightRadius: 300,      // 玩家周围柔光半径
+  lightAlpha: 0.16,
+  vignetteAlpha: 1,
 };
 
 // 绘制层级
 export const DEPTH = {
   ground: 0,
+  light: 5,
+  shadow: 8,
   gem: 10,
   enemy: 20,
   player: 30,
