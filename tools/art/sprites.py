@@ -1,0 +1,282 @@
+"""所有精灵的绘制函数。每个函数返回 Canvas。尺寸是游戏内实际显示尺寸（720x1280 设计分辨率）。"""
+import math
+import random
+
+from raster import (Canvas, circle, ellipse, polygon, capsule, union, quad_bezier, path, mix)
+from palette import rgb
+
+WHITE = (1, 1, 1)
+BLACK = (0, 0, 0)
+
+
+def _rim_silhouette(c, shape_at, body, rim, offset=1.6):
+    """先画整体描边色，再把主体色错位盖上去，留出左上方一圈轮廓光。
+    shape_at(dx, dy) 返回平移后的形状。"""
+    c.fill(shape_at(0, 0), rim)
+    c.fill(shape_at(offset, offset * 0.8), body, mode='atop')
+
+
+def _glowing(w, h, draw, glow_r, strength, color=None):
+    """在单独画布上画发光部件（眼睛、核心），加外发光后返回"""
+    g = Canvas(w, h)
+    draw(g)
+    g.glow(glow_r, strength, color)
+    return g
+
+
+# ---------------- 环境 ----------------
+
+def ground_tile(size=256, seed=7):
+    """可无缝平铺的暗色地面：低频明暗斑 + 细裂纹 + 极少量符文"""
+    rnd = random.Random(seed)
+    c = Canvas(size, size)
+    base, light, line, rune = rgb('ground'), rgb('groundLight'), rgb('groundLine'), rgb('groundRune')
+
+    # 周期性数值噪声（格点在边界处取模，保证平铺无缝）
+    def make_lattice(n):
+        return [[rnd.random() for _ in range(n)] for _ in range(n)]
+
+    def noise(lat, n, x, y):
+        fx, fy = x / size * n, y / size * n
+        x0, y0 = int(fx) % n, int(fy) % n
+        x1, y1 = (x0 + 1) % n, (y0 + 1) % n
+        tx, ty = fx - int(fx), fy - int(fy)
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a = lat[y0][x0] + (lat[y0][x1] - lat[y0][x0]) * tx
+        b = lat[y1][x0] + (lat[y1][x1] - lat[y1][x0]) * tx
+        return a + (b - a) * ty
+
+    l4, l8, l16 = make_lattice(4), make_lattice(8), make_lattice(16)
+    for y in range(size):
+        for x in range(size):
+            v = noise(l4, 4, x, y) * 0.55 + noise(l8, 8, x, y) * 0.3 + noise(l16, 16, x, y) * 0.15
+            t = max(0.0, min(1.0, (v - 0.35) * 1.6))
+            col = mix(base, light, t * 0.85)
+            # 细颗粒
+            col = mix(col, BLACK, rnd.random() * 0.06)
+            i = y * size + x
+            c.r[i], c.g[i], c.b[i], c.a[i] = col[0], col[1], col[2], 1.0
+
+    # 裂纹：随机折线，在 ±size 偏移处重复绘制以保证无缝
+    def wrapped(shape_fn):
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                c.fill(shape_fn(ox, oy), line, alpha=0.55)
+
+    for _ in range(5):
+        x, y = rnd.uniform(0, size), rnd.uniform(0, size)
+        ang = rnd.uniform(0, math.pi * 2)
+        for _ in range(rnd.randint(3, 6)):
+            nx = x + math.cos(ang) * rnd.uniform(10, 26)
+            ny = y + math.sin(ang) * rnd.uniform(10, 26)
+            wrapped(lambda ox, oy, x=x, y=y, nx=nx, ny=ny: capsule(x + ox, y + oy, nx + ox, ny + oy, 0.7))
+            x, y = nx, ny
+            ang += rnd.uniform(-0.9, 0.9)
+
+    # 符文：小圆环 + 短刻线，极低透明度
+    for _ in range(2):
+        cx, cy = rnd.uniform(30, size - 30), rnd.uniform(30, size - 30)
+        r = rnd.uniform(7, 11)
+        ring = (lambda x, y, cx=cx, cy=cy, r=r: r - 1.2 <= math.hypot(x - cx, y - cy) <= r,
+                (cx - r, cy - r, cx + r, cy + r))
+        c.fill(ring, rune, alpha=0.35)
+        for k in range(3):
+            a = rnd.uniform(0, math.pi * 2)
+            c.fill(capsule(cx + math.cos(a) * (r + 2), cy + math.sin(a) * (r + 2),
+                           cx + math.cos(a) * (r + 6), cy + math.sin(a) * (r + 6), 0.8), rune, alpha=0.3)
+    return c
+
+
+def vignette(w=180, h=320):
+    """暗角（游戏中放大 4 倍铺满屏幕）。黑色，alpha 越靠边越大。"""
+    c = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            nx = (x + 0.5) / w * 2 - 1
+            ny = (y + 0.5) / h * 2 - 1
+            d = math.sqrt(nx * nx * 1.0 + ny * ny * 0.85)
+            t = max(0.0, min(1.0, (d - 0.5) / 0.75))
+            a = t * t * (3 - 2 * t) * 0.82
+            c.a[y * w + x] = a
+    return c
+
+
+def light(size=256):
+    """柔光：白色径向渐变，游戏里以 ADD 叠加、低透明度，照亮玩家周围地面"""
+    c = Canvas(size, size)
+    c.radial(size / 2, size / 2, size / 2, WHITE, 1.0, 1.8, mode='over')
+    return c
+
+
+def shadow(w=64, h=24):
+    c = Canvas(w, h)
+    c.fill(ellipse(w / 2, h / 2, w / 2 - 8, h / 2 - 6), BLACK, alpha=0.7)
+    c.blur(3)
+    return c
+
+
+# ---------------- 角色 ----------------
+
+def player():
+    """兜帽法师剪影：尖兜帽 + 斗篷，帽檐下一双亮眼。胸口元素核心是单独的 player_core。"""
+    w, h = 72, 88
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        hood = path(quad_bezier((cx - 15 + dx, 40 + dy), (cx - 14 + dx, 14 + dy), (cx + 5 + dx, 6 + dy)),
+                    quad_bezier((cx + 5 + dx, 6 + dy), (cx + 2 + dx, 16 + dy), (cx + 15 + dx, 40 + dy)))
+        cloak = path(
+            [(cx - 13 + dx, 36 + dy)],
+            quad_bezier((cx - 13 + dx, 36 + dy), (cx - 22 + dx, 60 + dy), (cx - 24 + dx, 80 + dy)),
+            quad_bezier((cx - 24 + dx, 80 + dy), (cx - 12 + dx, 76 + dy), (cx - 6 + dx, 81 + dy)),
+            quad_bezier((cx - 6 + dx, 81 + dy), (cx + 2 + dx, 76 + dy), (cx + 8 + dx, 81 + dy)),
+            quad_bezier((cx + 8 + dx, 81 + dy), (cx + 16 + dx, 76 + dy), (cx + 24 + dx, 80 + dy)),
+            quad_bezier((cx + 24 + dx, 80 + dy), (cx + 22 + dx, 60 + dy), (cx + 13 + dx, 36 + dy)),
+        )
+        return union(polygon(hood), polygon(cloak))
+
+    _rim_silhouette(c, body_at, rgb('cloak'), rgb('cloakRim'), offset=1.8)
+
+    # 斗篷褶皱（稍亮的细线）
+    fold = rgb('cloakLight')
+    c.fill(capsule(cx - 6, 50, cx - 10, 76, 1.1), fold, alpha=0.7, mode='atop')
+    c.fill(capsule(cx + 5, 52, cx + 9, 76, 1.1), fold, alpha=0.5, mode='atop')
+
+    # 兜帽里的阴影脸
+    c.fill(ellipse(cx + 1, 31, 8.5, 7.5), rgb('void'))
+
+    # 眼睛
+    eyes = _glowing(w, h, lambda g: (g.fill(ellipse(cx - 2.5, 31, 1.8, 1.3), rgb('playerEye')),
+                                     g.fill(ellipse(cx + 4.5, 31, 1.8, 1.3), rgb('playerEye'))), 2, 1.6)
+    c.draw(eyes, 0, 0)
+    return c
+
+
+def player_core(size=40):
+    """胸口元素核心（白色菱形 + 光晕），游戏中按元素着色、ADD 叠加"""
+    c = Canvas(size, size)
+    m = size / 2
+    c.radial(m, m, m, WHITE, 0.55, 2.4, mode='over')
+    c.fill(polygon([(m, m - 6), (m + 4, m), (m, m + 6), (m - 4, m)]), WHITE)
+    return c
+
+
+def slime():
+    """暗影史莱姆：近黑的软泥团，左上冷色轮廓光，一双酸绿色发光眼"""
+    w, h = 64, 56
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        top = quad_bezier((6 + dx, 46 + dy), (8 + dx, 8 + dy), (cx + dx, 10 + dy), 16)
+        top2 = quad_bezier((cx + dx, 10 + dy), (w - 8 + dx, 8 + dy), (w - 6 + dx, 46 + dy), 16)
+        bottom = quad_bezier((w - 6 + dx, 46 + dy), (cx + dx, 54 + dy), (6 + dx, 46 + dy), 16)
+        return union(polygon(path(top, top2, bottom)), circle(14 + dx, 47 + dy, 4.5), circle(w - 18 + dx, 48 + dy, 3.5))
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.8)
+    # 内部层次（稍亮的一团，体现半透明感）
+    c.fill(ellipse(cx + 4, 36, 15, 9), rgb('enemyMid'), alpha=0.9, mode='atop')
+
+    acid = rgb('eyeAcid')
+    eyes = _glowing(w, h, lambda g: (g.fill(ellipse(cx - 8, 27, 4.2, 5.2, 0.15), acid),
+                                     g.fill(ellipse(cx + 8, 27, 4.2, 5.2, -0.15), acid)), 3, 1.5)
+    c.draw(eyes, 0, 0)
+    # 眼睛高光
+    c.fill(circle(cx - 9, 25.5, 1.2), (1, 1, 1), alpha=0.85)
+    c.fill(circle(cx + 7, 25.5, 1.2), (1, 1, 1), alpha=0.85)
+    return c
+
+
+def bat():
+    """暗影蝙蝠：锯齿翅膀剪影，血红色发光眼"""
+    w, h = 80, 52
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        def wing(sign):
+            s = sign
+            pts = [
+                (cx + s * 6 + dx, 20 + dy),
+                (cx + s * 22 + dx, 8 + dy),
+                (cx + s * 36 + dx, 12 + dy),
+                (cx + s * 37 + dx, 30 + dy),
+                (cx + s * 30 + dx, 26 + dy),
+                (cx + s * 25 + dx, 36 + dy),
+                (cx + s * 18 + dx, 30 + dy),
+                (cx + s * 11 + dx, 38 + dy),
+                (cx + s * 6 + dx, 30 + dy),
+            ]
+            return polygon(pts)
+        ears = union(polygon([(cx - 9 + dx, 18 + dy), (cx - 7 + dx, 5 + dy), (cx - 2 + dx, 14 + dy)]),
+                     polygon([(cx + 9 + dx, 18 + dy), (cx + 7 + dx, 5 + dy), (cx + 2 + dx, 14 + dy)]))
+        return union(wing(-1), wing(1), ellipse(cx + dx, 25 + dy, 10, 13), ears)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.6)
+    blood = rgb('eyeBlood')
+    eyes = _glowing(w, h, lambda g: (g.fill(ellipse(cx - 4.2, 22, 2.6, 2.0, 0.3), blood),
+                                     g.fill(ellipse(cx + 4.2, 22, 2.6, 2.0, -0.3), blood)), 3, 1.7)
+    c.draw(eyes, 0, 0)
+    return c
+
+
+# ---------------- 特效（白色，运行时着色） ----------------
+
+def glow(size=128):
+    """柔和光晕：ADD 叠加用"""
+    c = Canvas(size, size)
+    c.radial(size / 2, size / 2, size / 2, WHITE, 1.0, 2.2, mode='over')
+    return c
+
+
+def orb(size=32):
+    """投射物的白热核心"""
+    c = Canvas(size, size)
+    m = size / 2
+    c.radial(m, m, m, WHITE, 0.8, 2.0, mode='over')
+    c.fill(circle(m, m, size * 0.2), WHITE)
+    return c
+
+
+def spark(w=28, h=8):
+    """细长火花（受击/爆炸碎屑）"""
+    c = Canvas(w, h)
+    m = h / 2
+    pts = [(1, m), (w * 0.7, 1.2), (w - 1, m), (w * 0.7, h - 1.2)]
+    c.fill(polygon(pts), WHITE)
+    c.glow(1, 0.6)
+    return c
+
+
+def ember(size=14):
+    c = Canvas(size, size)
+    m = size / 2
+    c.radial(m, m, m, WHITE, 1.0, 1.5, mode='over')
+    return c
+
+
+def ring(size=128):
+    """冲击波环"""
+    c = Canvas(size, size)
+    m = size / 2
+    rr = size / 2 - 10
+    c.fill((lambda x, y: rr - 5 <= math.hypot(x - m, y - m) <= rr, (m - rr, m - rr, m + rr, m + rr)), WHITE)
+    c.glow(4, 1.2)
+    return c
+
+
+def gem():
+    """经验水晶：竖长六边形，左亮右暗的切面 + 洋红光晕"""
+    w, h = 36, 44
+    c = Canvas(w, h)
+    cx, cy = w / 2, h / 2
+    base, core = rgb('xp'), rgb('xpCore')
+    top, bot = (cx, cy - 13), (cx, cy + 13)
+    l_up, l_dn = (cx - 7, cy - 4), (cx - 7, cy + 4)
+    r_up, r_dn = (cx + 7, cy - 4), (cx + 7, cy + 4)
+    c.fill(polygon([top, r_up, r_dn, bot, l_dn, l_up]), base)
+    c.fill(polygon([top, (cx, cy), l_dn, l_up]), core, alpha=0.9)          # 左上亮面
+    c.fill(polygon([(cx, cy), r_up, r_dn, bot]), mix(base, BLACK, 0.35))    # 右下暗面
+    c.glow(4, 1.3, base)
+    return c

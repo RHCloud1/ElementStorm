@@ -12,7 +12,7 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm` |
 | 当前阶段 | **P1 代码完成，等用户浏览器试玩**（本机无法运行 JS，尚未实际跑过） |
-| 下一步 | 用户试玩反馈 → 修 bug；然后拆分并开始 P2 元素系统 |
+| 下一步 | 做 V1 视觉风格（6.2），之后 P2；用户暂不试玩，P3 完成后统一测 |
 | Git | https://github.com/RHCloud1/ElementStorm ，直接推 `main`。**当前公开（开源）**，用户实测通过后改回私有 |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md` |
 
@@ -109,6 +109,18 @@ ElementStorm/
 ---
 
 ## 3. 美术与音效
+
+> **2026-12-11 用户确定画风：暗黑霓虹风**（用户原话："审美要比较高级，割草游戏的竞争力就在这"）。以下旧方案中与此冲突的以本节开头为准。
+
+**画风要点**
+- 参考气质：《20 Minutes Till Dawn》式的暗底强对比（只参考气质，不照搬任何素材/角色）。
+- **三层亮度**：地面暗、低饱和、偏冷（退后）→ 怪物是近黑剪影 + 冷色描边 + **发光眼睛**（中间层）→ 主角与元素攻击最亮最饱和，用 ADD 叠加发光（最前）。
+- 玩家周围有一圈柔光照亮地面，屏幕四角暗角（vignette）。
+- 所有颜色只从 `tools/art/palette.py` 取，生成 `www/src/config/palette.js`，代码里不再随手写颜色。
+- 美术资源由 `tools/art/` 下的纯 Python 脚本生成 PNG（本机无 PIL，自写光栅化工具），生成后可直接查看 PNG 和模拟截图 `tools/art/out/mock.png` 来检查效果。以后要换成外部素材，只需替换 `www/assets/sprites/` 中同名 PNG。
+- 元素特效贴图保持白色/中性，运行时按元素着色（同一张发光贴图五元素共用）。
+
+**旧方案（P0 时写的，仅供参考）**
 
 - 品质要求低：角色/怪物使用 **CC0 免费素材**（如 Kenney 素材包），或简单几何图形 + 描边。
 - 元素攻击特效主要用 **Phaser 粒子 + 程序生成的贴图**（圆、光晕、线条），每个元素一个主色：
@@ -296,6 +308,15 @@ APK 是侧载安装，**不能用 Google Play 内购**；直接接微信/支付�
 | P1.5 | 经验与升级：经验球、磁吸、三选一界面、被动道具 | `config/upgrades.js` `systems/xp.js` `systems/upgrades.js` `LevelUpScene` |
 | P1.6 | HUD 与结算：血条/经验条/计时/击杀、死亡结算与重开 | `HudScene` `GameOverScene` |
 
+### 6.2 V1 视觉风格（插在 P2 之前，暗黑霓虹风）
+
+| 任务 | 内容 |
+|---|---|
+| V1.1 | 美术工具：`tools/art/raster.py`（抗锯齿形状、模糊、发光、叠加、PNG 输出）+ 调色板 `palette.py` → `palette.js` |
+| V1.2 | 精灵：地面、暗角、玩家光圈、阴影、玩家、史莱姆、蝙蝠、发光/火花/冲击环/经验水晶；拼模拟截图检查配色 |
+| V1.3 | 接入游戏：Boot 改为加载 PNG；ADD 发光、玩家光圈、暗角、怪物呼吸动画、火球拖尾、受击火花 |
+| V1.4 | 界面美化：HUD、升级卡片、结算界面统一深色玻璃面板 + 元素色点缀 |
+
 P2～P7 开始前同样先在这里拆分成小任务。
 
 **合计约 10～18 个工作日**（若支付先用模拟或兑换码，取下限附近）。
@@ -343,3 +364,8 @@ P2～P7 开始前同样先在这里拆分成小任务。
 - 静态检查：所有 import 的名字都能在目标文件找到对应 export；括号配对正常。**没有实际运行过**。
 - 试玩方法：`cd www && python3 -m http.server 8080`，浏览器打开；电脑用 WASD/方向键，手机按住屏幕任意位置拖动。
 - 已知限制：只有火元素和 2 种怪；没有菜单（打开直接开始）；没有音效；平衡未调。
+
+### 2026-12-11 · V1 视觉风格（进行中）
+- 用户确定画风：暗黑霓虹风；用户暂不逐步试玩（P3 后统一测，或部署到测试服务器测）。
+- V1.1 ✅ `tools/art/raster.py`（纯 Python：抗锯齿形状、径向光、模糊、外发光、合成、PNG 输出）、`tools/art/palette.py`（唯一颜色来源）→ 自动生成 `www/src/config/palette.js`。
+- V1.2 ✅ `tools/art/sprites.py` + `build.py`：生成 14 张贴图到 `www/assets/sprites/`（ground 可平铺地面、vignette 暗角、light 柔光、shadow、player 兜帽法师、player_core、slime、bat、glow、orb、spark、ember、ring、gem）；模拟截图检查后把玩家斗篷调亮（原先与怪物混在一起）。全部生成约 3 秒。

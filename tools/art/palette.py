@@ -1,0 +1,61 @@
+"""调色板：全项目唯一的颜色来源。运行 build.py 会同时生成 www/src/config/palette.js。
+
+暗黑霓虹风的三层亮度：
+  地面（暗、冷、低饱和）< 怪物（近黑剪影 + 冷色描边 + 发光眼睛）< 主角与元素攻击（最亮、最饱和、ADD 发光）
+"""
+
+PALETTE = {
+    # 背景与地面
+    'void':        '#06070d',   # 最深处 / 画面外
+    'ground':      '#121426',   # 地面主色
+    'groundLight': '#1a1d36',   # 地面亮斑
+    'groundLine':  '#22264a',   # 地面裂纹/符文线
+    'groundRune':  '#3a3f7a',   # 地面符文（极少量）
+
+    # 怪物
+    'enemyBody':   '#0b0a14',   # 剪影主体
+    'enemyMid':    '#16132a',   # 剪影内部层次
+    'enemyRim':    '#4a4380',   # 冷色描边/轮廓光
+    'eyeAcid':     '#b8ff4d',   # 史莱姆眼睛
+    'eyeBlood':    '#ff3366',   # 蝙蝠眼睛
+    'eyeEmber':    '#ffb347',   # 预留
+    'eyeVoid':     '#9d6bff',   # 预留（精英/Boss）
+
+    # 主角
+    'cloak':       '#2a2650',
+    'cloakLight':  '#4a4590',
+    'cloakRim':    '#c2bbff',
+    'playerEye':   '#fff4d6',
+
+    # 五元素（主色 / 核心高光）
+    'fire':        '#ff6b2c',
+    'fireCore':    '#ffe2a8',
+    'water':       '#2f9bff',
+    'waterCore':   '#c6ecff',
+    'wind':        '#35f2a8',
+    'windCore':    '#d8fff0',
+    'thunder':     '#b06bff',
+    'thunderCore': '#f3e6ff',
+    'ice':         '#6fe3ff',
+    'iceCore':     '#ffffff',
+
+    # 拾取物
+    'xp':          '#ff4fd8',   # 经验水晶（洋红，与五元素都不撞色）
+    'xpCore':      '#ffd6f6',
+    'gold':        '#ffd166',
+
+    # 界面
+    'hp':          '#ff3b5c',
+    'hpBack':      '#3a1020',
+    'uiText':      '#ecebff',
+    'uiDim':       '#8b88b0',
+    'uiPanel':     '#12111f',
+    'uiPanel2':    '#1b1930',
+    'uiBorder':    '#2e2b52',
+    'uiAccent':    '#ffd27a',
+}
+
+
+def rgb(name):
+    h = PALETTE[name].lstrip('#')
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
