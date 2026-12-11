@@ -7,13 +7,14 @@
 //   毒爆 火 ↔ 毒(中毒)        引爆毒素，范围伤害（层数越多越痛）
 //   碎裂 土 → 冻结            本次伤害 ×2.5，敲碎冰雕
 //   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 强击退
-//   传染 风 → 任意状态        把目标身上的状态传染给周围敌人（甩出对应颜色的风痕），并造成少量伤害
+//   扩散 风 → 任意状态        把目标身上的状态扩散给周围敌人（甩出对应颜色的风痕），并造成少量伤害
+//   （"传染"是毒的特性：中毒的敌人死亡时毒传给周围，见 status.contagion）
 //
 // 反应造成的额外伤害不带元素，不会再触发新的反应（避免连锁失控）。
 import { REACTIONS, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
-// 状态 → 传染风痕的颜色
+// 状态 → 扩散风痕的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
 export class Reactions {
@@ -160,7 +161,7 @@ export class Reactions {
     }
   }
 
-  // 传染：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
+  // 扩散：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
   swirl(e, amount, opts) {
     const r = REACTIONS.swirl;
     const c = this.combat;

@@ -114,6 +114,7 @@ export class Combat {
   kill(e) {
     if (e.dead) return;
     this.run.kills++;
+    if (e.poison > 0) this.status.contagion(e); // 毒的传染：死亡时毒传给周围
     this.deathFx.play(e); // 按最后受到的元素播放击杀特效
     for (const fn of this.killListeners) fn(e);
     this.enemies.release(e);
@@ -262,7 +263,7 @@ export class Combat {
     this.emitter(texture, color, cfg).explode(count, x, y);
   }
 
-  // 风痕：从 (x1,y1) 甩到 (x2,y2) 的一道细光，沿方向伸长后淡出（传染反应用）
+  // 风痕：从 (x1,y1) 甩到 (x2,y2) 的一道细光，沿方向伸长后淡出（扩散反应、毒的传染用）
   streak(x1, y1, x2, y2, color) {
     const s = this.streaks.obtain();
     if (!s) return;

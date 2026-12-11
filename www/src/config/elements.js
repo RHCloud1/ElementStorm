@@ -19,7 +19,7 @@ export const LIGHT = { name: '光', color: HEX.light, core: HEX.lightCore, css: 
 export const VOID = { name: '暗', color: HEX.voidEl, core: HEX.voidRim, css: CSS.voidEl, text: '#e2b4ff', dark: 0x0b0216 };
 export const MAIN_ELEMENTS = { light: LIGHT, void: VOID };
 
-// 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以把任何元素状态"传染"给周围敌人。
+// 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以把任何元素状态"扩散"给周围敌人。
 const REACTION_PAIRS = [
   ['fire', 'ice', 'melt'],
   ['fire', 'water', 'vaporize'],
@@ -42,14 +42,15 @@ export const TRAITS = {
   ice:     { name: '冰冻', stacks: 1 },                                   // 叠寒冷，3 层冻结（STATUS）
   thunder: { name: '连锁', targets: 2, mul: 0.5, range: 170 },            // 电弧跳到附近敌人（连锁闪电自己弹跳，不再额外放电弧）
   water:   { name: '潮湿', knockbackMul: 1.2 },                           // 潮湿 + 击退加强
-  wind:    { name: '传染', knockbackMul: 1.5 },                           // 击退加强；传染反应见 reactions.js
-  poison:  { name: '中毒', ratio: 0.08, perLevel: 0.02, time: 4, maxStacks: 10, vuln: 0.02 }, // 每层 dps = 命中伤害 × (ratio + 每级)；每层易伤 +2%（最多 +20%）
+  wind:    { name: '扩散', knockbackMul: 1.5 },                           // 击退加强；扩散反应见 reactions.js
+  poison:  { name: '中毒', ratio: 0.08, perLevel: 0.02, time: 4, maxStacks: 10, vuln: 0.02,  // 每层 dps = 命中伤害 × (ratio + 每级)；每层易伤 +2%（最多 +20%）
+             spreadRadius: 140, spreadMax: 4 },                                   // 传染：中毒的敌人死亡时，毒传给周围最多 4 只（带一半层数）
   earth:   { name: '眩晕', time: 0.5, perLevel: 0.08, knockbackMul: 2.0 },  // 眩晕 + 强击退（用户：土给个击退）
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
 
-// 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责把别的状态传染出去）
+// 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责把别的状态扩散出去）
 export const STATUS = {
   wetTime: 4,          // 潮湿（水）持续秒数
   chillTime: 3,        // 寒冷（冰）持续秒数，每次命中刷新
@@ -70,5 +71,6 @@ export const REACTIONS = {
   overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
   toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12 }, // 火 ↔ 毒：引爆毒素，层数越多越痛
   shatter:   { name: '碎裂', css: CSS.earthCore,   mul: 2.5 },                         // 土 → 冻结：一击敲碎冰雕
-  swirl:     { name: '传染', css: CSS.windCore,    radius: 200, mul: 0.5, max: 8 },   // 风 → 任意状态：把状态传染给周围（原名扩散，用户觉得不好懂）
+  swirl:     { name: '扩散', css: CSS.windCore,    radius: 200, mul: 0.5, max: 8 },   // 风 → 任意状态：把状态扩散给周围（中间改名过"传染"，用户要求改回扩散，传染给毒）
+  contagion: { name: '传染', css: CSS.poisonCore },                                   // 毒：中毒的敌人死亡时毒传给周围
 };

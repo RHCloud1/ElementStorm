@@ -1,7 +1,7 @@
 // 元素特性：武器命中附带元素时（元素核心几率触发，或融合武器必定触发）施加的效果。
 //   火 灼烧：叠层持续伤害      冰 冰冻：叠寒冷，3 层冻结
 //   电 连锁：电弧跳附近敌人    水 潮湿：潮湿 + 击退加强
-//   风 传染：强击退（传染反应在 reactions.js）
+//   风 扩散：强击退（扩散反应在 reactions.js）
 // 击退加强在 combat.hit() 里扣血前处理（knockbackMul），这里处理扣血之后的部分。
 import { TRAITS, ELEMENTS } from '../config/elements.js';
 

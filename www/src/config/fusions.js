@@ -28,7 +28,8 @@ export const PAIRS = [
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡：伤害 ×3、潮湿，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 }, dmgMul: 3 },
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3 }, dmgMul: 3 },
-  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2，伤害 ×2，传染状态', mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140 }, dmgMul: 2 },
+  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2，伤害 ×2；光束路径上的灼烧、中毒等状态扩散到被击中的目标身上',
+    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true }, dmgMul: 2 },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.2，每跳叠寒冷（冻结），同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true, dmgMul: 2.2 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释

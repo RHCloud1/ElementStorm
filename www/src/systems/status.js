@@ -1,7 +1,7 @@
 // 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结 / 中毒叠层(毒) / 眩晕(土)；另有控制状态 击飞（旋风）。
 // 负责：挂状态、每帧倒计时、灼烧跳伤害、算减速、敌人背后的状态色光（暗色剪影上着色看不出，改用背光）。
 // 敌人身上的字段在 enemy-manager.js 的 spawn() 里初始化。
-import { STATUS, BURN_TICK, ELEMENTS } from '../config/elements.js';
+import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
@@ -83,6 +83,22 @@ export class StatusSystem {
     e.poisonTime = time;
   }
 
+  // 传染（毒的特性）：中毒的敌人死亡时，毒传给周围最多 spreadMax 只（带一半层数），甩出绿色光痕
+  contagion(e) {
+    const t = TRAITS.poison;
+    const c = this.combat;
+    const stacks = Math.max(1, Math.ceil(e.poison / 2));
+    const near = c.enemies.grid.queryCircle(e.x, e.y, t.spreadRadius, this._near || (this._near = []));
+    let n = 0;
+    for (const o of near) {
+      if (o === e || o.dead) continue;
+      for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time, t.maxStacks);
+      c.streak(e.x, e.y, o.x, o.y, HEX.poison);
+      if (++n >= t.spreadMax) break;
+    }
+    if (n > 0) c.showReaction(e, REACTIONS.contagion);
+  }
+
   clearPoison(e) { e.poison = 0; e.poisonTime = 0; e.poisonPer = 0; e.poisonTick = 0; }
 
   // 眩晕（土的特性）：不能移动、不造成接触伤害
@@ -111,7 +127,7 @@ export class StatusSystem {
     }
   }
 
-  // 返回敌人当前带的状态（传染反应用），结果写入 out 数组
+  // 返回敌人当前带的状态（扩散反应用），结果写入 out 数组
   list(e, out) {
     out.length = 0;
     if (e.burnTime > 0) out.push('burn');
@@ -122,7 +138,7 @@ export class StatusSystem {
     return out;
   }
 
-  // 把 from 身上的某个状态复制给 to（传染）
+  // 把 from 身上的某个状态复制给 to（扩散）
   copy(from, to, kind) {
     if (kind === 'burn') this.burn(to, from.burnPer, Math.max(from.burnTime, 2));
     else if (kind === 'wet') this.wet(to);

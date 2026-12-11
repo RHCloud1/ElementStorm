@@ -107,6 +107,7 @@ export class Laser extends WeaponBase {
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
         for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
         this.splash(t, dmg, px, py, tick);
+        if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
       }
       this.pullToBeam(px, py, ux, uy, len, dt);
       if (t.dead) {
@@ -196,6 +197,29 @@ export class Laser extends WeaponBase {
     if (e.coldT >= after) {
       e.coldT = 0;
       this.ctx.combat.status.freeze(e, this.mod('freezeTime', 0.4));
+    }
+  }
+
+  // 真空射线（风）：光束路径两侧的敌人身上的状态（灼烧、中毒、潮湿、寒冷、感电）扩散到被击中的目标身上
+  spreadAlongPath(hits, px, py, ux, uy, len) {
+    const width = this.mod('pullWidth', 120) * this.ctx.player.stats.areaMul;
+    const st = this.ctx.combat.status;
+    const sources = this._sources || (this._sources = {});
+    for (const k in sources) delete sources[k];
+    const kinds = this._kinds || (this._kinds = []);
+    const mx = px + ux * len * 0.5;
+    const my = py + uy * len * 0.5;
+    for (const e of this.ctx.grid.queryCircle(mx, my, len * 0.5 + width, this._near)) {
+      if (e.dead) continue;
+      const ex = e.x - px;
+      const ey = e.y - py;
+      const along = ex * ux + ey * uy;
+      if (along < 0 || along > len || Math.abs(ex * uy - ey * ux) > width) continue;
+      for (const k of st.list(e, kinds)) if (!sources[k]) sources[k] = e;
+    }
+    for (const h of hits) {
+      if (h.dead) continue;
+      for (const k in sources) if (sources[k] !== h) st.copy(sources[k], h, k);
     }
   }
 
