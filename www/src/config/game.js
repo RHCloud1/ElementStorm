@@ -45,7 +45,7 @@ export const PLAYER_BASE = {
   radius: 24,
   maxHp: 100,
   moveSpeed: 230,        // 像素/秒
-  pickupRadius: 110,     // 经验球开始被吸过来的距离
+  pickupRadius: 160,     // 经验球开始被吸过来的距离（激光在远处击杀，范围给大一些）
   regen: 0,              // 每秒回血
   damageMul: 1,
   cooldownMul: 1,
@@ -62,9 +62,8 @@ export const LIMITS = {
   maxProjectiles: 120,
   maxGems: 400,
   maxDamageTexts: 40,
-  weaponSlots: 4,
-  coreSlots: 3,          // 元素核心槽（5 选 3）
-  passiveSlots: 3,
+  weaponSlots: 4,         // 元素技能槽（5 选 4，激光主武器不占）
+  passiveSlots: 4,
   maxDt: 0.05,           // 单帧最大时间步长（秒），防止卡顿后瞬移
 };
 
@@ -78,7 +77,7 @@ export const JOYSTICK = {
 
 // 升到 level+1 需要的经验
 export function xpToNext(level) {
-  return Math.floor(6 + (level - 1) * 5 + Math.pow(level - 1, 1.7));
+  return Math.floor(5 + (level - 1) * 3.5 + Math.pow(level - 1, 1.55)); // R2.3 前期升级更快
 }
 
 export const RUN_DURATION = 15 * 60; // 一局时长（秒）

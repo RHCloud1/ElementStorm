@@ -1,5 +1,5 @@
-// 元素：颜色、元素核心（强化）、元素状态（STATUS）与元素反应（REACTIONS）的数值。
-// 元素不是基础攻击：武器命中时按元素核心几率附带元素（或融合后 100% 附带），见 systems/traits.js。
+// 元素：颜色、元素特性（TRAITS）、元素状态（STATUS）与元素反应（REACTIONS）的数值。
+// 每个元素技能命中必定附带本元素（融合后改为融合元素），见 systems/traits.js。
 
 import { HEX, CSS } from './palette.js';
 
@@ -12,7 +12,7 @@ export const ELEMENTS = {
   ice:     { name: '冰', color: HEX.ice,     core: HEX.iceCore,     css: CSS.ice,     text: '#d8f6ff' },
 };
 
-// 未融合武器的中性颜色
+// 不带元素的技能（激光未融合时）的中性颜色
 export const ARCANE = { color: HEX.arcane, core: HEX.arcaneCore, text: '#ffffff' };
 
 // 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以扩散任何有状态的元素。
@@ -30,30 +30,14 @@ export function reactionsBetween(a, b) {
   return REACTION_PAIRS.filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).map((p) => p[2]);
 }
 
-// 元素核心：升级项，3 个槽位，Lv1～Lv5。拥有后所有武器命中有 chance 几率附带该元素。
-export const CORE_MAX_LEVEL = 5;
-export const CORE_CHANCE = [0.2, 0.35, 0.5, 0.65, 0.8];   // 按等级的触发几率
-// 各元素特性（trait）的数值，lv 为核心等级（融合武器按 Lv5 算）
+// 各元素特性（trait）的数值：元素技能命中必定附带本元素特性，lv 为技能等级（融合按 Lv5 算）
 export const TRAITS = {
-  fire:    { name: '灼烧', burnRatio: 0.12, burnPerLevel: 0.03, burnTime: 3, maxStacks: 5 },  // 每层 dps = 命中伤害 × (ratio + 每级加成)
+  fire:    { name: '灼烧', burnRatio: 0.25, burnPerLevel: 0.05, burnTime: 3, maxStacks: 5 },  // 每层 dps = 命中伤害 × (ratio + 每级加成)
   ice:     { name: '冰冻', stacks: 1 },                                   // 叠寒冷，3 层冻结（STATUS）
-  thunder: { name: '连锁', targets: 2, mul: 0.5, range: 170 },            // 电弧跳到附近敌人
-  water:   { name: '潮湿', knockbackMul: 1.6 },                           // 潮湿 + 击退加强
-  wind:    { name: '扩散', knockbackMul: 2.2 },                           // 强击退；扩散反应见 reactions.js
+  thunder: { name: '连锁', targets: 2, mul: 0.5, range: 170 },            // 电弧跳到附近敌人（连锁闪电自己弹跳，不再额外放电弧）
+  water:   { name: '潮湿', knockbackMul: 1.2 },                           // 潮湿 + 击退加强
+  wind:    { name: '扩散', knockbackMul: 1.5 },                           // 击退加强；扩散反应见 reactions.js
 };
-
-// 升级卡片上的描述
-export function coreDesc(element, lv) {
-  const pct = Math.round(CORE_CHANCE[lv - 1] * 100);
-  const desc = {
-    fire: '持续灼烧，可叠 5 层',
-    ice: '寒冷减速，叠 3 层冻结',
-    thunder: '电弧连锁附近 2 个敌人',
-    water: '潮湿并加强击退',
-    wind: '强力击退，扩散敌人身上的状态',
-  }[element];
-  return `武器命中 ${pct}% 几率附带${TRAITS[element].name}：${desc}`;
-}
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
 

@@ -1,7 +1,7 @@
-// 管理玩家已拥有的武器。新增武器：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
+// 管理玩家已拥有的技能（主武器激光 + 元素技能）。新增技能：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
 import { Aura } from './aura.js';
 import { Laser } from './laser.js';
-import { Missile } from './missile.js';
+import { ChainLightning } from './chain.js';
 import { Nova } from './nova.js';
 import { Orbit } from './orbit.js';
 import { Tornado } from './tornado.js';
@@ -10,7 +10,7 @@ import { WEAPONS } from '../config/weapons.js';
 const REGISTRY = {
   aura: Aura,
   laser: Laser,
-  missile: Missile,
+  chain: ChainLightning,
   nova: Nova,
   orbit: Orbit,
   tornado: Tornado,
@@ -56,6 +56,13 @@ export class WeaponManager {
   fuse(id, element) {
     const w = this.owned.get(id);
     if (w) w.fuse(element);
+  }
+
+  // 已拥有的元素技能数量（不含主武器）
+  skillCount() {
+    let n = 0;
+    for (const w of this.owned.values()) if (!w.def.main) n++;
+    return n;
   }
 
   update(dt) {

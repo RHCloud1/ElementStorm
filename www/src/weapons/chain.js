@@ -1,0 +1,95 @@
+// 电 · 连锁闪电：击中最近的敌人，然后在附近敌人之间弹跳，每跳伤害衰减；命中的敌人感电。
+// 闪电是瞬发的，没有飞行物；外观用 combat.bolt() 画折线（外层宽光 + 白热细芯）。
+// 弹跳本身就是电的"连锁"特性，所以未融合时命中不再额外放电弧（noTrait），只挂感电；
+// 融合后（炎链/冰链/水雷链/风雷链）每跳附带融合元素的特性。
+import { WeaponBase } from './weapon-base.js';
+
+export class ChainLightning extends WeaponBase {
+  constructor(ctx) {
+    super(ctx, 'chain');
+    this.timer = 0.5;
+    this._near = [];
+    this._hit = new Set();
+  }
+
+  update(dt) {
+    const { player } = this.ctx;
+    this.timer -= dt;
+    if (this.timer <= 0 && player.alive) {
+      if (this.fire()) this.timer = this.stats.cooldown * player.stats.cooldownMul;
+      else this.timer = 0.1;
+    }
+  }
+
+  // 离玩家最近且还没被这一轮闪电打过的敌人
+  firstTarget() {
+    const { player, enemies } = this.ctx;
+    let best = null;
+    let bestD = this.def.range * this.def.range;
+    for (const e of enemies.list) {
+      if (e.dead || this._hit.has(e)) continue;
+      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  nextTarget(x, y) {
+    const near = this.ctx.grid.queryCircle(x, y, this.def.bounceRange, this._near);
+    let best = null;
+    let bestD = Infinity;
+    for (const e of near) {
+      if (e.dead || this._hit.has(e)) continue;
+      const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  fire() {
+    const { player, combat } = this.ctx;
+    const chains = this.stats.chains + player.stats.projectileBonus + this.mod('chainsAdd', 0);
+    this._hit.clear();
+    let fired = false;
+    for (let c = 0; c < chains; c++) {
+      const first = this.firstTarget();
+      if (!first) break;
+      fired = true;
+      this.strike(player.x, player.y - 10, first);
+    }
+    if (fired) combat.flash(player.x, player.y - 10, 60, this.palette.color, 0.7, 140);
+    return fired;
+  }
+
+  // 从 (x, y) 打到 target，然后继续弹跳
+  strike(x, y, target) {
+    const { player, combat } = this.ctx;
+    const pal = this.palette;
+    const targets = this.stats.targets + this.mod('targetsAdd', 0);
+    let dmg = this.stats.damage * player.stats.damageMul;
+    let fromX = x;
+    let fromY = y;
+    let t = target;
+    for (let i = 0; i < targets && t; i++) {
+      this._hit.add(t);
+      combat.bolt(fromX, fromY, t.x, t.y, pal.color, pal.core, i === 0 ? 1.1 : 0.85);
+      combat.flash(t.x, t.y, 70, pal.color, 0.8, 160);
+      combat.burst(t.x, t.y, pal.core, 3, 'spark', { speed: 260, life: 220, scale: 0.7 });
+      // 先记下位置：这一击可能打死它（对象会被回收）
+      const tx = t.x;
+      const ty = t.y;
+      this.hit(t, dmg, fromX, fromY, 40, { noTrait: !this.fused });
+      if (!t.dead && !this.fused) combat.status.shock(t);
+      fromX = tx;
+      fromY = ty;
+      dmg *= this.def.falloff;
+      t = this.nextTarget(tx, ty);
+    }
+  }
+}

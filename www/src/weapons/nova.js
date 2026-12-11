@@ -1,5 +1,5 @@
-// 新星：周期性以自身为中心扩散冲击波，扫过的敌人受到伤害并被向外推开（范围）。
-// 外观：波环贴图(wave) ADD 叠加，扩散时边缘甩出光点；颜色随融合元素变化。
+// 水 · 潮汐环：周期性以自身为中心扩散水波，扫过的敌人受到伤害、被向外推开并潮湿（范围）。
+// 外观：水波环贴图(wave) ADD 叠加，扩散时边缘甩出水珠；融合后换成融合元素色。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';

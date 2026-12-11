@@ -29,7 +29,7 @@ export const SPAWN_TABLE = [
 
 // 敌人血量随时间增长的倍率
 export function enemyHpMul(t) {
-  return 1 + t / 90;
+  return 1 + t / 150; // 5 分钟 ×3（R2.3 从 /90 放缓）
 }
 
 export const SPAWN_MARGIN = 60;   // 在屏幕外多远刷出

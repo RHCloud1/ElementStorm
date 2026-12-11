@@ -78,6 +78,34 @@ try {
   await sleep(1500);
   await step('01-start');
 
+  // 前期强度：只有开局配置，绕大圈走（顺路捡经验）快进 120 秒，升级时自动选第一项，看能不能活、升到几级
+  report.early = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const realDir = gs.inputCtl.getDirection;
+    const realOpen = gs.openLevelUp;
+    gs.openLevelUp = () => {}; // 快进时不弹真实的升级界面，下面直接自动选
+    gs.inputCtl.getDirection = () => ({ x: Math.cos(gs.run.time * 0.5), y: Math.sin(gs.run.time * 0.5) });
+    const picks = [];
+    const marks = [];
+    for (let i = 0; i < Math.round(120 / 0.033) && !gs.run.over; i++) {
+      gs.update(0, 33);
+      while (gs.xp.pending > 0) {
+        const c = gs.upgrades.choices(3)[0];
+        gs.upgrades.apply(c);
+        gs.xp.pending--;
+        picks.push(c.name);
+      }
+      if (i % 909 === 0) marks.push({ t: Math.round(gs.run.time), hp: Math.round(gs.player.hp), lv: gs.run.level, kills: gs.run.kills, enemies: gs.enemies.count });
+    }
+    gs.combat.emitters.forEach((em) => em.killAll());
+    gs.inputCtl.getDirection = realDir;
+    gs.openLevelUp = realOpen;
+    return { end: { t: Math.round(gs.run.time), hp: Math.round(gs.player.hp), lv: gs.run.level, kills: gs.run.kills, over: gs.run.over }, marks, picks };
+  });
+  // 重开一局继续后面的流程
+  await page.evaluate(() => window.__ES.scene.getScene('Game').restartRun());
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').run?.time > 0.2, null, { timeout: 20000 });
+
   // 移动：按住 D 2 秒、W 1 秒
   await page.keyboard.down('d'); await sleep(2000); await page.keyboard.up('d');
   await page.keyboard.down('w'); await sleep(1000); await page.keyboard.up('w');
@@ -92,7 +120,7 @@ try {
   await pickIfLevelUp();
   await step('04-after-pick');
 
-  // 给齐所有已实现的武器并升满 + 3 个满级元素核心，看武器、元素特性和反应
+  // 给齐所有技能并升满，看各技能、元素特性和反应
   const weaponIds = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const w = gs.weapons;
@@ -100,7 +128,6 @@ try {
       w.add(id);
       while (w.levelOf(id) < w.maxLevel(id)) w.levelUp(id);
     }
-    for (const el of ['fire', 'water', 'thunder']) gs.upgrades.cores.set(el, 5);
     return w.availableIds();
   });
   report.weapons = weaponIds;
@@ -112,13 +139,13 @@ try {
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.xp.add(gs.run.xpNext - gs.run.xp); });
   await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp').sys.isActive(), null, { timeout: 8000 });
   await sleep(2500); // 卡片入场动画在低帧率下要更久
-  await step('04c-levelup-cards'); // 武器满级 + 满级核心 → 应出现融合卡片
+  await step('04c-levelup-cards'); // 技能都满级 → 应出现融合卡片
   await pickIfLevelUp();
 
-  // 融合：其余武器按固定组合直接融合（覆盖冷冻光束、火焰旋风、烈焰领域等专属效果）
+  // 融合：其余技能按固定组合直接融合（覆盖冷冻光束、火焰旋风等专属效果；已融合的不会再变）
   report.fused = await page.evaluate(() => {
     const w = window.__ES.scene.getScene('Game').weapons;
-    const plan = { laser: 'ice', tornado: 'fire', aura: 'fire', nova: 'water', orbit: 'thunder', missile: 'wind' };
+    const plan = { laser: 'ice', tornado: 'fire', aura: 'thunder', nova: 'ice', orbit: 'water', chain: 'wind' };
     for (const [id, el] of Object.entries(plan)) w.fuse(id, el);
     return [...w.owned.values()].map((x) => `${x.id}:${x.fused}:${x.fusion?.name}`);
   });

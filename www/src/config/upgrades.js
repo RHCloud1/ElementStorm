@@ -52,8 +52,6 @@ function multicastBonus(lv) {
 
 // 升级选项权重：越大越容易出现
 export const CHOICE_WEIGHTS = {
-  coreNew: 2,
-  coreUpgrade: 2.5,
   weaponUpgrade: 3,
   weaponNew: 2.5,
   passiveUpgrade: 2,

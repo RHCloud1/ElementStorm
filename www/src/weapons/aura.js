@@ -1,6 +1,5 @@
-// 领域：自身周围的力场，每 tick 秒对范围内所有敌人造成伤害（范围持续）；Lv3 起领域内减速。
-// 火元素融合后就是"烈焰领域"（范围持续灼烧，火的招牌）。
-// 外观：地面上的柔光圆盘 + 边缘波环（呼吸）+ 圈内缓缓上升的光点，画在怪物下面。
+// 火 · 烈焰领域：自身周围的火焰领域，每 tick 秒伤害范围内所有敌人并叠灼烧（范围持续）；Lv3 起领域内减速。
+// 外观：地面上的柔光圆盘 + 边缘波环（呼吸）+ 圈内缓缓上升的火星，画在怪物下面；融合后换成融合元素色。
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 
@@ -27,7 +26,7 @@ export class Aura extends WeaponBase {
     this.disc.setTint(pal.color);
     this.edge.setTint(pal.color);
     this.pulse.setTint(pal.core);
-    this.motes = this.ctx.combat.emitter('ember', pal.color, { speed: 40, life: 700, scale: 0.6 });
+    this.motes = this.ctx.combat.emitter('ember', pal.color, { speed: 50, life: 750, scale: 0.8 });
   }
 
   update(dt) {
@@ -47,7 +46,7 @@ export class Aura extends WeaponBase {
     const breathe = 1 + Math.sin(this.time * 3) * 0.03;
     this.disc.setPosition(player.x, player.y).setScale((r * 2.3) / 128).setAlpha(0.22);
     this.edge.setPosition(player.x, player.y).setScale((r * breathe) / WAVE_TEX_RADIUS).setAlpha(0.45);
-    if (Math.random() < 0.5) {
+    if (Math.random() < 0.8) {
       const a = Math.random() * Math.PI * 2;
       const d = Math.sqrt(Math.random()) * r;
       this.motes.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
@@ -70,7 +69,7 @@ export class Aura extends WeaponBase {
     const dmg = s.damage * player.stats.damageMul;
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
       if (e.dead) continue;
-      this.hit(e, dmg, player.x, player.y, 0, { small: true, procCoef: this.def.procCoef });
+      this.hit(e, dmg, player.x, player.y, 0, { small: true });
       if (!e.dead && s.slow > 0) {
         e.fieldSlow = s.slow;
         e.fieldSlowT = s.tick + 0.2;

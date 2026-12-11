@@ -44,10 +44,9 @@ export class GameScene extends Phaser.Scene {
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
-    this.weapons.add('missile'); // P4 改为按所选角色的起始武器 + 起始元素核心
+    this.weapons.add('laser'); // 主武器；P4 再按所选角色加一个起始元素技能
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
-    this.combat.cores = this.upgrades.cores; // 武器命中按元素核心几率附带元素
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
