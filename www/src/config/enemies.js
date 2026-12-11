@@ -5,13 +5,13 @@ import { HEX } from './palette.js';
 export const ENEMIES = {
   slime: {
     name: '史莱姆', texture: 'slime',
-    hp: 10, speed: 70, damage: 8, radius: 20, xp: 1,
+    hp: 22, speed: 70, damage: 8, radius: 20, xp: 2,   // 血量加厚：不再一碰就死，控制效果看得见
     knockbackResist: 0,       // 0 = 完全吃击退，1 = 免疫
     eye: HEX.eyeAcid, anim: 'squash',
   },
   bat: {
     name: '蝙蝠', texture: 'bat',
-    hp: 6, speed: 135, damage: 6, radius: 18, xp: 1,
+    hp: 12, speed: 135, damage: 6, radius: 18, xp: 1,
     knockbackResist: 0,
     group: 4,                 // 成群出现
     eye: HEX.eyeBlood, anim: 'flap',

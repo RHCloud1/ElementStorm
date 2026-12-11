@@ -1,5 +1,5 @@
 // 激光（主武器，光·黄色）：持续照射近处最近的敌人（单体为主），每 tick 秒结算一次；目标死了或跑出范围立刻转向下一个。
-// 升级给穿透：光束射穿目标，命中光束延长线上离得最近的 pierce 个敌人。多重施法对激光无效。
+// 纯激光不穿透（光束末端停在怪身上）；融合带穿透时射穿目标、命中延长线上最近的 pierce 个敌人，光束射到屏幕外。多重施法对激光无效。
 // 和元素融合后以强化激光为主（config/fusions.js 的 PAIRS），读取的 mods：
 //   rangeMul 射程倍数 / beamsAdd 光束数 / pierceAdd 穿透数 / widthMul 粗细 / slowTarget 被照射目标减速比例
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推（风） / frozenBonus 打冻结目标的伤害倍数
@@ -13,7 +13,6 @@ const MAX_BEAMS = 4;
 const MAX_PIERCE = 6;
 const BEAM_TEX_W = 64;
 const MUZZLE_Y = -14;      // 光束从玩家胸口发出
-const PIERCE_REACH = 1.25; // 穿透时光束画到 射程 × 此值
 
 export class Laser extends WeaponBase {
   constructor(ctx) {
@@ -92,7 +91,8 @@ export class Laser extends WeaponBase {
       const dist = Math.hypot(dx, dy) || 1;
       const ux = dx / dist;
       const uy = dy / dist;
-      const len = pierce > 0 ? Math.max(dist, range * PIERCE_REACH) : dist;
+      // 光束末端停在目标身上；融合带穿透时射穿目标一直射到屏幕外
+      const len = pierce > 0 ? Math.max(dist, this.def.pierceReach) : dist;
 
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
       b.tickT -= dt;

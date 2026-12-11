@@ -44,6 +44,11 @@ PALETTE = {
     'light':       '#ffd23f',
     'lightCore':   '#fff6cf',
     'gale':        '#e3ebe7',
+    # 后续更新的元素（预留）
+    'earth':       '#c98a3d',   # 土：琥珀褐
+    'poison':      '#b6f23a',   # 毒：酸性黄绿
+    'voidEl':      '#9b30ff',   # 虚空/暗：深紫（'void' 已是背景色）
+    'voidRim':     '#ff3fb0',   # 虚空的品红边
     # 旧的中性"秘法"色（现在不用，保留）
     'arcane':      '#b9a6ff',
     'arcaneCore':  '#f3eeff',   # 冻结时敌人整体填充色（冰雕）

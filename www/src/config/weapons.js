@@ -4,20 +4,21 @@
 // 新增技能：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
 
 export const WEAPONS = {
-  // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；升级给穿透（射穿目标打到后面的敌人，有上限）
-  // 多重施法对激光无效；多目标、远射程是闪电束（激光 + 电）的能力。
+  // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
+  // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕外）。
   laser: {
     name: '激光', icon: '光', element: null, main: true,
     desc: '持续照射近处的敌人，单体伤害高',
     range: 300,              // 攻击范围：怪要靠得比较近才开火
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
-    beamHalfWidth: 12,       // 穿透判定：敌人离光束中线多近算被射中（× 光束粗细）
+    beamHalfWidth: 12,       // 穿透判定（仅融合）：敌人离光束中线多近算被射中（× 光束粗细）
+    pierceReach: 900,        // 融合带穿透时光束长度（射出屏幕）
     levels: [
       { dps: 50,  width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
       { dps: 65,  width: 1.1,  pierce: 0, desc: '伤害 +30%' },
-      { dps: 75,  width: 1.2,  pierce: 1, desc: '光束穿透 1 个敌人' },
-      { dps: 95,  width: 1.35, pierce: 1, desc: '伤害 +27%，光束变粗' },
-      { dps: 120, width: 1.5,  pierce: 2, desc: '光束穿透 2 个敌人，伤害 +26%' },
+      { dps: 80,  width: 1.25, pierce: 0, desc: '伤害 +23%，光束变粗' },
+      { dps: 100, width: 1.35, pierce: 0, desc: '伤害 +25%' },
+      { dps: 130, width: 1.6,  pierce: 0, desc: '伤害 +30%，光束更粗更亮' },
     ],
   },
 
@@ -69,7 +70,7 @@ export const WEAPONS = {
     name: '旋风', icon: '风', element: 'wind',
     desc: '放出游走的龙卷风，卷到的敌人被击飞',
     speed: 130,              // 移动速度（比玩家慢）
-    leash: 450,              // 离玩家超过这个距离就往回飘
+    leash: 340,              // 离玩家超过这个距离就往回飘（尽量留在屏幕内）
     hitInterval: 0.5,        // 同一个敌人被旋风再次命中的间隔
     airTime: 0.8,            // 击飞浮空时间
     landMul: 0.6,            // 落地伤害 = 命中伤害 × 0.6
@@ -86,11 +87,11 @@ export const WEAPONS = {
   chain: {
     name: '连锁闪电', icon: '电', element: 'thunder',
     desc: '闪电击中最近的敌人并在敌人之间弹跳',
-    range: 600,              // 第一个目标的索敌距离
-    bounceRange: 210,        // 每次弹跳的最大距离
+    range: 320,              // 第一个目标的索敌距离（不要打到屏幕外的怪）
+    bounceRange: 160,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
-      { damage: 20, cooldown: 1.4, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
+      { damage: 20, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
       { damage: 25, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
       { damage: 28, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
       { damage: 34, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },

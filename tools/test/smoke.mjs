@@ -78,13 +78,30 @@ try {
   await sleep(1500);
   await step('01-start');
 
-  // 前期强度：只有开局配置，绕大圈走（顺路捡经验）快进 120 秒，升级时自动选第一项，看能不能活、升到几级
+  // 前期强度：只有开局配置，机器人走位（绕圈 + 躲怪）快进 120 秒，升级时自动选第一项，看能不能活、升到几级
   report.early = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const realDir = gs.inputCtl.getDirection;
     const realOpen = gs.openLevelUp;
     gs.openLevelUp = () => {}; // 快进时不弹真实的升级界面，下面直接自动选
-    gs.inputCtl.getDirection = () => ({ x: Math.cos(gs.run.time * 0.5), y: Math.sin(gs.run.time * 0.5) });
+    // 简单的走位机器人：绕圈（顺路捡经验）+ 躲开 220 像素内的敌人，模拟普通玩家
+    gs.inputCtl.getDirection = () => {
+      const p = gs.player;
+      let x = Math.cos(gs.run.time * 0.5);
+      let y = Math.sin(gs.run.time * 0.5);
+      for (const e of gs.enemies.list) {
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0 && d < 220) {
+          const w = 3 * (1 - d / 220) ** 2;
+          x += (dx / d) * w;
+          y += (dy / d) * w;
+        }
+      }
+      const l = Math.hypot(x, y) || 1;
+      return { x: x / l, y: y / l };
+    };
     const picks = [];
     const marks = [];
     for (let i = 0; i < Math.round(120 / 0.033) && !gs.run.over; i++) {
