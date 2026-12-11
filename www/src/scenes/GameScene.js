@@ -10,6 +10,7 @@ import { WeaponManager } from '../weapons/weapon-manager.js';
 import { XpSystem } from '../systems/xp.js';
 import { UpgradeSystem } from '../systems/upgrades.js';
 import { PickupSystem } from '../systems/pickups.js';
+import { BossDirector } from '../systems/bosses.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 
@@ -56,6 +57,11 @@ export class GameScene extends Phaser.Scene {
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
+    this.bosses = new BossDirector({
+      scene: this, enemies: this.enemies, spawner: this.spawner, combat: this.combat,
+      player: this.player, run: this.run, xp: this.xp, pickups: this.pickups,
+    });
+    this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -86,6 +92,7 @@ export class GameScene extends Phaser.Scene {
     this.combat.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);
+    this.bosses.update(dt);
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）

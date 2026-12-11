@@ -3,7 +3,7 @@
 //   电 连锁：电弧跳附近敌人    水 潮湿：潮湿 + 击退加强
 //   风 扩散：强击退（扩散反应在 reactions.js）
 // 击退加强在 combat.hit() 里扣血前处理（knockbackMul），这里处理扣血之后的部分。
-import { TRAITS, ELEMENTS } from '../config/elements.js';
+import { TRAITS, ELEMENTS, WET_PRIORITY } from '../config/elements.js';
 
 export class ElementTraits {
   constructor(combat) {
@@ -75,7 +75,8 @@ export class ElementTraits {
       let bestD = Infinity;
       for (const o of near) {
         if (o === src || o.dead || o._arcMark === c.hitSeq) continue;
-        const d = (o.x - x) ** 2 + (o.y - y) ** 2;
+        const d0 = (o.x - x) ** 2 + (o.y - y) ** 2;
+        const d = o.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
         if (d < bestD) {
           bestD = d;
           best = o;

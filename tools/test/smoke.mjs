@@ -213,6 +213,30 @@ try {
   await sleep(1500);
   await step('05-busy');
 
+  // 精英 + Boss：强制刷一个精英；时间拨到 Boss 前 2 秒 → 预告 → Boss 出现 → 截图 → 打死 Boss 看掉落
+  report.boss = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.bosses.spawnElite();
+    const elites = gs.enemies.list.filter((e) => e.elite).length;
+    gs.run.time = gs.bosses.nextBossAt - 2;
+    gs.update(0, 33);
+    const warn = +gs.bosses.warnT.toFixed(1);
+    return { elites, warn };
+  });
+  await simulate(3);
+  await sleep(1500);
+  await step('05b-boss');
+  report.bossKill = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const b = gs.bosses.boss;
+    if (!b) return { spawned: false };
+    const name = gs.bosses.bossName;
+    const chestsBefore = gs.pickups.pool.active.filter((it) => it.kind === 'chest').length;
+    gs.combat.damage(b, b.hp + 1, {});
+    return { spawned: true, name, dead: !gs.bosses.boss, chests: gs.pickups.pool.active.filter((it) => it.kind === 'chest').length - chestsBefore, gems: gs.xp.pool.size };
+  });
+  await pickIfLevelUp();
+
   // 死亡 → 结算（先处理掉可能弹出的升级界面）
   await pickIfLevelUp();
   await page.evaluate(() => {

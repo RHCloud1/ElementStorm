@@ -49,6 +49,18 @@ export class HudScene extends Phaser.Scene {
     this.hurt = this.add.image(0, 0, 'vignette').setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setTint(HEX.hp).setBlendMode(ADD).setAlpha(0);
     this.lastHp = null;
+
+    // Boss 血条（屏幕上方，名字 + 长条）与"BOSS 来袭"预告
+    const bw = GAME_WIDTH - 120;
+    this.bossName = this.add.text(GAME_WIDTH / 2, 150, '', {
+      fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.eyeEmber,
+    }).setOrigin(0.5).setPadding(12).setShadow(0, 0, CSS.eyeEmber, 10, false, true).setVisible(false);
+    this.bossBg = this.add.rectangle(GAME_WIDTH / 2, 186, bw + 6, 20, HEX.void, 0.9).setStrokeStyle(2, HEX.eyeEmber, 0.8).setVisible(false);
+    this.bossFill = this.add.rectangle(60, 186, bw, 14, HEX.hp, 1).setOrigin(0, 0.5).setVisible(false);
+    this.bossW = bw;
+    this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
+      fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
+    }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
   }
 
   update(time, deltaMs) {
@@ -71,6 +83,21 @@ export class HudScene extends Phaser.Scene {
     this.hpBack.setPosition(sx - HP_BAR_W / 2, sy);
     this.hpFill.setPosition(sx - HP_BAR_W / 2, sy);
     this.hpFill.scaleX = Math.max(0, p.hp / p.stats.maxHp);
+
+    // Boss
+    const bd = gs.bosses;
+    const boss = bd && bd.boss;
+    const showBoss = !!(boss && !boss.dead);
+    this.bossName.setVisible(showBoss);
+    this.bossBg.setVisible(showBoss);
+    this.bossFill.setVisible(showBoss);
+    if (showBoss) {
+      this.bossName.setText(bd.bossName);
+      this.bossFill.scaleX = Math.max(0, boss.hp / boss.maxHp);
+    }
+    const warn = bd ? bd.warnT : 0;
+    this.warnText.setVisible(warn > 0);
+    if (warn > 0) this.warnText.setAlpha(0.55 + 0.45 * Math.abs(Math.sin(time / 160))).setScale(1 + 0.04 * Math.sin(time / 120));
 
     if (this.lastHp !== null && p.hp < this.lastHp - 0.5) this.hurt.setAlpha(0.55);
     this.lastHp = p.hp;

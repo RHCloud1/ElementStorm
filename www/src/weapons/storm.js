@@ -55,8 +55,10 @@ export class Storm extends WeaponBase {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = s.interval * player.stats.cooldownMul;
-    const list = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead);
-    if (list.length === 0) return;
+    const all = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead);
+    if (all.length === 0) return;
+    const wet = all.filter((e) => e.wet > 0);
+    const list = wet.length ? wet : all; // 优先劈潮湿的敌人
     // 优先劈没被劈过 / 层数少的
     const t = list[Math.floor(Math.random() * list.length)];
     const el = ELEMENTS.thunder;

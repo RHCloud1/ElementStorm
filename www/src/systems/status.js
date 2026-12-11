@@ -109,6 +109,7 @@ export class StatusSystem {
 
   freeze(e, time) {
     if (e.dead) return;
+    time *= e.def.freezeMul ?? 1; // Boss 冻结时长打折
     if (!(e.frozen > 0)) this.combat.freezeFx(e);
     e.frozen = Math.max(e.frozen, time);
     e.chill = 0;

@@ -21,8 +21,8 @@ export class PickupSystem {
       it.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.gem + 1).setBlendMode(ADD);
       it.ring = scene.add.image(0, 0, 'ring').setDepth(DEPTH.gem + 1).setBlendMode(ADD);
       return it;
-    }, 4);
-    this.list = Object.entries(PICKUPS).map(([id, def]) => ({ id, def, weight: def.weight }));
+    }, 10);
+    this.list = Object.entries(PICKUPS).filter(([, def]) => def.weight > 0).map(([id, def]) => ({ id, def, weight: def.weight }));
     this.label = scene.add.text(0, 0, '', {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#0a0814', strokeThickness: 5,
     }).setOrigin(0.5).setDepth(DEPTH.damageText + 2).setVisible(false).setPadding(12);
@@ -34,7 +34,7 @@ export class PickupSystem {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = randRange(PICKUP_SPAWN.interval[0], PICKUP_SPAWN.interval[1]);
-      if (this.pool.size < PICKUP_SPAWN.maxOnMap) this.spawn();
+      if (this.pool.active.filter((it) => it.kind !== 'chest').length < PICKUP_SPAWN.maxOnMap) this.spawn();
     }
 
     const p = this.player;
@@ -64,16 +64,26 @@ export class PickupSystem {
   }
 
   spawn() {
-    const it = this.pool.obtain();
-    if (!it) return;
     const pick = weightedSample(this.list, 1)[0];
     const a = Math.random() * Math.PI * 2;
     const d = randRange(PICKUP_SPAWN.distance[0], PICKUP_SPAWN.distance[1]);
+    this.place(pick.id, pick.def, this.player.x + Math.cos(a) * d, this.player.y + Math.sin(a) * d * 1.2, PICKUP_SPAWN.life);
+  }
+
+  // 精英 / Boss 掉落宝箱（拾取 = 一次免费升级），60 秒不消失
+  dropChest(x, y) {
+    this.place('chest', PICKUPS.chest, x, y, 60);
+  }
+
+  place(kind, def, x, y, life) {
+    const it = this.pool.obtain();
+    if (!it) return;
+    const pick = { id: kind, def };
     it.kind = pick.id;
     it.def = pick.def;
-    it.bx = this.player.x + Math.cos(a) * d;
-    it.by = this.player.y + Math.sin(a) * d * 1.2;
-    it.life = PICKUP_SPAWN.life;
+    it.bx = x;
+    it.by = y;
+    it.life = life;
     it.seed = Math.random() * 10;
     it.setTexture(pick.def.icon).setTint(0xffffff);
     it.glow.setTint(pick.def.color).setVisible(true);
@@ -94,6 +104,8 @@ export class PickupSystem {
       p.addShield(def.time);
     } else if (kind === 'heal') {
       p.heal(p.stats.maxHp * def.ratio);
+    } else if (kind === 'chest') {
+      this.xp.pending++; // 一次免费升级（GameScene 下一帧打开升级界面）
     } else if (kind === 'bomb') {
       const dmg = def.damage * enemyHpMul(this.run.time);
       const view = this.scene.cameras.main.worldView;

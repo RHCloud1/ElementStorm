@@ -17,6 +17,13 @@ export const ENEMIES = {
     group: 4,                 // 成群出现
     eye: HEX.eyeBlood, anim: 'flap',
   },
+  // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）
+  golem: {
+    name: '石巨人', texture: 'golem', boss: true,
+    hp: 2500, speed: 55, damage: 20, radius: 62, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true, freezeMul: 0.3, // 控制抗性：免疫击飞/眩晕，冻结只有 30% 时长
+    eye: HEX.eyeEmber,
+  },
 };
 
 // 刷怪时间表（数量比最初 ×1.3：用户要怪多一点、经验多一点）：time 秒以后使用这一段，rate = 每秒刷新只数（段内随时间线性增长到 rateEnd）

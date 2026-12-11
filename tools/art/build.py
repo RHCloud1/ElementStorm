@@ -32,6 +32,8 @@ SPRITES = {
     'player_core': sprites.player_core,
     'slime': sprites.slime,
     'bat': sprites.bat,
+    'golem': sprites.golem,
+    'chest': sprites.chest,
     'glow': sprites.glow,
     'orb': sprites.orb,
     'spark': sprites.spark,

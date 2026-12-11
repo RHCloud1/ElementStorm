@@ -48,6 +48,9 @@ export const TRAITS = {
   earth:   { name: '眩晕', time: 0.5, perLevel: 0.08, knockbackMul: 2.0 },  // 眩晕 + 强击退（用户：土给个击退）
 };
 
+// 电系优先锁定潮湿的敌人（用户）：挑目标时潮湿敌人的距离按这个比例算（越小越优先）
+export const WET_PRIORITY = 0.33;
+
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
 
 // 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责把别的状态扩散出去）

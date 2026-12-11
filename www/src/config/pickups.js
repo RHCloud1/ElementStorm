@@ -16,5 +16,6 @@ export const PICKUPS = {
   magnet: { name: '磁铁', icon: 'item_magnet', color: HEX.xp,    weight: 3 },   // 吸收地图上所有经验
   shield: { name: '护盾', icon: 'item_shield', color: HEX.water, weight: 2, time: 6 },  // 6 秒内免疫伤害
   heal:   { name: '回复', icon: 'item_heal',   color: HEX.hp,    weight: 2, ratio: 0.35 }, // 回复 35% 生命
+  chest:  { name: '宝箱', icon: 'chest',       color: HEX.gold,  weight: 0 },   // 精英/Boss 掉落：一次免费升级（不随机刷出）
   bomb:   { name: '炸弹', icon: 'item_bomb',   color: HEX.fire,  weight: 1.5, damage: 180, knockback: 420 }, // 屏幕内敌人受伤（随时间加成）+ 击退（跟着小兵血量 ×3）
 };

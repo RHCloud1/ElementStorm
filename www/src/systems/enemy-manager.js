@@ -25,6 +25,8 @@ export class EnemyManager {
       e.aura = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setVisible(false);
       // 冻结冰壳（status.js 控制显示）
       e.ice = scene.add.image(0, 0, 'iceblock').setDepth(DEPTH.enemy + 1).setTint(HEX.ice).setVisible(false);
+      // 精英金色描边（背后一圈金光）
+      e.rim = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setTint(HEX.gold).setVisible(false);
       return e;
     }, LIMITS.maxEnemies);
     this._near = [];
@@ -83,6 +85,11 @@ export class EnemyManager {
     e.auraKind = null;
     e.aura.setVisible(false);
     e.ice.setVisible(false);
+    e.rim.setVisible(false);
+    e.elite = false;
+    e.boss = !!def.boss;
+    e.sizeMul = 1;
+    e.kbResist = def.knockbackResist || 0;
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
@@ -105,6 +112,7 @@ export class EnemyManager {
   release(e) {
     e.dead = true;
     e.ice.setVisible(false);
+    e.rim.setVisible(false);
     e.aura.setVisible(false);
     e.auraKind = null;
     this.pool.release(e);
@@ -115,7 +123,7 @@ export class EnemyManager {
     e.flash = 0.08;
     e.setTintFill(0xffffff);
     if (force > 0) {
-      const resist = e.def.knockbackResist || 0;
+      const resist = e.kbResist ?? (e.def.knockbackResist || 0);
       const dx = e.x - fromX;
       const dy = e.y - fromY;
       const len = Math.hypot(dx, dy) || 1;
@@ -167,10 +175,13 @@ export class EnemyManager {
         // 冻结 / 浮空：保持当前姿势
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
-        if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing, 1 + w * 0.15);
-        else e.setScale((1 - w * 0.6) * e.facing, 1 + w);
+        const m = e.sizeMul;
+        if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing * m, (1 + w * 0.15) * m);
+        else e.setScale((1 - w * 0.6) * e.facing * m, (1 + w) * m);
       } else {
-        e.setScale(e.facing, 1);
+        // 没有待机动画（Boss）：轻微呼吸
+        const br = 1 + Math.sin(t * 2 + e.phase) * 0.02;
+        e.setScale(e.facing * e.sizeMul, br * e.sizeMul);
       }
 
       if (e.flash > 0) {
@@ -218,6 +229,10 @@ export class EnemyManager {
   }
 
   drawBars() {
+    // 精英描边跟随
+    for (const e of this.pool.active) {
+      if (e.elite) e.rim.setPosition(e.x, e.y).setScale((e.radius * 3.8) / 128).setAlpha(0.8 + Math.sin(this.time * 4 + e.phase) * 0.15);
+    }
     const g = this.bars;
     g.clear();
     if (!this.showBars) return;
@@ -226,13 +241,13 @@ export class EnemyManager {
     // 先画底，再画血（两次批量填充，减少状态切换）
     g.fillStyle(0x12060c, 0.75);
     for (const e of list) {
-      if (e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 11, w + 2, 6);
     }
     g.fillStyle(HEX.hp, 1);
     for (const e of list) {
-      if (e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2, e.y - e.radius - 10, w * Math.max(0, e.hp / e.maxHp), 4);
     }

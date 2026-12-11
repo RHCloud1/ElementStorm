@@ -10,6 +10,7 @@
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { SPREADABLE } from '../systems/reactions.js';
+import { WET_PRIORITY } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_BEAMS = 4;
@@ -272,9 +273,12 @@ export class Laser extends WeaponBase {
     const { player, enemies } = this.ctx;
     let best = null;
     let bestD = range * range;
+    const wetFirst = this.fused === 'thunder'; // 闪电束：优先锁定潮湿的敌人
     for (const e of enemies.list) {
       if (e.dead || e._laserLock) continue;
-      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      if (d0 > range * range) continue;
+      const d = wetFirst && e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0;
       if (d < bestD) {
         bestD = d;
         best = e;

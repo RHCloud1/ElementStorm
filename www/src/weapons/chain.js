@@ -3,6 +3,7 @@
 // 弹跳本身就是电的"连锁"特性，所以未融合时命中不再额外放电弧（noTrait），只挂感电；
 // 融合后（炎链/冰链/水雷链/风雷链）每跳附带融合元素的特性。
 import { WeaponBase } from './weapon-base.js';
+import { WET_PRIORITY } from '../config/elements.js';
 
 export class ChainLightning extends WeaponBase {
   constructor(ctx) {
@@ -29,7 +30,9 @@ export class ChainLightning extends WeaponBase {
     let bestD = range * range;
     for (const e of enemies.list) {
       if (e.dead || this._hit.has(e)) continue;
-      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      if (d0 > range * range) continue;
+      const d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
       if (d < bestD) {
         bestD = d;
         best = e;
@@ -44,7 +47,8 @@ export class ChainLightning extends WeaponBase {
     let bestD = Infinity;
     for (const e of near) {
       if (e.dead || this._hit.has(e)) continue;
-      const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+      const d0 = (e.x - x) ** 2 + (e.y - y) ** 2;
+      const d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
       if (d < bestD) {
         bestD = d;
         best = e;

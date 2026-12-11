@@ -5,7 +5,7 @@ import { CSS, HEX } from '../config/palette.js';
 
 export const SPRITE_KEYS = [
   'ground', 'fog', 'vignette', 'light', 'shadow',
-  'player', 'player_core', 'slime', 'bat',
+  'player', 'player_core', 'slime', 'bat', 'golem', 'chest',
   'glow', 'orb', 'spark', 'ember', 'ring', 'gem',
   'wave', 'blade', 'shard', 'beam', 'bloom', 'tornado',
   'item_magnet', 'item_shield', 'item_heal', 'item_bomb', 'spike', 'iceblock', 'boulder',

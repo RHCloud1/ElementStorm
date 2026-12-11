@@ -202,6 +202,52 @@ def slime():
     return c
 
 
+def golem():
+    """石巨人（第一个 Boss）：近黑的岩石巨人剪影，宽肩粗臂，冷色轮廓光；胸口与眼睛是熔岩橙的发光裂缝"""
+    w, h = 176, 168
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        torso = polygon([(cx - 44 + dx, 52 + dy), (cx + 44 + dx, 52 + dy), (cx + 34 + dx, 122 + dy), (cx - 34 + dx, 122 + dy)])
+        head = polygon([(cx - 20 + dx, 22 + dy), (cx + 20 + dx, 22 + dy), (cx + 24 + dx, 52 + dy), (cx - 24 + dx, 52 + dy)])
+        armL = polygon([(cx - 44 + dx, 54 + dy), (cx - 70 + dx, 70 + dy), (cx - 74 + dx, 128 + dy), (cx - 54 + dx, 132 + dy), (cx - 40 + dx, 86 + dy)])
+        armR = polygon([(cx + 44 + dx, 54 + dy), (cx + 70 + dx, 70 + dy), (cx + 74 + dx, 128 + dy), (cx + 54 + dx, 132 + dy), (cx + 40 + dx, 86 + dy)])
+        fistL = circle(cx - 64 + dx, 136 + dy, 15)
+        fistR = circle(cx + 64 + dx, 136 + dy, 15)
+        legs = union(polygon([(cx - 30 + dx, 118 + dy), (cx - 6 + dx, 118 + dy), (cx - 10 + dx, 160 + dy), (cx - 34 + dx, 160 + dy)]),
+                     polygon([(cx + 6 + dx, 118 + dy), (cx + 30 + dx, 118 + dy), (cx + 34 + dx, 160 + dy), (cx + 10 + dx, 160 + dy)]))
+        return union(torso, head, armL, armR, fistL, fistR, legs)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(polygon([(cx - 30, 60), (cx + 26, 58), (cx + 20, 110), (cx - 24, 112)]), rgb('enemyMid'), alpha=0.9, mode='atop')
+    ember = rgb('eyeEmber')
+    glow = _glowing(w, h, lambda g: (
+        g.fill(polygon([(cx - 13, 34), (cx - 4, 36), (cx - 5, 40), (cx - 13, 39)]), ember),
+        g.fill(polygon([(cx + 13, 34), (cx + 4, 36), (cx + 5, 40), (cx + 13, 39)]), ember),
+        g.fill(capsule(cx - 6, 70, cx + 3, 84, 2.2), ember),
+        g.fill(capsule(cx + 3, 84, cx - 4, 98, 1.8), ember),
+        g.fill(capsule(cx + 3, 84, cx + 16, 92, 1.5), ember),
+        g.fill(circle(cx - 2, 80, 6), ember, alpha=0.6),
+    ), 4, 1.6)
+    c.draw(glow, 0, 0)
+    return c
+
+
+def chest():
+    """宝箱：深色箱体 + 金色包边，缝隙里透出金光"""
+    w, h = 52, 44
+    c = Canvas(w, h)
+    gold = rgb('gold')
+    c.fill(polygon([(6, 18), (46, 18), (44, 40), (8, 40)]), rgb('uiPanel2'))
+    c.fill(polygon([(6, 18), (10, 6), (42, 6), (46, 18)]), rgb('uiPanel'))
+    for poly in ([(6, 17), (46, 17), (46, 20), (6, 20)], [(23, 6), (29, 6), (29, 40), (23, 40)], [(6, 38), (46, 38), (45, 41), (7, 41)]):
+        c.fill(polygon(poly), gold, alpha=0.95)
+    c.fill(polygon([(22, 19), (30, 19), (30, 27), (22, 27)]), (1, 1, 0.85))
+    c.glow(3, 1.0, gold)
+    return c
+
+
 def bat():
     """暗影蝙蝠：锯齿翅膀剪影，血红色发光眼"""
     w, h = 80, 52
