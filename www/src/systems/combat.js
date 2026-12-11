@@ -65,6 +65,7 @@ export class Combat {
     o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
     o.color = element ? ELEMENTS[element].text : opts.color;
     o.small = opts.small || false;
+    o.weapon = w;
     o.fx = element || w.def.mainElement || 'light'; // 没有元素的命中来自主武器（光 / 暗）→ 对应击杀特效
     o.fx2 = w.fused ? (w.def.element || w.def.mainElement || 'light') : null; // 融合技能：主体自己的元素作为第二击杀特效
     const x = e.x;

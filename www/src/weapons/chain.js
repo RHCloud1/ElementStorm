@@ -68,6 +68,16 @@ export class ChainLightning extends WeaponBase {
     return fired;
   }
 
+  fireBurst(x, y, dmg, r) {
+    const { grid, combat, player } = this.ctx;
+    const R = r * player.stats.areaMul;
+    combat.flash(x, y, R * 2.4, this.palette.core, 0.7, 220);
+    combat.burst(x, y, this.palette.core, 6, 'ember', { speed: 160, life: 420, scale: 0.9, gravityY: -120 });
+    for (const e of grid.queryCircle(x, y, R, this._near2 || (this._near2 = []))) {
+      if (!e.dead) this.hit(e, dmg, x, y, 60, { small: true });
+    }
+  }
+
   // 从 (x, y) 打到 target，然后继续弹跳
   strike(x, y, target) {
     const { player, combat } = this.ctx;
@@ -87,6 +97,11 @@ export class ChainLightning extends WeaponBase {
       const ty = t.y;
       this.hit(t, dmg, fromX, fromY, 40, { noTrait: !this.fused });
       if (!t.dead && !this.fused) combat.status.shock(t);
+      // 冰链：每跳必定短暂冻结
+      if (!t.dead && this.mod('bounceFreeze', 0) > 0) combat.status.freeze(t, this.mod('bounceFreeze', 0));
+      // 炎链：每跳在目标处炸开一团火（伤害 + 点燃周围）
+      const burst = this.mod('bounceBurst', 0);
+      if (burst > 0) this.fireBurst(tx, ty, dmg * this.mod('burstMul', 0.4), burst);
       fromX = tx;
       fromY = ty;
       dmg *= this.def.falloff;

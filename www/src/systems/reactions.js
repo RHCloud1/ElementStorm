@@ -14,6 +14,9 @@
 import { REACTIONS, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
+// 风能扩散的状态（低伤害持续效果）
+export const SPREADABLE = new Set(['burn', 'poison']);
+
 // 状态 → 扩散风痕的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
@@ -96,7 +99,7 @@ export class Reactions {
         return amount;
 
       case 'wind':
-        if (st.list(e, this._kinds).length > 0) this.swirl(e, amount, opts);
+        if (this.spreadable(e, opts).length > 0) this.swirl(e, amount, opts);
         return amount;
 
       default:
@@ -162,10 +165,20 @@ export class Reactions {
   }
 
   // 扩散：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
+  // 能被风扩散的状态：只有灼烧、中毒这类低伤害持续效果（用户）；冻结/寒冷只有暴雪旋风（mod spreadFreeze）能扩散
+  spreadable(e, opts) {
+    const all = this.status.list(e, this._all || (this._all = []));
+    const out = this._kinds;
+    out.length = 0;
+    const freeze = !!(opts && opts.weapon && opts.weapon.mod && opts.weapon.mod('spreadFreeze', false));
+    for (const k of all) if (SPREADABLE.has(k) || (freeze && k === 'chill')) out.push(k);
+    return out;
+  }
+
   swirl(e, amount, opts) {
     const r = REACTIONS.swirl;
     const c = this.combat;
-    const kinds = this._kinds; // resolve() 里已经填好
+    const kinds = this._kinds; // spreadable() 里已经填好
     const color = STATUS_COLOR[kinds[0]] || HEX.wind;
     c.showReaction(e, r);
     c.shockwave(e.x, e.y, r.radius * 0.6, color);

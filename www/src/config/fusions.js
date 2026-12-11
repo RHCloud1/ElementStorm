@@ -14,7 +14,8 @@
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰) airTimeMul(浮空时间倍数) lifeMul(持续时间倍数)
 //   nova    wavesAdd radiusMul
 //   orbit   countAdd orbitMul sizeMul knockback
-//   chain   targetsAdd chainsAdd
+//   chain   targetsAdd chainsAdd bounceFreeze bounceBurst burstMul
+//   tornado 另有 spreadFreeze（唯一能扩散冻结）
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
 //   meteor  damageMul cooldownMul radiusMul countOverride knockback stun（合成技能）
 
@@ -26,16 +27,18 @@ export const PAIRS = [
   // 风（旋风本体伤害低，融合给 ×3）
   { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3、灼烧，沿途留下火焰地面', mods: { trailFire: 1, radiusMul: 1.15 }, dmgMul: 3 },
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
-  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡：伤害 ×3、潮湿，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 }, dmgMul: 3 },
-  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3 }, dmgMul: 3 },
+  // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
+  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '几乎不动的巨大漩涡，长时间把一大片敌人吸到一起并打湿（配合电的传导），伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7 }, dmgMul: 3 },
+  // 暴雪旋风：唯一能扩散冻结的（spreadFreeze）
+  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
   { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2，伤害 ×2；光束路径上的灼烧、中毒等状态扩散到被击中的目标身上',
     mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true }, dmgMul: 2 },
   // 电
-  { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.2，每跳叠寒冷（冻结），同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true, dmgMul: 2.2 },
+  { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.6，每跳必定冻结 0.6 秒，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
   { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴，不停劈向范围内的敌人（潮湿 + 感电），连续被劈会眩晕', mods: {} },
   // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
-  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.2，每跳灼烧并可触发超载，弹跳 +2', mods: { targetsAdd: 2 }, dual: true, dmgMul: 2.2 },
+  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，每跳在目标处炸开一团火（点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 60, burstMul: 0.45 }, dual: true, dmgMul: 2.4 },
   { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
   // 暗（虚空主武器）：用户说还没想好的组合先不做 → 预留
   { reserved: true, els: ['void', 'fire'],    host: 'voidorb', name: '炼狱黑洞', desc: '虚空球燃起黑炎，穿过的敌人叠灼烧', mods: { radiusMul: 1.1 } },
@@ -49,6 +52,8 @@ export const PAIRS = [
     // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
     // 用户第二次反馈频率仍过高 → 冷却 ×1.4（约 2.7 秒一轮）
     mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 0.85, countOverride: 2, knockback: 300, stun: 0.4 } },
+  // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
+  { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
   // 冰
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、变大、击退更强，伤害 ×2.2，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25, orbitMul: 1.2, knockback: 200 }, dual: true, dmgMul: 2.2 },
   { els: ['ice', 'fire'], reserved: true },

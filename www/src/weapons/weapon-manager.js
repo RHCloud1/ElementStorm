@@ -10,6 +10,7 @@ import { Meteor } from './meteor.js';
 import { Fissure } from './fissure.js';
 import { Guard } from './guard.js';
 import { Storm } from './storm.js';
+import { Mudslide } from './mudslide.js';
 import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
@@ -26,6 +27,7 @@ const REGISTRY = {
   fissure: Fissure,
   guard: Guard,
   storm: Storm,
+  mudslide: Mudslide,
   tornado: Tornado,
 };
 

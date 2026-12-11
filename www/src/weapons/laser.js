@@ -9,6 +9,7 @@
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { SPREADABLE } from '../systems/reactions.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_BEAMS = 4;
@@ -215,7 +216,7 @@ export class Laser extends WeaponBase {
       const ey = e.y - py;
       const along = ex * ux + ey * uy;
       if (along < 0 || along > len || Math.abs(ex * uy - ey * ux) > width) continue;
-      for (const k of st.list(e, kinds)) if (!sources[k]) sources[k] = e;
+      for (const k of st.list(e, kinds)) if (SPREADABLE.has(k) && !sources[k]) sources[k] = e; // 只扩散灼烧、中毒
     }
     for (const h of hits) {
       if (h.dead) continue;

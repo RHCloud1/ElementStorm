@@ -62,6 +62,22 @@ export const WEAPONS = {
     ],
   },
 
+  // 水土合成 · 泥石流（只能通过融合获得）：朝敌群推出扇形泥浪，伤害 + 眩晕（土）+ 潮湿（水）+ 减速，并把敌人推离自己
+  mudslide: {
+    name: '泥石流', icon: '土', element: 'earth', hidden: true,
+    desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速，并把敌人推离自己',
+    speed: 300,              // 泥浪推进速度
+    travel: 480,             // 推进距离
+    halfAngle: 0.6,          // 扇形半角（弧度）
+    band: 46,                // 泥浪前沿的厚度（命中判定）
+    carry: 0.75,             // 被卷进泥浪的敌人跟着往外推的比例
+    slow: 0.5, slowTime: 2,  // 泥浆减速
+    levels: [
+      { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' },
+      { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' },
+    ],
+  },
+
   // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
   meteor: {
     name: '陨火', icon: '火', element: 'fire', hidden: true, // 用户觉得像别的游戏的技能 → 不进选项，代码保留
