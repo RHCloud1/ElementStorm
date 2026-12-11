@@ -29,6 +29,20 @@ export const WEAPONS = {
       { damage: 32, cooldown: 0.9, count: 3, blastRadius: 92, burnDps: 10, burnTime: 4, desc: '火球 +1，灼烧更强更久' },
     ],
   },
+  tide: {
+    element: 'water',
+    name: '潮汐环',
+    desc: '以自身为中心扩散水波，击退并使敌人潮湿',
+    expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
+    waveGap: 0.3,            // 多道水波之间的间隔
+    levels: [
+      { damage: 10, cooldown: 3.0, radius: 200, waves: 1, knockback: 220, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 13, cooldown: 2.8, radius: 220, waves: 1, knockback: 240, desc: '伤害 +3，范围扩大' },
+      { damage: 15, cooldown: 2.6, radius: 240, waves: 2, knockback: 250, desc: '水波 +1' },
+      { damage: 19, cooldown: 2.4, radius: 270, waves: 2, knockback: 270, desc: '伤害 +4，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 2.2, radius: 300, waves: 3, knockback: 300, desc: '水波 +1，击退更强' },
+    ],
+  },
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次

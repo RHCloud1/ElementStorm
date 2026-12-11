@@ -389,9 +389,14 @@ P3～P7 开始前同样先在这里拆分成小任务。
 - 测试服务器上是软件渲染（1 核），FPS 只有 4～5，游戏时间会变慢，这不代表手机性能；真实性能要用户手机实测。
 - 下一步：用户手机打开测试网址试玩 → 拆分 P2。
 
+### 2026-12-11 · P2 元素系统（进行中）
+- 用户在测试服务器试玩：不卡，已有部分没大问题，优化先不考虑，继续做。
+- P2.1 ✅ `systems/status.js`（灼烧/潮湿/寒冷叠层/感电/冻结，倒计时、减速、敌人背后状态色背光；冻结 = 整体填充冰色、不动、不造成接触伤害）；`systems/reactions.js`（6 种反应，`combat.damage(e, n, {element})` 自动结算，反应连带伤害不带元素防止连锁失控）；`combat.js` 加反应名飘字池、闪电折线特效 `bolt()`；数值 `STATUS` / `REACTIONS` 在 `config/elements.js`。
+- P2.2 ✅ `weapons/tide.js` 潮汐环（跟随自身扩散的水波，每道水波每个敌人只命中一次，击退 + 潮湿；多重施法加水波数）；贴图 `wave`。冒烟测试新增"给齐全部技能并满级"一步，并用 `simulate()` 直接调用 `GameScene.update` 快进游戏逻辑（测试机帧率太低）；结果 0 报错，火+水触发"蒸发" 23 次。
+
 ## 9. 测试与部署
 
 - **测试服务器**：地址/账号不写进仓库（仓库公开），见本机记忆 `project-elementstorm.md`。静态网页由 systemd 服务 `elementstorm-web`（python http.server，端口 8080）提供，目录 `/opt/elementstorm/www`。
 - **部署**：把本地 `www/` 打包上传覆盖 `/opt/elementstorm/www`（命令见记忆）。
 - **冒烟测试**：测试服务器 `/opt/elementstorm-test` 装了 Node 18 + Playwright Chromium；`node smoke.mjs http://127.0.0.1:8080/ shots`，输出 JSON 报告（`errors` 为空即通过）和截图 01～07.png，可拉回本机查看。
-- 游戏实例暴露为 `window.__ES`，测试脚本靠它读状态、强制升级/死亡。
+- 游戏实例暴露为 `window.__ES`，测试脚本靠它读状态、强制升级/死亡；`simulate(秒)` 不渲染直接跑逻辑来快进。

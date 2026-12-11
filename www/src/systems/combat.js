@@ -81,6 +81,7 @@ export class Combat {
 
   // 反应名飘字：比伤害数字大、带同色发光，同一敌人短时间内只显示一次
   showReaction(e, reaction) {
+    this.reactionCount = (this.reactionCount || 0) + 1; // 测试脚本读取
     if (e.reactionTextAt === this.scene.time.now) return;
     e.reactionTextAt = this.scene.time.now;
     const t = this.reactionTexts.obtain();

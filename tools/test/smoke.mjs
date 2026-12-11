@@ -30,6 +30,7 @@ const state = () => page.evaluate(() => {
     kills: gs.run?.kills, level: gs.run?.level, hp: gs.player ? Math.round(gs.player.hp) : null,
     enemies: gs.enemies?.count, gems: gs.xp?.pool.size,
     over: gs.run?.over, alive: gs.player?.alive, pending: gs.xp?.pending,
+    reactions: gs.combat?.reactionCount || 0,
   };
 });
 const step = async (name) => { const s = await state(); report.steps.push({ name, ...s }); await shot(name); };
@@ -44,6 +45,13 @@ async function tapGame(x, y) {
   await sleep(250); // 测试机只有几帧每秒，按太快会落在同一帧里
   await page.mouse.up();
 }
+
+// 快进：直接调用 GameScene.update 跑游戏逻辑（不渲染），测试机帧率太低时用来推进游戏时间
+const simulate = (seconds) => page.evaluate((sec) => {
+  const gs = window.__ES.scene.getScene('Game');
+  const n = Math.round(sec / 0.033);
+  for (let i = 0; i < n && !gs.run.over && gs.xp.pending === 0; i++) gs.update(0, 33);
+}, seconds);
 
 const isActive = (key) => page.evaluate((k) => window.__ES.scene.getScene(k).sys.isActive(), key);
 
@@ -81,13 +89,28 @@ try {
   await pickIfLevelUp();
   await step('04-after-pick');
 
+  // 给齐所有已实现的技能并升满，看各技能和元素反应的效果
+  const weaponIds = await page.evaluate(() => {
+    const w = window.__ES.scene.getScene('Game').weapons;
+    for (const id of w.availableIds()) {
+      w.add(id);
+      while (w.levelOf(id) < w.maxLevel(id)) w.levelUp(id);
+    }
+    return w.availableIds();
+  });
+  report.weapons = weaponIds;
+  await simulate(20);
+  await sleep(1500);
+  await step('04b-all-weapons');
+
   // 快进到 5 分钟，看刷怪密度
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     gs.run.time = 300;
     gs.player.stats.maxHp = 99999; gs.player.hp = 99999; // 防止快进时直接死亡
   });
-  await sleep(10000);
+  await simulate(15);
+  await sleep(1500);
   await step('05-busy');
 
   // 死亡 → 结算（先处理掉可能弹出的升级界面）

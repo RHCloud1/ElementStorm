@@ -1,9 +1,11 @@
 // 管理玩家已拥有的元素技能。新增技能：在 REGISTRY 注册类，并在 config/elements.js 的 WEAPONS 加数值。
 import { Fireball } from './fireball.js';
+import { Tide } from './tide.js';
 import { WEAPONS } from '../config/elements.js';
 
 const REGISTRY = {
   fireball: Fireball,
+  tide: Tide,
 };
 
 export class WeaponManager {

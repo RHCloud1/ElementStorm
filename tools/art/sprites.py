@@ -280,6 +280,27 @@ def ring(size=128):
     return c
 
 
+def wave(size=256):
+    """潮汐环的水波：外缘一圈亮边 + 内侧一道细波纹 + 向中心渐隐的水幕"""
+    c = Canvas(size, size)
+    m = size / 2
+    R = size / 2 - 10
+    r2 = R * 0.84
+    for y in range(size):
+        for x in range(size):
+            d = math.hypot(x + 0.5 - m, y + 0.5 - m)
+            if d <= R:
+                a = 0.3 * (d / R) ** 5 + max(0.0, 1 - (R - d) / 7) ** 1.5
+                a += 0.35 * max(0.0, 1 - abs(d - r2) / 2.5)
+            else:
+                a = max(0.0, 1 - (d - R) / 1.5)
+            a = min(1.0, a)
+            i = y * size + x
+            c.r[i] = c.g[i] = c.b[i] = c.a[i] = a
+    c.glow(3, 0.8)
+    return c
+
+
 def gem():
     """经验水晶：竖长六边形，左亮右暗的切面 + 洋红光晕"""
     w, h = 36, 44
