@@ -89,6 +89,7 @@ export class EnemyManager {
     e.lastFromX = undefined;
     e.lastFromY = undefined;
     e.tornadoNext = 0;
+    e.coldT = 0;            // 冷冻光束累计的寒意
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;

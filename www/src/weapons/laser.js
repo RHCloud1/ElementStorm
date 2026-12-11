@@ -2,7 +2,9 @@
 // 纯激光不穿透（光束末端停在怪身上）；融合带穿透时射穿目标、命中延长线上最近的 pierce 个敌人，光束射到屏幕外。多重施法对激光无效。
 // 和元素融合后以强化激光为主（config/fusions.js 的 PAIRS），读取的 mods：
 //   rangeMul 射程倍数 / beamsAdd 光束数 / pierceAdd 穿透数 / widthMul 粗细 / slowTarget 被照射目标减速比例
-//   noTrait 不施加元素特性 / pushback 每次结算把目标往后推（风） / frozenBonus 打冻结目标的伤害倍数
+//   noTrait 不施加元素特性 / pushback 每次结算把目标往后推 / frozenBonus 打冻结目标的伤害倍数
+//   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime 冷冻光束：目标周围溅射（低伤害 + 减速），持续被照累计到一定时间短暂冻结
+//   pullToBeam/pullWidth 真空射线：光束两侧 pullWidth 内的敌人每秒被往光束中线吸 pullToBeam 像素
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
@@ -103,8 +105,10 @@ export class Laser extends WeaponBase {
       if (b.tickT <= 0) {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
-        for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy);
+        for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
+        this.splash(t, dmg, px, py, tick);
       }
+      this.pullToBeam(px, py, ux, uy, len, dt);
       if (t.dead) {
         this.hide(b);
         continue; // 下一帧转向新目标
@@ -164,7 +168,61 @@ export class Laser extends WeaponBase {
     return hits;
   }
 
-  strike(e, dmg, px, py, ux, uy) {
+  // 冷冻光束：目标周围的敌人受到较低伤害 + 减速，并累计寒意
+  splash(t, dmg, px, py, tick) {
+    const r = this.mod('splashRadius', 0);
+    if (r <= 0 || t.dead) return;
+    const R = r * this.ctx.player.stats.areaMul;
+    const mul = this.mod('splashMul', 0.3);
+    const slow = this.mod('splashSlow', 0);
+    for (const e of this.ctx.grid.queryCircle(t.x, t.y, R, this._near)) {
+      if (e === t || e.dead) continue;
+      this.hit(e, dmg * mul, px, py, 0, { small: true, noTrait: true });
+      if (e.dead) continue;
+      if (slow > 0) {
+        e.fieldSlow = Math.max(e.fieldSlow, slow);
+        e.fieldSlowT = 0.35;
+      }
+      this.buildCold(e, tick);
+    }
+    if (Math.random() < 0.5) this.ctx.combat.burst(t.x + (Math.random() - 0.5) * R, t.y + (Math.random() - 0.5) * R, this.palette.core, 1, 'shard', { speed: 60, life: 400, scale: 0.2 });
+  }
+
+  // 持续被冷冻光束照（或溅射）累计到 freezeAfter 秒 → 短暂冻结，然后重新累计
+  buildCold(e, tick) {
+    const after = this.mod('freezeAfter', 0);
+    if (after <= 0 || e.frozen > 0) return;
+    e.coldT = (e.coldT || 0) + tick;
+    if (e.coldT >= after) {
+      e.coldT = 0;
+      this.ctx.combat.status.freeze(e, this.mod('freezeTime', 0.4));
+    }
+  }
+
+  // 真空射线：把光束两侧的敌人吸到光束中线上（让穿透打到更多）
+  pullToBeam(px, py, ux, uy, len, dt) {
+    const pull = this.mod('pullToBeam', 0);
+    if (pull <= 0) return;
+    const width = this.mod('pullWidth', 120) * this.ctx.player.stats.areaMul;
+    const mx = px + ux * len * 0.5;
+    const my = py + uy * len * 0.5;
+    for (const e of this.ctx.grid.queryCircle(mx, my, len * 0.5 + width, this._near)) {
+      if (e.dead) continue;
+      const ex = e.x - px;
+      const ey = e.y - py;
+      const along = ex * ux + ey * uy;
+      if (along < 0 || along > len) continue;
+      const qx = ex - along * ux; // 垂直于光束的分量
+      const qy = ey - along * uy;
+      const off = Math.hypot(qx, qy);
+      if (off < 2 || off > width) continue;
+      const step = Math.min(off, pull * dt);
+      e.x -= (qx / off) * step;
+      e.y -= (qy / off) * step;
+    }
+  }
+
+  strike(e, dmg, px, py, ux, uy, tick) {
     if (e.dead) return;
     const bonus = e.frozen > 0 ? this.mod('frozenBonus', 1) : 1;
     this.hit(e, dmg * bonus, px, py, 0, { small: true, noTrait: this.mod('noTrait', false) });
@@ -175,7 +233,8 @@ export class Laser extends WeaponBase {
       e.fieldSlow = Math.max(e.fieldSlow, slow);
       e.fieldSlowT = 0.35;
     }
-    // 真空射线：把目标往后推
+    this.buildCold(e, tick);
+    // 把目标往后推（目前没有融合用，保留）
     const push = this.mod('pushback', 0);
     if (push > 0) {
       e.kbX += ux * push;

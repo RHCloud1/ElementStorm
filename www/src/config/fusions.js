@@ -7,6 +7,8 @@
 // reserved：不搭的组合，先预留不开放。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
 // mods：数值调整/专属效果，由各技能类读取（weapon.mod(key, 默认值)），支持的键：
 //   laser   rangeMul beamsAdd pierceAdd widthMul slowTarget noTrait pushback frozenBonus
+//           splashRadius splashMul splashSlow freezeAfter freezeTime（冷冻光束：目标周围溅射减速、持续照射短暂冻结）
+//           pullToBeam pullWidth（真空射线：把光束两侧的敌人吸到光束上）
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰)
 //   nova    wavesAdd radiusMul
 //   orbit   countAdd orbitMul sizeMul
@@ -21,7 +23,7 @@ export const PAIRS = [
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '龙卷风带电，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 } },
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 } },
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '卷入的敌人叠寒冷直到冻结，龙卷风变大', mods: { radiusMul: 1.3 } },
-  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束推开目标、传染状态、穿透 +2；龙卷风照常推出', mods: { pierceAdd: 2, pushback: 55 } },
+  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2、传染状态；龙卷风照常推出', mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140 } },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '每跳叠寒冷，同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true },
   { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
@@ -30,7 +32,8 @@ export const PAIRS = [
   // 冰
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2 并变大，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25 }, dual: true },
   { els: ['ice', 'fire'], reserved: true },
-  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '被照射的目标减速 60%，射程比冰锥远，对冻结目标伤害 +50%', mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2 } },
+  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '目标减速 60%，目标周围的敌人受到较低伤害并减速，持续被照会短暂冻结；冰锥照常环绕',
+    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 90, splashMul: 0.35, splashSlow: 0.4, freezeAfter: 1.2, freezeTime: 0.45 } },
   // 水
   { els: ['water', 'fire'], reserved: true },
   { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '更粗的水柱，穿透 +2，潮湿并推开目标', mods: { widthMul: 1.8, pierceAdd: 2, pushback: 35 } },
