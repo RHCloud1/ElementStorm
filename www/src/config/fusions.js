@@ -47,7 +47,8 @@ export const PAIRS = [
   { els: ['fire', 'earth'], host: 'aura', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
     // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
-    mods: { damageMul: 1, cooldownMul: 0.85, radiusMul: 0.85, countOverride: 2, knockback: 300, stun: 0.4 } },
+    // 用户第二次反馈频率仍过高 → 冷却 ×1.4（约 2.7 秒一轮）
+    mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 0.85, countOverride: 2, knockback: 300, stun: 0.4 } },
   // 冰
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、变大、击退更强，伤害 ×2.2，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25, orbitMul: 1.2, knockback: 200 }, dual: true, dmgMul: 2.2 },
   { els: ['ice', 'fire'], reserved: true },
