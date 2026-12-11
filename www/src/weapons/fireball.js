@@ -136,7 +136,7 @@ export class Fireball {
     grid.queryCircle(x, y, radius, near);
     for (const e of near) {
       if (e.dead) continue;
-      combat.damage(e, dmg, { fromX: x, fromY: y, knockback: this.def.knockback, color: '#ffd27a' });
+      combat.damage(e, dmg, { element: 'fire', fromX: x, fromY: y, knockback: this.def.knockback, color: '#ffd27a' });
       if (!e.dead) combat.applyBurn(e, s.burnDps * player.stats.damageMul, s.burnTime);
     }
     combat.explosion(x, y, radius, this.def.element);

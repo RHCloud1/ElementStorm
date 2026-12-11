@@ -1,9 +1,11 @@
-// 战斗结算：所有伤害都走 damage()；负责伤害飘字、灼烧持续伤害、爆炸/粒子特效、死亡与掉落回调。
+// 战斗结算：所有伤害都走 damage()；负责伤害飘字、反应飘字、爆炸/闪电/粒子特效、死亡与掉落回调。
+// 元素状态在 status.js（this.status），元素反应在 reactions.js（damage 带 element 时自动结算）。
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
-// P2 在这里加入元素状态（潮湿/寒冷/感电）和元素反应。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { BURN_TICK, ELEMENTS } from '../config/elements.js';
+import { ELEMENTS } from '../config/elements.js';
+import { StatusSystem } from './status.js';
+import { Reactions } from './reactions.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -21,16 +23,29 @@ export class Combat {
 
     this.flashes = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.rings = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 30);
+    this.bolts = new Pool(() => scene.add.graphics().setDepth(DEPTH.effect).setBlendMode(ADD), 40);
+    this.reactionTexts = new Pool(() => scene.add.text(0, 0, '', {
+      fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff',
+      stroke: '#0a0814', strokeThickness: 5,
+    }).setOrigin(0.5).setPadding(12).setDepth(DEPTH.damageText + 1), 12);
     this.emitters = new Map(); // `${texture}:${color}` -> 粒子发射器
+
+    this.status = new StatusSystem(this);
+    this.reactions = new Reactions(this);
   }
 
   onKill(fn) {
     this.killListeners.push(fn);
   }
 
-  // opts: { fromX, fromY, knockback, color, small }
+  // opts: { element, fromX, fromY, knockback, color, small }
+  // 带 element 时先结算元素反应（可能改变伤害、触发额外效果）；状态由技能在命中后自己挂
   damage(e, amount, opts = {}) {
     if (e.dead || amount <= 0) return;
+    if (opts.element) {
+      amount = this.reactions.resolve(e, amount, opts.element, opts);
+      if (e.dead) return; // 反应的连带伤害可能已经把它打死
+    }
     e.hp -= amount;
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     this.showNumber(e.x, e.y - e.radius, amount, opts.color, opts.small);
@@ -38,9 +53,7 @@ export class Combat {
   }
 
   applyBurn(e, dps, time) {
-    if (e.dead) return;
-    e.burnDps = Math.max(e.burnDps, dps);
-    e.burnTime = Math.max(e.burnTime, time);
+    this.status.burn(e, dps, time);
   }
 
   kill(e) {
@@ -64,6 +77,54 @@ export class Combat {
       .setAlpha(1);
     t.life = 0.65;
     t.small = small;
+  }
+
+  // 反应名飘字：比伤害数字大、带同色发光，同一敌人短时间内只显示一次
+  showReaction(e, reaction) {
+    if (e.reactionTextAt === this.scene.time.now) return;
+    e.reactionTextAt = this.scene.time.now;
+    const t = this.reactionTexts.obtain();
+    if (!t) return;
+    t.setText(reaction.name).setPosition(e.x, e.y - e.radius - 26)
+      .setColor(reaction.css).setShadow(0, 0, reaction.css, 10, false, true)
+      .setScale(1.5).setAlpha(1);
+    t.life = 0.8;
+  }
+
+  // 闪电折线：外层宽光 + 中层 + 白热细芯，180ms 淡出。width 为粗细倍数
+  bolt(x1, y1, x2, y2, color, core, width = 1) {
+    const g = this.bolts.obtain();
+    if (!g) return;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const segs = Math.max(3, Math.round(len / 28));
+    const jitter = Math.min(18, len * 0.09);
+    const pts = [x1, y1];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const o = (Math.random() - 0.5) * 2 * jitter;
+      pts.push(x1 + dx * t + nx * o, y1 + dy * t + ny * o);
+    }
+    pts.push(x2, y2);
+    g.clear();
+    const stroke = (w, c, a) => {
+      g.lineStyle(w * width, c, a);
+      g.beginPath();
+      g.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+      g.strokePath();
+    };
+    stroke(12, color, 0.22);
+    stroke(5, color, 0.8);
+    stroke(2, core, 1);
+    g.setAlpha(1);
+    this.scene.tweens.add({
+      targets: g, alpha: 0, duration: 180, ease: 'Quad.easeIn',
+      onComplete: () => this.bolts.release(g),
+    });
   }
 
   // 一次性光斑（爆炸闪光、死亡闪光）
@@ -123,25 +184,7 @@ export class Combat {
   }
 
   update(dt) {
-    // 灼烧：每次结算冒两粒火星
-    const fire = ELEMENTS.fire;
-    const list = this.enemies.list;
-    for (let i = list.length - 1; i >= 0; i--) {
-      const e = list[i];
-      if (e.burnTime <= 0) continue;
-      e.burnTime -= dt;
-      e.burnTick += dt;
-      if (e.burnTick >= BURN_TICK) {
-        e.burnTick -= BURN_TICK;
-        this.burst(e.x, e.y - e.radius * 0.3, fire.color, 2, 'ember', { speed: 70, life: 500, scale: 0.7 });
-        this.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true });
-        if (e.dead) continue;
-      }
-      if (e.burnTime <= 0) {
-        e.burnDps = 0;
-        e.burnTick = 0;
-      }
-    }
+    this.status.update(dt);
 
     // 飘字：弹出后上浮淡出
     this.texts.forEachActive((t) => {
@@ -150,6 +193,13 @@ export class Combat {
       if (!t.small && t.scale > 1) t.setScale(Math.max(1, t.scale - dt * 3));
       t.setAlpha(Math.min(1, t.life / 0.3));
       if (t.life <= 0) this.texts.release(t);
+    });
+    this.reactionTexts.forEachActive((t) => {
+      t.life -= dt;
+      t.y -= 40 * dt;
+      if (t.scale > 1) t.setScale(Math.max(1, t.scale - dt * 4));
+      t.setAlpha(Math.min(1, t.life / 0.25));
+      if (t.life <= 0) this.reactionTexts.release(t);
     });
   }
 }

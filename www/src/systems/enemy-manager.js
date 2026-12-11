@@ -3,9 +3,11 @@
 import { Pool } from '../core/pool.js';
 import { ENEMIES } from '../config/enemies.js';
 import { DEPTH, LIMITS } from '../config/game.js';
+import { HEX } from '../config/palette.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
+const ADD = Phaser.BlendModes.ADD;
 // 待机动画：squash 软泥上下伸缩，flap 扇翅（横向缩放）
 const ANIM = {
   squash: { speed: 6, amount: 0.07 },
@@ -17,7 +19,12 @@ export class EnemyManager {
     this.scene = scene;
     this.player = player;
     this.grid = grid;
-    this.pool = new Pool(() => scene.add.image(0, 0, 'slime').setDepth(DEPTH.enemy), LIMITS.maxEnemies);
+    this.pool = new Pool(() => {
+      const e = scene.add.image(0, 0, 'slime').setDepth(DEPTH.enemy);
+      // 状态背光（status.js 控制显示与颜色），放在本体后面形成彩色轮廓光
+      e.aura = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setVisible(false);
+      return e;
+    }, LIMITS.maxEnemies);
     this._near = [];
     this.recycleDist = 1000; // 由 spawner 设置
     this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方
@@ -47,11 +54,18 @@ export class EnemyManager {
     e.kbX = 0;
     e.kbY = 0;
     e.flash = 0;
-    // 状态（combat.js 使用；P2 扩展更多元素状态）
+    // 元素状态（status.js 使用）
     e.burnTime = 0;
     e.burnDps = 0;
     e.burnTick = 0;
+    e.wet = 0;
+    e.shock = 0;
+    e.chill = 0;
+    e.chillTime = 0;
+    e.frozen = 0;
     e.slowMul = 1;
+    e.auraKind = null;
+    e.aura.setVisible(false);
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;
@@ -60,6 +74,8 @@ export class EnemyManager {
 
   release(e) {
     e.dead = true;
+    e.aura.setVisible(false);
+    e.auraKind = null;
     this.pool.release(e);
   }
 
@@ -77,9 +93,11 @@ export class EnemyManager {
     }
   }
 
-  // 暗色剪影上着色看不出来，灼烧改由 combat 冒火星表现；这里只负责受击闪白结束后复原
+  // 受击闪白结束 / 冻结开始或结束时调用：冻结 = 整体填充冰色（冰雕），否则恢复原色
   refreshTint(e) {
-    if (e.flash <= 0) e.clearTint();
+    if (e.flash > 0) return;
+    if (e.frozen > 0) e.setTintFill(HEX.frozen);
+    else e.clearTint();
   }
 
   update(dt) {
@@ -114,7 +132,9 @@ export class EnemyManager {
 
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
       const anim = ANIM[e.def.anim];
-      if (anim) {
+      if (e.frozen > 0) {
+        // 冻结：保持当前姿势不动
+      } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
         if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing, 1 + w * 0.15);
         else e.setScale((1 - w * 0.6) * e.facing, 1 + w);
@@ -124,10 +144,7 @@ export class EnemyManager {
 
       if (e.flash > 0) {
         e.flash -= dt;
-        if (e.flash <= 0) {
-          e.clearTint();
-          this.refreshTint(e);
-        }
+        if (e.flash <= 0) this.refreshTint(e);
       }
       grid.insert(e);
     }
@@ -161,7 +178,7 @@ export class EnemyManager {
     if (p.alive && p.invuln <= 0) {
       grid.queryCircle(px, py, p.radius, near);
       let maxDmg = 0;
-      for (const e of near) if (e.damage > maxDmg) maxDmg = e.damage;
+      for (const e of near) if (e.frozen <= 0 && e.damage > maxDmg) maxDmg = e.damage; // 冻结的怪不造成伤害
       if (maxDmg > 0) p.takeDamage(maxDmg);
     }
   }

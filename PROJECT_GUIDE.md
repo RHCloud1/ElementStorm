@@ -317,7 +317,21 @@ APK 是侧载安装，**不能用 Google Play 内购**；直接接微信/支付�
 | V1.3 | 接入游戏：Boot 改为加载 PNG；ADD 发光、玩家光圈、暗角、怪物呼吸动画、火球拖尾、受击火花 |
 | V1.4 | 界面美化：HUD、升级卡片、结算界面统一深色玻璃面板 + 元素色点缀 |
 
-P2～P7 开始前同样先在这里拆分成小任务。
+### 6.3 P2 元素系统任务拆分（每项一次提交）
+
+| 任务 | 内容 | 涉及文件 |
+|---|---|---|
+| P2.1 | 元素状态与反应核心：`damage()` 带元素；状态 潮湿/寒冷(叠层)/感电/冻结（灼烧迁入）；6 种反应结算；反应名飘字；敌人背后状态色光（轮廓光） | `systems/status.js` `systems/reactions.js` `combat.js` `enemy-manager.js` `config/elements.js` |
+| P2.2 | 水 · 潮汐环（自身扩散水波、击退、潮湿）+ 贴图 | `weapons/tide.js` |
+| P2.3 | 风 · 疾风刃（移动方向穿透旋风、多段伤害）+ 贴图 | `weapons/windblade.js` |
+| P2.4 | 电 · 连锁闪电（折线闪电弹跳、感电） | `weapons/chain.js` |
+| P2.5 | 冰 · 霜棱环（环绕冰锥、寒冷叠层冻结）+ 贴图 | `weapons/frost.js` |
+| P2.6 | 幸运星（暴击/掉落）；升级卡片显示"可触发 XX 反应"；冒烟测试加"全技能满级"一步 | `config/upgrades.js` `LevelUpScene` `smoke.mjs` |
+| P2.7 | 觉醒：技能 Lv5 + 配对被动 → 升级选项出现觉醒，5 个觉醒效果 | `weapons/awaken.js` `systems/upgrades.js` |
+
+每个技能类的接口统一：`constructor(ctx)`、`level`、`update(dt)`；数值放 `config/elements.js` 的 `WEAPONS`，在 `weapon-manager.js` 的 `REGISTRY` 注册。
+
+P3～P7 开始前同样先在这里拆分成小任务。
 
 **合计约 10～18 个工作日**（若支付先用模拟或兑换码，取下限附近）。
 代码量预估：游戏 JS 约 6000～9000 行，安卓外壳约 300 行 Kotlin + Gradle 配置。

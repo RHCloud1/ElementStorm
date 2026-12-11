@@ -1,5 +1,5 @@
 // 元素与元素技能数值表。每一级写完整数值（不继承），方便直接调平衡。
-// P1 只实现火（烈焰弹），P2 补齐水/风/电/冰。
+// 另含元素状态（STATUS）与元素反应（REACTIONS）的数值。
 
 import { HEX, CSS } from './palette.js';
 
@@ -32,3 +32,23 @@ export const WEAPONS = {
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
+
+// 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责扩散）
+export const STATUS = {
+  wetTime: 4,          // 潮湿（水）持续秒数
+  chillTime: 3,        // 寒冷（冰）持续秒数，每次命中刷新
+  chillSlow: 0.3,      // 寒冷减速 30%
+  chillMaxStacks: 3,   // 叠满 3 层 → 冻结
+  freezeTime: 1.5,     // 叠层冻结的时长
+  shockTime: 2,        // 感电（电）持续秒数
+};
+
+// 元素反应：敌人带状态时被另一元素命中触发（规则见 systems/reactions.js）
+export const REACTIONS = {
+  melt:      { name: '融化', css: CSS.fireCore,    mul: 2 },                          // 火 ↔ 冰
+  vaporize:  { name: '蒸发', css: CSS.waterCore,   mul: 1.5 },                        // 火 ↔ 水
+  freeze:    { name: '冻结', css: CSS.ice,         time: 2 },                         // 冰 → 潮湿
+  conduct:   { name: '传导', css: CSS.thunderCore, radius: 180, mul: 0.6, max: 6 },   // 电 → 潮湿
+  overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
+  swirl:     { name: '扩散', css: CSS.windCore,    radius: 150, mul: 0.5, max: 6 },   // 风 → 任意状态
+};
