@@ -1,5 +1,5 @@
 // 被动道具：每个最多 5 级。apply(stats, level) 在玩家基础属性上叠加效果（每次从基础属性重新计算）。
-// pair：与之配对觉醒的元素技能（P2 实现觉醒）。
+// pair：与之配对觉醒的元素技能（技能 Lv5 + 拥有该被动 → 可觉醒，见 config/elements.js AWAKENINGS）。
 import { HEX } from './palette.js';
 
 export const PASSIVES = {
@@ -53,6 +53,7 @@ function multicastBonus(lv) {
 
 // 升级选项权重：越大越容易出现
 export const CHOICE_WEIGHTS = {
+  awaken: 6,
   weaponUpgrade: 3,
   weaponNew: 2.5,
   passiveUpgrade: 2,

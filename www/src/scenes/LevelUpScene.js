@@ -63,11 +63,12 @@ export class LevelUpScene extends Phaser.Scene {
       const items = [bg, sheen, stripe, iconRing, iconText, title];
 
       if (c.kind !== 'heal') {
-        const tagText = c.isNew ? '新' : `Lv ${c.level}`;
+        const filled = c.isNew || c.kind === 'awaken';
+        const tagText = c.kind === 'awaken' ? '觉醒' : c.isNew ? '新' : `Lv ${c.level}`;
         const tag = this.add.text(title.x + title.width + 16, -44, tagText, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
-          color: c.isNew ? CSS.void : cssOf(color),
-          backgroundColor: c.isNew ? cssOf(color) : undefined,
+          color: filled ? CSS.void : cssOf(color),
+          backgroundColor: filled ? cssOf(color) : undefined,
           padding: { x: 10, y: 3 },
         }).setOrigin(0, 0.5);
         items.push(tag);

@@ -89,6 +89,35 @@ export const WEAPONS = {
   },
 };
 
+// 觉醒：技能 Lv5 + 配对被动（passive）后出现在升级选项里，选中后在原技能之外追加效果（weapons/awaken.js）
+export const AWAKENINGS = {
+  fireball: {
+    name: '陨火雨', passive: 'power',
+    desc: '每隔一段时间在敌群中落下陨石，大范围爆炸并灼烧',
+    interval: 2.4, count: 3, radius: 130, damage: 60, warnTime: 0.55, fallTime: 0.3, burnDps: 12, burnTime: 3,
+  },
+  tide: {
+    name: '漩涡', passive: 'vitality',
+    desc: '在敌群中生成持续吸怪的漩涡，持续伤害并潮湿',
+    interval: 5, duration: 3, radius: 160, pull: 170, damage: 7, tick: 0.4,
+  },
+  windblade: {
+    name: '风暴领域', passive: 'boots',
+    desc: '三个龙卷风环绕自身，持续切割靠近的敌人',
+    count: 3, orbit: 170, spin: 1.8, radius: 46, damage: 12, hitInterval: 0.4, knockback: 160,
+  },
+  chain: {
+    name: '雷暴', passive: 'haste',
+    desc: '天降落雷，持续劈向屏幕内随机敌人并感电',
+    interval: 0.6, damage: 40, radius: 70,
+  },
+  frost: {
+    name: '冰封领域', passive: 'area',
+    desc: '每 8 秒冻结屏幕内所有敌人 1.5 秒',
+    interval: 8, freezeTime: 1.5, damage: 20,
+  },
+};
+
 // 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以扩散任何有状态的元素。
 const REACTION_PAIRS = [
   ['fire', 'ice', 'melt'],

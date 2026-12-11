@@ -105,6 +105,27 @@ try {
   await sleep(1500);
   await step('04b-all-weapons');
 
+  // 觉醒：给齐配对被动 → 强制升级，应出现觉醒卡片 → 选一张，再把其余觉醒全开
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    for (const id of ['power', 'vitality', 'boots', 'haste', 'area']) gs.upgrades.passives.set(id, 1);
+    gs.upgrades.recalcPlayer();
+    gs.xp.add(gs.run.xpNext - gs.run.xp);
+  });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp').sys.isActive(), null, { timeout: 8000 });
+  await sleep(2500); // 卡片入场动画在低帧率下要更久
+  await step('04c-awaken-card');
+  await pickIfLevelUp();
+  report.awakened = await page.evaluate(() => {
+    const w = window.__ES.scene.getScene('Game').weapons;
+    const before = [...w.awakened.keys()];
+    for (const id of w.availableIds()) w.awaken(id);
+    return before;
+  });
+  await simulate(12);
+  await sleep(1500);
+  await step('04d-awakened');
+
   // 快进到 5 分钟，看刷怪密度
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

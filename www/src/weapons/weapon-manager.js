@@ -4,6 +4,7 @@ import { Tide } from './tide.js';
 import { Windblade } from './windblade.js';
 import { ChainLightning } from './chain.js';
 import { Frost } from './frost.js';
+import { AWAKEN_REGISTRY } from './awaken.js';
 import { WEAPONS } from '../config/elements.js';
 
 const REGISTRY = {
@@ -18,6 +19,7 @@ export class WeaponManager {
   constructor(ctx) {
     this.ctx = ctx;
     this.owned = new Map(); // id -> 实例
+    this.awakened = new Map(); // 技能 id -> 觉醒效果实例
   }
 
   has(id) {
@@ -50,7 +52,18 @@ export class WeaponManager {
     if (w && w.level < this.maxLevel(id)) w.level++;
   }
 
+  isAwakened(id) {
+    return this.awakened.has(id);
+  }
+
+  // 觉醒：在原技能之外追加效果（条件由 upgrades.js 判断）
+  awaken(id) {
+    if (this.awakened.has(id)) return;
+    this.awakened.set(id, new AWAKEN_REGISTRY[id](this.ctx));
+  }
+
   update(dt) {
     for (const w of this.owned.values()) w.update(dt);
+    for (const a of this.awakened.values()) a.update(dt);
   }
 }
