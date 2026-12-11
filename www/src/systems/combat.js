@@ -98,6 +98,9 @@ export class Combat {
       }
     }
     if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
+    // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）
+    const fxEl = opts.element || opts.fx;
+    if (fxEl && e.def.elementMul && e.def.elementMul[fxEl] !== undefined) amount *= e.def.elementMul[fxEl];
     if (opts.element) {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死

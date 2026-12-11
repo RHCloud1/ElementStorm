@@ -63,7 +63,7 @@ export const REACTIONS = {
   melt:      { name: '融化', css: CSS.fireCore,    mul: 2 },                          // 火 ↔ 冰
   vaporize:  { name: '蒸发', css: CSS.waterCore,   mul: 1.5 },                        // 火 ↔ 水
   freeze:    { name: '冻结', css: CSS.ice,         time: 2 },                         // 冰 → 潮湿
-  conduct:   { name: '传导', css: CSS.thunderCore, radius: 180, mul: 0.6, max: 6 },   // 电 → 潮湿
+  conduct:   { name: '传导', css: CSS.thunderCore, mul: 1.6 },                        // 电 → 潮湿：潮湿的敌人受到的电伤害 ×1.6（不消耗潮湿，用户建议）
   overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
   toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12 }, // 火 ↔ 毒：引爆毒素，层数越多越痛
   shatter:   { name: '碎裂', css: CSS.earthCore,   mul: 2.5 },                         // 土 → 冻结：一击敲碎冰雕

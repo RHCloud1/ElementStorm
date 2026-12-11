@@ -1,5 +1,6 @@
 // 敌人数值与刷怪时间表。P3 会扩充更多敌人、精英和 Boss。
 // eye：发光眼睛的颜色，死亡碎屑也用这个颜色；anim：待机动画（squash 软泥伸缩 / flap 扇翅）
+// elementMul（可选）：元素抗性 / 弱点倍数，例如 { fire: 0.5, water: 1.5 } = 火伤减半、水伤 ×1.5（P3 关卡新怪使用）
 import { HEX } from './palette.js';
 
 export const ENEMIES = {

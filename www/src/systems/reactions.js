@@ -3,7 +3,7 @@
 //   融化 火 ↔ 冰(寒冷/冻结)  本次伤害 ×2，清除双方状态
 //   蒸发 火 ↔ 水(潮湿)       本次伤害 ×1.5，清除状态
 //   冻结 冰 → 潮湿            直接冻结 2 秒
-//   传导 电 → 潮湿            闪电额外传给附近潮湿的敌人
+//   传导 电 → 潮湿            潮湿的敌人受到的电伤害 ×1.6（潮湿不消耗）
 //   毒爆 火 ↔ 毒(中毒)        引爆毒素，范围伤害（层数越多越痛）
 //   碎裂 土 → 冻结            本次伤害 ×2.5，敲碎冰雕
 //   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 强击退
@@ -88,7 +88,7 @@ export class Reactions {
           this.overload(e, amount);
           return amount;
         }
-        if (e.wet > 0) this.conduct(e, amount);
+        if (e.wet > 0) return this.mul(e, amount, 'conduct'); // 水给电增伤，潮湿保留（连锁闪电每一跳都吃加成）
         return amount;
 
       case 'wind':
@@ -139,21 +139,6 @@ export class Reactions {
       if (o === e || o.dead) continue;
       c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: 120, color: '#c8ec78', fx: 'poison' });
     }
-  }
-
-  // 传导：闪电跳到附近所有潮湿的敌人（最多 max 个）
-  conduct(e, amount) {
-    const r = REACTIONS.conduct;
-    const c = this.combat;
-    const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
-    let n = 0;
-    for (const o of near) {
-      if (o === e || o.dead || o.wet <= 0) continue;
-      c.bolt(e.x, e.y, o.x, o.y, HEX.thunder, ELEMENTS.thunder.core, 0.7);
-      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, color: '#e6ccff', fx: 'thunder' });
-      if (++n >= r.max) break;
-    }
-    if (n > 0) c.showReaction(e, r);
   }
 
   // 传染：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
