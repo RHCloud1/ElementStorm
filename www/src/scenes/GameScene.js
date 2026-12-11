@@ -1,5 +1,5 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
-import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL, RUN_DURATION } from '../config/game.js';
 import { SpatialGrid } from '../core/spatial-grid.js';
 import { Player } from '../entities/player.js';
 import { InputController } from '../systems/input.js';
@@ -9,6 +9,8 @@ import { Combat } from '../systems/combat.js';
 import { WeaponManager } from '../weapons/weapon-manager.js';
 import { XpSystem } from '../systems/xp.js';
 import { UpgradeSystem } from '../systems/upgrades.js';
+
+const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -26,7 +28,7 @@ export class GameScene extends Phaser.Scene {
       over: false,
     };
 
-    // 无限地面：固定在屏幕上，纹理偏移跟随镜头
+    // 无限地面：固定在屏幕上，纹理偏移跟随玩家
     this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'ground')
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground);
 
@@ -44,12 +46,17 @@ export class GameScene extends Phaser.Scene {
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
 
-    const cam = this.cameras.main;
-    cam.startFollow(this.player.sprite, false, 1, 1);
+    this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
-    // 暂停（升级界面等）恢复后重置摇杆
-    this.events.on('resume', () => this.inputCtl.reset());
-    this.events.once('shutdown', () => this.inputCtl.destroy());
+    // 场景的 events 在重开后仍然保留，所以监听要在 shutdown 时移除
+    const onResume = () => this.inputCtl.reset();
+    this.events.on('resume', onResume);
+    this.events.once('shutdown', () => {
+      this.events.off('resume', onResume);
+      this.inputCtl.destroy();
+    });
+
+    this.scene.launch('Hud');
   }
 
   update(time, deltaMs) {
@@ -68,15 +75,18 @@ export class GameScene extends Phaser.Scene {
     this.combat.update(dt);
     this.xp.update(dt);
 
+    // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
+    this.ground.tilePositionX = this.player.x - GAME_WIDTH / 2;
+    this.ground.tilePositionY = this.player.y - GAME_HEIGHT / 2;
+
     if (!this.player.alive) {
-      this.onPlayerDeath();
+      this.endRun(false);
       return;
     }
-
-    const cam = this.cameras.main;
-    this.ground.tilePositionX = cam.scrollX;
-    this.ground.tilePositionY = cam.scrollY;
-
+    if (run.time >= RUN_DURATION) {
+      this.endRun(true); // P3 改为击败最终 Boss 才胜利
+      return;
+    }
     if (this.xp.pending > 0) this.openLevelUp();
   }
 
@@ -95,7 +105,25 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  onPlayerDeath() {
-    this.run.over = true; // P1.6 接入结算界面
+  endRun(victory) {
+    const run = this.run;
+    run.over = true;
+    if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
+    this.time.delayedCall(victory ? 0 : GAME_OVER_DELAY, () => {
+      this.scene.pause();
+      this.scene.launch('GameOver', {
+        victory,
+        time: run.time,
+        kills: run.kills,
+        level: run.level,
+        onRestart: () => this.restartRun(),
+      });
+    });
+  }
+
+  restartRun() {
+    this.scene.stop('GameOver');
+    this.scene.stop('Hud');
+    this.scene.restart();
   }
 }
