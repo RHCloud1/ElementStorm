@@ -416,6 +416,65 @@ def bloom(w=64, h=48):
     return c
 
 
+# ---------------- 地图道具图标（白色，运行时着色；外圈光晕由游戏里叠加） ----------------
+
+def _icon_canvas():
+    return Canvas(44, 44)
+
+
+def item_magnet():
+    """磁铁：倒 U 形马蹄铁，两端白色磁极"""
+    c = _icon_canvas()
+    m = 22
+    ring = subtract(circle(m, m - 2, 13), circle(m, m - 2, 6.5))
+    top_half = (lambda x, y: y <= m - 2, (0, 0, 44, 44))
+    c.fill((lambda x, y: ring[0](x, y) and top_half[0](x, y), ring[1]), WHITE, alpha=0.85)
+    c.fill(polygon([(m - 13, m - 2), (m - 6.5, m - 2), (m - 6.5, m + 9), (m - 13, m + 9)]), WHITE, alpha=0.85)
+    c.fill(polygon([(m + 6.5, m - 2), (m + 13, m - 2), (m + 13, m + 9), (m + 6.5, m + 9)]), WHITE, alpha=0.85)
+    c.fill(polygon([(m - 13, m + 9), (m - 6.5, m + 9), (m - 6.5, m + 14), (m - 13, m + 14)]), WHITE)
+    c.fill(polygon([(m + 6.5, m + 9), (m + 13, m + 9), (m + 13, m + 14), (m + 6.5, m + 14)]), WHITE)
+    c.glow(2, 0.8)
+    return c
+
+
+def item_shield():
+    """护盾：盾牌外形 + 内侧高光"""
+    c = _icon_canvas()
+    m = 22
+    pts = [(m, 6), (m + 14, 11), (m + 13, 24), (m, 38), (m - 13, 24), (m - 14, 11)]
+    c.fill(polygon(pts), WHITE, alpha=0.6)
+    inner = [(m, 10), (m + 10, 13.5), (m + 9.3, 23.5), (m, 33.5), (m - 9.3, 23.5), (m - 10, 13.5)]
+    c.fill(polygon(inner), WHITE, alpha=0.35, mode='erase')
+    c.fill(polygon([(m - 10, 13.5), (m, 10), (m, 33.5), (m - 9.3, 23.5)]), WHITE, alpha=0.55)
+    c.glow(2, 0.8)
+    return c
+
+
+def item_heal():
+    """回复：圆角十字"""
+    c = _icon_canvas()
+    m = 22
+    c.fill(capsule(m, 9, m, 35, 5.5), WHITE, alpha=0.9)
+    c.fill(capsule(9, m, 35, m, 5.5), WHITE, alpha=0.9)
+    c.glow(2, 0.8)
+    return c
+
+
+def item_bomb():
+    """炸弹：八角爆炸星 + 白热中心"""
+    c = _icon_canvas()
+    m = 22
+    pts = []
+    for k in range(16):
+        r = 17 if k % 2 == 0 else 8
+        a = k * math.pi / 8 - math.pi / 2
+        pts.append((m + math.cos(a) * r, m + math.sin(a) * r))
+    c.fill(polygon(pts), WHITE, alpha=0.75)
+    c.radial(m, m, 9, WHITE, 1.0, 1.4, mode='over')
+    c.glow(2, 0.8)
+    return c
+
+
 def gem():
     """经验水晶：竖长六边形，左亮右暗的切面 + 洋红光晕"""
     w, h = 36, 44

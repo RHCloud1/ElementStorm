@@ -71,7 +71,7 @@ export class ElementTraits {
       if (!best) break;
       best._arcMark = c.hitSeq;
       c.bolt(x, y, best.x, best.y, el.color, el.core, 0.7);
-      c.damage(best, amount * t.mul, { fromX: x, fromY: y, color: el.text, small: true });
+      c.damage(best, amount * t.mul, { fromX: x, fromY: y, color: el.text, small: true, fx: 'thunder' });
       if (!best.dead) this.status.shock(best);
     }
   }

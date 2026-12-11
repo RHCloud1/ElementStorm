@@ -1,6 +1,7 @@
 // 玩家：精灵 + 属性 + 受伤/无敌/回血。
 // 属性 = 基础属性(PLAYER_BASE) 经过若干修正函数后的结果，见 recalc()。
 import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
+import { HEX } from '../config/palette.js';
 import { LIGHT } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -75,6 +76,7 @@ export class Player {
     this.syncVisuals();
 
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
+    this.updateShield(dt);
 
     if (this.invuln > 0) {
       this.invuln -= dt;
@@ -87,9 +89,33 @@ export class Player {
     }
   }
 
+  // 护盾（地图道具）：持续期间免疫伤害，身上一圈光罩
+  addShield(seconds) {
+    this.shieldT = Math.max(this.shieldT || 0, seconds);
+    if (!this.bubble) {
+      this.bubble = this.scene.add.image(this.x, this.y, 'ring').setDepth(DEPTH.player + 2).setBlendMode(ADD).setTint(HEX.water);
+      this.bubbleGlow = this.scene.add.image(this.x, this.y, 'glow').setDepth(DEPTH.player - 1).setBlendMode(ADD).setTint(HEX.water);
+    }
+    this.bubble.setVisible(true);
+    this.bubbleGlow.setVisible(true);
+  }
+
+  updateShield(dt) {
+    if (!(this.shieldT > 0)) return;
+    this.shieldT -= dt;
+    const pulse = 1 + Math.sin(this.time * 6) * 0.05;
+    const blink = this.shieldT < 1.5 && Math.floor(this.shieldT * 8) % 2 === 0 ? 0.3 : 1;
+    this.bubble.setPosition(this.x, this.y).setScale(0.95 * pulse).setAlpha(0.8 * blink);
+    this.bubbleGlow.setPosition(this.x, this.y).setScale(1.3 * pulse).setAlpha(0.3 * blink);
+    if (this.shieldT <= 0) {
+      this.bubble.setVisible(false);
+      this.bubbleGlow.setVisible(false);
+    }
+  }
+
   // 返回是否真的受到了伤害
   takeDamage(amount) {
-    if (!this.alive || this.invuln > 0) return false;
+    if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
     this.hp -= amount;
     this.invuln = this.stats.invulnTime;
     this.sprite.setTint(0xff6666);

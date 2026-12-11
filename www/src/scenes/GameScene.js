@@ -9,6 +9,7 @@ import { Combat } from '../systems/combat.js';
 import { WeaponManager } from '../weapons/weapon-manager.js';
 import { XpSystem } from '../systems/xp.js';
 import { UpgradeSystem } from '../systems/upgrades.js';
+import { PickupSystem } from '../systems/pickups.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 
@@ -48,6 +49,7 @@ export class GameScene extends Phaser.Scene {
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
+    this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -77,6 +79,7 @@ export class GameScene extends Phaser.Scene {
     this.weapons.update(dt);
     this.combat.update(dt);
     this.xp.update(dt);
+    this.pickups.update(dt);
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
     this.ground.tilePositionX = this.player.x - GAME_WIDTH / 2;

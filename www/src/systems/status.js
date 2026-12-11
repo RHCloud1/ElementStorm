@@ -72,6 +72,7 @@ export class StatusSystem {
 
   freeze(e, time) {
     if (e.dead) return;
+    if (!(e.frozen > 0)) this.combat.freezeFx(e);
     e.frozen = Math.max(e.frozen, time);
     e.chill = 0;
     e.chillTime = 0;
@@ -120,7 +121,7 @@ export class StatusSystem {
         if (e.burnTick >= BURN_TICK) {
           e.burnTick -= BURN_TICK;
           combat.burst(e.x, e.y - e.radius * 0.3, fire.color, 2, 'ember', { speed: 70, life: 500, scale: 0.7 });
-          combat.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true });
+          combat.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true, fx: 'fire' });
           if (e.dead) continue;
         }
         if (e.burnTime <= 0) this.clearBurn(e);
@@ -147,7 +148,7 @@ export class StatusSystem {
           e.setOrigin(0.5, 0.5);
           e.rotation = 0;
           combat.burst(e.x, e.y + e.radius * 0.5, 0x8b88b0, 4, 'ember', { speed: 90, life: 300, scale: 0.6 });
-          combat.damage(e, e.airDamage, { color: '#ffffff', small: true });
+          combat.damage(e, e.airDamage, { color: '#ffffff', small: true, fx: 'wind' });
           if (e.dead) continue;
         }
       }

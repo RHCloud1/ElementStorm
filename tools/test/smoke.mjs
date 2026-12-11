@@ -51,7 +51,13 @@ async function tapGame(x, y) {
 const simulate = (seconds) => page.evaluate((sec) => {
   const gs = window.__ES.scene.getScene('Game');
   const n = Math.round(sec / 0.033);
-  for (let i = 0; i < n && !gs.run.over && gs.xp.pending === 0; i++) gs.update(0, 33);
+  const realOpen = gs.openLevelUp;
+  gs.openLevelUp = () => {}; // 快进时升级直接自动选第一项，不弹界面
+  for (let i = 0; i < n && !gs.run.over; i++) {
+    gs.update(0, 33);
+    while (gs.xp.pending > 0) { gs.upgrades.apply(gs.upgrades.choices(3)[0]); gs.xp.pending--; }
+  }
+  gs.openLevelUp = realOpen;
   // 快进期间粒子只发射不更新会堆积，清掉免得截图失真
   gs.combat.emitters.forEach((em) => em.killAll());
 }, seconds);
@@ -177,6 +183,21 @@ try {
   await sleep(1500);
   await step('04d-fused');
 
+  // 地图道具：四种效果各触发一次 + 刷两个在地图上截图
+  report.pickups = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const pk = gs.pickups;
+    const before = gs.player.hp;
+    gs.player.hp = Math.max(1, gs.player.hp - 30);
+    for (const [kind, def] of Object.entries(window.__ES.scene.getScene('Game').pickups.list.reduce((o, x) => (o[x.id] = x.def, o), {}))) pk.apply(kind, def);
+    pk.spawn(); pk.spawn();
+    return { shield: +(gs.player.shieldT || 0).toFixed(1), hpBefore: Math.round(before), hpAfter: Math.round(gs.player.hp), onMap: pk.pool.size };
+  });
+  await sleep(1500);
+  await step('04e-pickups');
+  await pickIfLevelUp(); // 磁铁吸来的经验可能触发升级
+
+  await pickIfLevelUp();
   // 快进到 5 分钟，看刷怪密度
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

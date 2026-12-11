@@ -5,9 +5,11 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
+import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
 import { ElementTraits } from './traits.js';
+import { DeathFx } from './death-fx.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -37,6 +39,7 @@ export class Combat {
     this.status = new StatusSystem(this);
     this.reactions = new Reactions(this);
     this.traits = new ElementTraits(this);
+    this.deathFx = new DeathFx(this);
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
   }
@@ -61,6 +64,7 @@ export class Combat {
     o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
     o.color = element ? ELEMENTS[element].text : opts.color;
     o.small = opts.small || false;
+    o.fx = element || 'light'; // 没有元素的命中来自激光（光）→ 光的击杀特效
     const x = e.x;
     const y = e.y;
     this.damage(e, amount, o);
@@ -71,8 +75,15 @@ export class Combat {
   // opts: { element, direct, fromX, fromY, knockback, color, small }
   // direct（武器直接命中）时判定暴击；带 element 时结算元素反应（可能改变伤害、触发额外效果）。
   // 持续伤害、反应连带伤害、电弧都不带 element，不会再触发反应。
+  // fx：击杀特效用的元素（没有 element 的连带伤害也可以指定，例如灼烧跳伤 = fire）
   damage(e, amount, opts = {}) {
     if (e.dead || amount <= 0) return;
+    const fx = opts.element || opts.fx;
+    if (fx) e.lastElement = fx;
+    if (opts.fromX !== undefined) {
+      e.lastFromX = opts.fromX;
+      e.lastFromY = opts.fromY;
+    }
     let crit = false;
     if (opts.direct) {
       const ps = this.player.stats;
@@ -94,9 +105,7 @@ export class Combat {
   kill(e) {
     if (e.dead) return;
     this.run.kills++;
-    // 死亡：眼睛颜色的碎光 + 一点暗紫烟
-    this.burst(e.x, e.y, e.def.eye, 7, 'ember', { speed: 160, life: 420, scale: 0.9 });
-    this.flash(e.x, e.y, e.radius * 2.2, e.def.eye, 0.35, 180);
+    this.deathFx.play(e); // 按最后受到的元素播放击杀特效
     for (const fn of this.killListeners) fn(e);
     this.enemies.release(e);
   }
@@ -229,7 +238,7 @@ export class Combat {
         lifespan: { min: (cfg.life || 380) * 0.6, max: cfg.life || 380 },
         scale: { start: cfg.scale || 0.8, end: 0 },
         alpha: { start: 1, end: 0 },
-        rotate: texture === 'spark' ? { min: 0, max: 360 } : 0,
+        rotate: texture === 'spark' || texture === 'shard' ? { min: 0, max: 360 } : 0,
         tint: color,
         blendMode: 'ADD',
         emitting: false,
@@ -243,8 +252,15 @@ export class Combat {
     this.emitter(texture, color, cfg).explode(count, x, y);
   }
 
+  // 冻结特效：冰晶迸开 + 冷光（status.freeze 刚冻住时调用）
+  freezeFx(e) {
+    this.flash(e.x, e.y, e.radius * 3.2, HEX.ice, 0.7, 220);
+    this.burst(e.x, e.y, HEX.iceCore, 5, 'shard', { speed: 150, life: 360, scale: 0.25 });
+  }
+
   update(dt) {
     this.status.update(dt);
+    this.deathFx.update(dt);
 
     // 飘字：弹出后上浮淡出
     this.texts.forEachActive((t) => {

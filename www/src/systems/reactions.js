@@ -94,7 +94,7 @@ export class Reactions {
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     for (const o of near) {
       if (o === e || o.dead) continue;
-      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, color: '#ffb36b' });
+      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, color: '#ffb36b', fx: 'fire' });
     }
     // 目标本身也被炸开
     c.enemies.hitReact(e, e.x - 1, e.y, r.knockback);
@@ -109,7 +109,7 @@ export class Reactions {
     for (const o of near) {
       if (o === e || o.dead || o.wet <= 0) continue;
       c.bolt(e.x, e.y, o.x, o.y, HEX.thunder, ELEMENTS.thunder.core, 0.7);
-      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, color: '#e6ccff' });
+      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, color: '#e6ccff', fx: 'thunder' });
       if (++n >= r.max) break;
     }
     if (n > 0) c.showReaction(e, r);
@@ -127,7 +127,7 @@ export class Reactions {
     for (const o of near) {
       if (o === e || o.dead) continue;
       for (const k of kinds) this.status.copy(e, o, k);
-      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true });
+      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;
     }
   }

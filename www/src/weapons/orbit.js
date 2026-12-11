@@ -70,6 +70,8 @@ export class Orbit extends WeaponBase {
         if (e.dead || this.time < e.orbitNext) continue;
         e.orbitNext = this.time + this.def.hitInterval;
         this.hit(e, dmg, player.x, player.y, 60);
+        // 满级：被冰锥打中短暂冻结（带冻结特效）
+        if (!e.dead && this.level >= this.def.levels.length) this.ctx.combat.status.freeze(e, this.def.maxFreeze);
       }
     }
   }

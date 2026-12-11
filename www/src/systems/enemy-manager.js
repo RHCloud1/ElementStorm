@@ -76,6 +76,9 @@ export class EnemyManager {
     e.novaHit = 0;
     e.orbitNext = 0;
     e._laserLock = false;
+    e.lastElement = null;   // 击杀特效用
+    e.lastFromX = undefined;
+    e.lastFromY = undefined;
     e.tornadoNext = 0;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;

@@ -62,8 +62,8 @@ export const LIMITS = {
   maxProjectiles: 120,
   maxGems: 400,
   maxDamageTexts: 40,
-  weaponSlots: 4,         // 元素技能槽（5 选 4，激光主武器不占）
-  passiveSlots: 4,
+  learningSlots: 3,       // 元素技能"学习格"：同时最多 3 个没升满的元素技能，升满后腾出格子才能学新的（不硬性限制总数）
+                          // 属性被动不限格子，可以全部选满
   maxDt: 0.05,           // 单帧最大时间步长（秒），防止卡顿后瞬移
 };
 

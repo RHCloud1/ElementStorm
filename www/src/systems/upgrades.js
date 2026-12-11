@@ -1,5 +1,6 @@
 // 升级：生成三选一选项、应用玩家的选择、根据被动道具重新计算玩家属性。
-// 选项种类：元素技能（新/升级，5 选 4）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
+// 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
+// 元素技能是软限制：同时最多 LIMITS.learningSlots 个没升满的，升满后腾出格子才能学新的；属性被动不限。
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
@@ -25,6 +26,14 @@ export class UpgradeSystem {
       if (other) for (const r of reactionsBetween(el, other)) names.add(REACTIONS[r].name);
     }
     return names.size ? `可触发 ${[...names].join(' · ')}` : null;
+  }
+
+  // 正在学习（没升满）的元素技能数量
+  learningCount() {
+    const w = this.weapons;
+    let n = 0;
+    for (const inst of w.owned.values()) if (!inst.def.main && inst.level < w.maxLevel(inst.id)) n++;
+    return n;
   }
 
   // 融合候选：PAIRS 里每组（非预留）——主体技能满级未融合 + 另一元素的技能满级未融合 → 一张卡（主体升级、材料被消耗）
@@ -58,8 +67,8 @@ export class UpgradeSystem {
     for (const id of w.availableIds()) {
       const def = WEAPONS[id];
       const lv = w.levelOf(id);
-      // 选满 4 个元素后第 5 个不再出现（被融合消耗掉的元素也算名额，且不再刷出）
-      if (lv === 0 && (def.main || w.consumed.has(def.element) || w.skillCount() + w.consumed.size >= LIMITS.weaponSlots)) continue;
+      // 新元素技能：学习格满了（没升满的技能太多）就先不出现；被融合消耗掉的元素不再刷出
+      if (lv === 0 && (def.main || w.consumed.has(def.element) || this.learningCount() >= LIMITS.learningSlots)) continue;
       if (lv >= w.maxLevel(id)) continue;
       out.push({
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
@@ -72,7 +81,6 @@ export class UpgradeSystem {
 
     for (const [id, def] of Object.entries(PASSIVES)) {
       const lv = this.passives.get(id) || 0;
-      if (lv === 0 && this.passives.size >= LIMITS.passiveSlots) continue;
       if (lv >= PASSIVE_MAX_LEVEL) continue;
       out.push({
         kind: 'passive', id, level: lv + 1, isNew: lv === 0,

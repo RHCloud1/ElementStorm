@@ -41,7 +41,12 @@ export class XpSystem {
 
   // 把所有经验球吸过来（P3 宝箱/道具用）
   magnetAll() {
-    this.pool.forEachActive((g) => { g.magnet = true; });
+    this.pool.forEachActive((g) => {
+      if (!g.magnet) {
+        g.magnet = true;
+        g.speed = MAGNET_START_SPEED;
+      }
+    });
   }
 
   update(dt) {

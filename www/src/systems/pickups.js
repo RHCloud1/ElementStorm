@@ -1,0 +1,111 @@
+// 地图道具：定时在玩家附近刷出（磁铁 / 护盾 / 回复 / 炸弹），碰到生效。数值在 config/pickups.js。
+// 外观：外圈光晕 + 光环 + 图标，上下浮动、呼吸；快消失时闪烁；拾取时闪光 + 飘字。
+import { Pool } from '../core/pool.js';
+import { DEPTH, FONT } from '../config/game.js';
+import { PICKUPS, PICKUP_SPAWN } from '../config/pickups.js';
+import { enemyHpMul } from '../config/enemies.js';
+import { weightedSample, randRange } from '../core/math.js';
+
+const ADD = Phaser.BlendModes.ADD;
+
+export class PickupSystem {
+  constructor(scene, player, combat, xp, run) {
+    this.scene = scene;
+    this.player = player;
+    this.combat = combat;
+    this.xp = xp;
+    this.run = run;
+    this.timer = PICKUP_SPAWN.first;
+    this.pool = new Pool(() => {
+      const it = scene.add.image(0, 0, 'item_magnet').setDepth(DEPTH.gem + 2);
+      it.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.gem + 1).setBlendMode(ADD);
+      it.ring = scene.add.image(0, 0, 'ring').setDepth(DEPTH.gem + 1).setBlendMode(ADD);
+      return it;
+    }, 4);
+    this.list = Object.entries(PICKUPS).map(([id, def]) => ({ id, def, weight: def.weight }));
+    this.label = scene.add.text(0, 0, '', {
+      fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#0a0814', strokeThickness: 5,
+    }).setOrigin(0.5).setDepth(DEPTH.damageText + 2).setVisible(false).setPadding(12);
+    this.time = 0;
+  }
+
+  update(dt) {
+    this.time += dt;
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      this.timer = randRange(PICKUP_SPAWN.interval[0], PICKUP_SPAWN.interval[1]);
+      if (this.pool.size < PICKUP_SPAWN.maxOnMap) this.spawn();
+    }
+
+    const p = this.player;
+    const r2 = PICKUP_SPAWN.collectRadius ** 2;
+    this.pool.forEachActive((it) => {
+      it.life -= dt;
+      const bob = Math.sin(this.time * 3 + it.seed) * 6;
+      const pulse = 1 + Math.sin(this.time * 5 + it.seed) * 0.08;
+      const blink = it.life < 5 && Math.floor(it.life * 6) % 2 === 0 ? 0.25 : 1;
+      it.setPosition(it.bx, it.by + bob).setAlpha(blink);
+      it.glow.setPosition(it.bx, it.by + bob).setScale(1.1 * pulse).setAlpha(0.5 * blink);
+      it.ring.setPosition(it.bx, it.by + bob).setScale(0.62 * pulse).setAlpha(0.7 * blink);
+      if (p.alive && (p.x - it.bx) ** 2 + (p.y - it.by) ** 2 < r2) {
+        this.apply(it.kind, it.def);
+        this.combat.flash(it.bx, it.by, 160, it.def.color, 0.9, 260);
+        this.release(it);
+      } else if (it.life <= 0) {
+        this.release(it);
+      }
+    });
+
+    if (this.labelT > 0) {
+      this.labelT -= dt;
+      this.label.setPosition(p.x, p.y - 80 - (1.2 - this.labelT) * 30).setAlpha(Math.min(1, this.labelT / 0.3));
+      if (this.labelT <= 0) this.label.setVisible(false);
+    }
+  }
+
+  spawn() {
+    const it = this.pool.obtain();
+    if (!it) return;
+    const pick = weightedSample(this.list, 1)[0];
+    const a = Math.random() * Math.PI * 2;
+    const d = randRange(PICKUP_SPAWN.distance[0], PICKUP_SPAWN.distance[1]);
+    it.kind = pick.id;
+    it.def = pick.def;
+    it.bx = this.player.x + Math.cos(a) * d;
+    it.by = this.player.y + Math.sin(a) * d * 1.2;
+    it.life = PICKUP_SPAWN.life;
+    it.seed = Math.random() * 10;
+    it.setTexture(pick.def.icon).setTint(0xffffff);
+    it.glow.setTint(pick.def.color).setVisible(true);
+    it.ring.setTint(pick.def.color).setVisible(true);
+  }
+
+  release(it) {
+    it.glow.setVisible(false);
+    it.ring.setVisible(false);
+    this.pool.release(it);
+  }
+
+  apply(kind, def) {
+    const p = this.player;
+    if (kind === 'magnet') {
+      this.xp.magnetAll();
+    } else if (kind === 'shield') {
+      p.addShield(def.time);
+    } else if (kind === 'heal') {
+      p.heal(p.stats.maxHp * def.ratio);
+    } else if (kind === 'bomb') {
+      const dmg = def.damage * enemyHpMul(this.run.time);
+      const view = this.scene.cameras.main.worldView;
+      for (const e of this.combat.enemies.list.slice()) {
+        if (e.dead || !view.contains(e.x, e.y)) continue;
+        this.combat.damage(e, dmg, { fromX: p.x, fromY: p.y, knockback: def.knockback, color: '#ffd27a', fx: 'fire' });
+      }
+      this.combat.flash(p.x, p.y, 900, def.color, 0.55, 420);
+      this.combat.shockwave(p.x, p.y, 520, def.color);
+      this.scene.cameras.main.shake(160, 0.008);
+    }
+    this.label.setText(def.name).setColor('#' + def.color.toString(16).padStart(6, '0')).setVisible(true);
+    this.labelT = 1.2;
+  }
+}

@@ -87,8 +87,8 @@ export const WEAPONS = {
   chain: {
     name: '连锁闪电', icon: '电', element: 'thunder',
     desc: '闪电击中最近的敌人并在敌人之间弹跳',
-    range: 320,              // 第一个目标的索敌距离（不要打到屏幕外的怪）
-    bounceRange: 160,        // 每次弹跳的最大距离
+    range: 420,              // 第一个目标的索敌距离（比激光远，是闪电的优势；屏幕半宽 360）
+    bounceRange: 190,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
       { damage: 20, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
@@ -104,13 +104,14 @@ export const WEAPONS = {
     name: '霜棱环', icon: '冰', element: 'ice',
     desc: '冰锥环绕自身旋转，接触伤害并叠加寒冷，叠满冻结',
     hitInterval: 0.45,       // 同一个敌人被冰锥再次命中的间隔
+    maxFreeze: 0.5,          // 满级后被冰锥打中的冻结秒数
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
     levels: [
       { damage: 12, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结' },
       { damage: 15, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +3' },
       { damage: 18, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
       { damage: 22, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +4' },
-      { damage: 27, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，环绕半径扩大' },
+      { damage: 27, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
     ],
   },
 };
