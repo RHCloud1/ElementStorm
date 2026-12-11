@@ -5,6 +5,8 @@ import { Player } from '../entities/player.js';
 import { InputController } from '../systems/input.js';
 import { EnemyManager } from '../systems/enemy-manager.js';
 import { Spawner } from '../systems/spawner.js';
+import { Combat } from '../systems/combat.js';
+import { WeaponManager } from '../weapons/weapon-manager.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -31,6 +33,11 @@ export class GameScene extends Phaser.Scene {
     this.grid = new SpatialGrid(SPATIAL_CELL);
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
+    this.combat = new Combat(this, this.enemies, this.run);
+    this.weapons = new WeaponManager({
+      scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
+    });
+    this.weapons.add('fireball'); // P4 改为按所选角色的起始技能
 
     const cam = this.cameras.main;
     cam.startFollow(this.player.sprite, false, 1, 1);
@@ -52,6 +59,8 @@ export class GameScene extends Phaser.Scene {
 
     this.spawner.update(dt, run.time);
     this.enemies.update(dt);
+    this.weapons.update(dt);
+    this.combat.update(dt);
 
     if (!this.player.alive) {
       this.onPlayerDeath();

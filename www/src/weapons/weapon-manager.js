@@ -1,0 +1,48 @@
+// 管理玩家已拥有的元素技能。新增技能：在 REGISTRY 注册类，并在 config/elements.js 的 WEAPONS 加数值。
+import { Fireball } from './fireball.js';
+import { WEAPONS } from '../config/elements.js';
+
+const REGISTRY = {
+  fireball: Fireball,
+};
+
+export class WeaponManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.owned = new Map(); // id -> 实例
+  }
+
+  has(id) {
+    return this.owned.has(id);
+  }
+
+  levelOf(id) {
+    const w = this.owned.get(id);
+    return w ? w.level : 0;
+  }
+
+  maxLevel(id) {
+    return WEAPONS[id].levels.length;
+  }
+
+  // 所有已实现的技能 id（升级选项从这里挑）
+  availableIds() {
+    return Object.keys(REGISTRY);
+  }
+
+  add(id) {
+    if (this.owned.has(id)) return this.levelUp(id);
+    const Cls = REGISTRY[id];
+    if (!Cls) throw new Error(`未知技能: ${id}`);
+    this.owned.set(id, new Cls(this.ctx));
+  }
+
+  levelUp(id) {
+    const w = this.owned.get(id);
+    if (w && w.level < this.maxLevel(id)) w.level++;
+  }
+
+  update(dt) {
+    for (const w of this.owned.values()) w.update(dt);
+  }
+}
