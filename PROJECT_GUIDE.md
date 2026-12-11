@@ -338,3 +338,4 @@ P2～P7 开始前同样先在这里拆分成小任务。
 - P1.2 ✅ `BootScene` 代码生成全部占位贴图（ground/player/slime/bat/fireball/blast/px/gem，换素材时保持 key 不变）；`GameScene` 编排骨架 + 无限平铺地面 + 镜头跟随；`entities/player.js`（属性 recalc(修正函数列表)、受伤无敌闪烁、回血、revive 预留给复活币）；`systems/input.js` 浮动摇杆（推到 60% 半径满速）+ WASD/方向键。
 - P1.3 ✅ `config/enemies.js`（史莱姆、蝙蝠成群；分段刷怪表，段内刷新速度线性增长；血量随时间 ×(1+t/90)）；`systems/enemy-manager.js`（池化、追踪、击退衰减、网格内互相推开、接触伤害取最大值、受击闪白 hitReact、灼烧着色）；`systems/spawner.js`（屏幕外圆环刷怪、跑太远的怪挪到玩家前方）。
 - P1.4 ✅ `config/elements.js`（五元素颜色；烈焰弹 5 级完整数值）；`systems/combat.js`（统一 damage()、灼烧每 0.5 秒结算、飘字池、爆炸圈和粒子、onKill 回调）；`weapons/fireball.js`（索敌最近 N 个、火球命中范围爆炸 + 击退 + 灼烧）；`weapons/weapon-manager.js`（REGISTRY 注册技能类）。
+- P1.5 ✅ `config/upgrades.js`（7 个被动：元素之力/生命水晶/轻灵之靴/咏唱加速/法术范围/多重施法/磁石；`pair` 字段预留 P2 觉醒，技能 id 约定为 fireball/tide/windblade/chain/frost）；`systems/xp.js`（经验球池、磁吸加速、满池时合并经验值、升级计数 pending）；`systems/upgrades.js`（加权三选一、槽位限制、全满时给回血药水、被动重算属性）；`LevelUpScene`（三张卡片，需在同一张卡上按下并抬起且打开 300ms 后才生效，防松开摇杆误选）。

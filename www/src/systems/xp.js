@@ -1,0 +1,82 @@
+// 经验：经验球掉落、磁吸、拾取、升级计数。升级界面由 GameScene 根据 pending 打开。
+import { Pool } from '../core/pool.js';
+import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
+
+const MAGNET_START_SPEED = 180;
+const MAGNET_ACCEL = 1400;
+const MAGNET_MAX_SPEED = 1100;
+
+export class XpSystem {
+  constructor(scene, player, run) {
+    this.scene = scene;
+    this.player = player;
+    this.run = run;
+    this.pending = 0; // 还没选择的升级次数
+    this.pool = new Pool(() => scene.add.image(0, 0, 'gem').setDepth(DEPTH.gem), LIMITS.maxGems);
+    run.xpNext = xpToNext(run.level);
+  }
+
+  drop(x, y, value) {
+    const g = this.pool.obtain();
+    if (!g) {
+      // 经验球太多：把经验加到一个已有的球上
+      const list = this.pool.active;
+      if (list.length > 0) this.setValue(list[Math.floor(Math.random() * list.length)], null, value);
+      return;
+    }
+    g.setPosition(x, y);
+    g.magnet = false;
+    g.speed = 0;
+    this.setValue(g, value, 0);
+  }
+
+  setValue(g, value, add) {
+    g.value = value !== null ? value : g.value + add;
+    if (g.value >= 10) g.setTint(0xff6ad5).setScale(1.4);
+    else if (g.value >= 4) g.setTint(0x6aff8f).setScale(1.2);
+    else g.clearTint().setScale(1);
+  }
+
+  // 把所有经验球吸过来（P3 宝箱/道具用）
+  magnetAll() {
+    this.pool.forEachActive((g) => { g.magnet = true; });
+  }
+
+  update(dt) {
+    const p = this.player;
+    const pickR = p.stats.pickupRadius;
+    const pickR2 = pickR * pickR;
+    const collectR = p.radius + 8;
+    this.pool.forEachActive((g) => {
+      const dx = p.x - g.x;
+      const dy = p.y - g.y;
+      const d2 = dx * dx + dy * dy;
+      if (!g.magnet && d2 < pickR2) {
+        g.magnet = true;
+        g.speed = MAGNET_START_SPEED;
+      }
+      if (!g.magnet) return;
+      const d = Math.sqrt(d2) || 1;
+      if (d < collectR) {
+        this.add(g.value);
+        this.pool.release(g);
+        return;
+      }
+      g.speed = Math.min(MAGNET_MAX_SPEED, g.speed + MAGNET_ACCEL * dt);
+      const step = Math.min(d, g.speed * dt);
+      g.x += (dx / d) * step;
+      g.y += (dy / d) * step;
+    });
+  }
+
+  add(value) {
+    const run = this.run;
+    run.xp += value;
+    while (run.xp >= run.xpNext) {
+      run.xp -= run.xpNext;
+      run.level++;
+      run.xpNext = xpToNext(run.level);
+      this.pending++;
+    }
+  }
+}

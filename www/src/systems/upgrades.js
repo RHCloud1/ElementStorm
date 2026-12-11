@@ -1,0 +1,75 @@
+// 升级：生成三选一选项、应用玩家的选择、根据被动道具重新计算玩家属性。
+import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
+import { WEAPONS, ELEMENTS } from '../config/elements.js';
+import { LIMITS } from '../config/game.js';
+import { weightedSample } from '../core/math.js';
+
+export class UpgradeSystem {
+  constructor(player, weapons) {
+    this.player = player;
+    this.weapons = weapons;
+    this.passives = new Map(); // id -> 等级
+  }
+
+  // 选项结构：{ kind: 'weapon'|'passive'|'heal', id, level, isNew, name, desc, color, icon, weight }
+  choices(n = 3) {
+    const out = [];
+    const w = this.weapons;
+
+    for (const id of w.availableIds()) {
+      const def = WEAPONS[id];
+      const el = ELEMENTS[def.element];
+      const lv = w.levelOf(id);
+      if (lv === 0 && w.owned.size >= LIMITS.weaponSlots) continue;
+      if (lv >= w.maxLevel(id)) continue;
+      out.push({
+        kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
+        name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
+        color: el.color, icon: el.name,
+        weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
+      });
+    }
+
+    for (const [id, def] of Object.entries(PASSIVES)) {
+      const lv = this.passives.get(id) || 0;
+      if (lv === 0 && this.passives.size >= LIMITS.passiveSlots) continue;
+      if (lv >= PASSIVE_MAX_LEVEL) continue;
+      out.push({
+        kind: 'passive', id, level: lv + 1, isNew: lv === 0,
+        name: def.name, desc: def.levelDesc(lv + 1),
+        color: def.color, icon: def.name[0],
+        weight: lv === 0 ? CHOICE_WEIGHTS.passiveNew : CHOICE_WEIGHTS.passiveUpgrade,
+      });
+    }
+
+    const picked = weightedSample(out, n);
+    if (picked.length === 0) {
+      picked.push({
+        kind: 'heal', id: 'heal', level: 0, isNew: false,
+        name: '生命药水', desc: `回复 ${HEAL_FALLBACK * 100}% 生命`,
+        color: 0xff4d5e, icon: '药',
+      });
+    }
+    return picked;
+  }
+
+  apply(choice) {
+    if (choice.kind === 'weapon') {
+      this.weapons.add(choice.id);
+    } else if (choice.kind === 'passive') {
+      this.passives.set(choice.id, (this.passives.get(choice.id) || 0) + 1);
+      this.recalcPlayer();
+    } else if (choice.kind === 'heal') {
+      this.player.heal(this.player.stats.maxHp * HEAL_FALLBACK);
+    }
+  }
+
+  recalcPlayer() {
+    const mods = [];
+    for (const [id, lv] of this.passives) {
+      const def = PASSIVES[id];
+      mods.push((s) => def.apply(s, lv));
+    }
+    this.player.recalc(mods);
+  }
+}

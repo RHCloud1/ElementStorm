@@ -2,6 +2,7 @@
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/game.js';
 import { BootScene } from './scenes/BootScene.js';
 import { GameScene } from './scenes/GameScene.js';
+import { LevelUpScene } from './scenes/LevelUpScene.js';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -15,5 +16,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, GameScene, LevelUpScene],
 });

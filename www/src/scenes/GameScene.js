@@ -7,6 +7,8 @@ import { EnemyManager } from '../systems/enemy-manager.js';
 import { Spawner } from '../systems/spawner.js';
 import { Combat } from '../systems/combat.js';
 import { WeaponManager } from '../weapons/weapon-manager.js';
+import { XpSystem } from '../systems/xp.js';
+import { UpgradeSystem } from '../systems/upgrades.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -38,6 +40,9 @@ export class GameScene extends Phaser.Scene {
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
     this.weapons.add('fireball'); // P4 改为按所选角色的起始技能
+    this.xp = new XpSystem(this, this.player, this.run);
+    this.upgrades = new UpgradeSystem(this.player, this.weapons);
+    this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
 
     const cam = this.cameras.main;
     cam.startFollow(this.player.sprite, false, 1, 1);
@@ -61,6 +66,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies.update(dt);
     this.weapons.update(dt);
     this.combat.update(dt);
+    this.xp.update(dt);
 
     if (!this.player.alive) {
       this.onPlayerDeath();
@@ -70,6 +76,23 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.ground.tilePositionX = cam.scrollX;
     this.ground.tilePositionY = cam.scrollY;
+
+    if (this.xp.pending > 0) this.openLevelUp();
+  }
+
+  openLevelUp() {
+    const choices = this.upgrades.choices(3);
+    this.scene.pause();
+    this.scene.launch('LevelUp', {
+      choices,
+      level: this.run.level - this.xp.pending + 1,
+      onPick: (choice) => {
+        this.upgrades.apply(choice);
+        this.xp.pending--;
+        this.scene.stop('LevelUp');
+        this.scene.resume(); // 还有待选升级时，下一帧会再次打开
+      },
+    });
   }
 
   onPlayerDeath() {
