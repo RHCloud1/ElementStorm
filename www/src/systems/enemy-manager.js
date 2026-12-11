@@ -71,6 +71,7 @@ export class EnemyManager {
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
+    e._laserLock = false;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;

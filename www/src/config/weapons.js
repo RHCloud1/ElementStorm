@@ -3,6 +3,22 @@
 // 新增武器：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
 
 export const WEAPONS = {
+  // 单体高伤：锁定最近的敌人发射持续光束（每 tick 秒结算一次）
+  laser: {
+    name: '激光', icon: '光',
+    desc: '锁定最近的敌人发射高伤害光束',
+    range: 650,
+    tick: 0.1,               // 光束伤害结算间隔
+    procCoef: 0.35,          // 高频命中，降低元素触发几率
+    levels: [
+      { damage: 9,  cooldown: 1.6, duration: 0.5, width: 1.0, beams: 1, desc: '锁定最近的敌人发射高伤害光束' },
+      { damage: 12, cooldown: 1.5, duration: 0.5, width: 1.0, beams: 1, desc: '伤害 +33%，冷却缩短' },
+      { damage: 14, cooldown: 1.5, duration: 0.7, width: 1.3, beams: 1, desc: '光束变粗，照射时间延长' },
+      { damage: 18, cooldown: 1.3, duration: 0.7, width: 1.3, beams: 1, desc: '伤害 +30%，冷却缩短' },
+      { damage: 22, cooldown: 1.2, duration: 0.8, width: 1.5, beams: 2, desc: '同时锁定 2 个目标' },
+    ],
+  },
+
   // 单体/多目标：向最近的多个敌人发射飞刃
   missile: {
     name: '飞刃', icon: '刃',

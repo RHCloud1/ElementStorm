@@ -339,6 +339,20 @@ def shard(w=28, h=60):
     return c
 
 
+def beam(w=64, h=32):
+    """激光光束：横向均匀、纵向是细亮芯 + 宽柔光；游戏里横向拉伸到目标距离并旋转"""
+    c = Canvas(w, h)
+    m = h / 2
+    for y in range(h):
+        dy = y + 0.5 - m
+        a = math.exp(-(dy / 2.2) ** 2) + 0.45 * math.exp(-(dy / 7.5) ** 2)
+        a = min(1.0, a)
+        for x in range(w):
+            i = y * w + x
+            c.r[i] = c.g[i] = c.b[i] = c.a[i] = a
+    return c
+
+
 def gem():
     """经验水晶：竖长六边形，左亮右暗的切面 + 洋红光晕"""
     w, h = 36, 44
