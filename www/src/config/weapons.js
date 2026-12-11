@@ -65,21 +65,26 @@ export const WEAPONS = {
     ],
   },
 
-  // 风 · 旋风：放出游走的龙卷风，卷到的敌人被击飞（浮空不能行动，落地受伤）
+  // 风 · 旋风：朝最近的敌人方向直线推进的龙卷风（多个时扇形散开），卷到的敌人被击飞，并被龙卷风带着远离主角
   tornado: {
     name: '旋风', icon: '风', element: 'wind',
-    desc: '放出游走的龙卷风，卷到的敌人被击飞',
-    speed: 130,              // 移动速度（比玩家慢）
-    leash: 340,              // 离玩家超过这个距离就往回飘（尽量留在屏幕内）
+    desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远',
+    speed: 210,              // 推进速度
+    spread: 0.5,             // 多个龙卷风之间的夹角（弧度）
+    sway: 14,                // 前进时左右轻微摆动的幅度（像素）
+    carry: 0.85,             // 卷在里面的敌人跟着龙卷风移动的比例（把怪带离主角）
+    maxPerCast: 3,           // 每次最多放出几个（含多重施法、融合加成）
+    maxAlive: 4,             // 场上最多同时存在几个（避免后期满屏龙卷风）
+    bonusCap: 1,             // 多重施法对旋风最多 +1
     hitInterval: 0.5,        // 同一个敌人被旋风再次命中的间隔
     airTime: 0.8,            // 击飞浮空时间
     landMul: 0.6,            // 落地伤害 = 命中伤害 × 0.6
     levels: [
-      { damage: 14, cooldown: 2.6, count: 1, radius: 44, life: 3.2, pull: 0,  desc: '放出游走的龙卷风，卷到的敌人被击飞' },
-      { damage: 18, cooldown: 2.4, count: 1, radius: 44, life: 3.2, pull: 0,  desc: '伤害 +4，冷却缩短' },
-      { damage: 20, cooldown: 2.4, count: 2, radius: 46, life: 3.2, pull: 0,  desc: '龙卷风 +1' },
-      { damage: 25, cooldown: 2.2, count: 2, radius: 56, life: 3.8, pull: 0,  desc: '龙卷风变大，持续更久' },
-      { damage: 30, cooldown: 2.0, count: 3, radius: 60, life: 4.0, pull: 90, desc: '龙卷风 +1，并把周围敌人吸过来' },
+      { damage: 14, cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远' },
+      { damage: 18, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '伤害 +4，冷却缩短' },
+      { damage: 20, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0,  desc: '龙卷风 +1（扇形推出）' },
+      { damage: 25, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0,  desc: '龙卷风变大，推得更远' },
+      { damage: 34, cooldown: 1.8, count: 2, radius: 60, life: 2.6, pull: 120, desc: '伤害 +9，并把两侧的敌人吸进来一起带走' },
     ],
   },
 

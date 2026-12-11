@@ -1,5 +1,5 @@
-// 风 · 旋风：放出在敌群中游走的龙卷风（范围 + 控制），卷到的敌人受伤并被击飞（浮空不能行动，落地再受伤）。
-// Lv5 起还会把周围的敌人吸过来。
+// 风 · 旋风：朝最近的敌人方向直线推进龙卷风（多个时扇形散开，前进时轻微摆动），卷到的敌人受伤并被击飞，
+// 而且被龙卷风带着走（carry）——龙卷风远离主角，就把怪带离主角。Lv5 / 漩涡还会把两侧的敌人吸进来一起带走。
 // 外观（参考亚索的龙卷风）：灰白色漏斗 tornado 贴图两层（一层水平翻转，交替淡入淡出模拟旋转）+ 左右摆动，
 // 脚下绿色风旋(blade) + 绿色风痕粒子；融合后漏斗带上材料元素色，粒子/光晕用材料色。
 import { Pool } from '../core/pool.js';
@@ -50,7 +50,10 @@ export class Tornado extends WeaponBase {
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
       this.timer = this.stats.cooldown * player.stats.cooldownMul;
-      const count = this.stats.count + player.stats.projectileBonus + this.mod('countAdd', 0);
+      // 数量有上限：每次最多 maxPerCast 个，场上最多 maxAlive 个（多重施法最多 +bonusCap）
+      const d = this.def;
+      const want = this.stats.count + Math.min(d.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
+      const count = Math.min(d.maxPerCast, want, d.maxAlive - this.pool.size);
       for (let i = 0; i < count; i++) this.spawn(i, count);
     }
     this.updateTornados(dt);
@@ -72,7 +75,7 @@ export class Tornado extends WeaponBase {
     }
     const s = this.stats;
     const pal = this.palette;
-    t.heading = base + (i - (count - 1) / 2) * 0.9;
+    t.heading = base + (i - (count - 1) / 2) * this.def.spread;
     t.seed = Math.random() * 10;
     t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     t.dmg = s.damage * player.stats.damageMul;
@@ -81,6 +84,8 @@ export class Tornado extends WeaponBase {
     t.trailT = 0;
     t.life = s.life;
     t.maxLife = s.life;
+    t.cx = player.x;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
+    t.cy = player.y;
     t.x = player.x;
     t.y = player.y;
     const bodyColor = this.fused ? mixHex(HEX.gale, ELEMENTS[this.fused].color, 0.6) : HEX.gale;
@@ -103,15 +108,16 @@ export class Tornado extends WeaponBase {
     const near = this._near;
     this.pool.forEachActive((t) => {
       t.life -= dt;
-      // 游走：方向缓慢摆动；离玩家太远就转回来
-      t.heading += Math.sin(this.time * 1.7 + t.seed) * 1.4 * dt;
-      const toP = Math.atan2(player.y - t.y, player.x - t.x);
-      if ((player.x - t.x) ** 2 + (player.y - t.y) ** 2 > d.leash * d.leash) {
-        const diff = Math.atan2(Math.sin(toP - t.heading), Math.cos(toP - t.heading));
-        t.heading += diff * Math.min(1, 3 * dt);
-      }
-      t.x += Math.cos(t.heading) * t.speed * dt;
-      t.y += Math.sin(t.heading) * t.speed * dt;
+      // 直线推进 + 垂直方向轻微摆动
+      const hx = Math.cos(t.heading);
+      const hy = Math.sin(t.heading);
+      const vx = hx * t.speed;
+      const vy = hy * t.speed;
+      t.cx += vx * dt;
+      t.cy += vy * dt;
+      const side = Math.sin((t.maxLife - t.life) * 5 + t.seed) * d.sway;
+      t.x = t.cx - hy * side;
+      t.y = t.cy + hx * side;
 
       // 火焰旋风：沿途留下火焰地面
       if (this.mod('trailFire', 0)) {
@@ -126,25 +132,32 @@ export class Tornado extends WeaponBase {
       const age = t.maxLife - t.life;
       const k = Math.min(1, age / 0.25) * Math.min(1, t.life / 0.35);
       const grow = 0.4 + 0.6 * k;
-      const fsc = ((t.radius * 2.5) / FUNNEL_TOP_W) * grow;            // 漏斗缩放
+      const fsc = ((t.radius * 1.75) / FUNNEL_TOP_W) * grow;           // 漏斗缩放（顶部宽 ≈ 半径 × 1.75）
       const sway = Math.sin(this.time * 5 + t.seed) * 4;                // 左右摆动
       const swap = 0.5 + 0.5 * Math.sin(this.time * 16 + t.seed);       // 两层交替 → 旋转感
       const squeeze = 1 + Math.sin(this.time * 9 + t.seed) * 0.05;
       const by = t.y + t.radius * 0.35;
       t.body.setPosition(t.x + sway, by).setScale(fsc * squeeze, fsc).setAlpha(k * (0.45 + 0.5 * swap));
       t.body2.setPosition(t.x + sway, by).setScale(fsc / squeeze, fsc).setAlpha(k * (0.45 + 0.5 * (1 - swap)));
-      t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.9 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.4 * grow))
+      t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.7 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.3 * grow))
         .setAlpha(0.7 * k);
       t.base.setFlipX(Math.sin(this.time * 20 + t.seed) > 0);
-      t.halo.setPosition(t.x, by - t.radius * 0.6).setScale((t.radius * 3) / 128).setAlpha(0.25 * k);
+      t.halo.setPosition(t.x, by - t.radius * 0.5).setScale((t.radius * 2.2) / 128).setAlpha(0.22 * k);
       // 风痕：在漏斗高度范围内随机冒出，往上飘
       if (Math.random() < 0.7) {
         const h = Math.random();
-        const halfW = (t.radius * 1.25) * (0.25 + 0.75 * h) * grow;
+        const halfW = (t.radius * 0.9) * (0.25 + 0.75 * h) * grow;
         t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
-      // 吸引（Lv5）：外圈的敌人往中心拉
+      // 带走：卷在龙卷风里的敌人（包括浮空的）跟着龙卷风移动 → 远离主角
+      for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
+        if (e.dead) continue;
+        e.x += vx * d.carry * dt;
+        e.y += vy * d.carry * dt;
+      }
+
+      // 吸引（Lv5 / 漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
       if (t.pull > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, near)) {
           if (e.dead || e.airborne > 0) continue;
