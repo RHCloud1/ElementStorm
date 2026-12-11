@@ -2,12 +2,16 @@
 import { Fireball } from './fireball.js';
 import { Tide } from './tide.js';
 import { Windblade } from './windblade.js';
+import { ChainLightning } from './chain.js';
+import { Frost } from './frost.js';
 import { WEAPONS } from '../config/elements.js';
 
 const REGISTRY = {
   fireball: Fireball,
   tide: Tide,
   windblade: Windblade,
+  chain: ChainLightning,
+  frost: Frost,
 };
 
 export class WeaponManager {

@@ -39,6 +39,7 @@ SPRITES = {
     'ring': sprites.ring,
     'wave': sprites.wave,
     'blade': sprites.blade,
+    'shard': sprites.shard,
     'gem': sprites.gem,
 }
 

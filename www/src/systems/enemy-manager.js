@@ -66,6 +66,9 @@ export class EnemyManager {
     e.slowMul = 1;
     e.auraKind = null;
     e.aura.setVisible(false);
+    // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
+    e.tideHit = 0;
+    e.frostNext = 0;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;

@@ -326,6 +326,19 @@ def blade(size=96):
     return c
 
 
+def shard(w=28, h=60):
+    """霜棱环的冰锥：细长菱形，左亮右暗两个切面 + 中脊高光，尖端朝上；运行时着色并沿切线旋转"""
+    c = Canvas(w, h)
+    cx = w / 2
+    top, bot = (cx, 3), (cx, h - 3)
+    l, r = (cx - 8, h * 0.62), (cx + 8, h * 0.62)
+    c.fill(polygon([top, r, bot, l]), WHITE, alpha=0.75)
+    c.fill(polygon([top, (cx, h * 0.62), bot, l]), WHITE, alpha=0.95)      # 左亮面
+    c.fill(polygon([top, (cx + 1.2, h * 0.6), (cx - 0.4, h * 0.6)]), WHITE)  # 中脊
+    c.glow(3, 0.9)
+    return c
+
+
 def gem():
     """经验水晶：竖长六边形，左亮右暗的切面 + 洋红光晕"""
     w, h = 36, 44

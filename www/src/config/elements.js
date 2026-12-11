@@ -58,6 +58,35 @@ export const WEAPONS = {
       { damage: 17, cooldown: 1.1, count: 3, radius: 50, life: 1.5, knockback: 150, desc: '旋风 +1，飞得更远' },
     ],
   },
+  chain: {
+    element: 'thunder',
+    name: '连锁闪电',
+    desc: '闪电击中最近的敌人并在敌人之间弹跳，使其感电',
+    range: 600,              // 第一个目标的索敌距离
+    bounceRange: 200,        // 每次弹跳的最大距离
+    falloff: 0.85,           // 每弹跳一次伤害 ×0.85
+    levels: [
+      { damage: 12, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标，感电' },
+      { damage: 15, cooldown: 1.5, targets: 4, chains: 1, desc: '伤害 +3，弹跳 +1' },
+      { damage: 17, cooldown: 1.4, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
+      { damage: 21, cooldown: 1.3, targets: 6, chains: 1, desc: '伤害 +4，弹跳 +1' },
+      { damage: 26, cooldown: 1.1, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
+    ],
+  },
+  frost: {
+    element: 'ice',
+    name: '霜棱环',
+    desc: '冰锥环绕自身旋转，接触造成伤害并叠加寒冷，叠满冻结',
+    hitInterval: 0.5,        // 同一个敌人被冰锥再次命中的间隔
+    shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
+    levels: [
+      { damage: 8,  count: 2, orbit: 90,  spin: 2.6, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结' },
+      { damage: 10, count: 3, orbit: 90,  spin: 2.6, desc: '冰锥 +1，伤害 +2' },
+      { damage: 12, count: 3, orbit: 105, spin: 2.9, desc: '伤害 +2，环绕半径扩大、转得更快' },
+      { damage: 15, count: 4, orbit: 105, spin: 2.9, desc: '冰锥 +1，伤害 +3' },
+      { damage: 18, count: 5, orbit: 120, spin: 3.2, desc: '冰锥 +1，环绕半径扩大' },
+    ],
+  },
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
