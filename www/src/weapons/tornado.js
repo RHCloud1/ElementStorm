@@ -82,8 +82,8 @@ export class Tornado extends WeaponBase {
     t.pull = Math.max(s.pull, this.mod('pull', 0));
     t.speed = this.def.speed * this.mod('speedMul', 1);
     t.trailT = 0;
-    t.life = s.life;
-    t.maxLife = s.life;
+    t.life = s.life * this.mod('lifeMul', 1);
+    t.maxLife = t.life;
     t.cx = player.x;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
     t.cy = player.y;
     t.x = player.x;
@@ -174,7 +174,7 @@ export class Tornado extends WeaponBase {
         if (e.dead || this.time < e.tornadoNext) continue;
         e.tornadoNext = this.time + d.hitInterval;
         this.hit(e, t.dmg, t.x, t.y, 0);
-        if (!e.dead) combat.status.knockup(e, d.airTime, t.dmg * d.landMul);
+        if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul);
       }
 
       if (t.life <= 0) this.release(t);
