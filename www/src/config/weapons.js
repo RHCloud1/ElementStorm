@@ -3,6 +3,7 @@
 // main：主武器（开局就有，不占元素技能槽）。
 // 新增技能：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
 
+// 平衡原则（用户）：范围越小伤害越高，范围越大伤害越低；激光单体伤害最高；连锁闪电是多目标不是 AOE，伤害可以高一些。
 export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕外）。
@@ -17,11 +18,11 @@ export const WEAPONS = {
     rampMax: 4,              // 专注伤害上限倍数（暂定，等有精英怪后再测要不要限制）
     levels: [
       // width 只是视觉（光束越来越粗）；实际效果 = 伤害 + 射程（用户：粗细做视觉就行，效果是增伤 + 增加一定范围）
-      { dps: 57,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 75,  range: 320, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +20' },
-      { dps: 92,  range: 340, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +20' },
-      { dps: 115, range: 360, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +20' },
-      { dps: 150, range: 390, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
+      { dps: 64,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 320, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +20' },
+      { dps: 104,  range: 340, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +20' },
+      { dps: 130, range: 360, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +20' },
+      { dps: 169, range: 390, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
     ],
   },
 
@@ -53,11 +54,11 @@ export const WEAPONS = {
     markTime: 2.5,           // 印记的有效时间
     stunTime: 0.9,
     levels: [
-      { damage: 26, interval: 0.14, radius: 230, desc: '' },
-      { damage: 26, interval: 0.14, radius: 230, desc: '' },
-      { damage: 26, interval: 0.14, radius: 230, desc: '' },
-      { damage: 26, interval: 0.14, radius: 230, desc: '' },
-      { damage: 26, interval: 0.14, radius: 230, desc: '' },
+      { damage: 20, interval: 0.14, radius: 230, desc: '' },
+      { damage: 20, interval: 0.14, radius: 230, desc: '' },
+      { damage: 20, interval: 0.14, radius: 230, desc: '' },
+      { damage: 20, interval: 0.14, radius: 230, desc: '' },
+      { damage: 20, interval: 0.14, radius: 230, desc: '' },
     ],
   },
 
@@ -118,11 +119,11 @@ export const WEAPONS = {
     orbit: 46,               // 护甲环绕半径
     ringSpikes: 9,           // 震地时冒出的岩刺数量
     levels: [
-      { charges: 1, regen: 7, damage: 30, radius: 95,  desc: '身边环绕岩石护甲，抵挡一次伤害并震出岩刺' },
-      { charges: 1, regen: 6, damage: 38, radius: 100, desc: '伤害 +8，护甲恢复更快' },
-      { charges: 2, regen: 6, damage: 42, radius: 108, desc: '护甲 +1' },
-      { charges: 2, regen: 5, damage: 52, radius: 118, desc: '伤害 +10，震地范围扩大，恢复更快' },
-      { charges: 3, regen: 4, damage: 64, radius: 130, desc: '护甲 +1，震地伤害 +12' },
+      { charges: 1, regen: 7, damage: 20, radius: 95,  desc: '身边环绕岩石护甲，抵挡一次伤害并震出岩刺' },
+      { charges: 1, regen: 6, damage: 25, radius: 100, desc: '伤害 +8，护甲恢复更快' },
+      { charges: 2, regen: 6, damage: 27, radius: 108, desc: '护甲 +1' },
+      { charges: 2, regen: 5, damage: 34, radius: 118, desc: '伤害 +10，震地范围扩大，恢复更快' },
+      { charges: 3, regen: 4, damage: 42, radius: 130, desc: '护甲 +1，震地伤害 +12' },
     ],
   },
 
@@ -150,11 +151,11 @@ export const WEAPONS = {
     name: '烈焰领域', icon: '火', element: 'fire',
     desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人',
     levels: [
-      { damage: 3,  tick: 0.25, radius: 115, slow: 0,    desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人' },
-      { damage: 4,  tick: 0.25, radius: 125, slow: 0,    desc: '伤害 +25%，范围扩大' },
-      { damage: 5,  tick: 0.25, radius: 140, slow: 0.12, desc: '伤害 +20%，火中的敌人减速 12%' },
-      { damage: 7,  tick: 0.22, radius: 155, slow: 0.12, desc: '伤害 +33%，结算更快，范围扩大' },
-      { damage: 8, tick: 0.2,  radius: 175, slow: 0.18, desc: '伤害 +25%，结算更快，范围扩大' },
+      { damage: 3,  tick: 0.25, radius: 144, slow: 0,    desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人' },
+      { damage: 4,  tick: 0.25, radius: 156, slow: 0,    desc: '伤害 +25%，范围扩大' },
+      { damage: 4,  tick: 0.25, radius: 175, slow: 0.12, desc: '伤害 +20%，火中的敌人减速 12%' },
+      { damage: 6,  tick: 0.22, radius: 194, slow: 0.12, desc: '伤害 +33%，结算更快，范围扩大' },
+      { damage: 7, tick: 0.2,  radius: 219, slow: 0.18, desc: '伤害 +25%，结算更快，范围扩大' },
     ],
   },
 
@@ -165,11 +166,11 @@ export const WEAPONS = {
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 13, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 16, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
-      { damage: 19, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 24, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
-      { damage: 30, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
+      { damage: 10, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 13, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
+      { damage: 15, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 19, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
     ],
   },
 
@@ -204,11 +205,11 @@ export const WEAPONS = {
     bounceRange: 190,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
-      { damage: 17, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
-      { damage: 21, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
-      { damage: 24, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
-      { damage: 29, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
-      { damage: 36, cooldown: 1.0, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
+      { damage: 23, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
+      { damage: 28, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
+      { damage: 32, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
+      { damage: 39, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
+      { damage: 48, cooldown: 1.0, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
     ],
   },
 
