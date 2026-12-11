@@ -13,7 +13,8 @@
 //           pullToBeam pullWidth（真空射线：把光束两侧的敌人吸到光束上）
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰) airTimeMul(浮空时间倍数) lifeMul(持续时间倍数)
 //   nova    wavesAdd radiusMul
-//   orbit   countAdd orbitMul sizeMul knockback
+//   orbit   countAdd orbitMul sizeMul knockback frostNova(寒潮间隔) novaRadius
+//   guard   quakeRadiusMul pulseMul frostAura(冻土半径) frostSlow
 //   chain   targetsAdd chainsAdd bounceFreeze bounceBurst burstMul
 //   tornado 另有 spreadFreeze（唯一能扩散冻结）
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
@@ -25,7 +26,7 @@ export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以
 // 每组的补偿思路：材料被消耗 → 把材料的关键效果做进主体（mods）+ 伤害倍数，让融合后 ≥ 原来两者之和
 export const PAIRS = [
   // 风（旋风本体伤害低，融合给 ×3）
-  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3、灼烧，沿途留下火焰地面', mods: { trailFire: 1, radiusMul: 1.15 }, dmgMul: 3 },
+  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 4 },
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '几乎不动的巨大漩涡，长时间把一大片敌人吸到一起并打湿（配合电的传导），伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7 }, dmgMul: 3 },
@@ -51,11 +52,15 @@ export const PAIRS = [
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
     // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
     // 用户第二次反馈频率仍过高 → 冷却 ×1.4（约 2.7 秒一轮）
-    mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 0.85, countOverride: 2, knockback: 300, stun: 0.4 } },
+    mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 1.15, countOverride: 2, knockback: 300, stun: 0.4 } }, // 用户：范围再大一点 0.85→1.15
   // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
   { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
   // 冰
-  { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、变大、击退更强，伤害 ×2.2，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25, orbitMul: 1.2, knockback: 200 }, dual: true, dmgMul: 2.2 },
+  // 冰潮环（用户：水冰不知道有什么用）→ 群体冻结控制：冰锥每隔一段时间爆出一圈寒潮，先打湿再冰冻（冻结反应），范围内的怪直接冻住
+  { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、伤害 ×2.2；每 2.6 秒爆出一圈寒潮，把范围内的敌人直接冻住', mods: { countAdd: 2, sizeMul: 1.2, knockback: 120, frostNova: 2.6, novaRadius: 230 }, dual: true, dmgMul: 2.2 },
+  // 冰土 冻土（用户：范围减速 + 多次击中冻结）：岩盾 ← 霜棱环。身边常驻冻土减速；震地变冰震（更大、更频繁，叠寒冷 3 次冻结）；仍然挡伤害
+  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、每 2.5 秒一次），多次被震叠满寒冷冻结；护甲照常挡伤害',
+    mods: { quakeRadiusMul: 1.35, pulseMul: 0.5, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   { els: ['ice', 'fire'], reserved: true },
   { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2；目标减速 60%，周围敌人低伤害 + 减速，持续照射短暂冻结；射程比冰锥远',
     mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 90, splashMul: 0.35, splashSlow: 0.4, freezeAfter: 1.2, freezeTime: 0.45 }, dmgMul: 2 },

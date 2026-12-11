@@ -124,7 +124,7 @@ export class Tornado extends WeaponBase {
         t.trailT -= dt;
         if (t.trailT <= 0) {
           t.trailT = TRAIL.interval;
-          this.dropFire(t.x, t.y, t.dmg * TRAIL.dmgMul);
+          this.dropFire(t.x, t.y, t.dmg * this.mod('trailMul', TRAIL.dmgMul));
         }
       }
 

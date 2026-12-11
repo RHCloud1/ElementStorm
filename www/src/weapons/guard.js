@@ -57,6 +57,17 @@ export class Guard extends WeaponBase {
     const { player } = this.ctx;
     this.applyTint();
     const max = this.maxCharges;
+    // 升级加了护甲上限：新的护甲立刻给
+    if (this.lastMax !== undefined && max > this.lastMax) this.charges += max - this.lastMax;
+    this.lastMax = max;
+    // 冻土（融合）：不管护甲满不满都定时冰震
+    if (this.mod('frostAura', 0) > 0 && this.charges < max) {
+      this.pulseT -= dt;
+      if (this.pulseT <= 0 && player.alive) {
+        this.pulseT = this.def.pulse * player.stats.cooldownMul * this.mod('pulseMul', 1);
+        this.quake();
+      }
+    }
     // 恢复护甲
     if (this.charges < max) {
       this.regenT += dt;
@@ -69,9 +80,13 @@ export class Guard extends WeaponBase {
     } else {
       this.regenT = 0;
       // 护甲满：定时主动震地
+      if (this.fused && !this.pulseFixed) { // 融合后第一次震地也按新间隔
+        this.pulseFixed = true;
+        this.pulseT = Math.min(this.pulseT, this.def.pulse * this.mod('pulseMul', 1));
+      }
       this.pulseT -= dt;
       if (this.pulseT <= 0 && player.alive) {
-        this.pulseT = this.def.pulse * player.stats.cooldownMul;
+        this.pulseT = this.def.pulse * player.stats.cooldownMul * this.mod('pulseMul', 1);
         this.quake();
       }
     }
@@ -92,7 +107,36 @@ export class Guard extends WeaponBase {
       p.glow.setPosition(x, y).setScale(0.35).setAlpha(0.3);
     }
 
+    this.updateFrostAura(dt);
     this.updateSpikes(dt);
+  }
+
+  // 冻土（冰土融合）：身边一圈冻土，范围内敌人持续减速
+  updateFrostAura(dt) {
+    const R0 = this.mod('frostAura', 0);
+    if (R0 <= 0) return;
+    const { player, grid, scene } = this.ctx;
+    const R = R0 * player.stats.areaMul;
+    if (!this.frost) {
+      this.frost = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
+      this.frostEdge = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
+      this.frostDust = this.ctx.combat.emitter('shard', this.palette.accent, { speed: 30, life: 600, scale: 0.18 });
+    }
+    const on = player.alive;
+    this.frost.setVisible(on).setPosition(player.x, player.y).setTint(this.palette.accent).setScale((R * 2.3) / 128).setAlpha(0.2);
+    this.frostEdge.setVisible(on).setPosition(player.x, player.y).setTint(this.palette.accent).setScale(R / 118).setAlpha(0.3);
+    if (!on) return;
+    if (Math.random() < 0.4) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.sqrt(Math.random()) * R;
+      this.frostDust.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
+    }
+    const slow = this.mod('frostSlow', 0.3);
+    for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
+      if (e.dead) continue;
+      e.fieldSlow = Math.max(e.fieldSlow, slow);
+      e.fieldSlowT = 0.3;
+    }
   }
 
   // 震地：一圈岩刺 + 范围伤害（土的特性：眩晕）+ 击退
@@ -100,10 +144,12 @@ export class Guard extends WeaponBase {
     const { player, grid, combat, scene } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
-    const r = s.radius * player.stats.areaMul;
+    const r = s.radius * player.stats.areaMul * this.mod('quakeRadiusMul', 1);
     const dmg = s.damage * player.stats.damageMul;
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
-      if (!e.dead) this.hit(e, dmg, player.x, player.y, 260); // × 土的击退倍率 2 → 强击退
+      if (e.dead) continue;
+      this.hit(e, dmg, player.x, player.y, 260); // × 土的击退倍率 2 → 强击退
+      if (!e.dead && this.mod('quakeChill', 0)) this.ctx.combat.status.chill(e, this.mod('quakeChill', 0)); // 冻土：额外叠寒冷
     }
     const n = this.def.ringSpikes;
     for (let i = 0; i < n; i++) {
@@ -154,5 +200,9 @@ export class Guard extends WeaponBase {
     }
     this.spikes.forEachActive((k) => this.spikes.release(k));
     this.crack.setVisible(false);
+    if (this.frost) {
+      this.frost.setVisible(false);
+      this.frostEdge.setVisible(false);
+    }
   }
 }
