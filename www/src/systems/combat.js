@@ -4,7 +4,7 @@
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS } from '../config/elements.js';
+import { ELEMENTS, TRAITS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -29,6 +29,7 @@ export class Combat {
 
     this.flashes = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.rings = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 30);
+    this.streaks = new Pool(() => scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.effect).setBlendMode(ADD), 24);
     this.bolts = new Pool(() => scene.add.graphics().setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.reactionTexts = new Pool(() => scene.add.text(0, 0, '', {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff',
@@ -65,6 +66,7 @@ export class Combat {
     o.color = element ? ELEMENTS[element].text : opts.color;
     o.small = opts.small || false;
     o.fx = element || 'light'; // 没有元素的命中来自激光（光）→ 光的击杀特效
+    o.fx2 = w.fused ? (w.def.element || 'light') : null; // 融合技能：主体自己的元素作为第二击杀特效
     const x = e.x;
     const y = e.y;
     this.damage(e, amount, o);
@@ -79,7 +81,10 @@ export class Combat {
   damage(e, amount, opts = {}) {
     if (e.dead || amount <= 0) return;
     const fx = opts.element || opts.fx;
-    if (fx) e.lastElement = fx;
+    if (fx) {
+      e.lastElement = fx;
+      e.lastElement2 = opts.fx2 || null;
+    }
     if (opts.fromX !== undefined) {
       e.lastFromX = opts.fromX;
       e.lastFromY = opts.fromY;
@@ -92,6 +97,7 @@ export class Combat {
         amount *= ps.critMul;
       }
     }
+    if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
     if (opts.element) {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
@@ -229,7 +235,7 @@ export class Combat {
   }
 
   emitter(texture, color, cfg = {}) {
-    const key = `${texture}:${color}:${cfg.speed || 0}:${cfg.life || 0}`;
+    const key = `${texture}:${color}:${cfg.speed || 0}:${cfg.life || 0}:${cfg.gravityY || 0}`;
     let em = this.emitters.get(key);
     if (!em) {
       const sp = cfg.speed || 200;
@@ -240,6 +246,7 @@ export class Combat {
         alpha: { start: 1, end: 0 },
         rotate: texture === 'spark' || texture === 'shard' ? { min: 0, max: 360 } : 0,
         tint: color,
+        gravityY: cfg.gravityY || 0,   // 负数 = 往上飘（火苗）
         blendMode: 'ADD',
         emitting: false,
       }).setDepth(DEPTH.effect);
@@ -250,6 +257,21 @@ export class Combat {
 
   burst(x, y, color, count, texture = 'ember', cfg) {
     this.emitter(texture, color, cfg).explode(count, x, y);
+  }
+
+  // 风痕：从 (x1,y1) 甩到 (x2,y2) 的一道细光，沿方向伸长后淡出（传染反应用）
+  streak(x1, y1, x2, y2, color) {
+    const s = this.streaks.obtain();
+    if (!s) return;
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    s.setPosition(x1, y1).setRotation(Math.atan2(y2 - y1, x2 - x1)).setTint(color).setAlpha(1).setScale(0.05, 0.5);
+    this.scene.tweens.add({
+      targets: s, scaleX: len / 64, duration: 140, ease: 'Quad.easeOut',
+      onComplete: () => this.scene.tweens.add({
+        targets: s, alpha: 0, duration: 220, onComplete: () => this.streaks.release(s),
+      }),
+    });
+    this.burst(x2, y2, color, 3, 'spark', { speed: 140, life: 240, scale: 0.6 });
   }
 
   // 冻结特效：冰晶迸开 + 冷光（status.freeze 刚冻住时调用）

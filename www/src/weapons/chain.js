@@ -25,7 +25,8 @@ export class ChainLightning extends WeaponBase {
   firstTarget() {
     const { player, enemies } = this.ctx;
     let best = null;
-    let bestD = this.def.range * this.def.range;
+    const range = this.def.range * player.stats.areaMul; // 范围加成对所有技能生效
+    let bestD = range * range;
     for (const e of enemies.list) {
       if (e.dead || this._hit.has(e)) continue;
       const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
@@ -38,7 +39,7 @@ export class ChainLightning extends WeaponBase {
   }
 
   nextTarget(x, y) {
-    const near = this.ctx.grid.queryCircle(x, y, this.def.bounceRange, this._near);
+    const near = this.ctx.grid.queryCircle(x, y, this.def.bounceRange * this.ctx.player.stats.areaMul, this._near);
     let best = null;
     let bestD = Infinity;
     for (const e of near) {

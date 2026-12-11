@@ -5,6 +5,9 @@ import { ChainLightning } from './chain.js';
 import { Nova } from './nova.js';
 import { Orbit } from './orbit.js';
 import { Trail } from './trail.js';
+import { Meteor } from './meteor.js';
+import { Fissure } from './fissure.js';
+import { Guard } from './guard.js';
 import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
@@ -15,6 +18,9 @@ const REGISTRY = {
   nova: Nova,
   orbit: Orbit,
   trail: Trail,
+  meteor: Meteor,
+  fissure: Fissure,
+  guard: Guard,
   tornado: Tornado,
 };
 
@@ -55,13 +61,15 @@ export class WeaponManager {
     if (w && w.level < this.maxLevel(id)) w.level++;
   }
 
-  // 融合（条件由 upgrades.js 判断）：主体升级，材料技能被消耗
+  // 融合（条件由 upgrades.js 判断）：主体获得融合加成；材料技能"被吸收"——
+  // 从技能栏移除（不占格子、不能再升级、不再刷出），但它的效果保留，由主体代为运行 → 融合后一定不比原来弱
   fuse(hostId, materialId, fusion) {
     const host = this.owned.get(hostId);
     const mat = this.owned.get(materialId);
     if (!host || !mat || host.fused) return;
     host.fuse(mat.def.element, fusion);
-    mat.destroy();
+    host.absorbed = mat;
+    mat.absorbedBy = host;
     this.owned.delete(materialId);
     this.consumed.add(mat.def.element);
   }
@@ -74,6 +82,9 @@ export class WeaponManager {
   }
 
   update(dt) {
-    for (const w of this.owned.values()) w.update(dt);
+    for (const w of this.owned.values()) {
+      w.update(dt);
+      if (w.absorbed) w.absorbed.update(dt); // 被吸收的材料技能继续生效
+    }
   }
 }

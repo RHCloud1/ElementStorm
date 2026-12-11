@@ -416,6 +416,41 @@ def bloom(w=64, h=48):
     return c
 
 
+def spike(w=44, h=64):
+    """裂地的岩刺：一大两小的尖锐岩柱，多切面（左亮右暗），底部碎石；白色绘制，运行时着琥珀褐色"""
+    c = Canvas(w, h)
+    def rock(cx, top, half, base, a):
+        tip = (cx + half * 0.15, top)
+        l, r = (cx - half, base), (cx + half, base)
+        mid = (cx + half * 0.1, base - (base - top) * 0.35)
+        c.fill(polygon([tip, r, l]), WHITE, alpha=0.55 * a)
+        c.fill(polygon([tip, mid, l]), WHITE, alpha=0.95 * a)      # 左亮面
+        c.fill(polygon([tip, (tip[0] + 0.8, top + 2), mid]), WHITE, alpha=a)  # 棱线高光
+    rock(w * 0.3, h * 0.38, 7, h - 6, 0.75)
+    rock(w * 0.72, h * 0.45, 6.5, h - 6, 0.7)
+    rock(w * 0.5, 3, 11, h - 4, 1.0)
+    for bx, by, br in ((w * 0.18, h - 5, 3.5), (w * 0.82, h - 4, 3), (w * 0.55, h - 3, 2.5)):
+        c.fill(circle(bx, by, br), WHITE, alpha=0.6)
+    c.glow(2, 0.5)
+    return c
+
+
+def iceblock(w=72, h=72):
+    """冻结时罩在怪物身上的冰壳：不规则多边形冰块，半透明，左上亮面 + 棱线高光 + 亮边；白色绘制，运行时着冰色"""
+    c = Canvas(w, h)
+    pts = [(10, 22), (26, 6), (50, 8), (64, 24), (62, 50), (46, 66), (22, 64), (8, 46)]
+    c.fill(polygon(pts), WHITE, alpha=0.32)
+    c.fill(polygon([(10, 22), (26, 6), (50, 8), (36, 30), (18, 34)]), WHITE, alpha=0.32)   # 左上亮面
+    c.fill(polygon([(36, 30), (50, 8), (64, 24), (62, 50)]), WHITE, alpha=0.14)            # 右侧
+    for a, b in (((26, 6), (36, 30)), ((36, 30), (46, 66)), ((36, 30), (8, 46)), ((50, 8), (36, 30))):
+        c.fill(capsule(a[0], a[1], b[0], b[1], 0.9), WHITE, alpha=0.7)                       # 棱线
+    ring = subtract(polygon(pts), polygon([(x * 0.9 + 3.6, y * 0.9 + 3.6) for x, y in pts]))
+    c.fill(ring, WHITE, alpha=0.85)                                                          # 亮边
+    c.fill(polygon([(16, 22), (26, 12), (30, 14), (20, 26)]), WHITE, alpha=0.9)               # 反光
+    c.glow(2, 0.6)
+    return c
+
+
 # ---------------- 地图道具图标（白色，运行时着色；外圈光晕由游戏里叠加） ----------------
 
 def _icon_canvas():

@@ -4,12 +4,17 @@
 //   蒸发 火 ↔ 水(潮湿)       本次伤害 ×1.5，清除状态
 //   冻结 冰 → 潮湿            直接冻结 2 秒
 //   传导 电 → 潮湿            闪电额外传给附近潮湿的敌人
+//   毒爆 火 ↔ 毒(中毒)        引爆毒素，范围伤害（层数越多越痛）
+//   碎裂 土 → 冻结            本次伤害 ×2.5，敲碎冰雕
 //   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 强击退
-//   扩散 风 → 任意状态        把目标身上的状态传染给周围敌人，并造成少量伤害
+//   传染 风 → 任意状态        把目标身上的状态传染给周围敌人（甩出对应颜色的风痕），并造成少量伤害
 //
 // 反应造成的额外伤害不带元素，不会再触发新的反应（避免连锁失控）。
 import { REACTIONS, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
+
+// 状态 → 传染风痕的颜色
+const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
 export class Reactions {
   constructor(combat) {
@@ -33,9 +38,27 @@ export class Reactions {
           e.wet = 0;
           return this.mul(e, amount, 'vaporize');
         }
+        if (e.poison > 0) {
+          this.toxic(e, amount);
+          return amount;
+        }
         if (e.shock > 0) {
           e.shock = 0;
           this.overload(e, amount);
+        }
+        return amount;
+
+      case 'poison':
+        if (e.burnTime > 0) {
+          st.clearBurn(e);
+          this.toxic(e, amount);
+        }
+        return amount;
+
+      case 'earth':
+        if (e.frozen > 0) {
+          st.clearChill(e);
+          return this.mul(e, amount, 'shatter');
         }
         return amount;
 
@@ -100,6 +123,24 @@ export class Reactions {
     c.enemies.hitReact(e, e.x - 1, e.y, r.knockback);
   }
 
+  // 毒爆：引爆目标身上的毒素，周围爆出毒雾，伤害随毒层数增加；清除毒层
+  toxic(e, amount) {
+    const r = REACTIONS.toxic;
+    const c = this.combat;
+    const stacks = Math.max(1, e.poison);
+    this.status.clearPoison(e);
+    c.showReaction(e, r);
+    c.flash(e.x, e.y, r.radius * 2.4, HEX.poison, 0.75, 300);
+    c.shockwave(e.x, e.y, r.radius, HEX.poisonCore);
+    c.burst(e.x, e.y, HEX.poisonCore, 12, 'ember', { speed: 220, life: 560, scale: 1 });
+    const dmg = amount * (r.mul + r.perStack * stacks);
+    const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
+    for (const o of near) {
+      if (o === e || o.dead) continue;
+      c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: 120, color: '#c8ec78', fx: 'poison' });
+    }
+  }
+
   // 传导：闪电跳到附近所有潮湿的敌人（最多 max 个）
   conduct(e, amount) {
     const r = REACTIONS.conduct;
@@ -115,18 +156,20 @@ export class Reactions {
     if (n > 0) c.showReaction(e, r);
   }
 
-  // 扩散：状态传染 + 少量伤害
+  // 传染：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
   swirl(e, amount, opts) {
     const r = REACTIONS.swirl;
     const c = this.combat;
     const kinds = this._kinds; // resolve() 里已经填好
+    const color = STATUS_COLOR[kinds[0]] || HEX.wind;
     c.showReaction(e, r);
-    c.shockwave(e.x, e.y, r.radius, HEX.wind);
+    c.shockwave(e.x, e.y, r.radius * 0.6, color);
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
       for (const k of kinds) this.status.copy(e, o, k);
+      c.streak(e.x, e.y, o.x, o.y, color);
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;
     }

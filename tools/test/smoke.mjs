@@ -213,6 +213,7 @@ try {
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     gs.xp.pending = 0;
+    gs.player.absorbHit = null; gs.player.shieldT = 0; // 岩盾 / 护盾会挡掉这一下
     gs.player.invuln = 0; gs.player.hp = 1; gs.player.takeDamage(999);
   });
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 15000 }).catch(() => {});

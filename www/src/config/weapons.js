@@ -13,27 +13,82 @@ export const WEAPONS = {
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
     beamHalfWidth: 12,       // 穿透判定（仅融合）：敌人离光束中线多近算被射中（× 光束粗细）
     pierceReach: 900,        // 融合带穿透时光束长度（射出屏幕）
+    rampRate: 0.5,           // 满级"专注"：对同一目标每持续照射 1 秒，伤害 +50%（换目标清零）
+    rampMax: 4,              // 专注伤害上限倍数（暂定，等有精英怪后再测要不要限制）
     levels: [
       { dps: 50,  width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
       { dps: 65,  width: 1.1,  pierce: 0, desc: '伤害 +30%' },
       { dps: 80,  width: 1.25, pierce: 0, desc: '伤害 +23%，光束变粗' },
       { dps: 100, width: 1.35, pierce: 0, desc: '伤害 +25%' },
-      { dps: 130, width: 1.6,  pierce: 0, desc: '伤害 +30%，光束更粗更亮' },
+      { dps: 130, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射，伤害越来越高' },
     ],
   },
 
-  // 火 · 燃烧路径：走过的地方留下火焰，踩进去的敌人持续受伤并叠灼烧；站着不动不会留下新火焰（鼓励走位）
-  trail: {
-    name: '燃烧路径', icon: '火', element: 'fire',
-    desc: '走过的地方留下火焰，踩到的敌人持续灼烧',
-    step: 26,                // 每移动多少像素留下一团火
-    tick: 0.5,               // 每团火的伤害结算间隔
+  // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
+  meteor: {
+    name: '陨火', icon: '火', element: 'fire',
+    desc: '向敌群砸下陨石，爆炸并留下燃烧的地面',
+    warnTime: 0.45,          // 预警圈时间
+    fallTime: 0.28,          // 下落时间
+    groundMul: 0.25,         // 燃烧地面每次结算伤害 = 陨石伤害 × 0.25
+    groundTick: 0.5,
+    maxPerCast: 4,           // 每次最多几颗（含多重施法 +1）
     levels: [
-      { damage: 7,  radius: 28, duration: 2.0, desc: '走过的地方留下火焰，踩到的敌人持续灼烧' },
-      { damage: 9,  radius: 32, duration: 2.4, desc: '伤害 +2，火焰更宽、持续更久' },
-      { damage: 11, radius: 36, duration: 2.8, desc: '伤害 +2，火焰更宽、持续更久' },
-      { damage: 14, radius: 42, duration: 3.3, desc: '伤害 +3，火焰更宽、持续更久' },
-      { damage: 18, radius: 50, duration: 4.0, desc: '伤害 +4，火焰大幅加宽、持续 4 秒' },
+      { damage: 32, cooldown: 2.6, count: 1, radius: 80,  ground: 2.0, desc: '向敌群砸下陨石，爆炸并留下燃烧的地面' },
+      { damage: 40, cooldown: 2.4, count: 1, radius: 88,  ground: 2.5, desc: '伤害 +8，燃烧地面持续更久' },
+      { damage: 44, cooldown: 2.3, count: 2, radius: 92,  ground: 2.5, desc: '陨石 +1' },
+      { damage: 54, cooldown: 2.1, count: 2, radius: 104, ground: 3.0, desc: '伤害 +10，爆炸范围扩大' },
+      { damage: 66, cooldown: 1.9, count: 3, radius: 116, ground: 3.5, desc: '陨石 +1，燃烧地面持续 3.5 秒' },
+    ],
+  },
+
+  // 毒 · 毒沼路径：走过的地方留下毒沼，踩进去的敌人叠加中毒（持续伤害 + 易伤）；站着不动不会留下新毒沼（鼓励走位）
+  trail: {
+    name: '毒沼路径', icon: '毒', element: 'poison',
+    desc: '走过的地方留下毒沼，踩到的敌人叠加中毒（持续伤害、受伤加深）',
+    step: 26,                // 每移动多少像素留下一团毒沼
+    tick: 0.5,               // 每团毒沼的结算间隔
+    levels: [
+      { damage: 6,  radius: 30, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
+      { damage: 8,  radius: 34, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 10, radius: 38, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 13, radius: 44, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
+      { damage: 16, radius: 52, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+    ],
+  },
+
+  // 土 · 岩盾（防御向，用户建议）：身边环绕岩石护甲，每块抵挡一次伤害并震出一圈岩刺（伤害 + 眩晕）；
+  // 护甲定时补充；护甲满时每隔 pulse 秒主动震地一次（保证有输出）
+  guard: {
+    name: '岩盾', icon: '土', element: 'earth',
+    desc: '身边环绕岩石护甲，每块抵挡一次伤害，并震出一圈岩刺使敌人眩晕',
+    pulse: 5,                // 护甲满时主动震地的间隔
+    orbit: 46,               // 护甲环绕半径
+    ringSpikes: 9,           // 震地时冒出的岩刺数量
+    levels: [
+      { charges: 1, regen: 7, damage: 30, radius: 95,  desc: '身边环绕岩石护甲，抵挡一次伤害并震出岩刺' },
+      { charges: 1, regen: 6, damage: 38, radius: 100, desc: '伤害 +8，护甲恢复更快' },
+      { charges: 2, regen: 6, damage: 42, radius: 108, desc: '护甲 +1' },
+      { charges: 2, regen: 5, damage: 52, radius: 118, desc: '伤害 +10，震地范围扩大，恢复更快' },
+      { charges: 3, regen: 4, damage: 64, radius: 130, desc: '护甲 +1，震地伤害 +12' },
+    ],
+  },
+
+  // 土 · 裂地（R4 第一版，用户希望土往防御方向发展 → 改用岩盾；代码保留，不进选项）
+  fissure: {
+    name: '裂地', icon: '土', element: 'earth', hidden: true,
+    desc: '岩刺朝敌人方向依次破土而出，刺中的敌人眩晕',
+    range: 420,              // 索敌距离
+    spacing: 44,             // 岩刺间距
+    stepTime: 0.045,         // 相邻岩刺冒出的时间间隔
+    spikeLife: 0.55,         // 每根岩刺停留时间
+    fan: 0.42,               // 多条裂缝之间的夹角
+    levels: [
+      { damage: 24, cooldown: 2.2, spikes: 6,  lines: 1, radius: 34, desc: '岩刺朝敌人方向依次破土而出，刺中的敌人眩晕' },
+      { damage: 30, cooldown: 2.0, spikes: 7,  lines: 1, radius: 36, desc: '伤害 +6，裂缝更长' },
+      { damage: 33, cooldown: 2.0, spikes: 8,  lines: 2, radius: 38, desc: '裂缝 +1（扇形）' },
+      { damage: 41, cooldown: 1.8, spikes: 9,  lines: 2, radius: 42, desc: '伤害 +8，岩刺更大、裂缝更长' },
+      { damage: 50, cooldown: 1.6, spikes: 11, lines: 3, radius: 46, desc: '裂缝 +1，眩晕更久' },
     ],
   },
 
@@ -57,11 +112,11 @@ export const WEAPONS = {
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 16, cooldown: 2.6, radius: 210, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 20, cooldown: 2.4, radius: 230, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
-      { damage: 24, cooldown: 2.2, radius: 250, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 30, cooldown: 2.0, radius: 280, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
-      { damage: 38, cooldown: 1.8, radius: 310, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
+      { damage: 16, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 20, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
+      { damage: 24, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 30, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
+      { damage: 38, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
     ],
   },
 
@@ -78,13 +133,13 @@ export const WEAPONS = {
     bonusCap: 1,             // 多重施法对旋风最多 +1
     hitInterval: 0.5,        // 同一个敌人被旋风再次命中的间隔
     airTime: 0.8,            // 击飞浮空时间
-    landMul: 0.6,            // 落地伤害 = 命中伤害 × 0.6
+    landMul: 0.4,            // 落地伤害 = 命中伤害 × 0.4（旋风以控制为主，伤害偏低）
     levels: [
-      { damage: 14, cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远' },
-      { damage: 18, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '伤害 +4，冷却缩短' },
-      { damage: 20, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0,  desc: '龙卷风 +1（扇形推出）' },
-      { damage: 25, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0,  desc: '龙卷风变大，推得更远' },
-      { damage: 34, cooldown: 1.8, count: 2, radius: 60, life: 2.6, pull: 120, desc: '伤害 +9，并把两侧的敌人吸进来一起带走' },
+      { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远' },
+      { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '冷却缩短' },
+      { damage: 12, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0,  desc: '龙卷风 +1（扇形推出）' },
+      { damage: 14, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0,  desc: '龙卷风变大，推得更远' },
+      { damage: 18, cooldown: 1.8, count: 2, radius: 60, life: 2.6, pull: 120, desc: '把两侧的敌人吸进来一起带走' },
     ],
   },
 

@@ -1,7 +1,7 @@
 // 元素特性：武器命中附带元素时（元素核心几率触发，或融合武器必定触发）施加的效果。
 //   火 灼烧：叠层持续伤害      冰 冰冻：叠寒冷，3 层冻结
 //   电 连锁：电弧跳附近敌人    水 潮湿：潮湿 + 击退加强
-//   风 扩散：强击退（扩散反应在 reactions.js）
+//   风 传染：强击退（传染反应在 reactions.js）
 // 击退加强在 combat.hit() 里扣血前处理（knockbackMul），这里处理扣血之后的部分。
 import { TRAITS, ELEMENTS } from '../config/elements.js';
 
@@ -26,6 +26,13 @@ export class ElementTraits {
     else if (element === 'ice') st.chill(e, t.stacks);
     else if (element === 'water') st.wet(e);
     else if (element === 'thunder') st.shock(e);
+    else if (element === 'poison') this.poison(e, amount, lv);
+    else if (element === 'earth') st.stun(e, TRAITS.earth.time + TRAITS.earth.perLevel * (lv - 1));
+  }
+
+  poison(e, amount, lv) {
+    const t = TRAITS.poison;
+    this.status.poisonStack(e, amount * (t.ratio + t.perLevel * (lv - 1)), t.time, t.maxStacks);
   }
 
   // e 可能已经被这一击打死（电弧仍从它的位置 x, y 发出）
@@ -41,6 +48,12 @@ export class ElementTraits {
         break;
       case 'water':
         if (!e.dead) st.wet(e);
+        break;
+      case 'poison':
+        if (!e.dead) this.poison(e, amount, lv);
+        break;
+      case 'earth':
+        if (!e.dead) st.stun(e, t.time + t.perLevel * (lv - 1));
         break;
       case 'thunder':
         if (!e.dead) st.shock(e);

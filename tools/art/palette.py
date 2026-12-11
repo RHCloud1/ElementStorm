@@ -46,7 +46,11 @@ PALETTE = {
     'gale':        '#e3ebe7',
     # 后续更新的元素（预留）
     'earth':       '#c98a3d',   # 土：琥珀褐
-    'poison':      '#b6f23a',   # 毒：酸性黄绿
+    'earthCore':   '#f2d49a',   # 土的高光（岩石亮面、尘土）
+    'earthDark':   '#4a3018',   # 土的暗部
+    'poison':      '#6aa61c',   # 毒：深黄绿（用户：深绿 / 深黄绿 / 黑绿）
+    'poisonCore':  '#c6e85c',   # 毒的高光（气泡）
+    'poisonDark':  '#16260c',   # 毒沼底色（黑绿）
     'voidEl':      '#9b30ff',   # 虚空/暗：深紫（'void' 已是背景色）
     'voidRim':     '#ff3fb0',   # 虚空的品红边
     # 旧的中性"秘法"色（现在不用，保留）

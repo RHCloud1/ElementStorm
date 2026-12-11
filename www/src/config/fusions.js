@@ -1,6 +1,7 @@
 // 融合：六个元素（光=激光、火、水、风、电、冰）两两组合，共 15 组（用户指定），先每组一个方向。
 // 条件：两个技能都满级，升级时随机刷出融合卡片。
-// 结果：主体（host）升级成融合技能，材料技能被消耗（从技能栏移除）；被融掉的元素仍占"5 选 4"名额、不再刷出。
+// 结果：主体（host）升级成融合技能；材料技能被"吸收"——从技能栏移除、不再刷出、不能再升级，
+//       但它的效果保留（由主体代为运行），所以融合后一定不比原来弱（用户要求）。
 // 通用效果：主体保留自己的攻击方式，命中附带材料的元素、变成材料元素的颜色、伤害 × dmgMul（默认 1.5）。
 // dual：命中时额外施加主体自身元素的特性（例如冰潮环既潮湿又叠寒冷）。
 // reserved：不搭的组合，先预留不开放。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
@@ -20,12 +21,12 @@ export const PAIRS = [
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '龙卷风带电，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 } },
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 } },
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '卷入的敌人叠寒冷直到冻结，龙卷风变大', mods: { radiusMul: 1.3 } },
-  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束把目标往后推、扩散状态，穿透 +2', mods: { pierceAdd: 2, pushback: 55 } },
+  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束推开目标、传染状态、穿透 +2；龙卷风照常推出', mods: { pierceAdd: 2, pushback: 55 } },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '每跳叠寒冷，同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true },
   { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
   { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '每跳灼烧并可触发超载，弹跳 +2', mods: { targetsAdd: 2 }, dual: true },
-  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程大幅增加，同时照射 3 个目标，命中放出电弧', mods: { rangeMul: 2.2, beamsAdd: 2 } },
+  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程大幅增加，同时照射 3 个目标（连锁闪电照常释放）', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true } },
   // 冰
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2 并变大，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25 }, dual: true },
   { els: ['ice', 'fire'], reserved: true },

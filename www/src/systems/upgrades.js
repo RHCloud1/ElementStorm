@@ -53,7 +53,7 @@ export class UpgradeSystem {
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
         name: pair.name, desc: pair.desc, color: ELEMENTS[matEl].color, icon: ELEMENTS[matEl].name,
-        hint: `${host.def.name} + ${mat.def.name}（消耗）`, weight: FUSION_WEIGHT,
+        hint: `${host.def.name} 吸收 ${mat.def.name}（效果保留）`, weight: FUSION_WEIGHT,
       });
     }
   }

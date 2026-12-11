@@ -10,18 +10,22 @@ export const ELEMENTS = {
   wind:    { name: '风', color: HEX.wind,    core: HEX.windCore,    css: CSS.wind,    text: '#c8ffe8' },
   thunder: { name: '电', color: HEX.thunder, core: HEX.thunderCore, css: CSS.thunder, text: '#d6d0ff' },
   ice:     { name: '冰', color: HEX.ice,     core: HEX.iceCore,     css: CSS.ice,     text: '#e6f7ff' },
+  poison:  { name: '毒', color: HEX.poison,  core: HEX.poisonCore,  css: CSS.poison,  text: '#c8ec78', dark: HEX.poisonDark },
+  earth:   { name: '土', color: HEX.earth,   core: HEX.earthCore,   css: CSS.earth,   text: '#f0d29a', dark: HEX.earthDark },
 };
 
 // 光：激光主武器（未融合时）的颜色，黄色
 export const LIGHT = { name: '光', color: HEX.light, core: HEX.lightCore, css: CSS.light, text: '#fff1a0' };
 
-// 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以扩散任何有状态的元素。
+// 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以把任何元素状态"传染"给周围敌人。
 const REACTION_PAIRS = [
   ['fire', 'ice', 'melt'],
   ['fire', 'water', 'vaporize'],
   ['ice', 'water', 'freeze'],
   ['thunder', 'water', 'conduct'],
   ['fire', 'thunder', 'overload'],
+  ['fire', 'poison', 'toxic'],
+  ['earth', 'ice', 'shatter'],
 ];
 
 export function reactionsBetween(a, b) {
@@ -36,12 +40,14 @@ export const TRAITS = {
   ice:     { name: '冰冻', stacks: 1 },                                   // 叠寒冷，3 层冻结（STATUS）
   thunder: { name: '连锁', targets: 2, mul: 0.5, range: 170 },            // 电弧跳到附近敌人（连锁闪电自己弹跳，不再额外放电弧）
   water:   { name: '潮湿', knockbackMul: 1.2 },                           // 潮湿 + 击退加强
-  wind:    { name: '扩散', knockbackMul: 1.5 },                           // 击退加强；扩散反应见 reactions.js
+  wind:    { name: '传染', knockbackMul: 1.5 },                           // 击退加强；传染反应见 reactions.js
+  poison:  { name: '中毒', ratio: 0.08, perLevel: 0.02, time: 4, maxStacks: 10, vuln: 0.02 }, // 每层 dps = 命中伤害 × (ratio + 每级)；每层易伤 +2%（最多 +20%）
+  earth:   { name: '眩晕', time: 0.5, perLevel: 0.08, knockbackMul: 1.3 },  // 眩晕秒数 = time + 每级加成（不能动、不造成接触伤害）
 };
 
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
 
-// 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责扩散）
+// 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责把别的状态传染出去）
 export const STATUS = {
   wetTime: 4,          // 潮湿（水）持续秒数
   chillTime: 3,        // 寒冷（冰）持续秒数，每次命中刷新
@@ -49,6 +55,7 @@ export const STATUS = {
   chillMaxStacks: 3,   // 叠满 3 层 → 冻结
   freezeTime: 1.5,     // 叠层冻结的时长
   shockTime: 2,        // 感电（电）持续秒数
+  poisonTick: 0.5,     // 中毒结算间隔
 };
 
 // 元素反应：敌人带状态时被另一元素命中触发（规则见 systems/reactions.js）
@@ -58,5 +65,7 @@ export const REACTIONS = {
   freeze:    { name: '冻结', css: CSS.ice,         time: 2 },                         // 冰 → 潮湿
   conduct:   { name: '传导', css: CSS.thunderCore, radius: 180, mul: 0.6, max: 6 },   // 电 → 潮湿
   overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
-  swirl:     { name: '扩散', css: CSS.windCore,    radius: 150, mul: 0.5, max: 6 },   // 风 → 任意状态
+  toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12 }, // 火 ↔ 毒：引爆毒素，层数越多越痛
+  shatter:   { name: '碎裂', css: CSS.earthCore,   mul: 2.5 },                         // 土 → 冻结：一击敲碎冰雕
+  swirl:     { name: '传染', css: CSS.windCore,    radius: 150, mul: 0.5, max: 6 },   // 风 → 任意状态：把状态传染给周围（原名扩散，用户觉得不好懂）
 };

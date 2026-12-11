@@ -1,4 +1,4 @@
-// 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结；另有控制状态 击飞（旋风）。
+// 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结 / 中毒叠层(毒) / 眩晕(土)；另有控制状态 击飞（旋风）。
 // 负责：挂状态、每帧倒计时、灼烧跳伤害、算减速、敌人背后的状态色光（暗色剪影上着色看不出，改用背光）。
 // 敌人身上的字段在 enemy-manager.js 的 spawn() 里初始化。
 import { STATUS, BURN_TICK, ELEMENTS } from '../config/elements.js';
@@ -12,6 +12,8 @@ const AIR_SPIN = 9;      // 浮空时的旋转速度
 // 同时有多个状态时，背光显示优先级最高的那个
 const AURA_COLOR = {
   frozen: HEX.frozen,
+  stun: HEX.earth,
+  poison: HEX.poison,
   shock: HEX.thunder,
   chill: HEX.ice,
   wet: HEX.water,
@@ -21,6 +23,9 @@ const AURA_COLOR = {
 export class StatusSystem {
   constructor(combat) {
     this.combat = combat;
+    // 灼烧火苗：往上飘、由大变小
+    this.flames = combat.emitter('ember', HEX.fire, { speed: 30, life: 520, scale: 1.1, gravityY: -240 });
+    this.flameCores = combat.emitter('ember', HEX.fireCore, { speed: 20, life: 320, scale: 0.6, gravityY: -260 });
   }
 
   burn(e, dps, time) {
@@ -70,6 +75,22 @@ export class StatusSystem {
     return true;
   }
 
+  // 中毒叠一层（毒的特性）：每层 dps 取最大值，层数上限内叠加，刷新持续时间；中毒的敌人受到的伤害提高（易伤，见 combat.damage）
+  poisonStack(e, dpsPerStack, time, maxStacks) {
+    if (e.dead) return;
+    e.poisonPer = Math.max(e.poisonPer, dpsPerStack);
+    e.poison = Math.min(maxStacks, e.poison + 1);
+    e.poisonTime = time;
+  }
+
+  clearPoison(e) { e.poison = 0; e.poisonTime = 0; e.poisonPer = 0; e.poisonTick = 0; }
+
+  // 眩晕（土的特性）：不能移动、不造成接触伤害
+  stun(e, time) {
+    if (e.dead || e.def.stunImmune) return;
+    e.stun = Math.max(e.stun, time);
+  }
+
   freeze(e, time) {
     if (e.dead) return;
     if (!(e.frozen > 0)) this.combat.freezeFx(e);
@@ -85,48 +106,66 @@ export class StatusSystem {
     e.chillTime = 0;
     if (e.frozen > 0) {
       e.frozen = 0;
+      e.ice.setVisible(false);
       this.combat.enemies.refreshTint(e);
     }
   }
 
-  // 返回敌人当前带的状态（扩散反应用），结果写入 out 数组
+  // 返回敌人当前带的状态（传染反应用），结果写入 out 数组
   list(e, out) {
     out.length = 0;
     if (e.burnTime > 0) out.push('burn');
     if (e.wet > 0) out.push('wet');
     if (e.chill > 0 || e.frozen > 0) out.push('chill');
     if (e.shock > 0) out.push('shock');
+    if (e.poison > 0) out.push('poison');
     return out;
   }
 
-  // 把 from 身上的某个状态复制给 to（扩散）
+  // 把 from 身上的某个状态复制给 to（传染）
   copy(from, to, kind) {
     if (kind === 'burn') this.burn(to, from.burnPer, Math.max(from.burnTime, 2));
     else if (kind === 'wet') this.wet(to);
     else if (kind === 'chill') this.chill(to, 1);
     else if (kind === 'shock') this.shock(to);
+    else if (kind === 'poison') this.poisonStack(to, from.poisonPer, 3, Math.max(1, Math.ceil(from.poison / 2)));
   }
 
   update(dt) {
     const combat = this.combat;
     const list = combat.enemies.list;
-    const fire = ELEMENTS.fire;
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
 
-      // 灼烧跳伤害（每次冒两粒火星）
+      // 灼烧：身上持续冒火苗（层数越多火越旺），每 0.5 秒跳一次伤害
       if (e.burnTime > 0) {
+        if (Math.random() < 0.08 + 0.035 * e.burnStacks) {
+          this.flames.emitParticleAt(e.x + (Math.random() - 0.5) * e.radius * 1.3, e.y + (Math.random() - 0.2) * e.radius, 1);
+        }
         e.burnTime -= dt;
         e.burnTick += dt;
         if (e.burnTick >= BURN_TICK) {
           e.burnTick -= BURN_TICK;
-          combat.burst(e.x, e.y - e.radius * 0.3, fire.color, 2, 'ember', { speed: 70, life: 500, scale: 0.7 });
+          this.flameCores.emitParticleAt(e.x, e.y, 2);
           combat.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true, fx: 'fire' });
           if (e.dead) continue;
         }
         if (e.burnTime <= 0) this.clearBurn(e);
       }
 
+      // 中毒跳伤害（冒黑绿气泡）
+      if (e.poisonTime > 0) {
+        e.poisonTime -= dt;
+        e.poisonTick += dt;
+        if (e.poisonTick >= STATUS.poisonTick) {
+          e.poisonTick -= STATUS.poisonTick;
+          combat.burst(e.x, e.y - e.radius * 0.2, HEX.poisonCore, 1, 'ember', { speed: 40, life: 600, scale: 0.6 });
+          combat.damage(e, e.poisonPer * e.poison * STATUS.poisonTick, { color: '#a6d65a', small: true, fx: 'poison' });
+          if (e.dead) continue;
+        }
+        if (e.poisonTime <= 0) this.clearPoison(e);
+      }
+      if (e.stun > 0) e.stun -= dt;
       if (e.wet > 0) e.wet -= dt;
       if (e.shock > 0) e.shock -= dt;
       if (e.chillTime > 0) {
@@ -135,7 +174,14 @@ export class StatusSystem {
       }
       if (e.frozen > 0) {
         e.frozen -= dt;
-        if (e.frozen <= 0) combat.enemies.refreshTint(e);
+        // 冰壳：罩在身上，快化开时闪烁
+        const melt = e.frozen < 0.3 && Math.floor(e.frozen * 20) % 2 === 0 ? 0.4 : 0.85;
+        e.ice.setVisible(true).setPosition(e.x, e.y).setScale((e.radius * 2.5) / 72).setAlpha(melt);
+        if (e.frozen <= 0) {
+          combat.enemies.refreshTint(e);
+          e.ice.setVisible(false);
+          combat.burst(e.x, e.y, HEX.iceCore, 3, 'shard', { speed: 120, life: 300, scale: 0.22 });
+        }
       }
 
       if (e.airborne > 0) {
@@ -153,7 +199,7 @@ export class StatusSystem {
         }
       }
 
-      e.slowMul = e.frozen > 0 || e.airborne > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
+      e.slowMul = e.frozen > 0 || e.airborne > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
       if (e.fieldSlowT > 0) {          // 领域减速（由 aura.js 每次结算时刷新）
         e.fieldSlowT -= dt;
         e.slowMul *= 1 - e.fieldSlow;
@@ -164,8 +210,10 @@ export class StatusSystem {
 
   updateAura(e) {
     const kind = e.frozen > 0 ? 'frozen'
+      : e.stun > 0 ? 'stun'
       : e.shock > 0 ? 'shock'
       : e.chill > 0 ? 'chill'
+      : e.poison > 0 ? 'poison'
       : e.wet > 0 ? 'wet'
       : e.burnTime > 0 ? 'burn'
       : null;

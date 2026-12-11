@@ -23,6 +23,8 @@ export class EnemyManager {
       const e = scene.add.image(0, 0, 'slime').setDepth(DEPTH.enemy);
       // 状态背光（status.js 控制显示与颜色），放在本体后面形成彩色轮廓光
       e.aura = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setVisible(false);
+      // 冻结冰壳（status.js 控制显示）
+      e.ice = scene.add.image(0, 0, 'iceblock').setDepth(DEPTH.enemy + 1).setTint(HEX.ice).setVisible(false);
       return e;
     }, LIMITS.maxEnemies);
     this._near = [];
@@ -66,17 +68,24 @@ export class EnemyManager {
     e.chillTime = 0;
     e.frozen = 0;
     e.airborne = 0;
+    e.poison = 0;
+    e.poisonTime = 0;
+    e.poisonPer = 0;
+    e.poisonTick = 0;
+    e.stun = 0;
     e.fieldSlow = 0;
     e.fieldSlowT = 0;
     e.setOrigin(0.5, 0.5).setRotation(0);
     e.slowMul = 1;
     e.auraKind = null;
     e.aura.setVisible(false);
+    e.ice.setVisible(false);
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
     e._laserLock = false;
     e.lastElement = null;   // 击杀特效用
+    e.lastElement2 = null;  // 融合技能的第二元素
     e.lastFromX = undefined;
     e.lastFromY = undefined;
     e.tornadoNext = 0;
@@ -88,6 +97,7 @@ export class EnemyManager {
 
   release(e) {
     e.dead = true;
+    e.ice.setVisible(false);
     e.aura.setVisible(false);
     e.auraKind = null;
     this.pool.release(e);
@@ -146,7 +156,7 @@ export class EnemyManager {
 
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
       const anim = ANIM[e.def.anim];
-      if (e.frozen > 0 || e.airborne > 0) {
+      if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) {
         // 冻结 / 浮空：保持当前姿势
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
@@ -193,7 +203,7 @@ export class EnemyManager {
       grid.queryCircle(px, py, p.radius, near);
       let maxDmg = 0;
       for (const e of near) {
-        if (e.frozen > 0 || e.airborne > 0) continue; // 冻结、浮空的怪不造成伤害
+        if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) continue; // 冻结、浮空、眩晕的怪不造成伤害
         if (e.damage > maxDmg) maxDmg = e.damage;
       }
       if (maxDmg > 0) p.takeDamage(maxDmg);

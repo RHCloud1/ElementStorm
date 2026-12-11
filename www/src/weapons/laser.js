@@ -33,7 +33,7 @@ export class Laser extends WeaponBase {
   }
 
   get range() {
-    return this.def.range * this.mod('rangeMul', 1);
+    return this.def.range * this.mod('rangeMul', 1) * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
   }
 
   // 颜色随融合元素变化：变了才重新着色
@@ -94,12 +94,16 @@ export class Laser extends WeaponBase {
       // 光束末端停在目标身上；融合带穿透时射穿目标一直射到屏幕外
       const len = pierce > 0 ? Math.max(dist, this.def.pierceReach) : dist;
 
+      // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
+      b.focusT = (b.focusT || 0) + dt;
+      const ramp = s.ramp ? Math.min(this.def.rampMax, 1 + this.def.rampRate * b.focusT) : 1;
+
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
       b.tickT -= dt;
       if (b.tickT <= 0) {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
-        for (const e of hits) this.strike(e, dmg, px, py, ux, uy);
+        for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy);
       }
       if (t.dead) {
         this.hide(b);
@@ -110,11 +114,12 @@ export class Laser extends WeaponBase {
       const ang = Math.atan2(uy, ux);
       const flicker = 0.88 + Math.random() * 0.24;
       const sx = len / BEAM_TEX_W;
-      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 2.4 * flicker).setAlpha(0.3);
-      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 1.4 * flicker).setAlpha(0.95);
-      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 0.5).setAlpha(1);
-      b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * w * flicker) / 128).setAlpha(0.85);
-      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * w * flicker) / 128).setAlpha(0.95);
+      const rw = w * (1 + (ramp - 1) * 0.18); // 专注越久光束越粗
+      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + (ramp - 1) * 0.08));
+      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker).setAlpha(0.95);
+      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.5).setAlpha(1);
+      b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
+      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(0.95);
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (Math.random() < 0.35) {
         const k = Math.random() * Math.min(len, dist);
@@ -196,6 +201,7 @@ export class Laser extends WeaponBase {
 
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
+    if (b.target !== t) b.focusT = 0; // 换目标：专注清零
     b.target = t;
     if (t) t._laserLock = true;
   }

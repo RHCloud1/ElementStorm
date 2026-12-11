@@ -116,6 +116,11 @@ export class Player {
   // 返回是否真的受到了伤害
   takeDamage(amount) {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
+    // 技能护甲（岩盾）：抵挡这次伤害
+    if (this.absorbHit && this.absorbHit(amount)) {
+      this.invuln = this.stats.invulnTime;
+      return false;
+    }
     this.hp -= amount;
     this.invuln = this.stats.invulnTime;
     this.sprite.setTint(0xff6666);
