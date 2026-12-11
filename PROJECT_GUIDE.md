@@ -11,9 +11,9 @@
 | 项 | 内容 |
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm` |
-| 当前阶段 | **P0 立项完成**：文档 + 可运行的占位网页骨架（Phaser 3.90.0 已放入仓库） |
-| 下一步 | 开始 P1 核心原型 |
-| Git | 私有仓库 https://github.com/RHCloud1/ElementStorm ，直接推 `main` |
+| 当前阶段 | **P1 进行中**（任务进度见第 8 节日志） |
+| 下一步 | 按 6.1 继续下一个未完成的 P1 任务 |
+| Git | https://github.com/RHCloud1/ElementStorm ，直接推 `main`。**当前公开（开源）**，用户实测通过后改回私有 |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md` |
 
 **必须遵守的规则（来自用户长期偏好）**
@@ -21,6 +21,9 @@
 - **只有用户明确说"构建"才触发 CI**；平时只 commit + push（直接推 main，不开分支/PR）。
 - 本机没有 node / JDK / Android SDK，也不要装。游戏代码设计成**不需要打包工具**（纯 ES Module + 预置的 Phaser 文件），本地用 `python3 -m http.server` 或发布成 Artifact 网页在浏览器里试玩。
 - 每完成一个阶段：更新第 0 节、第 8 节日志、记忆文件。
+- 仓库公开期间：**不要提交密钥、服务器 IP、域名、支付接口地址等敏感信息**（签名密钥只放 RHCloud-secrets 私有仓库）。
+- 本机无法运行 JS（下载临时 node 被自动模式拦截），代码只能人工审查；需要时请用户在浏览器试玩，或用户同意后在 CI 里做语法检查。
+- **小步提交**：每个任务（如 P1.3）单独提交、单独记日志，单次改动尽量控制在 ~500 行以内，窗口中断最多丢一个任务。
 
 ---
 
@@ -54,6 +57,34 @@
 - 空间网格（grid hash）做碰撞与"最近敌人"查询，不用 Phaser Arcade 全量碰撞。
 - 同屏怪物上限（如 300），超出时远处的怪合并或不刷新。
 - 伤害数字、粒子数量设上限；低端机可在设置里关闭特效。
+
+### 2.1 模块分工（每个文件只负责一件事）
+
+| 模块 | 文件 | 职责 | 依赖 |
+|---|---|---|---|
+| 入口 | `src/main.js` | Phaser 配置、注册场景 | scenes |
+| 常量 | `src/config/game.js` | 分辨率、玩家基础属性、刷怪参数、经验曲线、各类上限 | — |
+| 元素表 | `src/config/elements.js` | 元素颜色；每个元素技能的逐级数值和描述 | — |
+| 敌人表 | `src/config/enemies.js` | 敌人种类数值；刷怪时间表 | — |
+| 升级表 | `src/config/upgrades.js` | 被动道具逐级数值和描述 | — |
+| 工具 | `src/core/math.js` | 距离、随机、限制等纯函数 | — |
+| 对象池 | `src/core/pool.js` | 复用游戏对象，避免频繁创建销毁 | — |
+| 空间网格 | `src/core/spatial-grid.js` | 按格子索引敌人，快速查"附近的敌人" | — |
+| 贴图 | `src/scenes/BootScene.js` | 用代码生成所有占位贴图，然后进入游戏 | config |
+| 主场景 | `src/scenes/GameScene.js` | 只做**编排**：创建各系统、每帧按顺序调用 update | 所有 systems |
+| 玩家 | `src/entities/player.js` | 玩家精灵、属性计算、受伤/无敌/回血 | config |
+| 输入 | `src/systems/input.js` | 虚拟摇杆（触屏）+ WASD/方向键（电脑调试）→ 移动方向 | — |
+| 敌人 | `src/systems/enemy-manager.js` | 敌人池、追踪移动、互相推开、接触伤害、远处回收 | pool, grid |
+| 刷怪 | `src/systems/spawner.js` | 按时间表在屏幕外生成敌人 | enemy-manager |
+| 战斗 | `src/systems/combat.js` | 统一结算伤害、伤害飘字、持续伤害（灼烧）、死亡特效与掉落；P2 在此加元素反应 | enemy-manager, xp |
+| 武器 | `src/weapons/weapon-manager.js` + `src/weapons/<元素>.js` | 管理已拥有的元素技能；每个技能一个文件 | combat, grid |
+| 经验 | `src/systems/xp.js` | 经验球池、磁吸、拾取、升级判定 | pool |
+| 升级 | `src/systems/upgrades.js` | 生成三选一选项、应用选择 | config, weapons, player |
+| HUD | `src/scenes/HudScene.js` | 血条、经验条、时间、等级、击杀数（只读游戏状态） | — |
+| 升级界面 | `src/scenes/LevelUpScene.js` | 暂停游戏，展示三张卡片 | upgrades |
+| 结算 | `src/scenes/GameOverScene.js` | 死亡/胜利结算、重新开始（P4 在此加复活） | — |
+
+**约定**：系统之间通过 GameScene 传入的引用协作，不用全局变量；数值全部放 `config/`，逻辑里不写死数字；所有频繁出现的对象（敌人、子弹、经验球、飘字）走对象池。
 
 ### 计划目录结构
 
@@ -246,13 +277,26 @@ APK 是侧载安装，**不能用 Google Play 内购**；直接接微信/支付�
 | 阶段 | 内容 | 交付物 | 估计 |
 |---|---|---|---|
 | **P0 立项** | 项目目录、本指导文档、玩法与内购设计 | 本文件 | ✅ 完成 |
-| **P1 核心原型** | Phaser 搭建；竖屏 + 虚拟摇杆；地图无限滚动；刷怪；1 个元素技能（烈焰弹）；经验球；升级三选一；血量/死亡/重开；对象池 + 空间网格 | 浏览器可玩的网页（发 Artifact 链接试玩） | 1～2 天 |
+| **P1 核心原型**（拆分见 6.1） | Phaser 搭建；竖屏 + 虚拟摇杆；地图无限滚动；刷怪；1 个元素技能（烈焰弹）；经验球；升级三选一；血量/死亡/重开；对象池 + 空间网格 | 浏览器可玩的网页（发 Artifact 链接试玩） | 1～2 天 |
 | **P2 元素系统** | 5 个元素技能 Lv1～5；元素状态与 6 种反应；8 个被动；觉醒；升级选项权重 | 网页版完整战斗 | 2～3 天 |
 | **P3 关卡内容** | 6 种敌人 + 精英 + 3 个 Boss；15 分钟波次表；宝箱；胜利/失败结算 | 一局完整流程 | 1～2 天 |
 | **P4 局外 + 商店** | 主菜单、角色选择、天赋、存档、每日奖励、魔晶商店、内购商店（模拟支付）、复活流程 | 完整游戏循环 | 2～3 天 |
 | **P5 安卓打包** | WebView 外壳工程、原生桥、签名密钥、GitHub Actions 出 APK | **第一个可安装 APK** | 1 天（含 CI 调试） |
 | **P6 真实支付** | 按第 7 节选定方案接入 | 可收款的版本 | 0～3 天 |
 | **P7 打磨** | 素材替换、音效、数值平衡、手机实机性能测试、低端机特效开关 | 可发布版本 | 2～4 天 |
+
+### 6.1 P1 任务拆分（每项一次提交）
+
+| 任务 | 内容 | 涉及文件 |
+|---|---|---|
+| P1.1 | 基础模块：常量、数学工具、对象池、空间网格 | `config/game.js` `core/*` |
+| P1.2 | 贴图生成、无限地面、玩家、虚拟摇杆、镜头跟随 | `BootScene` `GameScene` `entities/player.js` `systems/input.js` |
+| P1.3 | 敌人与刷怪：追踪、互相推开、接触伤害、远处回收 | `config/enemies.js` `systems/enemy-manager.js` `systems/spawner.js` |
+| P1.4 | 战斗与烈焰弹：伤害结算、飘字、灼烧、爆炸、死亡特效 | `config/elements.js` `systems/combat.js` `weapons/*` |
+| P1.5 | 经验与升级：经验球、磁吸、三选一界面、被动道具 | `config/upgrades.js` `systems/xp.js` `systems/upgrades.js` `LevelUpScene` |
+| P1.6 | HUD 与结算：血条/经验条/计时/击杀、死亡结算与重开 | `HudScene` `GameOverScene` |
+
+P2～P7 开始前同样先在这里拆分成小任务。
 
 **合计约 10～18 个工作日**（若支付先用模拟或兑换码，取下限附近）。
 代码量预估：游戏 JS 约 6000～9000 行，安卓外壳约 300 行 Kotlin + Gradle 配置。
@@ -287,3 +331,7 @@ APK 是侧载安装，**不能用 Google Play 内购**；直接接微信/支付�
 - 下一步：用户确认第 7 节 → 开始 P1。
 - 同日用户回复"我觉得可以 先建库 建项目"：认可方案；建私有仓库 `RHCloud1/ElementStorm`；搭建骨架：`www/index.html`（竖屏 720×1280，FIT 缩放）、`www/src/main.js`、占位 `BootScene`（标题 + 五元素图标）、`www/lib/phaser.min.js`（Phaser 3.90.0，npm 包 sha512 校验通过；没用 4.x 是因为 3.x 是成熟稳定的最终版）、`.gitignore`（排除 APK/密钥）、`README.md`、`www/assets/CREDITS.md`。
 - 下一步：P1 核心原型。
+- 同日用户要求：**项目先开源**（仓库已改公开），实测通过后再转闭源；开始做 P1；规划好分工、拆分模块，每次工作量不要太大 → 新增 2.1 模块分工表、6.1 P1 任务拆分、小步提交约定。
+
+### 2026-12-11 · P1 核心原型（进行中）
+- P1.1 ✅ 基础模块：`config/game.js`（常量/玩家基础属性/上限/经验曲线）、`core/math.js`、`core/pool.js`（对象池，O(1) 释放）、`core/spatial-grid.js`（空间网格，queryCircle 精确查询）。
