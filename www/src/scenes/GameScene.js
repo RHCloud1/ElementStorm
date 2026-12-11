@@ -40,7 +40,7 @@ export class GameScene extends Phaser.Scene {
     this.grid = new SpatialGrid(SPATIAL_CELL);
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
-    this.combat = new Combat(this, this.enemies, this.run);
+    this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });

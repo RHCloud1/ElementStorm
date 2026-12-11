@@ -1,6 +1,6 @@
 // 升级：生成三选一选项、应用玩家的选择、根据被动道具重新计算玩家属性。
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
-import { WEAPONS, ELEMENTS } from '../config/elements.js';
+import { WEAPONS, ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { weightedSample } from '../core/math.js';
@@ -12,7 +12,17 @@ export class UpgradeSystem {
     this.passives = new Map(); // id -> 等级
   }
 
-  // 选项结构：{ kind: 'weapon'|'passive'|'heal', id, level, isNew, name, desc, color, icon, weight }
+  // 新技能能和已有技能触发哪些反应，例如 "可触发 融化 · 蒸发"；没有返回 null
+  reactionHint(id) {
+    const el = WEAPONS[id].element;
+    const names = new Set();
+    for (const owned of this.weapons.owned.keys()) {
+      for (const r of reactionsBetween(el, WEAPONS[owned].element)) names.add(REACTIONS[r].name);
+    }
+    return names.size ? `可触发 ${[...names].join(' · ')}` : null;
+  }
+
+  // 选项结构：{ kind: 'weapon'|'passive'|'heal', id, level, isNew, name, desc, color, icon, weight, hint? }
   choices(n = 3) {
     const out = [];
     const w = this.weapons;
@@ -27,6 +37,7 @@ export class UpgradeSystem {
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
         name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
         color: el.color, icon: el.name,
+        hint: lv === 0 ? this.reactionHint(id) : null,
         weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
       });
     }

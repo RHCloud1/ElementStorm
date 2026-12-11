@@ -89,6 +89,21 @@ export const WEAPONS = {
   },
 };
 
+// 哪两种元素能触发哪种反应（升级卡片上提示"可触发 XX"用）。风可以扩散任何有状态的元素。
+const REACTION_PAIRS = [
+  ['fire', 'ice', 'melt'],
+  ['fire', 'water', 'vaporize'],
+  ['ice', 'water', 'freeze'],
+  ['thunder', 'water', 'conduct'],
+  ['fire', 'thunder', 'overload'],
+];
+
+export function reactionsBetween(a, b) {
+  if (a === b) return [];
+  if (a === 'wind' || b === 'wind') return ['swirl'];
+  return REACTION_PAIRS.filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).map((p) => p[2]);
+}
+
 export const BURN_TICK = 0.5; // 灼烧每隔多少秒结算一次
 
 // 元素状态：被对应元素命中后挂在敌人身上（风没有状态，负责扩散）

@@ -60,7 +60,7 @@ export class XpSystem {
       if (!g.magnet) return;
       const d = Math.sqrt(d2) || 1;
       if (d < collectR) {
-        this.add(g.value);
+        this.add(g.value * this.player.stats.xpMul);
         this.pool.release(g);
         return;
       }

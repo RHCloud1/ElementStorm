@@ -79,6 +79,14 @@ export class LevelUpScene extends Phaser.Scene {
       }).setOrigin(0, 0);
       items.push(desc);
 
+      // 反应提示（右下角，引导玩家搭配元素）
+      if (c.hint) {
+        const hint = this.add.text(CARD_W / 2 - 22, CARD_H / 2 - 24, c.hint, {
+          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.uiAccent,
+        }).setOrigin(1, 0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 8, false, true);
+        items.push(hint);
+      }
+
       card.add(items);
       card.setSize(CARD_W, CARD_H).setInteractive({ useHandCursor: true });
 

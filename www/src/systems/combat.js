@@ -8,12 +8,14 @@ import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
 
 const ADD = Phaser.BlendModes.ADD;
+const CRIT_COLOR = '#fff3a0';
 
 export class Combat {
-  constructor(scene, enemies, run) {
+  constructor(scene, enemies, run, player) {
     this.scene = scene;
     this.enemies = enemies;
     this.run = run;
+    this.player = player;
     this.killListeners = []; // (enemy) => void，例如掉经验球
 
     this.texts = new Pool(() => scene.add.text(0, 0, '', {
@@ -39,16 +41,23 @@ export class Combat {
   }
 
   // opts: { element, fromX, fromY, knockback, color, small }
-  // 带 element 时先结算元素反应（可能改变伤害、触发额外效果）；状态由技能在命中后自己挂
+  // 带 element（技能直接命中）时：判定暴击，再结算元素反应（可能改变伤害、触发额外效果）；
+  // 状态由技能在命中后自己挂。持续伤害和反应连带伤害不带 element。
   damage(e, amount, opts = {}) {
     if (e.dead || amount <= 0) return;
+    let crit = false;
     if (opts.element) {
+      const ps = this.player.stats;
+      if (ps.critChance > 0 && Math.random() < ps.critChance) {
+        crit = true;
+        amount *= ps.critMul;
+      }
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
     e.hp -= amount;
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
-    this.showNumber(e.x, e.y - e.radius, amount, opts.color, opts.small);
+    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : opts.color, opts.small, crit);
     if (e.hp <= 0) this.kill(e);
   }
 
@@ -66,14 +75,14 @@ export class Combat {
     this.enemies.release(e);
   }
 
-  showNumber(x, y, amount, color = '#ffffff', small = false) {
+  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false) {
     const t = this.texts.obtain();
     if (!t) return;
-    t.setText(String(Math.max(1, Math.round(amount))))
+    t.setText(String(Math.max(1, Math.round(amount))) + (crit ? '!' : ''))
       .setPosition(x + (Math.random() - 0.5) * 20, y)
       .setColor(color)
-      .setFontSize(small ? 20 : 28)
-      .setScale(small ? 1 : 1.25)
+      .setFontSize(small ? 20 : crit ? 36 : 28)
+      .setScale(small ? 1 : crit ? 1.5 : 1.25)
       .setAlpha(1);
     t.life = 0.65;
     t.small = small;

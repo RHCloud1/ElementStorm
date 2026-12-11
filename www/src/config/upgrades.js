@@ -33,6 +33,11 @@ export const PASSIVES = {
     levelDesc: (lv) => `投射物数量 +${multicastBonus(lv)}`,
     apply: (s, lv) => { s.projectileBonus += multicastBonus(lv); },
   },
+  luck: {
+    name: '幸运星', color: HEX.gold, pair: null,
+    levelDesc: (lv) => `暴击率 +${lv * 5}%，经验获取 +${lv * 5}%`,
+    apply: (s, lv) => { s.critChance += 0.05 * lv; s.xpMul += 0.05 * lv; },
+  },
   magnet: {
     name: '磁石', color: HEX.xp, pair: null,
     levelDesc: (lv) => `拾取范围 +${lv * 25}%`,

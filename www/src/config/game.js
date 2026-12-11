@@ -51,6 +51,9 @@ export const PLAYER_BASE = {
   cooldownMul: 1,
   areaMul: 1,
   projectileBonus: 0,
+  critChance: 0,         // 暴击率（元素技能直接命中时判定）
+  critMul: 1.5,          // 暴击伤害倍数
+  xpMul: 1,              // 经验获取倍数
   invulnTime: 0.5,       // 受伤后无敌秒数
 };
 
