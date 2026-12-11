@@ -377,17 +377,42 @@ def tornado(w=112, h=144):
     return c
 
 
-def beam(w=64, h=32):
-    """激光光束：横向均匀、纵向是细亮芯 + 宽柔光；游戏里横向拉伸到目标距离并旋转"""
+def beam(w=64, h=48):
+    """激光光束：横向均匀、纵向是细亮芯 + 宽柔光，减去边缘值保证上下边缘完全透明（放大做泛光时不会出现硬边）；
+    游戏里横向拉伸到目标距离并旋转"""
     c = Canvas(w, h)
     m = h / 2
+
+    def f(dy):
+        return math.exp(-(dy / 2.6) ** 2) + 0.45 * math.exp(-(dy / 8.5) ** 2)
+
+    edge = f(m)
     for y in range(h):
-        dy = y + 0.5 - m
-        a = math.exp(-(dy / 2.2) ** 2) + 0.45 * math.exp(-(dy / 7.5) ** 2)
+        a = max(0.0, (f(y + 0.5 - m) - edge) / (1 - edge))
         a = min(1.0, a)
         for x in range(w):
             i = y * w + x
             c.r[i] = c.g[i] = c.b[i] = c.a[i] = a
+    return c
+
+
+def bloom(w=64, h=48):
+    """激光泛光层：纵向宽柔光（边缘完全透明）× 横向两端渐隐，避免泛光矩形的两端出现硬边"""
+    c = Canvas(w, h)
+    m = h / 2
+
+    def f(dy):
+        return math.exp(-(dy / (h / 5)) ** 2)
+
+    edge = f(m)
+    for y in range(h):
+        v = max(0.0, (f(y + 0.5 - m) - edge) / (1 - edge))
+        for x in range(w):
+            u = (x + 0.5) / w
+            ramp = min(1.0, u / 0.2, (1 - u) / 0.2)
+            ramp = ramp * ramp * (3 - 2 * ramp)
+            i = y * w + x
+            c.r[i] = c.g[i] = c.b[i] = c.a[i] = v * ramp
     return c
 
 

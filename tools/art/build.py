@@ -42,6 +42,7 @@ SPRITES = {
     'shard': sprites.shard,
     'tornado': sprites.tornado,
     'beam': sprites.beam,
+    'bloom': sprites.bloom,
     'gem': sprites.gem,
 }
 

@@ -3,7 +3,8 @@
 // 和元素融合后以强化激光为主（config/fusions.js 的 PAIRS），读取的 mods：
 //   rangeMul 射程倍数 / beamsAdd 光束数 / pierceAdd 穿透数 / widthMul 粗细 / slowTarget 被照射目标减速比例
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推（风） / frozenBonus 打冻结目标的伤害倍数
-// 外观：beam 贴图横向拉伸——外层宽柔光(主色) + 内层细芯(核心色)，命中点光斑 + 火花，ADD 叠加。
+// 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
+// 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 
@@ -21,10 +22,12 @@ export class Laser extends WeaponBase {
     const scene = ctx.scene;
     this.beams = [];
     for (let i = 0; i < MAX_BEAMS; i++) {
+      const bloom = scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile).setBlendMode(ADD).setVisible(false);
       const outer = scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile).setBlendMode(ADD).setVisible(false);
       const inner = scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setVisible(false);
       const impact = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD).setVisible(false);
-      this.beams.push({ outer, inner, impact, target: null, tickT: 0, hits: [] });
+      const hot = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setVisible(false).setTint(0xffffff);
+      this.beams.push({ bloom, outer, inner, impact, hot, target: null, tickT: 0, hits: [] });
     }
     this.muzzle = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile + 2).setBlendMode(ADD).setVisible(false);
     this._near = [];
@@ -40,12 +43,14 @@ export class Laser extends WeaponBase {
     if (this.tintedAs === pal) return;
     this.tintedAs = pal;
     for (const b of this.beams) {
+      b.bloom.setTint(pal.color);
       b.outer.setTint(pal.color);
-      b.inner.setTint(pal.core);
+      b.inner.setTint(0xffffff);   // 白热芯
       b.impact.setTint(pal.color);
     }
     this.muzzle.setTint(pal.color);
     this.sparks = this.ctx.combat.emitter('spark', pal.core, { speed: 260, life: 220, scale: 0.7 });
+    this.motes = this.ctx.combat.emitter('ember', pal.color, { speed: 30, life: 350, scale: 0.6 });
   }
 
   update(dt) {
@@ -103,15 +108,22 @@ export class Laser extends WeaponBase {
 
       // 画光束
       const ang = Math.atan2(uy, ux);
-      const flicker = 0.85 + Math.random() * 0.3;
-      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(len / BEAM_TEX_W, w * 1.3 * flicker).setAlpha(0.9);
-      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(len / BEAM_TEX_W, w * 0.4).setAlpha(1);
-      b.impact.setVisible(true).setPosition(t.x, t.y).setScale((44 * w * flicker) / 128).setAlpha(0.9);
-      if (Math.random() < 0.4) this.sparks.emitParticleAt(t.x, t.y, 1);
+      const flicker = 0.88 + Math.random() * 0.24;
+      const sx = len / BEAM_TEX_W;
+      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 2.4 * flicker).setAlpha(0.3);
+      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 1.4 * flicker).setAlpha(0.95);
+      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, w * 0.5).setAlpha(1);
+      b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * w * flicker) / 128).setAlpha(0.85);
+      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * w * flicker) / 128).setAlpha(0.95);
+      if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
+      if (Math.random() < 0.35) {
+        const k = Math.random() * Math.min(len, dist);
+        this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
+      }
     }
 
     this.muzzle.setVisible(any);
-    if (any) this.muzzle.setPosition(px, py).setScale((36 + Math.random() * 8) / 128);
+    if (any) this.muzzle.setPosition(px, py).setScale((58 + Math.random() * 10) / 128).setAlpha(0.9);
   }
 
   // 本次结算要打的敌人：锁定目标 + 光束延长线上最近的 pierce 个
@@ -190,8 +202,10 @@ export class Laser extends WeaponBase {
 
   hide(b) {
     this.lock(b, null);
+    b.bloom.setVisible(false);
     b.outer.setVisible(false);
     b.inner.setVisible(false);
     b.impact.setVisible(false);
+    b.hot.setVisible(false);
   }
 }

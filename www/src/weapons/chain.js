@@ -78,7 +78,7 @@ export class ChainLightning extends WeaponBase {
     let t = target;
     for (let i = 0; i < targets && t; i++) {
       this._hit.add(t);
-      combat.bolt(fromX, fromY, t.x, t.y, pal.color, pal.core, i === 0 ? 1.1 : 0.85);
+      combat.bolt(fromX, fromY, t.x, t.y, pal.color, pal.core, i === 0 ? 1.25 : 1.0);
       combat.flash(t.x, t.y, 70, pal.color, 0.8, 160);
       combat.burst(t.x, t.y, pal.core, 3, 'spark', { speed: 260, life: 220, scale: 0.7 });
       // 先记下位置：这一击可能打死它（对象会被回收）

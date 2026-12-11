@@ -127,40 +127,64 @@ export class Combat {
     t.life = 0.8;
   }
 
-  // 闪电折线：外层宽光 + 中层 + 白热细芯，180ms 淡出。width 为粗细倍数
+  // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），
+  // 避免逐段画线时接头处重叠变亮（像螺丝拧在一起）。三层：外层宽柔光 + 中层主色 + 白热细芯，200ms 淡出。
   bolt(x1, y1, x2, y2, color, core, width = 1) {
     const g = this.bolts.obtain();
     if (!g) return;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const segs = Math.max(3, Math.round(len / 28));
-    const jitter = Math.min(18, len * 0.09);
-    const pts = [x1, y1];
-    for (let i = 1; i < segs; i++) {
-      const t = i / segs;
-      const o = (Math.random() - 0.5) * 2 * jitter;
-      pts.push(x1 + dx * t + nx * o, y1 + dy * t + ny * o);
-    }
-    pts.push(x2, y2);
+    const pts = this.boltPath(x1, y1, x2, y2);
     g.clear();
-    const stroke = (w, c, a) => {
-      g.lineStyle(w * width, c, a);
-      g.beginPath();
-      g.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-      g.strokePath();
-    };
-    stroke(12, color, 0.22);
-    stroke(5, color, 0.8);
-    stroke(2, core, 1);
+    this.ribbon(g, pts, 26 * width, color, 0.14);
+    this.ribbon(g, pts, 11 * width, color, 0.5);
+    this.ribbon(g, pts, 4 * width, core, 1);
     g.setAlpha(1);
     this.scene.tweens.add({
-      targets: g, alpha: 0, duration: 180, ease: 'Quad.easeIn',
+      targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',
       onComplete: () => this.bolts.release(g),
     });
+  }
+
+  // 中点位移：每轮在每段中点沿法线随机偏移，偏移量逐轮减半 → 大弯 + 小抖动
+  boltPath(x1, y1, x2, y2) {
+    let pts = [x1, y1, x2, y2];
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    let disp = Math.min(40, len * 0.16);
+    const rounds = Math.min(5, Math.max(2, Math.ceil(Math.log2(len / 16))));
+    for (let r = 0; r < rounds; r++) {
+      const next = [pts[0], pts[1]];
+      for (let i = 0; i < pts.length - 2; i += 2) {
+        const ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
+        const sx = bx - ax, sy = by - ay;
+        const sl = Math.hypot(sx, sy) || 1;
+        const o = (Math.random() - 0.5) * 2 * disp;
+        next.push((ax + bx) / 2 - (sy / sl) * o, (ay + by) / 2 + (sx / sl) * o, bx, by);
+      }
+      pts = next;
+      disp *= 0.5;
+    }
+    return pts;
+  }
+
+  // 沿折线画一条宽度 w 的实心带子（每个点取前后两段的平均法线，两端收细），一次填充没有重叠
+  ribbon(g, pts, w, color, alpha) {
+    const n = pts.length / 2;
+    const left = [];
+    const right = [];
+    for (let i = 0; i < n; i++) {
+      const pi = Math.max(0, i - 1) * 2;
+      const ni = Math.min(n - 1, i + 1) * 2;
+      const tx = pts[ni] - pts[pi];
+      const ty = pts[ni + 1] - pts[pi + 1];
+      const tl = Math.hypot(tx, ty) || 1;
+      const t = i / (n - 1);
+      const half = (w / 2) * (0.35 + 0.65 * Math.sqrt(Math.sin(Math.PI * t)));
+      const nx = (-ty / tl) * half;
+      const ny = (tx / tl) * half;
+      left.push({ x: pts[i * 2] + nx, y: pts[i * 2 + 1] + ny });
+      right.push({ x: pts[i * 2] - nx, y: pts[i * 2 + 1] - ny });
+    }
+    g.fillStyle(color, alpha);
+    g.fillPoints(left.concat(right.reverse()), true);
   }
 
   // 一次性光斑（爆炸闪光、死亡闪光）
