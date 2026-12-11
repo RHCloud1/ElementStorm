@@ -326,16 +326,54 @@ def blade(size=96):
     return c
 
 
-def shard(w=28, h=60):
-    """霜棱环的冰锥：细长菱形，左亮右暗两个切面 + 中脊高光，尖端朝上；运行时着色并沿切线旋转"""
+def shard(w=32, h=70):
+    """霜棱环的冰锥：细长多切面冰晶（左亮、右中、底暗、中脊高光 + 亮边），尖端朝上；运行时着色并沿切线旋转"""
     c = Canvas(w, h)
     cx = w / 2
-    top, bot = (cx, 3), (cx, h - 3)
-    l, r = (cx - 8, h * 0.62), (cx + 8, h * 0.62)
-    c.fill(polygon([top, r, bot, l]), WHITE, alpha=0.75)
-    c.fill(polygon([top, (cx, h * 0.62), bot, l]), WHITE, alpha=0.95)      # 左亮面
-    c.fill(polygon([top, (cx + 1.2, h * 0.6), (cx - 0.4, h * 0.6)]), WHITE)  # 中脊
-    c.glow(3, 0.9)
+    top, bot = 3, h - 4
+    mid = top + (bot - top) * 0.66
+    half = 9
+    tip, base = (cx, top), (cx, bot)
+    lft, rgt = (cx - half, mid), (cx + half, mid)
+    c.fill(polygon([tip, rgt, base, lft]), WHITE, alpha=0.5)
+    c.fill(polygon([tip, (cx, mid + 3), lft]), WHITE, alpha=0.95)          # 左上亮面
+    c.fill(polygon([tip, rgt, (cx, mid + 3)]), WHITE, alpha=0.62)          # 右上
+    c.fill(polygon([lft, (cx, mid + 3), base]), WHITE, alpha=0.42)         # 左下暗面
+    c.fill(polygon([(cx, mid + 3), rgt, base]), WHITE, alpha=0.28)         # 右下最暗
+    c.fill(polygon([tip, (cx + 1, mid + 3), (cx - 1, mid + 3)]), WHITE)    # 中脊高光
+    c.fill(polygon([tip, (cx - half * 0.55, top + (mid - top) * 0.55), (cx - half * 0.4, top + (mid - top) * 0.55)]), WHITE)  # 左边缘反光
+    c.glow(3, 1.0)
+    return c
+
+
+def tornado(w=112, h=144):
+    """旋风（亚索式龙卷风）：下窄上宽的漏斗，由一圈圈螺旋风痕组成（每圈只画一段弧、沿弧渐隐，起点逐圈错开），
+    前半弧亮、后半弧暗，略微弯曲；运行时着灰白色（融合后带材料元素色），左右摆动 + 缩放模拟旋转"""
+    c = Canvas(w, h)
+    bands = 12
+    for k in range(bands):
+        t = k / (bands - 1)                        # 0 底 → 1 顶
+        cy = h - 10 - t * (h - 26)
+        rx = 6 + t * (w * 0.43 - 6)
+        ry = rx * 0.27 + 1.5
+        cx = w / 2 + math.sin(t * 3.0) * 7
+        th = 1.8 + t * 2.6
+        a0 = k * 1.15                              # 每圈起点错开 → 螺旋感
+        for start, span, bright in ((a0, 3.4, 1.0), (a0 + math.pi, 2.2, 0.45)):
+            def inside(x, y, cx=cx, cy=cy, rx=rx, ry=ry, th=th, start=start, span=span):
+                dx, dy = (x - cx) / rx, (y - cy) / ry
+                d = math.hypot(dx, dy)
+                if abs(d - 1) * min(rx, ry * 2.2) > th / 2:
+                    return False
+                ang = (math.atan2(dy, dx) - start) % math.tau
+                return ang <= span
+            def shade(x, y, cx=cx, cy=cy, rx=rx, ry=ry, start=start, span=span, bright=bright):
+                ang = (math.atan2((y - cy) / ry, (x - cx) / rx) - start) % math.tau
+                v = bright * (0.25 + 0.75 * (ang / span))  # 沿弧由暗到亮（风痕的头部最亮）
+                return (v, v, v)
+            c.fill((inside, (cx - rx - th, cy - ry - th, cx + rx + th, cy + ry + th)), shade, alpha=0.5 + 0.4 * t)
+    c.fill(polygon([(w / 2 - 3, h - 10), (w / 2 + 3, h - 10), (w / 2 + w * 0.28, 22), (w / 2 - w * 0.28, 22)]), WHITE, alpha=0.08)
+    c.glow(3, 0.8)
     return c
 
 

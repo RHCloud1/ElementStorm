@@ -1,11 +1,25 @@
 // 风 · 旋风：放出在敌群中游走的龙卷风（范围 + 控制），卷到的敌人受伤并被击飞（浮空不能行动，落地再受伤）。
-// Lv5 起还会把周围的敌人吸过来。外观：两层反向旋转的螺旋风臂(blade) + 光晕 + 卷起的碎屑，ADD 叠加。
+// Lv5 起还会把周围的敌人吸过来。
+// 外观（参考亚索的龙卷风）：灰白色漏斗 tornado 贴图两层（一层水平翻转，交替淡入淡出模拟旋转）+ 左右摆动，
+// 脚下绿色风旋(blade) + 绿色风痕粒子；融合后漏斗带上材料元素色，粒子/光晕用材料色。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
+import { HEX } from '../config/palette.js';
+import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const BLADE_TEX_RADIUS = 40; // blade 贴图（96）里风臂的半径
+const BLADE_TEX_RADIUS = 40;   // blade 贴图（96）里风臂的半径
+const FUNNEL_TOP_W = 96;       // tornado 贴图（112×144）漏斗顶部宽度
+const FUNNEL_ORIGIN_Y = 0.93;  // 漏斗底部在贴图中的位置
+
+// 两个 0xRRGGBB 颜色按 t 混合
+function mixHex(a, b, t) {
+  const r = ((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t;
+  const g = ((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t;
+  const bl = (a & 255) * (1 - t) + (b & 255) * t;
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
+}
 // 火焰旋风留下的火焰地面
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
@@ -15,10 +29,16 @@ export class Tornado extends WeaponBase {
     this.timer = 0.5;
     this.time = 0;
     const scene = ctx.scene;
+    // 池里是普通对象（逻辑位置 x/y + 几个显示对象），显示对象的可见性自己管
     this.pool = new Pool(() => {
-      const t = scene.add.image(0, 0, 'blade').setDepth(DEPTH.projectile + 1).setBlendMode(ADD);
-      t.outer = scene.add.image(0, 0, 'blade').setDepth(DEPTH.projectile).setBlendMode(ADD);
-      t.halo = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD);
+      const add = (key, depth) => scene.add.image(0, 0, key).setDepth(depth).setBlendMode(ADD).setVisible(false);
+      const t = {
+        body: add('tornado', DEPTH.projectile + 1).setOrigin(0.5, FUNNEL_ORIGIN_Y),
+        body2: add('tornado', DEPTH.projectile + 1).setOrigin(0.5, FUNNEL_ORIGIN_Y).setFlipX(true),
+        base: add('blade', DEPTH.shadow),
+        halo: add('glow', DEPTH.shadow),
+      };
+      t.parts = [t.body, t.body2, t.base, t.halo];
       return t;
     }, 12);
     this._near = [];
@@ -61,15 +81,19 @@ export class Tornado extends WeaponBase {
     t.trailT = 0;
     t.life = s.life;
     t.maxLife = s.life;
-    t.setPosition(player.x, player.y).setTint(pal.color);
-    t.outer.setPosition(player.x, player.y).setTint(pal.color).setVisible(true);
-    t.halo.setPosition(player.x, player.y).setTint(pal.color).setVisible(true);
-    t.dust = this.ctx.combat.emitter('spark', pal.core, { speed: 70, life: 380, scale: 0.7 });
+    t.x = player.x;
+    t.y = player.y;
+    const bodyColor = this.fused ? mixHex(HEX.gale, ELEMENTS[this.fused].color, 0.6) : HEX.gale;
+    t.body.setTint(bodyColor);
+    t.body2.setTint(bodyColor);
+    t.base.setTint(pal.color);     // 风的绿色
+    t.halo.setTint(pal.accent);
+    for (const o of t.parts) o.setVisible(true);
+    t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
   }
 
   release(t) {
-    t.outer.setVisible(false);
-    t.halo.setVisible(false);
+    for (const o of t.parts) o.setVisible(false);
     this.pool.release(t);
   }
 
@@ -101,14 +125,23 @@ export class Tornado extends WeaponBase {
       // 出现时长大、消失前缩小淡出
       const age = t.maxLife - t.life;
       const k = Math.min(1, age / 0.25) * Math.min(1, t.life / 0.35);
-      const sc = (t.radius / BLADE_TEX_RADIUS) * (0.4 + 0.6 * k);
-      t.setScale(sc * 0.75).setRotation(this.time * 14).setAlpha(k);
-      t.outer.setPosition(t.x, t.y).setScale(sc * 1.15).setRotation(-this.time * 8).setAlpha(0.5 * k);
-      t.halo.setPosition(t.x, t.y).setScale((t.radius * 2.8) / 128).setAlpha(0.35 * k);
-      if (Math.random() < 0.6) {
-        const a = Math.random() * Math.PI * 2;
-        const r = t.radius * (0.4 + Math.random() * 0.6);
-        t.dust.emitParticleAt(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, 1);
+      const grow = 0.4 + 0.6 * k;
+      const fsc = ((t.radius * 2.5) / FUNNEL_TOP_W) * grow;            // 漏斗缩放
+      const sway = Math.sin(this.time * 5 + t.seed) * 4;                // 左右摆动
+      const swap = 0.5 + 0.5 * Math.sin(this.time * 16 + t.seed);       // 两层交替 → 旋转感
+      const squeeze = 1 + Math.sin(this.time * 9 + t.seed) * 0.05;
+      const by = t.y + t.radius * 0.35;
+      t.body.setPosition(t.x + sway, by).setScale(fsc * squeeze, fsc).setAlpha(k * (0.45 + 0.5 * swap));
+      t.body2.setPosition(t.x + sway, by).setScale(fsc / squeeze, fsc).setAlpha(k * (0.45 + 0.5 * (1 - swap)));
+      t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.9 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.4 * grow))
+        .setAlpha(0.7 * k);
+      t.base.setFlipX(Math.sin(this.time * 20 + t.seed) > 0);
+      t.halo.setPosition(t.x, by - t.radius * 0.6).setScale((t.radius * 3) / 128).setAlpha(0.25 * k);
+      // 风痕：在漏斗高度范围内随机冒出，往上飘
+      if (Math.random() < 0.7) {
+        const h = Math.random();
+        const halfW = (t.radius * 1.25) * (0.25 + 0.75 * h) * grow;
+        t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
       // 吸引（Lv5）：外圈的敌人往中心拉
@@ -141,11 +174,11 @@ export class Tornado extends WeaponBase {
     if (!this.fires) {
       const scene = this.ctx.scene;
       this.fires = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD), 40);
-      this.flames = this.ctx.combat.emitter('ember', this.palette.color, { speed: 50, life: 600, scale: 0.8 });
+      this.flames = this.ctx.combat.emitter('ember', ELEMENTS.fire.color, { speed: 50, life: 600, scale: 0.8 });
     }
     const f = this.fires.obtain();
     if (!f) return;
-    f.setPosition(x, y).setTint(this.palette.color).setScale((TRAIL.radius * 2.6) / 128).setAlpha(0.55);
+    f.setPosition(x, y).setTint(ELEMENTS.fire.color).setScale((TRAIL.radius * 2.6) / 128).setAlpha(0.55);
     f.life = TRAIL.life;
     f.tickT = 0;
     f.dmg = dmg;

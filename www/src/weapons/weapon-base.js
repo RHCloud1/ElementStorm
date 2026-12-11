@@ -1,5 +1,8 @@
 // 技能基类：等级、数值、元素/融合元素、颜色。具体技能继承它并实现 update(dt)。
-// 颜色：融合元素色 > 技能自身元素色 > 中性秘法色（激光）。每次生成弹体时读取，融合后立即生效。
+// 颜色（palette）：{ color 主色, core 高光/粒子色, accent 点缀色, text 伤害数字色 }
+//   未融合：本元素颜色（激光为黄色 LIGHT）
+//   融合到激光：整体换成材料元素色（激光融合以强化激光为主，用户允许变色）
+//   融合到元素技能：**主色保留主体元素**，高光/粒子/点缀用材料元素色 → 双色，避免全场被同一种元素染成一个颜色
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
@@ -19,6 +22,7 @@ export class WeaponBase {
     if (this.fused) return;
     this.fused = element;
     this.fusion = fusion;
+    this._pal = null;
   }
 
   // 被当作融合材料消耗时调用：清理画面上的残留对象（各技能按需覆盖）
@@ -34,10 +38,19 @@ export class WeaponBase {
     return this.def.levels[this.level - 1];
   }
 
-  // { color, core, text }
   get palette() {
-    const el = this.fused || this.def.element;
-    return el ? ELEMENTS[el] : LIGHT;
+    if (this._pal) return this._pal;
+    const own = this.def.element ? ELEMENTS[this.def.element] : LIGHT;
+    if (!this.fused) {
+      this._pal = { ...own, accent: own.color };
+    } else if (!this.def.element) {
+      const m = ELEMENTS[this.fused];
+      this._pal = { ...m, accent: m.color };
+    } else {
+      const m = ELEMENTS[this.fused];
+      this._pal = { name: own.name, color: own.color, core: m.color, accent: m.color, css: own.css, text: m.text };
+    }
+    return this._pal;
   }
 
   // 命中敌人：统一走 combat.hit（元素核心、融合、暴击、反应都在里面）

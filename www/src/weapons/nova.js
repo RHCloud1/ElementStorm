@@ -51,7 +51,7 @@ export class Nova extends WeaponBase {
     w.maxR = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     w.dmg = s.damage * player.stats.damageMul;
     w.kb = s.knockback;
-    w.drops = this.ctx.combat.emitter('ember', this.palette.core, { speed: 90, life: 360, scale: 0.6 });
+    w.drops = this.ctx.combat.emitter('ember', this.palette.accent, { speed: 90, life: 360, scale: 0.6 });
     w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setTint(this.palette.color);
   }
 

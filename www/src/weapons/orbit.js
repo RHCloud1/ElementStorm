@@ -31,7 +31,7 @@ export class Orbit extends WeaponBase {
     this.tintedAs = pal;
     for (const s of this.shards) {
       s.setTint(pal.color);
-      s.halo.setTint(pal.color);
+      s.halo.setTint(pal.accent);
     }
     this.dust = this.ctx.combat.emitter('ember', pal.core, { speed: 25, life: 420, scale: 0.5 });
   }
