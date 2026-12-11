@@ -16,7 +16,7 @@
 //   orbit   countAdd orbitMul sizeMul knockback
 //   chain   targetsAdd chainsAdd
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
-//   meteor  damageMul cooldownMul knockback stun（合成技能）
+//   meteor  damageMul cooldownMul radiusMul countOverride knockback stun（合成技能）
 
 export const FUSION_WEIGHT = 4;    // 融合卡片的出现权重（随机刷出，不是必出）
 export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以单独写 dmgMul）
@@ -44,7 +44,9 @@ export const PAIRS = [
   { reserved: true, els: ['void', 'wind'],    host: 'voidorb', name: '虚空风暴', desc: '飞得更快更远，数量 +1', mods: { countAdd: 1, speedMul: 1.6, lifeMul: 1.3 } },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'aura', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
-    mods: { damageMul: 2, cooldownMul: 0.5, knockback: 340, stun: 0.6 } },
+    // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
+    // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
+    mods: { damageMul: 1, cooldownMul: 0.85, radiusMul: 0.85, countOverride: 2, knockback: 300, stun: 0.4 } },
   // 冰
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、变大、击退更强，伤害 ×2.2，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25, orbitMul: 1.2, knockback: 200 }, dual: true, dmgMul: 2.2 },
   { els: ['ice', 'fire'], reserved: true },

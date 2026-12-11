@@ -37,7 +37,8 @@ export class Meteor extends WeaponBase {
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
       this.timer = s.cooldown * player.stats.cooldownMul * this.mod('cooldownMul', 1);
-      const count = Math.min(d.maxPerCast, s.count + Math.min(1, player.stats.projectileBonus));
+      const base = this.mod('countOverride', 0) || (s.count + Math.min(1, player.stats.projectileBonus));
+      const count = Math.min(d.maxPerCast, base);
       for (let i = 0; i < count; i++) this.launch(i);
     }
     const total = d.warnTime + d.fallTime;
@@ -89,7 +90,7 @@ export class Meteor extends WeaponBase {
     const p = this.pickTarget(i);
     m.x = p.x;
     m.y = p.y;
-    m.r = this.stats.radius * player.stats.areaMul;
+    m.r = this.stats.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     m.t = -i * 0.18; // 多颗时依次落下
     m.warn.setTint(pal.color).setPosition(m.x, m.y).setScale((m.r * 2) / 108).setVisible(false);
     m.rock.setTint(pal.core);
