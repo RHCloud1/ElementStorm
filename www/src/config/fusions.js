@@ -1,19 +1,49 @@
-// 融合：主体（激光或某个元素技能）× 另一个元素，共 5 + 5×4 = 25 种。
-// 条件：主体满级 + 该元素的技能满级，升级时随机刷出融合卡片；每个技能只能作为主体融合一次。
-// 通用效果：主体保留自己的攻击方式，命中改为附带新元素、变成新元素颜色、伤害 × dmgMul（默认 1.5）。
+// 融合：六个元素（光=激光、火、水、风、电、冰）两两组合，共 15 组（用户指定），先每组一个方向。
+// 条件：两个技能都满级，升级时随机刷出融合卡片。
+// 结果：主体（host）升级成融合技能，材料技能被消耗（从技能栏移除）；被融掉的元素仍占"5 选 4"名额、不再刷出。
+// 通用效果：主体保留自己的攻击方式，命中附带材料的元素、变成材料元素的颜色、伤害 × dmgMul（默认 1.5）。
+// dual：命中时额外施加主体自身元素的特性（例如冰潮环既潮湿又叠寒冷）。
+// reserved：不搭的组合，先预留不开放。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
 // mods：数值调整/专属效果，由各技能类读取（weapon.mod(key, 默认值)），支持的键：
-//   laser   beamsAdd widthMul freezeOnHit(冻结秒数) frozenBonus(打冻结目标的伤害倍数)
+//   laser   rangeMul beamsAdd pierceAdd widthMul slowTarget noTrait pushback frozenBonus
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰)
 //   nova    wavesAdd radiusMul
-//   aura    radiusMul tickMul
 //   orbit   countAdd orbitMul sizeMul
 //   chain   targetsAdd chainsAdd
-// 还没有专属代码的融合先只有通用效果 + mods，后续逐个补。
 
 export const FUSION_WEIGHT = 4;    // 融合卡片的出现权重（随机刷出，不是必出）
 export const FUSION_DMG_MUL = 1.5;
 
-export const FUSIONS = {
+export const PAIRS = [
+  // 风
+  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风，沿途留下火焰地面', mods: { trailFire: 1, radiusMul: 1.15 } },
+  { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '龙卷风带电，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 } },
+  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '巨大的漩涡，强力吸引周围敌人', mods: { radiusMul: 1.5, pull: 200, speedMul: 0.6 } },
+  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '卷入的敌人叠寒冷直到冻结，龙卷风变大', mods: { radiusMul: 1.3 } },
+  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束把目标往后推、扩散状态，穿透 +2', mods: { pierceAdd: 2, pushback: 55 } },
+  // 电
+  { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '每跳叠寒冷，同时释放闪电 +1', mods: { chainsAdd: 1 }, dual: true },
+  { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
+  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '每跳灼烧并可触发超载，弹跳 +2', mods: { targetsAdd: 2 }, dual: true },
+  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程大幅增加，同时照射 3 个目标，命中放出电弧', mods: { rangeMul: 2.2, beamsAdd: 2 } },
+  // 冰
+  { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2 并变大，潮湿同时叠寒冷', mods: { countAdd: 2, sizeMul: 1.25 }, dual: true },
+  { els: ['ice', 'fire'], reserved: true },
+  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '被照射的目标减速 60%，射程比冰锥远，对冻结目标伤害 +50%', mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2 } },
+  // 水
+  { els: ['water', 'fire'], reserved: true },
+  { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '更粗的水柱，穿透 +2，潮湿并推开目标', mods: { widthMul: 1.8, pierceAdd: 2, pushback: 35 } },
+  // 火
+  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害大幅提升，持续灼烧叠层', mods: { widthMul: 1.2 }, dmgMul: 1.8 },
+];
+
+// 技能的元素（激光算"光"）
+export function elementOfSkill(def) {
+  return def.element || 'light';
+}
+
+// R2 的"主体:元素"融合表：R3 起不再随机刷出，保留留作角色特殊能力（例如某角色可以多融合一次）。
+export const LEGACY_FUSIONS = {
   // 激光（主武器）
   'laser:fire':    { name: '熔火射线', desc: '光束叠加灼烧，变粗', mods: { widthMul: 1.3 } },
   'laser:ice':     { name: '冷冻光束', desc: '光束命中立即冻结目标，对冻结目标伤害 +50%', mods: { freezeOnHit: 1.2, frozenBonus: 1.5 } },
@@ -47,6 +77,3 @@ export const FUSIONS = {
   'orbit:wind':    { name: '风暴环', desc: '环绕半径和体积大幅扩大', mods: { orbitMul: 1.4, sizeMul: 1.4 } },
 };
 
-export function fusionOf(hostId, element) {
-  return FUSIONS[`${hostId}:${element}`] || null;
-}

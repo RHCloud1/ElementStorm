@@ -17,6 +17,17 @@ export class ElementTraits {
     return TRAITS[element].knockbackMul || 1;
   }
 
+  // 只挂状态、不放电弧（融合的 dual：命中额外附带主体自身元素的状态）
+  applyStatus(e, element, amount, lv) {
+    if (e.dead) return;
+    const st = this.status;
+    const t = TRAITS[element];
+    if (element === 'fire') st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), t.burnTime, t.maxStacks);
+    else if (element === 'ice') st.chill(e, t.stacks);
+    else if (element === 'water') st.wet(e);
+    else if (element === 'thunder') st.shock(e);
+  }
+
   // e 可能已经被这一击打死（电弧仍从它的位置 x, y 发出）
   apply(e, element, amount, lv, x, y) {
     const st = this.status;

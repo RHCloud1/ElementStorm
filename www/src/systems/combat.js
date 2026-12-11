@@ -65,6 +65,7 @@ export class Combat {
     const y = e.y;
     this.damage(e, amount, o);
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
+    if (w.fusion && w.fusion.dual && w.def.element) this.traits.applyStatus(e, w.def.element, amount, 5);
   }
 
   // opts: { element, direct, fromX, fromY, knockback, color, small }

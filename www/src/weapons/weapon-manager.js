@@ -4,6 +4,7 @@ import { Laser } from './laser.js';
 import { ChainLightning } from './chain.js';
 import { Nova } from './nova.js';
 import { Orbit } from './orbit.js';
+import { Trail } from './trail.js';
 import { Tornado } from './tornado.js';
 import { WEAPONS } from '../config/weapons.js';
 
@@ -13,13 +14,15 @@ const REGISTRY = {
   chain: ChainLightning,
   nova: Nova,
   orbit: Orbit,
+  trail: Trail,
   tornado: Tornado,
 };
 
 export class WeaponManager {
   constructor(ctx) {
     this.ctx = ctx;
-    this.owned = new Map(); // id -> 实例
+    this.owned = new Map();     // id -> 实例
+    this.consumed = new Set();  // 被融合消耗掉的元素（仍占 5 选 4 名额，不再刷出）
   }
 
   has(id) {
@@ -37,7 +40,7 @@ export class WeaponManager {
 
   // 所有已实现的技能 id（升级选项从这里挑）
   availableIds() {
-    return Object.keys(REGISTRY);
+    return Object.keys(REGISTRY).filter((id) => !WEAPONS[id].hidden); // hidden：代码保留但不进升级选项
   }
 
   add(id) {
@@ -52,10 +55,15 @@ export class WeaponManager {
     if (w && w.level < this.maxLevel(id)) w.level++;
   }
 
-  // 融合（条件由 upgrades.js 判断）
-  fuse(id, element) {
-    const w = this.owned.get(id);
-    if (w) w.fuse(element);
+  // 融合（条件由 upgrades.js 判断）：主体升级，材料技能被消耗
+  fuse(hostId, materialId, fusion) {
+    const host = this.owned.get(hostId);
+    const mat = this.owned.get(materialId);
+    if (!host || !mat || host.fused) return;
+    host.fuse(mat.def.element, fusion);
+    mat.destroy();
+    this.owned.delete(materialId);
+    this.consumed.add(mat.def.element);
   }
 
   // 已拥有的元素技能数量（不含主武器）

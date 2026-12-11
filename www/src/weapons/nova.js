@@ -85,4 +85,9 @@ export class Nova extends WeaponBase {
       if (k >= 1) this.pool.release(w);
     });
   }
+
+  // 被融合消耗时清理画面上的残留对象
+  destroy() {
+    this.pool.releaseAll();
+  }
 }

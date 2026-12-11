@@ -142,12 +142,19 @@ try {
   await step('04c-levelup-cards'); // 技能都满级 → 应出现融合卡片
   await pickIfLevelUp();
 
-  // 融合：其余技能按固定组合直接融合（覆盖冷冻光束、火焰旋风等专属效果；已融合的不会再变）
+  // 融合：反复取当前可用的融合候选并应用，直到没有（材料技能会被消耗）
   report.fused = await page.evaluate(() => {
-    const w = window.__ES.scene.getScene('Game').weapons;
-    const plan = { laser: 'ice', tornado: 'fire', aura: 'thunder', nova: 'ice', orbit: 'water', chain: 'wind' };
-    for (const [id, el] of Object.entries(plan)) w.fuse(id, el);
-    return [...w.owned.values()].map((x) => `${x.id}:${x.fused}:${x.fusion?.name}`);
+    const gs = window.__ES.scene.getScene('Game');
+    const done = [];
+    for (let k = 0; k < 6; k++) {
+      const out = [];
+      gs.upgrades.fusionChoices(out);
+      if (out.length === 0) break;
+      gs.upgrades.apply(out[0]);
+      done.push(out[0].name);
+    }
+    const owned = [...gs.weapons.owned.values()].map((x) => `${x.id}:${x.fusion ? x.fusion.name : '-'}`);
+    return { done, owned, consumed: [...gs.weapons.consumed] };
   });
   await simulate(12);
   await sleep(1500);

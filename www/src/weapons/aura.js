@@ -76,4 +76,11 @@ export class Aura extends WeaponBase {
       }
     }
   }
+
+  // 被融合消耗时清理画面上的残留对象
+  destroy() {
+    this.disc.setVisible(false);
+    this.edge.setVisible(false);
+    this.pulse.setVisible(false);
+  }
 }

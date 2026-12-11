@@ -73,4 +73,12 @@ export class Orbit extends WeaponBase {
       }
     }
   }
+
+  // 被融合消耗时清理画面上的残留对象
+  destroy() {
+    for (const s of this.shards) {
+      s.setVisible(false);
+      s.halo.setVisible(false);
+    }
+  }
 }

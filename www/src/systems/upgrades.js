@@ -2,7 +2,7 @@
 // 选项种类：元素技能（新/升级，5 选 4）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
 import { WEAPONS } from '../config/weapons.js';
-import { fusionOf, FUSION_WEIGHT } from '../config/fusions.js';
+import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -27,25 +27,29 @@ export class UpgradeSystem {
     return names.size ? `可触发 ${[...names].join(' · ')}` : null;
   }
 
-  // 融合候选：主体满级且未融合 × 另一个满级元素技能（元素 ≠ 主体自身元素）；每个主体随机挑一个
+  // 融合候选：PAIRS 里每组（非预留）——主体技能满级未融合 + 另一元素的技能满级未融合 → 一张卡（主体升级、材料被消耗）
   fusionChoices(out) {
     const w = this.weapons;
-    const maxed = [...w.owned.values()].filter((x) => x.level >= w.maxLevel(x.id));
-    for (const host of maxed) {
-      if (host.fused) continue;
-      const els = maxed.map((x) => x.def.element).filter((el) => el && el !== host.def.element && fusionOf(host.id, el));
-      if (els.length === 0) continue;
-      const el = els[Math.floor(Math.random() * els.length)];
-      const f = fusionOf(host.id, el);
+    const maxedByEl = new Map(); // 元素 -> 满级且未融合的技能实例
+    for (const inst of w.owned.values()) {
+      if (!inst.fused && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst);
+    }
+    for (const pair of PAIRS) {
+      if (pair.reserved) continue;
+      const host = w.owned.get(pair.host);
+      if (!host || host.fused || host.level < w.maxLevel(host.id)) continue;
+      const matEl = pair.els.find((el) => el !== elementOfSkill(host.def));
+      const mat = maxedByEl.get(matEl);
+      if (!mat || mat === host) continue;
       out.push({
-        kind: 'fusion', id: host.id, element: el, level: 0, isNew: false,
-        name: f.name, desc: f.desc, color: ELEMENTS[el].color, icon: ELEMENTS[el].name,
-        hint: `${host.def.name} + ${ELEMENTS[el].name}`, weight: FUSION_WEIGHT,
+        kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
+        name: pair.name, desc: pair.desc, color: ELEMENTS[matEl].color, icon: ELEMENTS[matEl].name,
+        hint: `${host.def.name} + ${mat.def.name}（消耗）`, weight: FUSION_WEIGHT,
       });
     }
   }
 
-  // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, element?, level, isNew, name, desc, color, icon, weight, hint? }
+  // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, material?, fusion?, level, isNew, name, desc, color, icon, weight, hint? }
   choices(n = 3) {
     const out = [];
     const w = this.weapons;
@@ -54,7 +58,8 @@ export class UpgradeSystem {
     for (const id of w.availableIds()) {
       const def = WEAPONS[id];
       const lv = w.levelOf(id);
-      if (lv === 0 && (def.main || w.skillCount() >= LIMITS.weaponSlots)) continue; // 选满 4 个元素技能后第 5 个不再出现
+      // 选满 4 个元素后第 5 个不再出现（被融合消耗掉的元素也算名额，且不再刷出）
+      if (lv === 0 && (def.main || w.consumed.has(def.element) || w.skillCount() + w.consumed.size >= LIMITS.weaponSlots)) continue;
       if (lv >= w.maxLevel(id)) continue;
       out.push({
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
@@ -92,7 +97,7 @@ export class UpgradeSystem {
     if (choice.kind === 'weapon') {
       this.weapons.add(choice.id);
     } else if (choice.kind === 'fusion') {
-      this.weapons.fuse(choice.id, choice.element);
+      this.weapons.fuse(choice.id, choice.material, choice.fusion);
     } else if (choice.kind === 'passive') {
       this.passives.set(choice.id, (this.passives.get(choice.id) || 0) + 1);
       this.recalcPlayer();

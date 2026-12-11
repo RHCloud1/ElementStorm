@@ -167,4 +167,10 @@ export class Tornado extends WeaponBase {
       if (f.life <= 0) this.fires.release(f);
     });
   }
+
+  // 被融合消耗时清理画面上的残留对象
+  destroy() {
+    this.pool.forEachActive((t) => this.release(t));
+    if (this.fires) this.fires.releaseAll();
+  }
 }

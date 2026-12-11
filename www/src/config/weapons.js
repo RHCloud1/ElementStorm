@@ -4,24 +4,41 @@
 // 新增技能：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
 
 export const WEAPONS = {
-  // 主武器：持续照射最近的敌人（单体高伤），目标死了立刻转向下一个
+  // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；升级给穿透（射穿目标打到后面的敌人，有上限）
+  // 多重施法对激光无效；多目标、远射程是闪电束（激光 + 电）的能力。
   laser: {
     name: '激光', icon: '光', element: null, main: true,
-    desc: '持续照射最近的敌人，单体伤害高',
-    range: 650,
+    desc: '持续照射近处的敌人，单体伤害高',
+    range: 300,              // 攻击范围：怪要靠得比较近才开火
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
+    beamHalfWidth: 12,       // 穿透判定：敌人离光束中线多近算被射中（× 光束粗细）
     levels: [
-      { dps: 45,  beams: 1, width: 1.0, desc: '持续照射最近的敌人，单体伤害高' },
-      { dps: 60,  beams: 1, width: 1.1, desc: '伤害 +33%' },
-      { dps: 70,  beams: 2, width: 1.2, desc: '同时照射 2 个目标' },
-      { dps: 90,  beams: 2, width: 1.3, desc: '伤害 +30%，光束变粗' },
-      { dps: 120, beams: 3, width: 1.5, desc: '同时照射 3 个目标，伤害 +33%' },
+      { dps: 50,  width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 65,  width: 1.1,  pierce: 0, desc: '伤害 +30%' },
+      { dps: 75,  width: 1.2,  pierce: 1, desc: '光束穿透 1 个敌人' },
+      { dps: 95,  width: 1.35, pierce: 1, desc: '伤害 +27%，光束变粗' },
+      { dps: 120, width: 1.5,  pierce: 2, desc: '光束穿透 2 个敌人，伤害 +26%' },
     ],
   },
 
-  // 火 · 烈焰领域：自身周围的火焰领域，每 tick 秒伤害范围内所有敌人并叠灼烧
+  // 火 · 燃烧路径：走过的地方留下火焰，踩进去的敌人持续受伤并叠灼烧；站着不动不会留下新火焰（鼓励走位）
+  trail: {
+    name: '燃烧路径', icon: '火', element: 'fire',
+    desc: '走过的地方留下火焰，踩到的敌人持续灼烧',
+    step: 26,                // 每移动多少像素留下一团火
+    tick: 0.5,               // 每团火的伤害结算间隔
+    levels: [
+      { damage: 7,  radius: 28, duration: 2.0, desc: '走过的地方留下火焰，踩到的敌人持续灼烧' },
+      { damage: 9,  radius: 32, duration: 2.4, desc: '伤害 +2，火焰更宽、持续更久' },
+      { damage: 11, radius: 36, duration: 2.8, desc: '伤害 +2，火焰更宽、持续更久' },
+      { damage: 14, radius: 42, duration: 3.3, desc: '伤害 +3，火焰更宽、持续更久' },
+      { damage: 18, radius: 50, duration: 4.0, desc: '伤害 +4，火焰大幅加宽、持续 4 秒' },
+    ],
+  },
+
+  // 火 · 烈焰领域（R3 起不在升级选项里，代码保留，留作角色特殊能力）
   aura: {
-    name: '烈焰领域', icon: '火', element: 'fire',
+    name: '烈焰领域', icon: '火', element: 'fire', hidden: true,
     desc: '自身周围燃起火焰领域，持续伤害并叠加灼烧',
     levels: [
       { damage: 8,  tick: 0.5, radius: 120, slow: 0,    desc: '自身周围燃起火焰领域，持续伤害并叠加灼烧' },

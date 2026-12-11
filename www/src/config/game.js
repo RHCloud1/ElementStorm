@@ -45,7 +45,7 @@ export const PLAYER_BASE = {
   radius: 24,
   maxHp: 100,
   moveSpeed: 230,        // 像素/秒
-  pickupRadius: 160,     // 经验球开始被吸过来的距离（激光在远处击杀，范围给大一些）
+  pickupRadius: 120,     // 经验球开始被吸过来的距离（更大的范围以后由角色能力/角色升级提供）
   regen: 0,              // 每秒回血
   damageMul: 1,
   cooldownMul: 1,
