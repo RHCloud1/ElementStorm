@@ -1,32 +1,23 @@
-// 水 · 潮汐环：周期性以自身为中心扩散水波，水波扫过的敌人受到伤害、被向外推开并潮湿。
-// 外观：水波环贴图(wave) ADD 叠加，扩散时边缘甩出水珠。
+// 新星：周期性以自身为中心扩散冲击波，扫过的敌人受到伤害并被向外推开（范围）。
+// 外观：波环贴图(wave) ADD 叠加，扩散时边缘甩出光点；颜色随融合元素变化。
 import { Pool } from '../core/pool.js';
-import { WEAPONS, ELEMENTS } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
+import { WeaponBase } from './weapon-base.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118; // wave 贴图里亮边的半径（256 贴图）
 const DROPS_PER_FRAME = 3;
 
-export class Tide {
+export class Nova extends WeaponBase {
   constructor(ctx) {
-    this.ctx = ctx; // { scene, player, enemies, grid, combat }
-    this.def = WEAPONS.tide;
-    this.level = 1;
+    super(ctx, 'nova');
     this.timer = 0.6;
     this.queue = 0;      // 本轮还要发出的水波数
     this.gapTimer = 0;
     this.nextId = 1;
-    this.el = ELEMENTS[this.def.element];
     const scene = ctx.scene;
-    this.pool = new Pool(() => scene.add.image(0, 0, 'wave').setDepth(DEPTH.effect - 1).setBlendMode(ADD)
-      .setTint(this.el.color), 8);
-    this.drops = ctx.combat.emitter('ember', this.el.core, { speed: 90, life: 360, scale: 0.6 });
+    this.pool = new Pool(() => scene.add.image(0, 0, 'wave').setDepth(DEPTH.effect - 1).setBlendMode(ADD), 8);
     this._near = [];
-  }
-
-  get stats() {
-    return this.def.levels[this.level - 1];
   }
 
   update(dt) {
@@ -60,13 +51,13 @@ export class Tide {
     w.maxR = s.radius * player.stats.areaMul;
     w.dmg = s.damage * player.stats.damageMul;
     w.kb = s.knockback;
-    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1);
+    w.drops = this.ctx.combat.emitter('ember', this.palette.core, { speed: 90, life: 360, scale: 0.6 });
+    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setTint(this.palette.color);
   }
 
   updateWaves(dt) {
-    const { player, grid, combat } = this.ctx;
+    const { player, grid } = this.ctx;
     const near = this._near;
-    const status = combat.status;
     const T = this.def.expandTime;
     this.pool.forEachActive((w) => {
       w.t += dt;
@@ -80,16 +71,15 @@ export class Tide {
       // 边缘甩水珠
       for (let i = 0; i < DROPS_PER_FRAME; i++) {
         const a = Math.random() * Math.PI * 2;
-        this.drops.emitParticleAt(px + Math.cos(a) * r, py + Math.sin(a) * r, 1);
+        w.drops.emitParticleAt(px + Math.cos(a) * r, py + Math.sin(a) * r, 1);
       }
 
-      // 水波扫到的敌人（每道水波对每个敌人只命中一次）
+      // 冲击波扫到的敌人（每道波对每个敌人只命中一次）
       grid.queryCircle(px, py, r, near);
       for (const e of near) {
-        if (e.dead || e.tideHit === w.id) continue;
-        e.tideHit = w.id;
-        combat.damage(e, w.dmg, { element: 'water', fromX: px, fromY: py, knockback: w.kb, color: '#bfe6ff' });
-        if (!e.dead) status.wet(e);
+        if (e.dead || e.novaHit === w.id) continue;
+        e.novaHit = w.id;
+        this.hit(e, w.dmg, px, py, w.kb);
       }
 
       if (k >= 1) this.pool.release(w);

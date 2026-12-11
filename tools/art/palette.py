@@ -38,7 +38,11 @@ PALETTE = {
     'thunderCore': '#f3e6ff',
     'ice':         '#6fe3ff',
     'iceCore':     '#ffffff',
-    'frozen':      '#8fdcff',   # 冻结时敌人整体填充色（冰雕）
+    'frozen':      '#8fdcff',
+
+    # 未融合武器的中性"秘法"色（融合后换成元素色）
+    'arcane':      '#b9a6ff',
+    'arcaneCore':  '#f3eeff',   # 冻结时敌人整体填充色（冰雕）
 
     # 拾取物
     'xp':          '#ff4fd8',   # 经验水晶（洋红，与五元素都不撞色）

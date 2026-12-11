@@ -1,0 +1,52 @@
+// 武器数值表（基础攻击）。每一级写完整数值（不继承），方便直接调平衡；desc 是升到这一级时卡片上的"强化效果"。
+// 武器本身不带元素：命中时由元素核心几率附带元素，或融合后 100% 附带（见 systems/traits.js、config/fusions.js）。
+// 新增武器：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
+
+export const WEAPONS = {
+  // 单体/多目标：向最近的多个敌人发射飞刃
+  missile: {
+    name: '飞刃', icon: '刃',
+    desc: '向最近的敌人发射秘法飞刃',
+    range: 700,
+    projectileSpeed: 620,
+    projectileLife: 1.4,
+    knockback: 90,
+    levels: [
+      { damage: 14, cooldown: 1.0, count: 1, pierce: 0, desc: '向最近的敌人发射秘法飞刃' },
+      { damage: 18, cooldown: 0.95, count: 1, pierce: 0, desc: '伤害 +4，冷却缩短' },
+      { damage: 18, cooldown: 0.9, count: 2, pierce: 0, desc: '飞刃 +1' },
+      { damage: 22, cooldown: 0.85, count: 2, pierce: 2, desc: '飞刃可穿透 2 个敌人' },
+      { damage: 26, cooldown: 0.8, count: 3, pierce: 2, desc: '飞刃 +1，伤害 +4' },
+    ],
+  },
+
+  // 范围：以自身为中心扩散冲击波，击退
+  nova: {
+    name: '新星', icon: '星',
+    desc: '以自身为中心扩散冲击波，击退敌人',
+    expandTime: 0.55,        // 冲击波从 0 扩到最大半径的时间
+    waveGap: 0.3,            // 多道波之间的间隔
+    levels: [
+      { damage: 10, cooldown: 3.0, radius: 200, waves: 1, knockback: 220, desc: '以自身为中心扩散冲击波，击退敌人' },
+      { damage: 13, cooldown: 2.8, radius: 220, waves: 1, knockback: 240, desc: '伤害 +3，范围扩大' },
+      { damage: 15, cooldown: 2.6, radius: 240, waves: 2, knockback: 250, desc: '冲击波 +1' },
+      { damage: 19, cooldown: 2.4, radius: 270, waves: 2, knockback: 270, desc: '伤害 +4，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 2.2, radius: 300, waves: 3, knockback: 300, desc: '冲击波 +1，击退更强' },
+    ],
+  },
+
+  // 近身防御：棱晶环绕自身旋转，接触伤害（没有冷却）
+  orbit: {
+    name: '星环', icon: '环',
+    desc: '棱晶环绕自身旋转，接触造成伤害',
+    hitInterval: 0.5,        // 同一个敌人被棱晶再次命中的间隔
+    shardRadius: 18,         // 棱晶的命中半径（按 1 倍贴图）
+    levels: [
+      { damage: 9,  count: 2, orbit: 90,  spin: 2.6, desc: '2 枚棱晶环绕自身，接触造成伤害' },
+      { damage: 11, count: 3, orbit: 90,  spin: 2.6, desc: '棱晶 +1，伤害 +2' },
+      { damage: 13, count: 3, orbit: 105, spin: 2.9, desc: '伤害 +2，环绕半径扩大、转得更快' },
+      { damage: 16, count: 4, orbit: 105, spin: 2.9, desc: '棱晶 +1，伤害 +3' },
+      { damage: 19, count: 5, orbit: 120, spin: 3.2, desc: '棱晶 +1，环绕半径扩大' },
+    ],
+  },
+};

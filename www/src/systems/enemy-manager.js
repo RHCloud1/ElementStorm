@@ -58,6 +58,8 @@ export class EnemyManager {
     e.burnTime = 0;
     e.burnDps = 0;
     e.burnTick = 0;
+    e.burnPer = 0;
+    e.burnStacks = 0;
     e.wet = 0;
     e.shock = 0;
     e.chill = 0;
@@ -67,9 +69,8 @@ export class EnemyManager {
     e.auraKind = null;
     e.aura.setVisible(false);
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
-    e.tideHit = 0;
-    e.frostNext = 0;
-    e.stormNext = 0;
+    e.novaHit = 0;
+    e.orbitNext = 0;
     e.dead = false;
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;

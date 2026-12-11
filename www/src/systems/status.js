@@ -23,8 +23,19 @@ export class StatusSystem {
 
   burn(e, dps, time) {
     if (e.dead) return;
-    e.burnDps = Math.max(e.burnDps, dps);
+    e.burnPer = Math.max(e.burnPer, dps);
+    e.burnStacks = Math.max(1, e.burnStacks);
+    e.burnDps = e.burnPer * e.burnStacks;
     e.burnTime = Math.max(e.burnTime, time);
+  }
+
+  // 灼烧叠一层（火的特性）：每层 dps 取最大值，层数到上限后只刷新时间
+  burnStack(e, dpsPerStack, time, maxStacks) {
+    if (e.dead) return;
+    e.burnPer = Math.max(e.burnPer, dpsPerStack);
+    e.burnStacks = Math.min(maxStacks, e.burnStacks + 1);
+    e.burnDps = e.burnPer * e.burnStacks;
+    e.burnTime = time;
   }
 
   wet(e, time = STATUS.wetTime) {
@@ -53,7 +64,7 @@ export class StatusSystem {
     this.combat.enemies.refreshTint(e);
   }
 
-  clearBurn(e) { e.burnTime = 0; e.burnDps = 0; e.burnTick = 0; }
+  clearBurn(e) { e.burnTime = 0; e.burnDps = 0; e.burnTick = 0; e.burnPer = 0; e.burnStacks = 0; }
   clearChill(e) {
     e.chill = 0;
     e.chillTime = 0;
@@ -75,7 +86,7 @@ export class StatusSystem {
 
   // 把 from 身上的某个状态复制给 to（扩散）
   copy(from, to, kind) {
-    if (kind === 'burn') this.burn(to, from.burnDps, Math.max(from.burnTime, 2));
+    if (kind === 'burn') this.burn(to, from.burnPer, Math.max(from.burnTime, 2));
     else if (kind === 'wet') this.wet(to);
     else if (kind === 'chill') this.chill(to, 1);
     else if (kind === 'shock') this.shock(to);

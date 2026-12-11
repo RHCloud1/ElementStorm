@@ -1,0 +1,67 @@
+// 元素特性：武器命中附带元素时（元素核心几率触发，或融合武器必定触发）施加的效果。
+//   火 灼烧：叠层持续伤害      冰 冰冻：叠寒冷，3 层冻结
+//   电 连锁：电弧跳附近敌人    水 潮湿：潮湿 + 击退加强
+//   风 扩散：强击退（扩散反应在 reactions.js）
+// 击退加强在 combat.hit() 里扣血前处理（knockbackMul），这里处理扣血之后的部分。
+import { TRAITS, ELEMENTS } from '../config/elements.js';
+
+export class ElementTraits {
+  constructor(combat) {
+    this.combat = combat;
+    this.status = combat.status;
+    this.grid = combat.enemies.grid;
+    this._near = [];
+  }
+
+  knockbackMul(element) {
+    return TRAITS[element].knockbackMul || 1;
+  }
+
+  // e 可能已经被这一击打死（电弧仍从它的位置 x, y 发出）
+  apply(e, element, amount, lv, x, y) {
+    const st = this.status;
+    const t = TRAITS[element];
+    switch (element) {
+      case 'fire':
+        if (!e.dead) st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), t.burnTime, t.maxStacks);
+        break;
+      case 'ice':
+        if (!e.dead) st.chill(e, t.stacks);
+        break;
+      case 'water':
+        if (!e.dead) st.wet(e);
+        break;
+      case 'thunder':
+        if (!e.dead) st.shock(e);
+        this.arc(e, amount, x, y, t);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // 电弧：跳到最近的几个敌人，伤害不带元素（不会再触发特性/反应），并让它们感电
+  arc(src, amount, x, y, t) {
+    const c = this.combat;
+    const el = ELEMENTS.thunder;
+    const near = this.grid.queryCircle(x, y, t.range, this._near);
+    // 按距离挑最近的 t.targets 个（数量很小，直接选择）
+    for (let k = 0; k < t.targets; k++) {
+      let best = null;
+      let bestD = Infinity;
+      for (const o of near) {
+        if (o === src || o.dead || o._arcMark === c.hitSeq) continue;
+        const d = (o.x - x) ** 2 + (o.y - y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = o;
+        }
+      }
+      if (!best) break;
+      best._arcMark = c.hitSeq;
+      c.bolt(x, y, best.x, best.y, el.color, el.core, 0.6);
+      c.damage(best, amount * t.mul, { fromX: x, fromY: y, color: el.text, small: true });
+      if (!best.dead) this.status.shock(best);
+    }
+  }
+}

@@ -1,11 +1,13 @@
-// 战斗结算：所有伤害都走 damage()；负责伤害飘字、反应飘字、爆炸/闪电/粒子特效、死亡与掉落回调。
-// 元素状态在 status.js（this.status），元素反应在 reactions.js（damage 带 element 时自动结算）。
+// 战斗结算：武器命中走 hit()（决定附带哪个元素 → 暴击 → 反应 → 扣血 → 元素特性），
+// 其他伤害（灼烧跳伤、反应连带、电弧）直接走 damage()。还负责飘字、爆炸/闪电/粒子特效、死亡与掉落回调。
+// 元素状态在 status.js，元素反应在 reactions.js，元素特性在 traits.js。
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS } from '../config/elements.js';
+import { ELEMENTS, CORE_CHANCE, CORE_MAX_LEVEL } from '../config/elements.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
+import { ElementTraits } from './traits.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -34,24 +36,69 @@ export class Combat {
 
     this.status = new StatusSystem(this);
     this.reactions = new Reactions(this);
+    this.traits = new ElementTraits(this);
+    this.cores = new Map(); // 元素 -> 核心等级（由 GameScene 指向 upgrades.cores）
+    this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
+    this._procs = [];
+    this._opts = {};
+  }
+
+  // 本次命中附带哪个元素：融合武器必定是融合元素；否则每个元素核心按几率判定，多个触发时随机取一个
+  rollElement(weapon, procCoef) {
+    if (weapon && weapon.fused) {
+      this._lv = CORE_MAX_LEVEL;
+      return weapon.fused;
+    }
+    const procs = this._procs;
+    procs.length = 0;
+    for (const [el, lv] of this.cores) {
+      if (Math.random() < CORE_CHANCE[lv - 1] * procCoef) procs.push(el);
+    }
+    if (procs.length === 0) return null;
+    const el = procs[Math.floor(Math.random() * procs.length)];
+    this._lv = this.cores.get(el);
+    return el;
+  }
+
+  // 武器命中。opts: { weapon, fromX, fromY, knockback, color, small, procCoef }
+  // procCoef：持续/高频命中的武器（领域、激光）用小于 1 的系数降低元素触发几率
+  hit(e, amount, opts) {
+    if (e.dead || amount <= 0) return;
+    this.hitSeq++;
+    const element = this.rollElement(opts.weapon, opts.procCoef ?? 1);
+    const lv = this._lv;
+    const o = this._opts;
+    o.element = element;
+    o.direct = true;
+    o.fromX = opts.fromX;
+    o.fromY = opts.fromY;
+    o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
+    o.color = element ? ELEMENTS[element].text : opts.color;
+    o.small = opts.small || false;
+    const x = e.x;
+    const y = e.y;
+    this.damage(e, amount, o);
+    if (element) this.traits.apply(e, element, amount, lv, x, y);
   }
 
   onKill(fn) {
     this.killListeners.push(fn);
   }
 
-  // opts: { element, fromX, fromY, knockback, color, small }
-  // 带 element（技能直接命中）时：判定暴击，再结算元素反应（可能改变伤害、触发额外效果）；
-  // 状态由技能在命中后自己挂。持续伤害和反应连带伤害不带 element。
+  // opts: { element, direct, fromX, fromY, knockback, color, small }
+  // direct（武器直接命中）时判定暴击；带 element 时结算元素反应（可能改变伤害、触发额外效果）。
+  // 持续伤害、反应连带伤害、电弧都不带 element，不会再触发反应。
   damage(e, amount, opts = {}) {
     if (e.dead || amount <= 0) return;
     let crit = false;
-    if (opts.element) {
+    if (opts.direct) {
       const ps = this.player.stats;
       if (ps.critChance > 0 && Math.random() < ps.critChance) {
         crit = true;
         amount *= ps.critMul;
       }
+    }
+    if (opts.element) {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
@@ -59,10 +106,6 @@ export class Combat {
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : opts.color, opts.small, crit);
     if (e.hp <= 0) this.kill(e);
-  }
-
-  applyBurn(e, dps, time) {
-    this.status.burn(e, dps, time);
   }
 
   kill(e) {

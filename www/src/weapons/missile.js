@@ -1,34 +1,27 @@
-// 火 · 烈焰弹：向最近的敌人发射火球，命中后范围爆炸并附加灼烧。
-// 外观：白热核心(orb) + 橙色光晕(glow) + 火星拖尾，全部 ADD 叠加。
+// 飞刃：向最近的多个敌人发射飞刃（单体/多目标），Lv4 起可穿透。
+// 外观：白热核心(orb) + 光晕(glow) + 火花拖尾，ADD 叠加；颜色随融合元素变化。
 import { Pool } from '../core/pool.js';
-import { WEAPONS, ELEMENTS } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
+import { WeaponBase } from './weapon-base.js';
 
-const HIT_RADIUS = 12;
-const HALO_SIZE = 70;   // 光晕直径（像素）
+const HIT_RADIUS = 14;
+const HALO_SIZE = 64;   // 光晕直径（像素）
 const ADD = Phaser.BlendModes.ADD;
 
-export class Fireball {
+export class Missile extends WeaponBase {
   constructor(ctx) {
-    this.ctx = ctx; // { scene, player, enemies, grid, combat }
-    this.def = WEAPONS.fireball;
-    this.level = 1;
+    super(ctx, 'missile');
     this.timer = 0.3;
-    this.el = ELEMENTS[this.def.element];
     const scene = ctx.scene;
     this.pool = new Pool(() => {
-      const core = scene.add.image(0, 0, 'orb').setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setTint(this.el.core);
+      const core = scene.add.image(0, 0, 'orb').setDepth(DEPTH.projectile + 1).setBlendMode(ADD);
       core.halo = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD)
-        .setTint(this.el.color).setScale(HALO_SIZE / 128).setAlpha(0.9);
+        .setScale(HALO_SIZE / 128).setAlpha(0.85);
+      core.hitSet = new Set();
       return core;
     }, 60);
-    this.trail = ctx.combat.emitter('ember', this.el.color, { speed: 30, life: 320, scale: 0.75 });
     this._near = [];
     this._targets = [];
-  }
-
-  get stats() {
-    return this.def.levels[this.level - 1];
   }
 
   update(dt) {
@@ -52,9 +45,7 @@ export class Fireball {
       let bestD = range2;
       for (const e of enemies.list) {
         if (e.dead || out.includes(e)) continue;
-        const dx = e.x - player.x;
-        const dy = e.y - player.y;
-        const d = dx * dx + dy * dy;
+        const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
         if (d < bestD) {
           bestD = d;
           best = e;
@@ -83,13 +74,17 @@ export class Fireball {
   spawnProjectile(x, y, angle) {
     const p = this.pool.obtain();
     if (!p) return;
+    const pal = this.palette;
     const sp = this.def.projectileSpeed;
-    p.setPosition(x, y).setScale(0.7);
-    p.halo.setPosition(x, y).setVisible(true);
+    p.setPosition(x, y).setScale(0.65).setTint(pal.core);
+    p.halo.setPosition(x, y).setTint(pal.color).setVisible(true);
     p.vx = Math.cos(angle) * sp;
     p.vy = Math.sin(angle) * sp;
     p.life = this.def.projectileLife;
+    p.pierce = this.stats.pierce;
+    p.hitSet.clear();
     p.age = 0;
+    p.trail = this.ctx.combat.emitter('spark', pal.color, { speed: 30, life: 240, scale: 0.6 });
   }
 
   releaseProjectile(p) {
@@ -98,47 +93,31 @@ export class Fireball {
   }
 
   updateProjectiles(dt) {
-    const { grid } = this.ctx;
+    const { player, grid } = this.ctx;
     const near = this._near;
+    const dmg = this.stats.damage * player.stats.damageMul;
     this.pool.forEachActive((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
       p.age += dt;
-      const pulse = 1 + Math.sin(p.age * 28) * 0.08;
-      p.setScale(0.7 * pulse);
-      p.halo.setPosition(p.x, p.y).setScale((HALO_SIZE / 128) * pulse);
-      this.trail.emitParticleAt(p.x, p.y, 1);
+      const pulse = 1 + Math.sin(p.age * 30) * 0.08;
+      p.setScale(0.65 * pulse);
+      p.halo.setPosition(p.x, p.y);
+      if (Math.random() < 0.7) p.trail.emitParticleAt(p.x, p.y, 1);
 
       grid.queryCircle(p.x, p.y, HIT_RADIUS, near);
-      let hit = false;
+      let done = false;
       for (const e of near) {
-        if (!e.dead) {
-          hit = true;
+        if (e.dead || p.hitSet.has(e)) continue;
+        p.hitSet.add(e);
+        this.hit(e, dmg, p.x - p.vx, p.y - p.vy, this.def.knockback);
+        if (p.pierce-- <= 0) {
+          done = true;
           break;
         }
       }
-      if (hit) {
-        this.explode(p.x, p.y);
-        this.releaseProjectile(p);
-      } else if (p.life <= 0) {
-        this.releaseProjectile(p);
-      }
+      if (done || p.life <= 0) this.releaseProjectile(p);
     });
-  }
-
-  explode(x, y) {
-    const { player, grid, combat } = this.ctx;
-    const s = this.stats;
-    const radius = s.blastRadius * player.stats.areaMul;
-    const dmg = s.damage * player.stats.damageMul;
-    const near = this._near;
-    grid.queryCircle(x, y, radius, near);
-    for (const e of near) {
-      if (e.dead) continue;
-      combat.damage(e, dmg, { element: 'fire', fromX: x, fromY: y, knockback: this.def.knockback, color: '#ffd27a' });
-      if (!e.dead) combat.applyBurn(e, s.burnDps * player.stats.damageMul, s.burnTime);
-    }
-    combat.explosion(x, y, radius, this.def.element);
   }
 }

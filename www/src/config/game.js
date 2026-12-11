@@ -63,7 +63,8 @@ export const LIMITS = {
   maxGems: 400,
   maxDamageTexts: 40,
   weaponSlots: 4,
-  passiveSlots: 4,
+  coreSlots: 3,          // 元素核心槽（5 选 3）
+  passiveSlots: 3,
   maxDt: 0.05,           // 单帧最大时间步长（秒），防止卡顿后瞬移
 };
 

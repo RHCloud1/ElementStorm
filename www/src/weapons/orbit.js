@@ -1,0 +1,76 @@
+// 星环：棱晶持续环绕玩家旋转（没有冷却），接触伤害（近身防御）。
+// 咏唱加速（冷却缩减）让棱晶转得更快；法术范围放大环绕半径和棱晶；多重施法加棱晶数量。
+// 外观：棱晶贴图(shard) 沿切线方向 + 光晕 + 偶尔掉落的光尘，ADD 叠加；颜色随融合元素变化。
+import { DEPTH } from '../config/game.js';
+import { WeaponBase } from './weapon-base.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const MAX_SHARDS = 10;
+
+export class Orbit extends WeaponBase {
+  constructor(ctx) {
+    super(ctx, 'orbit');
+    this.angle = 0;
+    this.time = 0;
+    this.tintedAs = null;
+    const scene = ctx.scene;
+    this.shards = [];
+    for (let i = 0; i < MAX_SHARDS; i++) {
+      const s = scene.add.image(0, 0, 'shard').setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setVisible(false);
+      s.halo = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD)
+        .setAlpha(0.35).setVisible(false);
+      this.shards.push(s);
+    }
+    this._near = [];
+  }
+
+  // 颜色随融合元素变化：变了才重新着色
+  applyTint() {
+    const pal = this.palette;
+    if (this.tintedAs === pal) return;
+    this.tintedAs = pal;
+    for (const s of this.shards) {
+      s.setTint(pal.color);
+      s.halo.setTint(pal.color);
+    }
+    this.dust = this.ctx.combat.emitter('ember', pal.core, { speed: 25, life: 420, scale: 0.5 });
+  }
+
+  update(dt) {
+    const { player, grid } = this.ctx;
+    this.applyTint();
+    const st = this.stats;
+    const ps = player.stats;
+    const count = Math.min(MAX_SHARDS, st.count + ps.projectileBonus);
+    const orbit = st.orbit * ps.areaMul;
+    const scale = 1.15 * Math.sqrt(ps.areaMul);
+    const hitR = this.def.shardRadius * scale;
+    const dmg = st.damage * ps.damageMul;
+    this.time += dt;
+    this.angle += (st.spin / ps.cooldownMul) * dt;
+
+    const near = this._near;
+    for (let i = 0; i < MAX_SHARDS; i++) {
+      const s = this.shards[i];
+      const on = i < count && player.alive;
+      s.setVisible(on);
+      s.halo.setVisible(on);
+      if (!on) continue;
+
+      const a = this.angle + (i / count) * Math.PI * 2;
+      const x = player.x + Math.cos(a) * orbit;
+      const y = player.y + Math.sin(a) * orbit;
+      // 棱晶尖端指向旋转方向（贴图尖端朝上，所以 +π）
+      s.setPosition(x, y).setRotation(a + Math.PI).setScale(scale);
+      s.halo.setPosition(x, y).setScale((hitR * 3) / 128);
+      if (Math.random() < 0.15) this.dust.emitParticleAt(x, y, 1);
+
+      grid.queryCircle(x, y, hitR, near);
+      for (const e of near) {
+        if (e.dead || this.time < e.orbitNext) continue;
+        e.orbitNext = this.time + this.def.hitInterval;
+        this.hit(e, dmg, player.x, player.y, 60);
+      }
+    }
+  }
+}
