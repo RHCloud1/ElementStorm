@@ -2,6 +2,8 @@
 // 用于：火 · 烈焰领域（aura，高频灼烧）；毒 · 瘴气（miasma，保留不进选项）。
 // 外观：元素有暗色（毒）时先铺一层普通混合的暗色雾底；柔光圆盘 + 边缘波环（呼吸）+ 圈内上升的光点/气泡，画在怪物下面。
 import { DEPTH } from '../config/game.js';
+import { Pool } from '../core/pool.js';
+import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -75,6 +77,8 @@ export class Aura extends WeaponBase {
       this.pulse.setVisible(false);
     }
 
+    if (this.mod('ringTrail', false)) this.updateRingTrail(dt, r);
+
     this.tickT -= dt;
     if (this.tickT > 0) return;
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
@@ -96,6 +100,61 @@ export class Aura extends WeaponBase {
     this.edge.setVisible(false);
     this.pulse.setVisible(false);
     this.fog.setVisible(false);
+    if (this.ring) this.ring.forEachActive((p) => { p.fire.setVisible(false); this.ring.release(p); });
+  }
+
+  // 腐炎领域（火毒融合）：玩家每移动半个火圈半径，就在原地留下一片和火圈一样大的燃烧毒沼，持续 trailLife 秒
+  updateRingTrail(dt, r) {
+    const { player, grid, scene, combat } = this.ctx;
+    if (!this.ring) {
+      this.ring = new Pool(() => {
+        const p = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 3);                 // 黑绿毒沼底（普通混合）
+        p.fire = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 2).setBlendMode(ADD); // 火光
+        return p;
+      }, 24);
+      this.lastX = player.x;
+      this.lastY = player.y;
+      this.ringFlames = combat.emitter('ember', ELEMENTS.fire.color, { speed: 30, life: 600, scale: 0.9, gravityY: -200 });
+      this.ringBubbles = combat.emitter('ember', ELEMENTS.poison.core, { speed: 20, life: 800, scale: 0.6, gravityY: -25 });
+    }
+    if (player.alive && Math.hypot(player.x - this.lastX, player.y - this.lastY) >= r * 0.5) {
+      this.lastX = player.x;
+      this.lastY = player.y;
+      const p = this.ring.obtain();
+      if (p) {
+        p.r = r * 0.9;
+        p.life = this.mod('trailLife', 3);
+        p.maxLife = p.life;
+        p.tickT = 0;
+        // 每次结算伤害 = 火圈每秒伤害 × trailMul × 结算间隔
+        p.dmg = (this.stats.damage / this.stats.tick) * player.stats.damageMul * this.mod('trailMul', 0.5) * this.mod('trailTick', 0.5);
+        p.setPosition(player.x, player.y).setTint(ELEMENTS.poison.dark).setScale((p.r * 2.4) / 128).setAlpha(0);
+        p.fire.setPosition(player.x, player.y).setTint(ELEMENTS.fire.color).setScale((p.r * 2.2) / 128).setVisible(true).setAlpha(0);
+      }
+    }
+    const near = this._near;
+    this.ring.forEachActive((p) => {
+      p.life -= dt;
+      p.tickT -= dt;
+      const fade = Math.min(1, p.life / 0.6) * Math.min(1, (p.maxLife - p.life) / 0.2);
+      p.setAlpha(0.7 * fade);
+      p.fire.setAlpha(0.28 * fade * (0.85 + Math.random() * 0.15));
+      if (Math.random() < 0.3) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * p.r;
+        (Math.random() < 0.6 ? this.ringFlames : this.ringBubbles).emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1);
+      }
+      if (p.tickT <= 0) {
+        p.tickT = this.mod('trailTick', 0.5);
+        for (const e of grid.queryCircle(p.x, p.y, p.r, near)) {
+          if (!e.dead) this.hit(e, p.dmg, p.x, p.y, 0, { small: true });
+        }
+      }
+      if (p.life <= 0) {
+        p.fire.setVisible(false);
+        this.ring.release(p);
+      }
+    });
   }
 }
 

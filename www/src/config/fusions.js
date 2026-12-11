@@ -17,6 +17,7 @@
 //   guard   quakeRadiusMul pulseMul frostAura(冻土半径) frostSlow
 //   chain   targetsAdd chainsAdd bounceFreeze bounceBurst burstMul
 //   tornado 另有 spreadFreeze（唯一能扩散冻结）
+//   aura    radiusMul tickMul ringTrail trailLife trailTick trailMul（腐炎领域：整个火圈留下路径）
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
 //   meteor  damageMul cooldownMul radiusMul countOverride knockback stun（合成技能）
 
@@ -55,6 +56,9 @@ export const PAIRS = [
     mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 1.15, countOverride: 2, knockback: 300, stun: 0.4 } }, // 用户：范围再大一点 0.85→1.15
   // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
   { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
+  // 火毒 腐炎领域（用户：整个火圈都会留下路径，大范围燃烧 + 毒伤害）：烈焰领域 ← 毒沼路径
+  { els: ['fire', 'poison'], host: 'aura', name: '腐炎领域', desc: '整个火圈走过的地方都留下燃烧的毒沼（灼烧 + 中毒），伤害 ×1.8',
+    mods: { ringTrail: true, trailLife: 3, trailTick: 0.5, trailMul: 0.6 }, dual: true, dmgMul: 1.8 },
   // 冰
   // 冰潮环（用户：水冰不知道有什么用）→ 群体冻结控制：冰锥每隔一段时间爆出一圈寒潮，先打湿再冰冻（冻结反应），范围内的怪直接冻住
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、伤害 ×2.2；每 2.6 秒爆出一圈寒潮，把范围内的敌人直接冻住', mods: { countAdd: 2, sizeMul: 1.2, knockback: 120, frostNova: 2.6, novaRadius: 230 }, dual: true, dmgMul: 2.2 },

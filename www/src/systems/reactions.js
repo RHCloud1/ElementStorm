@@ -14,8 +14,8 @@
 import { REACTIONS, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
-// 风能扩散的状态（低伤害持续效果）
-export const SPREADABLE = new Set(['burn', 'poison']);
+// 风能扩散的状态：灼烧、中毒（低伤害持续效果）+ 潮湿（主要用来增强闪电）；冻结/寒冷只有暴雪旋风能扩散
+export const SPREADABLE = new Set(['burn', 'poison', 'wet']);
 
 // 状态 → 扩散风痕的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };

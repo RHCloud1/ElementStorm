@@ -13,6 +13,7 @@ import { DeathFx } from './death-fx.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
+const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
 export class Combat {
   constructor(scene, enemies, run, player) {
@@ -72,7 +73,8 @@ export class Combat {
     const y = e.y;
     this.damage(e, amount, o);
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
-    if (w.fusion && w.fusion.dual && w.def.element) this.traits.applyStatus(e, w.def.element, amount, 5);
+    // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
+    if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
   }
 
   // opts: { element, direct, fromX, fromY, knockback, color, small }
