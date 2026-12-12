@@ -27,15 +27,16 @@ export const WEAPONS = {
   },
 
   // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
-  // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程 ×1.35；吸怪 / 穿透 / 百分比伤害来自融合 mods
+  // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程 ×1.35；吸怪 / 穿透 / 百分比伤害来自融合 mods；
+  // 光束更粗（width 2.4，用户：线太细），外观是吸积盘：黑芯 + 白黄高光 + 外层黑紫雾（laser.js）
   vacuum: {
     name: '真空射线', icon: '暗', element: null, mainElement: 'void', hidden: true,
     desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
     range: 300, tick: 0.2, beamHalfWidth: 12, pierceReach: 900, rampRate: 0.5, rampMax: 4,
     levels: [
-      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
-      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
-      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
     ],
   },
 

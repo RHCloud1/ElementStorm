@@ -48,10 +48,16 @@ export class Laser extends WeaponBase {
       // 真空射线（黑洞配色，用户：更像黑洞，只是长条形）：光束中间一条普通混合的黑芯 + 命中点黑色球心
       const dark = id === 'vacuum' ? scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 2).setTint(0x05000a).setVisible(false) : null;
       const darkHit = id === 'vacuum' ? scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setTint(0x000000).setVisible(false) : null;
+      // 吸积盘感（用户：光暗的线太细，要黑洞发光的感觉——中间黑芯、贴着白黄高光、离中线远了一点黑紫）：
+      // haze = 外层压暗的黑紫雾（普通混合），disk = 命中点一圈压扁旋转的白黄光盘
+      const haze = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setTint(0x1c0632).setVisible(false) : null;
+      const halo = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setTint(0x5a1c8c).setVisible(false) : null;
+      const disk = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffe2a0).setVisible(false) : null;
+      const disk2 = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffffff).setVisible(false) : null;
       // 冷冻光束：目标周围的寒冰圈（旋转冰环 + 冷光）
       const frost = scene.add.image(0, 0, 'ring').setDepth(DEPTH.shadow + 1).setBlendMode(ADD).setVisible(false);
       const frostGlow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow).setBlendMode(ADD).setVisible(false);
-      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, frost, frostGlow, target: null, tickT: 0, hits: [] });
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, haze, halo, disk, disk2, frost, frostGlow, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
@@ -71,15 +77,17 @@ export class Laser extends WeaponBase {
     if (this.tintedAs === pal) return;
     this.tintedAs = pal;
     for (const b of this.beams) {
-      b.bloom.setTint(pal.color);
       const vac = this.id === 'vacuum';
-      b.outer.setTint(vac ? pal.core : pal.color);   // 真空：品红边
-      b.inner.setTint(vac ? pal.color : 0xffffff);   // 白热芯（真空：紫色内光，再盖一条黑芯）
-      b.impact.setTint(pal.color);
+      // 真空射线：暖色泛光 + 白黄外层 + 白芯（上面再盖黑芯）→ 吸积盘的发光感；外面一层黑紫雾
+      b.bloom.setTint(vac ? 0xffb85a : pal.color);
+      b.outer.setTint(vac ? 0xfff0c8 : pal.color);
+      b.inner.setTint(0xffffff);   // 白热芯
+      b.impact.setTint(vac ? 0x6a2aa8 : pal.color);
     }
-    this.muzzle.setTint(pal.color);
-    this.sparks = this.ctx.combat.emitter('spark', pal.core, { speed: 260, life: 220, scale: 0.7 });
-    this.motes = this.ctx.combat.emitter('ember', pal.color, { speed: 30, life: 350, scale: 0.6 });
+    const vac = this.id === 'vacuum';
+    this.muzzle.setTint(vac ? 0xffd890 : pal.color);
+    this.sparks = this.ctx.combat.emitter('spark', vac ? 0xfff0c0 : pal.core, { speed: 260, life: 220, scale: 0.7 });
+    this.motes = this.ctx.combat.emitter('ember', vac ? 0xffe2a0 : pal.color, { speed: 30, life: 350, scale: 0.6 });
   }
 
   update(dt) {
@@ -177,8 +185,25 @@ export class Laser extends WeaponBase {
       b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
       if (b.dark) {
-        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.55).setAlpha(0.95);
-        b.darkHit.setVisible(true).setPosition(t.x, t.y).setScale((44 * rw * (0.95 + flicker * 0.05)) / 128).setAlpha(0.95);
+        // 真空射线：外层黑紫雾（宽）→ 暖色泛光 → 白黄外层 → 白芯 → 正中黑芯；命中点 黑球 + 压扁旋转的白黄光盘 + 紫色外晕
+        b.haze.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 4.6).setAlpha(0.75);
+        b.halo.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 5.6).setAlpha(0.32); // 最外圈淡淡的黑紫光
+        b.bloom.setScale(sx, rw * 2.6 * flicker).setAlpha(0.5);
+        b.outer.setScale(sx, rw * 1.55 * flicker).setAlpha(0.95);
+        b.inner.setScale(sx, rw * 0.95).setAlpha(1);
+        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.6).setAlpha(1);
+        b.diskA = (b.diskA || 0) + dt * 4;
+        const dr = 64 * rw;
+        b.disk.setVisible(true).setPosition(t.x, t.y).setRotation(ang + Math.PI / 2).setScale((dr * 2) / 108, (dr * 0.8) / 108).setAlpha(0.9);
+        b.disk2.setVisible(true).setPosition(t.x, t.y).setRotation(ang + Math.PI / 2 + Math.sin(b.diskA) * 0.15).setScale((dr * 1.4) / 108, (dr * 0.5) / 108).setAlpha(0.7);
+        b.impact.setScale((120 * rw * flicker) / 128).setAlpha(0.55);
+        b.darkHit.setVisible(true).setPosition(t.x, t.y).setScale((46 * rw * (0.95 + flicker * 0.05)) / 128).setAlpha(1);
+        // 光束边缘往命中点流的白黄光点（吸积流）
+        if (Math.random() < 0.7) {
+          const k = Math.random() * Math.min(len, dist);
+          const side = (Math.random() < 0.5 ? -1 : 1) * this.def.beamHalfWidth * rw * (0.8 + Math.random() * 0.6);
+          this.motes.emitParticleAt(px + ux * k - uy * side, py + uy * k + ux * side, 1);
+        }
       }
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (fireCone) this.drawFire(b, t, ang);
@@ -509,6 +534,10 @@ export class Laser extends WeaponBase {
     if (b.dark) {
       b.dark.setVisible(false);
       b.darkHit.setVisible(false);
+      b.haze.setVisible(false);
+      b.halo.setVisible(false);
+      b.disk.setVisible(false);
+      b.disk2.setVisible(false);
     }
   }
 
