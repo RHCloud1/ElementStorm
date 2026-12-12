@@ -12,6 +12,7 @@ import { Guard } from './guard.js';
 import { Storm } from './storm.js';
 import { Mudslide } from './mudslide.js';
 import { Sandstorm } from './sandstorm.js';
+import { Toxnet } from './toxnet.js';
 import { Tornado } from './tornado.js';
 import { Flame } from './flame.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -32,6 +33,7 @@ const REGISTRY = {
   storm: Storm,
   mudslide: Mudslide,
   sandstorm: Sandstorm,
+  toxnet: Toxnet,
   tornado: Tornado,
 };
 

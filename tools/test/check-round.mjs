@@ -117,6 +117,34 @@ R.sandstorm = await page.evaluate(() => {
   const bossBlind = b.blindT || 0; gs.combat.kill(b); gs.bosses.boss = null; gs.bosses.clearAttacks();
   return { sweeps: S.sweeps, total: list.length, maxBlind, eliteBlind: +eliteBlind.toFixed(2), contact, vulnDmg: vuln, bossBlind };
 });
+// 3b) 毒雷网：播种中毒 → 结网；30 只怪 5 秒的总伤害（对比：同样条件下满级连锁闪电）
+R.toxnet = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  const run = (setup) => {
+    gs.enemies.releaseAll();
+    for (const [k, inst] of [...w.owned]) if (k !== 'laser') { inst.destroy(); w.owned.delete(k); }
+    w.consumed.clear();
+    setup();
+    const px = gs.player.x, py = gs.player.y;
+    const list = [];
+    for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2 + (k % 3), r = 90 + (k % 5) * 55; const e = gs.enemies.spawn('slime', px + Math.cos(a) * r, py + Math.sin(a) * r, 1e3); e.speed = 0; list.push(e); }
+    for (let i = 0; i < 150; i++) gs.update(0, 33);
+    return { dmg: Math.round(list.reduce((s, e) => s + (e.maxHp - e.hp), 0) / 5), poisoned: list.filter((e) => e.poison > 0).length };
+  };
+  gs.weapons.owned.get('laser').update = () => {};
+  let T = null;
+  const net = run(() => {
+    for (const id of ['chain', 'trail']) { w.add(id); while (w.levelOf(id) < 5) w.levelUp(id); }
+    const c = []; gs.upgrades.fusionChoices(c);
+    gs.upgrades.apply(c.find((x) => x.fusion.result === 'toxnet'));
+    T = w.owned.get('toxnet');
+  });
+  const chainOnly = run(() => { w.add('chain'); while (w.levelOf('chain') < 5) w.levelUp('chain'); });
+  const trailOnly = run(() => { w.add('trail'); while (w.levelOf('trail') < 5) w.levelUp('trail'); });
+  return { name: T && T.fusion?.name, pulses: T.pulses, linkHits: T.linkHits, net, chainOnly, trailOnly };
+});
+
 // 沙尘暴截图见 vis-sandstorm.mjs（长测试后在 1G 内存的测试机上截图会把无头浏览器撑崩）
 // 4) 连锁闪电冷却
 R.chain = await page.evaluate(() => {

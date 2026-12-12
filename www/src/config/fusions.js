@@ -67,8 +67,9 @@ export const PAIRS = [
   // 冰潮环（用户：水冰不知道有什么用）→ 群体冻结控制：冰锥每隔一段时间爆出一圈寒潮，先打湿再冰冻（冻结反应），范围内的怪直接冻住
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、伤害 ×2.2；每 2.6 秒爆出一圈寒潮，把范围内的敌人直接冻住', mods: { countAdd: 2, sizeMul: 1.2, knockback: 120, frostNova: 2.6, novaRadius: 230 }, dual: true, dmgMul: 2.2 },
   // 冰土 冻土（用户：范围减速 + 多次击中冻结）：岩盾 ← 霜棱环。身边常驻冻土减速；震地变冰震（更大、更频繁，叠寒冷 3 次冻结）；仍然挡伤害
-  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、每 2.5 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
-    mods: { quakeRadiusMul: 1.35, pulseMul: 0.5, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
+  // 用户 2026-12-12：冻土频率略微降低、太强 → pulseMul 0.5→0.65（满级岩盾 3.2 秒 → 冰震约每 1.6 秒 改为约每 2.1 秒）
+  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、约每 2 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
+    mods: { quakeRadiusMul: 1.35, pulseMul: 0.65, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   // 冰火两重天（第一版）：领域每次结算先冰后火——冰打在灼烧的敌人身上触发融化 ×2，随后火又重新点燃，持续融化
   { els: ['ice', 'fire'], host: 'flame', name: '冰火两重天', desc: '冰火交织的喷射：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，火焰更长，伤害 ×1.6',
     mods: { lengthMul: 1.15 }, dual: true, dmgMul: 1.6 },
@@ -93,8 +94,8 @@ export const PAIRS = [
     mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 3 },
   { els: ['water', 'poison'], host: 'trail', name: '腐沼', desc: '毒沼范围 ×1.5、持续 ×1.4，踩到的敌人中毒 + 潮湿（配合电），伤害 ×2',
     mods: { radiusMul: 1.5, lifeMul: 1.4 }, dmgMul: 2 },
-  { els: ['thunder', 'poison'], host: 'trail', name: '雷毒沼', desc: '带电的毒沼：踩到的敌人中毒 + 感电（潮湿时传导），毒沼范围 ×1.3，伤害 ×1.8',
-    mods: { radiusMul: 1.3, lifeMul: 1.2 }, dmgMul: 1.8 },
+  // 电毒：原第一版"雷毒沼"（带电毒沼，用户：太弱）→ 合成新技能 毒雷网（中毒的敌人连成电网）
+  { els: ['thunder', 'poison'], host: 'chain', result: 'toxnet', name: '毒雷网', desc: '毒电针让敌人中毒，中毒的敌人之间连成电网：持续电击（层数越多越痛）、毒沿电网蔓延，你和最近的中毒敌人之间也连着电', mods: {} },
   { els: ['ice', 'poison'], host: 'orbit', name: '毒冰棱', desc: '冰锥带毒：命中叠寒冷 + 中毒，冰锥 +1，伤害 ×2.2',
     mods: { countAdd: 1 }, dual: true, dmgMul: 2.2 },
   { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.25、更频繁；碰撞减伤照常，伤害 ×2',

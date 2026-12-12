@@ -106,6 +106,24 @@ export const WEAPONS = {
     ],
   },
 
+  // 电毒合成技能 · 毒雷网（用户：电和毒太弱，形态上可以调）：毒电针播种中毒 → 中毒的敌人之间连成电网，
+  // 每次结网每条电弧两端受伤（每层中毒 +10%）、毒沿电弧蔓延；主角和最近的中毒敌人之间有系绳。怪越密网越大。
+  toxnet: {
+    name: '毒雷网', icon: '电', element: 'thunder', hidden: true,
+    desc: '毒电针让敌人中毒，中毒的敌人之间连成电网：持续电击、毒沿电网蔓延',
+    range: 460,              // 播种 / 结网范围
+    seedEvery: 0.7, seeds: 3, seedStacks: 3,
+    pulse: 0.35,             // 结网结算间隔
+    links: 2,                // 每个节点最多主动连几条
+    linkDist: 190,           // 电弧最长距离
+    tether: 320, tetherMul: 1.6,
+    stackBonus: 0.1,         // 每层中毒，电网伤害 +10%
+    levels: [
+      { seedDamage: 30, linkDamage: 9, desc: '' }, { seedDamage: 30, linkDamage: 9, desc: '' }, { seedDamage: 30, linkDamage: 9, desc: '' },
+      { seedDamage: 30, linkDamage: 9, desc: '' }, { seedDamage: 30, linkDamage: 9, desc: '' },
+    ],
+  },
+
   // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
   meteor: {
     name: '陨火', icon: '火', element: 'fire', hidden: true, // 用户觉得像别的游戏的技能 → 不进选项，代码保留
