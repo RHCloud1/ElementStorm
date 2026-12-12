@@ -27,12 +27,12 @@ export const MAIN_WEAPONS = [
   { id: 'chain', el: 'thunder', tag: '远程 · 多目标弹跳', unlock: { stage: 2 },
     awaken: [
       { name: '雷网', desc: '弹跳 +2，伤害 ×1.3', mods: { targetsAdd: 2 }, dmgMul: 1.3 },
-      { name: '万钧', desc: '同时多放一道闪电，伤害 ×1.4', mods: { chainsAdd: 1 }, dmgMul: 1.4 },
+      { name: '天雷', desc: '全屏随机落雷：每 0.35 秒一道天雷劈向屏幕内的敌人（范围伤害 + 感电），伤害 ×1.2', mods: { skyStrike: 0.35, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 }, // 用户：电的大招没看出效果
     ] },
   { id: 'tornado', el: 'wind', tag: '控制 · 击飞 · 吹开', unlock: { stage: 3 },
     awaken: [
       { name: '风暴群', desc: '龙卷风 +1、变大 ×1.2，伤害 ×1.3', mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 1.3 },
-      { name: '飓风', desc: '吹得更远（×1.5）、浮空更久、持续更久，伤害 ×1.5', mods: { pushMul: 1.5, airTimeMul: 1.5, lifeMul: 1.3 }, dmgMul: 1.5 },
+      { name: '风暴眼', desc: '龙卷风更大（×1.35）、吹得更远，结束时分裂成两个小龙卷风继续推进，伤害 ×1.4', mods: { radiusMul: 1.35, pushMul: 1.3, split: true }, dmgMul: 1.4 }, // 用户：风的和普通区别不大
     ] },
   { id: 'orbit', el: 'ice', tag: '贴身 · 减速冻结', unlock: { stage: 3 },
     awaken: [

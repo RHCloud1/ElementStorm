@@ -457,11 +457,11 @@ export class Laser extends WeaponBase {
     }
   }
 
-  // 疾风射线（用户）：本局学过的所有元素（持有的技能、融合用掉的、融合进来的）的效果都挂给被击中的目标。
+  // 疾风射线（光风，用户：效果就是附带攻击特效）：本局学过的所有元素（持有的技能、融合用掉的、融合进来的）的效果都挂给被击中的目标。
   // 光束每 0.2 秒一跳，每跳都挂会太强（寒冷 0.6 秒就冻住、土一直眩晕），所以每 infuseEvery 秒挂一次：
   //   火 灼烧叠层 / 水 潮湿 / 冰 寒冷 1 层 / 毒 中毒叠层 —— 同各元素的普通特性
   //   电 感电 + 从目标放出电弧跳到附近 2 个敌人（按普通闪电判定，可触发传导等）
-  //   土 短暂眩晕（infuseStun 秒，精英 / Boss 受韧性减免）+ 被岩石砸中额外受伤（infuseRock × 伤害）
+  //   土 岩石伤害（infuseRock × 伤害）+ 打断突进；火 小爆炸（周围受伤）+ 灼烧
   //   风 自己（吸到光束上 + 路径扩散）
   infuse(b, hits, dmg, tick) {
     const every = this.mod('infuseEvery', 0);
@@ -482,9 +482,17 @@ export class Laser extends WeaponBase {
           c.status.shock(e);
           tr.arc(e, amount, e.x, e.y, TRAITS.thunder);
         } else if (el === 'earth') {
-          c.status.stun(e, this.mod('infuseStun', 0.35));
+          // 土：岩石伤害 + 打断突进（土的特殊效果；不再眩晕，用户觉得眩晕和冻结太像）
           c.damage(e, amount * this.mod('infuseRock', 0.5), { fromX: e.x, fromY: e.y, small: true, fx: 'earth', color: '#f0d29a' });
+          if (!e.dead && e.def.behavior && this.ctx.scene.behaviors) this.ctx.scene.behaviors.interrupt(e);
           c.burst(e.x, e.y, 0xc9a26b, 3, 'ember', { speed: 120, life: 300, scale: 0.6 });
+        } else if (el === 'fire') {
+          // 火：小爆炸（火的主要效果）——目标周围 60 内的敌人受伤 + 目标叠灼烧
+          tr.applyStatus(e, 'fire', amount * 0.4, 5);
+          c.explosion(e.x, e.y, 60, 'fire');
+          for (const o of this.ctx.grid.queryCircle(e.x, e.y, 60, this._near2 || (this._near2 = []))) {
+            if (o !== e && !o.dead) c.damage(o, amount * 0.35, { fromX: e.x, fromY: e.y, small: true, fx: 'fire', color: '#ffb38a' });
+          }
         } else {
           tr.applyStatus(e, el, amount * 0.4, 5);
         }

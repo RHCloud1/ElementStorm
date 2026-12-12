@@ -22,6 +22,43 @@ export class ChainLightning extends WeaponBase {
       if (this.fire()) this.timer = this.stats.cooldown * player.stats.cooldownMul;
       else this.timer = 0.1;
     }
+    this.skyStrikes(dt);
+  }
+
+  // 天雷（电的第二档觉醒，用户 12-12：电的大招没看出效果 → 全图随机召唤闪电劈向地面）：
+  // 每 skyStrike 秒，从天上劈一道雷到屏幕内随机一个敌人（没有敌人就劈地面）：半径 skyRadius 范围伤害 + 感电
+  skyStrikes(dt) {
+    const every = this.mod('skyStrike', 0);
+    if (every <= 0 || !this.ctx.player.alive) return;
+    this.skyT = (this.skyT ?? every) - dt;
+    if (this.skyT > 0) return;
+    this.skyT = every * this.ctx.player.stats.cooldownMul;
+    const { scene, enemies, grid, combat, player } = this.ctx;
+    const view = scene.cameras.main.worldView;
+    const inView = enemies.list.filter((e) => !e.dead && view.contains(e.x, e.y));
+    let x;
+    let y;
+    if (inView.length) {
+      const e = inView[(Math.random() * inView.length) | 0];
+      x = e.x;
+      y = e.y;
+    } else {
+      x = view.x + Math.random() * view.width;
+      y = view.y + Math.random() * view.height;
+    }
+    const pal = this.palette;
+    combat.bolt(x + (Math.random() - 0.5) * 60, y - 420, x, y, pal.color, pal.core, 1.4);
+    combat.flash(x, y, 150, pal.color, 0.9, 200);
+    combat.shockwave(x, y, this.mod('skyRadius', 70) * player.stats.areaMul, pal.core);
+    combat.burst(x, y, pal.core, 8, 'spark', { speed: 280, life: 260, scale: 0.8 });
+    const R = this.mod('skyRadius', 70) * player.stats.areaMul;
+    const dmg = this.stats.damage * player.stats.damageMul * this.mod('skyMul', 1);
+    for (const e of grid.queryCircle(x, y, R, this._near2 || (this._near2 = []))) {
+      if (e.dead) continue;
+      this.hit(e, dmg, x, y, 0, { small: true, noTrait: true });
+      if (!e.dead) combat.status.shock(e);
+    }
+    this.skyCount = (this.skyCount || 0) + 1; // 测试脚本读取
   }
 
   // 离玩家最近且还没被这一轮闪电打过的敌人

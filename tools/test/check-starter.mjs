@@ -81,7 +81,7 @@ await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.sc
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/starter-vacuum.png` });
 await page.evaluate(() => { window.__ES.scene.getScene('Game').scene.resume(); });
-// 光风 极光旋刃
+// 光风 疾风射线（第三版：普通光束 + 学过的元素效果挂给被击中的目标）
 R.blade = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   const w = gs.weapons, up = gs.upgrades;
@@ -89,17 +89,15 @@ R.blade = await page.evaluate(() => {
   w.consumed.clear();
   for (const id of ['laser', 'tornado']) { w.add(id); while (w.levelOf(id) < 5) w.levelUp(id); }
   const f = []; up.fusionChoices(f);
-  const c = f.find((x) => x.id === 'laser' && x.material === 'tornado');
-  up.apply(c);
+  up.apply(f.find((x) => x.id === 'laser' && x.material === 'tornado'));
+  w.add('guard'); w.add('chain');
   const L = w.owned.get('laser');
   gs.enemies.releaseAll();
   const px = gs.player.x, py = gs.player.y;
   const t = gs.enemies.spawn('slime', px, py - 200, 1e3); t.speed = 0;
-  const ring = [];
-  for (let k = 0; k < 6; k++) { const a = k * 1.05; const e = gs.enemies.spawn('slime', t.x + Math.cos(a) * 70, t.y + Math.sin(a) * 70, 50); e.speed = 0; ring.push(e); }
-  let air = 0;
-  for (let i = 0; i < 45; i++) { gs.update(0, 33); air = Math.max(air, ring.filter((e) => e.airborne > 0).length); }
-  return { name: L.fusion.name, ringTicks: L.ringCount, ringHurt: ring.filter((e) => e.hp < e.maxHp).length, maxAirborne: air };
+  let burning = false, shocked = false;
+  for (let i = 0; i < 45; i++) { gs.update(0, 33); burning ||= t.burnTime > 0; shocked ||= t.shock > 0; }
+  return { name: L.fusion.name, learned: L.learnedElements().slice(), infuses: L.infuseCount || 0, ringTicks: L.ringCount || 0, burning, shocked };
 });
 await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.scene.pause(); });
 await page.waitForTimeout(400);
@@ -224,6 +222,39 @@ R.dual = await page.evaluate(async () => {
     out[name] = nums.slice(0, 2);
   }
   return out;
+});
+// 电 天雷 / 风 风暴眼（第二档觉醒）；黑洞落点离主角至少 200
+R.awaken2 = await page.evaluate(async () => {
+  const { MAIN_WEAPONS } = await import('./src/config/mains.js');
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  const res = {};
+  const setup = (id) => {
+    for (const [k, inst] of [...w.owned]) { inst.destroy(); w.owned.delete(k); }
+    w.consumed.clear();
+    w.add(id); while (w.levelOf(id) < 5) w.levelUp(id);
+    const inst = w.owned.get(id);
+    for (const a of MAIN_WEAPONS.find((m) => m.id === id).awaken) inst.awakenWith(a);
+    gs.enemies.releaseAll();
+    const p = gs.player;
+    for (let k = 0; k < 20; k++) { const a = Math.random() * 6.28, r = 150 + Math.random() * 200; const e = gs.enemies.spawn('slime', p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 1e3); e.speed = 0; }
+    return inst;
+  };
+  let inst = setup('chain');
+  for (let i = 0; i < 90; i++) gs.update(0, 33);
+  res.skyStrikes3s = inst.skyCount || 0;
+  inst = setup('tornado');
+  let maxAlive = 0, children = 0;
+  for (let i = 0; i < 150; i++) { gs.update(0, 33); maxAlive = Math.max(maxAlive, inst.pool.size); children = Math.max(children, inst.pool.active.filter((t) => t.child).length); }
+  res.tornadoMaxAlive = maxAlive; res.splitChildren = children;
+  inst = setup('voidorb');
+  const p = gs.player; p.hp = 1000; p.stats.maxHp = 1000;
+  for (const e of gs.enemies.list) e.speed = 70;
+  inst.timer = 0.01;
+  let minHoleDist = 1e9;
+  for (let i = 0; i < 90; i++) { gs.update(0, 33); for (const b of inst.pool.active) minHoleDist = Math.min(minHoleDist, Math.hypot(b.x - p.x, b.y - p.y)); }
+  res.holeMinDistFromPlayer = Math.round(minHoleDist);
+  return res;
 });
 R.errs = errs;
 console.log(JSON.stringify(R, null, 1));

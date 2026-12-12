@@ -223,9 +223,11 @@ export class Combat {
     if (!g) return;
     const pts = this.boltPath(x1, y1, x2, y2);
     g.clear();
-    this.ribbon(g, pts, 26 * width, color, 0.14);
-    this.ribbon(g, pts, 11 * width, color, 0.5);
-    this.ribbon(g, pts, 4 * width, core, 1);
+    // 用户 12-12：闪电亮度偏低 → 外层 0.14 → 0.24、中层 0.5 → 0.8、芯更粗，再加一条白热中线
+    this.ribbon(g, pts, 30 * width, color, 0.24);
+    this.ribbon(g, pts, 13 * width, color, 0.8);
+    this.ribbon(g, pts, 5.5 * width, core, 1);
+    this.ribbon(g, pts, 2.2 * width, 0xffffff, 1);
     g.setAlpha(1);
     this.scene.tweens.add({
       targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',

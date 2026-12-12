@@ -123,7 +123,33 @@ export class Tornado extends WeaponBase {
     combat.shockwave(t.x, t.y, t.radius * 2.2, this.palette.accent);
   }
 
+  spawnChild(p, side) {
+    const t = this.pool.obtain();
+    if (!t) return;
+    const pal = this.palette;
+    t.heading = p.heading + side * 0.9;
+    t.seed = Math.random() * 10;
+    t.radius = p.radius * 0.6;
+    t.dmg = p.dmg * 0.6;
+    t.pull = 0;
+    t.speed = p.speed * 1.2;
+    t.trailT = 0;
+    t.life = t.maxLife = 1.4;
+    t.child = true;
+    t.cx = p.x;
+    t.cy = p.y;
+    t.x = p.x;
+    t.y = p.y;
+    t.body.setTint(HEX.gale);
+    t.body2.setTint(HEX.gale);
+    t.base.setTint(pal.color);
+    t.halo.setTint(pal.accent);
+    for (const o of t.parts) o.setVisible(true);
+    t.dust = p.dust;
+  }
+
   release(t) {
+    t.child = false;
     for (const o of t.parts) o.setVisible(false);
     this.pool.release(t);
   }
@@ -212,6 +238,8 @@ export class Tornado extends WeaponBase {
 
       if (t.life <= 0) {
         if (t.pull > 0) this.fling(t);
+        // 风暴眼（风的第二档觉醒）：结束时分裂成两个小龙卷风，朝两侧继续推进
+        if (this.mod('split', false) && !t.child) for (const k of [-1, 1]) this.spawnChild(t, k);
         this.release(t);
       }
     });

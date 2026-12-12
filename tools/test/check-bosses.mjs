@@ -128,9 +128,10 @@ report.storm = await page.evaluate(() => {
   for (let k = 0; k < 6; k++) { const a = k * 1.05; const e = gs.enemies.spawn('slime', px + Math.cos(a) * 232, py + Math.sin(a) * 232, 400); e.speed = 0; edge.push(e); }
   const st = w.owned.get('storm');
   let strikes = 0; const orig = st.strike.bind(st); st.strike = (t) => { strikes++; orig(t); };
+  let total = 0; const od = gs.combat.damage.bind(gs.combat); gs.combat.damage = (e, a, o) => { const h = e.hp; od(e, a, o); total += Math.max(0, h - e.hp); };
   for (let i = 0; i < 45; i++) { gs.update(0, 33); for (const e of [...list, ...edge]) { e.hp = Math.max(e.hp, 1); } }
   const hurt = (L) => L.filter((e) => !e.dead && e.hp < e.maxHp).length;
-  return { owned: [...w.owned.keys()], wet: list.filter((e) => !e.dead && e.wet > 0).length, inner: list.length, innerHurt: hurt(list), edgeHurt: hurt(edge), strikesPerSec: +(strikes / 1.5).toFixed(1) };
+  return { owned: [...w.owned.keys()], wet: list.filter((e) => !e.dead && e.wet > 0).length, inner: list.length, innerHurt: hurt(list), edgeHurt: hurt(edge), strikesPerSec: +(strikes / 1.5).toFixed(1), dps: Math.round(total / 1.5) };
 });
 // 5) 土 · 岩盾改版：碰撞减伤 + 定期多段震地；升级回血 20%
 report.guard = await page.evaluate(() => {

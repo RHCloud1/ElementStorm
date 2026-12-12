@@ -70,21 +70,22 @@ export const WEAPONS = {
     marks: 3,                // 被劈满几次眩晕
     markTime: 2.5,           // 印记的有效时间
     stunTime: 0.9,
-    targets: 3,              // 每次最多劈几个敌人（用户：区域内最多 3 个目标被雷击）
+    targets: 5,              // 每次最多劈几个敌人（用户：区域内最多 3 个；12-12 又说攻击目标有点少、次数少 → 5）
     edgeBand: 22,            // 雷暴圈"碰到"的判定宽度（像素）
     edgeMul: 0.6,            // 碰到雷暴圈的伤害 = damage × 0.6
     edgeGap: 0.5,            // 同一敌人碰圈的伤害间隔
-    conductSpread: 0.35,     // 风暴触发的传导：电弧伤害比例（普通 0.6）、数量不限，整个风暴里潮湿的都被电到
+    conductSpread: 0.22,     // 风暴触发的传导：电弧伤害比例（普通 0.6）、数量不限，整个风暴里潮湿的都被电到
+    conductGap: 0,           // 传导没有间隔：每一道雷都会传导给风暴里所有潮湿的敌人（用户：圈里一个怪应该被电很多次）
     conductMax: 60,
     conductRadius: 470,      // 从风暴里任何一点都能覆盖整个风暴（直径 460）
     wetTick: 0.5,            // 风暴区域每隔多少秒给范围内所有敌人挂潮湿（用户：雷暴区域也能挂潮湿；潮湿可被风的扩散带出去）
     // 用户：雷暴略弱 → 伤害 20→24；改为每 0.32 秒劈 3 个（约 9.4 次/秒，原来 7.7）；加上区域潮湿，传导覆盖整个风暴、碰圈也受伤
     levels: [
-      { damage: 24, interval: 0.32, radius: 230, desc: '' },
-      { damage: 24, interval: 0.32, radius: 230, desc: '' },
-      { damage: 24, interval: 0.32, radius: 230, desc: '' },
-      { damage: 24, interval: 0.32, radius: 230, desc: '' },
-      { damage: 24, interval: 0.32, radius: 230, desc: '' },
+      { damage: 24, interval: 0.3, radius: 230, desc: '' },
+      { damage: 24, interval: 0.3, radius: 230, desc: '' },
+      { damage: 24, interval: 0.3, radius: 230, desc: '' },
+      { damage: 24, interval: 0.3, radius: 230, desc: '' },
+      { damage: 24, interval: 0.3, radius: 230, desc: '' },
     ],
   },
 
@@ -114,8 +115,8 @@ export const WEAPONS = {
     desc: '一堵沙墙扫过整个屏幕：砂石伤害并致盲（乱走、不造成碰撞伤害、受伤 +15%）',
     speed: 520,              // 沙墙推进速度
     travel: 760,             // 每堵墙推进距离（两堵相反方向，合起来扫过整个屏幕）
-    carry: 0.8,              // 被卷的敌人跟随沙墙的速度比例
-    carryMax: 220,           // 每次最多把一只怪卷走多远
+    carry: 0.6,              // 被卷的敌人跟随沙墙的速度比例
+    carryMax: 120,           // 每次最多把一只怪卷走多远（用户 12-12：击退太远 220 → 120）
     length: 980,             // 沙墙长度（垂直于推进方向，盖住屏幕宽度）
     band: 70,                // 沙墙半厚度（命中判定）
     blind: 2.2,              // 致盲秒数

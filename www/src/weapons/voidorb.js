@@ -10,6 +10,8 @@ import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
+const HOLE_MIN = 200;   // 满级黑洞的落点至少离主角这么远
+const PULL_SAFE = 160;  // 球离主角这么近时不吸（再远 80 像素逐渐恢复）
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -66,25 +68,53 @@ export class VoidOrb extends WeaponBase {
     return best;
   }
 
+  // 黑洞落点（用户 12-12：吸附有时负收益，很远把怪吸到脸上会扣血）：离主角 HOLE_MIN 以外、敌人最密集的位置
+  holeSpot() {
+    const { player, grid, enemies } = this.ctx;
+    const list = enemies.list;
+    let best = null;
+    let bestN = -1;
+    const tmp = [];
+    for (let k = 0; k < 14 && list.length; k++) {
+      const e = list[(Math.random() * list.length) | 0];
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < HOLE_MIN || d > this.def.range) continue;
+      const n = grid.queryCircle(e.x, e.y, 120, tmp).length;
+      if (n > bestN) { bestN = n; best = e; }
+    }
+    return best;
+  }
+
   fire() {
-    const t = this.nearest();
-    if (!t) return false;
     const { player } = this.ctx;
     const count = this.stats.count + Math.min(this.def.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
+    // 满级黑洞：直接在远处的敌群里出现（不从主角身上慢慢飘过去，避免把怪吸到主角脸上）
+    if (this.stats.blackHole) {
+      const spot = this.holeSpot();
+      if (!spot) return false;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        this.spawn(0, spot.x + (count > 1 ? Math.cos(a) * 90 : 0), spot.y + (count > 1 ? Math.sin(a) * 90 : 0));
+      }
+      return true;
+    }
+    const t = this.nearest();
+    if (!t) return false;
     const base = Math.atan2(t.y - player.y, t.x - player.x);
     for (let i = 0; i < count; i++) this.spawn(base + (i - (count - 1) / 2) * 0.45);
     return true;
   }
 
-  spawn(angle) {
+  spawn(angle, atX = null, atY = null) {
     const b = this.pool.obtain();
     if (!b) return;
     const { player } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
     const sp = this.def.speed * this.mod('speedMul', 1) * (this.stats.blackHole ? this.def.holeSpeed : 1); // 满级黑洞几乎停住
-    b.x = player.x;
-    b.y = player.y - 10;
+    b.x = atX ?? player.x;
+    b.y = atY ?? player.y - 10;
     b.vx = Math.cos(angle) * sp;
     b.vy = Math.sin(angle) * sp;
     b.r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
@@ -132,19 +162,22 @@ export class VoidOrb extends WeaponBase {
         b.motes.emitParticleAt(b.x + Math.cos(a) * r * 1.6, b.y + Math.sin(a) * r * 1.6, 1);
       }
 
-      // 吸引：外圈的敌人往球心拉（满级黑洞：一直吸到中间、吸住的不造成碰撞伤害）；× 韧性
+      // 吸引：外圈的敌人往球心拉（满级黑洞：一直吸到中间）；× 韧性；被吸的怪不造成碰撞伤害。
+      // 球离主角太近（PULL_SAFE 以内）时不吸——避免把怪吸到主角脸上（用户：负收益）
       const hole = !!this.stats.blackHole;
       const pr = r * d.pullRange * (hole ? 1.15 : 1);
       const pull = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
-      for (const e of grid.queryCircle(b.x, b.y, pr, near)) {
+      const pd = Math.hypot(b.x - this.ctx.player.x, b.y - this.ctx.player.y);
+      const safeK = Math.max(0, Math.min(1, (pd - PULL_SAFE) / 80));
+      for (const e of safeK > 0 ? grid.queryCircle(b.x, b.y, pr, near) : []) {
         if (e.dead || e.airborne > 0) continue;
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const step = Math.min(dist, pull * (e.ccMul ?? 1) * dt);
+        const step = Math.min(dist, pull * safeK * (e.ccMul ?? 1) * dt);
         e.x += (dx / dist) * step;
         e.y += (dy / dist) * step;
-        if (hole && !e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
+        if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
       }
       if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, r); // 冰（永冻奇点）：球挡子弹
       // 伤害：球内的敌人每 tick 秒一次，附带最大生命百分比

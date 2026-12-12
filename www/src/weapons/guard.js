@@ -8,6 +8,7 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { ELEMENTS } from '../config/elements.js';
 import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -34,15 +35,20 @@ export class Guard extends WeaponBase {
     this._near = [];
   }
 
+  // 冻土（用户 12-12：保留土元素的外观，改成冰元素的颜色）：石块 / 岩刺 / 冲击环都用冰色
+  get mainColor() {
+    return this.fused === 'ice' ? ELEMENTS.ice.color : this.palette.color;
+  }
+
   applyTint() {
     const pal = this.palette;
     if (this.tintedAs === pal) return;
     this.tintedAs = pal;
     for (const p of this.stones) {
-      p.setTint(pal.color);
+      p.setTint(this.mainColor);
       p.glow.setTint(pal.accent);
     }
-    this.crack.setTint(pal.dark ?? 0x000000);
+    this.crack.setTint(this.fused === 'ice' ? 0x1a3a5a : (pal.dark ?? 0x000000));
   }
 
   update(dt) {
@@ -93,20 +99,42 @@ export class Guard extends WeaponBase {
     if (R0 <= 0) return;
     const { player, grid, scene } = this.ctx;
     const R = R0 * player.stats.areaMul;
-    if (!this.frost) {
-      this.frost = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
-      this.frostEdge = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD);
-      this.frostDust = this.ctx.combat.emitter('shard', this.palette.accent, { speed: 30, life: 600, scale: 0.18 });
+    // 玄冰阵（用户：那圈冰环不要了，改成地面上的冰刺）：范围内不断有小冰刺从地面冒出、停一会儿、缩回去（跟着主角）
+    if (!this.iceSpikes) {
+      this.iceSpikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy - 1).setBlendMode(ADD), 40);
+      this.frostDust = this.ctx.combat.emitter('shard', ELEMENTS.ice.core, { speed: 30, life: 600, scale: 0.16 });
+      this.iceT = 0;
     }
     const on = player.alive;
-    this.frost.setVisible(on).setPosition(player.x, player.y).setTint(this.palette.accent).setScale((R * 2.3) / 128).setAlpha(0.2);
-    this.frostEdge.setVisible(on).setPosition(player.x, player.y).setTint(this.palette.accent).setScale(R / 118).setAlpha(0.3);
-    if (!on) return;
-    if (Math.random() < 0.4) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.sqrt(Math.random()) * R;
-      this.frostDust.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
+    if (on) {
+      this.iceT -= dt;
+      while (this.iceT <= 0) {
+        this.iceT += 0.05;
+        const k = this.iceSpikes.obtain();
+        if (!k) break;
+        const a = Math.random() * Math.PI * 2;
+        const d = (0.25 + Math.sqrt(Math.random()) * 0.75) * R;
+        k.ox = Math.cos(a) * d;
+        k.oy = Math.sin(a) * d * 0.85;
+        k.t = 0;
+        k.life = 0.7 + Math.random() * 0.5;
+        k.base = 0.35 + Math.random() * 0.3;
+        k.setTint(Math.random() < 0.5 ? ELEMENTS.ice.color : 0x9fd6ff).setFlipX(Math.random() < 0.5).setAlpha(0.9);
+      }
+      if (Math.random() < 0.3) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * R;
+        this.frostDust.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
+      }
     }
+    this.iceSpikes.forEachActive((k) => {
+      k.t += dt;
+      const up = Math.min(1, k.t / 0.1);
+      const down = Math.max(0, (k.t - (k.life - 0.2)) / 0.2);
+      k.setPosition(player.x + k.ox, player.y + k.oy + 10).setScale(k.base, k.base * up * (1 - down * 0.8)).setAlpha(0.9 * (1 - down));
+      if (k.t >= k.life || !on) this.iceSpikes.release(k);
+    });
+    if (!on) return;
     blockCircle(this.ctx.scene, player.x, player.y, R); // 冰（冻土）：冻土范围挡子弹
     const slow = this.mod('frostSlow', 0.3);
     for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
@@ -151,7 +179,7 @@ export class Guard extends WeaponBase {
       const d = r * (0.72 + Math.random() * 0.2);
       this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, k * 0.012);
     }
-    combat.shockwave(player.x, player.y, r, pal.color);
+    combat.shockwave(player.x, player.y, r, this.mainColor);
     combat.burst(player.x, player.y, pal.core, 8 + i * 4, 'ember', { speed: 200 + i * 80, life: 450, scale: 0.9 });
     this.crack.setVisible(true).setPosition(player.x, player.y + 12).setScale((r * 2) / 128, r / 128).setAlpha(0.8);
     this.crackT = 0.6;
@@ -163,7 +191,7 @@ export class Guard extends WeaponBase {
     if (!k) return;
     k.t = -delay;
     k.base = 0.75 + Math.random() * 0.35;
-    k.setPosition(x, y).setTint(this.palette.color).setScale(k.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+    k.setPosition(x, y).setTint(this.mainColor).setScale(k.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
   }
 
   updateSpikes(dt) {
@@ -194,9 +222,6 @@ export class Guard extends WeaponBase {
     }
     this.spikes.forEachActive((k) => this.spikes.release(k));
     this.crack.setVisible(false);
-    if (this.frost) {
-      this.frost.setVisible(false);
-      this.frostEdge.setVisible(false);
-    }
+    if (this.iceSpikes) this.iceSpikes.releaseAll();
   }
 }

@@ -156,12 +156,13 @@ export class Reactions {
     const max = (wd && wd.conductMax) || r.max;
     const spread = (wd && wd.conductSpread) || r.spread;
     const radius = (wd && wd.conductRadius) || r.radius;
+    const gap = wd && wd.conductGap !== undefined ? wd.conductGap : r.gap; // 雷霆风暴：0 = 每道雷都传导
     const c = this.combat;
     const now = c.scene.time.now / 1000;
     const near = this.grid.queryCircle(e.x, e.y, radius, this._near);
     let n = 0;
     for (const o of near) {
-      if (o === e || o.dead || o.wet <= 0 || (o.conductAt && now - o.conductAt < r.gap)) continue;
+      if (o === e || o.dead || o.wet <= 0 || (o.conductAt && now - o.conductAt < gap)) continue;
       o.conductAt = now;
       if (n < 12) c.bolt(e.x, e.y, o.x, o.y, HEX.thunder, ELEMENTS.thunder.core, 0.6); // 电弧画面最多 12 道，其余只结算伤害
       c.damage(o, amount * spread * r.mul, { fromX: e.x, fromY: e.y, color: '#d6d0ff', small: true, fx: 'thunder' });
