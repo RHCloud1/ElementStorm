@@ -30,7 +30,7 @@ R.awakened = await page.evaluate(async () => {
 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/debug-panel.png` });
-for (const name of ['毒冰棱', '裂地光束', '蚀骨射线', '真空射线', '极光旋刃']) {
+for (const name of ['毒冰棱', '磐石射线', '蚀骨射线', '真空射线', '极光旋刃']) {
   const r = await page.evaluate((name) => {
     const dbg = window.__ES.scene.getScene('Debug');
     const gs = window.__ES.scene.getScene('Game');

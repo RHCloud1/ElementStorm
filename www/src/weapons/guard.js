@@ -170,6 +170,12 @@ export class Guard extends WeaponBase {
       if (e.dead) continue;
       this.waveHits++;
       this.hit(e, dmg, player.x, player.y, 240); // × 土的击退倍率 2 → 强击退
+      // 重力震地（暗土）：被震到的敌人被重力压住减速
+      const gs = this.mod('gravSlow', 0);
+      if (gs > 0 && !e.dead) {
+        e.fieldSlow = Math.max(e.fieldSlow, gs);
+        e.fieldSlowT = Math.max(e.fieldSlowT, this.mod('gravTime', 1.5));
+      }
       if (!e.dead && this.mod('quakeChill', 0)) combat.status.chill(e, this.mod('quakeChill', 0)); // 冻土：额外叠寒冷
     }
     // 岩刺：沿这一段的外缘一圈（越外圈越多）

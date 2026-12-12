@@ -68,10 +68,10 @@ export class WeaponBase {
     if (!this.fused) {
       this._pal = { ...own, accent: own.color };
     } else if (this.def.mainElement === 'light') {
-      const m = ELEMENTS[this.fused];
+      const m = ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused] || LIGHT;
       this._pal = { ...m, accent: m.color };
     } else {
-      const m = ELEMENTS[this.fused];
+      const m = ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused] || LIGHT; // 暗融合进元素技能：点缀用暗的紫色
       this._pal = { name: own.name, color: own.color, core: m.color, accent: m.color, css: own.css, text: m.text, dark: own.dark, scorch: own.scorch };
     }
     return this._pal;

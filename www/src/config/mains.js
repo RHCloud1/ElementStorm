@@ -6,8 +6,9 @@
 export const MAIN_WEAPONS = [
   { id: 'laser', el: 'light', tag: '单体 · 持续照射', unlock: null,
     awaken: [
-      { name: '专注极限', desc: '专注上限 ×4 → ×6，光束更粗，伤害 ×1.3', mods: { rampMaxMul: 1.5, widthMul: 1.2 }, dmgMul: 1.3 },
-      { name: '棱镜分光', desc: '额外分出 2 道光束照射其他敌人，穿透 +2', mods: { beamsAdd: 2, pierceAdd: 2 }, dmgMul: 1 },
+      // 用户 12-12：光不能给穿透（太强、比光电还强）；光的特点是目标离开范围专注就重算，所以射程和专注对光最重要
+      { name: '专注极限', desc: '专注上限 ×4 → ×6，光束更粗，伤害 ×1.2', mods: { rampMaxMul: 1.5, widthMul: 1.2 }, dmgMul: 1.2 },
+      { name: '余辉', desc: '换目标时保留 60% 的专注，射程 +20%，专注叠得快 50%，伤害 ×1.1', mods: { focusKeep: 0.6, rangeMul: 1.2, rampRateMul: 1.5 }, dmgMul: 1.1 },
     ] },
   { id: 'voidorb', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
     awaken: [

@@ -51,11 +51,13 @@ export const PAIRS = [
   { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xffe0a0 }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
   { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
   // 暗（虚空主武器）：第一版（用户 2026-12-12：组合要完善，不能有落单的技能，先有再改）
-  { els: ['void', 'fire'],    host: 'voidorb', name: '炼狱黑洞', desc: '虚空球燃起黑炎，穿过的敌人叠灼烧，球变大，伤害 ×2', mods: { radiusMul: 1.1 }, dual: true, dmgMul: 2 },
-  { els: ['void', 'ice'],     host: 'voidorb', name: '永冻奇点', desc: '球内敌人叠寒冷直到冻结，球变大，伤害 ×2', mods: { radiusMul: 1.15 }, dmgMul: 2 },
-  { els: ['void', 'thunder'], host: 'voidorb', name: '雷暴奇点', desc: '球内敌人感电（潮湿时传导），虚空球 +1，伤害 ×1.8', mods: { countAdd: 1 }, dmgMul: 1.8 },
-  { els: ['void', 'water'],   host: 'voidorb', name: '深渊漩涡', desc: '吸力 ×1.8、范围 ×1.35，球内敌人潮湿，伤害 ×2', mods: { radiusMul: 1.35, pullMul: 1.8 }, dmgMul: 2 },
-  { els: ['void', 'wind'],    host: 'voidorb', name: '虚空风暴', desc: '飞得更快更远、虚空球 +1，扩散球内敌人身上的灼烧 / 中毒 / 潮湿，伤害 ×1.8', mods: { countAdd: 1, speedMul: 1.6, lifeMul: 1.3 }, dmgMul: 1.8 },
+  // 暗系融合第二版（用户 12-12：暗的攻击形态不算特别好，融合时以其他元素的形态为主；除了光暗其他暗相关技能都不太好）→
+  // 主体换成另一个元素的技能，暗加上最大生命百分比伤害（pctHp，每次命中；精英一半 / Boss 四分之一）+ 一个暗的特点；颜色主体色 + 暗紫点缀
+  { els: ['void', 'fire'],    host: 'flame', name: '冥焰喷射', desc: '黑紫色的冥焰：喷射每次命中额外造成最大生命 0.4% 伤害（越厚的怪越疼），火焰更长，伤害 ×2.2', mods: { pctHp: 0.004, lengthMul: 1.1 }, dmgMul: 2.2 },
+  { els: ['void', 'ice'],     host: 'orbit', name: '虚空冰棱', desc: '冰锥带着虚空：每次命中额外造成最大生命 1.5% 伤害，冰锥 +1，伤害 ×2.2', mods: { pctHp: 0.015, countAdd: 1 }, dmgMul: 2.2 },
+  { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 ×2.2', mods: { pctHp: 0.02, targetsAdd: 1 }, dmgMul: 2.2 },
+  { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 ×2.2', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
+  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 ×2.4', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.15 }, dmgMul: 2.4 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
@@ -88,8 +90,9 @@ export const PAIRS = [
   // 沸腾潮汐（第一版）：潮汐环 ← 烈焰领域，水波带火：灼烧 + 潮湿，火打潮湿触发蒸发
   { els: ['water', 'fire'], host: 'nova', name: '沸腾潮汐', desc: '滚烫的潮汐：灼烧 + 潮湿（火打潮湿触发蒸发），范围 ×1.15、波数 +1，伤害 ×2',
     mods: { radiusMul: 1.15, wavesAdd: 1, boilFx: true }, dmgMul: 2 }, // boilFx：水环内侧火环 + 火苗 + 蒸汽（用户：火直接没了）
-  { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',
-    mods: { widthMul: 1.8, pierceAdd: 2, splashRadius: 95, splashMul: 0.5, splashTrait: true, splashKnock: 240 }, dmgMul: 2 },
+  // 高压水炮（用户 12-12：水枪没问题，主要就是给周围挂潮湿；光不给穿透）→ 去掉穿透，目标周围 140 内水花四溅：全部潮湿 + 轻击退
+  { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2.2，更粗的水柱；目标周围一大片水花四溅：范围内的敌人全部潮湿（配合电的传导）并被轻轻推开',
+    mods: { widthMul: 1.8, splashRadius: 140, splashMul: 0.4, splashTrait: true, splashKnock: 120 }, dmgMul: 2.2 },
   // 火
   // 灼热射线（用户：太弱）→ ×3.2；第二次（用户：按现在的火元素改成目标身后扇形火焰穿透，被烧到就短暂持续灼烧，伤害再提一点）
   //   → 伤害 ×3.6；圆形溅射换成从目标身上穿透出去的扇形火焰（长 170、半角 0.45 弧度），扇形内 0.4 倍伤害 + 1.5 秒持续灼烧
@@ -111,8 +114,7 @@ export const PAIRS = [
   // 光毒：蚀骨射线（用户 12-12：光毒没试过，看看能不能改；原"腐蚀射线"目标周围中毒）→ 目标脚下不断滴毒液成毒滩，光束对中毒的敌人每层 +8% 伤害
   { els: ['poison', 'light'], host: 'laser', name: '蚀骨射线', desc: '毒光束：目标脚下每 0.6 秒滴下一滩毒液（3 秒，范围内敌人持续中毒），光束对中毒的敌人每层中毒伤害 +8%（最多 10 层 = +80%），伤害 ×2.2',
     mods: { toxEvery: 0.6, toxRadius: 75, toxLife: 3, toxMul: 0.4, toxPerStack: 0.08 }, dmgMul: 2.2 },
-  { els: ['void', 'poison'], host: 'voidorb', name: '腐蚀奇点', desc: '球内敌人叠中毒（易伤、死亡传染），球变大、持续更久，伤害 ×2',
-    mods: { radiusMul: 1.15, lifeMul: 1.2 }, dmgMul: 2 },
+  { els: ['void', 'poison'], host: 'trail', name: '蚀魂毒沼', desc: '黑紫色的毒沼：每次结算额外造成最大生命 0.6% 伤害（越厚的怪越疼），毒沼更宽，伤害 ×2', mods: { pctHp: 0.006, radiusMul: 1.2 }, dmgMul: 2 },
   // 土
   // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
   { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
@@ -120,10 +122,10 @@ export const PAIRS = [
   { els: ['thunder', 'earth'], host: 'chain', result: 'rodpillar', name: '雷岩柱', desc: '在敌群中升起避雷岩柱：升起时震伤并眩晕周围的敌人，之后不断引雷劈向周围最多 3 个敌人（潮湿的优先，可触发传导），最多同时 3 根', mods: {} },
   // 光土：裂地光束（用户 12-12：光土的不好；原"岩爆射线"目标周围岩爆）→ 光束在地上烧出裂缝，每 0.8 秒整条线爆出岩刺：
   // 线上的敌人受伤、短暂眩晕、被推到光束两侧
-  { els: ['earth', 'light'], host: 'laser', name: '裂地光束', desc: '光束在地上烧出裂缝，每 0.8 秒整条裂缝爆出一排岩刺：线上的敌人受到 1.2 倍伤害、眩晕 0.3 秒并被推开，穿透 +2，伤害 ×2.2',
-    mods: { widthMul: 1.3, pierceAdd: 2, faultEvery: 0.8, faultWidth: 50, faultMul: 1.2, faultStun: 0.3, faultPush: 260 }, dmgMul: 2.2 },
-  { els: ['void', 'earth'], host: 'voidorb', name: '重力坍缩', desc: '吸力 ×1.6，球内敌人眩晕，球变大，伤害 ×2',
-    mods: { pullMul: 1.6, radiusMul: 1.1 }, dmgMul: 2 },
+  // 磐石射线（用户 12-12：光土怪怪的、光不给穿透；裂地光束代码保留不用）→ 每 1 秒目标脚下爆出一圈岩刺：目标 1.5 倍伤害，周围敌人被往远处震开、突进被打断
+  { els: ['earth', 'light'], host: 'laser', name: '磐石射线', desc: '更粗的光束，每 1 秒在目标脚下爆出一圈岩刺：目标受到 1.5 倍伤害，周围的敌人被往远离你的方向震开（并打断突进），伤害 ×2.4',
+    mods: { widthMul: 1.3, rockEvery: 1, rockMul: 1.5, rockRadius: 90, rockPush: 260 }, dmgMul: 2.4 },
+  { els: ['void', 'earth'], host: 'guard', name: '重力震地', desc: '震地带着重力：每段震地额外造成最大生命 3% 伤害，被震到的敌人被重力压住减速 45%（1.5 秒），震地范围 ×1.2，伤害 ×2', mods: { pctHp: 0.03, quakeRadiusMul: 1.2, gravSlow: 0.45, gravTime: 1.5 }, dmgMul: 2 },
 ];
 
 // 技能的元素（主武器：激光 = 光、虚空 = 暗）

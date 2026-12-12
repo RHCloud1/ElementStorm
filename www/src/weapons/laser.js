@@ -67,7 +67,8 @@ export class Laser extends WeaponBase {
 
   get range() {
     // 融合后的光束不管是什么元素至少 +30% 射程（用户）；闪电束自己 ×2.2
-    const rm = this.fused ? Math.max(FUSED_RANGE_MIN, this.mod('rangeMul', 1)) : 1;
+    // 未融合时也读 rangeMul（光的觉醒"余辉"射程 +20%）；所有光束射程都不超过闪电束（用户：其他射线攻击距离不能比电远）
+    const rm = this.fused ? Math.max(FUSED_RANGE_MIN, this.mod('rangeMul', 1)) : this.mod('rangeMul', 1);
     return (this.stats.range ?? this.def.range) * rm * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
   }
 
@@ -151,7 +152,7 @@ export class Laser extends WeaponBase {
 
       // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
       b.focusT = (b.focusT || 0) + dt;
-      const ramp = s.ramp ? Math.min(this.def.rampMax * this.mod('rampMaxMul', 1), 1 + this.def.rampRate * b.focusT) : 1;
+      const ramp = s.ramp ? Math.min(this.def.rampMax * this.mod('rampMaxMul', 1), 1 + this.def.rampRate * this.mod('rampRateMul', 1) * b.focusT) : 1;
 
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
       b.tickT -= dt;
@@ -164,6 +165,7 @@ export class Laser extends WeaponBase {
         this.bladeRing(b, t, dmg, tick);
         this.faultLine(b, dmg, px, py, ux, uy, Math.min(len, dist + 60), tick);
         this.toxDrop(b, t, dmg, tick);
+        this.rockBurst(b, t, dmg, tick, px, py);
         this.splash(t, dmg, px, py, tick);
         if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
         if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
@@ -348,12 +350,6 @@ export class Laser extends WeaponBase {
     if (e.burnTime > 0) bonus *= this.mod('burnBonus', 1); // 灼热射线：打灼烧中的目标增伤
     this.hit(e, dmg * bonus, px, py, 0, { small: true, noTrait: this.mod('noTrait', false) });
     if (e.dead) return;
-    // 真空射线（光暗）：额外造成最大生命百分比伤害（暗的特色；精英一半、Boss 四分之一）
-    const pct = this.mod('pctHp', 0);
-    if (pct > 0) {
-      this.ctx.combat.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: '#c9a2ff' });
-      if (e.dead) return;
-    }
     // 冷冻光束：被照射的目标大幅减速（借用领域减速字段，status.js 每帧处理）
     const slow = this.mod('slowTarget', 0);
     if (slow > 0) {
@@ -522,7 +518,7 @@ export class Laser extends WeaponBase {
 
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
-    if (b.target !== t) b.focusT = 0; // 换目标：专注清零
+    if (b.target !== t) b.focusT = (b.focusT || 0) * this.mod('focusKeep', 0); // 换目标：专注清零（觉醒"余辉"保留一部分）
     b.target = t;
     if (t) t._laserLock = true;
   }
@@ -597,6 +593,47 @@ export class Laser extends WeaponBase {
     }
     this.ctx.scene.cameras.main.shake(60, 0.002);
     this.faults = (this.faults || 0) + 1; // 测试脚本读取
+  }
+
+  // 磐石射线（光 + 土，用户 12-12：光土怪怪的；光不给穿透）：每 rockEvery 秒目标脚下爆出一圈岩刺：
+  // 目标受 rockMul 倍伤害，rockRadius 内的敌人被往远离主角的方向震开（土系命中自带打断突进）
+  rockBurst(b, t, dmg, tick, px, py) {
+    const every = this.mod('rockEvery', 0);
+    if (every <= 0 || !t || t.dead) return;
+    b.rockT = (b.rockT ?? every * 0.5) - tick;
+    if (b.rockT > 0) return;
+    b.rockT = every;
+    const { scene, grid, combat, player } = this.ctx;
+    if (!this.spikes) {
+      this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 60);
+      this.spikeDust = combat.emitter('ember', ELEMENTS.earth.color, { speed: 120, life: 400, scale: 0.8 });
+    }
+    const R = this.mod('rockRadius', 90) * player.stats.areaMul;
+    const x = t.x;
+    const y = t.y;
+    for (let k = 0; k < 9; k++) {
+      const s = this.spikes.obtain();
+      if (!s) break;
+      const a = (k / 9) * Math.PI * 2 + Math.random() * 0.3;
+      const d = k === 0 ? 0 : R * (0.45 + Math.random() * 0.35);
+      s.t = -k * 0.01;
+      s.base = k === 0 ? 1.5 : 0.9 + Math.random() * 0.4;
+      s.setPosition(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 14).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+    }
+    this.spikeDust.emitParticleAt(x, y, 6);
+    combat.shockwave(x, y, R, ELEMENTS.earth.color);
+    this.hit(t, dmg * this.mod('rockMul', 1.5), px, py, 0, { noTrait: true });
+    const push = this.mod('rockPush', 260);
+    for (const e of grid.queryCircle(x, y, R, this._near)) {
+      if (e.dead) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const dd = Math.hypot(dx, dy) || 1;
+      const k = push * (1 - (e.kbResist || 0)) * Math.min(1, e.ccMul ?? 1);
+      e.kbX += (dx / dd) * k;
+      e.kbY += (dy / dd) * k;
+    }
+    this.rocks = (this.rocks || 0) + 1; // 测试脚本读取
   }
 
   updateSpikes(dt) {

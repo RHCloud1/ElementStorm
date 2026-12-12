@@ -33,7 +33,7 @@ const r = await page.evaluate(async ([name, frames]) => {
   for (let i = 0; i < frames; i++) { gs.update(0, 33); frozenMax = Math.max(frozenMax, gs.enemies.list.filter((e) => e.frozen > 0).length); }
   gs.scene.pause();
   const L = gs.enemies.list;
-  return { owned: [...w.owned.keys()], frozenMax, hurt: L.filter((e) => e.hp < e.maxHp).length, alive: L.length, impacts, seconds: +(frames * 0.033).toFixed(1) };
+  return { owned: [...w.owned.keys()], frozenMax, hurt: L.filter((e) => e.hp < e.maxHp).length, wet: L.filter((e) => e.wet > 0).length, alive: L.length, impacts, seconds: +(frames * 0.033).toFixed(1) };
 }, [name, +(framesArg || 30)]);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/focus.png` });

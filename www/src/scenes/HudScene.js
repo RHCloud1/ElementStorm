@@ -326,7 +326,7 @@ export class HudScene extends Phaser.Scene {
       o.icon.setVisible(on);
       o.lv.setVisible(on);
       if (!on) return;
-      const el = inst.fused ? ELEMENTS[inst.fused] : inst.def.element ? ELEMENTS[inst.def.element] : MAIN_ELEMENTS[inst.def.mainElement];
+      const el = inst.fused ? (ELEMENTS[inst.fused] || MAIN_ELEMENTS[inst.fused]) : inst.def.element ? ELEMENTS[inst.def.element] : MAIN_ELEMENTS[inst.def.mainElement];
       const fused = !!(inst.fused || inst.fusion); // 融合 / 合成出来的技能都算（红色）
       o.ring.setFillStyle(levelColor(inst.level, fused), 1).setStrokeStyle(2, el ? el.color : HEX.uiBorder, 1);
       // 图标统一用元素字（用户）：普通技能一个字；融合 / 合成显示两个元素字（如"电冰"）

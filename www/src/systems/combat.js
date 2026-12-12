@@ -63,7 +63,8 @@ export class Combat {
     if (e.dead || amount <= 0) return;
     this.hitSeq++;
     const w = opts.weapon;
-    const element = w.fused || w.def.element;
+    // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
+    const element = (w.fused && ELEMENTS[w.fused] ? w.fused : null) || w.def.element;
     const lv = w.fused ? 5 : w.level;
     const o = this._opts;
     o.element = element;
@@ -100,6 +101,9 @@ export class Combat {
     } else {
       this.damage(e, amount, o);
     }
+    // 暗的特色：最大生命百分比伤害（暗系融合 / 真空射线，mod pctHp；精英一半、Boss 四分之一）
+    const pct = w.mod ? w.mod('pctHp', 0) : 0;
+    if (pct > 0 && !e.dead) this.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: MAIN_ELEMENTS.void.text });
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
     if (!e.dead) {
       // 元素累积：技能带的所有元素都累积（融合 / 合成技能两个元素都算；用户：所有属性的额外效果在融合后的新技能都具备）
@@ -118,7 +122,8 @@ export class Combat {
   secondElement(w, first) {
     if (w.fused) {
       const host = w.def.element || w.def.mainElement || 'light';
-      return host !== first ? host : null;
+      const other = host !== first ? host : w.fused; // 暗融合进火：第一部分是火，第二部分是暗
+      return other !== first ? other : null;
     }
     if (w.fusion && w.fusion.result === w.id && w.fusion.els) return w.fusion.els.find((el) => el !== first) || null;
     return null;

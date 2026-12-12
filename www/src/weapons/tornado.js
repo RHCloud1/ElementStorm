@@ -6,7 +6,7 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
-import { ELEMENTS } from '../config/elements.js';
+import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 
@@ -94,7 +94,7 @@ export class Tornado extends WeaponBase {
     t.cy = player.y + Math.sin(t.heading) * ahead;
     t.x = t.cx;
     t.y = t.cy;
-    const bodyColor = this.fused ? mixHex(HEX.gale, ELEMENTS[this.fused].color, 0.6) : HEX.gale;
+    const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, 0.6) : HEX.gale;
     t.body.setTint(bodyColor);
     t.body2.setTint(bodyColor);
     t.base.setTint(pal.color);     // 风的绿色

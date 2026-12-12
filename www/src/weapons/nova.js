@@ -107,6 +107,12 @@ export class Nova extends WeaponBase {
         if (e.dead || e.novaHit === w.id) continue;
         e.novaHit = w.id;
         this.hit(e, w.dmg, px, py, w.kb);
+        // 深渊潮汐（暗水）：被冲到的敌人陷入深渊减速
+        const ns = this.mod('novaSlow', 0);
+        if (ns > 0 && !e.dead) {
+          e.fieldSlow = Math.max(e.fieldSlow, ns);
+          e.fieldSlowT = Math.max(e.fieldSlowT, this.mod('novaSlowTime', 2));
+        }
       }
 
       if (k >= 1) {
