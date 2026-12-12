@@ -21,11 +21,12 @@ const r = await page.evaluate(async ([name, frames]) => {
   window.__ES.scene.getScene('Hud').openDebug();
   await new Promise((res) => { const chk = () => (window.__ES.scene.getScene('Debug').gs ? res() : setTimeout(chk, 50)); chk(); });
   const dbg = window.__ES.scene.getScene('Debug');
-  dbg.makePair(PAIRS.find((x) => x.name === name));
+  if (name.startsWith('@')) dbg.toggleSkill(name.slice(1)); // @技能id：单个技能满级
+  else dbg.makePair(PAIRS.find((x) => x.name === name));
   dbg.scene.stop(); gs.scene.resume();
   gs.enemies.releaseAll();
   const px = gs.player.x, py = gs.player.y;
-  for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28, rr = 110 + (k % 3) * 60; const e = gs.enemies.spawn('slime', px + Math.cos(a) * rr, py + Math.sin(a) * rr - 40, 60); e.speed = 0; }
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28, rr = 110 + (k % 3) * 60; const e = gs.enemies.spawn('slime', px + Math.cos(a) * rr, py + Math.sin(a) * rr - 40, name.startsWith('@') ? 3 : 60); e.speed = 0; }
   let frozenMax = 0, impacts = 0;
   const M = w.owned.get('meteor');
   if (M) { const orig = M.impact.bind(M); M.impact = (m) => { impacts++; orig(m); }; }

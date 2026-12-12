@@ -23,6 +23,7 @@ function mixHex(a, b, t) {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 }
 // 火焰旋风留下的火焰地面
+const PULL_RANGE = 1.9; // 漩涡吸引范围 = 半径 × 1.9（用户 12-12：风的吸取范围太大 2.6 → 1.9，吸是暗的特色）
 const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰减，约抛出 140 像素，别抛出屏幕）
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
@@ -106,7 +107,7 @@ export class Tornado extends WeaponBase {
   fling(t) {
     const { player, grid, combat } = this.ctx;
     const power = this.mod('fling', FLING);
-    for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, this._near)) {
+    for (const e of grid.queryCircle(t.x, t.y, t.radius * PULL_RANGE, this._near)) {
       if (e.dead || e.boss) continue;
       let dx = e.x - player.x;
       let dy = e.y - player.y;
@@ -189,7 +190,7 @@ export class Tornado extends WeaponBase {
 
       // 吸引（只有漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
       if (t.pull > 0) {
-        for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, near)) {
+        for (const e of grid.queryCircle(t.x, t.y, t.radius * PULL_RANGE, near)) {
           if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
           const dx = t.x - e.x;
           const dy = t.y - e.y;

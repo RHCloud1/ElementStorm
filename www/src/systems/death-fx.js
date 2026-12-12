@@ -16,7 +16,7 @@ import { HEX } from '../config/palette.js';
 import { ELEMENTS, LIGHT, VOID } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const DURATION = { thunder: 0.5, fire: 0.75, ice: 0.12, water: 0.32, wind: 0.5, light: 0.32, poison: 0.6, earth: 0.45, void: 0.4 };
+const DURATION = { thunder: 0.5, fire: 0.75, ice: 0.12, water: 0.32, wind: 0.5, light: 0.32, poison: 0.6, earth: 0.45, void: 0.55 };
 const CHAR = 0x2a1a14;      // 烧焦色
 const SHOCKED = 0x1c1c2e;   // 电焦色
 
@@ -80,10 +80,16 @@ export class DeathFx {
       case 'earth':
         if (secondary) c.burst(e.x, e.y, ELEMENTS.earth.color, 6, 'shard', { speed: 200, life: 420, scale: 0.26 });
         return true; // 主元素时碎石在尸体动画末尾放
-      case 'void':
-        c.burst(e.x, e.y, VOID.core, Math.round(7 * n), 'spark', { speed: 160, life: 300, scale: 0.6 });
-        c.flash(e.x, e.y, e.radius * 2.4, VOID.color, 0.6, 220);
+      case 'void': {
+        // 湮灭（用户 12-12：透明度有点高 → 更实）：亮紫闪光 + 碎光，尸体由亮紫变黑、旋转缩成一点，最后一个白色小爆闪
+        c.burst(e.x, e.y, 0xffe2a0, Math.round(6 * n), 'spark', { speed: 160, life: 300, scale: 0.6 });
+        c.flash(e.x, e.y, e.radius * 3, 0x7a3cff, 0.85, 260);
+        const x = e.x;
+        const y = e.y;
+        const r = e.radius;
+        c.scene.time.delayedCall(DURATION.void * 900, () => c.flash(x, y, r * 1.6, 0xffffff, 0.95, 160));
         return true;
+      }
       case 'light':
         c.burst(e.x, e.y, LIGHT.core, Math.round(8 * n), 'ember', { speed: 90, life: 520, scale: 0.7 });
         c.flash(e.x, e.y, e.radius * 2.4, LIGHT.color, 0.5, 200);
@@ -170,10 +176,16 @@ export class DeathFx {
         case 'light':
           k.setScale(k.sx * (1 - u * 0.8), k.sy * (1 - u * 0.8)).setAlpha(1 - u);
           break;
-        case 'void':
-          k.rotation += 10 * dt;
-          k.setScale(k.sx * (1 - u), k.sy * (1 - u));
+        case 'void': {
+          k.rotation += 12 * dt;
+          const s = 1 - u ** 1.4;
+          k.setScale(k.sx * s, k.sy * s).setAlpha(1);
+          // 由亮紫渐变成纯黑（被吸进去）
+          const t = Math.min(1, u * 1.7);
+          const col = ((Math.round(0xc8 * (1 - t)) << 16) | (Math.round(0x90 * (1 - t)) << 8) | Math.round(0xff * (1 - t) + 0x0a * t));
+          k.setTintFill(col);
           break;
+        }
         case 'poison':
           k.setScale(k.sx * (1 + u * 0.4), k.sy * (1 - u * 0.7)).setAlpha(1 - u * u);
           if (Math.random() < 0.4) {

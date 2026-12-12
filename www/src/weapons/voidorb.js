@@ -94,12 +94,14 @@ export class VoidOrb extends WeaponBase {
     b.maxLife = b.life;
     b.age = 0;
     b.hits.clear();
-    b.halo.setTint(pal.color);
-    b.core.setTint(pal.dark ?? 0x0b0216);
-    b.ring.setTint(pal.core);
-    b.ring2.setTint(pal.accent ?? pal.color);
+    // 黑洞外观（用户 12-12：暗做成黑洞，和真空射线一样的吸积盘感）：黑色球心 + 倾斜旋转的白黄吸积盘 + 外层淡黑紫光；
+    // 融合后内圈用材料元素色（看得出融合了什么）
+    b.halo.setTint(this.fused ? pal.color : 0x5a1c8c);
+    b.core.setTint(0x000000);
+    b.ring.setTint(0xffe2a0);
+    b.ring2.setTint(this.fused ? (pal.accent ?? pal.color) : 0xffffff);
     for (const o of b.parts) o.setVisible(true);
-    b.motes = this.ctx.combat.emitter('spark', pal.core, { speed: 40, life: 300, scale: 0.55 });
+    b.motes = this.ctx.combat.emitter('spark', 0xffe2a0, { speed: 40, life: 300, scale: 0.55 });
   }
 
   release(b) {
@@ -119,10 +121,11 @@ export class VoidOrb extends WeaponBase {
       const grow = Math.min(1, b.age / 0.25) * Math.min(1, b.life / 0.3 + 0.4);
       const r = b.r * grow;
       const pulse = 1 + Math.sin(this.time * 7 + b.maxLife) * 0.05;
-      b.halo.setPosition(b.x, b.y).setScale((r * 3.2) / 128).setAlpha(0.55);
-      b.core.setPosition(b.x, b.y).setScale((r * 1.7 * pulse) / 128).setAlpha(0.95);
-      b.ring.setPosition(b.x, b.y).setScale((r * 2 * pulse) / RING_TEX_D).setRotation(this.time * 3).setAlpha(0.9);
-      b.ring2.setPosition(b.x, b.y).setScale((r * 2.6) / RING_TEX_D, (r * 2.2) / RING_TEX_D).setRotation(-this.time * 2).setAlpha(0.35);
+      const tilt = -0.35 + Math.sin(this.time * 0.8 + b.maxLife) * 0.08;
+      b.halo.setPosition(b.x, b.y).setScale((r * 3.8) / 128).setAlpha(0.45);
+      b.core.setPosition(b.x, b.y).setScale((r * 1.9 * pulse) / 128).setAlpha(1);
+      b.ring.setPosition(b.x, b.y).setScale((r * 3 * pulse) / RING_TEX_D, (r * 1.1 * pulse) / RING_TEX_D).setRotation(tilt).setAlpha(0.9);  // 吸积盘（压扁的白黄环）
+      b.ring2.setPosition(b.x, b.y).setScale((r * 2.1) / RING_TEX_D, (r * 2.1) / RING_TEX_D).setRotation(this.time * 3).setAlpha(0.55);   // 光子环（贴着黑心的一圈亮光）
       // 被吸进去的碎光：从外圈冒出
       if (Math.random() < 0.6) {
         const a = Math.random() * Math.PI * 2;
