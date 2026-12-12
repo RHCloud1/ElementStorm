@@ -8,6 +8,9 @@ const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
 const AURA_ALPHA = 0.55;
 const AIR_HEIGHT = 70;   // 击飞最高点（像素）
 const AIR_SPIN = 9;      // 浮空时的旋转速度
+const FROST_DECAY_DELAY = 1.5; // 冻结条多久没涨开始回落（秒）
+const FROST_DECAY = 0.5;       // 回落速度（冻结秒数 / 秒）
+const RESIST = { name: '抵抗', css: '#c8c4d8' };
 
 // 同时有多个状态时，背光显示优先级最高的那个
 const AURA_COLOR = {
@@ -67,7 +70,8 @@ export class StatusSystem {
   // 浮空的高度用改变贴图原点实现（位置不变，碰撞/索敌照常）。已经浮空的不会再次击飞。
   knockup(e, time, landDamage) {
     if (e.dead || e.airborne > 0) return false;
-    if (e.def.knockupImmune) return false;
+    if (e.def.knockupImmune) { this.resisted(e); return false; }
+    time *= e.ccMul; // 韧性：精英浮空时间缩短
     this.knockupCount = (this.knockupCount || 0) + 1; // 测试脚本读取
     e.airborne = time;
     e.airTime = time;
@@ -102,14 +106,49 @@ export class StatusSystem {
   clearPoison(e) { e.poison = 0; e.poisonTime = 0; e.poisonPer = 0; e.poisonTick = 0; }
 
   // 眩晕（土的特性）：不能移动、不造成接触伤害
+  // 韧性：精英 / Boss 的眩晕时长 × ccMul
   stun(e, time) {
-    if (e.dead || e.def.stunImmune) return;
-    e.stun = Math.max(e.stun, time);
+    if (e.dead) return;
+    if (e.def.stunImmune) { this.resisted(e); return; }
+    e.stun = Math.max(e.stun, time * e.ccMul);
   }
 
+  // 冻结。韧性（用户：精英怪韧性更强）：精英 / Boss（frostMax > 0）不会被直接冻住，
+  // 冻结效果先按"冻结秒数"累计冻结条，满了才冻结 frostFreeze 秒；冻结期间不累计，结束后从 0 重新累计
   freeze(e, time) {
     if (e.dead) return;
-    time *= e.def.freezeMul ?? 1; // Boss 冻结时长打折
+    if (e.frostMax > 0) {
+      this.frostBuild(e, time);
+      return;
+    }
+    this.applyFreeze(e, time);
+  }
+
+  // 累计冻结条（精英 / Boss）；普通怪直接冻结
+  frostBuild(e, amount) {
+    if (e.dead || e.frozen > 0) return;
+    if (!(e.frostMax > 0)) return;
+    e.frost += amount;
+    e.frostIdle = 0;
+    e.chill = 0;
+    e.chillTime = 0;
+    if (e.frost >= e.frostMax) {
+      e.frost = 0;
+      this.applyFreeze(e, e.frostFreeze);
+      this.combat.showReaction(e, REACTIONS.freeze);
+    }
+  }
+
+  // 控制被抵抗（Boss 免疫击飞 / 眩晕）：偶尔飘一个"抵抗"
+  resisted(e) {
+    const now = this.combat.scene.time.now;
+    if (now - (e.resistAt || 0) < 1500) return;
+    e.resistAt = now;
+    this.combat.showReaction(e, RESIST);
+  }
+
+  applyFreeze(e, time) {
+    if (e.dead) return;
     if (!(e.frozen > 0)) this.combat.freezeFx(e);
     e.frozen = Math.max(e.frozen, time);
     e.chill = 0;
@@ -216,10 +255,18 @@ export class StatusSystem {
         }
       }
 
-      e.slowMul = e.frozen > 0 || e.airborne > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow : 1;
+      // 冻结条：一段时间没继续累计就慢慢回落
+      if (e.frost > 0) {
+        e.frostIdle += dt;
+        if (e.frostIdle > FROST_DECAY_DELAY) e.frost = Math.max(0, e.frost - FROST_DECAY * dt);
+      }
+
+      // 减速：韧性 slowResist 让精英 / Boss 的减速打折
+      const sr = 1 - e.slowResist;
+      e.slowMul = e.frozen > 0 || e.airborne > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow * sr : 1;
       if (e.fieldSlowT > 0) {          // 领域减速（由 aura.js 每次结算时刷新）
         e.fieldSlowT -= dt;
-        e.slowMul *= 1 - e.fieldSlow;
+        e.slowMul *= 1 - e.fieldSlow * sr;
       }
       this.updateAura(e);
     }

@@ -27,7 +27,7 @@ export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以
 // 每组的补偿思路：材料被消耗 → 把材料的关键效果做进主体（mods）+ 伤害倍数，让融合后 ≥ 原来两者之和
 export const PAIRS = [
   // 风（旋风本体伤害低，融合给 ×3）
-  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 4 },
+  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3.4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '几乎不动的巨大漩涡，长时间把一大片敌人吸到一起并打湿（配合电的传导），伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7 }, dmgMul: 3 },
@@ -38,7 +38,7 @@ export const PAIRS = [
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.6，每跳必定冻结 0.6 秒，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
-  { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴，不停劈向范围内的敌人（潮湿 + 感电），连续被劈会眩晕', mods: {} },
+  { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴：范围内敌人持续潮湿（可被风扩散），不停劈向范围内的敌人，连续被劈会眩晕', mods: {} },
   // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
   { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，每跳在目标处炸开一团火（点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 60, burstMul: 0.45 }, dual: true, dmgMul: 2.4 },
   { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
@@ -66,8 +66,10 @@ export const PAIRS = [
   { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、每 2.5 秒一次），多次被震叠满寒冷冻结；护甲照常挡伤害',
     mods: { quakeRadiusMul: 1.35, pulseMul: 0.5, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   { els: ['ice', 'fire'], reserved: true },
-  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2；目标减速 60%，周围敌人低伤害 + 减速，持续照射短暂冻结；射程比冰锥远',
-    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 90, splashMul: 0.35, splashSlow: 0.4, freezeAfter: 1.2, freezeTime: 0.45 }, dmgMul: 2 },
+  // 冷冻光束（用户重做：小怪直接冻结；精英 / Boss 有冻结条，被照一直减速，照满一定时间冻结，冻结结束重新累计）
+  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2.3；照到的小怪直接冻住（打冻结目标 +50%）；精英 / Boss 被照时减速并累计冻结条，满了冻结；周围敌人低伤害 + 减速',
+    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 105, splashMul: 0.35, splashSlow: 0.45,
+      freezeOnHit: true, frostRate: 2, freezeAfter: 1.0, freezeTime: 0.45 }, dmgMul: 2.3 },
   // 水
   { els: ['water', 'fire'], reserved: true },
   { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',

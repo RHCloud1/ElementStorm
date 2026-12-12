@@ -3,7 +3,8 @@
 // 和元素融合后以强化激光为主（config/fusions.js 的 PAIRS），读取的 mods：
 //   rangeMul 射程倍数 / beamsAdd 光束数 / pierceAdd 穿透数 / widthMul 粗细 / slowTarget 被照射目标减速比例
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推 / frozenBonus 打冻结目标的伤害倍数
-//   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime 冷冻光束：目标周围溅射（低伤害 + 减速），持续被照累计到一定时间短暂冻结
+//   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime/freezeOnHit/frostRate 冷冻光束：被照的小怪直接冻住；精英 / Boss 累计冻结条（见 buildCold）；
+//   目标周围溅射（低伤害 + 减速 + 累计寒意）
 //   pullToBeam/pullWidth 真空射线：光束两侧 pullWidth 内的敌人每秒被往光束中线吸 pullToBeam 像素
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
@@ -186,19 +187,31 @@ export class Laser extends WeaponBase {
         e.fieldSlow = Math.max(e.fieldSlow, slow);
         e.fieldSlowT = 0.35;
       }
-      this.buildCold(e, tick);
+      this.buildCold(e, tick, false);
     }
     if (Math.random() < 0.5) this.ctx.combat.burst(t.x + (Math.random() - 0.5) * R, t.y + (Math.random() - 0.5) * R, this.palette.core, 1, 'shard', { speed: 60, life: 400, scale: 0.2 });
   }
 
-  // 持续被冷冻光束照（或溅射）累计到 freezeAfter 秒 → 短暂冻结，然后重新累计
-  buildCold(e, tick) {
+  // 冷冻光束的冻结（用户重做方案）：
+  //   被照射的目标（direct）：小怪直接冻住（照着就一直冻着）；精英 / Boss 每秒累计 frostRate 冻结条，一直减速，满了冻结，冻结结束重新累计
+  //   溅射到的周围敌人：小怪累计 freezeAfter 秒寒意后短暂冻结；精英 / Boss 以一半速度累计冻结条
+  buildCold(e, tick, direct) {
     const after = this.mod('freezeAfter', 0);
-    if (after <= 0 || e.frozen > 0) return;
+    if (after <= 0 || e.dead) return;
+    const st = this.ctx.combat.status;
+    if (e.frostMax > 0) {
+      st.frostBuild(e, tick * this.mod('frostRate', 2) * (direct ? 1 : 0.5));
+      return;
+    }
+    if (direct && this.mod('freezeOnHit', false)) {
+      st.freeze(e, this.mod('freezeTime', 0.45) + tick);
+      return;
+    }
+    if (e.frozen > 0) return;
     e.coldT = (e.coldT || 0) + tick;
     if (e.coldT >= after) {
       e.coldT = 0;
-      this.ctx.combat.status.freeze(e, this.mod('freezeTime', 0.4));
+      st.freeze(e, this.mod('freezeTime', 0.45));
     }
   }
 
@@ -259,7 +272,7 @@ export class Laser extends WeaponBase {
       e.fieldSlow = Math.max(e.fieldSlow, slow);
       e.fieldSlowT = 0.35;
     }
-    this.buildCold(e, tick);
+    this.buildCold(e, tick, true);
     // 把目标往后推（目前没有融合用，保留）
     const push = this.mod('pushback', 0);
     if (push > 0) {

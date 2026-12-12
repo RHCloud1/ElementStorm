@@ -2,6 +2,7 @@
 // 伤害结算与死亡不在这里，见 systems/combat.js。
 import { Pool } from '../core/pool.js';
 import { ENEMIES } from '../config/enemies.js';
+import { TENACITY } from '../config/bosses.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 
@@ -90,6 +91,14 @@ export class EnemyManager {
     e.boss = !!def.boss;
     e.sizeMul = 1;
     e.kbResist = def.knockbackResist || 0;
+    // 韧性（精英在 bosses.js 里设置；Boss 用 TENACITY.boss）：控制时长倍数 / 减速抵抗 / 冻结条
+    const ten = def.boss ? TENACITY.boss : null;
+    e.ccMul = ten ? ten.ccMul : 1;
+    e.slowResist = ten ? ten.slowResist : 0;
+    e.frostMax = ten ? ten.frostMax : 0;   // 0 = 普通怪，冻结效果直接冻住
+    e.frostFreeze = ten ? ten.frostFreeze : 0;
+    e.frost = 0;
+    e.frostIdle = 0;
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
@@ -250,6 +259,15 @@ export class EnemyManager {
       if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2, e.y - e.radius - 10, w * Math.max(0, e.hp / e.maxHp), 4);
+    }
+    // 精英的冻结条（血条下方的冰蓝细条；Boss 的显示在 HUD 血条下面）
+    for (const e of list) {
+      if (e.boss || !(e.frost > 0) || !view.contains(e.x, e.y)) continue;
+      const w = e.radius * 1.7;
+      g.fillStyle(0x0a1428, 0.8);
+      g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 5, w + 2, 5);
+      g.fillStyle(HEX.ice, 1);
+      g.fillRect(e.x - w / 2, e.y - e.radius - 4, w * Math.min(1, e.frost / e.frostMax), 3);
     }
   }
 

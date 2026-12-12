@@ -49,16 +49,18 @@ export const WEAPONS = {
   // 水电合成 · 雷霆风暴（只能通过融合获得）：自身周围风暴，不停向范围内随机敌人劈闪电（感电 + 潮湿），3 次内眩晕
   storm: {
     name: '雷霆风暴', icon: '电', element: 'thunder', hidden: true,
-    desc: '自身周围形成风暴，不停劈向范围内的敌人，连续被劈会眩晕',
+    desc: '自身周围形成风暴，范围内敌人持续潮湿，不停劈向范围内的敌人，连续被劈会眩晕',
     marks: 3,                // 被劈满几次眩晕
     markTime: 2.5,           // 印记的有效时间
     stunTime: 0.9,
+    wetTick: 0.5,            // 风暴区域每隔多少秒给范围内所有敌人挂潮湿（用户：雷暴区域也能挂潮湿；潮湿可被风的扩散带出去）
+    // 用户：雷暴略弱 → 伤害 20→24、劈落间隔 0.14→0.13（单体约 +30% 秒伤）；加上区域潮湿，传导覆盖整个风暴
     levels: [
-      { damage: 20, interval: 0.14, radius: 230, desc: '' },
-      { damage: 20, interval: 0.14, radius: 230, desc: '' },
-      { damage: 20, interval: 0.14, radius: 230, desc: '' },
-      { damage: 20, interval: 0.14, radius: 230, desc: '' },
-      { damage: 20, interval: 0.14, radius: 230, desc: '' },
+      { damage: 24, interval: 0.13, radius: 230, desc: '' },
+      { damage: 24, interval: 0.13, radius: 230, desc: '' },
+      { damage: 24, interval: 0.13, radius: 230, desc: '' },
+      { damage: 24, interval: 0.13, radius: 230, desc: '' },
+      { damage: 24, interval: 0.13, radius: 230, desc: '' },
     ],
   },
 

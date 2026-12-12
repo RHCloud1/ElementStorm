@@ -1,5 +1,5 @@
 // 水电合成技能 · 雷霆风暴（参考"围绕自身的雷暴"这种机制，用户提到凯南大招；只借鉴机制，不照搬名字/外观）：
-// 自身周围形成风暴，每隔 interval 秒向范围内的随机敌人劈下闪电（伤害 + 感电 + 潮湿 → 可触发传导）；
+// 自身周围形成风暴，范围内敌人每 wetTick 秒挂一次潮湿（用户要求；可被风扩散出去），每隔 interval 秒向范围内的随机敌人劈下闪电（伤害 + 感电 + 潮湿 → 可触发传导）；
 // 同一敌人 markTime 秒内被劈满 marks 次 → 眩晕。由 PAIRS 的 result 生成（连锁闪电 + 潮汐环 被吸收、照常生效）。
 // 外观：暗色云底 + 淡淡的水 / 电色风暴环（底色）+ **风暴边缘的动态闪电**（沿圆周噼啪跳动的弧形电光，
 // 每 0.06 秒重画一次、整体旋转，偶尔向内分叉；用户要求参考凯南大招那种外围电光）+ 从高处劈下的闪电 + 命中闪光。
@@ -50,6 +50,13 @@ export class Storm extends WeaponBase {
       const a = Math.random() * Math.PI * 2;
       const r = Math.sqrt(Math.random()) * R;
       this.sparks.emitParticleAt(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 1);
+    }
+
+    // 风暴区域挂潮湿：范围内所有敌人（潮湿可被旋风的扩散带到风暴外面）
+    this.wetT = (this.wetT || 0) - dt;
+    if (this.wetT <= 0) {
+      this.wetT = d.wetTick;
+      for (const e of grid.queryCircle(player.x, player.y, R, this._near)) if (!e.dead) combat.status.wet(e);
     }
 
     this.timer -= dt;
