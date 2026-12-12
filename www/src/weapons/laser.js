@@ -14,9 +14,10 @@
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
+import { Pool } from '../core/pool.js';
 import { WeaponBase } from './weapon-base.js';
 import { drawFireCone, FirePuffs } from './flame.js';
-import { TRAITS } from '../config/elements.js';
+import { TRAITS, ELEMENTS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
 import { WET_PRIORITY } from '../config/elements.js';
 
@@ -28,8 +29,8 @@ const MUZZLE_Y = -14;      // 光束从玩家胸口发出
 const FUSED_RANGE_MIN = 1.3; // 融合光束的最低射程倍数
 
 export class Laser extends WeaponBase {
-  constructor(ctx) {
-    super(ctx, 'laser');
+  constructor(ctx, id = 'laser') {
+    super(ctx, id);
     this.tintedAs = null;
     const scene = ctx.scene;
     this.beams = [];
@@ -40,7 +41,10 @@ export class Laser extends WeaponBase {
       const impact = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD).setVisible(false);
       const hot = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setVisible(false).setTint(0xffffff);
       const cone = scene.add.graphics().setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setVisible(false); // 灼热射线的火焰扇形
-      this.beams.push({ bloom, outer, inner, impact, hot, cone, target: null, tickT: 0, hits: [] });
+      // 极光旋刃（光风）：目标脚下两层反向旋转的风刃
+      const ring1 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false);
+      const ring2 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false).setFlipX(true);
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
@@ -88,6 +92,8 @@ export class Laser extends WeaponBase {
     this.time += dt;
     const fireCone = this.mod('fireCone', false);
     this.firePuffs.update(dt, this.palette);
+    this.updateSpikes(dt);
+    this.updatePools(dt);
 
     for (let i = 0; i < MAX_BEAMS; i++) {
       const b = this.beams[i];
@@ -128,7 +134,7 @@ export class Laser extends WeaponBase {
 
       // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
       b.focusT = (b.focusT || 0) + dt;
-      const ramp = s.ramp ? Math.min(this.def.rampMax, 1 + this.def.rampRate * b.focusT) : 1;
+      const ramp = s.ramp ? Math.min(this.def.rampMax * this.mod('rampMaxMul', 1), 1 + this.def.rampRate * b.focusT) : 1;
 
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
       b.tickT -= dt;
@@ -138,6 +144,9 @@ export class Laser extends WeaponBase {
         for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
         this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
+        this.bladeRing(b, t, dmg, tick);
+        this.faultLine(b, dmg, px, py, ux, uy, Math.min(len, dist + 60), tick);
+        this.toxDrop(b, t, dmg, tick);
         this.splash(t, dmg, px, py, tick);
         if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
         if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
@@ -160,6 +169,7 @@ export class Laser extends WeaponBase {
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(0.95);
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (fireCone) this.drawFire(b, t, ang);
+      if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
       if (Math.random() < 0.35) {
         const k = Math.random() * Math.min(len, dist);
         this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
@@ -295,9 +305,16 @@ export class Laser extends WeaponBase {
   strike(e, dmg, px, py, ux, uy, tick) {
     if (e.dead) return;
     let bonus = e.frozen > 0 ? this.mod('frozenBonus', 1) : 1;
+    if (e.poison > 0) bonus *= 1 + e.poison * this.mod('toxPerStack', 0); // 蚀骨射线：每层中毒额外增伤
     if (e.burnTime > 0) bonus *= this.mod('burnBonus', 1); // 灼热射线：打灼烧中的目标增伤
     this.hit(e, dmg * bonus, px, py, 0, { small: true, noTrait: this.mod('noTrait', false) });
     if (e.dead) return;
+    // 真空射线（光暗）：额外造成最大生命百分比伤害（暗的特色；精英一半、Boss 四分之一）
+    const pct = this.mod('pctHp', 0);
+    if (pct > 0) {
+      this.ctx.combat.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: '#c9a2ff' });
+      if (e.dead) return;
+    }
     // 冷冻光束：被照射的目标大幅减速（借用领域减速字段，status.js 每帧处理）
     const slow = this.mod('slowTarget', 0);
     if (slow > 0) {
@@ -471,10 +488,178 @@ export class Laser extends WeaponBase {
     b.impact.setVisible(false);
     b.hot.setVisible(false);
     b.cone.clear().setVisible(false);
+    b.ring1.setVisible(false);
+    b.ring2.setVisible(false);
+  }
+
+  // 裂地光束（光 + 土，用户 12-12：光土的不好）：光束在地上烧出一道裂缝，每 faultEvery 秒整条裂缝爆出一排岩刺：
+  // 线上（faultWidth 内）的敌人受 faultMul 倍伤害、短暂眩晕（土），并被往光束两侧推开
+  faultLine(b, dmg, px, py, ux, uy, len, tick) {
+    const every = this.mod('faultEvery', 0);
+    if (every <= 0) return;
+    b.faultT = (b.faultT ?? every * 0.5) - tick;
+    if (b.faultT > 0) return;
+    b.faultT = every;
+    const { scene, grid, combat } = this.ctx;
+    if (!this.spikes) {
+      this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 60);
+      this.spikeDust = combat.emitter('ember', ELEMENTS.earth.color, { speed: 120, life: 400, scale: 0.8 });
+    }
+    const W = this.mod('faultWidth', 50) * this.ctx.player.stats.areaMul;
+    const step = 36;
+    const n = Math.min(24, Math.floor(len / step));
+    for (let k = 1; k <= n; k++) {
+      const s = this.spikes.obtain();
+      if (!s) break;
+      const side = (k % 2 ? 1 : -1) * (6 + Math.random() * 8);
+      const x = px + ux * k * step - uy * side;
+      const y = py + 16 + uy * k * step + ux * side;
+      s.t = -k * 0.012; // 从近到远依次冒出
+      s.base = 0.95 + Math.random() * 0.45;
+      s.setPosition(x, y).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+      if (k % 3 === 0) this.spikeDust.emitParticleAt(x, y, 2);
+    }
+    const mx = px + ux * len * 0.5;
+    const my = py + uy * len * 0.5;
+    const st = combat.status;
+    for (const e of grid.queryCircle(mx, my, len * 0.5 + W, this._near)) {
+      if (e.dead) continue;
+      const ex = e.x - px;
+      const ey = e.y - py;
+      const along = ex * ux + ey * uy;
+      if (along < 0 || along > len) continue;
+      const off = ex * uy - ey * ux; // 带符号：在光束哪一侧
+      if (Math.abs(off) > W + e.radius) continue;
+      const sgn = off >= 0 ? 1 : -1;
+      this.hit(e, dmg * this.mod('faultMul', 1), e.x - uy * sgn * 10, e.y + ux * sgn * 10, 0, { small: true, noTrait: true });
+      if (e.dead) continue;
+      st.stun(e, this.mod('faultStun', 0.3));
+      const push = this.mod('faultPush', 260) * (1 - (e.kbResist || 0));
+      e.kbX += uy * sgn * push;
+      e.kbY += -ux * sgn * push;
+    }
+    this.ctx.scene.cameras.main.shake(60, 0.002);
+    this.faults = (this.faults || 0) + 1; // 测试脚本读取
+  }
+
+  updateSpikes(dt) {
+    if (!this.spikes) return;
+    this.spikes.forEachActive((s) => {
+      s.t += dt;
+      if (s.t < 0) return;
+      const sy = s.t < 0.06 ? (s.t / 0.06) * 1.2 : s.t < 0.12 ? 1.2 - ((s.t - 0.06) / 0.06) * 0.2 : 1;
+      const out = Math.max(0, s.t - 0.3) / 0.15;
+      s.setScale(s.base, s.base * sy * (1 - out * 0.7)).setAlpha(1 - out);
+      if (s.t >= 0.45) this.spikes.release(s);
+    });
+  }
+
+  // 蚀骨射线（光 + 毒，用户 12-12：光毒没试过，看看能不能改）：目标脚下每 toxEvery 秒滴下一滩毒液（持续 toxLife 秒，
+  // 范围内的敌人每 0.5 秒叠中毒 + 少量伤害）；光束对中毒的敌人每层中毒额外 +toxPerStack 伤害（strike 里）
+  toxDrop(b, t, dmg, tick) {
+    const every = this.mod('toxEvery', 0);
+    if (every <= 0 || !t) return;
+    b.toxT = (b.toxT ?? 0) - tick;
+    if (b.toxT > 0) return;
+    b.toxT = every;
+    const { scene, combat } = this.ctx;
+    if (!this.pools) {
+      this.pools = new Pool(() => {
+        const p = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 3);
+        p.lit = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 2).setBlendMode(ADD);
+        return p;
+      }, 12);
+      this.poolBubbles = combat.emitter('ember', ELEMENTS.poison.core, { speed: 18, life: 800, scale: 0.6, gravityY: -30 });
+    }
+    const p = this.pools.obtain();
+    if (!p) return;
+    p.r = this.mod('toxRadius', 75) * this.ctx.player.stats.areaMul;
+    p.life = p.maxLife = this.mod('toxLife', 3);
+    p.tickT = 0;
+    p.dmg = dmg * this.mod('toxMul', 0.4);
+    p.setPosition(t.x, t.y + 6).setTint(0x3d7a1c).setScale((p.r * 2.4) / 128, (p.r * 1.7) / 128).setAlpha(0);
+    p.lit.setPosition(t.x, t.y + 6).setTint(ELEMENTS.poison.color).setScale((p.r * 2) / 128, (p.r * 1.4) / 128).setVisible(true).setAlpha(0);
+  }
+
+  updatePools(dt) {
+    if (!this.pools) return;
+    const { grid, combat } = this.ctx;
+    this.pools.forEachActive((p) => {
+      p.life -= dt;
+      p.tickT -= dt;
+      const fade = Math.min(1, p.life / 0.6) * Math.min(1, (p.maxLife - p.life) / 0.2);
+      p.setAlpha(0.8 * fade);
+      p.lit.setAlpha(0.45 * fade * (0.85 + Math.random() * 0.15));
+      if (Math.random() < 0.3) {
+        const a = Math.random() * Math.PI * 2;
+        const d = Math.sqrt(Math.random()) * p.r;
+        this.poolBubbles.emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.7, 1);
+      }
+      if (p.tickT <= 0) {
+        p.tickT = 0.5;
+        for (const e of grid.queryCircle(p.x, p.y, p.r, this._near)) {
+          if (e.dead) continue;
+          this.hit(e, p.dmg, p.x, p.y, 0, { small: true });
+        }
+      }
+      if (p.life <= 0) {
+        p.lit.setVisible(false);
+        this.pools.release(p);
+      }
+    });
+  }
+
+  // 极光旋刃（光 + 风，用户：光风自己设计、不能太弱）：光束打中的目标脚下展开一圈高速旋转的风刃（半径 bladeRing），
+  // 每次结算圈内其他敌人受到 ringMul 倍伤害；每 ringLift 秒把圈内的敌人卷起（浮空）并往外吹开，
+  // 同时把目标身上的灼烧 / 中毒 / 潮湿 / 寒冷 / 感电扩散给圈内的敌人（风的扩散）。
+  bladeRing(b, t, dmg, tick) {
+    const R0 = this.mod('bladeRing', 0);
+    if (R0 <= 0 || !t) return;
+    const R = R0 * this.ctx.player.stats.areaMul;
+    const c = this.ctx.combat;
+    const st = c.status;
+    b.liftT = (b.liftT ?? 0) - tick;
+    const lift = b.liftT <= 0;
+    if (lift) b.liftT = this.mod('ringLift', 1);
+    const kinds = lift && !t.dead ? st.list(t, this._kinds || (this._kinds = [])) : null;
+    const x = t.x;
+    const y = t.y;
+    for (const e of this.ctx.grid.queryCircle(x, y, R, this._near)) {
+      if (e.dead || e === t) continue;
+      this.hit(e, dmg * this.mod('ringMul', 0.5), x, y, lift ? 160 : 0, { small: true });
+      if (e.dead || !lift) continue;
+      st.knockup(e, 0.45, 0);
+      if (kinds) for (const k of kinds) if (SPREADABLE.has(k) || k === 'chill' || k === 'shock') st.copy(t, e, k);
+    }
+    if (lift) c.shockwave(x, y, R, this.palette.color);
+    this.ringCount = (this.ringCount || 0) + 1; // 测试脚本读取
+  }
+
+  drawRing(b, t, dt) {
+    const R = this.mod('bladeRing', 0) * this.ctx.player.stats.areaMul;
+    b.ringA = (b.ringA || 0) + dt * 9;
+    const sc = R / 40; // blade 贴图风臂半径 40
+    b.ring1.setVisible(true).setPosition(t.x, t.y).setRotation(b.ringA).setScale(sc).setTint(this.palette.color).setAlpha(0.75);
+    b.ring2.setVisible(true).setPosition(t.x, t.y).setRotation(-b.ringA * 0.7).setScale(sc * 0.7).setTint(this.palette.core).setAlpha(0.6);
+    if (Math.random() < 0.5) {
+      const a = Math.random() * Math.PI * 2;
+      this.motes.emitParticleAt(t.x + Math.cos(a) * R * 0.9, t.y + Math.sin(a) * R * 0.9, 1);
+    }
   }
 
   destroy() {
     this.firePuffs.clear();
-    for (const b of this.beams) b.cone.clear().setVisible(false);
+    for (const b of this.beams) this.hide(b);
+    if (this.spikes) this.spikes.releaseAll();
+    if (this.pools) this.pools.forEachActive((p) => { p.lit.setVisible(false); this.pools.release(p); });
+    this.muzzle.setVisible(false);
+  }
+}
+
+// 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光和虚空都被消耗，变成紫色的强化光束（数值在 config/weapons.js vacuum）。
+// 效果来自融合 mods：光束两侧的敌人被吸到光束上（暗 = 吸）、穿透、路径扩散、最大生命百分比伤害。
+export class Vacuum extends Laser {
+  constructor(ctx) {
+    super(ctx, 'vacuum');
   }
 }

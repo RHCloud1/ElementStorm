@@ -9,7 +9,7 @@ import { stageAt, biasText, THEMES } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
-import { MAIN_WEAPONS, equippedMain, isMainUnlocked } from '../config/mains.js';
+import { MAIN_WEAPONS, equippedMain, isMainUnlocked, mainDef } from '../config/mains.js';
 import { WEAPONS } from '../config/weapons.js';
 import { MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
@@ -66,12 +66,13 @@ export class MenuScene extends Phaser.Scene {
   makeMainRow(x, y) {
     const id = equippedMain(Save);
     const def = WEAPONS[id];
-    const el = MAIN_ELEMENTS[def.mainElement];
+    const m = mainDef(id);
+    const el = ELEMENTS[m.el] || MAIN_ELEMENTS[m.el];
     const color = el.color;
     const c = this.add.container(x, y);
     const bg = this.add.rectangle(0, 0, CARD_W, 74, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
-    const t1 = this.add.text(-CARD_W / 2 + 24, 0, '主武器', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5);
-    const t2 = this.add.text(-CARD_W / 2 + 120, 0, `${el.name} · ${def.name}`, {
+    const t1 = this.add.text(-CARD_W / 2 + 24, 0, '起始元素', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5);
+    const t2 = this.add.text(-CARD_W / 2 + 136, 0, `${el.name} · ${def.name}`, {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: cssOf(color),
     }).setOrigin(0, 0.5).setPadding(10).setShadow(0, 0, cssOf(color), 8, false, true);
     const total = MAIN_WEAPONS.length;

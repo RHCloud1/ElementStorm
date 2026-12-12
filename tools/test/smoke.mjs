@@ -52,7 +52,7 @@ const simulate = (seconds) => page.evaluate((sec) => {
   const gs = window.__ES.scene.getScene('Game');
   const n = Math.round(sec / 0.033);
   const realOpen = gs.openLevelUp;
-  gs.openLevelUp = () => {}; // 快进时升级直接自动选第一项，不弹界面
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合 // 快进时升级直接自动选第一项，不弹界面
   for (let i = 0; i < n && !gs.run.over; i++) {
     gs.update(0, 33);
     while (gs.xp.pending > 0) { gs.upgrades.apply(gs.upgrades.choices(3)[0]); gs.xp.pending--; }

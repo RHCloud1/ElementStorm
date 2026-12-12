@@ -1,6 +1,7 @@
 // 管理玩家已拥有的技能（主武器激光 + 元素技能）。新增技能：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
 import { Aura, Miasma } from './aura.js';
-import { Laser } from './laser.js';
+import { Laser, Vacuum } from './laser.js';
+import { elementOfSkill } from '../config/fusions.js';
 import { VoidOrb } from './voidorb.js';
 import { ChainLightning } from './chain.js';
 import { Nova } from './nova.js';
@@ -36,6 +37,7 @@ export const REGISTRY = {
   sandstorm: Sandstorm,
   toxnet: Toxnet,
   rodpillar: Rodpillar,
+  vacuum: Vacuum,
   tornado: Tornado,
 };
 
@@ -43,7 +45,8 @@ export class WeaponManager {
   constructor(ctx) {
     this.ctx = ctx;
     this.owned = new Map();     // id -> 实例
-    this.consumed = new Set();  // 被融合消耗掉的元素（仍占 5 选 4 名额，不再刷出）
+    this.consumed = new Set();  // 被融合消耗掉的元素（不再刷出，占技能名额）
+    this.starter = null;        // 起始技能 id（不能融合，满级后出觉醒卡；GameScene 设置）
   }
 
   has(id) {
@@ -92,15 +95,15 @@ export class WeaponManager {
       mat.destroy();
       this.owned.delete(hostId);
       this.owned.delete(materialId);
-      this.consumed.add(host.def.element);
-      this.consumed.add(mat.def.element);
+      this.consumed.add(elementOfSkill(host.def));
+      this.consumed.add(elementOfSkill(mat.def));
       this.owned.set(fusion.result, R);
       return;
     }
-    host.fuse(mat.def.element, fusion);
+    host.fuse(elementOfSkill(mat.def), fusion);
     mat.destroy();
     this.owned.delete(materialId);
-    this.consumed.add(mat.def.element);
+    this.consumed.add(elementOfSkill(mat.def));
   }
 
   // 已拥有的元素技能数量（不含主武器）

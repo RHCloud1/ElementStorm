@@ -99,6 +99,7 @@ export class Flame extends WeaponBase {
     this.want = 0;
     this.tintedAs = null;
     this.cone = scene.add.graphics().setDepth(DEPTH.shadow).setBlendMode(ADD);
+    this.cone2 = scene.add.graphics().setDepth(DEPTH.shadow).setBlendMode(ADD); // 双向喷射（起始觉醒）：身后的第二道火焰
     this.puffs = new FirePuffs(scene, PUFFS, DEPTH.projectile);
     this._near = [];
   }
@@ -152,7 +153,9 @@ export class Flame extends WeaponBase {
     this.applyTint();
     this.time += dt;
     const on = player.alive;
+    const twin = !!this.mod('twinCone', false);
     this.cone.setVisible(on);
+    this.cone2.setVisible(on && twin);
     if (!on) {
       this.updatePuffs(dt);
       return;
@@ -173,6 +176,14 @@ export class Flame extends WeaponBase {
     this.drawCone(ox, oy, L, half);
     // 喷出火团
     for (let k = 0; k < 4; k++) this.spawnPuff(ox, oy, L, half);
+    const a2 = this.angle + Math.PI;
+    const ox2 = player.x + Math.cos(a2) * 14;
+    const oy2 = player.y - 8 + Math.sin(a2) * 14;
+    if (twin) {
+      this.cone2.clear();
+      drawFireCone(this.cone2, ox2, oy2, a2, L, half, this.time + 1.7, this.palette);
+      for (let k = 0; k < 3; k++) this.puffs.spawn(ox2, oy2, a2, L, half);
+    }
     if (Math.random() < 0.6) {
       const a = this.angle + (Math.random() * 2 - 1) * half;
       const r = (0.3 + Math.random() * 0.7) * L;
@@ -185,12 +196,17 @@ export class Flame extends WeaponBase {
     if (this.tickT > 0) return;
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
     const dmg = s.damage * player.stats.damageMul;
-    for (const e of grid.queryCircle(ox, oy, L + 20, this._near)) {
+    this.hitCone(ox, oy, this.angle, L, half, dmg);
+    if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg);
+  }
+
+  hitCone(ox, oy, angle, L, half, dmg) {
+    for (const e of this.ctx.grid.queryCircle(ox, oy, L + 20, this._near)) {
       if (e.dead) continue;
       const dist = Math.hypot(e.x - ox, e.y - oy);
       if (dist > L + e.radius * 0.5) continue;
       const slack = Math.atan2(e.radius, Math.max(dist, 1)); // 体型大的敌人擦边也算
-      if (Math.abs(angDiff(Math.atan2(e.y - oy, e.x - ox), this.angle)) > half + slack) continue;
+      if (Math.abs(angDiff(Math.atan2(e.y - oy, e.x - ox), angle)) > half + slack) continue;
       this.hit(e, dmg, ox, oy, 0, { small: true });
     }
   }
@@ -266,6 +282,7 @@ export class Flame extends WeaponBase {
 
   destroy() {
     this.cone.clear().setVisible(false);
+    this.cone2.clear().setVisible(false);
     this.puffs.clear();
     if (this.ring) this.ring.forEachActive((p) => { p.fire.setVisible(false); this.ring.release(p); });
   }

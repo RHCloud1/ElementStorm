@@ -25,7 +25,7 @@ for (let n = 1; n <= 5; n++) {
   await page.waitForFunction((n) => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.stage?.n === n; }, n, { timeout: 20000 });
   const r = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
-    gs.openLevelUp = () => {};
+    gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合
     gs.player.stats.maxHp = gs.player.hp = 1e6;
     const seen = {};
     gs.run.time = 200; // 中段刷怪表

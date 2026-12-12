@@ -1,5 +1,6 @@
-// 风 · 旋风：朝最近的敌人方向直线推进龙卷风（多个时扇形散开，前进时轻微摆动），卷到的敌人受伤并被击飞，
-// 而且被龙卷风带着走（carry）——龙卷风远离主角，就把怪带离主角。Lv5 / 漩涡还会把两侧的敌人吸进来一起带走。
+// 风 · 旋风：朝最近的敌人方向直线推进龙卷风（多个时扇形散开，前进时轻微摆动），卷到的敌人受伤、被击飞并被往周围吹开。
+// 用户 12-12：吸怪是暗（黑洞）的，龙卷风改成往周围推 / 击飞，扩散效果保留 → 不再带着怪走、不再吸怪（只有漩涡 mod pull 还吸）。
+// Lv5：龙卷风变大，吹得更远。
 // 外观（参考亚索的龙卷风）：灰白色漏斗 tornado 贴图两层（一层水平翻转，交替淡入淡出模拟旋转）+ 左右摆动，
 // 脚下绿色风旋(blade) + 绿色风痕粒子；融合后漏斗带上材料元素色，粒子/光晕用材料色。
 import { Pool } from '../core/pool.js';
@@ -128,6 +129,7 @@ export class Tornado extends WeaponBase {
   updateTornados(dt) {
     const { player, grid, combat } = this.ctx;
     const d = this.def;
+    const s = this.stats;
     const near = this._near;
     this.pool.forEachActive((t) => {
       t.life -= dt;
@@ -173,15 +175,17 @@ export class Tornado extends WeaponBase {
         t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
-      // 带走：卷在龙卷风里的敌人（包括浮空的）跟着龙卷风移动 → 远离主角；卷在里面不造成碰撞伤害
-      for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
-        if (e.dead || e.boss) continue; // Boss 太重，不被带走
-        e.x += vx * d.carry * dt;
-        e.y += vy * d.carry * dt;
-        e.harmlessT = Math.max(e.harmlessT || 0, 0.25);
+      // 漩涡（mod carry）：卷在里面的敌人跟着漩涡走、不造成碰撞伤害
+      if (this.mod('carry', 0) > 0) {
+        for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
+          if (e.dead || e.boss) continue;
+          e.x += vx * d.carry * dt;
+          e.y += vy * d.carry * dt;
+          e.harmlessT = Math.max(e.harmlessT || 0, 0.25);
+        }
       }
 
-      // 吸引（Lv5 / 漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
+      // 吸引（只有漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
       if (t.pull > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, near)) {
           if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
@@ -194,11 +198,12 @@ export class Tornado extends WeaponBase {
         }
       }
 
-      // 命中：伤害 + 击飞
+      // 命中：伤害 + 击飞 + 往周围吹开（从龙卷风中心往外；风的击退倍率 ×1.5）。漩涡不吹（要把怪聚在一起）
+      const push = t.pull > 0 ? 0 : (s.push ?? d.push) * this.mod('pushMul', 1);
       for (const e of grid.queryCircle(t.x, t.y, t.radius, near)) {
         if (e.dead || this.time < e.tornadoNext) continue;
         e.tornadoNext = this.time + d.hitInterval;
-        this.hit(e, t.dmg, t.x, t.y, 0);
+        this.hit(e, t.dmg, t.x, t.y, push);
         if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul);
       }
 

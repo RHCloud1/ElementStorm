@@ -48,7 +48,7 @@ export class Guard extends WeaponBase {
     const { player } = this.ctx;
     const s = this.stats;
     this.applyTint();
-    player.contactDR = Math.max(player.contactDR || 0, s.dr);
+    player.contactDR = Math.max(player.contactDR || 0, s.dr + this.mod('drAdd', 0));
 
     // 定期震地
     this.pulseT -= dt;

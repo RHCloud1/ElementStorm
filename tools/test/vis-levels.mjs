@@ -11,7 +11,7 @@ await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActi
 await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 await page.evaluate(() => {
-  const gs = window.__ES.scene.getScene('Game');
+  const gs = window.__ES.scene.getScene('Game'); gs.weapons.starter = null;
   gs.spawner.update = () => {};
   gs.enemies.releaseAll();
   const w = gs.weapons;

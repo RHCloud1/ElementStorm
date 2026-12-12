@@ -14,7 +14,7 @@ await page.waitForFunction(() => window.__ES.scene.getScene('Game')?.sys.isActiv
 await page.waitForTimeout(4500); // 开局横幅淡出
 const r = await page.evaluate((which) => {
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合 gs.spawner.update = () => {}; gs.bosses.update = () => {};
   gs.player.stats.maxHp = gs.player.hp = 1e6;
   gs.enemies.releaseAll();
   const w = gs.weapons;

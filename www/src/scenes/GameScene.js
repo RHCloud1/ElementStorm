@@ -84,7 +84,8 @@ export class GameScene extends Phaser.Scene {
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
-    this.weapons.add(this.mainWeapon); // 开局选的主武器；P4 再按所选角色加一个起始元素技能
+    this.weapons.starter = this.mainWeapon; // 起始元素技能：不能融合，满级后出觉醒卡
+    this.weapons.add(this.mainWeapon);
     this.player.setPalette(this.weapons.owned.get(this.mainWeapon).palette);
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);

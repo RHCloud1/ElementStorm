@@ -31,13 +31,17 @@ export const PAIRS = [
   { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3.4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
-  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 190, fling: 1100 }, dmgMul: 3 },
+  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.6, pull: 260, carry: 1, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 190, fling: 1100 }, dmgMul: 3 },
   // 暴雪旋风：唯一能扩散冻结的（spreadFreeze）
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
-  // 疾风射线：试过"击飞 + 吹远"一版，用户：击退减速是水的、风给这个怪 → 恢复原来真空射线的效果（光束两侧吸到光束上 + 路径扩散），伤害 2.2→1.7；
-  // 新增：本局学过的所有元素效果都挂给被击中的目标（电：感电 + 电弧；土：短暂眩晕 + 岩石伤害；其余同普通特性），每 0.6 秒一次
-  { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2；本局学过的所有元素效果（灼烧、潮湿、寒冷、中毒、电弧、眩晕）都挂给被击中的目标，光束路径上的状态也扩散过去，伤害 ×1.7',
-    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true, infuseEvery: 0.6, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 1.7 },
+  // 光风：极光旋刃（用户：光风自己设计，不能太弱；之前的疾风射线（吸怪）给了光暗 = 真空射线）。
+  // 光束打中的目标脚下展开一圈旋转风刃：圈内敌人持续受伤，每秒被卷起、吹开，目标身上的状态扩散给它们；
+  // 学过的元素效果仍然挂给被光束击中的目标（用户之前要的）
+  { els: ['wind', 'light'],   host: 'laser',   name: '极光旋刃', desc: '光束打中的目标脚下展开旋转风刃：圈内敌人持续受伤（0.6 倍），每秒被卷起吹开，目标身上的状态扩散给它们；学过的元素效果也挂给被击中的目标，穿透 +1，伤害 ×2.4',
+    mods: { pierceAdd: 1, bladeRing: 105, ringMul: 0.6, ringLift: 1, infuseEvery: 0.6, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 2.4 },
+  // 光暗：合成技能 真空射线（光束两侧吸到光束上 + 穿透 + 路径扩散 + 最大生命 0.5%/跳）——补上最后一组，9 个元素两两都能融合
+  { els: ['light', 'void'],   host: 'laser', result: 'vacuum', name: '真空射线', desc: '激光和虚空合成紫色真空光束：伤害翻倍、射程更远，两侧的敌人被吸到光束上，穿透 +2，路径上的状态扩散，附带最大生命百分比伤害',
+    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true, pctHp: 0.005 } },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.6，每跳必定冻结 0.6 秒，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
@@ -96,12 +100,14 @@ export const PAIRS = [
     mods: { radiusMul: 1.5, lifeMul: 1.4 }, dmgMul: 2 },
   // 电毒：原第一版"雷毒沼"（带电毒沼，用户：太弱）→ 合成新技能 毒雷网（中毒的敌人连成电网）
   { els: ['thunder', 'poison'], host: 'chain', result: 'toxnet', name: '毒雷网', desc: '毒电针让敌人中毒，中毒的敌人之间连成电网：持续电击（层数越多越痛）、毒沿电网蔓延，你和最近的中毒敌人之间也连着电', mods: {} },
-  { els: ['ice', 'poison'], host: 'orbit', name: '毒冰棱', desc: '冰锥带毒：命中叠寒冷 + 中毒，冰锥 +1，伤害 ×2.2',
-    mods: { countAdd: 1 }, dual: true, dmgMul: 2.2 },
+  // 毒冰棱（用户 12-12：毒直接没了，视觉很重要）→ 冰锥裹黑绿毒雾、拖毒雾尾巴、冒毒泡；冰锥扫过的一圈持续叠中毒（mod toxMist）
+  { els: ['ice', 'poison'], host: 'orbit', name: '毒冰棱', desc: '冰锥裹着毒雾：命中叠寒冷 + 中毒，冰锥扫过的一圈每 0.5 秒给圈上的敌人叠中毒，冰锥 +1，伤害 ×2.2',
+    mods: { countAdd: 1, toxMist: true, bandMul: 0.6 }, dual: true, dmgMul: 2.2 },
   { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.25、更频繁；碰撞减伤照常，伤害 ×2',
     mods: { quakeRadiusMul: 1.25, pulseMul: 0.7 }, dual: true, dmgMul: 2 },
-  { els: ['poison', 'light'], host: 'laser', name: '腐蚀射线', desc: '伤害 ×2.2，目标快速叠中毒（易伤），目标周围的敌人也中毒',
-    mods: { splashRadius: 80, splashMul: 0.3, splashTrait: true }, dmgMul: 2.2 },
+  // 光毒：蚀骨射线（用户 12-12：光毒没试过，看看能不能改；原"腐蚀射线"目标周围中毒）→ 目标脚下不断滴毒液成毒滩，光束对中毒的敌人每层 +8% 伤害
+  { els: ['poison', 'light'], host: 'laser', name: '蚀骨射线', desc: '毒光束：目标脚下每 0.6 秒滴下一滩毒液（3 秒，范围内敌人持续中毒），光束对中毒的敌人每层中毒伤害 +8%（最多 10 层 = +80%），伤害 ×2.2',
+    mods: { toxEvery: 0.6, toxRadius: 75, toxLife: 3, toxMul: 0.4, toxPerStack: 0.08 }, dmgMul: 2.2 },
   { els: ['void', 'poison'], host: 'voidorb', name: '腐蚀奇点', desc: '球内敌人叠中毒（易伤、死亡传染），球变大、持续更久，伤害 ×2',
     mods: { radiusMul: 1.15, lifeMul: 1.2 }, dmgMul: 2 },
   // 土
@@ -109,8 +115,10 @@ export const PAIRS = [
   { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
   // 电土：原第一版"磁岩链"（每跳眩晕击退，用户：好奇怪）→ 合成新技能 雷岩柱（避雷岩柱）
   { els: ['thunder', 'earth'], host: 'chain', result: 'rodpillar', name: '雷岩柱', desc: '在敌群中升起避雷岩柱：升起时震伤并眩晕周围的敌人，之后不断引雷劈向周围最多 3 个敌人（潮湿的优先，可触发传导），最多同时 3 根', mods: {} },
-  { els: ['earth', 'light'], host: 'laser', name: '岩爆射线', desc: '更粗的光束，伤害 ×2.2；目标周围不断岩爆：低伤害 + 眩晕 + 击退',
-    mods: { widthMul: 1.4, splashRadius: 85, splashMul: 0.4, splashTrait: true, splashKnock: 160 }, dmgMul: 2.2 },
+  // 光土：裂地光束（用户 12-12：光土的不好；原"岩爆射线"目标周围岩爆）→ 光束在地上烧出裂缝，每 0.8 秒整条线爆出岩刺：
+  // 线上的敌人受伤、短暂眩晕、被推到光束两侧
+  { els: ['earth', 'light'], host: 'laser', name: '裂地光束', desc: '光束在地上烧出裂缝，每 0.8 秒整条裂缝爆出一排岩刺：线上的敌人受到 1.2 倍伤害、眩晕 0.3 秒并被推开，穿透 +2，伤害 ×2.2',
+    mods: { widthMul: 1.3, pierceAdd: 2, faultEvery: 0.8, faultWidth: 50, faultMul: 1.2, faultStun: 0.3, faultPush: 260 }, dmgMul: 2.2 },
   { els: ['void', 'earth'], host: 'voidorb', name: '重力坍缩', desc: '吸力 ×1.6，球内敌人眩晕，球变大，伤害 ×2',
     mods: { pullMul: 1.6, radiusMul: 1.1 }, dmgMul: 2 },
 ];

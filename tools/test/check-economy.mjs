@@ -15,7 +15,7 @@ const R = {};
 // 1) 激光：打最近的；精英 / Boss 优先（进入范围就转过去），打死后回到最近的
 R.laserTarget = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合 gs.spawner.update = () => {}; gs.bosses.update = () => {};
   gs.player.stats.maxHp = gs.player.hp = 1e6;
   gs.enemies.releaseAll();
   const px = gs.player.x, py = gs.player.y;

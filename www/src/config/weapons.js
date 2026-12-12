@@ -26,6 +26,19 @@ export const WEAPONS = {
     ],
   },
 
+  // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
+  // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程 ×1.35；吸怪 / 穿透 / 百分比伤害来自融合 mods
+  vacuum: {
+    name: '真空射线', icon: '暗', element: null, mainElement: 'void', hidden: true,
+    desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
+    range: 300, tick: 0.2, beamHalfWidth: 12, pierceReach: 900, rampRate: 0.5, rampMax: 4,
+    levels: [
+      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 525, width: 1.7, pierce: 0, ramp: true, desc: '' },
+    ],
+  },
+
   // 主武器 · 暗（虚空）：向最近的敌人发射缓慢的虚空球，穿过的敌人周期受伤（附带最大生命百分比）并被吸向球心；
   // Lv5 坍缩：球消散时向内塌缩，吸住并重创周围敌人。和激光不分强弱，只是玩法不同（群体控制 + 打厚血怪）。
   voidorb: {
@@ -271,11 +284,12 @@ export const WEAPONS = {
   // 风 · 旋风：朝最近的敌人方向直线推进的龙卷风（多个时扇形散开），卷到的敌人被击飞，并被龙卷风带着远离主角
   tornado: {
     name: '旋风', icon: '风', element: 'wind',
-    desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远',
+    desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开',
     speed: 210,              // 推进速度
     spread: 0.5,             // 多个龙卷风之间的夹角（弧度）
     sway: 14,                // 前进时左右轻微摆动的幅度（像素）
-    carry: 0.85,             // 卷在里面的敌人跟着龙卷风移动的比例（把怪带离主角）
+    carry: 0.85,             // 漩涡（mod carry）：卷在里面的敌人跟着移动的比例
+    push: 200,               // 往周围吹开的力度（× 风的击退倍率 1.5；用户 12-12：龙卷风改成往周围推 / 击飞，不再带走 / 吸怪）
     maxPerCast: 3,           // 每次最多放出几个（含多重施法、融合加成）
     maxAlive: 4,             // 场上最多同时存在几个（避免后期满屏龙卷风）
     bonusCap: 1,             // 多重施法对旋风最多 +1
@@ -283,11 +297,11 @@ export const WEAPONS = {
     airTime: 0.8,            // 击飞浮空时间
     landMul: 0.4,            // 落地伤害 = 命中伤害 × 0.4（旋风以控制为主，伤害偏低）
     levels: [
-      { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '向敌人推出龙卷风，卷到的敌人被击飞并被带远' },
-      { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0,  desc: '冷却缩短' },
-      { damage: 12, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0,  desc: '龙卷风 +1（扇形推出）' },
-      { damage: 14, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0,  desc: '龙卷风变大，推得更远' },
-      { damage: 18, cooldown: 1.8, count: 2, radius: 60, life: 2.6, pull: 120, desc: '把两侧的敌人吸进来一起带走' },
+      { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
+      { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0, push: 210, desc: '冷却缩短' },
+      { damage: 12, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0, push: 220, desc: '龙卷风 +1（扇形推出）' },
+      { damage: 14, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0, push: 250, desc: '龙卷风变大，吹得更远' },
+      { damage: 18, cooldown: 1.8, count: 2, radius: 64, life: 2.6, pull: 0, push: 320, desc: '龙卷风更大，把周围的敌人远远吹开' },
     ],
   },
 
@@ -311,16 +325,17 @@ export const WEAPONS = {
   // 冰 · 霜棱环：冰锥环绕自身旋转（没有冷却），接触伤害并叠寒冷
   orbit: {
     name: '霜棱环', icon: '冰', element: 'ice',
-    desc: '冰锥环绕自身旋转，接触伤害并叠加寒冷，叠满冻结',
+    desc: '冰锥环绕自身旋转，接触伤害并叠加寒冷，叠满冻结；能挡住飞来的子弹',
     hitInterval: 0.45,       // 同一个敌人被冰锥再次命中的间隔
     maxFreeze: 0.5,          // 满级后被冰锥打中的冻结秒数
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
     levels: [
-      { damage: 16, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结' },
-      { damage: 20, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +3' },
-      { damage: 23, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
-      { damage: 29, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +4' },
-      { damage: 35, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
+      // 用户 12-12：冰有点弱 → 伤害 +15%（16/20/23/29/35 → 18/23/26/33/40），冰锥挡飞行道具（orbit.js blockShots）
+      { damage: 18, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
+      { damage: 23, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +5' },
+      { damage: 26, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
+      { damage: 33, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
+      { damage: 40, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
     ],
   },
 };

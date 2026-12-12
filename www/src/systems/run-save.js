@@ -4,6 +4,7 @@
 //     属性被动、生命、碰撞减伤、Boss 进度。不存场上的怪和掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
 import { PAIRS } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
+import { mainDef } from '../config/mains.js';
 
 export const RUN_SAVE_VERSION = 1;
 
@@ -19,6 +20,7 @@ export function snapshot(gs) {
       fused: inst.fused || null,
       pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,
       result: !!(inst.fusion && inst.fusion.result === id),
+      awaken: inst.awaken || 0,
     });
   }
   return {
@@ -65,6 +67,8 @@ export function restore(gs, snap) {
     const inst = w.owned.get(s.id);
     inst.level = Math.min(s.level, w.maxLevel(s.id));
     if (s.fused && pair) inst.fuse(s.fused, pair);
+    const m = s.awaken ? mainDef(s.id) : null; // 起始技能的觉醒
+    for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) inst.awakenWith(m.awaken[i]);
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);

@@ -57,7 +57,7 @@ export class LevelUpScene extends Phaser.Scene {
 
       // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
       // 和暗色面板按比例混合，保证白字看得清
-      const tier = c.kind === 'heal' ? null : levelColor(c.level || 1, c.kind === 'fusion');
+      const tier = c.kind === 'heal' ? null : c.kind === 'awaken' ? 0xffd166 : levelColor(c.level || 1, c.kind === 'fusion');
       const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
       const border = tier ?? HEX.uiBorder;
       const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, fill, 0.96).setStrokeStyle(3, border, 0.9);
@@ -77,7 +77,7 @@ export class LevelUpScene extends Phaser.Scene {
       const items = [bg, sheen, stripe, iconRing, iconText, title];
 
       if (c.kind !== 'heal') {
-        const tagText = c.kind === 'fusion' ? '融合' : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
+        const tagText = c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
         const tag = this.add.text(title.x + title.width + 16, -44, tagText, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
           color: cssOf(tier),

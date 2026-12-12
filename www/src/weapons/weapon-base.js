@@ -15,6 +15,21 @@ export class WeaponBase {
     this.level = 1;
     this.fused = null;  // 融合进来的材料元素 id
     this.fusion = null; // 融合配置（config/fusions.js 的 PAIRS 一项）
+    this.awaken = 0;          // 起始技能的觉醒档数（config/mains.js awaken）
+    this.awakenMods = null;   // 觉醒合并后的 mods
+    this.awakenDmg = 1;       // 觉醒伤害倍数
+  }
+
+  // 起始技能觉醒一档：mods 合并（xxxMul 相乘、xxxAdd 相加、其余覆盖），伤害倍数相乘
+  awakenWith(cfg) {
+    const m = this.awakenMods || (this.awakenMods = {});
+    for (const [k, v] of Object.entries(cfg.mods || {})) {
+      if (k.endsWith('Mul') && typeof v === 'number') m[k] = (m[k] ?? 1) * v;
+      else if (k.endsWith('Add') && typeof v === 'number') m[k] = (m[k] ?? 0) + v;
+      else m[k] = v;
+    }
+    this.awakenDmg *= cfg.dmgMul ?? 1;
+    this.awaken++;
   }
 
   // 融合：之后命中附带材料元素、伤害提升、颜色变化，并按 mods 调整数值（材料技能由 weapon-manager 移除）
@@ -29,9 +44,12 @@ export class WeaponBase {
   destroy() {}
 
   // 读取融合的数值调整，没有融合或没配置时返回默认值
+  // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
   mod(key, fallback) {
     const m = this.fusion && this.fusion.mods;
-    return m && m[key] !== undefined ? m[key] : fallback;
+    if (m && m[key] !== undefined) return m[key];
+    const a = this.awakenMods;
+    return a && a[key] !== undefined ? a[key] : fallback;
   }
 
   get stats() {
@@ -62,7 +80,7 @@ export class WeaponBase {
     o.color = this.palette.text;
     o.small = extra?.small || false;
     o.noTrait = extra?.noTrait || false;
-    this.ctx.combat.hit(e, this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount, o);
+    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg, o);
   }
 
   update() {}

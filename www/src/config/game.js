@@ -2,6 +2,9 @@
 // 颜色统一来自 palette.js（由 tools/art/palette.py 生成）。
 import { HEX, CSS } from './palette.js';
 
+// 测试用技能面板（HUD 左上"技"按钮，scenes/DebugScene.js）：测试期打开，正式版改成 false
+export const DEBUG_PANEL = true;
+
 export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 1280;
 

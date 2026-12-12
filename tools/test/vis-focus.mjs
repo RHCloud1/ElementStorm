@@ -1,0 +1,36 @@
+// 单个组合技的近景截图（少量怪），看特效是否清楚。用法：node vis-focus.mjs url out 组合技名 [帧数]
+import { chromium } from 'playwright';
+const [url, out, name, framesArg] = [process.argv[2], process.argv[3], process.argv[4], process.argv[5]];
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+await page.goto(url);
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'nova'));
+await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 20000 });
+await page.waitForTimeout(4500);
+const r = await page.evaluate(async ([name, frames]) => {
+  const { PAIRS } = await import('./src/config/fusions.js');
+  const gs = window.__ES.scene.getScene('Game');
+  gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
+  gs.player.stats.maxHp = gs.player.hp = 1e6;
+  const w = gs.weapons;
+  for (const [id, inst] of [...w.owned]) { inst.destroy(); w.owned.delete(id); }
+  w.starter = null;
+  window.__ES.scene.getScene('Hud').openDebug();
+  await new Promise((res) => { const chk = () => (window.__ES.scene.getScene('Debug').gs ? res() : setTimeout(chk, 50)); chk(); });
+  const dbg = window.__ES.scene.getScene('Debug');
+  dbg.makePair(PAIRS.find((x) => x.name === name));
+  dbg.scene.stop(); gs.scene.resume();
+  gs.enemies.releaseAll();
+  const px = gs.player.x, py = gs.player.y;
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28, rr = 110 + (k % 3) * 60; const e = gs.enemies.spawn('slime', px + Math.cos(a) * rr, py + Math.sin(a) * rr - 40, 60); e.speed = 0; }
+  for (let i = 0; i < frames; i++) gs.update(0, 33);
+  gs.scene.pause();
+  return [...w.owned.keys()];
+}, [name, +(framesArg || 30)]);
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/focus.png` });
+console.log(JSON.stringify({ name, r, errs }));
+await browser.close();

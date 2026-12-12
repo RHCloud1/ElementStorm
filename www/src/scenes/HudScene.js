@@ -1,5 +1,5 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
-import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL } from '../config/game.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -46,6 +46,8 @@ const SKILL_Y = 128;
 const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
 const PAUSE_Y = 172;
 const PAUSE_R = 24;
+const DEBUG_X = GAME_WIDTH - 104;  // 测试技能面板按钮（暂停按钮左边）
+const DEBUG_Y = 172;
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
@@ -164,6 +166,14 @@ export class HudScene extends Phaser.Scene {
     const bar2 = this.add.rectangle(6, 0, 6, 20, HEX.uiText, 0.9);
     pb.add([pbg, bar1, bar2]).setSize(PAUSE_R * 2, PAUSE_R * 2).setInteractive({ useHandCursor: true });
     pb.on('pointerup', () => this.openPause());
+    // 测试用技能面板按钮
+    if (DEBUG_PANEL) {
+      const db = this.add.container(DEBUG_X, DEBUG_Y);
+      const dbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.gold, 0.9);
+      const dt = this.add.text(0, 0, '技', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+      db.add([dbg, dt]).setSize(PAUSE_R * 2, PAUSE_R * 2).setInteractive({ useHandCursor: true });
+      db.on('pointerup', () => this.openDebug());
+    }
 
     this.makeStageInfo();
   }
@@ -222,6 +232,13 @@ export class HudScene extends Phaser.Scene {
       }
     }
     for (let i = n; i < this.buLabels.length; i++) this.buLabels[i].setVisible(false);
+  }
+
+  openDebug() {
+    const gs = this.gs;
+    if (!gs || gs.run.over || this.scene.isActive('Debug') || this.scene.isActive('LevelUp') || this.scene.isActive('Pause')) return;
+    gs.scene.pause();
+    this.scene.launch('Debug');
   }
 
   openPause() {
@@ -321,6 +338,7 @@ export class HudScene extends Phaser.Scene {
   // 点在 HUD 按钮上（GameScene 的摇杆据此忽略这次按下）
   hitButton(x, y) {
     if ((x - PAUSE_X) ** 2 + (y - PAUSE_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
+    if (DEBUG_PANEL && (x - DEBUG_X) ** 2 + (y - DEBUG_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
     return (x - CLEAR_X) ** 2 + (y - CLEAR_Y) ** 2 <= (CLEAR_R + 10) ** 2;
   }
 

@@ -52,7 +52,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // 通关解锁了新主武器
     if (rw && rw.unlocks && rw.unlocks.length) {
-      this.add.text(cx, panelY + 190, `解锁新主武器：${rw.unlocks.join('、')}（主菜单更换）`, {
+      this.add.text(cx, panelY + 190, `解锁新的起始元素：${rw.unlocks.join('、')}（主菜单更换）`, {
         fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
       }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true);
     }

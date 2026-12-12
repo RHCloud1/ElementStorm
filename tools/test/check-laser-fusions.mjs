@@ -8,7 +8,7 @@ await page.goto('http://127.0.0.1:8080/');
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 const run = (matId) => page.evaluate((matId) => {
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合
   gs.spawner.update = () => {};
   gs.player.stats.maxHp = gs.player.hp = 99999;
   gs.enemies.releaseAll();

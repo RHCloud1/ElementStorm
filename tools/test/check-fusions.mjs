@@ -13,7 +13,7 @@ const out = await page.evaluate(async () => {
   const { PAIRS, elementOfSkill } = await import('./src/config/fusions.js');
   const { WEAPONS } = await import('./src/config/weapons.js');
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合
   gs.player.stats.maxHp = gs.player.hp = 1e9;
   const skillOf = (el) => Object.keys(WEAPONS).find((id) => !WEAPONS[id].hidden && elementOfSkill(WEAPONS[id]) === el);
   const res = [];

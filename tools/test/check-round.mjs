@@ -16,7 +16,7 @@ const R = {};
 // 公共：只留激光，把某元素技能满级后与激光融合
 await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合 gs.spawner.update = () => {}; gs.bosses.update = () => {};
   gs.bosses.schedule = null; // 测试里打死的 Boss 不算关底（否则会直接通关结束）
   gs.player.stats.maxHp = gs.player.hp = 1e6;
   window.__fuseLaser = (id) => {

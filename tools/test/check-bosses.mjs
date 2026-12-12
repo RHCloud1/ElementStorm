@@ -17,7 +17,7 @@ const report = {};
 // 1) 冷冻光束：小怪被照直接冻结；精英累计冻结条 → 冻结 → 结束后重新累计
 report.freezeBeam = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
-  gs.openLevelUp = () => {};
+  gs.openLevelUp = () => {}; gs.weapons.starter = null; // 测试：起始技能不能融合，这里放开以测试所有融合
   gs.spawner.update = () => {};
   gs.bosses.update = () => {};
   gs.bosses.schedule = null; // 用旧的每 5 分钟轮换（这个测试只看 Boss 本身）
