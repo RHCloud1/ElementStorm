@@ -3,6 +3,8 @@
 // 弹跳本身就是电的"连锁"特性，所以未融合时命中不再额外放电弧（noTrait），只挂感电；
 // 融合后（炎链/冰链/水雷链/风雷链）每跳附带融合元素的特性。
 import { WeaponBase } from './weapon-base.js';
+import { blockSegment } from '../systems/shotblock.js';
+import { ELEMENTS } from '../config/elements.js';
 import { WET_PRIORITY } from '../config/elements.js';
 
 export class ChainLightning extends WeaponBase {
@@ -75,8 +77,10 @@ export class ChainLightning extends WeaponBase {
   fireBurst(x, y, dmg, r) {
     const { grid, combat, player } = this.ctx;
     const R = r * player.stats.areaMul;
-    combat.flash(x, y, R * 2.4, this.palette.core, 0.7, 220);
-    combat.burst(x, y, this.palette.core, 6, 'ember', { speed: 160, life: 420, scale: 0.9, gravityY: -120 });
+    // 用户 12-12：火的主要效果就是爆炸（范围伤害），电火电到的就会爆炸 → 每个被电到的敌人都炸开
+    combat.explosion(x, y, R, 'fire');
+    combat.shockwave(x, y, R, ELEMENTS.fire.color);
+    combat.burst(x, y, ELEMENTS.fire.core, 10, 'ember', { speed: 220, life: 420, scale: 1, gravityY: -120 });
     for (const e of grid.queryCircle(x, y, R, this._near2 || (this._near2 = []))) {
       if (!e.dead) this.hit(e, dmg, x, y, 60, { small: true });
     }
@@ -106,6 +110,7 @@ export class ChainLightning extends WeaponBase {
       // 炎链：每跳在目标处炸开一团火（伤害 + 点燃周围）
       const burst = this.mod('bounceBurst', 0);
       if (burst > 0) this.fireBurst(tx, ty, dmg * this.mod('burstMul', 0.4), burst);
+      if (this.hasElement('ice')) blockSegment(this.ctx.scene, fromX, fromY, tx, ty, 26); // 冰：闪电路径挡子弹
       fromX = tx;
       fromY = ty;
       dmg *= this.def.falloff;

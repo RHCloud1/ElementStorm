@@ -54,11 +54,12 @@ export const THEMES = [
     elementBias: { ice: 1.3, water: 1.15, fire: 0.8 },
     ambient: { tex: 'ember', color: 0xe6f7ff, rate: 14, speed: 20, gravityY: 30, scale: 0.4, life: 3000, alpha: 0.6 },  // 雪
     enemies: ['wolf', 'crystal', 'bat'],
+    // 用户 12-12：第四关难度太高，几乎不能移动还有子弹 → 刷怪 ×0.7、冰晶怪比例降低（冰晶怪射击也放慢，见 enemies.js）
     spawn: [
-      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['bat', 1], ['wolf', 1]] },
-      { time: 90,  rate: 3.2, rateEnd: 5.0, types: [['bat', 1], ['wolf', 2], ['crystal', 1]] },
-      { time: 240, rate: 5.0, rateEnd: 7.0, types: [['bat', 1], ['wolf', 2], ['crystal', 2]] },
-      { time: 420, rate: 7.0, rateEnd: 9.0, types: [['wolf', 3], ['crystal', 2], ['bat', 1]] },
+      { time: 0,   rate: 1.3, rateEnd: 2.2, types: [['bat', 2], ['wolf', 1]] },
+      { time: 90,  rate: 2.2, rateEnd: 3.5, types: [['bat', 2], ['wolf', 2], ['crystal', 1]] },
+      { time: 240, rate: 3.5, rateEnd: 4.9, types: [['bat', 2], ['wolf', 2], ['crystal', 1]] },
+      { time: 420, rate: 4.9, rateEnd: 6.3, types: [['wolf', 3], ['crystal', 1], ['bat', 2]] },
     ],
     bosses: [{ at: 300, id: 'magmafiend' }, { at: 600, id: 'golem', final: true }],
   },
@@ -83,7 +84,7 @@ const STAGE_MUL = [
   { hp: 1.0, dmg: 1.0, spawn: 1.0 },
   { hp: 1.25, dmg: 1.15, spawn: 1.05 },
   { hp: 1.55, dmg: 1.3, spawn: 1.1 },
-  { hp: 1.9, dmg: 1.45, spawn: 1.15 },
+  { hp: 1.75, dmg: 1.35, spawn: 1.05 }, // 第 4 关（用户：太难）1.9/1.45/1.15 → 1.75/1.35/1.05
   { hp: 2.3, dmg: 1.6, spawn: 1.2 },
 ];
 const LOOP = { hp: 2.2, dmg: 1.5, spawn: 1.1 };

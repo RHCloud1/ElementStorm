@@ -78,7 +78,7 @@ export const BUILDUP = {
   cooldown: 2, decayDelay: 3, decayRate: 20,
   poison:  { name: '毒发', burst: 0.8, pct: 0.04, bossPct: 0.012 },   // 一次性结算剩余毒伤 × burst + 最大生命 pct
   thunder: { name: '易碎', vuln: 0.25, time: 4, bossTime: 2.5 },      // 短时间受到的所有伤害 +25%
-  fire:    { name: '爆燃', radius: 85, dpsMul: 1.5, pct: 0.04, bossPct: 0.012, max: 6 }, // 炸开：周围的敌人受伤并被点燃（不炸自己）
+  fire:    { name: '爆燃', radius: 90, dpsMul: 1.5, pct: 0.04, bossPct: 0.012, max: 8, gainMul: 2 }, // 炸开：周围的敌人受伤并被点燃（不炸自己）；火的主要效果（用户：火就是爆炸）→ 累积速度 ×2
   water:   { name: '浸透', wet: 6, slow: 0.25, time: 3, thunderVuln: 0.3 },               // 长时间潮湿 + 小减速，期间受到的电伤害 +30%
   wind:    { name: '卷起', time: 0.9, bossAlt: { name: '失衡', delay: 2 } },              // 卷上天（浮空，不再有落地伤害）；Boss：技能全部推迟 2 秒
   earth:   { name: '崩裂', pct: 0.06, bossPct: 0.02, radius: 100, push: 320 },            // 脚下岩刺崩裂：最大生命 6% 伤害，周围敌人被震开

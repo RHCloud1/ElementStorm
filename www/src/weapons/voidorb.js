@@ -1,10 +1,12 @@
 // 主武器 · 暗（虚空）：向最近的敌人发射缓慢飞行的虚空球，球内的敌人每 tick 秒受伤（附带最大生命百分比），
-// 周围 pullRange 内的敌人被吸向球心；Lv5 坍缩：球消散时向内塌缩，把周围敌人吸到中心并重创。
+// 周围 pullRange 内的敌人被吸向球心；Lv5 黑洞：几乎停在敌群里，消失前一直把周围的怪吸到中间（holePull），最后坍缩重创。
+// 吸力 × 敌人韧性 ccMul（精英 0.5、Boss 0.3、重型怪 0.5～0.8；用户：所有控制效果都受韧性影响，越强的怪韧性越高）。
 // 和激光（持续单体）不分强弱，玩法不同：慢、群体、控制、打厚血怪。
 // 外观：黑色球心（普通混合，真正"吃掉"光）+ 深紫光晕 + 旋转的品红边环 + 被吸进去的紫色碎光；坍缩 = 大环向内收缩 + 闪光。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
@@ -80,7 +82,7 @@ export class VoidOrb extends WeaponBase {
     const { player } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
-    const sp = this.def.speed * this.mod('speedMul', 1);
+    const sp = this.def.speed * this.mod('speedMul', 1) * (this.stats.blackHole ? this.def.holeSpeed : 1); // 满级黑洞几乎停住
     b.x = player.x;
     b.y = player.y - 10;
     b.vx = Math.cos(angle) * sp;
@@ -127,17 +129,21 @@ export class VoidOrb extends WeaponBase {
         b.motes.emitParticleAt(b.x + Math.cos(a) * r * 1.6, b.y + Math.sin(a) * r * 1.6, 1);
       }
 
-      // 吸引：外圈的敌人往球心拉
-      const pr = r * d.pullRange;
+      // 吸引：外圈的敌人往球心拉（满级黑洞：一直吸到中间、吸住的不造成碰撞伤害）；× 韧性
+      const hole = !!this.stats.blackHole;
+      const pr = r * d.pullRange * (hole ? 1.15 : 1);
+      const pull = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
       for (const e of grid.queryCircle(b.x, b.y, pr, near)) {
         if (e.dead || e.airborne > 0) continue;
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const step = Math.min(dist, b.pull * dt);
+        const step = Math.min(dist, pull * (e.ccMul ?? 1) * dt);
         e.x += (dx / dist) * step;
         e.y += (dy / dist) * step;
+        if (hole && !e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
       }
+      if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, r); // 冰（永冻奇点）：球挡子弹
       // 伤害：球内的敌人每 tick 秒一次，附带最大生命百分比
       for (const e of grid.queryCircle(b.x, b.y, r, near)) {
         if (e.dead) continue;
@@ -161,8 +167,9 @@ export class VoidOrb extends WeaponBase {
     const R = b.r * 2.6;
     for (const e of grid.queryCircle(b.x, b.y, R, this._near)) {
       if (e.dead) continue;
-      e.x += (b.x - e.x) * 0.6;
-      e.y += (b.y - e.y) * 0.6;
+      const k = 0.6 * (e.ccMul ?? 1);
+      e.x += (b.x - e.x) * k;
+      e.y += (b.y - e.y) * k;
       this.hit(e, b.dmg * 3 + e.maxHp * this.def.pct * 3, b.x, b.y, 0);
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);

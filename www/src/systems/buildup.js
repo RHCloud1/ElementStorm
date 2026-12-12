@@ -39,6 +39,7 @@ export class Buildup {
     const B = BUILDUP;
     let gain = Math.max(B.minGain, Math.min(B.maxGain, (amount / e.maxHp) * B.hpScale));
     gain *= e.boss ? B.bossMul : e.elite ? B.eliteMul : 1;
+    gain *= B[element]?.gainMul ?? 1; // 火：爆炸是主要效果，累积更快
     e.bu[element] += gain;
     e.buIdle = 0;
     if (e.bu[element] >= B.max) {
@@ -87,6 +88,7 @@ export class Buildup {
         const cfg = B.fire;
         const dmg = (e.burnDps || 0) * cfg.dpsMul + e.maxHp * (e.boss ? cfg.bossPct : cfg.pct);
         this.pop(e, cfg.name, element);
+        c.explosion(e.x, e.y, cfg.radius, 'fire');
         c.flash(e.x, e.y, cfg.radius * 2.2, el.color, 0.85, 300);
         c.shockwave(e.x, e.y, cfg.radius, el.color);
         c.burst(e.x, e.y, el.core, 12, 'ember', { speed: 240, life: 420, scale: 1 });

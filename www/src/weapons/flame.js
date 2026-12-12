@@ -8,6 +8,7 @@ import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { blockCone } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const AIM_EVERY = 0.25;   // 多久重新挑一次方向
@@ -197,6 +198,7 @@ export class Flame extends WeaponBase {
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
     const dmg = s.damage * player.stats.damageMul;
     this.hitCone(ox, oy, this.angle, L, half, dmg);
+    if (this.hasElement('ice')) blockCone(this.ctx.scene, ox, oy, this.angle, L, half); // 冰：冰火喷射挡子弹
     if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg);
   }
 

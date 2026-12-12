@@ -16,6 +16,7 @@
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { WeaponBase } from './weapon-base.js';
+import { blockSegment } from '../systems/shotblock.js';
 import { drawFireCone, FirePuffs } from './flame.js';
 import { TRAITS, ELEMENTS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
@@ -44,7 +45,10 @@ export class Laser extends WeaponBase {
       // 极光旋刃（光风）：目标脚下两层反向旋转的风刃
       const ring1 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false);
       const ring2 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false).setFlipX(true);
-      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, target: null, tickT: 0, hits: [] });
+      // 真空射线（黑洞配色，用户：更像黑洞，只是长条形）：光束中间一条普通混合的黑芯 + 命中点黑色球心
+      const dark = id === 'vacuum' ? scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 2).setTint(0x05000a).setVisible(false) : null;
+      const darkHit = id === 'vacuum' ? scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setTint(0x000000).setVisible(false) : null;
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
@@ -65,8 +69,9 @@ export class Laser extends WeaponBase {
     this.tintedAs = pal;
     for (const b of this.beams) {
       b.bloom.setTint(pal.color);
-      b.outer.setTint(pal.color);
-      b.inner.setTint(0xffffff);   // 白热芯
+      const vac = this.id === 'vacuum';
+      b.outer.setTint(vac ? pal.core : pal.color);   // 真空：品红边
+      b.inner.setTint(vac ? pal.color : 0xffffff);   // 白热芯（真空：紫色内光，再盖一条黑芯）
       b.impact.setTint(pal.color);
     }
     this.muzzle.setTint(pal.color);
@@ -165,8 +170,13 @@ export class Laser extends WeaponBase {
       b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + (ramp - 1) * 0.08));
       b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker).setAlpha(0.95);
       b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.5).setAlpha(1);
+      if (this.hasElement('ice')) blockSegment(this.ctx.scene, px, py, px + ux * len, py + uy * len, this.def.beamHalfWidth * rw + 6); // 冰：光束挡子弹
       b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
-      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(0.95);
+      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
+      if (b.dark) {
+        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.55).setAlpha(0.95);
+        b.darkHit.setVisible(true).setPosition(t.x, t.y).setScale((44 * rw * (0.95 + flicker * 0.05)) / 128).setAlpha(0.95);
+      }
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
@@ -296,7 +306,7 @@ export class Laser extends WeaponBase {
       const qy = ey - along * uy;
       const off = Math.hypot(qx, qy);
       if (off < 2 || off > width) continue;
-      const step = Math.min(off, pull * dt);
+      const step = Math.min(off, pull * (e.ccMul ?? 1) * dt); // × 韧性
       e.x -= (qx / off) * step;
       e.y -= (qy / off) * step;
     }
@@ -490,6 +500,10 @@ export class Laser extends WeaponBase {
     b.cone.clear().setVisible(false);
     b.ring1.setVisible(false);
     b.ring2.setVisible(false);
+    if (b.dark) {
+      b.dark.setVisible(false);
+      b.darkHit.setVisible(false);
+    }
   }
 
   // 裂地光束（光 + 土，用户 12-12：光土的不好）：光束在地上烧出一道裂缝，每 faultEvery 秒整条裂缝爆出一排岩刺：

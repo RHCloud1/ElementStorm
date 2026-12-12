@@ -7,6 +7,7 @@
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { ELEMENTS } from '../config/elements.js';
+import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
@@ -115,23 +116,9 @@ export class Orbit extends WeaponBase {
     }
   }
 
-  // 挡飞行道具：碰到冰锥的敌方子弹（远程怪 systems/behaviors.js、Boss 弹幕 systems/bosses.js）直接碎掉
+  // 挡飞行道具（冰的特殊效果，systems/shotblock.js）：碰到冰锥的敌方子弹直接碎掉
   blockShots(x, y, hitR) {
-    const scene = this.ctx.scene;
-    const lists = [scene.behaviors?.shots, scene.bosses?.shots];
-    for (const list of lists) {
-      if (!list) continue;
-      for (const s of list) {
-        if (!(s.life > 0)) continue;
-        const r = (s.radius ?? s.r ?? 10) + hitR;
-        if ((s.x - x) ** 2 + (s.y - y) ** 2 > r * r) continue;
-        s.life = 0;
-        s.glow.setVisible(false);
-        s.core.setVisible(false);
-        this.ctx.combat.burst(s.x, s.y, this.palette.core, 6, 'shard', { speed: 160, life: 300, scale: 0.18 });
-        this.blocked = (this.blocked || 0) + 1; // 测试脚本读取
-      }
-    }
+    this.blocked = (this.blocked || 0) + blockCircle(this.ctx.scene, x, y, hitR);
   }
 
   // 毒冰棱：冰锥外面裹一团黑绿毒雾 + 毒绿光，身后拖一段毒雾尾巴，不断冒毒泡

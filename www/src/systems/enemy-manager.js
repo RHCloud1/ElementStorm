@@ -96,8 +96,9 @@ export class EnemyManager {
     e.kbResist = def.knockbackResist || 0;
     // 韧性（精英在 bosses.js 里设置；Boss 用 TENACITY.boss）：控制时长倍数 / 减速抵抗 / 冻结条
     const ten = def.boss ? TENACITY.boss : null;
-    e.ccMul = ten ? ten.ccMul : 1;
-    e.slowResist = ten ? ten.slowResist : 0;
+    // 普通怪也可以有韧性（用户：越强的怪韧性越高）：def.ccMul / def.slowResist（甲壳虫、石像鬼、冰晶怪…）
+    e.ccMul = ten ? ten.ccMul : (def.ccMul ?? 1);
+    e.slowResist = ten ? ten.slowResist : (def.slowResist ?? 0);
     e.frostMax = ten ? ten.frostMax : 0;   // 0 = 普通怪，冻结效果直接冻住
     e.frostFreeze = ten ? ten.frostFreeze : 0;
     e.frost = 0;
@@ -144,8 +145,9 @@ export class EnemyManager {
       const dx = e.x - fromX;
       const dy = e.y - fromY;
       const len = Math.hypot(dx, dy) || 1;
-      e.kbX += (dx / len) * force * (1 - resist);
-      e.kbY += (dy / len) * force * (1 - resist);
+      const k = force * (1 - resist) * Math.min(1, e.ccMul ?? 1); // 击退也受韧性影响
+      e.kbX += (dx / len) * k;
+      e.kbY += (dy / len) * k;
     }
   }
 

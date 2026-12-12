@@ -20,6 +20,12 @@ export class WeaponBase {
     this.awakenDmg = 1;       // 觉醒伤害倍数
   }
 
+  // 技能是否带某元素（自身元素 / 融合进来的元素 / 合成技能的两个元素）——元素特殊效果用（冰挡子弹、土打断突进…）
+  hasElement(el) {
+    if (this.def.element === el || this.def.mainElement === el || this.fused === el) return true;
+    return !!(this.fusion && this.fusion.els && this.fusion.els.includes(el));
+  }
+
   // 起始技能觉醒一档：mods 合并（xxxMul 相乘、xxxAdd 相加、其余覆盖），伤害倍数相乘
   awakenWith(cfg) {
     const m = this.awakenMods || (this.awakenMods = {});

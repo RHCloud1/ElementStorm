@@ -80,7 +80,15 @@ export class Combat {
     const y = e.y;
     this.damage(e, amount, o);
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
-    if (element && !e.dead) this.buildup.add(e, element, amount); // 元素累积
+    if (!e.dead) {
+      // 元素累积：技能带的所有元素都累积（融合 / 合成技能两个元素都算；用户：所有属性的额外效果在融合后的新技能都具备）
+      if (element) this.buildup.add(e, element, amount);
+      const host = w.fused ? (w.def.element || w.def.mainElement) : null;
+      if (host && host !== element) this.buildup.add(e, host, amount);
+      if (w.fusion && w.fusion.result === w.id) for (const el of w.fusion.els) if (el !== element) this.buildup.add(e, el, amount);
+      // 土的特殊效果：打断突进（冰狼蓄力 / 冲刺、爆裂虫引信、雷灵瞬移计时）；融合 / 合成的土系技能也有
+      if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('earth') && this.scene.behaviors) this.scene.behaviors.interrupt(e);
+    }
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
   }

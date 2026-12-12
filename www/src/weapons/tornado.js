@@ -8,6 +8,7 @@ import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const BLADE_TEX_RADIUS = 40;   // blade 贴图（96）里风臂的半径
@@ -175,6 +176,7 @@ export class Tornado extends WeaponBase {
         t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
+      if (this.hasElement('ice')) blockCircle(this.ctx.scene, t.x, t.y, t.radius); // 冰：龙卷风挡子弹
       // 漩涡（mod carry）：卷在里面的敌人跟着漩涡走、不造成碰撞伤害
       if (this.mod('carry', 0) > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
@@ -192,8 +194,8 @@ export class Tornado extends WeaponBase {
           const dx = t.x - e.x;
           const dy = t.y - e.y;
           const dist = Math.hypot(dx, dy) || 1;
-          e.x += (dx / dist) * t.pull * dt;
-          e.y += (dy / dist) * t.pull * dt;
+          e.x += (dx / dist) * t.pull * (e.ccMul ?? 1) * dt; // × 韧性
+          e.y += (dy / dist) * t.pull * (e.ccMul ?? 1) * dt;
           e.harmlessT = Math.max(e.harmlessT || 0, 0.25); // 被吸的怪取消碰撞伤害（用户）
         }
       }

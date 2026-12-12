@@ -48,14 +48,17 @@ export const WEAPONS = {
     speed: 150,              // 飞行速度（慢）
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
     pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
-    pullRange: 2.2,          // 吸引范围 = 半径 × 2.2
+    pullRange: 2.8,          // 吸引范围 = 半径 × 2.8（用户 12-12：吸附效果增强 2.2 → 2.8）
     bonusCap: 1,             // 多重施法最多 +1
+    holeSpeed: 0.35,         // 满级黑洞：飞行速度倍数（几乎停在敌群里）
+    holePull: 340,           // 满级黑洞：把范围内的怪一直吸到中间的速度
+    // 用户 12-12：暗 = 吸（黑洞）；数量减少一点（冷却 ≥ 2 秒，场上最多 2 个）、吸附增强；满级后在黑洞消失之前一直把怪吸到中间。吸力受韧性影响（精英 / Boss / 重型怪吸得慢）
     levels: [
-      { damage: 10, cooldown: 1.4, count: 1, radius: 34, life: 2.4, pull: 60,  desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心' },
-      { damage: 13, cooldown: 1.3, count: 1, radius: 36, life: 2.6, pull: 70,  desc: '伤害 +3，冷却缩短' },
-      { damage: 15, cooldown: 1.3, count: 1, radius: 42, life: 2.8, pull: 85,  desc: '虚空球变大，吸力增强' },
-      { damage: 18, cooldown: 1.2, count: 2, radius: 44, life: 2.8, pull: 90,  desc: '虚空球 +1' },
-      { damage: 22, cooldown: 1.1, count: 2, radius: 48, life: 3.0, pull: 100, collapse: true, desc: '坍缩：虚空球消散时向内塌缩，吸住并重创周围敌人' },
+      { damage: 12, cooldown: 2.2, count: 1, radius: 36, life: 2.6, pull: 110, desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心' },
+      { damage: 15, cooldown: 2.1, count: 1, radius: 38, life: 2.8, pull: 130, desc: '伤害 +3，冷却缩短，吸力增强' },
+      { damage: 18, cooldown: 2.1, count: 1, radius: 44, life: 3.0, pull: 155, desc: '虚空球变大，吸力增强' },
+      { damage: 22, cooldown: 2.0, count: 1, radius: 48, life: 3.2, pull: 180, desc: '虚空球变大、持续更久，吸力增强' },
+      { damage: 28, cooldown: 2.6, count: 1, radius: 52, life: 3.6, pull: 200, collapse: true, blackHole: true, desc: '黑洞：几乎停在敌群里，消失前一直把周围的怪吸到中间，最后坍缩重创' },
     ],
   },
 

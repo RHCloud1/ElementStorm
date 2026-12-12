@@ -137,6 +137,67 @@ R.iceBlock = await page.evaluate(() => {
   for (let i = 0; i < 150; i++) { gs.update(0, 33); p.invuln = 0; }
   return { shots: gs.behaviors.stats.shots - shots0, blocked: w.owned.get('orbit').blocked || 0, hpLost: Math.round(1000 - p.hp) };
 });
+// 暗 · 满级黑洞：一直把怪吸到中间；韧性（精英吸得慢）
+R.blackHole = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  for (const [k, inst] of [...w.owned]) { if (k !== 'flame') { inst.destroy(); w.owned.delete(k); } }
+  w.add('voidorb'); while (w.levelOf('voidorb') < 5) w.levelUp('voidorb');
+  gs.enemies.releaseAll();
+  const p = gs.player;
+  const V = w.owned.get('voidorb');
+  const target = gs.enemies.spawn('slime', p.x + 200, p.y, 1e3); target.speed = 0;
+  const ring = [];
+  for (let k = 0; k < 8; k++) { const a = k * 0.785; const e = gs.enemies.spawn('slime', p.x + 200 + Math.cos(a) * 110, p.y + Math.sin(a) * 110, 1e3); e.speed = 0; ring.push(e); }
+  gs.bosses.spawnElite();
+  const el = gs.enemies.list.find((e) => e.elite); el.x = p.x + 200; el.y = p.y - 110; el.speed = 0; el.hp = el.maxHp = 1e7;
+  V.timer = 0.01;
+  let minAvg = 1e9, eliteMin = 1e9, orbs = 0;
+  for (let i = 0; i < 100; i++) {
+    gs.update(0, 33);
+    orbs = Math.max(orbs, V.pool.size);
+    const b = V.pool.active[0];
+    if (!b) continue;
+    const avg = ring.reduce((s, e) => s + Math.hypot(e.x - b.x, e.y - b.y), 0) / ring.length;
+    minAvg = Math.min(minAvg, avg);
+    eliteMin = Math.min(eliteMin, Math.hypot(el.x - b.x, el.y - b.y));
+  }
+  return { maxOrbs: orbs, ringAvgDistToCenter: Math.round(minAvg), eliteMinDist: Math.round(eliteMin), eliteCc: el.ccMul };
+});
+// 土：打断突进；冰（融合技能也有）：冷冻光束的光束挡子弹
+R.elementExtras = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  for (const [k, inst] of [...w.owned]) { if (k !== 'flame') { inst.destroy(); w.owned.delete(k); } }
+  w.consumed.clear();
+  gs.enemies.releaseAll();
+  const p = gs.player;
+  w.add('guard'); while (w.levelOf('guard') < 5) w.levelUp('guard');
+  const wolf = gs.enemies.spawn('wolf', p.x + 300, p.y, 100); wolf.speed = 0;
+  wolf.bState = 1; wolf.bT = 0.5; wolf.bX = -1; wolf.bY = 0;
+  gs.combat.hit(wolf, 5, { weapon: w.owned.get('guard'), fromX: p.x, fromY: p.y });
+  const interrupted = wolf.bState === 0;
+  w.owned.get('guard').destroy(); w.owned.delete('guard');
+  gs.enemies.releaseAll();
+  return { interrupted, interrupts: gs.behaviors.stats.interrupts || 0 };
+});
+R.iceBeam = await page.evaluate(async () => {
+  const { PAIRS } = await import('./src/config/fusions.js');
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  for (const [k, inst] of [...w.owned]) { if (k !== 'flame') { inst.destroy(); w.owned.delete(k); } }
+  w.consumed.clear();
+  w.owned.get('flame').update = () => {};
+  for (const id of ['laser', 'orbit']) { w.add(id); while (w.levelOf(id) < 5) w.levelUp(id); }
+  w.fuse('laser', 'orbit', PAIRS.find((x) => x.name === '冷冻光束'));
+  gs.enemies.releaseAll();
+  const p = gs.player; p.hp = 1000; p.stats.maxHp = 1000;
+  const toad = gs.enemies.spawn('toad', p.x, p.y - 280, 1e4); toad.speed = 0; toad.bT = 0.05;
+  toad.frostMax = 0; toad.def = { ...toad.def, behavior: { ...toad.def.behavior } };
+  const b0 = gs.shotsBlocked || 0, s0 = gs.behaviors.stats.shots;
+  for (let i = 0; i < 120; i++) { gs.update(0, 33); p.invuln = 0; toad.frozen = 0; toad.stun = 0; }
+  return { owned: [...w.owned.keys()], shots: gs.behaviors.stats.shots - s0, blocked: (gs.shotsBlocked || 0) - b0, hpLost: Math.round(1000 - p.hp) };
+});
 R.errs = errs;
 console.log(JSON.stringify(R, null, 1));
 await browser.close();

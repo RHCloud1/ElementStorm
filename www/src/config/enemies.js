@@ -24,6 +24,7 @@ export const ENEMIES = {
     name: '甲壳虫', texture: 'beetle',
     hp: 330, speed: 52, damage: 12, radius: 24, xp: 22,
     knockbackResist: 0.6, eye: HEX.eyeEmber, anim: 'squash',
+    ccMul: 0.7, slowResist: 0.2,   // 韧性：控制时长 / 吸力 / 击退 ×0.7
     elementMul: { earth: 0.7, poison: 0.8, fire: 1.25 },
   },
   // 沼泽：水蛭——成群、快、一直潮湿（电系的好靶子）
@@ -70,8 +71,9 @@ export const ENEMIES = {
     name: '冰晶怪', texture: 'crystal',
     hp: 180, speed: 58, damage: 8, radius: 22, xp: 16,
     knockbackResist: 0.35, eye: HEX.eyeFrost, anim: 'squash',
+    ccMul: 0.8,
     elementMul: { ice: 0.2, water: 0.7, fire: 1.5, earth: 1.3 },
-    behavior: { type: 'ranged', keep: 320, every: 3.0, speed: 250, damage: 8, radius: 11, count: 3, spread: 0.45, color: HEX.ice, core: 0xffffff },
+    behavior: { type: 'ranged', keep: 320, every: 4.2, speed: 220, damage: 7, radius: 11, count: 2, spread: 0.35, color: HEX.ice, core: 0xffffff }, // 用户：第四关子弹太多 → 3 发 / 3 秒 → 2 发 / 4.2 秒
   },
   // 荒原：雷灵——每隔几秒瞬移到你身边
   wisp: {
@@ -86,6 +88,7 @@ export const ENEMIES = {
     name: '石像鬼', texture: 'gargoyle',
     hp: 560, speed: 66, damage: 16, radius: 30, xp: 32,
     knockbackResist: 0.8, eye: HEX.eyeVoid, anim: 'flap',
+    ccMul: 0.5, slowResist: 0.3,   // 韧性高（又厚又硬）
     elementMul: { earth: 0.5, poison: 0.5, thunder: 1.4 },
   },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。

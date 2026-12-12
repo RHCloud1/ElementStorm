@@ -147,7 +147,7 @@ export class Sandstorm extends WeaponBase {
           const got = w.carried.get(e) || 0;
           const lim = carryMax * (e.elite ? 0.5 : 1);
           if (got < lim) {
-            const step = Math.min(lim - got, d.speed * d.carry * dt);
+            const step = Math.min(lim - got, d.speed * d.carry * (e.ccMul ?? 1) * dt); // × 韧性
             e.x += w.ux * step;
             e.y += w.uy * step;
             w.carried.set(e, got + step);

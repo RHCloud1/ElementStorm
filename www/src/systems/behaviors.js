@@ -121,6 +121,19 @@ export class Behaviors {
     return mv;
   }
 
+  // 被土系技能打中：打断突进（用户 12-12：土的特殊效果给打断突进）
+  interrupt(e) {
+    const b = e.def.behavior;
+    let did = false;
+    if (b.type === 'charger' && e.bState !== 0) { e.bState = 0; e.bT = b.every; did = true; }
+    else if (b.type === 'exploder' && e.bState === 1) { e.bState = 0; e.clearTint(); e.kbX *= 0.3; did = true; }
+    else if (b.type === 'blink' && e.bT < b.every * 0.5) { e.bT = b.every; did = true; }
+    if (did) {
+      this.stats.interrupts = (this.stats.interrupts || 0) + 1;
+      this.combat.showReaction(e, { name: '打断', css: '#f0d29a' });
+    }
+  }
+
   shoot(e, b, ux, uy) {
     const n = b.count || 1;
     const base = Math.atan2(uy, ux);

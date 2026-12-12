@@ -8,6 +8,7 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_STONES = 4;
@@ -106,6 +107,7 @@ export class Guard extends WeaponBase {
       const d = Math.sqrt(Math.random()) * R;
       this.frostDust.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
     }
+    blockCircle(this.ctx.scene, player.x, player.y, R); // 冰（冻土）：冻土范围挡子弹
     const slow = this.mod('frostSlow', 0.3);
     for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
       if (e.dead) continue;
