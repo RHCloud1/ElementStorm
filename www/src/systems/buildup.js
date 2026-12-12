@@ -1,7 +1,7 @@
 // 元素累积（用户：每种元素加一个累计值，满了触发效果）：数值和规则见 config/elements.js BUILDUP。
-//   毒 毒发：一次性结算剩余毒伤 + 少量最大生命伤害       电 易碎：短时间受到的所有伤害 +25%
-//   火 爆燃：炸开，自己和周围受伤，周围被点燃             水 水牢：困在水泡里不能动、不造成碰撞伤害（Boss：浸透 = 减速）
-//   风 卷起：卷上天（浮空，落地受伤）（Boss：失衡 = 小幅易伤）  土 石化：长眩晕（Boss：破甲 = 易伤）
+//   毒 毒发：一次性结算剩余毒伤 + 少量最大生命伤害       电 易碎：短时间受到的所有伤害 +25%（唯一的全伤害增伤）
+//   火 爆燃：炸开，周围的敌人受伤并被点燃（不炸自己）     水 浸透：长时间潮湿 + 小减速，期间电伤害 +30%
+//   风 卷起：浮空（无落地伤害）（Boss：失衡 = 技能全部推迟 2 秒）  土 崩裂：最大生命 6% 爆发伤害 + 周围敌人被震开
 //   冰 不在这里：原来的寒冷叠 3 层冻结就是冰的累积（精英 / Boss 是冻结条）。
 // combat.hit() 调用 add()；update() 每帧处理回落、冷却、易碎 / 水牢计时。Boss 的累积条画在 HUD 血条下。
 import { BUILDUP, ELEMENTS } from '../config/elements.js';
@@ -30,7 +30,7 @@ export class Buildup {
     e.buIdle = 0;
     e.brittleT = 0;
     e.brittleVuln = 0;
-    e.rootT = 0;
+    e.soakT = 0;
   }
 
   add(e, element, amount) {
@@ -83,6 +83,7 @@ export class Buildup {
         break;
       }
       case 'fire': {
+        // 爆燃：炸开，周围的敌人受伤并被点燃（用户：不要炸自己）
         const cfg = B.fire;
         const dmg = (e.burnDps || 0) * cfg.dpsMul + e.maxHp * (e.boss ? cfg.bossPct : cfg.pct);
         this.pop(e, cfg.name, element);
@@ -99,51 +100,48 @@ export class Buildup {
           if (!o.dead) st.burn(o, per, 2);
           if (++n >= cfg.max) break;
         }
-        c.damage(e, dmg, { color: el.text, fx: 'fire' });
         break;
       }
       case 'water': {
+        // 浸透：长时间潮湿 + 小减速，期间受到的电伤害 +30%（用户：水还是"容易被电"，满了给个小减速）
         const cfg = B.water;
-        if (e.boss) {
-          const a = cfg.bossAlt;
-          e.fieldSlow = Math.max(e.fieldSlow, a.slow);
-          e.fieldSlowT = Math.max(e.fieldSlowT, a.time);
-          st.wet(e, a.time + 2);
-          this.pop(e, a.name, element);
-        } else {
-          e.rootT = Math.max(e.rootT, cfg.time * e.ccMul);
-          e.harmlessT = Math.max(e.harmlessT, e.rootT);
-          st.wet(e);
-          this.pop(e, cfg.name, element);
-        }
+        st.wet(e, cfg.wet);
+        e.fieldSlow = Math.max(e.fieldSlow, cfg.slow);
+        e.fieldSlowT = Math.max(e.fieldSlowT, cfg.time);
+        e.soakT = Math.max(e.soakT || 0, cfg.time);
+        this.pop(e, cfg.name, element);
         c.shockwave(e.x, e.y, e.radius * 1.8, el.color);
         c.burst(e.x, e.y, el.core, 8, 'ember', { speed: 120, life: 400, scale: 0.7 });
         break;
       }
       case 'wind': {
         const cfg = B.wind;
+        const bd = c.scene.bosses;
         if (e.boss || e.def.knockupImmune) {
-          const a = cfg.bossAlt;
-          this.brittle(e, a.vuln, a.time);
-          this.pop(e, a.name, element);
+          // 失衡：Boss 的技能全部推迟（打断节奏）
+          if (bd && bd.boss === e && bd.timers) for (const k in bd.timers) bd.timers[k] += cfg.bossAlt.delay;
+          this.pop(e, cfg.bossAlt.name, element);
         } else {
-          st.knockup(e, cfg.time, e.maxHp * 0.03);
+          st.knockup(e, cfg.time, 0); // 用户：风的落地伤害不要
           this.pop(e, cfg.name, element);
         }
         c.burst(e.x, e.y, el.core, 8, 'ember', { speed: 200, life: 380, scale: 0.7 });
         break;
       }
       case 'earth': {
+        // 崩裂：脚下岩刺崩裂，爆发伤害 + 把周围的敌人震开（用户：土的眩晕和冻结太像）
         const cfg = B.earth;
-        if (e.boss || e.def.stunImmune) {
-          const a = cfg.bossAlt;
-          this.brittle(e, a.vuln, a.time);
-          this.pop(e, a.name, element);
-        } else {
-          st.stun(e, cfg.time);
-          this.pop(e, cfg.name, element);
+        this.pop(e, cfg.name, element);
+        const x = e.x;
+        const y = e.y;
+        c.shockwave(x, y, cfg.radius, el.color);
+        c.burst(x, y, el.core, 14, 'shard', { speed: 260, life: 450, scale: 0.3 });
+        c.burst(x, y, el.color, 10, 'ember', { speed: 200, life: 420, scale: 0.9 });
+        for (const o of c.enemies.grid.queryCircle(x, y, cfg.radius, this._near)) {
+          if (o.dead || o === e) continue;
+          c.enemies.hitReact(o, x, y, cfg.push);
         }
-        c.burst(e.x, e.y, el.core, 10, 'shard', { speed: 180, life: 420, scale: 0.25 });
+        c.damage(e, e.maxHp * (e.boss ? cfg.bossPct : cfg.pct), { color: el.text, fx: 'earth' });
         break;
       }
       default:
@@ -164,9 +162,9 @@ export class Buildup {
         e.brittleT -= dt;
         if (Math.random() < 0.08) this.combat.burst(e.x + (Math.random() - 0.5) * e.radius, e.y - e.radius * 0.3, HEX.thunderCore, 1, 'spark', { speed: 60, life: 200, scale: 0.4 });
       }
-      if (e.rootT > 0) {
-        e.rootT -= dt;
-        if (Math.random() < 0.25) this.combat.burst(e.x + (Math.random() - 0.5) * e.radius * 1.6, e.y + (Math.random() - 0.5) * e.radius * 1.6, HEX.waterCore, 1, 'ember', { speed: 20, life: 400, scale: 0.6 });
+      if (e.soakT > 0) {
+        e.soakT -= dt;
+        if (Math.random() < 0.15) this.combat.burst(e.x + (Math.random() - 0.5) * e.radius * 1.6, e.y + (Math.random() - 0.5) * e.radius * 1.6, HEX.waterCore, 1, 'ember', { speed: 20, life: 400, scale: 0.6 });
       }
     }
   }

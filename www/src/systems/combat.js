@@ -4,7 +4,7 @@
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS, TRAITS, STATUS } from '../config/elements.js';
+import { ELEMENTS, TRAITS, STATUS, BUILDUP } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -110,7 +110,8 @@ export class Combat {
     }
     if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
     if (e.blindT > 0) amount *= 1 + STATUS.blindVuln;               // 致盲易伤（沙尘暴）
-    if (e.brittleT > 0) amount *= 1 + e.brittleVuln;                // 易碎 / 破甲 / 失衡（元素累积）
+    if (e.brittleT > 0) amount *= 1 + e.brittleVuln;                // 易碎（元素累积 · 电）
+    if (e.soakT > 0 && (opts.element || opts.fx) === 'thunder') amount *= 1 + BUILDUP.water.thunderVuln; // 浸透（元素累积 · 水）：电伤害 +30%
     // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）
     const fxEl = opts.element || opts.fx;
     let elMul = 1;

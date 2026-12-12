@@ -172,18 +172,20 @@ R.buildup = await page.evaluate(() => {
     const r = { hits, dmg: Math.round(hp0 - e.hp) };
     if (el === 'thunder') { const b = e.hp; gs.combat.damage(e, 100, { small: true }); r.after100 = Math.round(b - e.hp); r.brittleT = +e.brittleT.toFixed(1); }
     if (el === 'fire') { r.neighborHurt = Math.round(nb0 - nb.hp); r.neighborBurning = nb.burnTime > 0; }
-    if (el === 'water') { for (let i = 0; i < 10; i++) gs.update(0, 33); r.rootT = +e.rootT.toFixed(2); r.moved = Math.round(Math.abs(e.x - x0)); }
-    if (el === 'wind') r.airborne = e.airborne > 0;
-    if (el === 'earth') r.stun = +e.stun.toFixed(2);
+    if (el === 'water') { r.soakT = +e.soakT.toFixed(1); r.wet = +e.wet.toFixed(1); r.slow = e.fieldSlow; const b = e.hp; gs.combat.damage(e, 100, { fx: 'thunder', small: true }); r.thunder100 = Math.round(b - e.hp); }
+    if (el === 'wind') { r.airborne = e.airborne > 0; r.landDmg = e.airDamage; }
+    if (el === 'earth') { r.stun = e.stun; r.neighborPushed = Math.round(Math.hypot(nb.kbX, nb.kbY)); }
     res[el] = r;
   }
   // Boss：土 → 破甲、水 → 浸透、风 → 失衡
   gs.enemies.releaseAll();
   gs.bosses.spawnBoss('golem');
   const b = gs.bosses.boss; b.speed = 0;
-  fill(b, 'earth'); res.bossEarth = { brittle: +b.brittleVuln.toFixed(2), stun: b.stun };
-  fill(b, 'water'); res.bossWater = { slow: b.fieldSlow, root: b.rootT };
+  const bh0 = b.hp; fill(b, 'earth'); res.bossEarth = { dmgPct: +((bh0 - b.hp) / b.maxHp * 100).toFixed(1), brittle: b.brittleT > 0 };
+  fill(b, 'water'); res.bossWater = { slow: b.fieldSlow, soak: b.soakT > 0 };
+  const t0 = { ...gs.bosses.timers };
   const bossHits = fill(b, 'wind');
+  res.bossWind = Object.keys(t0).map((k) => +(gs.bosses.timers[k] - t0[k]).toFixed(1));
   res.bossHitsToFill = bossHits;
   gs.combat.kill(b); gs.bosses.boss = null; gs.bosses.clearAttacks();
   // 实战：满级烈焰喷射 + 连锁闪电打一群怪 6 秒，看自然触发

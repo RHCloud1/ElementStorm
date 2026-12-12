@@ -52,7 +52,7 @@ export const DEPTH = {
 // 玩家基础属性（被动道具、角色、天赋在此基础上加成）
 export const PLAYER_BASE = {
   radius: 24,
-  maxHp: 100,
+  maxHp: 160,            // 用户 12-12：人物血量厚一点（100 → 160）
   moveSpeed: 230,        // 像素/秒
   pickupRadius: 120,     // 经验球开始被吸过来的距离（更大的范围以后由角色能力/角色升级提供）
   regen: 0,              // 每秒回血

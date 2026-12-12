@@ -22,7 +22,7 @@ const AURA_COLOR = {
   wet: HEX.water,
   burn: HEX.fire,
   brittle: HEX.thunderCore, // 易碎 / 破甲（元素累积）
-  root: HEX.waterCore,      // 水牢
+  soak: HEX.waterCore,      // 浸透
 };
 
 export class StatusSystem {
@@ -298,9 +298,9 @@ export class StatusSystem {
 
   updateAura(e) {
     const kind = e.frozen > 0 ? 'frozen'
-      : e.rootT > 0 ? 'root'
       : e.stun > 0 ? 'stun'
       : e.brittleT > 0 ? 'brittle'
+      : e.soakT > 0 ? 'soak'
       : e.shock > 0 ? 'shock'
       : e.chill > 0 ? 'chill'
       : e.poison > 0 ? 'poison'
