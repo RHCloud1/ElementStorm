@@ -82,8 +82,9 @@ export const WEAPONS = {
     carry: 0.75,             // 被卷进泥浪的敌人跟着往外推的比例
     slow: 0.5, slowTime: 2,  // 泥浆减速
     levels: [
-      { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' },
-      { damage: 60, cooldown: 3.2, desc: '' }, { damage: 60, cooldown: 3.2, desc: '' },
+      // 用户：水土强度略高 → 伤害 60→52（约 -13%；以后也可以靠新怪的强度 / 机制来压）
+      { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' },
+      { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' },
     ],
   },
 

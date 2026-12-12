@@ -9,6 +9,16 @@ function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
 }
 
+// 融合 / 合成技能的两个元素字：主体元素 + 材料元素（合成技能取组合的两个元素）
+function elName(k) {
+  return (ELEMENTS[k] || MAIN_ELEMENTS[k] || { name: '' }).name;
+}
+function fusedChars(inst) {
+  if (inst.fused) return elName(inst.def.element || inst.def.mainElement) + elName(inst.fused);
+  if (inst.fusion && inst.fusion.els) return inst.fusion.els.map(elName).join('');
+  return inst.def.icon;
+}
+
 // "土属性 · 抗 电 毒 · 弱 水"
 function elementLine(def) {
   const parts = [];
@@ -185,7 +195,8 @@ export class HudScene extends Phaser.Scene {
       const el = inst.fused ? ELEMENTS[inst.fused] : inst.def.element ? ELEMENTS[inst.def.element] : MAIN_ELEMENTS[inst.def.mainElement];
       const fused = !!(inst.fused || inst.fusion); // 融合 / 合成出来的技能都算（红色）
       o.ring.setFillStyle(levelColor(inst.level, fused), 1).setStrokeStyle(2, el ? el.color : HEX.uiBorder, 1);
-      o.icon.setText(fused && inst.fusion && inst.fusion.name ? inst.fusion.name[0] : inst.def.icon);
+      // 图标统一用元素字（用户）：普通技能一个字；融合 / 合成显示两个元素字（如"电冰"）
+      o.icon.setText(fused ? fusedChars(inst) : inst.def.icon).setFontSize(fused ? 14 : 20);
       o.lv.setText(fused ? '融' : String(inst.level));
     });
   }

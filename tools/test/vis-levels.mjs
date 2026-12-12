@@ -25,14 +25,16 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/levels-hud.png` });
 await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
-  const ch = gs.upgrades.choices(3);
-  const extra = [
-    { kind: 'weapon', id: 'nova', level: 3, isNew: false, name: '潮汐环', desc: '测试：Lv3 蓝色', color: 0x3a86ff, icon: '水' },
-    { kind: 'weapon', id: 'trail', level: 5, isNew: false, name: '毒沼路径', desc: '测试：Lv5 橙色', color: 0x6aa61c, icon: '毒' },
+  const mk = (level, isNew, name, color, icon) => ({ kind: 'weapon', id: 'x', level, isNew, name, desc: `测试：Lv${level}`, color, icon });
+  const cards = [
+    mk(1, true, '旋风', 0x3ee07a, '风'),
+    mk(2, false, '潮汐环', 0x3a86ff, '水'),
+    mk(4, false, '连锁闪电', 0x6a5cff, '电'),
+    mk(5, false, '毒沼路径', 0x6aa61c, '毒'),
     { kind: 'fusion', id: 'laser', material: 'guard', level: 0, name: '岩爆射线', desc: '测试：融合红色', color: 0xc98a3d, icon: '土' },
   ];
   gs.scene.pause();
-  gs.scene.launch('LevelUp', { choices: [ch[0] || extra[0], extra[1], extra[2]], level: 12, onPick: () => {} });
+  gs.scene.launch('LevelUp', { choices: cards, level: 12, onPick: () => {} });
 });
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${out}/levels-cards.png` });

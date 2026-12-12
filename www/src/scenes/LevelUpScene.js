@@ -9,6 +9,15 @@ const CARD_GAP = 26;
 const ACCEPT_DELAY = 300; // 打开后这段时间内不接受点击，防止松开摇杆时误选
 const ADD = Phaser.BlendModes.ADD;
 
+const TIER_MIX = 0.42; // 卡片底色里等级色的比例
+
+// 两个颜色按 t 混合
+function mixHex(a, b, t) {
+  const ch = (c, sh) => (c >> sh) & 255;
+  const m = (sh) => Math.round(ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t) << sh;
+  return m(16) | m(8) | m(0);
+}
+
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
 }
@@ -46,17 +55,20 @@ export class LevelUpScene extends Phaser.Scene {
       const left = -CARD_W / 2;
       const color = c.color;
 
-      const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, HEX.uiPanel, 0.94).setStrokeStyle(2, HEX.uiBorder, 1);
+      // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
+      // 和暗色面板按比例混合，保证白字看得清
+      const tier = c.kind === 'heal' ? null : levelColor(c.level || 1, c.kind === 'fusion');
+      const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
+      const border = tier ?? HEX.uiBorder;
+      const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, fill, 0.96).setStrokeStyle(3, border, 0.9);
       const stripe = this.add.rectangle(left + 3, 0, 6, CARD_H - 2, color, 1);
       const sheen = this.add.image(left + 90, 0, 'glow').setTint(color).setBlendMode(ADD).setScale(1.6).setAlpha(0.22);
 
-      // 图标：底色 = 这张卡升到的等级色（白 绿 蓝 紫 橙，融合红色），外圈 = 元素色，深色元素字
-      const tier = c.kind === 'heal' ? null : levelColor(c.level || 1, c.kind === 'fusion');
-      const iconRing = this.add.circle(left + 90, 0, 44, tier ?? HEX.void, 1).setStrokeStyle(4, color, 1);
+      // 图标：暗色圆底 + 元素色发光字（元素 / 融合都用单个元素字）
+      const iconRing = this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
       const iconText = this.add.text(left + 90, 0, c.icon, {
-        fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: tier !== null ? CSS.void : cssOf(color),
-      }).setOrigin(0.5).setPadding(20);
-      if (tier === null) iconText.setShadow(0, 0, cssOf(color), 14, false, true);
+        fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
+      }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
 
       const title = this.add.text(left + 160, -44, c.name, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
@@ -68,15 +80,15 @@ export class LevelUpScene extends Phaser.Scene {
         const tagText = c.kind === 'fusion' ? '融合' : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
         const tag = this.add.text(title.x + title.width + 16, -44, tagText, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
-          color: CSS.void,
-          backgroundColor: cssOf(tier),
+          color: cssOf(tier),
+          backgroundColor: CSS.void,
           padding: { x: 10, y: 3 },
         }).setOrigin(0, 0.5);
         items.push(tag);
       }
 
       const desc = this.add.text(left + 160, -10, c.desc, {
-        fontFamily: FONT, fontSize: '25px', color: CSS.uiDim,
+        fontFamily: FONT, fontSize: '25px', color: tier === null ? CSS.uiDim : '#dedcf2', // 彩色底上用浅色字
         wordWrap: { width: CARD_W - 190, useAdvancedWrap: true }, lineSpacing: 6,
       }).setOrigin(0, 0);
       items.push(desc);
@@ -93,7 +105,7 @@ export class LevelUpScene extends Phaser.Scene {
       card.setSize(CARD_W, CARD_H).setInteractive({ useHandCursor: true });
 
       const highlight = (on) => {
-        bg.setStrokeStyle(2, on ? color : HEX.uiBorder, 1);
+        bg.setStrokeStyle(on ? 5 : 3, on ? 0xffffff : border, on ? 1 : 0.9);
         sheen.setAlpha(on ? 0.4 : 0.22);
       };
       card.on('pointerover', () => highlight(true));
