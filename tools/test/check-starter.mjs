@@ -252,7 +252,7 @@ R.awaken2 = await page.evaluate(async () => {
   for (const e of gs.enemies.list) e.speed = 70;
   inst.timer = 0.01;
   let minHoleDist = 1e9;
-  for (let i = 0; i < 90; i++) { gs.update(0, 33); for (const b of inst.pool.active) minHoleDist = Math.min(minHoleDist, Math.hypot(b.x - p.x, b.y - p.y)); }
+  for (let i = 0; i < 90; i++) { gs.update(0, 33); for (const b of inst.pool.active) if (!b.flying) minHoleDist = Math.min(minHoleDist, Math.hypot(b.x - p.x, b.y - p.y)); } // 只算展开后的黑洞
   res.holeMinDistFromPlayer = Math.round(minHoleDist);
   return res;
 });

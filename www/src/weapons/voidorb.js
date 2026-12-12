@@ -12,6 +12,7 @@ const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
 const HOLE_MIN = 200;   // 满级黑洞的落点至少离主角这么远
 const PULL_SAFE = 160;  // 球离主角这么近时不吸（再远 80 像素逐渐恢复）
+const FLY_SPEED = 520;  // 小球飞向落点的速度
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -89,34 +90,42 @@ export class VoidOrb extends WeaponBase {
   fire() {
     const { player } = this.ctx;
     const count = this.stats.count + Math.min(this.def.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
-    // 满级黑洞：直接在远处的敌群里出现（不从主角身上慢慢飘过去，避免把怪吸到主角脸上）
-    if (this.stats.blackHole) {
-      const spot = this.holeSpot();
-      if (!spot) return false;
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        this.spawn(0, spot.x + (count > 1 ? Math.cos(a) * 90 : 0), spot.y + (count > 1 ? Math.sin(a) * 90 : 0));
-      }
-      return true;
+    // 用户 12-12：暗的黑洞都是先打出一颗小球，飞到一定距离再展开，展开后才有吸附效果。
+    // 落点：离主角 HOLE_MIN 以外最密的敌群；找不到就朝最近的敌人方向，至少飞 HOLE_MIN
+    let spot = this.holeSpot();
+    if (!spot) {
+      const t = this.nearest();
+      if (!t) return false;
+      const a = Math.atan2(t.y - player.y, t.x - player.x);
+      const dist = Math.max(HOLE_MIN, Math.hypot(t.x - player.x, t.y - player.y));
+      spot = { x: player.x + Math.cos(a) * dist, y: player.y + Math.sin(a) * dist };
     }
-    const t = this.nearest();
-    if (!t) return false;
-    const base = Math.atan2(t.y - player.y, t.x - player.x);
-    for (let i = 0; i < count; i++) this.spawn(base + (i - (count - 1) / 2) * 0.45);
+    const base = Math.atan2(spot.y - player.y, spot.x - player.x);
+    const dist = Math.hypot(spot.x - player.x, spot.y - player.y);
+    for (let i = 0; i < count; i++) {
+      const a = base + (i - (count - 1) / 2) * 0.45;
+      this.spawn(a, player.x + Math.cos(a) * dist, player.y + Math.sin(a) * dist);
+    }
     return true;
   }
 
-  spawn(angle, atX = null, atY = null) {
+  // 打出一颗小球飞向 (tx, ty)，到了展开成黑洞（展开后才吸 / 才造成伤害、才开始计寿命）
+  spawn(angle, tx, ty) {
     const b = this.pool.obtain();
     if (!b) return;
     const { player } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
-    const sp = this.def.speed * this.mod('speedMul', 1) * (this.stats.blackHole ? this.def.holeSpeed : 1); // 满级黑洞几乎停住
-    b.x = atX ?? player.x;
-    b.y = atY ?? player.y - 10;
-    b.vx = Math.cos(angle) * sp;
-    b.vy = Math.sin(angle) * sp;
+    const sp = this.def.speed * this.mod('speedMul', 1) * (this.stats.blackHole ? this.def.holeSpeed : 1); // 展开后的漂移速度（满级黑洞几乎停住）
+    b.x = player.x;
+    b.y = player.y - 10;
+    b.tx = tx;
+    b.ty = ty;
+    b.flying = true;
+    b.dirX = Math.cos(angle);
+    b.dirY = Math.sin(angle);
+    b.vx = b.dirX * sp * 0.4;
+    b.vy = b.dirY * sp * 0.4;
     b.r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     b.pull = s.pull * this.mod('pullMul', 1);
     b.dmg = s.damage * player.stats.damageMul;
@@ -144,6 +153,30 @@ export class VoidOrb extends WeaponBase {
     const d = this.def;
     const near = this._near;
     this.pool.forEachActive((b) => {
+      // 飞行中：小球快速飞向落点（不吸、不伤害、不计寿命）
+      if (b.flying) {
+        const dx = b.tx - b.x;
+        const dy = b.ty - b.y;
+        const dd = Math.hypot(dx, dy);
+        const step = FLY_SPEED * dt;
+        if (dd <= step) {
+          b.x = b.tx;
+          b.y = b.ty;
+          b.flying = false;
+          b.age = 0;
+          this.ctx.combat.flash(b.x, b.y, b.r * 3, 0x7a3cff, 0.7, 220); // 展开的一下
+        } else {
+          b.x += (dx / dd) * step;
+          b.y += (dy / dd) * step;
+        }
+        const rs = b.r * 0.32;
+        b.halo.setPosition(b.x, b.y).setScale((rs * 4) / 128).setAlpha(0.6);
+        b.core.setPosition(b.x, b.y).setScale((rs * 2) / 128).setAlpha(1);
+        b.ring.setPosition(b.x, b.y).setScale((rs * 2.6) / RING_TEX_D, (rs * 1.2) / RING_TEX_D).setRotation(this.time * 6).setAlpha(0.9);
+        b.ring2.setPosition(b.x, b.y).setScale((rs * 2) / RING_TEX_D).setAlpha(0.6);
+        if (Math.random() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
+        return;
+      }
       b.age += dt;
       b.life -= dt;
       b.x += b.vx * dt;
