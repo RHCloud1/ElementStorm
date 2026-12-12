@@ -13,11 +13,12 @@ import { Storm } from './storm.js';
 import { Mudslide } from './mudslide.js';
 import { Sandstorm } from './sandstorm.js';
 import { Toxnet } from './toxnet.js';
+import { Rodpillar } from './rodpillar.js';
 import { Tornado } from './tornado.js';
 import { Flame } from './flame.js';
 import { WEAPONS } from '../config/weapons.js';
 
-const REGISTRY = {
+export const REGISTRY = {
   aura: Aura,
   flame: Flame,
   miasma: Miasma,
@@ -34,6 +35,7 @@ const REGISTRY = {
   mudslide: Mudslide,
   sandstorm: Sandstorm,
   toxnet: Toxnet,
+  rodpillar: Rodpillar,
   tornado: Tornado,
 };
 

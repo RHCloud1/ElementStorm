@@ -126,6 +126,20 @@ export const WEAPONS = {
     ],
   },
 
+  // 土电合成技能 · 雷岩柱（用户：土电融合好奇怪 → 换形态）：在敌群里升起避雷岩柱，升起时震晕周围，之后不断引雷劈周围的敌人
+  rodpillar: {
+    name: '雷岩柱', icon: '电', element: 'thunder', hidden: true,
+    desc: '敌群中升起避雷岩柱：升起时震晕周围，之后不断引雷劈向周围的敌人',
+    range: 420,              // 在多远内找敌群
+    every: 2.2, maxPillars: 3, life: 6.5,
+    raiseRadius: 95, stun: 0.6,
+    zapEvery: 0.45, zapRange: 230, zapTargets: 3,
+    levels: [
+      { raiseDamage: 45, zapDamage: 24, desc: '' }, { raiseDamage: 45, zapDamage: 24, desc: '' }, { raiseDamage: 45, zapDamage: 24, desc: '' },
+      { raiseDamage: 45, zapDamage: 24, desc: '' }, { raiseDamage: 45, zapDamage: 24, desc: '' },
+    ],
+  },
+
   // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
   meteor: {
     name: '陨火', icon: '火', element: 'fire', hidden: true, // 用户觉得像别的游戏的技能 → 不进选项，代码保留

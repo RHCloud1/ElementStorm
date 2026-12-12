@@ -25,6 +25,7 @@ export class Combat {
     this.enemies = enemies;
     this.run = run;
     this.player = player;
+    this.elementBias = null; // 关卡元素环境（GameScene 按关卡设置）
     this.killListeners = []; // (enemy) => void，例如掉经验球
 
     this.texts = new Pool(() => scene.add.text(0, 0, '', {
@@ -114,6 +115,8 @@ export class Combat {
       amount *= elMul;
       this.noteElementMul(e, elMul);
     }
+    // 关卡元素环境（config/stages.js elementBias）：例如沼泽 电 ×1.3、火 ×0.8
+    if (fxEl && this.elementBias && this.elementBias[fxEl] !== undefined) amount *= this.elementBias[fxEl];
     if (opts.element) {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死

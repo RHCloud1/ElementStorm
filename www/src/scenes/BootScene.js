@@ -5,7 +5,9 @@ import { CSS, HEX } from '../config/palette.js';
 
 export const SPRITE_KEYS = [
   'ground', 'fog', 'vignette', 'light', 'shadow',
+  'ground_marsh', 'ground_lava', 'ground_ice', 'ground_storm',
   'player', 'player_core', 'slime', 'bat', 'golem', 'tidejelly', 'magmafiend', 'chest', 'coin',
+  'beetle', 'leech', 'toad', 'imp', 'exploder', 'wolf', 'crystal', 'wisp', 'gargoyle',
   'glow', 'orb', 'spark', 'ember', 'ring', 'gem',
   'wave', 'blade', 'shard', 'beam', 'bloom', 'tornado',
   'item_magnet', 'item_shield', 'item_heal', 'item_bomb', 'spike', 'iceblock', 'boulder',
@@ -32,6 +34,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('WeaponSelect');
+    this.scene.start('Menu');
   }
 }

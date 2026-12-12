@@ -1,0 +1,118 @@
+// 关卡（P3，用户 2026-12-12：做点关卡，地图背景随关卡变化，部分地图部分元素比较强势）。
+// 每关：名字、地面贴图、氛围粒子、时长、刷怪表、数值倍率、Boss 时间表、元素环境（elementBias：该元素伤害倍数，>1 强势、<1 受压制）。
+// 胜利条件：击败关底 Boss（bosses 里 final: true 的那个）。第 6 关起主题循环、倍率递增（stageAt(n)）。
+// 敌人的元素抗性 / 弱点在 config/enemies.js（elementMul），和地图环境叠乘。
+import { HEX } from './palette.js';
+
+// 氛围粒子：ambient = { tex, color, rate(每秒), speed, gravityY, scale, life, alpha }
+export const THEMES = [
+  {
+    key: 'meadow', name: '幽暗草原', ground: 'ground', accent: HEX.wind,
+    desc: '开阔的草原，风势很盛',
+    elementBias: { wind: 1.25, poison: 1.15 },
+    ambient: { tex: 'ember', color: 0xb8ff4d, rate: 5, speed: 12, gravityY: -6, scale: 0.45, life: 3200, alpha: 0.55 }, // 萤火虫
+    enemies: ['slime', 'bat', 'beetle'],
+    spawn: [
+      { time: 0,   rate: 1.3, rateEnd: 2.6, types: [['slime', 1]] },
+      { time: 60,  rate: 2.6, rateEnd: 4.0, types: [['slime', 3], ['bat', 1]] },
+      { time: 150, rate: 4.0, rateEnd: 5.5, types: [['slime', 3], ['bat', 2], ['beetle', 1]] },
+      { time: 270, rate: 5.5, rateEnd: 7.0, types: [['slime', 2], ['bat', 2], ['beetle', 1]] },
+    ],
+    bosses: [{ at: 360, id: 'golem', final: true }],
+  },
+  {
+    key: 'marsh', name: '潮渊沼泽', ground: 'ground_marsh', accent: HEX.water,
+    desc: '湿漉漉的沼泽：电在这里格外凶猛，火不容易烧起来',
+    elementBias: { thunder: 1.3, water: 1.2, fire: 0.8 },
+    ambient: { tex: 'ember', color: 0x4fb4ff, rate: 6, speed: 8, gravityY: -18, scale: 0.4, life: 2600, alpha: 0.45 },  // 气泡
+    enemies: ['slime', 'leech', 'toad'],
+    spawn: [
+      { time: 0,   rate: 1.6, rateEnd: 3.0, types: [['slime', 2], ['leech', 1]] },
+      { time: 75,  rate: 3.0, rateEnd: 4.6, types: [['slime', 2], ['leech', 2], ['toad', 1]] },
+      { time: 200, rate: 4.6, rateEnd: 6.4, types: [['slime', 1], ['leech', 3], ['toad', 1]] },
+      { time: 330, rate: 6.4, rateEnd: 8.0, types: [['leech', 3], ['toad', 2], ['slime', 1]] },
+    ],
+    bosses: [{ at: 240, id: 'golem' }, { at: 480, id: 'tidejelly', final: true }],
+  },
+  {
+    key: 'lava', name: '熔火裂谷', ground: 'ground_lava', accent: HEX.fire,
+    desc: '岩浆裂谷：火焰暴烈、土更坚硬，冰在这里很快融化',
+    elementBias: { fire: 1.3, earth: 1.15, ice: 0.75 },
+    ambient: { tex: 'ember', color: 0xff6a2a, rate: 9, speed: 14, gravityY: -40, scale: 0.5, life: 2200, alpha: 0.7 },  // 飘升的火星
+    enemies: ['bat', 'imp', 'exploder'],
+    spawn: [
+      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['bat', 1], ['exploder', 1]] },
+      { time: 75,  rate: 3.2, rateEnd: 5.0, types: [['bat', 2], ['exploder', 2], ['imp', 1]] },
+      { time: 200, rate: 5.0, rateEnd: 6.8, types: [['bat', 1], ['exploder', 2], ['imp', 2]] },
+      { time: 330, rate: 6.8, rateEnd: 8.4, types: [['bat', 1], ['exploder', 3], ['imp', 2]] },
+    ],
+    bosses: [{ at: 240, id: 'tidejelly' }, { at: 480, id: 'magmafiend', final: true }],
+  },
+  {
+    key: 'ice', name: '霜寂冰原', ground: 'ground_ice', accent: HEX.ice,
+    desc: '冰封的荒原：冰更容易冻住敌人，火被寒气压制',
+    elementBias: { ice: 1.3, water: 1.15, fire: 0.8 },
+    ambient: { tex: 'ember', color: 0xe6f7ff, rate: 14, speed: 20, gravityY: 30, scale: 0.4, life: 3000, alpha: 0.6 },  // 雪
+    enemies: ['wolf', 'crystal', 'bat'],
+    spawn: [
+      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['bat', 1], ['wolf', 1]] },
+      { time: 90,  rate: 3.2, rateEnd: 5.0, types: [['bat', 1], ['wolf', 2], ['crystal', 1]] },
+      { time: 240, rate: 5.0, rateEnd: 7.0, types: [['bat', 1], ['wolf', 2], ['crystal', 2]] },
+      { time: 420, rate: 7.0, rateEnd: 9.0, types: [['wolf', 3], ['crystal', 2], ['bat', 1]] },
+    ],
+    bosses: [{ at: 300, id: 'magmafiend' }, { at: 600, id: 'golem', final: true }],
+  },
+  {
+    key: 'storm', name: '雷鸣荒原', ground: 'ground_storm', accent: HEX.thunder,
+    desc: '雷暴不息的荒原：电和风都被放大，土被削弱',
+    elementBias: { thunder: 1.3, wind: 1.2, earth: 0.85 },
+    ambient: { tex: 'spark', color: 0xb7a8ff, rate: 6, speed: 60, gravityY: 0, scale: 0.4, life: 500, alpha: 0.8 },   // 电火花
+    enemies: ['wisp', 'gargoyle', 'bat'],
+    spawn: [
+      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['bat', 2], ['wisp', 1]] },
+      { time: 90,  rate: 3.2, rateEnd: 5.0, types: [['bat', 1], ['wisp', 2], ['gargoyle', 1]] },
+      { time: 240, rate: 5.0, rateEnd: 7.0, types: [['bat', 1], ['wisp', 3], ['gargoyle', 1]] },
+      { time: 420, rate: 7.0, rateEnd: 9.0, types: [['wisp', 3], ['gargoyle', 2], ['bat', 1]] },
+    ],
+    bosses: [{ at: 200, id: 'tidejelly' }, { at: 400, id: 'magmafiend' }, { at: 600, id: 'golem', final: true }],
+  },
+];
+
+// 每关的数值倍率（血量 / 接触伤害 / 刷怪数量）；第 6 关起在主题循环的基础上每轮再 ×LOOP
+const STAGE_MUL = [
+  { hp: 1.0, dmg: 1.0, spawn: 1.0 },
+  { hp: 1.25, dmg: 1.15, spawn: 1.05 },
+  { hp: 1.55, dmg: 1.3, spawn: 1.1 },
+  { hp: 1.9, dmg: 1.45, spawn: 1.15 },
+  { hp: 2.3, dmg: 1.6, spawn: 1.2 },
+];
+const LOOP = { hp: 2.2, dmg: 1.5, spawn: 1.1 };
+
+export const STAGE_REWARD = { clear: 120, perStage: 40, firstClearMul: 2 }; // 通关金币 = (clear + perStage × (n-1))，首通 ×2
+
+// 第 n 关（从 1 开始）
+export function stageAt(n) {
+  const i = Math.max(0, n - 1);
+  const theme = THEMES[i % THEMES.length];
+  const loop = Math.floor(i / THEMES.length);
+  const m = STAGE_MUL[i % THEMES.length];
+  const k = (key) => m[key] * LOOP[key] ** loop;
+  return {
+    n,
+    ...theme,
+    title: loop > 0 ? `${theme.name} · 噩梦${loop > 1 ? ' ' + loop : ''}` : theme.name,
+    hpMul: k('hp'),
+    dmgMul: k('dmg'),
+    spawnMul: k('spawn'),
+    reward: STAGE_REWARD.clear + STAGE_REWARD.perStage * i,
+    duration: theme.bosses[theme.bosses.length - 1].at,
+  };
+}
+
+// 元素环境的文字说明，例如 "电 +30% · 水 +20% · 火 -20%"
+export function biasText(bias, names) {
+  return Object.entries(bias)
+    .sort((a, b) => b[1] - a[1])
+    .map(([el, m]) => `${names[el] ?? el} ${m >= 1 ? '+' : '-'}${Math.round(Math.abs(m - 1) * 100)}%`)
+    .join(' · ');
+}

@@ -8,6 +8,8 @@ const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto(url);
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
 await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
 await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
@@ -20,6 +22,7 @@ report.freezeBeam = await page.evaluate(() => {
   gs.openLevelUp = () => {};
   gs.spawner.update = () => {};
   gs.bosses.update = () => {};
+  gs.bosses.schedule = null; // 用旧的每 5 分钟轮换（这个测试只看 Boss 本身）
   gs.player.stats.maxHp = gs.player.hp = 99999;
   gs.enemies.releaseAll();
   const w = gs.weapons;

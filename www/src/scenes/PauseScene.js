@@ -1,0 +1,57 @@
+// 暂停菜单（HUD 右上暂停按钮打开）：继续 / 保存并退出（下次在主菜单"继续"）/ 放弃本局（按失败结算后回主菜单）。
+import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { HEX, CSS } from '../config/palette.js';
+
+const ADD = Phaser.BlendModes.ADD;
+
+export class PauseScene extends Phaser.Scene {
+  constructor() {
+    super('Pause');
+  }
+
+  create() {
+    const cx = GAME_WIDTH / 2;
+    const gs = this.scene.get('Game');
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setInteractive();
+    this.add.image(cx, 400, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.4, 1.2).setAlpha(0.14);
+    this.add.text(cx, 400, '暂 停', {
+      fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.uiAccent,
+    }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 20, false, true);
+    if (gs && gs.stage) {
+      this.add.text(cx, 480, `第 ${gs.stage.n} 关 · ${gs.stage.title}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+    }
+    this.button(cx, 640, '继续游戏', true, () => {
+      this.scene.stop();
+      gs.scene.resume();
+    });
+    this.button(cx, 770, '保存并退出', false, () => {
+      this.scene.stop();
+      gs.saveAndQuit();
+    });
+    this.add.text(cx, 830, '下次在主菜单点"继续"接着玩', { fontFamily: FONT, fontSize: '21px', color: CSS.uiDim }).setOrigin(0.5);
+    this.button(cx, 930, '放弃本局', false, () => {
+      this.scene.stop();
+      gs.toMenu();
+    });
+  }
+
+  button(x, y, text, primary, fn) {
+    const c = this.add.container(x, y);
+    const color = primary ? HEX.uiAccent : HEX.uiBorder;
+    const bg = this.add.rectangle(0, 0, primary ? 400 : 340, primary ? 100 : 80, primary ? HEX.uiPanel2 : HEX.uiPanel, 0.95).setStrokeStyle(primary ? 3 : 2, color, 1);
+    const label = this.add.text(0, 0, text, {
+      fontFamily: FONT, fontSize: primary ? '36px' : '28px', fontStyle: primary ? 'bold' : 'normal', color: primary ? CSS.uiAccent : CSS.uiText,
+    }).setOrigin(0.5);
+    c.add([bg, label]).setSize(primary ? 400 : 340, primary ? 100 : 80).setInteractive({ useHandCursor: true });
+    let armed = false;
+    c.on('pointerdown', () => { armed = true; c.setScale(0.97); });
+    c.on('pointerout', () => { armed = false; c.setScale(1); });
+    c.on('pointerup', () => {
+      c.setScale(1);
+      if (!armed) return;
+      armed = false;
+      fn();
+    });
+    return c;
+  }
+}

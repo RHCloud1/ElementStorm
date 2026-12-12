@@ -1,0 +1,229 @@
+// 怪物行为（P3.3，用户：小怪种类加一加）：敌人配置里 behavior.type 决定行为，没有 = 直接追击。
+//   ranged   保持 keep 距离（太近后退、太远靠近、合适时横移），每 every 秒朝主角射 count 发弹（spread 扇形）
+//   exploder 冲到 trigger 距离内停下点引信（闪烁 + 预警圈），fuse 秒后爆炸：radius 内的主角受伤，自己死亡（算击杀）。
+//            引信期间被冻结 / 眩晕 / 击飞会打断，重新冲过来
+//   charger  每 every 秒，在 range 内时停下蓄力 windup 秒（地上画出冲刺路线），然后锁定方向以 dashSpeed 冲刺 dashTime 秒
+//   blink    每 every 秒，离主角超过 minDist 时瞬移到主角身边 near 距离（落地 0.35 秒不造成碰撞伤害，给反应时间）
+// 控制（冻结 / 眩晕 / 浮空）期间行为计时暂停；致盲时由 enemy-manager 接管乱走。
+// enemy-manager 每帧对有 behavior 的敌人调用 steer() 得到移动方向和速度倍数；update() 处理敌方子弹和预警画面。
+import { DEPTH } from '../config/game.js';
+import { HEX } from '../config/palette.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const MAX_SHOTS = 64;
+const SHOT_LIFE = 4;
+
+export class Behaviors {
+  constructor(scene, player, combat) {
+    this.scene = scene;
+    this.player = player;
+    this.combat = combat;
+    this.mv = { x: 0, y: 0, s: 1 };
+    this.shots = [];
+    for (let i = 0; i < MAX_SHOTS; i++) {
+      const glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD).setVisible(false);
+      const core = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setVisible(false);
+      this.shots.push({ glow, core, life: 0 });
+    }
+    this.tele = scene.add.graphics().setDepth(DEPTH.shadow);
+    this._tele = [];
+    this.stats = { shots: 0, explosions: 0, dashes: 0, blinks: 0 }; // 测试脚本读取
+  }
+
+  // 生成时初始化（enemy-manager.spawn 调用）
+  init(e) {
+    const b = e.def.behavior;
+    e.bState = 0;
+    e.bT = b ? (b.every ?? 1) * (0.4 + Math.random() * 0.6) : 0;
+    e.bSide = Math.random() < 0.5 ? -1 : 1;
+    e.bX = 0;
+    e.bY = 0;
+  }
+
+  // 返回本帧的移动 { x, y（单位方向）, s（速度倍数）}
+  steer(e, dt, dx, dy, d) {
+    const b = e.def.behavior;
+    const mv = this.mv;
+    mv.x = dx / d;
+    mv.y = dy / d;
+    mv.s = 1;
+    const cc = e.frozen > 0 || e.stun > 0 || e.airborne > 0;
+    switch (b.type) {
+      case 'ranged': {
+        if (d > b.keep + 40) mv.s = 1;
+        else if (d < b.keep - 40) mv.s = -0.8;
+        else {
+          mv.x = (-dy / d) * e.bSide;
+          mv.y = (dx / d) * e.bSide;
+          mv.s = 0.45;
+        }
+        if (cc) break;
+        e.bT -= dt;
+        if (e.bT <= 0 && d < b.keep + 170) {
+          e.bT = b.every * (0.85 + Math.random() * 0.3);
+          this.shoot(e, b, dx / d, dy / d);
+          if (Math.random() < 0.3) e.bSide = -e.bSide;
+        }
+        break;
+      }
+      case 'exploder': {
+        if (e.bState === 1) {
+          if (cc) { e.bState = 0; e.clearTint(); break; } // 被控制打断引信
+          mv.s = 0;
+          e.bT -= dt;
+          if (Math.floor(e.bT * 14) % 2 === 0) e.setTint(0xff7a3a); else e.clearTint();
+          this._tele.push(e);
+          if (e.bT <= 0) this.explode(e, b);
+        } else if (!cc && d < b.trigger) {
+          e.bState = 1;
+          e.bT = b.fuse;
+        }
+        break;
+      }
+      case 'charger': {
+        if (e.bState === 1) {                       // 蓄力
+          if (cc) { e.bState = 0; e.bT = b.every * 0.5; break; }
+          mv.s = 0;
+          e.bT -= dt;
+          this._tele.push(e);
+          if (e.bT <= 0) { e.bState = 2; e.bT = b.dashTime; this.stats.dashes++; }
+        } else if (e.bState === 2) {                // 冲刺
+          if (cc) { e.bState = 0; e.bT = b.every; break; }
+          mv.x = e.bX;
+          mv.y = e.bY;
+          mv.s = b.dashSpeed / e.speed;
+          e.bT -= dt;
+          if (Math.random() < 0.5) this.combat.burst(e.x, e.y, HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
+          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + Math.random() * 0.3); }
+        } else if (!cc) {
+          e.bT -= dt;
+          if (e.bT <= 0 && d < b.range) {
+            e.bState = 1;
+            e.bT = b.windup;
+            e.bX = dx / d;
+            e.bY = dy / d;
+          }
+        }
+        break;
+      }
+      case 'blink': {
+        if (cc) break;
+        e.bT -= dt;
+        if (e.bT <= 0 && d > b.minDist) {
+          e.bT = b.every * (0.85 + Math.random() * 0.3);
+          this.blink(e, b);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    return mv;
+  }
+
+  shoot(e, b, ux, uy) {
+    const n = b.count || 1;
+    const base = Math.atan2(uy, ux);
+    const scale = e.damage / e.def.damage; // 随时间 / 关卡变强
+    for (let k = 0; k < n; k++) {
+      const s = this.shots.find((q) => q.life <= 0);
+      if (!s) return;
+      const a = base + (n > 1 ? (k / (n - 1) - 0.5) * (b.spread || 0.4) : 0);
+      s.x = e.x;
+      s.y = e.y;
+      s.vx = Math.cos(a) * b.speed;
+      s.vy = Math.sin(a) * b.speed;
+      s.life = SHOT_LIFE;
+      s.damage = b.damage * scale;
+      s.radius = b.radius;
+      s.glow.setVisible(true).setTint(b.color).setScale((b.radius * 4) / 128).setAlpha(0.85);
+      s.core.setVisible(true).setTint(b.core).setScale((b.radius * 1.6) / 128).setAlpha(1);
+      this.stats.shots++;
+    }
+  }
+
+  explode(e, b) {
+    const p = this.player;
+    const scale = e.damage / e.def.damage;
+    const c = this.combat;
+    if (p.alive && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (b.radius + p.radius) ** 2) p.takeDamage(b.damage * scale);
+    c.flash(e.x, e.y, b.radius * 2.4, HEX.eyeMagma, 0.9, 300);
+    c.shockwave(e.x, e.y, b.radius, HEX.fire);
+    c.burst(e.x, e.y, HEX.fireCore, 12, 'ember', { speed: 260, life: 420, scale: 1 });
+    this.stats.explosions++;
+    e.clearTint();
+    e.lastElement = 'fire';
+    c.kill(e);
+  }
+
+  blink(e, b) {
+    const p = this.player;
+    const c = this.combat;
+    c.burst(e.x, e.y, HEX.thunder, 8, 'spark', { speed: 200, life: 260, scale: 0.6 });
+    const a = Math.random() * Math.PI * 2;
+    const r = b.near[0] + Math.random() * (b.near[1] - b.near[0]);
+    const ox = e.x;
+    const oy = e.y;
+    e.x = p.x + Math.cos(a) * r;
+    e.y = p.y + Math.sin(a) * r;
+    e.kbX = 0;
+    e.kbY = 0;
+    e.harmlessT = Math.max(e.harmlessT, 0.35);
+    if ((ox - e.x) ** 2 + (oy - e.y) ** 2 < 380 * 380) c.bolt(ox, oy, e.x, e.y, HEX.thunder, HEX.thunderCore, 0.35); // 从屏幕外瞬移过来的不画电弧（满屏都是线）
+    c.burst(e.x, e.y, HEX.thunderCore, 8, 'spark', { speed: 200, life: 260, scale: 0.6 });
+    this.stats.blinks++;
+  }
+
+  update(dt) {
+    const p = this.player;
+    for (const s of this.shots) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.glow.setPosition(s.x, s.y);
+      s.core.setPosition(s.x, s.y);
+      let done = s.life <= 0;
+      if (!done && p.alive && (p.x - s.x) ** 2 + (p.y - s.y) ** 2 < (s.radius + p.radius) ** 2) {
+        p.takeDamage(s.damage);
+        done = true;
+      }
+      if (done) {
+        s.life = 0;
+        s.glow.setVisible(false);
+        s.core.setVisible(false);
+      }
+    }
+    // 预警：冰狼的冲刺路线、爆裂虫的爆炸范围
+    const g = this.tele;
+    g.clear();
+    for (const e of this._tele) {
+      if (e.dead) continue;
+      const b = e.def.behavior;
+      if (b.type === 'charger') {
+        const L = b.dashSpeed * b.dashTime;
+        const k = 1 - e.bT / b.windup;
+        g.lineStyle(e.radius * 1.6, HEX.hp, 0.12 + 0.18 * k);
+        g.lineBetween(e.x, e.y, e.x + e.bX * L, e.y + e.bY * L);
+        g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
+        g.lineBetween(e.x, e.y, e.x + e.bX * L * k, e.y + e.bY * L * k);
+      } else if (b.type === 'exploder') {
+        const k = 1 - e.bT / b.fuse;
+        g.fillStyle(HEX.hp, 0.08 + 0.12 * k);
+        g.fillCircle(e.x, e.y, b.radius);
+        g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
+        g.strokeCircle(e.x, e.y, b.radius * k);
+      }
+    }
+    this._tele.length = 0;
+  }
+
+  clear() {
+    for (const s of this.shots) {
+      s.life = 0;
+      s.glow.setVisible(false);
+      s.core.setVisible(false);
+    }
+    this.tele.clear();
+  }
+}

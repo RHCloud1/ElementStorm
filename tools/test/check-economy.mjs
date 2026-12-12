@@ -7,31 +7,32 @@ const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto(url);
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
 await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
 await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 const R = {};
 
-// 1) 激光：范围内挑血最多的
+// 1) 激光：打最近的；精英 / Boss 优先（进入范围就转过去），打死后回到最近的
 R.laserTarget = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
   gs.player.stats.maxHp = gs.player.hp = 1e6;
   gs.enemies.releaseAll();
   const px = gs.player.x, py = gs.player.y;
-  const weak = gs.enemies.spawn('slime', px + 80, py, 1); weak.speed = 0;
-  const tough = gs.enemies.spawn('slime', px - 220, py, 20); tough.speed = 0;
+  const near = gs.enemies.spawn('slime', px + 80, py, 1e3); near.speed = 0;
+  const far = gs.enemies.spawn('slime', px - 220, py, 1e4); far.speed = 0;
   for (let i = 0; i < 6; i++) gs.update(0, 33);
   const b = gs.weapons.owned.get('laser').beams[0];
-  const first = { lockedTough: b.target === tough, toughHurt: tough.hp < tough.maxHp, weakHp: weak.hp === weak.maxHp };
-  // 锁定后出现更厚的敌人：不中途换；当前目标死了才重新挑血最多的
-  tough.hp = tough.maxHp = 1e6;
-  const tougher = gs.enemies.spawn('slime', px, py - 200, 20); tougher.speed = 0; tougher.hp = tougher.maxHp = 1e7;
-  for (let i = 0; i < 30; i++) gs.update(0, 33);
-  const kept = b.target === tough;
-  gs.combat.kill(tough);
+  const lockedNearest = b.target === near;
+  gs.bosses.spawnElite();
+  const el = gs.enemies.list.find((e) => e.elite); el.x = px; el.y = py - 200; el.speed = 0; el.hp = el.maxHp = 1e6;
+  for (let i = 0; i < 12; i++) gs.update(0, 33);
+  const switchedToElite = b.target === el;
+  gs.combat.kill(el);
   for (let i = 0; i < 3; i++) gs.update(0, 33);
-  return { ...first, keptAfterTougherAppears: kept, afterKillPicksTougher: b.target === tougher };
+  return { lockedNearest, switchedToElite, backToNearest: b.target === near };
 });
 
 // 2) 疾风射线已恢复真空效果，回归见 check-round.mjs

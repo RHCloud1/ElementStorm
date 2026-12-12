@@ -80,7 +80,7 @@ export const PAIRS = [
   // 水
   // 沸腾潮汐（第一版）：潮汐环 ← 烈焰领域，水波带火：灼烧 + 潮湿，火打潮湿触发蒸发
   { els: ['water', 'fire'], host: 'nova', name: '沸腾潮汐', desc: '滚烫的潮汐：灼烧 + 潮湿（火打潮湿触发蒸发），范围 ×1.15、波数 +1，伤害 ×2',
-    mods: { radiusMul: 1.15, wavesAdd: 1 }, dmgMul: 2 },
+    mods: { radiusMul: 1.15, wavesAdd: 1, boilFx: true }, dmgMul: 2 }, // boilFx：水环内侧火环 + 火苗 + 蒸汽（用户：火直接没了）
   { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',
     mods: { widthMul: 1.8, pierceAdd: 2, splashRadius: 95, splashMul: 0.5, splashTrait: true, splashKnock: 240 }, dmgMul: 2 },
   // 火
@@ -107,8 +107,8 @@ export const PAIRS = [
   // 土
   // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
   { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
-  { els: ['thunder', 'earth'], host: 'chain', name: '磁岩链', desc: '每跳眩晕并强击退，弹跳 +1、同时释放 +1，伤害 ×2.4',
-    mods: { targetsAdd: 1, chainsAdd: 1 }, dual: true, dmgMul: 2.4 },
+  // 电土：原第一版"磁岩链"（每跳眩晕击退，用户：好奇怪）→ 合成新技能 雷岩柱（避雷岩柱）
+  { els: ['thunder', 'earth'], host: 'chain', result: 'rodpillar', name: '雷岩柱', desc: '在敌群中升起避雷岩柱：升起时震伤并眩晕周围的敌人，之后不断引雷劈向周围最多 3 个敌人（潮湿的优先，可触发传导），最多同时 3 根', mods: {} },
   { els: ['earth', 'light'], host: 'laser', name: '岩爆射线', desc: '更粗的光束，伤害 ×2.2；目标周围不断岩爆：低伤害 + 眩晕 + 击退',
     mods: { widthMul: 1.4, splashRadius: 85, splashMul: 0.4, splashTrait: true, splashKnock: 160 }, dmgMul: 2.2 },
   { els: ['void', 'earth'], host: 'voidorb', name: '重力坍缩', desc: '吸力 ×1.6，球内敌人眩晕，球变大，伤害 ×2',

@@ -1,5 +1,6 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
-import { GAME_WIDTH, GAME_HEIGHT, RUN_DURATION, FONT, levelColor } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
+import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
@@ -40,6 +41,9 @@ const CLEAR_X = GAME_WIDTH - 96;
 const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
 const SKILL_Y = 128;
+const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
+const PAUSE_Y = 172;
+const PAUSE_R = 24;
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
@@ -145,6 +149,55 @@ export class HudScene extends Phaser.Scene {
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
+
+    // 暂停按钮（右上，金币下面）：继续 / 保存并退出 / 放弃本局
+    const pb = this.add.container(PAUSE_X, PAUSE_Y);
+    const pbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.uiBorder, 1);
+    const bar1 = this.add.rectangle(-6, 0, 6, 20, HEX.uiText, 0.9);
+    const bar2 = this.add.rectangle(6, 0, 6, 20, HEX.uiText, 0.9);
+    pb.add([pbg, bar1, bar2]).setSize(PAUSE_R * 2, PAUSE_R * 2).setInteractive({ useHandCursor: true });
+    pb.on('pointerup', () => this.openPause());
+
+    this.makeStageInfo();
+  }
+
+  // 关卡名（计时下面一行小字）+ 开局横幅：关卡名、元素环境、本关新怪（用户：部分地图部分元素比较强势）
+  makeStageInfo() {
+    const st = this.gs && this.gs.stage;
+    if (!st) return;
+    const names = {};
+    for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
+    this.add.text(GAME_WIDTH / 2, XP_BAR_H + 70, `第 ${st.n} 关 · ${st.title}`, {
+      fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
+    }).setOrigin(0.5, 0).setStroke(CSS.void, 4);
+    if (this.gs.run.time > 3) return; // 继续上一局时不再弹横幅
+    const y = GAME_HEIGHT * 0.3;
+    const accent = '#' + st.accent.toString(16).padStart(6, '0');
+    const banner = this.add.container(0, 0);
+    const glow = this.add.image(GAME_WIDTH / 2, y, 'glow').setTint(st.accent).setBlendMode(ADD).setScale(5, 1.6).setAlpha(0.18);
+    const t1 = this.add.text(GAME_WIDTH / 2, y - 40, `第 ${st.n} 关`, { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0.5);
+    const t2 = this.add.text(GAME_WIDTH / 2, y + 12, st.title, {
+      fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: accent,
+    }).setOrigin(0.5).setPadding(24).setShadow(0, 0, accent, 18, false, true);
+    const t3 = this.add.text(GAME_WIDTH / 2, y + 78, `元素环境：${biasText(st.elementBias, names)}`, {
+      fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiText,
+    }).setOrigin(0.5).setStroke(CSS.void, 5);
+    const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
+    const t4 = this.add.text(GAME_WIDTH / 2, y + 118, `出没：${foes}`, {
+      fontFamily: FONT, fontSize: '23px', color: CSS.uiDim,
+    }).setOrigin(0.5).setStroke(CSS.void, 4);
+    banner.add([glow, t1, t2, t3, t4]);
+    banner.setAlpha(0);
+    this.banner = banner;
+    this.tweens.add({ targets: banner, alpha: 1, duration: 400 });
+    this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => banner.destroy() });
+  }
+
+  openPause() {
+    const gs = this.gs;
+    if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp')) return;
+    gs.scene.pause();
+    this.scene.launch('Pause');
   }
 
   update(time, deltaMs) {
@@ -157,7 +210,7 @@ export class HudScene extends Phaser.Scene {
     this.xpFill.scaleX = k;
     this.xpTip.x = GAME_WIDTH * k;
     this.levelText.setText(String(run.level));
-    this.timeText.setText(formatTime(Math.min(run.time, RUN_DURATION)));
+    this.timeText.setText(formatTime(run.time));
     this.killText.setText(String(run.kills));
 
     this.updateSkills(gs.weapons);
@@ -235,6 +288,7 @@ export class HudScene extends Phaser.Scene {
 
   // 点在 HUD 按钮上（GameScene 的摇杆据此忽略这次按下）
   hitButton(x, y) {
+    if ((x - PAUSE_X) ** 2 + (y - PAUSE_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
     return (x - CLEAR_X) ** 2 + (y - CLEAR_Y) ** 2 <= (CLEAR_R + 10) ** 2;
   }
 

@@ -20,6 +20,8 @@ export class BossDirector {
     this.eliteT = ELITE.firstAt;
     this.bossIndex = 0;
     this.boss = null;
+    this.schedule = null;     // 关卡制：[{ at, id, final }]（GameScene 设置）；null = 每 BOSS.every 秒按 BOSS.order 循环
+    this.bossFinal = false;   // 当前 Boss 是不是关底 Boss（击败 = 通关）
     this.warnT = 0;
     this.slams = [];
     this.shots = [];
@@ -38,11 +40,17 @@ export class BossDirector {
   }
 
   get nextBossAt() {
+    if (this.schedule) return this.schedule[this.bossIndex]?.at ?? Infinity;
     return BOSS.every * (this.bossIndex + 1);
   }
 
   get nextBossId() {
+    if (this.schedule) return this.schedule[this.bossIndex]?.id ?? null;
     return BOSS.order[this.bossIndex % BOSS.order.length];
+  }
+
+  get nextBossFinal() {
+    return !!(this.schedule && this.schedule[this.bossIndex]?.final);
   }
 
   update(dt) {
@@ -94,6 +102,8 @@ export class BossDirector {
 
   spawnBoss(id = this.nextBossId) {
     const { spawner, enemies, run, combat, scene } = this.ctx;
+    if (!id) return;
+    this.bossFinal = this.nextBossFinal;
     this.bossIndex++;
     const p = spawner.ringPoint();
     const e = enemies.spawn(id, p.x, p.y, enemyHpMul(run.time), enemyDmgMul(run.time));
@@ -287,6 +297,7 @@ export class BossDirector {
     if (e.elite) pickups.dropChest(e.x, e.y);
     if (e === this.boss) {
       this.boss = null;
+      if (this.bossFinal) this.ctx.run.victory = true; // 关底 Boss 被击败 → 通关（GameScene 结算）
       this.clearAttacks();
       for (let i = 0; i < BOSS.gemCount; i++) {
         const a = Math.random() * Math.PI * 2;

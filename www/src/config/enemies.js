@@ -1,4 +1,5 @@
-// 敌人数值与刷怪时间表。P3 会扩充更多敌人、精英和 Boss。
+// 敌人数值与刷怪时间表（关卡制后每关的刷怪表在 config/stages.js，这里的 SPAWN_TABLE 是默认 / 测试用）。
+// behavior（可选，systems/behaviors.js）：ranged 保持距离射击 / exploder 冲过来自爆 / charger 蓄力冲刺 / blink 瞬移靠近；没有 = 追击。
 // eye：发光眼睛的颜色，死亡碎屑也用这个颜色；anim：待机动画（squash 软泥伸缩 / flap 扇翅）
 // elementMul（可选）：元素抗性 / 弱点倍数，例如 { fire: 0.5, water: 1.5 } = 火伤减半、水伤 ×1.5（P3 关卡新怪使用）
 import { HEX } from './palette.js';
@@ -16,6 +17,76 @@ export const ENEMIES = {
     knockbackResist: 0,
     group: 4,                 // 成群出现
     eye: HEX.eyeBlood, anim: 'flap',
+  },
+  // ---- P3 关卡新怪（用户：小怪种类加一加）----
+  // 草原：甲壳虫——又慢又硬、抗击退
+  beetle: {
+    name: '甲壳虫', texture: 'beetle',
+    hp: 330, speed: 52, damage: 12, radius: 24, xp: 22,
+    knockbackResist: 0.6, eye: HEX.eyeEmber, anim: 'squash',
+    elementMul: { earth: 0.7, poison: 0.8, fire: 1.25 },
+  },
+  // 沼泽：水蛭——成群、快、一直潮湿（电系的好靶子）
+  leech: {
+    name: '水蛭', texture: 'leech',
+    hp: 48, speed: 150, damage: 5, radius: 15, xp: 5, group: 5,
+    knockbackResist: 0, alwaysWet: true, eye: HEX.eyeTide, anim: 'squash',
+    elementMul: { water: 0.5, thunder: 1.3 },
+  },
+  // 沼泽：毒蟾——保持距离吐毒液
+  toad: {
+    name: '毒蟾', texture: 'toad',
+    hp: 170, speed: 78, damage: 8, radius: 22, xp: 15,
+    knockbackResist: 0.2, eye: HEX.eyeToxic, anim: 'squash',
+    elementMul: { poison: 0.3, fire: 1.3 },
+    behavior: { type: 'ranged', keep: 280, every: 2.6, speed: 230, damage: 9, radius: 12, color: HEX.poison, core: HEX.poisonCore },
+  },
+  // 裂谷：火焰小鬼——远程火球，抗火怕水冰
+  imp: {
+    name: '火焰小鬼', texture: 'imp',
+    hp: 150, speed: 95, damage: 8, radius: 20, xp: 14,
+    knockbackResist: 0, eye: HEX.eyeMagma, anim: 'flap',
+    elementMul: { fire: 0.4, water: 1.4, ice: 1.3 },
+    behavior: { type: 'ranged', keep: 300, every: 2.2, speed: 270, damage: 10, radius: 13, color: HEX.fire, core: HEX.fireCore },
+  },
+  // 裂谷：爆裂虫——冲到身边自爆（引信时可以打断：冻结 / 眩晕 / 击飞会让引信重来）
+  exploder: {
+    name: '爆裂虫', texture: 'exploder',
+    hp: 95, speed: 118, damage: 6, radius: 20, xp: 10,
+    knockbackResist: 0, eye: HEX.eyeMagma, anim: 'squash',
+    elementMul: { fire: 0.5, water: 1.3 },
+    behavior: { type: 'exploder', trigger: 75, fuse: 0.6, radius: 105, damage: 22 },
+  },
+  // 冰原：冰狼——停下蓄力，然后高速直线冲刺
+  wolf: {
+    name: '冰狼', texture: 'wolf',
+    hp: 210, speed: 100, damage: 12, radius: 24, xp: 16, group: 2,
+    knockbackResist: 0.2, eye: HEX.eyeFrost, anim: 'squash',
+    elementMul: { ice: 0.4, fire: 1.4 },
+    behavior: { type: 'charger', range: 400, every: 3.6, windup: 0.6, dashSpeed: 640, dashTime: 0.45 },
+  },
+  // 冰原：冰晶怪——远程三连冰锥，几乎免疫冰
+  crystal: {
+    name: '冰晶怪', texture: 'crystal',
+    hp: 180, speed: 58, damage: 8, radius: 22, xp: 16,
+    knockbackResist: 0.35, eye: HEX.eyeFrost, anim: 'squash',
+    elementMul: { ice: 0.2, water: 0.7, fire: 1.5, earth: 1.3 },
+    behavior: { type: 'ranged', keep: 320, every: 3.0, speed: 250, damage: 8, radius: 11, count: 3, spread: 0.45, color: HEX.ice, core: 0xffffff },
+  },
+  // 荒原：雷灵——每隔几秒瞬移到你身边
+  wisp: {
+    name: '雷灵', texture: 'wisp',
+    hp: 120, speed: 115, damage: 9, radius: 19, xp: 13,
+    knockbackResist: 0, eye: HEX.eyeStorm, anim: 'flap',
+    elementMul: { thunder: 0.3, earth: 1.5 },
+    behavior: { type: 'blink', every: 3.6, minDist: 230, near: [130, 190] },
+  },
+  // 荒原：石像鬼——又厚又硬、几乎不吃击退
+  gargoyle: {
+    name: '石像鬼', texture: 'gargoyle',
+    hp: 560, speed: 66, damage: 16, radius: 30, xp: 32,
+    knockbackResist: 0.8, eye: HEX.eyeVoid, anim: 'flap',
+    elementMul: { earth: 0.5, poison: 0.5, thunder: 1.4 },
   },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
@@ -53,15 +124,18 @@ export const SPAWN_TABLE = [
   { time: 600, rate: 10.4, rateEnd: 13.0,  types: [['slime', 1], ['bat', 1]] },
 ];
 
-// 敌人血量随时间增长的倍率
+// 当前关卡的倍率（GameScene 开局按关卡设置，config/stages.js）
+export const stageMods = { hp: 1, dmg: 1 };
+
+// 敌人血量随时间增长的倍率（× 关卡倍率）
 export function enemyHpMul(t) {
   // 后期加速变强（用户：后期怪的强度增加一点，不然一个技能就够了）：5 分钟 ×4.5、8 分钟 ×8、10 分钟 ×10
-  return 1 + t / 120 + (t / 300) ** 2;
+  return (1 + t / 120 + (t / 300) ** 2) * stageMods.hp;
 }
 
-// 敌人接触伤害随时间增长的倍率（10 分钟 ×2）
+// 敌人接触伤害随时间增长的倍率（10 分钟 ×2；× 关卡倍率）
 export function enemyDmgMul(t) {
-  return 1 + t / 600;
+  return (1 + t / 600) * stageMods.dmg;
 }
 
 export const SPAWN_MARGIN = 60;   // 在屏幕外多远刷出

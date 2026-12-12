@@ -1,5 +1,9 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
-import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL, RUN_DURATION } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
+import { stageAt } from '../config/stages.js';
+import { stageMods } from '../config/enemies.js';
+import { Behaviors } from '../systems/behaviors.js';
+import { snapshot, restore } from '../systems/run-save.js';
 import { SpatialGrid } from '../core/spatial-grid.js';
 import { Player } from '../entities/player.js';
 import { InputController } from '../systems/input.js';
@@ -17,19 +21,28 @@ import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
 import { HEX } from '../config/palette.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
+const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
 
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('Game');
   }
 
-  // data.main：开局选择的主武器 id（laser / voidorb），由 WeaponSelectScene 传入
+  // data：{ main 主武器 id（laser / voidorb），stage 第几关，resume 进行中一局的快照（主菜单"继续"传入）}
   init(data) {
-    this.mainWeapon = (data && data.main) || 'laser';
+    this.resumeSnap = (data && data.resume) || null;
+    this.mainWeapon = this.resumeSnap?.main || (data && data.main) || 'laser';
+    this.stageN = this.resumeSnap?.stage || (data && data.stage) || 1;
   }
 
   create() {
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
+    this.reward = null;
+    // 关卡（config/stages.js）：地面、氛围、刷怪表、倍率、Boss 时间表、元素环境
+    this.stage = stageAt(this.stageN);
+    stageMods.hp = this.stage.hpMul;
+    stageMods.dmg = this.stage.dmgMul;
+    this.snapT = SNAP_EVERY;
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
       time: 0,
@@ -43,10 +56,11 @@ export class GameScene extends Phaser.Scene {
       clears: 0,        // 本局一键清场次数（价格逐次上涨）
       clearCd: 0,       // 清场冷却
       bossKills: 0,
+      victory: false,   // 击败关底 Boss 时由 bosses.js 置 true
     };
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家
-    this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'ground')
+    this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, this.stage.ground)
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground);
     // 暗雾层：尺寸和地面不同（384 vs 512），叠加后打破平铺的重复感
     this.fog = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'fog')
@@ -58,6 +72,12 @@ export class GameScene extends Phaser.Scene {
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
     this.combat = new Combat(this, this.enemies, this.run, this.player);
+    this.combat.elementBias = this.stage.elementBias;
+    this.spawner.table = this.stage.spawn;
+    this.spawner.rateMul = this.stage.spawnMul;
+    this.behaviors = new Behaviors(this, this.player, this.combat);
+    this.enemies.behaviors = this.behaviors;
+    this.makeAmbient();
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
@@ -71,6 +91,7 @@ export class GameScene extends Phaser.Scene {
       scene: this, enemies: this.enemies, spawner: this.spawner, combat: this.combat,
       player: this.player, run: this.run, xp: this.xp, pickups: this.pickups,
     });
+    this.bosses.schedule = this.stage.bosses;
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
@@ -84,6 +105,10 @@ export class GameScene extends Phaser.Scene {
       const hud = this.scene.get('Hud');
       return !!(hud && hud.hitButton && hud.hitButton(x, y));
     };
+
+    // 继续上一局：恢复构筑和进度
+    if (this.resumeSnap) restore(this, this.resumeSnap);
+    Save.setLast(this.stageN, this.mainWeapon);
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -115,7 +140,9 @@ export class GameScene extends Phaser.Scene {
     this.xp.update(dt);
     this.pickups.update(dt);
     this.bosses.update(dt);
+    this.behaviors.update(dt);
     this.coins.update(dt);
+    this.updateAmbient(dt);
     if (run.clearCd > 0) run.clearCd -= dt;
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
@@ -129,11 +156,40 @@ export class GameScene extends Phaser.Scene {
       this.endRun(false);
       return;
     }
-    if (run.time >= RUN_DURATION) {
-      this.endRun(true); // P3 改为击败最终 Boss 才胜利
+    if (run.victory) {
+      this.endRun(true); // 关底 Boss 被击败
       return;
     }
+    // 进行中一局的快照（继续游戏）
+    this.snapT -= dt;
+    if (this.snapT <= 0) {
+      this.snapT = SNAP_EVERY;
+      Save.setRun(snapshot(this));
+    }
     if (this.xp.pending > 0) this.openLevelUp();
+  }
+
+  // 关卡氛围粒子（萤火虫 / 气泡 / 火星 / 雪 / 电火花）：在镜头范围内随机冒出
+  makeAmbient() {
+    const a = this.stage.ambient;
+    this.ambientAcc = 0;
+    if (!a) return;
+    this.ambient = this.add.particles(0, 0, a.tex, {
+      emitting: false, lifespan: a.life, speed: { min: a.speed * 0.4, max: a.speed }, gravityY: a.gravityY,
+      scale: { start: a.scale, end: a.scale * 0.3 }, alpha: { start: a.alpha, end: 0 }, tint: a.color,
+      blendMode: Phaser.BlendModes.ADD,
+    }).setDepth(DEPTH.ground + 2);
+  }
+
+  updateAmbient(dt) {
+    const a = this.stage.ambient;
+    if (!a || !this.ambient) return;
+    this.ambientAcc += a.rate * dt;
+    const v = this.cameras.main.worldView;
+    while (this.ambientAcc >= 1) {
+      this.ambientAcc -= 1;
+      this.ambient.emitParticleAt(v.x + Math.random() * v.width, v.y + Math.random() * v.height, 1);
+    }
   }
 
   openLevelUp() {
@@ -214,6 +270,8 @@ export class GameScene extends Phaser.Scene {
   endRun(victory) {
     const run = this.run;
     run.over = true;
+    Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
+    if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
     if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
     this.time.delayedCall(victory ? 0 : GAME_OVER_DELAY, () => {
       this.scene.pause();
@@ -223,37 +281,55 @@ export class GameScene extends Phaser.Scene {
         kills: run.kills,
         level: run.level,
         gold: run.gold,
+        stage: this.stage,
+        reward: this.reward,
+        hasNext: victory,
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
         onRevive: () => this.revive(),
         onRestart: () => this.restartRun(),
-        onChangeWeapon: () => this.changeWeapon(),
+        onNext: () => this.restartRun(this.stageN + 1),
+        onMenu: () => this.toMenu(),
       });
     });
   }
 
-  // 结算奖励（真正结束这一局时才发，复活继续的不发）：存活时间 + 胜利
+  // 结算（真正结束这一局时才发，复活继续的不发）：存活分钟奖励 + 通关奖励（首通 ×2）；记录最好成绩、通关解锁下一关
   settle() {
     if (this.settled) return;
     this.settled = true;
     const run = this.run;
-    const reward = Math.floor(run.time / 60) * GOLD.perMinute + (run.time >= RUN_DURATION ? GOLD.victory : 0);
-    Save.addGold(reward);
+    const cleared = !!run.victory;
+    const first = Save.record(this.stageN, { time: run.time, kills: run.kills, cleared });
+    const survive = Math.floor(run.time / 60) * GOLD.perMinute;
+    const clear = cleared ? this.stage.reward * (first ? 2 : 1) : 0;
+    this.reward = { survive, clear, first, total: survive + clear };
+    Save.addGold(survive + clear);
+    Save.setRun(null);
     Save.flush();
   }
 
-  restartRun() {
+  restartRun(stageN = this.stageN) {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    this.scene.restart({ main: this.mainWeapon });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN });
   }
 
-  // 结算后回到主武器选择
-  changeWeapon() {
+  // 结算后回到主菜单（选关、换主武器）
+  toMenu() {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    this.scene.start('WeaponSelect');
+    this.scene.start('Menu');
+  }
+
+  // 局内暂停菜单的"保存并退出"：保留快照，回主菜单，下次可以继续
+  saveAndQuit() {
+    if (this.run.over) return;
+    Save.setRun(snapshot(this), true);
+    this.scene.stop('LevelUp');
+    this.scene.stop('Hud');
+    this.scene.start('Menu');
   }
 }

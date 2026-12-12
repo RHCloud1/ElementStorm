@@ -1,6 +1,6 @@
 // 开局选择主武器：目前 光·激光 / 暗·虚空（用户：空着的占位先删掉；以后有新主武器再加，unlock 字段留着做解锁）。
 // 主武器之间不分强弱，只是玩法不同。P3/P4 有存档后：初始只解锁一把，推关/升级解锁其余的（MAIN_WEAPONS 里的 unlock 字段）。
-// 选中后启动 GameScene，参数 { main: 武器 id }；pick(id) 也给测试脚本直接调用。
+// 由主菜单选关后进入（参数 { stage }）；选中后启动 GameScene，参数 { main: 武器 id, stage }；pick(id) 也给测试脚本直接调用。左上角返回主菜单。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -27,6 +27,10 @@ export class WeaponSelectScene extends Phaser.Scene {
     super('WeaponSelect');
   }
 
+  init(data) {
+    this.stageN = (data && data.stage) || 1;
+  }
+
   create() {
     const cx = GAME_WIDTH / 2;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
@@ -38,6 +42,11 @@ export class WeaponSelectScene extends Phaser.Scene {
     this.add.text(cx, 280, '主武器之间没有强弱，只是玩法不同', {
       fontFamily: FONT, fontSize: '25px', color: CSS.uiDim,
     }).setOrigin(0.5);
+    // 返回主菜单
+    const back = this.add.text(28, 52, '‹ 返回', { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0, 0.5).setPadding(12)
+      .setInteractive({ useHandCursor: true });
+    back.on('pointerup', () => { if (!this.picked) this.scene.start('Menu'); });
+    this.add.text(GAME_WIDTH - 28, 52, `第 ${this.stageN} 关`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(1, 0.5);
 
     let last = null;
     try { last = localStorage.getItem(LAST_KEY); } catch (e) { /* 隐私模式等情况下不可用 */ }
@@ -108,6 +117,6 @@ export class WeaponSelectScene extends Phaser.Scene {
     if (this.picked) return;
     this.picked = true;
     try { localStorage.setItem(LAST_KEY, id); } catch (e) { /* 忽略 */ }
-    this.scene.start('Game', { main: id });
+    this.scene.start('Game', { main: id, stage: this.stageN });
   }
 }

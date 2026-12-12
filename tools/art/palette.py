@@ -22,6 +22,15 @@ PALETTE = {
     'eyeVoid':     '#9d6bff',   # 预留（精英/Boss）
     'eyeTide':     '#4fb4ff',   # 水 Boss（潮渊水母）的发光
     'eyeMagma':    '#ff5a1f',   # 火 Boss（熔岩魔）的熔岩裂缝
+    'eyeFrost':    '#8fe3ff',   # 冰原怪（冰狼 / 冰晶怪）
+    'eyeToxic':    '#9dff3a',   # 沼泽毒蟾
+    'eyeStorm':    '#b7a8ff',   # 雷灵
+
+    # 关卡地面（P3：每关一套；第 1 关用上面的 ground*）
+    'marshGround': '#0b1719', 'marshLight': '#11252a', 'marshLine': '#1c3c3c',
+    'lavaGround':  '#170c0a', 'lavaLight':  '#22120e', 'lavaLine':  '#ff5a1f',
+    'iceGround':   '#0c1824', 'iceLight':   '#15283a', 'iceLine':   '#7cc4e6',
+    'stormGround': '#100d1f', 'stormLight': '#191530', 'stormLine': '#6a5cff',
 
     # 主角
     'cloak':       '#2a2650',

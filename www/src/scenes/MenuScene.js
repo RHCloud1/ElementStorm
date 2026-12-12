@@ -1,0 +1,201 @@
+// 主菜单 + 选关（P3.2，用户：做成本地存档，每次进去可以接着上次的玩；做点关卡）。
+// 上方：标题、持有金币；有进行中的一局时显示"继续"大按钮（读 Save.run，进游戏后 run-save.js 恢复）。
+// 下方：关卡卡片（每页 5 关；第 6 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
+// 点关卡 → 选主武器（WeaponSelect）→ 开局。有进行中的一局时先确认放弃。startStage(n) / continueRun() 也给测试脚本调用。
+import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { HEX, CSS } from '../config/palette.js';
+import { stageAt, biasText, THEMES } from '../config/stages.js';
+import { ENEMIES } from '../config/enemies.js';
+import { ELEMENTS } from '../config/elements.js';
+import { Save } from '../systems/save.js';
+import { formatTime } from '../core/math.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const CARD_W = 660;
+const CARD_H = 136;
+const GAP = 14;
+const PER_PAGE = THEMES.length;
+
+function cssOf(hex) {
+  return '#' + hex.toString(16).padStart(6, '0');
+}
+
+export class MenuScene extends Phaser.Scene {
+  constructor() {
+    super('Menu');
+  }
+
+  create() {
+    const cx = GAME_WIDTH / 2;
+    this.names = {};
+    for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
+    this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
+    this.add.image(cx, 150, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(4, 1.4).setAlpha(0.16);
+    this.add.text(cx, 150, '元 素 风 暴', {
+      fontFamily: FONT, fontSize: '72px', fontStyle: 'bold', color: CSS.uiAccent,
+    }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.uiAccent, 24, false, true);
+    // 金币
+    const gold = this.add.text(GAME_WIDTH - 28, 52, String(Save.gold), {
+      fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold,
+    }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
+    this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
+
+    let top = 250;
+    const snap = Save.run;
+    if (snap) {
+      this.makeContinue(cx, top + 60, snap);
+      top += 150;
+    }
+    this.add.text(cx, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
+    this.listTop = top + 50;
+    this.cards = [];
+    const unlocked = Save.unlocked;
+    this.maxPage = Math.floor((unlocked - 1) / PER_PAGE);
+    this.page = Math.min(this.maxPage, Math.floor((Math.min(Save.data.lastStage || 1, unlocked) - 1) / PER_PAGE));
+    this.drawPage();
+    this.picked = false;
+  }
+
+  makeContinue(x, y, snap) {
+    const st = stageAt(snap.stage);
+    const c = this.add.container(x, y);
+    const glow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(5, 1.3).setAlpha(0.22);
+    const bg = this.add.rectangle(0, 0, CARD_W, 120, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
+    const t1 = this.add.text(-CARD_W / 2 + 32, -22, '继续上一局', {
+      fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.gold,
+    }).setOrigin(0, 0.5).setPadding(12).setShadow(0, 0, CSS.gold, 10, false, true);
+    const t2 = this.add.text(-CARD_W / 2 + 32, 26, `第 ${st.n} 关 ${st.title} · ${formatTime(snap.run.time)} · Lv${snap.run.level}`, {
+      fontFamily: FONT, fontSize: '24px', color: CSS.uiText,
+    }).setOrigin(0, 0.5);
+    const arrow = this.add.text(CARD_W / 2 - 36, 0, '▶', { fontFamily: FONT, fontSize: '40px', color: CSS.gold }).setOrigin(0.5);
+    c.add([glow, bg, t1, t2, arrow]).setSize(CARD_W, 120).setInteractive({ useHandCursor: true });
+    this.tweens.add({ targets: glow, alpha: 0.36, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tapper(c, () => this.continueRun());
+  }
+
+  drawPage() {
+    for (const c of this.cards) c.destroy();
+    this.cards = [];
+    const cx = GAME_WIDTH / 2;
+    const unlocked = Save.unlocked;
+    for (let k = 0; k < PER_PAGE; k++) {
+      const n = this.page * PER_PAGE + k + 1;
+      const y = this.listTop + k * (CARD_H + GAP) + CARD_H / 2;
+      const card = this.makeStageCard(cx, y, stageAt(n), n <= unlocked, k);
+      this.cards.push(card);
+    }
+    // 翻页（通关第 5 关后出现"噩梦"关卡）
+    if (this.maxPage > 0) {
+      const y = this.listTop + PER_PAGE * (CARD_H + GAP) + 30;
+      const pageText = this.add.text(cx, y, `${this.page + 1} / ${this.maxPage + 1}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+      this.cards.push(pageText);
+      if (this.page > 0) this.cards.push(this.arrowBtn(cx - 150, y, '◀', -1));
+      if (this.page < this.maxPage) this.cards.push(this.arrowBtn(cx + 150, y, '▶', 1));
+    }
+  }
+
+  arrowBtn(x, y, ch, d) {
+    const t = this.add.text(x, y, ch, { fontFamily: FONT, fontSize: '40px', color: CSS.uiAccent }).setOrigin(0.5).setPadding(16)
+      .setInteractive({ useHandCursor: true });
+    t.on('pointerup', () => { this.page += d; this.drawPage(); });
+    return t;
+  }
+
+  makeStageCard(x, y, st, open, i) {
+    const left = -CARD_W / 2;
+    const accent = st.accent;
+    const c = this.add.container(x, y);
+    const best = Save.best(st.n);
+    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, HEX.uiPanel, open ? 0.95 : 0.55).setStrokeStyle(2, open ? accent : HEX.uiBorder, open ? 0.9 : 0.5);
+    const stripe = this.add.rectangle(left + 3, 0, 6, CARD_H - 2, open ? accent : HEX.uiBorder, 1);
+    const num = this.add.text(left + 62, 0, String(st.n), {
+      fontFamily: FONT, fontSize: '54px', fontStyle: 'bold', color: open ? cssOf(accent) : CSS.uiDim,
+    }).setOrigin(0.5).setPadding(16);
+    if (open) num.setShadow(0, 0, cssOf(accent), 12, false, true);
+    const title = this.add.text(left + 120, -38, st.title, {
+      fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: open ? CSS.uiText : CSS.uiDim,
+    }).setOrigin(0, 0.5);
+    const parts = [bg, stripe, num, title];
+    if (open) {
+      parts.push(this.add.text(left + 120, 2, `元素环境：${biasText(st.elementBias, this.names)}`, {
+        fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: cssOf(accent),
+      }).setOrigin(0, 0.5));
+      const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
+      parts.push(this.add.text(left + 120, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
+        fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
+      }).setOrigin(0, 0.5));
+      const tag = best && best.cleared ? '已通关' : best ? `最好 ${formatTime(best.time)}` : '';
+      if (tag) {
+        parts.push(this.add.text(CARD_W / 2 - 20, -38, tag, {
+          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: best.cleared ? CSS.gold : CSS.uiDim,
+        }).setOrigin(1, 0.5));
+      }
+    } else {
+      parts.push(this.add.text(left + 120, 20, `通关第 ${st.n - 1} 关解锁`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5));
+      parts.push(this.add.text(CARD_W / 2 - 40, 0, '锁', { fontFamily: FONT, fontSize: '34px', color: CSS.uiDim }).setOrigin(0.5));
+    }
+    c.add(parts).setSize(CARD_W, CARD_H);
+    if (open) {
+      c.setInteractive({ useHandCursor: true });
+      this.tapper(c, () => this.startStage(st.n), bg, accent);
+    }
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: open ? 1 : 0.7, duration: 240, delay: 60 + i * 60 });
+    return c;
+  }
+
+  tapper(c, fn, bg, color) {
+    let armed = false;
+    c.on('pointerdown', () => { armed = true; c.setScale(0.98); if (bg) bg.setStrokeStyle(3, color, 1); });
+    c.on('pointerout', () => { armed = false; c.setScale(1); if (bg) bg.setStrokeStyle(2, color, 0.9); });
+    c.on('pointerup', () => {
+      c.setScale(1);
+      if (armed) fn();
+      armed = false;
+    });
+  }
+
+  continueRun() {
+    const snap = Save.run;
+    if (!snap || this.picked) return;
+    this.picked = true;
+    this.scene.start('Game', { resume: snap });
+  }
+
+  // 选关 → 选主武器。有进行中的一局时先确认放弃
+  startStage(n, force = false) {
+    if (this.picked) return;
+    if (Save.run && !force) {
+      this.confirm(`开始新的一局会放弃进行中的一局（第 ${Save.run.stage} 关），确定吗？`, () => {
+        Save.setRun(null, true);
+        this.startStage(n, true);
+      });
+      return;
+    }
+    this.picked = true;
+    this.scene.start('WeaponSelect', { stage: n });
+  }
+
+  confirm(text, onYes) {
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const layer = this.add.container(0, 0).setDepth(100);
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(cx, cy, 600, 320, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1);
+    const t = this.add.text(cx, cy - 60, text, {
+      fontFamily: FONT, fontSize: '28px', color: CSS.uiText, align: 'center', wordWrap: { width: 520, useAdvancedWrap: true },
+    }).setOrigin(0.5);
+    const mk = (x, label, color, fn) => {
+      const b = this.add.container(x, cy + 80);
+      const bg = this.add.rectangle(0, 0, 220, 80, HEX.uiPanel2, 1).setStrokeStyle(2, color, 1);
+      const l = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5);
+      b.add([bg, l]).setSize(220, 80).setInteractive({ useHandCursor: true });
+      b.on('pointerup', fn);
+      return b;
+    };
+    const yes = mk(cx - 130, '确定', HEX.hp, () => { layer.destroy(); onYes(); });
+    const no = mk(cx + 130, '取消', HEX.uiAccent, () => layer.destroy());
+    layer.add([dim, box, t, yes, no]);
+  }
+}

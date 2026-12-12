@@ -3,6 +3,8 @@ import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/game.js';
 import { BootScene } from './scenes/BootScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { WeaponSelectScene } from './scenes/WeaponSelectScene.js';
+import { MenuScene } from './scenes/MenuScene.js';
+import { PauseScene } from './scenes/PauseScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { LevelUpScene } from './scenes/LevelUpScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
@@ -20,7 +22,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
