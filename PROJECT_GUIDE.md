@@ -575,6 +575,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 - 用户：设计 Logo → `tools/art/sprites.py logo`：暗色圆盘 + 金色外环 + 中心三臂元素漩涡（白热核心）+ 一圈九元素光球；`tools/art/icons.py` 生成安卓图标（mipmap 48～192 + 自适应图标前景 432）和网页 favicon（`www/assets/icon.png`）；主菜单标题背后淡淡的徽标。
 - 用户：打包初版 APK → P5：`android/`（`AndroidManifest.xml` 包名 `cc.rhcloud.elementstorm`、`MainActivity.java` 全屏 WebView，用 `https://appassets.local/` 拦截请求从 assets/www 离线读文件——ES 模块和 localStorage 存档都能用；竖屏、沉浸式全屏、常亮；返回键交给游戏 `window.__esBack`：局内打开暂停 / 关弹窗，主菜单切后台）；`android/build.sh` 不用 Gradle（aapt2 + javac + d8 + apksigner，照 Sallyport）；`.github/workflows/android.yml` 手动触发（版本号、是否发 Release / 预发布）。游戏里切后台自动打开暂停菜单。签名密钥（openssl 生成 PKCS12，别名 elementstorm，SHA-256 EF258C34…D4DB）已备份到私有仓库 RHCloud-secrets/ElementStorm/android-signing；仓库的 Actions Secrets `ELEMENTSTORM_KEYSTORE_B64` / `ELEMENTSTORM_KEYSTORE_PASS` 需要用户设置（我的权限设置不了）。
 - 回归：check-fusions 36 组 / check-starter / 冒烟测试 0 报错；返回键、音效实测正常。
+- 用户说"构建" → v0.1.0 已构建并发布为预发布（Release v0.1.0，`ElementStorm-0.1.0.apk` 1.7 MB）。仓库 Secrets 还没设置，这一版用**临时密钥**签名（CN=throwaway）：设置正式密钥后的版本不能覆盖安装它，要先卸载（本地存档会丢）。
 
 ### 2026-12-12 · 光不给穿透（觉醒 / 水 / 土重做）、暗系融合以另一元素形态为主
 - 用户：基础光不能给穿透（太强，比光电还强）；光的特点是目标离开范围专注就重算，所以射程对光很重要；其他射线射程不能比电远；暗的穿透必须给、风先给着；水土和光怪怪的（水枪没问题，主要给周围挂潮湿）→ 光的觉醒：专注极限（上限 ×6、粗、×1.2）→ 余辉（换目标保留 60% 专注、射程 +20%、专注叠得快 50%、×1.1），去掉棱镜分光（多光束 + 穿透）；高压水炮去掉穿透、目标周围 140 全部潮湿 + 轻推（×2.2）；光土改磐石射线（每 1 秒目标脚下一圈岩刺：目标 1.5 倍、周围往远处震开、打断突进，×2.4，不穿透；裂地光束代码保留）。射程：所有光束 ≤ 闪电束（激光觉醒后约 470，闪电束约 860）。
