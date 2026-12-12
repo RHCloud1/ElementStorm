@@ -6,6 +6,8 @@ import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
+import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
+import { BUILDUP } from '../config/elements.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -107,6 +109,11 @@ export class HudScene extends Phaser.Scene {
     }).setOrigin(0.5).setPadding(10).setStroke(CSS.void, 6).setVisible(false);
     // Boss 冻结条（韧性：冻结效果先累计，满了才冻结）
     this.bossFrost = this.add.rectangle(60, 224, bw, 5, HEX.ice, 1).setOrigin(0, 0.5).setVisible(false);
+    // Boss 的元素累积条（属性行下面一排小条，只显示正在累积的元素；满了触发 毒发 / 易碎 / 爆燃 / 浸透 / 失衡 / 破甲）
+    this.buGfx = this.add.graphics();
+    this.buLabels = BUILDUP_ELEMENTS.map(() => this.add.text(0, 0, '', {
+      fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: CSS.uiText,
+    }).setOrigin(1, 0.5).setStroke(CSS.void, 4).setVisible(false));
     // 技能栏：击杀/时间下面一排小圆图标，底色 = 等级色（白 绿 蓝 紫 橙，融合红色），右下角小字等级
     this.skillIcons = [];
     for (let i = 0; i < MAX_SKILL_ICONS; i++) {
@@ -193,6 +200,30 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => banner.destroy() });
   }
 
+  drawBossBuildup(boss) {
+    const g = this.buGfx;
+    g.clear();
+    let n = 0;
+    if (boss && boss.bu) {
+      const W = 78;
+      const x0 = GAME_WIDTH / 2 - (3 * (W + 40)) + 20;
+      for (let i = 0; i < BUILDUP_ELEMENTS.length; i++) {
+        const k = BUILDUP_ELEMENTS[i];
+        const v = boss.bu[k] / BUILDUP.max;
+        if (!(v > 0.01)) continue;
+        const x = x0 + (n % 6) * (W + 40) + 26;
+        const y = 276;
+        const el = ELEMENTS[k];
+        g.fillStyle(0x0a0a14, 0.85).fillRect(x - 1, y - 5, W + 2, 10);
+        g.fillStyle(el.color, 1).fillRect(x, y - 4, W * Math.min(1, v), 8);
+        const t = this.buLabels[n];
+        t.setText(el.name).setColor(el.css).setPosition(x - 6, y).setVisible(true);
+        n++;
+      }
+    }
+    for (let i = n; i < this.buLabels.length; i++) this.buLabels[i].setVisible(false);
+  }
+
   openPause() {
     const gs = this.gs;
     if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp')) return;
@@ -243,6 +274,7 @@ export class HudScene extends Phaser.Scene {
     if (showBoss) {
       this.bossFill.scaleX = Math.max(0, boss.hp / boss.maxHp);
     }
+    this.drawBossBuildup(showBoss ? boss : null);
     const frost = showBoss && boss.frostMax > 0 ? boss.frost / boss.frostMax : 0;
     this.bossFrost.setVisible(frost > 0);
     if (frost > 0) this.bossFrost.scaleX = Math.min(1, frost);

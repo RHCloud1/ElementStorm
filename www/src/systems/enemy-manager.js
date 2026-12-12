@@ -38,6 +38,7 @@ export class EnemyManager {
     this.recycleDist = 1000; // 由 spawner 设置
     this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方
     this.behaviors = null;   // systems/behaviors.js（GameScene 设置）：远程 / 自爆 / 冲刺 / 瞬移
+    this.buildup = null;     // systems/buildup.js（元素累积，Combat 创建后由 GameScene 设置）
   }
 
   get count() {
@@ -121,6 +122,7 @@ export class EnemyManager {
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;
     if (this.behaviors) this.behaviors.init(e);
+    if (this.buildup) this.buildup.init(e);
     return e;
   }
 
@@ -194,6 +196,7 @@ export class EnemyManager {
           sp *= mv.s;
         }
         if (e.def.alwaysWet) e.wet = Math.max(e.wet, 1); // 水蛭等：一直潮湿
+        if (e.rootT > 0) sp = 0;                          // 水牢（元素累积）：困住不能动
         e.x += mx * sp * dt + e.kbX * dt;
         e.y += my * sp * dt + e.kbY * dt;
         e.kbX *= decay;

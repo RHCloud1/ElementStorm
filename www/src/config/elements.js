@@ -66,6 +66,22 @@ export const STATUS = {
   blindVuln: 0.15,     // 致盲易伤：看不见、防不住，受到的伤害 +15%
 };
 
+// 元素累积（用户：每种元素加一个累计值，满了触发效果；冰的已经有了 = 寒冷叠 3 层冻结，所以冰不在这里）。
+// 带元素的技能直接命中时给敌人对应元素的累积条加值（持续伤害 / 反应连带伤害不加）：
+//   每次加 = 命中伤害 / 敌人最大生命 × hpScale，限制在 minGain～maxGain，精英 × eliteMul、Boss × bossMul；满 max 触发，
+//   触发后 cooldown 秒内这一元素不再累积；decayDelay 秒没被这个元素打到开始以 decayRate/秒 回落。
+// 控制类效果被 Boss 免疫时换成 bossAlt（Boss 也有收益）。
+export const BUILDUP = {
+  max: 100, hpScale: 200, minGain: 6, maxGain: 25, eliteMul: 0.6, bossMul: 0.4,
+  cooldown: 2, decayDelay: 3, decayRate: 20,
+  poison:  { name: '毒发', burst: 0.8, pct: 0.04, bossPct: 0.012 },   // 一次性结算剩余毒伤 × burst + 最大生命 pct
+  thunder: { name: '易碎', vuln: 0.25, time: 4, bossTime: 2.5 },      // 短时间受到的所有伤害 +25%
+  fire:    { name: '爆燃', radius: 85, dpsMul: 1.5, pct: 0.04, bossPct: 0.012, max: 6 }, // 炸开：自己和周围受伤，周围被点燃
+  water:   { name: '水牢', time: 1.2, bossAlt: { name: '浸透', slow: 0.35, time: 3 } }, // 困在水泡里不能动、不造成碰撞伤害
+  wind:    { name: '卷起', time: 0.9, bossAlt: { name: '失衡', vuln: 0.1, time: 3 } },   // 卷上天（浮空，落地受伤）
+  earth:   { name: '石化', time: 1.2, bossAlt: { name: '破甲', vuln: 0.15, time: 4 } },  // 石化 = 长眩晕
+};
+
 // 元素反应：敌人带状态时被另一元素命中触发（规则见 systems/reactions.js）
 export const REACTIONS = {
   melt:      { name: '融化', css: CSS.fireCore,    mul: 2 },                          // 火 ↔ 冰

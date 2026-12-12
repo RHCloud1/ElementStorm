@@ -79,6 +79,7 @@ export class GameScene extends Phaser.Scene {
     this.spawner.rateMul = this.stage.spawnMul;
     this.behaviors = new Behaviors(this, this.player, this.combat);
     this.enemies.behaviors = this.behaviors;
+    this.enemies.buildup = this.combat.buildup;
     this.makeAmbient();
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,

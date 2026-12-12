@@ -17,6 +17,7 @@ const R = {};
 await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.openLevelUp = () => {}; gs.spawner.update = () => {}; gs.bosses.update = () => {};
+  gs.bosses.schedule = null; // 测试里打死的 Boss 不算关底（否则会直接通关结束）
   gs.player.stats.maxHp = gs.player.hp = 1e6;
   window.__fuseLaser = (id) => {
     const w = gs.weapons;
@@ -145,6 +146,59 @@ R.toxnet = await page.evaluate(() => {
   const chainOnly = run(() => { w.add('chain'); while (w.levelOf('chain') < 5) w.levelUp('chain'); });
   const trailOnly = run(() => { w.add('trail'); while (w.levelOf('trail') < 5) w.levelUp('trail'); });
   return { name: T && T.fusion?.name, pulses: T.pulses, linkHits: T.linkHits, net, chainOnly, trailOnly };
+});
+
+// 3c) 元素累积：每种元素加满后触发的效果；Boss 的替代效果；实战里自然触发的次数
+R.buildup = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  const bu = gs.combat.buildup;
+  const w = gs.weapons;
+  for (const [k, inst] of [...w.owned]) if (k !== 'laser') { inst.destroy(); w.owned.delete(k); }
+  w.owned.get('laser').update = () => {};
+  gs.bosses.update = () => {}; gs.spawner.update = () => {};
+  gs.run.over = false; gs.run.victory = false;
+  const px = gs.player.x, py = gs.player.y;
+  const res = {};
+  const fill = (e, el) => { let n = 0; while (n < 200 && e.bu[el] < 99 && e.buCd[el] <= 0) { bu.add(e, el, 1); n++; } if (e.buCd[el] <= 0) bu.add(e, el, 1); return n + 1; };
+  for (const el of ['poison', 'thunder', 'fire', 'water', 'wind', 'earth']) {
+    gs.enemies.releaseAll();
+    const e = gs.enemies.spawn('slime', px + 200, py, 20); e.speed = 60;
+    const nb = gs.enemies.spawn('slime', px + 240, py, 20); nb.speed = 0;
+    if (el === 'poison') gs.combat.status.poisonStack(e, 10, 4, 5);
+    if (el === 'fire') gs.combat.status.burn(e, 20, 3);
+    gs.enemies.update(0.001); // 建网格（爆燃要查周围）
+    const hp0 = e.hp, nb0 = nb.hp, x0 = e.x;
+    const hits = fill(e, el);
+    const r = { hits, dmg: Math.round(hp0 - e.hp) };
+    if (el === 'thunder') { const b = e.hp; gs.combat.damage(e, 100, { small: true }); r.after100 = Math.round(b - e.hp); r.brittleT = +e.brittleT.toFixed(1); }
+    if (el === 'fire') { r.neighborHurt = Math.round(nb0 - nb.hp); r.neighborBurning = nb.burnTime > 0; }
+    if (el === 'water') { for (let i = 0; i < 10; i++) gs.update(0, 33); r.rootT = +e.rootT.toFixed(2); r.moved = Math.round(Math.abs(e.x - x0)); }
+    if (el === 'wind') r.airborne = e.airborne > 0;
+    if (el === 'earth') r.stun = +e.stun.toFixed(2);
+    res[el] = r;
+  }
+  // Boss：土 → 破甲、水 → 浸透、风 → 失衡
+  gs.enemies.releaseAll();
+  gs.bosses.spawnBoss('golem');
+  const b = gs.bosses.boss; b.speed = 0;
+  fill(b, 'earth'); res.bossEarth = { brittle: +b.brittleVuln.toFixed(2), stun: b.stun };
+  fill(b, 'water'); res.bossWater = { slow: b.fieldSlow, root: b.rootT };
+  const bossHits = fill(b, 'wind');
+  res.bossHitsToFill = bossHits;
+  gs.combat.kill(b); gs.bosses.boss = null; gs.bosses.clearAttacks();
+  // 实战：满级烈焰喷射 + 连锁闪电打一群怪 6 秒，看自然触发
+  gs.enemies.releaseAll();
+  for (const id of ['flame', 'chain']) { w.add(id); while (w.levelOf(id) < 5) w.levelUp(id); }
+  const before = { ...bu.triggers };
+  for (let k = 0; k < 25; k++) { const a = Math.random() * 6.28, r = 60 + Math.random() * 200; const e = gs.enemies.spawn('slime', px + Math.cos(a) * r, py + Math.sin(a) * r, 6); e.speed = 0; }
+  for (let i = 0; i < 180; i++) gs.update(0, 33);
+  const delta = {};
+  for (const k in bu.triggers) delta[k] = bu.triggers[k] - (before[k] || 0);
+  res.natural = delta;
+  const L = gs.enemies.list;
+  res.naturalDbg = { alive: L.length, hurt: L.filter((e) => e.hp < e.maxHp).length, maxFire: Math.round(Math.max(0, ...L.map((e) => e.bu.fire))), maxThunder: Math.round(Math.max(0, ...L.map((e) => e.bu.thunder))), over: gs.run.over, owned: [...w.owned.keys()], kills: gs.run.kills };
+  for (const id of ['flame', 'chain']) { w.owned.get(id).destroy(); w.owned.delete(id); }
+  return res;
 });
 
 // 沙尘暴截图见 vis-sandstorm.mjs（长测试后在 1G 内存的测试机上截图会把无头浏览器撑崩）

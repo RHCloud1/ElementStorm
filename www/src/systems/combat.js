@@ -10,6 +10,7 @@ import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
 import { ElementTraits } from './traits.js';
 import { DeathFx } from './death-fx.js';
+import { Buildup } from './buildup.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -46,6 +47,7 @@ export class Combat {
     this.status = new StatusSystem(this);
     this.reactions = new Reactions(this);
     this.traits = new ElementTraits(this);
+    this.buildup = new Buildup(this); // 元素累积（满了触发毒发 / 易碎 / 爆燃 / 水牢 / 卷起 / 石化）
     this.deathFx = new DeathFx(this);
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
@@ -78,6 +80,7 @@ export class Combat {
     const y = e.y;
     this.damage(e, amount, o);
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
+    if (element && !e.dead) this.buildup.add(e, element, amount); // 元素累积
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
   }
@@ -107,6 +110,7 @@ export class Combat {
     }
     if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
     if (e.blindT > 0) amount *= 1 + STATUS.blindVuln;               // 致盲易伤（沙尘暴）
+    if (e.brittleT > 0) amount *= 1 + e.brittleVuln;                // 易碎 / 破甲 / 失衡（元素累积）
     // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）
     const fxEl = opts.element || opts.fx;
     let elMul = 1;
@@ -313,6 +317,7 @@ export class Combat {
 
   update(dt) {
     this.status.update(dt);
+    this.buildup.update(dt);
     this.deathFx.update(dt);
 
     // 飘字：弹出后上浮淡出
