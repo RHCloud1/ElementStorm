@@ -20,6 +20,8 @@ PALETTE = {
     'eyeBlood':    '#ff3366',   # 蝙蝠眼睛
     'eyeEmber':    '#ffb347',   # 预留
     'eyeVoid':     '#9d6bff',   # 预留（精英/Boss）
+    'eyeTide':     '#4fb4ff',   # 水 Boss（潮渊水母）的发光
+    'eyeMagma':    '#ff5a1f',   # 火 Boss（熔岩魔）的熔岩裂缝
 
     # 主角
     'cloak':       '#2a2650',

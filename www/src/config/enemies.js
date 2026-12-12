@@ -17,12 +17,30 @@ export const ENEMIES = {
     group: 4,                 // 成群出现
     eye: HEX.eyeBlood, anim: 'flap',
   },
-  // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）
+  // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
+  // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
+  // color = HUD / 特效主色。控制抗性：免疫击飞 / 眩晕；冻结走冻结条（config/bosses.js TENACITY.boss）
   golem: {
-    name: '石巨人', texture: 'golem', boss: true,
+    name: '石巨人', texture: 'golem', boss: true, element: 'earth', color: HEX.earth,
     hp: 2500, speed: 55, damage: 20, radius: 62, xp: 0,
-    knockbackResist: 0.92, knockupImmune: true, stunImmune: true, freezeMul: 0.3, // 控制抗性：免疫击飞/眩晕，冻结只有 30% 时长
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { thunder: 0.5, poison: 0.6, water: 1.4 },  // 土：绝缘抗电、岩石抗毒；怕水（泥化）
     eye: HEX.eyeEmber,
+  },
+  tidejelly: {
+    name: '潮渊水母', texture: 'tidejelly', boss: true, element: 'water', color: HEX.eyeTide,
+    hp: 2300, speed: 62, damage: 18, radius: 60, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    alwaysWet: true,                                         // 身上一直潮湿 → 电系优先锁定、可触发传导
+    elementMul: { fire: 0.5, water: 0.3, thunder: 1.6 },    // 水：抗火、几乎免疫水；怕电
+    eye: HEX.eyeTide,
+  },
+  magmafiend: {
+    name: '熔岩魔', texture: 'magmafiend', boss: true, element: 'fire', color: HEX.eyeMagma,
+    hp: 2700, speed: 58, damage: 22, radius: 64, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { fire: 0.3, poison: 0.7, water: 1.5, ice: 1.4 }, // 火：几乎免疫火（含灼烧）、抗毒；怕水和冰
+    eye: HEX.eyeMagma,
   },
 };
 

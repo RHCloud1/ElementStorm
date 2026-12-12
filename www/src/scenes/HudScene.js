@@ -2,6 +2,25 @@
 import { GAME_WIDTH, GAME_HEIGHT, RUN_DURATION, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
+import { ENEMIES } from '../config/enemies.js';
+import { ELEMENTS } from '../config/elements.js';
+
+function cssOf(hex) {
+  return '#' + hex.toString(16).padStart(6, '0');
+}
+
+// "土属性 · 抗 电 毒 · 弱 水"
+function elementLine(def) {
+  const parts = [];
+  if (def.element && ELEMENTS[def.element]) parts.push(`${ELEMENTS[def.element].name}属性`);
+  const m = def.elementMul || {};
+  const name = (k) => (ELEMENTS[k] ? ELEMENTS[k].name : k);
+  const res = Object.keys(m).filter((k) => m[k] < 1).map(name);
+  const weak = Object.keys(m).filter((k) => m[k] > 1).map(name);
+  if (res.length) parts.push(`抗 ${res.join(' ')}`);
+  if (weak.length) parts.push(`弱 ${weak.join(' ')}`);
+  return parts.join(' · ');
+}
 
 const XP_BAR_H = 10;
 const HP_BAR_W = 64;
@@ -58,6 +77,15 @@ export class HudScene extends Phaser.Scene {
     this.bossBg = this.add.rectangle(GAME_WIDTH / 2, 186, bw + 6, 20, HEX.void, 0.9).setStrokeStyle(2, HEX.eyeEmber, 0.8).setVisible(false);
     this.bossFill = this.add.rectangle(60, 186, bw, 14, HEX.hp, 1).setOrigin(0, 0.5).setVisible(false);
     this.bossW = bw;
+    // 元素属性 / 抗性 / 弱点（用户：不同元素的 Boss）
+    this.bossInfo = this.add.text(GAME_WIDTH / 2, 222, '', {
+      fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiText,
+    }).setOrigin(0.5).setPadding(8).setStroke(CSS.void, 5).setVisible(false);
+    this.warnSub = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32 + 70, '', {
+      fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText,
+    }).setOrigin(0.5).setPadding(10).setStroke(CSS.void, 6).setVisible(false);
+    // Boss 冻结条（韧性：冻结效果先累计，满了才冻结）
+    this.bossFrost = this.add.rectangle(60, 200, bw, 5, HEX.ice, 1).setOrigin(0, 0.5).setVisible(false);
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -91,12 +119,30 @@ export class HudScene extends Phaser.Scene {
     this.bossName.setVisible(showBoss);
     this.bossBg.setVisible(showBoss);
     this.bossFill.setVisible(showBoss);
+    this.bossInfo.setVisible(showBoss);
+    if (showBoss && this.shownBoss !== bd.bossIndex) {
+      // 换了 Boss：名字 / 描边 / 属性行用 Boss 的元素色
+      this.shownBoss = bd.bossIndex; // 用序号判断（敌人对象是池化复用的）
+      const css = cssOf(boss.def.color ?? HEX.eyeEmber);
+      this.bossName.setText(bd.bossName).setColor(css).setShadow(0, 0, css, 10, false, true);
+      this.bossBg.setStrokeStyle(2, boss.def.color ?? HEX.eyeEmber, 0.8);
+      this.bossInfo.setText(elementLine(boss.def));
+    }
     if (showBoss) {
-      this.bossName.setText(bd.bossName);
       this.bossFill.scaleX = Math.max(0, boss.hp / boss.maxHp);
     }
+    const frost = showBoss && boss.frostMax > 0 ? boss.frost / boss.frostMax : 0;
+    this.bossFrost.setVisible(frost > 0);
+    if (frost > 0) this.bossFrost.scaleX = Math.min(1, frost);
     const warn = bd ? bd.warnT : 0;
     this.warnText.setVisible(warn > 0);
+    this.warnSub.setVisible(warn > 0);
+    if (warn > 0 && this.warnFor !== bd.nextBossId) {
+      // 预告：下一个 Boss 的名字和弱点
+      this.warnFor = bd.nextBossId;
+      const def = ENEMIES[bd.nextBossId];
+      this.warnSub.setText(`${def.name} · ${elementLine(def)}`).setColor(cssOf(def.color ?? HEX.eyeEmber));
+    }
     if (warn > 0) this.warnText.setAlpha(0.55 + 0.45 * Math.abs(Math.sin(time / 160))).setScale(1 + 0.04 * Math.sin(time / 120));
 
     if (this.lastHp !== null && p.hp < this.lastHp - 0.5) this.hurt.setAlpha(0.55);

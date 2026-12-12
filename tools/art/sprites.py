@@ -234,6 +234,93 @@ def golem():
     return c
 
 
+def tidejelly():
+    """潮渊水母（水 Boss）：近黑的伞盖 + 垂下的波浪触手，冷色轮廓光；伞盖里一颗水蓝发光核心和一排发光斑点"""
+    w, h = 184, 184
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        top = quad_bezier((cx - 70 + dx, 82 + dy), (cx - 66 + dx, 8 + dy), (cx + dx, 10 + dy), 18)
+        top2 = quad_bezier((cx + dx, 10 + dy), (cx + 66 + dx, 8 + dy), (cx + 70 + dx, 82 + dy), 18)
+        # 伞盖下缘：扇贝形
+        rim = []
+        n = 7
+        for i in range(n):
+            x0 = cx + 70 - (140 * i) / n
+            x1 = cx + 70 - (140 * (i + 1)) / n
+            rim += quad_bezier((x0 + dx, 82 + dy), ((x0 + x1) / 2 + dx, 98 + dy), (x1 + dx, 82 + dy), 6)
+        bell = polygon(path(top, top2, rim))
+        parts = [bell]
+        # 触手：一串变细的胶囊，左右摆动
+        for k, x in enumerate((-52, -30, -10, 10, 30, 52)):
+            ph = k * 1.3
+            px, py = cx + x * 0.9 + dx, 88 + dy
+            for j in range(7):
+                nx = cx + x * (0.9 + j * 0.06) + math.sin(ph + j * 0.9) * 7 + dx
+                ny = 88 + (j + 1) * 12.5 + dy
+                parts.append(capsule(px, py, nx, ny, max(1.6, 5.2 - j * 0.55)))
+                px, py = nx, ny
+        return union(*parts)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(ellipse(cx + 6, 54, 44, 24), rgb('enemyMid'), alpha=0.9, mode='atop')
+    tide = rgb('eyeTide')
+    glow = _glowing(w, h, lambda g: (
+        g.fill(circle(cx, 50, 15), tide, alpha=0.75),
+        g.fill(circle(cx, 50, 7), mix(tide, WHITE, 0.6)),
+        g.fill(ellipse(cx - 22, 66, 5, 6, 0.2), tide),
+        g.fill(ellipse(cx + 22, 66, 5, 6, -0.2), tide),
+        *[g.fill(circle(cx + x, 84 + abs(x) * 0.05, 2.4), tide, alpha=0.9) for x in (-54, -36, -18, 0, 18, 36, 54)],
+    ), 5, 1.7)
+    c.draw(glow, 0, 0)
+    c.fill(circle(cx - 23, 64, 1.6), WHITE, alpha=0.85)
+    c.fill(circle(cx + 21, 64, 1.6), WHITE, alpha=0.85)
+    return c
+
+
+def magmafiend():
+    """熔岩魔（火 Boss）：弓背的魁梧剪影，两只弯角，粗壮的前臂；身上熔岩裂缝和眼睛发红橙光"""
+    w, h = 184, 172
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        torso = polygon([(cx - 50 + dx, 60 + dy), (cx + 50 + dx, 60 + dy), (cx + 36 + dx, 124 + dy), (cx - 36 + dx, 124 + dy)])
+        hump = ellipse(cx + dx, 66 + dy, 54, 24)
+        head = polygon([(cx - 22 + dx, 34 + dy), (cx + 22 + dx, 34 + dy), (cx + 26 + dx, 62 + dy), (cx - 26 + dx, 62 + dy)])
+        hornL = polygon(path(quad_bezier((cx - 18 + dx, 38 + dy), (cx - 50 + dx, 30 + dy), (cx - 46 + dx, 4 + dy), 10),
+                             quad_bezier((cx - 46 + dx, 4 + dy), (cx - 40 + dx, 24 + dy), (cx - 12 + dx, 32 + dy), 10)))
+        hornR = polygon(path(quad_bezier((cx + 18 + dx, 38 + dy), (cx + 50 + dx, 30 + dy), (cx + 46 + dx, 4 + dy), 10),
+                             quad_bezier((cx + 46 + dx, 4 + dy), (cx + 40 + dx, 24 + dy), (cx + 12 + dx, 32 + dy), 10)))
+        armL = polygon([(cx - 48 + dx, 62 + dy), (cx - 78 + dx, 84 + dy), (cx - 80 + dx, 134 + dy), (cx - 58 + dx, 138 + dy), (cx - 42 + dx, 92 + dy)])
+        armR = polygon([(cx + 48 + dx, 62 + dy), (cx + 78 + dx, 84 + dy), (cx + 80 + dx, 134 + dy), (cx + 58 + dx, 138 + dy), (cx + 42 + dx, 92 + dy)])
+        clawL = polygon([(cx - 84 + dx, 132 + dy), (cx - 54 + dx, 134 + dy), (cx - 60 + dx, 152 + dy), (cx - 70 + dx, 146 + dy), (cx - 80 + dx, 154 + dy)])
+        clawR = polygon([(cx + 84 + dx, 132 + dy), (cx + 54 + dx, 134 + dy), (cx + 60 + dx, 152 + dy), (cx + 70 + dx, 146 + dy), (cx + 80 + dx, 154 + dy)])
+        legs = union(polygon([(cx - 32 + dx, 120 + dy), (cx - 6 + dx, 120 + dy), (cx - 12 + dx, 166 + dy), (cx - 38 + dx, 166 + dy)]),
+                     polygon([(cx + 6 + dx, 120 + dy), (cx + 32 + dx, 120 + dy), (cx + 38 + dx, 166 + dy), (cx + 12 + dx, 166 + dy)]))
+        return union(torso, hump, head, hornL, hornR, armL, armR, clawL, clawR, legs)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(polygon([(cx - 34, 70), (cx + 30, 68), (cx + 22, 118), (cx - 26, 120)]), rgb('enemyMid'), alpha=0.9, mode='atop')
+    magma = rgb('eyeMagma')
+    hot = mix(magma, rgb('fireCore'), 0.5)
+    glow = _glowing(w, h, lambda g: (
+        g.fill(polygon([(cx - 15, 46), (cx - 4, 49), (cx - 5, 53), (cx - 15, 51)]), hot),
+        g.fill(polygon([(cx + 15, 46), (cx + 4, 49), (cx + 5, 53), (cx + 15, 51)]), hot),
+        g.fill(circle(cx, 92, 10), magma, alpha=0.85),
+        g.fill(circle(cx, 92, 4.5), mix(hot, WHITE, 0.4)),
+        g.fill(capsule(cx - 4, 80, cx - 18, 70, 2.0), magma),
+        g.fill(capsule(cx + 6, 100, cx + 20, 114, 2.0), magma),
+        g.fill(capsule(cx - 8, 102, cx - 22, 110, 1.6), magma),
+        g.fill(capsule(cx + 4, 82, cx + 24, 76, 1.6), magma),
+        g.fill(capsule(cx - 66, 104, cx - 60, 126, 1.6), magma),
+        g.fill(capsule(cx + 66, 104, cx + 60, 126, 1.6), magma),
+    ), 5, 1.7)
+    c.draw(glow, 0, 0)
+    return c
+
+
 def chest():
     """宝箱：深色箱体 + 金色包边，缝隙里透出金光"""
     w, h = 52, 44

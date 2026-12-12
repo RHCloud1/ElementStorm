@@ -15,6 +15,10 @@ const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
 const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
+const RESIST_COLOR = '#8b88a8';
+const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
+const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
+
 export class Combat {
   constructor(scene, enemies, run, player) {
     this.scene = scene;
@@ -103,15 +107,30 @@ export class Combat {
     if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
     // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）
     const fxEl = opts.element || opts.fx;
-    if (fxEl && e.def.elementMul && e.def.elementMul[fxEl] !== undefined) amount *= e.def.elementMul[fxEl];
+    let elMul = 1;
+    if (fxEl && e.def.elementMul && e.def.elementMul[fxEl] !== undefined) {
+      elMul = e.def.elementMul[fxEl];
+      amount *= elMul;
+      this.noteElementMul(e, elMul);
+    }
     if (opts.element) {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
     e.hp -= amount;
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
-    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : opts.color, opts.small, crit);
+    // 被抵抗的伤害数字变灰
+    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit);
     if (e.hp <= 0) this.kill(e);
+  }
+
+  // 元素抗性 / 弱点提示：同一敌人 1.2 秒内最多飘一次"抵抗" / "弱点"
+  noteElementMul(e, mul) {
+    if (mul === 1) return;
+    const now = this.scene.time.now;
+    if (now - (e.elNoteAt || 0) < 1200) return;
+    e.elNoteAt = now;
+    this.showReaction(e, mul < 1 ? RESIST_NOTE : WEAK_NOTE);
   }
 
   kill(e) {
