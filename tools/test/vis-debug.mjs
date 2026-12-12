@@ -14,8 +14,22 @@ await page.waitForTimeout(4500);
 await page.evaluate(() => { window.__ES.scene.getScene('Hud').openDebug(); });
 await page.waitForFunction(() => window.__ES.scene.getScene('Debug').sys.isActive(), null, { timeout: 10000 });
 await page.waitForTimeout(800);
-await page.screenshot({ path: `${out}/debug-panel.png` });
 const R = { shots: [] };
+// 觉醒版：点一下学会（满级 + 两档觉醒、锁定）、清空后还能从第一行加回来
+R.awakened = await page.evaluate(async () => {
+  const { MAIN_WEAPONS } = await import('./src/config/mains.js');
+  const dbg = window.__ES.scene.getScene('Debug');
+  const w = window.__ES.scene.getScene('Game').weapons;
+  dbg.clearAll();
+  const afterClear = w.owned.size;
+  dbg.toggleAwakened(MAIN_WEAPONS.find((m) => m.id === 'flame'));
+  dbg.toggleAwakened(MAIN_WEAPONS.find((m) => m.id === 'laser'));
+  dbg.draw();
+  const f = w.owned.get('flame');
+  return { afterClear, owned: [...w.owned.keys()], flameAwaken: f.awaken, flameLocked: f.locked, twin: f.mod('twinCone', false) };
+});
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/debug-panel.png` });
 for (const name of ['毒冰棱', '裂地光束', '蚀骨射线', '真空射线', '极光旋刃']) {
   const r = await page.evaluate((name) => {
     const dbg = window.__ES.scene.getScene('Debug');

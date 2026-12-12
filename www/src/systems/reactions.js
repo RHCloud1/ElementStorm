@@ -118,8 +118,8 @@ export class Reactions {
     const r = REACTIONS.overload;
     const c = this.combat;
     c.showReaction(e, r);
-    c.flash(e.x, e.y, r.radius * 2.6, HEX.thunder, 0.7, 260);
-    c.shockwave(e.x, e.y, r.radius, HEX.fire);
+    c.flash(e.x, e.y, r.radius * 2.6, 0xff8a2a, 0.7, 260); // 超载 = 火 + 电的爆炸：橙色闪光（原来电的靛紫和火红叠在一起偏粉）
+    c.shockwave(e.x, e.y, r.radius, 0xffa040);
     c.burst(e.x, e.y, ELEMENTS.thunder.core, 8, 'spark', { speed: 340, life: 280, scale: 0.9 });
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     for (const o of near) {

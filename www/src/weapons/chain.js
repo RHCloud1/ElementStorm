@@ -70,7 +70,7 @@ export class ChainLightning extends WeaponBase {
       fired = true;
       this.strike(player.x, player.y - 10, first);
     }
-    if (fired) combat.flash(player.x, player.y - 10, 60, this.palette.color, 0.7, 140);
+    if (fired) combat.flash(player.x, player.y - 10, 60, this.mod('boltColor', this.palette.color), 0.7, 140);
     return fired;
   }
 
@@ -97,8 +97,10 @@ export class ChainLightning extends WeaponBase {
     let t = target;
     for (let i = 0; i < targets && t; i++) {
       this._hit.add(t);
-      combat.bolt(fromX, fromY, t.x, t.y, pal.color, pal.core, i === 0 ? 1.25 : 1.0);
-      combat.flash(t.x, t.y, 70, pal.color, 0.8, 160);
+      // 炎链（用户：电火的闪电改成橙色）：mods boltColor / boltCore 覆盖闪电颜色
+      const bc = this.mod('boltColor', pal.color);
+      combat.bolt(fromX, fromY, t.x, t.y, bc, this.mod('boltCore', pal.core), i === 0 ? 1.25 : 1.0);
+      combat.flash(t.x, t.y, 70, bc, 0.8, 160);
       combat.burst(t.x, t.y, pal.core, 3, 'spark', { speed: 260, life: 220, scale: 0.7 });
       // 先记下位置：这一击可能打死它（对象会被回收）
       const tx = t.x;
