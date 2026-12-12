@@ -24,6 +24,7 @@ OUT_DIR = os.path.join(HERE, 'out')
 
 SPRITES = {
     'ground': sprites.ground_tile,
+    'logo': lambda: sprites.logo(256),
     'ground_marsh': sprites.ground_marsh,
     'ground_lava': sprites.ground_lava,
     'ground_ice': sprites.ground_ice,

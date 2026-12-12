@@ -3,6 +3,7 @@
 // 元素状态在 status.js，元素反应在 reactions.js，元素特性在 traits.js。
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
+import { Sound } from './sound.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
 import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
@@ -62,6 +63,7 @@ export class Combat {
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
     this.hitSeq++;
+    Sound.play('hit');
     const w = opts.weapon;
     // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
     const element = (w.fused && ELEMENTS[w.fused] ? w.fused : null) || w.def.element;
@@ -189,6 +191,7 @@ export class Combat {
   kill(e) {
     if (e.dead) return;
     this.run.kills++;
+    Sound.play('kill');
     if (e.poison > 0) this.status.contagion(e); // 毒的传染：死亡时毒传给周围
     this.deathFx.play(e); // 按最后受到的元素播放击杀特效
     for (const fn of this.killListeners) fn(e);
@@ -210,6 +213,7 @@ export class Combat {
 
   // 反应名飘字：比伤害数字大、带同色发光，同一敌人短时间内只显示一次
   showReaction(e, reaction) {
+    Sound.play('reaction');
     this.reactionCount = (this.reactionCount || 0) + 1; // 测试脚本读取
     if (e.reactionTextAt === this.scene.time.now) return;
     e.reactionTextAt = this.scene.time.now;
@@ -224,6 +228,7 @@ export class Combat {
   // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），
   // 避免逐段画线时接头处重叠变亮（像螺丝拧在一起）。三层：外层宽柔光 + 中层主色 + 白热细芯，200ms 淡出。
   bolt(x1, y1, x2, y2, color, core, width = 1) {
+    Sound.play('thunder');
     const g = this.bolts.obtain();
     if (!g) return;
     const pts = this.boltPath(x1, y1, x2, y2);
@@ -309,6 +314,7 @@ export class Combat {
 
   // 元素爆炸 = 闪光 + 冲击波 + 火花
   explosion(x, y, radius, element) {
+    Sound.play('explode');
     const el = ELEMENTS[element];
     this.flash(x, y, radius * 2.4, el.color, 0.85, 260);
     this.shockwave(x, y, radius, el.color);

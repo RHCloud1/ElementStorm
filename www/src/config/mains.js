@@ -7,12 +7,13 @@ export const MAIN_WEAPONS = [
   { id: 'laser', el: 'light', tag: '单体 · 持续照射', unlock: null,
     awaken: [
       // 用户 12-12：光不能给穿透（太强、比光电还强）；光的特点是目标离开范围专注就重算，所以射程和专注对光最重要
-      { name: '专注极限', desc: '专注上限 ×4 → ×6，光束更粗，伤害 ×1.2', mods: { rampMaxMul: 1.5, widthMul: 1.2 }, dmgMul: 1.2 },
-      { name: '余辉', desc: '换目标时保留 60% 的专注，射程 +20%，专注叠得快 50%，伤害 ×1.1', mods: { focusKeep: 0.6, rangeMul: 1.2, rampRateMul: 1.5 }, dmgMul: 1.1 },
+      // 用户 12-12 第二次：光的单独强化改成大幅强化单体伤害（其他射线都没有纯光高），略微加射程，打 Boss 用
+      { name: '聚能', desc: '单体伤害 ×2.2，专注上限 ×4 → ×6，射程 +10%', mods: { rampMaxMul: 1.5, rangeMul: 1.1, widthMul: 1.2 }, dmgMul: 2.2 },
+      { name: '歼星', desc: '单体伤害再 ×2（合计 ×4.4），专注叠得快一倍，换目标保留一半专注，射程再 +10%', mods: { rangeMul: 1.1, rampRateMul: 2, focusKeep: 0.5 }, dmgMul: 2 },
     ] },
   { id: 'voidorb', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
     awaken: [
-      { name: '双子奇点', desc: '虚空球 +1、范围 ×1.2，伤害 ×1.2', mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 1.2 },
+      { name: '扩张奇点', desc: '黑洞范围 ×1.3，伤害 ×1.2', mods: { radiusMul: 1.3 }, dmgMul: 1.2 }, // 用户：暗只要一个，强化在范围和吸力
       { name: '事件视界', desc: '吸力 ×1.6、持续 ×1.4、范围 ×1.15，伤害 ×1.4', mods: { pullMul: 1.6, lifeMul: 1.4, radiusMul: 1.15 }, dmgMul: 1.4 },
     ] },
   { id: 'flame', el: 'fire', tag: '扇形 · 高频灼烧', unlock: { stage: 1 },

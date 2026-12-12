@@ -1,6 +1,7 @@
 // 升级界面：覆盖在暂停的游戏上，展示三张选项卡片（深色玻璃面板 + 元素色点缀）。
 // 启动参数：{ choices, level, onPick(choice) }
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 
 const CARD_W = 640;
@@ -124,6 +125,7 @@ export class LevelUpScene extends Phaser.Scene {
         if (armed !== card || this.picked) return;
         if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
         this.picked = true;
+        Sound.play('pick');
         onPick(c);
       });
 

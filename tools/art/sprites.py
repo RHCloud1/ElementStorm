@@ -408,6 +408,59 @@ def bat():
     return c
 
 
+# ---------------- Logo / 图标 ----------------
+
+def logo(size=512, square=False):
+    """元素风暴徽标：暗色圆盘 + 金色外环 + 中心三臂元素漩涡（白热核心）+ 一圈九元素光球。
+    square=True：整张填充暗底（安卓旧版图标），否则圆形透明底（菜单 / 自适应图标前景）。"""
+    c = Canvas(size, size)
+    k = size / 512
+    cx = cy = size / 2
+    bg = rgb('void')
+    if square:
+        c.fill(polygon([(0, 0), (size, 0), (size, size), (0, size)]), bg)
+    c.fill(circle(cx, cy, 248 * k), mix(bg, rgb('uiPanel2'), 0.6))
+    c.radial(cx, cy, 240 * k, rgb('voidEl'), strength=0.35, power=1.6)
+    # 金色外环
+    ring = Canvas(size, size)
+    ring.fill(subtract(circle(cx, cy, 238 * k), circle(cx, cy, 226 * k)), rgb('uiAccent'))
+    ring.glow(6 * k, 1.2)
+    c.draw(ring, 0, 0)
+    # 三臂漩涡（对数螺线上的一串胶囊，越往外越细越暗）
+    sw = Canvas(size, size)
+    cols = [rgb('thunder'), rgb('fire'), rgb('wind')]
+    for arm in range(3):
+        base = arm * 2 * math.pi / 3
+        px, py = cx, cy
+        for j in range(1, 71):
+            t = j / 70
+            r = (14 + 170 * t) * k
+            a = base + t * 3.4
+            nx, ny = cx + math.cos(a) * r, cy + math.sin(a) * r
+            col = mix(WHITE, cols[arm], min(1, t * 1.6))
+            sw.fill(capsule(px, py, nx, ny, (11 - 8 * t) * k), col, alpha=1 - 0.55 * t)
+            px, py = nx, ny
+    sw.glow(10 * k, 1.5)
+    c.draw(sw, 0, 0, mode='add')
+    c.radial(cx, cy, 70 * k, WHITE, strength=1.0, power=2.2)
+    c.radial(cx, cy, 120 * k, rgb('lightCore'), strength=0.35, power=2)
+    # 九元素光球
+    orbs = Canvas(size, size)
+    names = ['light', 'fire', 'earth', 'poison', 'wind', 'ice', 'water', 'thunder', 'voidEl']
+    for i, nm in enumerate(names):
+        a = -math.pi / 2 + i * 2 * math.pi / len(names)
+        ox, oy = cx + math.cos(a) * 200 * k, cy + math.sin(a) * 200 * k
+        orbs.fill(circle(ox, oy, 15 * k), rgb(nm))
+        orbs.fill(circle(ox - 4 * k, oy - 4 * k, 5 * k), WHITE, alpha=0.8)
+    orbs.glow(8 * k, 1.6)
+    c.draw(orbs, 0, 0)
+    return c
+
+
+def logo_square():
+    return logo(512, square=True)
+
+
 # ---------------- P3 关卡新怪（同一风格：近黑剪影 + 冷色轮廓光 + 发光眼睛 / 部件） ----------------
 
 def _eyes(c, w, h, pts, color, r=(3.0, 3.6), glow_r=3, strength=1.6, hi=True):

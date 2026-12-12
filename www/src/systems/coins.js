@@ -1,6 +1,7 @@
 // 金币掉落：怪死亡掉落的金币，进入拾取范围后被吸向玩家，碰到加金币（直接进存档 Save）。
 // 外观：金色小圆片 + 光晕，落地时弹一下，上下轻浮。
 import { Pool } from '../core/pool.js';
+import { Sound } from './sound.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { Save } from './save.js';
@@ -59,6 +60,7 @@ export class CoinSystem {
       c.glow.setPosition(c.bx, c.by - hop).setScale(0.32).setAlpha(0.55);
       if (p.alive && d < COLLECT_R) {
         this.run.gold += c.value;
+        Sound.play('coin');
         Save.addGold(c.value);
         c.glow.setVisible(false);
         this.pool.release(c);

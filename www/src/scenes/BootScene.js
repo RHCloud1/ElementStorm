@@ -4,7 +4,7 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { CSS, HEX } from '../config/palette.js';
 
 export const SPRITE_KEYS = [
-  'ground', 'fog', 'vignette', 'light', 'shadow',
+  'ground', 'fog', 'vignette', 'light', 'shadow', 'logo',
   'ground_marsh', 'ground_lava', 'ground_ice', 'ground_storm',
   'player', 'player_core', 'slime', 'bat', 'golem', 'tidejelly', 'magmafiend', 'chest', 'coin',
   'beetle', 'leech', 'toad', 'imp', 'exploder', 'wolf', 'crystal', 'wisp', 'gargoyle',

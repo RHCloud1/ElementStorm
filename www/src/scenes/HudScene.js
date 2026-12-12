@@ -1,5 +1,6 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -301,6 +302,7 @@ export class HudScene extends Phaser.Scene {
     if (warn > 0 && this.warnFor !== bd.nextBossId) {
       // 预告：下一个 Boss 的名字和弱点
       this.warnFor = bd.nextBossId;
+      Sound.play('boss');
       const def = ENEMIES[bd.nextBossId];
       this.warnSub.setText(`${def.name} · ${elementLine(def)}`).setColor(cssOf(def.color ?? HEX.eyeEmber));
     }

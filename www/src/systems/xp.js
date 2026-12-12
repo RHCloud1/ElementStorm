@@ -1,5 +1,6 @@
 // 经验：经验球掉落、磁吸、拾取、升级计数。升级界面由 GameScene 根据 pending 打开。
 import { Pool } from '../core/pool.js';
+import { Sound } from './sound.js';
 import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 
@@ -65,6 +66,7 @@ export class XpSystem {
       if (!g.magnet) return;
       const d = Math.sqrt(d2) || 1;
       if (d < collectR) {
+        Sound.play('gem');
         this.add(g.value * this.player.stats.xpMul);
         this.pool.release(g);
         return;
@@ -82,6 +84,7 @@ export class XpSystem {
     while (run.xp >= run.xpNext) {
       run.xp -= run.xpNext;
       run.level++;
+      Sound.play('levelup');
       run.xpNext = xpToNext(run.level);
       this.pending++;
       // 每次升级回血（用户：20%）

@@ -1,6 +1,7 @@
 // 玩家：精灵 + 属性 + 受伤/无敌/回血。
 // 属性 = 基础属性(PLAYER_BASE) 经过若干修正函数后的结果，见 recalc()。
 import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { HEX } from '../config/palette.js';
 import { LIGHT } from '../config/elements.js';
 
@@ -123,6 +124,7 @@ export class Player {
       return false;
     }
     this.hp -= amount;
+    Sound.play('hurt');
     this.invuln = this.stats.invulnTime;
     this.sprite.setTint(0xff6666);
     this.scene.cameras.main.shake(80, 0.004);

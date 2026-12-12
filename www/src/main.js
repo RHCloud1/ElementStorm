@@ -28,3 +28,15 @@ const game = new Phaser.Game({
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
 window.__ES = game;
+
+// 安卓返回键（android/…/MainActivity.java 调用）：返回 true = 游戏处理了；false = 外壳把 App 切到后台
+window.__esBack = () => {
+  const sm = game.scene;
+  const on = (k) => sm.isActive(k);
+  if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
+  if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
+  if (on('LevelUp') || on('GameOver')) return true; // 必须在界面里选
+  if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
+  if (on('WeaponSelect')) { sm.getScene('WeaponSelect').scene.start('Menu'); return true; }
+  return false;
+};

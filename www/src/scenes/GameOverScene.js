@@ -2,6 +2,7 @@
 // 复活：花金币（每局最多 2 次，价格见 config/economy.js REVIVE），满血 + 清屏冲击波 + 无敌继续这一局。
 // 启动参数：{ victory, time, kills, level, gold, stage, reward, hasNext, reviveCost, wallet, onRevive(), onRestart(), onNext(), onMenu() }
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 
@@ -14,6 +15,7 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data) {
     const cx = GAME_WIDTH / 2;
+    Sound.play(data.victory ? 'victory' : 'defeat');
     const accent = data.victory ? HEX.uiAccent : HEX.hp;
     const accentCss = data.victory ? CSS.uiAccent : CSS.hp;
 

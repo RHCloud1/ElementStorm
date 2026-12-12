@@ -2,6 +2,7 @@
 // 负责：挂状态、每帧倒计时、灼烧跳伤害、算减速、敌人背后的状态色光（暗色剪影上着色看不出，改用背光）。
 // 敌人身上的字段在 enemy-manager.js 的 spawn() 里初始化。
 import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS } from '../config/elements.js';
+import { Sound } from './sound.js';
 import { HEX } from '../config/palette.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
@@ -167,7 +168,7 @@ export class StatusSystem {
 
   applyFreeze(e, time) {
     if (e.dead) return;
-    if (!(e.frozen > 0)) this.combat.freezeFx(e);
+    if (!(e.frozen > 0)) { this.combat.freezeFx(e); Sound.play('freeze'); }
     e.frozen = Math.max(e.frozen, time);
     e.chill = 0;
     e.chillTime = 0;

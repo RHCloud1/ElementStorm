@@ -119,7 +119,15 @@ export class GameScene extends Phaser.Scene {
     // 场景的 events 在重开后仍然保留，所以监听要在 shutdown 时移除
     const onResume = () => this.inputCtl.reset();
     this.events.on('resume', onResume);
+    // 切到后台（锁屏 / 来电 / 切 App）：自动打开暂停菜单，回来不会直接被怪围死
+    const onHide = () => {
+      if (!document.hidden || this.run.over || !this.scene.isActive()) return;
+      const hud = this.scene.get('Hud');
+      if (hud && hud.openPause) hud.openPause();
+    };
+    document.addEventListener('visibilitychange', onHide);
     this.events.once('shutdown', () => {
+      document.removeEventListener('visibilitychange', onHide);
       this.events.off('resume', onResume);
       this.inputCtl.destroy();
     });

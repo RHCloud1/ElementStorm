@@ -44,8 +44,9 @@ export class VoidOrb extends WeaponBase {
   update(dt) {
     const { player } = this.ctx;
     this.time += dt;
-    this.timer -= dt;
-    if (this.timer <= 0 && player.alive) {
+    // 用户 12-12：暗三个太多了，给一个就行 → 场上同时只有一个黑洞，消失后再等冷却放下一个
+    if (this.pool.size === 0) this.timer -= dt;
+    if (this.timer <= 0 && player.alive && this.pool.size === 0) {
       if (this.fire()) this.timer = this.stats.cooldown * player.stats.cooldownMul;
       else this.timer = 0.15;
     }
@@ -89,7 +90,7 @@ export class VoidOrb extends WeaponBase {
 
   fire() {
     const { player } = this.ctx;
-    const count = this.stats.count + Math.min(this.def.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
+    const count = 1; // 只有一个黑洞（多重施法 / countAdd 不再加数量）
     // 用户 12-12：暗的黑洞都是先打出一颗小球，飞到一定距离再展开，展开后才有吸附效果。
     // 落点：离主角 HOLE_MIN 以外最密的敌群；找不到就朝最近的敌人方向，至少飞 HOLE_MIN
     let spot = this.holeSpot();
@@ -210,6 +211,14 @@ export class VoidOrb extends WeaponBase {
         const step = Math.min(dist, pull * safeK * (e.ccMul ?? 1) * dt);
         e.x += (dx / dist) * step;
         e.y += (dy / dist) * step;
+        // 满级黑洞：吸到中心附近的怪被完全吸住（锁在中心一圈里，直到黑洞消失；Boss 除外，受韧性）
+        if (hole && !e.boss && dist < r * 0.7) {
+          e.kbX = 0;
+          e.kbY = 0;
+          const k = Math.min(1, (e.ccMul ?? 1) * 6 * dt);
+          e.x += (b.x - e.x) * k * 0.5;
+          e.y += (b.y - e.y) * k * 0.5;
+        }
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
       }
       if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, r); // 冰（永冻奇点）：球挡子弹

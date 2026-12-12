@@ -4,6 +4,7 @@
 // 标题下面一行"主武器"：显示当前装备的主武器，点进 WeaponSelect 更换（用户：主武器选了以后永久生效，推关解锁新的）。
 // 点关卡 → 直接用装备的主武器开局。有进行中的一局时先确认放弃。startStage(n) / continueRun() 也给测试脚本调用。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { stageAt, biasText, THEMES } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
@@ -35,6 +36,7 @@ export class MenuScene extends Phaser.Scene {
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
+    this.add.image(cx, 130, 'logo').setScale(0.82).setAlpha(0.28); // 徽标（tools/art sprites.logo）做标题背景
     this.add.image(cx, 130, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(4, 1.4).setAlpha(0.16);
     this.add.text(cx, 130, '元 素 风 暴', {
       fontFamily: FONT, fontSize: '72px', fontStyle: 'bold', color: CSS.uiAccent,
@@ -44,6 +46,10 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
     this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
+    // 音效开关（左上）
+    const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+    sfx.on('pointerup', () => { Sound.on = !Sound.on; sfx.setText(`音效 ${Sound.on ? '开' : '关'}`); Sound.play('pick'); });
 
     this.makeMainRow(cx, 236);
     let top = 290;
@@ -184,6 +190,7 @@ export class MenuScene extends Phaser.Scene {
   continueRun() {
     const snap = Save.run;
     if (!snap || this.picked) return;
+    Sound.play('pick');
     this.picked = true;
     this.scene.start('Game', { resume: snap });
   }
@@ -200,6 +207,7 @@ export class MenuScene extends Phaser.Scene {
     }
     if (force && Save.run) Save.setRun(null, true);
     this.picked = true;
+    Sound.play('pick');
     this.scene.start('Game', { stage: n, main: main || equippedMain(Save) });
   }
 

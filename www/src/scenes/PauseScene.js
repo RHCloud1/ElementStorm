@@ -1,5 +1,6 @@
 // 暂停菜单（HUD 右上暂停按钮打开）：继续 / 保存并退出（下次在主菜单"继续"）/ 放弃本局（按失败结算后回主菜单）。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -32,6 +33,12 @@ export class PauseScene extends Phaser.Scene {
     this.button(cx, 930, '放弃本局', false, () => {
       this.scene.stop();
       gs.toMenu();
+    });
+    // 音效开关
+    const sfx = this.button(cx, 1050, `音效：${Sound.on ? '开' : '关'}`, false, () => {
+      Sound.on = !Sound.on;
+      sfx.list[1].setText(`音效：${Sound.on ? '开' : '关'}`);
+      Sound.play('pick');
     });
   }
 

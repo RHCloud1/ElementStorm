@@ -76,7 +76,8 @@ export class Meteor extends WeaponBase {
     const list = enemies.list;
     let best = null;
     let bestN = -1;
-    for (let k = 0; k < 10 && list.length; k++) {
+    // 用户 12-12：固定时间砸一个，选当前怪密度最高的地方 → 抽 24 只（原 10 只）看谁周围怪最多
+    for (let k = 0; k < 24 && list.length; k++) {
       const e = list[Math.floor(Math.random() * list.length)];
       if (e.dead || !view.contains(e.x, e.y)) continue;
       if (this.meteors.some((m) => m.t > -1 && m !== this.meteors[i] && (m.x - e.x) ** 2 + (m.y - e.y) ** 2 < 120 * 120)) continue;
