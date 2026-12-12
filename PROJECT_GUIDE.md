@@ -595,7 +595,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 
 ## 9. 测试与部署
 
-- **测试服务器**：地址/账号不写进仓库（仓库公开），见本机记忆 `project-elementstorm.md`。静态网页由 systemd 服务 `elementstorm-web`（python http.server :8080）提供，目录 `/opt/elementstorm/www`；用户用测试网址在手机上试玩。
+- **测试服务器**：地址/账号不写进仓库（仓库公开），见本机记忆 `project-elementstorm.md`。静态网页由 systemd 服务 `elementstorm-web`（`/opt/elementstorm/serve.py` = 仓库 `tools/test/serve.py`，:8080，所有响应 `Cache-Control: no-cache`）提供。2026-12-12 用户打不开：手机浏览器把旧的 `main.js` 当新鲜缓存直接用（python http.server 只给 Last-Modified，浏览器按启发式缓存不再确认），旧 main.js 里没有新的 Menu 场景 → 卡在加载；已改成 no-cache，`index.html` 里 `main.js?v=日期` 也可以强制刷新，目录 `/opt/elementstorm/www`；用户用测试网址在手机上试玩。
 - **部署**：把本地 `www/` 打包上传覆盖 `/opt/elementstorm/www`（命令见记忆；我在会话 scratchpad 里放一个 `ds.sh` = 部署 + 冒烟测试 + 拉回截图）。
 - **冒烟测试** `tools/test/smoke.mjs`（服务器 `/opt/elementstorm-test`，Node 18 + Playwright Chromium）：`node smoke.mjs http://127.0.0.1:8080/ shots` → JSON 报告（`errors` 为空即通过）+ 截图。步骤：开局 → **前期模拟**（只带开局配置、机器人绕圈 + 躲怪、自动选升级，快进 120 秒，看血量/等级——平衡的量化依据）→ 升级卡片 → 全技能满级 → 融合 → 地图道具 → 快进到 5 分钟 → 死亡结算 → 重开。
 - **Boss / 冻结条回归** `tools/test/check-bosses.mjs [url] [outDir]`：冷冻光束（小怪立即冻结、精英冻结条循环）、三个元素 Boss 的抗性/技能 + 截图、预告文字、雷霆风暴区域潮湿。
