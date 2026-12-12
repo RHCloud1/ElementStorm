@@ -106,7 +106,7 @@ export const PAIRS = [
     mods: { radiusMul: 1.15, lifeMul: 1.2 }, dmgMul: 2 },
   // 土
   // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
-  { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '一堵沙墙从身后扫过整个屏幕：砂石伤害并致盲敌人——看不见你、到处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
+  { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
   { els: ['thunder', 'earth'], host: 'chain', name: '磁岩链', desc: '每跳眩晕并强击退，弹跳 +1、同时释放 +1，伤害 ×2.4',
     mods: { targetsAdd: 1, chainsAdd: 1 }, dual: true, dmgMul: 2.4 },
   { els: ['earth', 'light'], host: 'laser', name: '岩爆射线', desc: '更粗的光束，伤害 ×2.2；目标周围不断岩爆：低伤害 + 眩晕 + 击退',

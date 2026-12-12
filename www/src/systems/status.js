@@ -120,7 +120,11 @@ export class StatusSystem {
     if (e.dead) return;
     if (e.boss) { this.resisted(e); return; }
     const t = time * e.ccMul;
-    if (!(e.blindT > 0)) e.blindA = Math.random() * Math.PI * 2;
+    if (!(e.blindT > 0)) {
+      // 朝远离主角的方向（± 40°）乱走
+      const p = this.combat.player;
+      e.blindA = Math.atan2(e.y - p.y, e.x - p.x) + (Math.random() - 0.5) * 1.4;
+    }
     e.blindT = Math.max(e.blindT || 0, t);
     e.harmlessT = Math.max(e.harmlessT || 0, e.blindT);
   }

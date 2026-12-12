@@ -1,7 +1,8 @@
 // 风土合成技能 · 沙尘暴（用户：风土给沙尘暴，效果要有新意、别和已有的趋同）：
-// 每隔一段时间，一堵横贯屏幕的沙墙从主角身后朝敌人最多的方向推过去，扫过整个屏幕（穿过主角，对主角无影响）。
-// 沙墙扫到的敌人（每次每只一次）：砂石伤害 + 致盲（status.blind：看不见主角、朝随机方向乱走、不造成碰撞伤害、受到伤害 +15%）。
-// 不击退、不减速（那是水的）；精英致盲时长减半，Boss 免疫。
+// 每隔一段时间，从主角脚下朝两个相反方向（敌人最多的方向 + 它的反方向）各推出一堵横贯屏幕的沙墙，一直扫到屏幕外（全屏）。
+// 沙墙扫到的敌人（每次每只一次）：砂石伤害 + 致盲（status.blind：看不见主角、朝远离主角的方向乱走、不造成碰撞伤害、受到伤害 +15%）。
+// 用户第二次（旋风能把怪推开，沙尘暴不够有"增益感"）：沙墙把扫到的敌人往外卷走一段（carryMax，精英减半，Boss 不卷），
+// 两堵墙都是从主角往外推，所以永远是把怪推离主角。精英致盲时长减半，Boss 免疫。
 // 外观：沙墙由一排翻滚的沙团组成（普通混合的深沙色压暗 + ADD 暖沙色亮面），前沿一条亮边，
 // 墙里不断飞出沙粒和碎石，整体随推进起伏；开始和结束时淡入淡出。
 import { Pool } from '../core/pool.js';
@@ -20,7 +21,7 @@ export class Sandstorm extends WeaponBase {
     this.timer = 0.8;
     const scene = ctx.scene;
     this.walls = new Pool(() => {
-      const w = { segs: [], hit: new Set() };
+      const w = { segs: [], hit: new Set(), carried: new Map() };
       for (let i = 0; i < SEGS; i++) {
         const dust = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy + 2).setTint(SAND_DARK).setVisible(false);
         const lit = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy + 3).setBlendMode(ADD).setTint(SAND).setVisible(false);
@@ -63,24 +64,30 @@ export class Sandstorm extends WeaponBase {
   }
 
   launch() {
+    const a = this.bestAngle();
+    this.launchWall(a);
+    this.launchWall(a + Math.PI);
+    this.sweeps++;
+  }
+
+  launchWall(angle) {
     const w = this.walls.obtain();
     if (!w) return;
     const { player } = this.ctx;
-    const area = player.stats.areaMul;
-    w.angle = this.bestAngle();
+    w.angle = angle;
     w.ux = Math.cos(w.angle);
     w.uy = Math.sin(w.angle);
-    w.ox = player.x - w.ux * this.def.back * area;
-    w.oy = player.y - w.uy * this.def.back * area;
+    w.ox = player.x;
+    w.oy = player.y;
     w.dist = 0;
     w.t = 0;
     w.hit.clear();
+    w.carried.clear();
     for (const s of w.segs) {
       s.dust.setVisible(true).setAlpha(0);
       s.lit.setVisible(true).setAlpha(0);
       s.edge.setVisible(true).setAlpha(0);
     }
-    this.sweeps++;
   }
 
   release(w) {
@@ -127,13 +134,26 @@ export class Sandstorm extends WeaponBase {
         else if (r < 0.68) this.rocks.emitParticleAt(x, y, 1);
       }
       // 扫到的敌人：每次每只一次，砂石伤害 + 致盲（不击退）
+      const carryMax = d.carryMax * area;
       for (const e of grid.queryCircle(cx, cy, L * 0.5 + band, this._near)) {
-        if (e.dead || w.hit.has(e)) continue;
+        if (e.dead) continue;
         const ex = e.x - cx;
         const ey = e.y - cy;
         const off = ex * w.ux + ey * w.uy;            // 离墙中心线的前后距离
         if (Math.abs(off) > band + e.radius) continue;
         if (Math.abs(ex * vx + ey * vy) > L * 0.5) continue;
+        // 卷走：被墙扫到的敌人跟着墙往外走，累计最多 carryMax（精英一半，Boss 不卷）
+        if (!e.boss) {
+          const got = w.carried.get(e) || 0;
+          const lim = carryMax * (e.elite ? 0.5 : 1);
+          if (got < lim) {
+            const step = Math.min(lim - got, d.speed * d.carry * dt);
+            e.x += w.ux * step;
+            e.y += w.uy * step;
+            w.carried.set(e, got + step);
+          }
+        }
+        if (w.hit.has(e)) continue;
         w.hit.add(e);
         this.hit(e, dmg, e.x - w.ux * 20, e.y - w.uy * 20, 0, { noTrait: true });
         if (e.dead) continue;

@@ -97,12 +97,14 @@ R.sandstorm = await page.evaluate(() => {
   gs.bosses.spawnElite();
   const elite = gs.enemies.list.find((x) => x.elite); elite.x = px + 60; elite.y = py - 120; elite.hp = elite.maxHp = 1e6;
   S.timer = 0.01;
+  list.forEach((e) => { e.speed = 0; e.d0 = Math.hypot(e.x - px, e.y - py); });
   let maxBlind = 0, eliteBlind = 0;
   for (let i = 0; i < 90; i++) {
     gs.update(0, 33);
     maxBlind = Math.max(maxBlind, list.filter((e) => !e.dead && e.blindT > 0).length);
     eliteBlind = Math.max(eliteBlind, elite.blindT || 0);
   }
+  const pushed = Math.round(list.filter((e) => !e.dead).reduce((a, e) => a + Math.hypot(e.x - px, e.y - py) - e.d0, 0) / Math.max(1, list.filter((e) => !e.dead).length));
   // 致盲的怪不朝主角走、不造成碰撞伤害
   gs.enemies.releaseAll();
   const e = gs.enemies.spawn('slime', px, py, 50); e.damage = 10;
@@ -115,7 +117,7 @@ R.sandstorm = await page.evaluate(() => {
   gs.enemies.releaseAll();
   gs.bosses.spawnBoss('golem'); const b = gs.bosses.boss; gs.combat.status.blind(b, 2);
   const bossBlind = b.blindT || 0; gs.combat.kill(b); gs.bosses.boss = null; gs.bosses.clearAttacks();
-  return { sweeps: S.sweeps, total: list.length, maxBlind, eliteBlind: +eliteBlind.toFixed(2), contact, vulnDmg: vuln, bossBlind };
+  return { sweeps: S.sweeps, total: list.length, avgPushedOut: pushed, maxBlind, eliteBlind: +eliteBlind.toFixed(2), contact, vulnDmg: vuln, bossBlind };
 });
 // 3b) 毒雷网：播种中毒 → 结网；30 只怪 5 秒的总伤害（对比：同样条件下满级连锁闪电）
 R.toxnet = await page.evaluate(() => {

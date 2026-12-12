@@ -1,4 +1,4 @@
-// 开局选择主武器：目前 光·激光 / 暗·虚空，其余是"推关解锁"的占位（给玩家继续肝的动力）。
+// 开局选择主武器：目前 光·激光 / 暗·虚空（用户：空着的占位先删掉；以后有新主武器再加，unlock 字段留着做解锁）。
 // 主武器之间不分强弱，只是玩法不同。P3/P4 有存档后：初始只解锁一把，推关/升级解锁其余的（MAIN_WEAPONS 里的 unlock 字段）。
 // 选中后启动 GameScene，参数 { main: 武器 id }；pick(id) 也给测试脚本直接调用。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
@@ -16,8 +16,6 @@ const LAST_KEY = 'es.lastMain';
 const MAIN_WEAPONS = [
   { id: 'laser', tag: '单体 · 持续照射', unlock: null },
   { id: 'voidorb', tag: '群体 · 吸引 · 百分比伤害', unlock: null },
-  { id: null, unlock: '通关第 3 关解锁' },
-  { id: null, unlock: '通关第 5 关解锁' },
 ];
 
 function cssOf(hex) {
@@ -44,7 +42,7 @@ export class WeaponSelectScene extends Phaser.Scene {
     let last = null;
     try { last = localStorage.getItem(LAST_KEY); } catch (e) { /* 隐私模式等情况下不可用 */ }
 
-    const top = 360;
+    const top = 420;
     this.picked = false;
     MAIN_WEAPONS.forEach((m, i) => {
       const y = top + i * (CARD_H + GAP) + CARD_H / 2;
