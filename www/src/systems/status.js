@@ -27,6 +27,7 @@ export class StatusSystem {
   constructor(combat) {
     this.combat = combat;
     // 灼烧火苗：往上飘、由大变小
+    this.sand = combat.emitter('ember', 0xe0bf86, { speed: 40, life: 500, scale: 0.55 });
     this.flames = combat.emitter('ember', HEX.fire, { speed: 30, life: 520, scale: 1.1, gravityY: -240 });
     this.flameCores = combat.emitter('ember', HEX.fireCore, { speed: 20, life: 320, scale: 0.6, gravityY: -260 });
   }
@@ -113,6 +114,17 @@ export class StatusSystem {
     e.stun = Math.max(e.stun, time * e.ccMul);
   }
 
+  // 致盲（风土 · 沙尘暴）：看不见主角，朝随机方向乱走、不造成碰撞伤害、受到伤害 +15%。
+  // 韧性：精英时长 × ccMul；Boss 免疫（显示"抵抗"）
+  blind(e, time) {
+    if (e.dead) return;
+    if (e.boss) { this.resisted(e); return; }
+    const t = time * e.ccMul;
+    if (!(e.blindT > 0)) e.blindA = Math.random() * Math.PI * 2;
+    e.blindT = Math.max(e.blindT || 0, t);
+    e.harmlessT = Math.max(e.harmlessT || 0, e.blindT);
+  }
+
   // 冻结。韧性（用户：精英怪韧性更强）：精英 / Boss（frostMax > 0）不会被直接冻住，
   // 冻结效果先按"冻结秒数"累计冻结条，满了才冻结 frostFreeze 秒；冻结期间不累计，结束后从 0 重新累计
   freeze(e, time) {
@@ -192,6 +204,12 @@ export class StatusSystem {
     const list = combat.enemies.list;
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
+
+      // 致盲：头顶绕着沙尘
+      if (e.blindT > 0) {
+        e.blindT -= dt;
+        if (Math.random() < 0.18) this.sand.emitParticleAt(e.x + (Math.random() - 0.5) * e.radius * 1.6, e.y - e.radius * (0.6 + Math.random() * 0.5), 1);
+      }
 
       // 灼烧：身上持续冒火苗（层数越多火越旺），每 0.5 秒跳一次伤害
       if (e.burnTime > 0) {

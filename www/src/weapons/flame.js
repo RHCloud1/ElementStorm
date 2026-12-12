@@ -23,6 +23,71 @@ function angDiff(a, b) {
   return d;
 }
 
+// 三层扇形火光（外层主色淡、中层主色、内层高光色），边缘柔和起伏。灼热射线（光火）也用它画目标身后的火焰扇形。
+export function drawFireCone(g, ox, oy, angle, L, half, time, pal, alphaMul = 1) {
+  const layers = [
+    [1.0, 1.0, pal.color, 0.1],
+    [0.8, 0.7, pal.color, 0.16],
+    [0.55, 0.42, pal.core, 0.24],
+  ];
+  const n = 22;
+  for (const [lk, hk, color, alpha] of layers) {
+    g.fillStyle(color, alpha * alphaMul);
+    g.beginPath();
+    g.moveTo(ox, oy);
+    for (let i = 0; i <= n; i++) {
+      const a = angle - half * hk + (2 * half * hk * i) / n;
+      // 两端收窄成圆弧，不要锯齿
+      const edge = Math.sin((i / n) * Math.PI);
+      const wob = (0.86 + 0.14 * edge) * (1 + Math.sin(time * 9 + i * 0.6) * 0.035 + Math.sin(time * 15 + i * 1.1) * 0.02);
+      const r = L * lk * wob;
+      g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fillPath();
+  }
+}
+
+// 喷出的火团：由白黄小团往外变大、变成主色、淡出（ADD）
+export class FirePuffs {
+  constructor(scene, n, depth) {
+    this.pool = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(depth).setBlendMode(ADD), n);
+  }
+
+  spawn(ox, oy, angle, L, half, sizeMul = 1) {
+    const p = this.pool.obtain();
+    if (!p) return;
+    const a = angle + (Math.random() * 2 - 1) * half * 0.85;
+    const sp = (L / PUFF_LIFE) * (0.75 + Math.random() * 0.3);
+    p.vx = Math.cos(a) * sp;
+    p.vy = Math.sin(a) * sp;
+    p.life = PUFF_LIFE;
+    p.size = (0.18 + Math.random() * 0.1) * sizeMul;
+    p.grow = 0.85 * sizeMul;
+    p.setPosition(ox, oy).setRotation(Math.random() * 6.28).setAlpha(0.9).setScale(p.size);
+  }
+
+  update(dt, pal) {
+    this.pool.forEachActive((p) => {
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.pool.release(p);
+        return;
+      }
+      const k = 1 - p.life / PUFF_LIFE;   // 0 → 1
+      p.x += p.vx * dt;
+      p.y += p.vy * dt - 40 * k * dt;     // 越往后越往上飘
+      p.setTint(k < 0.3 ? 0xfff2c8 : k < 0.6 ? pal.core : pal.color)
+        .setScale(p.size + k * p.grow)
+        .setAlpha(0.85 * (1 - k * k));
+    });
+  }
+
+  clear() {
+    this.pool.forEachActive((p) => this.pool.release(p));
+  }
+}
+
 export class Flame extends WeaponBase {
   constructor(ctx) {
     super(ctx, 'flame');
@@ -34,7 +99,7 @@ export class Flame extends WeaponBase {
     this.want = 0;
     this.tintedAs = null;
     this.cone = scene.add.graphics().setDepth(DEPTH.shadow).setBlendMode(ADD);
-    this.puffs = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD), PUFFS);
+    this.puffs = new FirePuffs(scene, PUFFS, DEPTH.projectile);
     this._near = [];
   }
 
@@ -130,62 +195,17 @@ export class Flame extends WeaponBase {
     }
   }
 
-  // 三层扇形火光，边缘随时间抖动
   drawCone(ox, oy, L, half) {
-    const g = this.cone;
-    const pal = this.palette;
-    g.clear();
-    const layers = [
-      [1.0, 1.0, pal.color, 0.1],
-      [0.8, 0.7, pal.color, 0.16],
-      [0.55, 0.42, pal.core, 0.24],
-    ];
-    const n = 22;
-    for (const [lk, hk, color, alpha] of layers) {
-      g.fillStyle(color, alpha);
-      g.beginPath();
-      g.moveTo(ox, oy);
-      for (let i = 0; i <= n; i++) {
-        const a = this.angle - half * hk + (2 * half * hk * i) / n;
-        // 边缘柔和起伏（两端收窄成圆弧，不要锯齿）
-        const edge = Math.sin((i / n) * Math.PI);
-        const wob = (0.86 + 0.14 * edge) * (1 + Math.sin(this.time * 9 + i * 0.6) * 0.035 + Math.sin(this.time * 15 + i * 1.1) * 0.02);
-        const r = L * lk * wob;
-        g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r);
-      }
-      g.closePath();
-      g.fillPath();
-    }
+    this.cone.clear();
+    drawFireCone(this.cone, ox, oy, this.angle, L, half, this.time, this.palette);
   }
 
   spawnPuff(ox, oy, L, half) {
-    const p = this.puffs.obtain();
-    if (!p) return;
-    const a = this.angle + (Math.random() * 2 - 1) * half * 0.85;
-    const sp = (L / PUFF_LIFE) * (0.75 + Math.random() * 0.3);
-    p.vx = Math.cos(a) * sp;
-    p.vy = Math.sin(a) * sp;
-    p.life = PUFF_LIFE;
-    p.size = 0.18 + Math.random() * 0.1;
-    p.setPosition(ox, oy).setRotation(Math.random() * 6.28).setAlpha(0.9).setScale(p.size);
+    this.puffs.spawn(ox, oy, this.angle, L, half);
   }
 
   updatePuffs(dt) {
-    const pal = this.palette;
-    this.puffs.forEachActive((p) => {
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.puffs.release(p);
-        return;
-      }
-      const k = 1 - p.life / PUFF_LIFE;   // 0 → 1
-      p.x += p.vx * dt;
-      p.y += p.vy * dt - 40 * k * dt;     // 越往后越往上飘
-      // 刚喷出是白黄色小团，往外变大、变成主色、淡出
-      p.setTint(k < 0.3 ? 0xfff2c8 : k < 0.6 ? pal.core : pal.color)
-        .setScale(p.size + k * 0.85)
-        .setAlpha(0.85 * (1 - k * k));
-    });
+    this.puffs.update(dt, this.palette);
   }
 
   // 腐炎喷射（火毒融合）：喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），持续 trailLife 秒
@@ -246,7 +266,7 @@ export class Flame extends WeaponBase {
 
   destroy() {
     this.cone.clear().setVisible(false);
-    this.puffs.forEachActive((p) => this.puffs.release(p));
+    this.puffs.clear();
     if (this.ring) this.ring.forEachActive((p) => { p.fire.setVisible(false); this.ring.release(p); });
   }
 }

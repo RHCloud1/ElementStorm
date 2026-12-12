@@ -6,12 +6,17 @@
 //   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime/freezeOnHit/frostRate 冷冻光束：被照的小怪直接冻住；精英 / Boss 累计冻结条（见 buildCold）；
 //   目标周围溅射（低伤害 + 减速 + 累计寒意）
 //   pullToBeam/pullWidth 光束两侧的敌人往中线吸（旧真空射线，用户觉得像光暗组合，现已不用，保留）
-//   gustEvery/gustAir/gustPush/gustLand 疾风射线：定期把光束上的敌人击飞并顺光束吹远 / burnBonus 打灼烧目标增伤
+//   gustEvery/gustAir/gustPush/gustLand 定期击飞并吹远（试过一版疾风射线，用户觉得击退减速是水的，现不用，保留）/ burnBonus 打灼烧目标增伤
+//   fireCone/coneLength/coneHalf/coneMul/coneBurn/coneBurnTime 灼热射线：火从目标身上穿透出去，目标身后一片扇形火焰（同烈焰喷射），
+//     扇形内敌人受伤并短暂持续灼烧
+//   infuseEvery 疾风射线：每隔一段时间把"本局学过的所有元素"的效果挂到被击中的目标上（见 infuse）
 // 目标选择：范围内血量最多的（用户）；融合光束射程至少 ×1.3
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { drawFireCone, FirePuffs } from './flame.js';
+import { TRAITS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
 import { WET_PRIORITY } from '../config/elements.js';
 
@@ -21,7 +26,6 @@ const MAX_PIERCE = 6;
 const BEAM_TEX_W = 64;
 const MUZZLE_Y = -14;      // 光束从玩家胸口发出
 const FUSED_RANGE_MIN = 1.3; // 融合光束的最低射程倍数
-const RETARGET = 0.5;        // 每隔多久看一次范围内有没有血厚得多的敌人
 
 export class Laser extends WeaponBase {
   constructor(ctx) {
@@ -35,8 +39,11 @@ export class Laser extends WeaponBase {
       const inner = scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setVisible(false);
       const impact = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD).setVisible(false);
       const hot = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setVisible(false).setTint(0xffffff);
-      this.beams.push({ bloom, outer, inner, impact, hot, target: null, tickT: 0, hits: [] });
+      const cone = scene.add.graphics().setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setVisible(false); // 灼热射线的火焰扇形
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, target: null, tickT: 0, hits: [] });
     }
+    this.time = 0;
+    this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
     this.muzzle = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile + 2).setBlendMode(ADD).setVisible(false);
     this._near = [];
   }
@@ -78,6 +85,9 @@ export class Laser extends WeaponBase {
     const px = player.x;
     const py = player.y + MUZZLE_Y;
     let any = false;
+    this.time += dt;
+    const fireCone = this.mod('fireCone', false);
+    this.firePuffs.update(dt, this.palette);
 
     for (let i = 0; i < MAX_BEAMS; i++) {
       const b = this.beams[i];
@@ -90,17 +100,6 @@ export class Laser extends WeaponBase {
         this.lock(b, null);
         t = this.pickTarget(range);
         this.lock(b, t);
-      } else {
-        // 用户：优先打范围内血厚的。定期检查，有血量多 50% 以上的敌人就换过去（避免来回切丢掉专注）
-        b.retargetT = (b.retargetT || 0) - dt;
-        if (b.retargetT <= 0) {
-          b.retargetT = RETARGET;
-          const best = this.pickTarget(range);
-          if (best && best.hp > t.hp * 1.5) {
-            this.lock(b, best);
-            t = best;
-          }
-        }
       }
       if (!t) {
         this.hide(b);
@@ -127,7 +126,9 @@ export class Laser extends WeaponBase {
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
         for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
         this.gust(b, hits, dmg, ux, uy, tick);
+        this.infuse(b, hits, dmg, tick);
         this.splash(t, dmg, px, py, tick);
+        if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
         if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
       }
       this.pullToBeam(px, py, ux, uy, len, dt);
@@ -147,6 +148,7 @@ export class Laser extends WeaponBase {
       b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(0.95);
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
+      if (fireCone) this.drawFire(b, t, ang);
       if (Math.random() < 0.35) {
         const k = Math.random() * Math.min(len, dist);
         this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
@@ -300,7 +302,7 @@ export class Laser extends WeaponBase {
     }
   }
 
-  // 范围内血量最多、且没被其他光束锁定的敌人（用户：优先打血厚的）；闪电束潮湿的优先（等效血量 ×3）
+  // 选新目标时（当前目标死亡/离开范围才重选，不中途换）：范围内血量最多、且没被其他光束锁定的敌人；闪电束潮湿的优先（等效血量 ×3）
   pickTarget(range) {
     const { player, enemies } = this.ctx;
     let best = null;
@@ -341,6 +343,103 @@ export class Laser extends WeaponBase {
     if (t) c.streak(this.ctx.player.x, this.ctx.player.y, t.x, t.y, pal.color);
   }
 
+  // 灼热射线：火焰从目标身上穿透出去，目标身后一片扇形（起点在目标前一点，让目标自己也在火里）
+  coneGeom(t, ang) {
+    const L = this.mod('coneLength', 170) * this.ctx.player.stats.areaMul;
+    const back = Math.min(30, t.radius + 8);
+    return { ox: t.x - Math.cos(ang) * back, oy: t.y - Math.sin(ang) * back, L, half: this.mod('coneHalf', 0.45) };
+  }
+
+  coneHit(t, dmg, ux, uy, tick) {
+    const ang = Math.atan2(uy, ux);
+    const { ox, oy, L, half } = this.coneGeom(t, ang);
+    const st = this.ctx.combat.status;
+    const d = dmg * this.mod('coneMul', 0.4);
+    // 只要被火烧到就短暂持续灼烧：每秒 = 扇形伤害的 coneBurn 倍（按每秒折算），持续 coneBurnTime 秒
+    const burnDps = (d / Math.max(tick, 0.05)) * this.mod('coneBurn', 0.3);
+    const burnT = this.mod('coneBurnTime', 1.5);
+    for (const e of this.ctx.grid.queryCircle(ox, oy, L + 30, this._near)) {
+      if (e.dead) continue;
+      const dist = Math.hypot(e.x - ox, e.y - oy);
+      if (dist > L + e.radius * 0.5) continue;
+      const slack = Math.atan2(e.radius, Math.max(dist, 1));
+      let da = Math.atan2(e.y - oy, e.x - ox) - ang;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      if (Math.abs(da) > half + slack) continue;
+      if (e !== t) this.hit(e, d, ox, oy, 0, { small: true, noTrait: true });
+      if (!e.dead) st.burn(e, burnDps, burnT);
+    }
+    this.coneHits = (this.coneHits || 0) + 1; // 测试脚本读取
+  }
+
+  drawFire(b, t, ang) {
+    const { ox, oy, L, half } = this.coneGeom(t, ang);
+    b.cone.setVisible(true).clear();
+    drawFireCone(b.cone, ox, oy, ang, L, half, this.time + b.bloom.x * 0.01, this.palette, 1.6);
+    for (let k = 0; k < 3; k++) this.firePuffs.spawn(t.x, t.y, ang, L, half, 1);
+    if (Math.random() < 0.4) {
+      const a = ang + (Math.random() * 2 - 1) * half;
+      const r = (0.3 + Math.random() * 0.7) * L;
+      this.motes.emitParticleAt(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 1);
+    }
+  }
+
+  // 疾风射线（用户）：本局学过的所有元素（持有的技能、融合用掉的、融合进来的）的效果都挂给被击中的目标。
+  // 光束每 0.2 秒一跳，每跳都挂会太强（寒冷 0.6 秒就冻住、土一直眩晕），所以每 infuseEvery 秒挂一次：
+  //   火 灼烧叠层 / 水 潮湿 / 冰 寒冷 1 层 / 毒 中毒叠层 —— 同各元素的普通特性
+  //   电 感电 + 从目标放出电弧跳到附近 2 个敌人（按普通闪电判定，可触发传导等）
+  //   土 短暂眩晕（infuseStun 秒，精英 / Boss 受韧性减免）+ 被岩石砸中额外受伤（infuseRock × 伤害）
+  //   风 自己（吸到光束上 + 路径扩散）
+  infuse(b, hits, dmg, tick) {
+    const every = this.mod('infuseEvery', 0);
+    if (every <= 0) return;
+    b.infuseT = (b.infuseT ?? 0) - tick;
+    if (b.infuseT > 0) return;
+    b.infuseT = every;
+    const els = this.learnedElements();
+    if (els.length === 0) return;
+    const c = this.ctx.combat;
+    const tr = c.traits;
+    const amount = dmg * (every / tick) * 0.5; // 状态强度按这段时间伤害的一半算（灼烧 / 中毒每层 dps 由此折算）
+    for (const e of hits) {
+      if (e.dead) continue;
+      for (const el of els) {
+        if (e.dead) break;
+        if (el === 'thunder') {
+          c.status.shock(e);
+          tr.arc(e, amount, e.x, e.y, TRAITS.thunder);
+        } else if (el === 'earth') {
+          c.status.stun(e, this.mod('infuseStun', 0.35));
+          c.damage(e, amount * this.mod('infuseRock', 0.5), { fromX: e.x, fromY: e.y, small: true, fx: 'earth', color: '#f0d29a' });
+          c.burst(e.x, e.y, 0xc9a26b, 3, 'ember', { speed: 120, life: 300, scale: 0.6 });
+        } else {
+          tr.applyStatus(e, el, amount * 0.4, 5);
+        }
+      }
+    }
+    this.infuseCount = (this.infuseCount || 0) + 1; // 测试脚本读取
+  }
+
+  // 本局学过的元素：持有的技能自身元素 + 融合进来的元素 + 被融合消耗的元素（风是疾风射线自己，不重复挂）
+  learnedElements() {
+    const wm = this.ctx.scene.weapons;
+    const set = this._learned || (this._learned = new Set());
+    set.clear();
+    for (const w of wm.owned.values()) {
+      if (w.def.element) set.add(w.def.element);
+      if (w.fused) set.add(w.fused);
+    }
+    for (const el of wm.consumed) set.add(el);
+    set.delete('wind');
+    set.delete('light');
+    set.delete('void');
+    const out = this._learnedArr || (this._learnedArr = []);
+    out.length = 0;
+    for (const el of set) out.push(el);
+    return out;
+  }
+
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
     if (b.target !== t) b.focusT = 0; // 换目标：专注清零
@@ -355,5 +454,11 @@ export class Laser extends WeaponBase {
     b.inner.setVisible(false);
     b.impact.setVisible(false);
     b.hot.setVisible(false);
+    b.cone.clear().setVisible(false);
+  }
+
+  destroy() {
+    this.firePuffs.clear();
+    for (const b of this.beams) b.cone.clear().setVisible(false);
   }
 }

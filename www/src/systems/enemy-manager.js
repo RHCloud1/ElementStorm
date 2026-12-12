@@ -5,6 +5,7 @@ import { ENEMIES } from '../config/enemies.js';
 import { TENACITY } from '../config/bosses.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { STATUS } from '../config/elements.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
@@ -99,7 +100,9 @@ export class EnemyManager {
     e.frostFreeze = ten ? ten.frostFreeze : 0;
     e.frost = 0;
     e.frostIdle = 0;
-    e.harmlessT = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中）
+    e.harmlessT = 0;
+    e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
+    e.blindA = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中）
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
@@ -171,12 +174,21 @@ export class EnemyManager {
       if (d > this.recycleDist && this.onRecycle) {
         this.onRecycle(e);
       } else {
-        const sp = e.speed * e.slowMul;
-        e.x += (dx / d) * sp * dt + e.kbX * dt;
-        e.y += (dy / d) * sp * dt + e.kbY * dt;
+        let mx = dx / d;
+        let my = dy / d;
+        let sp = e.speed * e.slowMul;
+        if (e.blindT > 0) {
+          // 致盲：看不见主角，朝随机方向晃晃悠悠地乱走
+          e.blindA += (Math.random() - 0.5) * 6 * dt;
+          mx = Math.cos(e.blindA);
+          my = Math.sin(e.blindA);
+          sp *= STATUS.blindSpeed;
+        }
+        e.x += mx * sp * dt + e.kbX * dt;
+        e.y += my * sp * dt + e.kbY * dt;
         e.kbX *= decay;
         e.kbY *= decay;
-        if (Math.abs(dx) > 4) e.facing = dx < 0 ? -1 : 1;
+        if (Math.abs(mx) > 0.05) e.facing = mx < 0 ? -1 : 1;
       }
 
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突

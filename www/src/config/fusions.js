@@ -34,9 +34,10 @@ export const PAIRS = [
   { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 190, fling: 1100 }, dmgMul: 3 },
   // 暴雪旋风：唯一能扩散冻结的（spreadFreeze）
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
-  // 疾风射线（原"真空射线"：用户觉得吸怪像光暗组合，改成风的效果——击飞 + 吹远 + 扩散；特效不变）
-  { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束卷着狂风：穿透 +3，每 0.9 秒把光束上的敌人击飞并顺着光束吹远；光束路径上的灼烧、中毒、潮湿扩散到被击中的目标，伤害 ×2.2',
-    mods: { pierceAdd: 3, gustEvery: 0.9, gustAir: 0.55, gustPush: 260, gustLand: 2, pullWidth: 140, pathSpread: true }, dmgMul: 2.2 },
+  // 疾风射线：试过"击飞 + 吹远"一版，用户：击退减速是水的、风给这个怪 → 恢复原来真空射线的效果（光束两侧吸到光束上 + 路径扩散），伤害 2.2→1.7；
+  // 新增：本局学过的所有元素效果都挂给被击中的目标（电：感电 + 电弧；土：短暂眩晕 + 岩石伤害；其余同普通特性），每 0.6 秒一次
+  { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2；本局学过的所有元素效果（灼烧、潮湿、寒冷、中毒、电弧、眩晕）都挂给被击中的目标，光束路径上的状态也扩散过去，伤害 ×1.7',
+    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true, infuseEvery: 0.6, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 1.7 },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.6，每跳必定冻结 0.6 秒，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
@@ -82,8 +83,10 @@ export const PAIRS = [
   { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',
     mods: { widthMul: 1.8, pierceAdd: 2, splashRadius: 95, splashMul: 0.5, splashTrait: true, splashKnock: 240 }, dmgMul: 2 },
   // 火
-  // 灼热射线（用户：太弱）→ 伤害 ×2.4→3.2、打灼烧目标再 ×1.3、周围点燃范围 75→105、溅射伤害 0.3→0.45
-  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害 ×3.2，持续灼烧叠层，打灼烧中的目标再 +30%；目标周围一大片敌人也被点燃', mods: { widthMul: 1.3, splashRadius: 105, splashMul: 0.45, splashTrait: true, burnBonus: 1.3 }, dmgMul: 3.2 },
+  // 灼热射线（用户：太弱）→ ×3.2；第二次（用户：按现在的火元素改成目标身后扇形火焰穿透，被烧到就短暂持续灼烧，伤害再提一点）
+  //   → 伤害 ×3.6；圆形溅射换成从目标身上穿透出去的扇形火焰（长 170、半角 0.45 弧度），扇形内 0.4 倍伤害 + 1.5 秒持续灼烧
+  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害 ×3.6，持续灼烧叠层，打灼烧中的目标再 +30%；火焰从目标身上穿透出去，身后一片扇形火焰，被烧到的敌人受伤并持续灼烧',
+    mods: { widthMul: 1.3, burnBonus: 1.3, fireCone: true, coneLength: 170, coneHalf: 0.45, coneMul: 0.4, coneBurn: 0.3, coneBurnTime: 1.5 }, dmgMul: 3.6 },
   // ---- 第一版补全（用户 2026-12-12：土和毒、水和毒、电和毒、电和土……不能落单，先有再改） ----
   // 毒
   { els: ['wind', 'poison'], host: 'tornado', name: '瘴气旋风', desc: '裹着毒雾的龙卷风：卷到的敌人叠中毒（易伤、死亡传染），数量 +1、范围 ×1.2，伤害 ×3',
@@ -101,8 +104,8 @@ export const PAIRS = [
   { els: ['void', 'poison'], host: 'voidorb', name: '腐蚀奇点', desc: '球内敌人叠中毒（易伤、死亡传染），球变大、持续更久，伤害 ×2',
     mods: { radiusMul: 1.15, lifeMul: 1.2 }, dmgMul: 2 },
   // 土
-  { els: ['wind', 'earth'], host: 'tornado', name: '沙暴', desc: '卷着砂石的龙卷风：命中眩晕 + 强击退，范围 ×1.3、持续 ×1.2，伤害 ×3',
-    mods: { radiusMul: 1.3, lifeMul: 1.2 }, dmgMul: 3 },
+  // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
+  { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '一堵沙墙从身后扫过整个屏幕：砂石伤害并致盲敌人——看不见你、到处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
   { els: ['thunder', 'earth'], host: 'chain', name: '磁岩链', desc: '每跳眩晕并强击退，弹跳 +1、同时释放 +1，伤害 ×2.4',
     mods: { targetsAdd: 1, chainsAdd: 1 }, dual: true, dmgMul: 2.4 },
   { els: ['earth', 'light'], host: 'laser', name: '岩爆射线', desc: '更粗的光束，伤害 ×2.2；目标周围不断岩爆：低伤害 + 眩晕 + 击退',

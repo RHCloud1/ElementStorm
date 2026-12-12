@@ -23,27 +23,18 @@ R.laserTarget = await page.evaluate(() => {
   const tough = gs.enemies.spawn('slime', px - 220, py, 20); tough.speed = 0;
   for (let i = 0; i < 6; i++) gs.update(0, 33);
   const b = gs.weapons.owned.get('laser').beams[0];
-  return { lockedTough: b.target === tough, toughHurt: tough.hp < tough.maxHp, weakHp: weak.hp === weak.maxHp };
+  const first = { lockedTough: b.target === tough, toughHurt: tough.hp < tough.maxHp, weakHp: weak.hp === weak.maxHp };
+  // 锁定后出现更厚的敌人：不中途换；当前目标死了才重新挑血最多的
+  tough.hp = tough.maxHp = 1e6;
+  const tougher = gs.enemies.spawn('slime', px, py - 200, 20); tougher.speed = 0; tougher.hp = tougher.maxHp = 1e7;
+  for (let i = 0; i < 30; i++) gs.update(0, 33);
+  const kept = b.target === tough;
+  gs.combat.kill(tough);
+  for (let i = 0; i < 3; i++) gs.update(0, 33);
+  return { ...first, keptAfterTougherAppears: kept, afterKillPicksTougher: b.target === tougher };
 });
 
-// 2) 疾风射线：击飞 + 吹远；融合射程 ≥ ×1.3
-R.gale = await page.evaluate(() => {
-  const gs = window.__ES.scene.getScene('Game');
-  gs.enemies.releaseAll();
-  const w = gs.weapons;
-  w.add('tornado'); while (w.levelOf('tornado') < 5) w.levelUp('tornado');
-  const c = []; gs.upgrades.fusionChoices(c);
-  gs.upgrades.apply(c.find((x) => x.id === 'laser' && x.material === 'tornado'));
-  const L = w.owned.get('laser');
-  const px = gs.player.x, py = gs.player.y;
-  const list = [];
-  for (let k = 0; k < 4; k++) { const e = gs.enemies.spawn('slime', px, py - 120 - k * 60, 30); e.speed = 0; list.push(e); }
-  const y0 = list.map((e) => e.y);
-  gs.combat.status.knockupCount = 0;
-  for (let i = 0; i < 45; i++) gs.update(0, 33);
-  return { name: L.fusion.name, knockups: gs.combat.status.knockupCount, pushed: list.map((e, i) => Math.round(y0[i] - e.y)), rangeMul: +(L.range / (L.stats.range * gs.player.stats.areaMul)).toFixed(2) };
-});
-
+// 2) 疾风射线已恢复真空效果，回归见 check-round.mjs
 // 3) 烈焰喷射：朝敌群转向、扇形内受伤
 R.flame = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');

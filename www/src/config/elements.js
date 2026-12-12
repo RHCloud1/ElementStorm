@@ -62,6 +62,8 @@ export const STATUS = {
   freezeTime: 1.5,     // 叠层冻结的时长
   shockTime: 2,        // 感电（电）持续秒数
   poisonTick: 0.5,     // 中毒结算间隔
+  blindSpeed: 0.55,    // 致盲（沙尘暴）：看不见主角，朝随机方向乱走的速度倍数
+  blindVuln: 0.15,     // 致盲易伤：看不见、防不住，受到的伤害 +15%
 };
 
 // 元素反应：敌人带状态时被另一元素命中触发（规则见 systems/reactions.js）

@@ -11,6 +11,7 @@ import { Fissure } from './fissure.js';
 import { Guard } from './guard.js';
 import { Storm } from './storm.js';
 import { Mudslide } from './mudslide.js';
+import { Sandstorm } from './sandstorm.js';
 import { Tornado } from './tornado.js';
 import { Flame } from './flame.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -30,6 +31,7 @@ const REGISTRY = {
   guard: Guard,
   storm: Storm,
   mudslide: Mudslide,
+  sandstorm: Sandstorm,
   tornado: Tornado,
 };
 

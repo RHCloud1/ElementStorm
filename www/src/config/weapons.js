@@ -88,6 +88,24 @@ export const WEAPONS = {
     ],
   },
 
+  // 风土合成技能 · 沙尘暴（用户：风土给沙尘暴，效果要有新意、别和已有的趋同）：
+  // 不是圈、不是龙卷、不击退不减速（那是水的）——一堵横贯屏幕的沙墙，朝敌人多的方向从身后扫过整个屏幕，
+  // 扫到的敌人受砂石伤害并【致盲】：看不见主角、朝随机方向乱走、不造成碰撞伤害、受到的伤害 +15%（精英时长减半，Boss 免疫）。
+  sandstorm: {
+    name: '沙尘暴', icon: '土', element: 'earth', hidden: true,
+    desc: '一堵沙墙扫过整个屏幕：砂石伤害并致盲（乱走、不造成碰撞伤害、受伤 +15%）',
+    speed: 430,              // 沙墙推进速度
+    back: 460,               // 从身后多远开始
+    travel: 1150,            // 推进总距离（扫过整个屏幕）
+    length: 980,             // 沙墙长度（垂直于推进方向，盖住屏幕宽度）
+    band: 70,                // 沙墙半厚度（命中判定）
+    blind: 2.2,              // 致盲秒数
+    levels: [
+      { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' },
+      { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' },
+    ],
+  },
+
   // 火 · 陨火：向屏幕内敌人最密集处砸陨石，爆炸 + 灼烧，落点留下燃烧地面（爆发 + 范围持续灼烧）
   meteor: {
     name: '陨火', icon: '火', element: 'fire', hidden: true, // 用户觉得像别的游戏的技能 → 不进选项，代码保留
@@ -247,11 +265,12 @@ export const WEAPONS = {
     bounceRange: 190,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
-      { damage: 23, cooldown: 1.6, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
-      { damage: 28, cooldown: 1.3, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
-      { damage: 32, cooldown: 1.2, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
-      { damage: 39, cooldown: 1.1, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
-      { damage: 48, cooldown: 1.0, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
+      // 用户 2026-12-12：闪电攻击频率偏低 → 冷却 1.6/1.3/1.2/1.1/1.0 → 1.15/0.95/0.88/0.8/0.72（约快 40%，伤害不变）
+      { damage: 23, cooldown: 1.15, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
+      { damage: 28, cooldown: 0.95, targets: 4, chains: 1, desc: '伤害 +5，弹跳 +1' },
+      { damage: 32, cooldown: 0.88, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
+      { damage: 39, cooldown: 0.8, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
+      { damage: 48, cooldown: 0.72, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
     ],
   },
 
