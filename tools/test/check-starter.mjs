@@ -198,6 +198,33 @@ R.iceBeam = await page.evaluate(async () => {
   for (let i = 0; i < 120; i++) { gs.update(0, 33); p.invuln = 0; toad.frozen = 0; toad.stun = 0; }
   return { owned: [...w.owned.keys()], shots: gs.behaviors.stats.shots - s0, blocked: (gs.shotsBlocked || 0) - b0, hpLost: Math.round(1000 - p.hp) };
 });
+// 融合技能双属性伤害：一次命中两个数字、两种颜色（冰火两重天 = 冰 + 火；炎链 = 火 + 电；真空射线 = 暗 + 光）
+R.dual = await page.evaluate(async () => {
+  const { PAIRS } = await import('./src/config/fusions.js');
+  const gs = window.__ES.scene.getScene('Game');
+  const w = gs.weapons;
+  const out = {};
+  for (const name of ['冰火两重天', '炎链', '真空射线']) {
+    for (const [k, inst] of [...w.owned]) { inst.destroy(); w.owned.delete(k); }
+    w.consumed.clear(); w.starter = null;
+    const p = PAIRS.find((x) => x.name === name);
+    const hostEl = p.host;
+    const ids = { flame: 'flame', chain: 'chain', laser: 'laser' };
+    const mat = { '冰火两重天': 'orbit', '炎链': 'flame', '真空射线': 'voidorb' }[name];
+    for (const id of [p.host, mat]) { w.add(id); while (w.levelOf(id) < 5) w.levelUp(id); }
+    w.fuse(p.host, mat, p);
+    const inst = w.owned.get(p.result || p.host);
+    gs.enemies.releaseAll();
+    const e = gs.enemies.spawn('slime', gs.player.x + 300, gs.player.y, 1e3); e.speed = 0;
+    const nums = [];
+    const orig = gs.combat.showNumber.bind(gs.combat);
+    gs.combat.showNumber = (x, y, amount, color, small, crit) => { nums.push([Math.round(amount), color]); orig(x, y, amount, color, small, crit); };
+    gs.combat.hit(e, 100, { weapon: inst, fromX: gs.player.x, fromY: gs.player.y });
+    gs.combat.showNumber = orig;
+    out[name] = nums.slice(0, 2);
+  }
+  return out;
+});
 R.errs = errs;
 console.log(JSON.stringify(R, null, 1));
 await browser.close();

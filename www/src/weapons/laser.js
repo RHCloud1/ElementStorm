@@ -50,8 +50,8 @@ export class Laser extends WeaponBase {
       const darkHit = id === 'vacuum' ? scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setTint(0x000000).setVisible(false) : null;
       // 吸积盘感（用户：光暗的线太细，要黑洞发光的感觉——中间黑芯、贴着白黄高光、离中线远了一点黑紫）：
       // haze = 外层压暗的黑紫雾（普通混合），disk = 命中点一圈压扁旋转的白黄光盘
-      const haze = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setTint(0x1c0632).setVisible(false) : null;
-      const halo = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setTint(0x5a1c8c).setVisible(false) : null;
+      const haze = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setTint(0x0a0a2a).setVisible(false) : null;
+      const halo = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setTint(0x2c2a9c).setVisible(false) : null; // 深蓝紫
       const disk = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffe2a0).setVisible(false) : null;
       const disk2 = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffffff).setVisible(false) : null;
       // 冷冻光束：目标周围的寒冰圈（旋转冰环 + 冷光）
@@ -79,10 +79,11 @@ export class Laser extends WeaponBase {
     for (const b of this.beams) {
       const vac = this.id === 'vacuum';
       // 真空射线：暖色泛光 + 白黄外层 + 白芯（上面再盖黑芯）→ 吸积盘的发光感；外面一层黑紫雾
-      b.bloom.setTint(vac ? 0xffb85a : pal.color);
-      b.outer.setTint(vac ? 0xfff0c8 : pal.color);
-      b.inner.setTint(0xffffff);   // 白热芯
-      b.impact.setTint(vac ? 0x6a2aa8 : pal.color);
+      // 用户 12-12 第二次：紫偏红 → 更蓝更深；白光偏多 → 保留光元素的黄；中间黑芯再粗一点；命中点不要黑洞效果（本身就是长条黑洞）
+      b.bloom.setTint(vac ? 0xffd23f : pal.color);   // 光元素的黄
+      b.outer.setTint(vac ? 0xffe68a : pal.color);
+      b.inner.setTint(vac ? 0xfff6cf : 0xffffff);    // 白热芯（真空：偏黄的亮芯）
+      b.impact.setTint(vac ? 0x2a2aa0 : pal.color);
     }
     const vac = this.id === 'vacuum';
     this.muzzle.setTint(vac ? 0xffd890 : pal.color);
@@ -187,17 +188,16 @@ export class Laser extends WeaponBase {
       if (b.dark) {
         // 真空射线：外层黑紫雾（宽）→ 暖色泛光 → 白黄外层 → 白芯 → 正中黑芯；命中点 黑球 + 压扁旋转的白黄光盘 + 紫色外晕
         b.haze.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 4.6).setAlpha(0.75);
-        b.halo.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 5.6).setAlpha(0.32); // 最外圈淡淡的黑紫光
-        b.bloom.setScale(sx, rw * 2.6 * flicker).setAlpha(0.5);
-        b.outer.setScale(sx, rw * 1.55 * flicker).setAlpha(0.95);
-        b.inner.setScale(sx, rw * 0.95).setAlpha(1);
-        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.6).setAlpha(1);
-        b.diskA = (b.diskA || 0) + dt * 4;
-        const dr = 64 * rw;
-        b.disk.setVisible(true).setPosition(t.x, t.y).setRotation(ang + Math.PI / 2).setScale((dr * 2) / 108, (dr * 0.8) / 108).setAlpha(0.9);
-        b.disk2.setVisible(true).setPosition(t.x, t.y).setRotation(ang + Math.PI / 2 + Math.sin(b.diskA) * 0.15).setScale((dr * 1.4) / 108, (dr * 0.5) / 108).setAlpha(0.7);
-        b.impact.setScale((120 * rw * flicker) / 128).setAlpha(0.55);
-        b.darkHit.setVisible(true).setPosition(t.x, t.y).setScale((46 * rw * (0.95 + flicker * 0.05)) / 128).setAlpha(1);
+        b.halo.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 5.6).setAlpha(0.45); // 最外圈深蓝紫光
+        b.bloom.setScale(sx, rw * 2.4 * flicker).setAlpha(0.42);
+        b.outer.setScale(sx, rw * 1.45 * flicker).setAlpha(0.85);
+        b.inner.setScale(sx, rw * 1.0).setAlpha(0.9);
+        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.75).setAlpha(1); // 黑芯再粗一点
+        // 命中点不做黑洞（用户：普通的暗才是黑洞，这个是长条黑洞），只留一团深蓝紫光
+        b.disk.setVisible(false);
+        b.disk2.setVisible(false);
+        b.darkHit.setVisible(false);
+        b.impact.setScale((70 * rw * flicker) / 128).setAlpha(0.6);
         // 光束边缘往命中点流的白黄光点（吸积流）
         if (Math.random() < 0.7) {
           const k = Math.random() * Math.min(len, dist);

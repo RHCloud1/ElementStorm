@@ -4,7 +4,7 @@
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS, TRAITS, STATUS, BUILDUP } from '../config/elements.js';
+import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -71,14 +71,35 @@ export class Combat {
     o.fromX = opts.fromX;
     o.fromY = opts.fromY;
     o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
-    o.color = element ? ELEMENTS[element].text : opts.color;
     o.small = opts.small || false;
     o.weapon = w;
     o.fx = element || w.def.mainElement || 'light'; // 没有元素的命中来自主武器（光 / 暗）→ 对应击杀特效
+    o.color = element ? ELEMENTS[element].text : (opts.color || (MAIN_ELEMENTS[o.fx] || LIGHT).text);
     o.fx2 = w.fused ? (w.def.element || w.def.mainElement || 'light') : null; // 融合技能：主体自己的元素作为第二击杀特效
     const x = e.x;
     const y = e.y;
-    this.damage(e, amount, o);
+    // 融合 / 合成技能 = 双属性伤害（用户 12-12：都独立计算，保留原本属性的数字显示，颜色也对应）：
+    // 伤害一半按融合元素（触发反应）、一半按另一个元素（只算抗性 / 弱点 / 地图环境，不重复触发反应），各自飘自己颜色的数字
+    const second = this.secondElement(w, o.fx);
+    if (second) {
+      this.damage(e, amount * 0.5, o);
+      if (!e.dead) {
+        const o2 = this._opts2 || (this._opts2 = {});
+        o2.element = null;
+        o2.direct = true;
+        o2.fromX = opts.fromX;
+        o2.fromY = opts.fromY;
+        o2.knockback = 0;
+        o2.small = o.small;
+        o2.weapon = w;
+        o2.fx = second;
+        o2.fx2 = o.fx;
+        o2.color = (ELEMENTS[second] || MAIN_ELEMENTS[second] || LIGHT).text;
+        this.damage(e, amount * 0.5, o2);
+      }
+    } else {
+      this.damage(e, amount, o);
+    }
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
     if (!e.dead) {
       // 元素累积：技能带的所有元素都累积（融合 / 合成技能两个元素都算；用户：所有属性的额外效果在融合后的新技能都具备）
@@ -91,6 +112,16 @@ export class Combat {
     }
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
+  }
+
+  // 融合技能的第二个元素（主体自己的元素 / 合成技能组合里的另一个元素）；不是融合技能返回 null
+  secondElement(w, first) {
+    if (w.fused) {
+      const host = w.def.element || w.def.mainElement || 'light';
+      return host !== first ? host : null;
+    }
+    if (w.fusion && w.fusion.result === w.id && w.fusion.els) return w.fusion.els.find((el) => el !== first) || null;
+    return null;
   }
 
   // opts: { element, direct, fromX, fromY, knockback, color, small }
