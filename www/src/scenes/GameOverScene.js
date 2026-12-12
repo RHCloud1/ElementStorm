@@ -1,6 +1,6 @@
 // 结算界面：死亡或胜利后显示本局数据，"再来一局"重新开始。
-// P4 在这里加入复活（复活币 / 魔晶）和金币结算。
-// 启动参数：{ victory, time, kills, level, onRestart(), onChangeWeapon() }
+// 复活：花金币（每局最多 2 次，价格见 config/economy.js REVIVE），满血 + 清屏冲击波 + 无敌继续这一局。
+// 启动参数：{ victory, time, kills, level, gold, reviveCost, wallet, onRevive(), onRestart(), onChangeWeapon() }
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -26,23 +26,53 @@ export class GameOverScene extends Phaser.Scene {
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
 
     // 数据面板
-    const panelY = 600;
-    this.add.rectangle(cx, panelY, 560, 240, HEX.uiPanel, 0.92).setStrokeStyle(2, HEX.uiBorder, 1);
+    const panelY = 610;
+    this.add.rectangle(cx, panelY, 560, 320, HEX.uiPanel, 0.92).setStrokeStyle(2, HEX.uiBorder, 1);
     const stats = [
       ['存活时间', formatTime(data.time)],
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
+      ['本局金币', `+${data.gold || 0}（持有 ${data.wallet ?? 0}）`],
     ];
     stats.forEach(([k, v], i) => {
-      const y = panelY - 70 + i * 70;
+      const y = panelY - 105 + i * 70;
       this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
       this.add.text(cx + 220, y, v, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
       }).setOrigin(1, 0.5);
     });
 
+    const openedAt = this.time.now;
+    // 复活按钮（金色，最显眼）：金币不够时变灰
+    let y0 = 880;
+    if (data.reviveCost !== null && data.reviveCost !== undefined && data.onRevive) {
+      const can = (data.wallet ?? 0) >= data.reviveCost;
+      const rb = this.add.container(cx, y0);
+      const rg = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(3.4, 1.2).setAlpha(can ? 0.28 : 0.06);
+      const rbg = this.add.rectangle(0, 0, 440, 110, HEX.uiPanel2, 1).setStrokeStyle(3, can ? HEX.gold : HEX.uiBorder, 1);
+      const coin = this.add.image(-150, 0, 'coin').setScale(1.4).setAlpha(can ? 1 : 0.4);
+      const rl = this.add.text(20, 0, `复活  ${data.reviveCost}`, {
+        fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: can ? CSS.gold : CSS.uiDim,
+      }).setOrigin(0.5).setPadding(16);
+      if (can) rl.setShadow(0, 0, CSS.gold, 12, false, true);
+      rb.add([rg, rbg, coin, rl]);
+      if (!can) rb.add(this.add.text(0, 72, '金币不足', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0.5));
+      rb.setSize(440, 110).setInteractive({ useHandCursor: can });
+      let ra = false;
+      rb.on('pointerdown', () => { if (can) { ra = true; rb.setScale(0.97); } });
+      rb.on('pointerout', () => { ra = false; rb.setScale(1); });
+      rb.on('pointerup', () => {
+        rb.setScale(1);
+        if (!ra || this.time.now - openedAt < 400) return;
+        ra = false;
+        data.onRevive();
+      });
+      this.reviveBtn = rb;
+      y0 += 140;
+    }
+
     // 按钮：描边胶囊 + 内发光
-    const btn = this.add.container(cx, 880);
+    const btn = this.add.container(cx, y0);
     const glow = this.add.image(0, 0, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.1).setAlpha(0.18);
     const bg = this.add.rectangle(0, 0, 400, 104, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.uiAccent, 1);
     const label = this.add.text(0, 0, '再来一局', {
@@ -52,7 +82,6 @@ export class GameOverScene extends Phaser.Scene {
     btn.setSize(400, 104).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: glow, alpha: 0.32, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    const openedAt = this.time.now;
     let armed = false;
     btn.on('pointerdown', () => { armed = true; btn.setScale(0.97); });
     btn.on('pointerout', () => { armed = false; btn.setScale(1); });
@@ -65,7 +94,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // 次要按钮：更换主武器（回到开局选择）
     if (data.onChangeWeapon) {
-      const b2 = this.add.container(cx, 1010);
+      const b2 = this.add.container(cx, y0 + 125);
       const bg2 = this.add.rectangle(0, 0, 320, 76, HEX.uiPanel, 0.9).setStrokeStyle(2, HEX.uiBorder, 1);
       const l2 = this.add.text(0, 0, '更换主武器', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0.5);
       b2.add([bg2, l2]);

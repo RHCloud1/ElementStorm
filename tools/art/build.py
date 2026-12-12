@@ -36,6 +36,7 @@ SPRITES = {
     'tidejelly': sprites.tidejelly,
     'magmafiend': sprites.magmafiend,
     'chest': sprites.chest,
+    'coin': sprites.coin,
     'glow': sprites.glow,
     'orb': sprites.orb,
     'spark': sprites.spark,

@@ -131,6 +131,38 @@ report.storm = await page.evaluate(() => {
   const hurt = (L) => L.filter((e) => !e.dead && e.hp < e.maxHp).length;
   return { owned: [...w.owned.keys()], wet: list.filter((e) => !e.dead && e.wet > 0).length, inner: list.length, innerHurt: hurt(list), edgeHurt: hurt(edge), strikesPerSec: +(strikes / 1.5).toFixed(1) };
 });
+// 5) 土 · 岩盾改版：碰撞减伤 + 定期多段震地；升级回血 20%
+report.guard = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  gs.run.over = false; gs.run.time = 30;
+  gs.enemies.releaseAll();
+  const w = gs.weapons;
+  for (const inst of w.owned.values()) inst.destroy();
+  w.owned.clear(); w.consumed.clear();
+  w.add('guard');
+  const res = [];
+  for (let lv = 1; lv <= 5; lv++) {
+    while (w.levelOf('guard') < lv) w.levelUp('guard');
+    const g = w.owned.get('guard');
+    g.pulseT = 0.05; g.waveHits = 0; g.quakeCount = 0;
+    gs.enemies.releaseAll();
+    const px = gs.player.x, py = gs.player.y;
+    for (let k = 0; k < 24; k++) { const a = k * 0.8, r = 40 + (k % 6) * 45; const e = gs.enemies.spawn('slime', px + Math.cos(a) * r, py + Math.sin(a) * r, 500); e.speed = 0; }
+    for (let i = 0; i < 40; i++) { gs.update(0, 33); for (const e of gs.enemies.list) e.kbX = e.kbY = 0; }
+    res.push({ lv, dr: gs.player.contactDR, quakes: g.quakeCount, waveHits: g.waveHits, r: g.stats.waves });
+  }
+  // 升级回血
+  const p = gs.player; p.hp = p.stats.maxHp * 0.3;
+  const before = p.hp;
+  gs.xp.add(gs.run.xpNext - gs.run.xp + 0.1);
+  const healed = +((p.hp - before) / p.stats.maxHp).toFixed(2);
+  // 接触伤害减免
+  gs.enemies.releaseAll(); p.hp = 100; p.invuln = 0; p.shieldT = 0;
+  const e = gs.enemies.spawn('slime', p.x, p.y, 1); e.speed = 0; e.damage = 10;
+  w.owned.get('guard').pulseT = 99;
+  gs.enemies.update(0.016);
+  return { res, healed, contactTaken: +(100 - p.hp).toFixed(1) };
+});
 report.errs = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();

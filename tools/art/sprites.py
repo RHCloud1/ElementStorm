@@ -321,6 +321,20 @@ def magmafiend():
     return c
 
 
+def coin(size=30):
+    """金币：金色圆片 + 内圈暗线 + 中间方孔感的高光，外发光"""
+    c = Canvas(size, size)
+    cx = size / 2
+    gold = rgb('gold')
+    c.fill(circle(cx, cx, size * 0.36), mix(gold, BLACK, 0.25))
+    c.fill(circle(cx - 0.8, cx - 0.8, size * 0.33), gold)
+    c.fill(subtract(circle(cx, cx, size * 0.24), circle(cx, cx, size * 0.2)), mix(gold, BLACK, 0.35))
+    c.fill(polygon([(cx - 3, cx - 3), (cx + 3, cx - 3), (cx + 3, cx + 3), (cx - 3, cx + 3)]), mix(gold, WHITE, 0.55))
+    c.fill(ellipse(cx - 3.5, cx - 4.5, 3.2, 1.6, -0.6), WHITE, alpha=0.8)
+    c.glow(2, 0.8, gold)
+    return c
+
+
 def chest():
     """宝箱：深色箱体 + 金色包边，缝隙里透出金光"""
     w, h = 52, 44

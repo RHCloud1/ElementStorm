@@ -1,0 +1,72 @@
+// 金币掉落：怪死亡掉落的金币，进入拾取范围后被吸向玩家，碰到加金币（直接进存档 Save）。
+// 外观：金色小圆片 + 光晕，落地时弹一下，上下轻浮。
+import { Pool } from '../core/pool.js';
+import { DEPTH } from '../config/game.js';
+import { HEX } from '../config/palette.js';
+import { Save } from './save.js';
+
+const ADD = Phaser.BlendModes.ADD;
+const COLLECT_R = 34;
+
+export class CoinSystem {
+  constructor(scene, player, run) {
+    this.scene = scene;
+    this.player = player;
+    this.run = run;
+    run.gold = 0; // 本局捡到的金币
+    this.pool = new Pool(() => {
+      const c = scene.add.image(0, 0, 'coin').setDepth(DEPTH.gem + 1);
+      c.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.gem).setBlendMode(ADD).setTint(HEX.gold);
+      return c;
+    }, 80);
+    this.time = 0;
+  }
+
+  drop(x, y, value = 1, count = 1) {
+    for (let i = 0; i < count; i++) {
+      const c = this.pool.obtain();
+      if (!c) return;
+      const a = Math.random() * Math.PI * 2;
+      const d = count > 1 ? 20 + Math.random() * 60 : 0;
+      c.bx = x + Math.cos(a) * d;
+      c.by = y + Math.sin(a) * d;
+      c.value = value;
+      c.t = 0;
+      c.speed = 0;
+      c.seed = Math.random() * 6;
+      c.glow.setVisible(true);
+      c.setPosition(c.bx, c.by).setScale(count > 3 ? 1.1 : 0.9);
+    }
+  }
+
+  update(dt) {
+    this.time += dt;
+    const p = this.player;
+    const pr = p.stats.pickupRadius;
+    this.pool.forEachActive((c) => {
+      c.t += dt;
+      const dx = p.x - c.bx;
+      const dy = p.y - c.by;
+      const d = Math.hypot(dx, dy) || 1;
+      if (p.alive && (c.speed > 0 || d < pr)) {
+        c.speed = Math.min(1100, (c.speed || 200) + 1500 * dt);
+        const step = Math.min(d, c.speed * dt);
+        c.bx += (dx / d) * step;
+        c.by += (dy / d) * step;
+      }
+      const hop = c.t < 0.35 ? Math.sin((c.t / 0.35) * Math.PI) * 18 : Math.sin(this.time * 4 + c.seed) * 3;
+      c.setPosition(c.bx, c.by - hop);
+      c.glow.setPosition(c.bx, c.by - hop).setScale(0.32).setAlpha(0.55);
+      if (p.alive && d < COLLECT_R) {
+        this.run.gold += c.value;
+        Save.addGold(c.value);
+        c.glow.setVisible(false);
+        this.pool.release(c);
+      }
+    });
+  }
+
+  releaseAll() {
+    this.pool.forEachActive((c) => { c.glow.setVisible(false); this.pool.release(c); });
+  }
+}

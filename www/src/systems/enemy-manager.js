@@ -99,6 +99,7 @@ export class EnemyManager {
     e.frostFreeze = ten ? ten.frostFreeze : 0;
     e.frost = 0;
     e.frostIdle = 0;
+    e.harmlessT = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中）
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
     e.orbitNext = 0;
@@ -193,6 +194,7 @@ export class EnemyManager {
         e.setScale(e.facing * e.sizeMul, br * e.sizeMul);
       }
 
+      if (e.harmlessT > 0) e.harmlessT -= dt;
       if (e.flash > 0) {
         e.flash -= dt;
         if (e.flash <= 0) this.refreshTint(e);
@@ -230,10 +232,10 @@ export class EnemyManager {
       grid.queryCircle(px, py, p.radius, near);
       let maxDmg = 0;
       for (const e of near) {
-        if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) continue; // 冻结、浮空、眩晕的怪不造成伤害
+        if (e.frozen > 0 || e.airborne > 0 || e.stun > 0 || e.harmlessT > 0) continue; // 冻结、浮空、眩晕、被漩涡吸住的怪不造成伤害
         if (e.damage > maxDmg) maxDmg = e.damage;
       }
-      if (maxDmg > 0) p.takeDamage(maxDmg);
+      if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0))); // 岩盾：碰撞伤害减免
     }
   }
 

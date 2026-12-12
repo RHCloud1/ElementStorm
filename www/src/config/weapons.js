@@ -136,20 +136,21 @@ export const WEAPONS = {
     ],
   },
 
-  // 土 · 岩盾（防御向，用户建议）：身边环绕岩石护甲，每块抵挡一次伤害并震出一圈岩刺（伤害 + 眩晕）；
-  // 护甲定时补充；护甲满时每隔 pulse 秒主动震地一次（保证有输出）
+  // 土 · 岩盾（防御向）：用户 2026-12-12 改版——被动减少碰撞伤害 + 定期震地；震地随等级变强，满级三段
+  // （每段从身边往外扩一圈，参考"深海泰坦 E"那种三段向外的震荡，只借鉴机制）。
   guard: {
     name: '岩盾', icon: '土', element: 'earth',
-    desc: '身边环绕岩石护甲，每块抵挡一次伤害，并震出一圈岩刺使敌人眩晕',
-    pulse: 5,                // 护甲满时主动震地的间隔
-    orbit: 46,               // 护甲环绕半径
-    ringSpikes: 9,           // 震地时冒出的岩刺数量
+    desc: '减少受到的碰撞伤害，并定期震地（眩晕 + 击退），等级越高震得越多，满级三段',
+    orbit: 46,               // 环绕石块半径（只是外观，数量 = 减伤档位）
+    ringSpikes: 9,           // 每段震地冒出的岩刺数量
+    waveGap: 0.3,            // 多段震地每段的间隔（秒）
+    waveGrow: 0.55,          // 每段比上一段半径大多少（倍）
     levels: [
-      { charges: 1, regen: 7, damage: 20, radius: 95,  desc: '身边环绕岩石护甲，抵挡一次伤害并震出岩刺' },
-      { charges: 1, regen: 6, damage: 25, radius: 100, desc: '伤害 +8，护甲恢复更快' },
-      { charges: 2, regen: 6, damage: 27, radius: 108, desc: '护甲 +1' },
-      { charges: 2, regen: 5, damage: 34, radius: 118, desc: '伤害 +10，震地范围扩大，恢复更快' },
-      { charges: 3, regen: 4, damage: 42, radius: 130, desc: '护甲 +1，震地伤害 +12' },
+      { dr: 0.12, pulse: 4.0, waves: 1, damage: 18, radius: 100, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退）' },
+      { dr: 0.16, pulse: 3.8, waves: 1, damage: 22, radius: 105, desc: '碰撞伤害 -16%，伤害 +4' },
+      { dr: 0.20, pulse: 3.6, waves: 2, damage: 24, radius: 110, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 3.4, waves: 2, damage: 28, radius: 118, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
+      { dr: 0.30, pulse: 3.2, waves: 3, damage: 32, radius: 125, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
   },
 
@@ -173,8 +174,23 @@ export const WEAPONS = {
 
   // 火 · 烈焰领域：自身周围一圈火，高频（每 0.25 秒）伤害范围内所有敌人并叠灼烧——火 = 高频持续扣血；
   // 和水（范围挂潮湿 buff）区分开；风的扩散可以把灼烧扩散出去（用户）
+  // 火 · 烈焰喷射（用户 2026-12-12：很多技能都是圈，火换个形状）→ 朝敌人最密的方向持续喷扇形火焰，高频灼烧。
+  // 面积约为烈焰领域的 1/4，所以伤害约 2 倍（范围越小伤害越高）。length = 喷射距离，half = 扇形半角（弧度）
+  flame: {
+    name: '烈焰喷射', icon: '火', element: 'fire',
+    desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧',
+    levels: [
+      { damage: 6,  tick: 0.2,  length: 190, half: 0.45, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
+      { damage: 8,  tick: 0.2,  length: 205, half: 0.48, desc: '伤害 +33%，喷得更远' },
+      { damage: 9,  tick: 0.18, length: 222, half: 0.52, desc: '伤害 +12%，结算更快，火焰更宽' },
+      { damage: 11, tick: 0.18, length: 240, half: 0.55, desc: '伤害 +22%，喷得更远、更宽' },
+      { damage: 13, tick: 0.16, length: 262, half: 0.6,  desc: '伤害 +18%，结算更快，火焰大幅加长' },
+    ],
+  },
+
+  // 火 · 烈焰领域（旧，hidden：被烈焰喷射替代，代码保留）
   aura: {
-    name: '烈焰领域', icon: '火', element: 'fire',
+    name: '烈焰领域', icon: '火', element: 'fire', hidden: true,
     desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人',
     levels: [
       { damage: 3,  tick: 0.25, radius: 144, slow: 0,    desc: '自身周围燃起火焰，高频持续灼烧范围内的敌人' },

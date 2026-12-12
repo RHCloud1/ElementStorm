@@ -4,6 +4,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { Save } from '../systems/save.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -33,7 +34,10 @@ function elementLine(def) {
 }
 
 const XP_BAR_H = 10;
-const MAX_SKILL_ICONS = 12;
+const MAX_SKILL_ICONS = 10;
+const CLEAR_R = 60;          // 一键清场按钮半径
+const CLEAR_X = GAME_WIDTH - 96;
+const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
 const SKILL_Y = 128;
 const HP_BAR_W = 64;
@@ -111,6 +115,33 @@ export class HudScene extends Phaser.Scene {
       this.skillIcons.push({ ring, icon, lv });
     }
     this.skillSig = '';
+
+    // 金币（右上，技能栏同一行）
+    this.goldText = this.add.text(GAME_WIDTH - 24, SKILL_Y, '', {
+      fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold,
+    }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
+    this.goldIcon = this.add.image(0, SKILL_Y, 'coin').setScale(0.95);
+    this.shownGold = -1;
+
+    // 一键清场按钮（右下）：花金币清掉屏幕内的怪；冷却中显示秒数，金币不够变灰
+    const cb = this.add.container(CLEAR_X, CLEAR_Y);
+    this.clearGlow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale((CLEAR_R * 2.6) / 128).setAlpha(0.25);
+    this.clearBg = this.add.circle(0, 0, CLEAR_R, HEX.uiPanel2, 0.92).setStrokeStyle(3, HEX.gold, 1);
+    this.clearLabel = this.add.text(0, -14, '清场', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+    this.clearCostText = this.add.text(8, 20, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
+    this.clearCoin = this.add.image(-22, 20, 'coin').setScale(0.6);
+    this.clearCdText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: CSS.uiText })
+      .setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
+    cb.add([this.clearGlow, this.clearBg, this.clearLabel, this.clearCoin, this.clearCostText, this.clearCdText]);
+    cb.setSize(CLEAR_R * 2, CLEAR_R * 2).setInteractive({ useHandCursor: true });
+    cb.on('pointerdown', () => cb.setScale(0.94));
+    cb.on('pointerout', () => cb.setScale(1));
+    cb.on('pointerup', () => {
+      cb.setScale(1);
+      const gs = this.gs;
+      if (gs && gs.clearScreen) gs.clearScreen();
+    });
+    this.clearBtn = cb;
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -130,6 +161,7 @@ export class HudScene extends Phaser.Scene {
     this.killText.setText(String(run.kills));
 
     this.updateSkills(gs.weapons);
+    this.updateEconomy(run);
 
     // 镜头紧跟玩家，玩家始终在屏幕中央（读 camera.scrollX 会慢一帧导致血条抖动）
     const sx = GAME_WIDTH / 2;
@@ -199,5 +231,33 @@ export class HudScene extends Phaser.Scene {
       o.icon.setText(fused ? fusedChars(inst) : inst.def.icon).setFontSize(fused ? 14 : 20);
       o.lv.setText(fused ? '融' : String(inst.level));
     });
+  }
+
+  // 点在 HUD 按钮上（GameScene 的摇杆据此忽略这次按下）
+  hitButton(x, y) {
+    return (x - CLEAR_X) ** 2 + (y - CLEAR_Y) ** 2 <= (CLEAR_R + 10) ** 2;
+  }
+
+  // 金币数与清场按钮状态
+  updateEconomy(run) {
+    const g = Save.gold;
+    if (g !== this.shownGold) {
+      this.shownGold = g;
+      this.goldText.setText(String(g));
+      this.goldIcon.setX(GAME_WIDTH - 24 - this.goldText.width - 18);
+    }
+    const gs = this.gs;
+    const cost = gs.clearCost;
+    const cd = run.clearCd > 0;
+    const can = !cd && g >= cost;
+    this.clearCostText.setText(String(cost));
+    this.clearCdText.setVisible(cd).setText(cd ? String(Math.ceil(run.clearCd)) : '');
+    this.clearLabel.setVisible(!cd);
+    this.clearCostText.setVisible(!cd);
+    this.clearCoin.setVisible(!cd);
+    this.clearBg.setStrokeStyle(3, can ? HEX.gold : HEX.uiBorder, 1);
+    this.clearLabel.setColor(can ? CSS.gold : CSS.uiDim);
+    this.clearGlow.setAlpha(can ? 0.22 + 0.08 * Math.sin(this.time.now / 300) : 0.04);
+    this.clearBtn.setAlpha(cd ? 0.75 : 1);
   }
 }

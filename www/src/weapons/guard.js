@@ -1,110 +1,85 @@
-// 土 · 岩盾（防御向）：身边环绕 charges 块岩石护甲；受到伤害时消耗一块抵挡这次伤害，并在身边震出一圈岩刺
-// （范围伤害 + 眩晕 + 击退）。护甲每 regen 秒恢复一块；护甲满时每 pulse 秒主动震地一次，保证有输出。
-// 外观：护甲 = 环绕的圆润石块（琥珀褐，轻微浮动）+ 微光；震地 = 一圈岩刺破土伸出又下沉 + 冲击环 + 尘土 + 脚下暗色裂痕 + 震屏。
+// 土 · 岩盾（防御向，用户 2026-12-12 改版）：
+//   被动：减少受到的碰撞伤害（stats.dr → player.contactDR，enemy-manager 的接触伤害读取）。
+//   主动：每 pulse 秒震地，waves 段（Lv1 一段 → Lv3 两段 → 满级三段），每段间隔 waveGap 秒、半径一段比一段大，
+//         每段范围内的敌人受伤 + 眩晕 + 强击退（土的特性）。机制参考"三段向外扩的震荡"，外观是自己的岩刺。
+//   被融合消耗时碰撞减伤保留（材料的防御并入，融合不变弱）。
+// 外观：身边环绕的圆润石块（数量 = 减伤档位）；震地 = 一圈岩刺破土伸出又下沉 + 冲击环 + 尘土 + 脚下暗色裂痕 + 震屏。
+// 融合 mods：quakeRadiusMul pulseMul frostAura frostSlow quakeChill（冻土）。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const MAX_CHARGES = 5;
+const MAX_STONES = 4;
+const STONES_BY_LEVEL = [2, 2, 3, 3, 4];
 const SPIKE_LIFE = 0.5;
 
 export class Guard extends WeaponBase {
   constructor(ctx) {
     super(ctx, 'guard');
     const scene = ctx.scene;
-    this.charges = this.stats.charges;
-    this.regenT = 0;
-    this.pulseT = this.def.pulse;
+    this.pulseT = 1.5; // 拿到后很快震第一次
     this.angle = 0;
     this.tintedAs = null;
-    this.plates = [];
-    for (let i = 0; i < MAX_CHARGES; i++) {
-      const p = scene.add.image(0, 0, 'boulder').setDepth(DEPTH.player + 1).setVisible(false); // 圆润石块（用户觉得岩刺形状怪）
+    this.waves = [];   // 待触发的震地段 { t, i, x, y }
+    this.stones = [];
+    for (let i = 0; i < MAX_STONES; i++) {
+      const p = scene.add.image(0, 0, 'boulder').setDepth(DEPTH.player + 1).setVisible(false);
       p.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.player - 1).setBlendMode(ADD).setVisible(false);
-      this.plates.push(p);
+      this.stones.push(p);
     }
-    this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 24);
+    this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 72);
     this.crack = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow).setVisible(false);
     this._near = [];
-    // 挂到玩家身上：受伤前先问护甲
-    ctx.player.absorbHit = () => this.absorb();
   }
 
   applyTint() {
     const pal = this.palette;
     if (this.tintedAs === pal) return;
     this.tintedAs = pal;
-    for (const p of this.plates) {
+    for (const p of this.stones) {
       p.setTint(pal.color);
       p.glow.setTint(pal.accent);
     }
     this.crack.setTint(pal.dark ?? 0x000000);
   }
 
-  get maxCharges() {
-    return Math.min(MAX_CHARGES, this.stats.charges);
-  }
-
-  absorb() {
-    if (this.charges <= 0) return false;
-    this.charges--;
-    this.quake();
-    return true;
-  }
-
   update(dt) {
     const { player } = this.ctx;
+    const s = this.stats;
     this.applyTint();
-    const max = this.maxCharges;
-    // 升级加了护甲上限：新的护甲立刻给
-    if (this.lastMax !== undefined && max > this.lastMax) this.charges += max - this.lastMax;
-    this.lastMax = max;
-    // 冻土（融合）：不管护甲满不满都定时冰震
-    if (this.mod('frostAura', 0) > 0 && this.charges < max) {
-      this.pulseT -= dt;
-      if (this.pulseT <= 0 && player.alive) {
-        this.pulseT = this.def.pulse * player.stats.cooldownMul * this.mod('pulseMul', 1);
-        this.quake();
-      }
+    player.contactDR = Math.max(player.contactDR || 0, s.dr);
+
+    // 定期震地
+    this.pulseT -= dt;
+    if (this.pulseT <= 0 && player.alive) {
+      this.pulseT = s.pulse * player.stats.cooldownMul * this.mod('pulseMul', 1);
+      this.quake();
     }
-    // 恢复护甲
-    if (this.charges < max) {
-      this.regenT += dt;
-      const need = this.stats.regen * player.stats.cooldownMul;
-      if (this.regenT >= need) {
-        this.regenT = 0;
-        this.charges++;
-        this.ctx.combat.flash(player.x, player.y, 90, this.palette.color, 0.5, 200);
-      }
-    } else {
-      this.regenT = 0;
-      // 护甲满：定时主动震地
-      if (this.fused && !this.pulseFixed) { // 融合后第一次震地也按新间隔
-        this.pulseFixed = true;
-        this.pulseT = Math.min(this.pulseT, this.def.pulse * this.mod('pulseMul', 1));
-      }
-      this.pulseT -= dt;
-      if (this.pulseT <= 0 && player.alive) {
-        this.pulseT = this.def.pulse * player.stats.cooldownMul * this.mod('pulseMul', 1);
-        this.quake();
-      }
+    // 多段震地：按时间依次触发（每段都以开始震地时的位置为中心，跟着玩家走也行，这里跟随玩家）
+    for (let k = this.waves.length - 1; k >= 0; k--) {
+      const w = this.waves[k];
+      w.t -= dt;
+      if (w.t > 0) continue;
+      this.waves.splice(k, 1);
+      this.wave(w.i);
     }
 
-    // 环绕的护甲
+    // 环绕的石块（数量表示减伤档位）
+    const n = player.alive ? STONES_BY_LEVEL[Math.min(STONES_BY_LEVEL.length, this.level) - 1] : 0;
     this.angle += 1.8 * dt;
-    for (let i = 0; i < MAX_CHARGES; i++) {
-      const p = this.plates[i];
-      const on = i < this.charges && player.alive;
+    for (let i = 0; i < MAX_STONES; i++) {
+      const p = this.stones[i];
+      const on = i < n;
       p.setVisible(on);
       p.glow.setVisible(on);
       if (!on) continue;
-      const a = this.angle + (i / Math.max(1, this.charges)) * Math.PI * 2;
+      const a = this.angle + (i / n) * Math.PI * 2;
       const x = player.x + Math.cos(a) * this.def.orbit;
       const y = player.y + Math.sin(a) * this.def.orbit * 0.6 + 6;
-      p.setPosition(x, y + Math.sin(this.angle * 2 + i) * 3).setScale(0.9).setRotation(Math.sin(this.angle + i) * 0.3)
+      p.setPosition(x, y + Math.sin(this.angle * 2 + i) * 3).setScale(0.8).setRotation(Math.sin(this.angle + i) * 0.3)
         .setDepth(Math.sin(a) > 0 ? DEPTH.player + 1 : DEPTH.player - 1);
-      p.glow.setPosition(x, y).setScale(0.35).setAlpha(0.3);
+      p.glow.setPosition(x, y).setScale(0.32).setAlpha(0.28);
     }
 
     this.updateFrostAura(dt);
@@ -139,29 +114,46 @@ export class Guard extends WeaponBase {
     }
   }
 
-  // 震地：一圈岩刺 + 范围伤害（土的特性：眩晕）+ 击退
+  // 开始一次震地：第一段立刻，后面的段每隔 waveGap 秒
   quake() {
+    this.quakeCount = (this.quakeCount || 0) + 1; // 测试脚本读取
+    const n = this.stats.waves;
+    this.wave(0);
+    for (let i = 1; i < n; i++) this.waves.push({ t: this.def.waveGap * i, i });
+  }
+
+  radiusOf(i) {
+    const { player } = this.ctx;
+    return this.stats.radius * player.stats.areaMul * this.mod('quakeRadiusMul', 1) * (1 + this.def.waveGrow * i);
+  }
+
+  // 第 i 段震地：范围伤害（土的特性：眩晕 + 强击退）+ 一圈岩刺
+  wave(i) {
     const { player, grid, combat, scene } = this.ctx;
+    if (!player.alive) return;
     const s = this.stats;
     const pal = this.palette;
-    const r = s.radius * player.stats.areaMul * this.mod('quakeRadiusMul', 1);
+    const r = this.radiusOf(i);
     const dmg = s.damage * player.stats.damageMul;
+    this.waveHits = (this.waveHits || 0);
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
       if (e.dead) continue;
-      this.hit(e, dmg, player.x, player.y, 260); // × 土的击退倍率 2 → 强击退
-      if (!e.dead && this.mod('quakeChill', 0)) this.ctx.combat.status.chill(e, this.mod('quakeChill', 0)); // 冻土：额外叠寒冷
+      this.waveHits++;
+      this.hit(e, dmg, player.x, player.y, 240); // × 土的击退倍率 2 → 强击退
+      if (!e.dead && this.mod('quakeChill', 0)) combat.status.chill(e, this.mod('quakeChill', 0)); // 冻土：额外叠寒冷
     }
-    const n = this.def.ringSpikes;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
-      const d = r * (0.55 + Math.random() * 0.3);
-      this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, i * 0.02);
+    // 岩刺：沿这一段的外缘一圈（越外圈越多）
+    const n = Math.round(this.def.ringSpikes * (1 + i * 0.6));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.25;
+      const d = r * (0.72 + Math.random() * 0.2);
+      this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, k * 0.012);
     }
     combat.shockwave(player.x, player.y, r, pal.color);
-    combat.burst(player.x, player.y, pal.core, 10, 'ember', { speed: 230, life: 450, scale: 0.9 });
+    combat.burst(player.x, player.y, pal.core, 8 + i * 4, 'ember', { speed: 200 + i * 80, life: 450, scale: 0.9 });
     this.crack.setVisible(true).setPosition(player.x, player.y + 12).setScale((r * 2) / 128, r / 128).setAlpha(0.8);
     this.crackT = 0.6;
-    scene.cameras.main.shake(90, 0.004);
+    scene.cameras.main.shake(80 + i * 30, 0.003 + i * 0.0015);
   }
 
   spawnSpike(x, y, delay) {
@@ -191,10 +183,10 @@ export class Guard extends WeaponBase {
     }
   }
 
+  // 被融合消耗：清理画面；碰撞减伤保留（player.contactDR 不清零）
   destroy() {
-    this.charges = 0;
-    this.ctx.player.absorbHit = null; // 被融合消耗：不再挡伤害
-    for (const p of this.plates) {
+    this.waves.length = 0;
+    for (const p of this.stones) {
       p.setVisible(false);
       p.glow.setVisible(false);
     }

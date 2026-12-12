@@ -64,6 +64,7 @@ export const PLAYER_BASE = {
   critMul: 1.5,          // 暴击伤害倍数
   xpMul: 1,              // 经验获取倍数
   invulnTime: 0.5,       // 受伤后无敌秒数
+  levelUpHeal: 0.2,      // 每次升级回复最大生命的比例（用户：每次升级给 20% 回血）
 };
 
 export const LIMITS = {

@@ -11,6 +11,10 @@ import { XpSystem } from '../systems/xp.js';
 import { UpgradeSystem } from '../systems/upgrades.js';
 import { PickupSystem } from '../systems/pickups.js';
 import { BossDirector } from '../systems/bosses.js';
+import { CoinSystem } from '../systems/coins.js';
+import { Save } from '../systems/save.js';
+import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
+import { HEX } from '../config/palette.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 
@@ -25,6 +29,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
       time: 0,
@@ -33,6 +38,11 @@ export class GameScene extends Phaser.Scene {
       xp: 0,
       xpNext: 1,
       over: false,
+      gold: 0,          // 本局捡到的金币（coins.js 写入）
+      revives: 0,       // 本局已复活次数
+      clears: 0,        // 本局一键清场次数（价格逐次上涨）
+      clearCd: 0,       // 清场冷却
+      bossKills: 0,
     };
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家
@@ -62,6 +72,18 @@ export class GameScene extends Phaser.Scene {
       player: this.player, run: this.run, xp: this.xp, pickups: this.pickups,
     });
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
+    // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
+    this.coins = new CoinSystem(this, this.player, this.run);
+    this.combat.onKill((e) => {
+      if (e.boss) { this.run.bossKills++; this.coins.drop(e.x, e.y, GOLD.bossValue, GOLD.bossCoins); }
+      else if (e.elite) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
+      else if (Math.random() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
+    });
+    // HUD 上的按钮区域不触发摇杆
+    this.inputCtl.blocker = (x, y) => {
+      const hud = this.scene.get('Hud');
+      return !!(hud && hud.hitButton && hud.hitButton(x, y));
+    };
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -93,6 +115,8 @@ export class GameScene extends Phaser.Scene {
     this.xp.update(dt);
     this.pickups.update(dt);
     this.bosses.update(dt);
+    this.coins.update(dt);
+    if (run.clearCd > 0) run.clearCd -= dt;
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
@@ -127,6 +151,66 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // 一键清场的当前价格
+  get clearCost() {
+    return Math.round(CLEAR.cost * CLEAR.costGrow ** this.run.clears);
+  }
+
+  // 一键清场（花金币）：屏幕内非 Boss 敌人全部消灭，Boss 受最大生命 bossPct 伤害。返回是否成功
+  clearScreen() {
+    const run = this.run;
+    if (run.over || run.clearCd > 0 || !this.player.alive) return false;
+    if (!Save.spendGold(this.clearCost)) return false;
+    run.clears++;
+    run.clearCd = CLEAR.cooldown;
+    this.blast(Infinity, true);
+    return true;
+  }
+
+  // 清屏冲击波：radius 内（Infinity = 屏幕内）非 Boss 敌人消灭，Boss 受伤
+  blast(radius, bossHit) {
+    const p = this.player;
+    const view = this.cameras.main.worldView;
+    for (const e of [...this.enemies.list]) {
+      if (e.dead) continue;
+      const inside = radius === Infinity ? view.contains(e.x, e.y) : (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < radius * radius;
+      if (!inside) continue;
+      if (e.boss) {
+        if (bossHit) this.combat.damage(e, e.maxHp * CLEAR.bossPct, { color: '#ffd166' });
+        continue;
+      }
+      e.lastElement = 'light';
+      this.combat.kill(e);
+    }
+    const r = radius === Infinity ? 760 : radius;
+    this.combat.flash(p.x, p.y, r * 2.2, HEX.gold, 0.9, 500);
+    this.combat.shockwave(p.x, p.y, r, HEX.gold);
+    this.combat.shockwave(p.x, p.y, r * 0.6, 0xffffff);
+    this.cameras.main.shake(260, 0.01);
+  }
+
+  get reviveCost() {
+    return REVIVE.costs[this.run.revives] ?? null; // null = 本局复活次数用完
+  }
+
+  // 复活（花金币）：满血 + 清屏冲击波 + 无敌，继续这一局
+  revive() {
+    const cost = this.reviveCost;
+    if (cost === null || !Save.spendGold(cost)) return false;
+    const run = this.run;
+    const p = this.player;
+    run.revives++;
+    run.over = false;
+    p.alive = true;
+    p.hp = p.stats.maxHp;
+    p.invuln = REVIVE.invuln;
+    p.sprite.clearTint().setAlpha(1);
+    this.scene.stop('GameOver');
+    this.scene.resume();
+    this.blast(REVIVE.clearRadius, false);
+    return true;
+  }
+
   endRun(victory) {
     const run = this.run;
     run.over = true;
@@ -138,13 +222,28 @@ export class GameScene extends Phaser.Scene {
         time: run.time,
         kills: run.kills,
         level: run.level,
+        gold: run.gold,
+        reviveCost: victory ? null : this.reviveCost,
+        wallet: Save.gold,
+        onRevive: () => this.revive(),
         onRestart: () => this.restartRun(),
         onChangeWeapon: () => this.changeWeapon(),
       });
     });
   }
 
+  // 结算奖励（真正结束这一局时才发，复活继续的不发）：存活时间 + 胜利
+  settle() {
+    if (this.settled) return;
+    this.settled = true;
+    const run = this.run;
+    const reward = Math.floor(run.time / 60) * GOLD.perMinute + (run.time >= RUN_DURATION ? GOLD.victory : 0);
+    Save.addGold(reward);
+    Save.flush();
+  }
+
   restartRun() {
+    this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
     this.scene.restart({ main: this.mainWeapon });
@@ -152,6 +251,7 @@ export class GameScene extends Phaser.Scene {
 
   // 结算后回到主武器选择
   changeWeapon() {
+    this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
     this.scene.start('WeaponSelect');

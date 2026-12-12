@@ -17,7 +17,8 @@
 //   guard   quakeRadiusMul pulseMul frostAura(冻土半径) frostSlow
 //   chain   targetsAdd chainsAdd bounceFreeze bounceBurst burstMul
 //   tornado 另有 spreadFreeze（唯一能扩散冻结）
-//   aura    radiusMul tickMul ringTrail trailLife trailTick trailMul（腐炎领域：整个火圈留下路径）
+//   aura    radiusMul tickMul ringTrail trailLife trailTick trailMul（旧烈焰领域，已隐藏）
+//   flame   angleMul lengthMul tickMul coneTrail trailLife trailTick trailMul（烈焰喷射；腐炎：喷过的地方留燃烧毒沼）
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
 //   meteor  damageMul cooldownMul radiusMul countOverride knockback stun（合成技能）
 
@@ -30,11 +31,12 @@ export const PAIRS = [
   { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3.4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
-  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '几乎不动的巨大漩涡，长时间把一大片敌人吸到一起并打湿（配合电的传导），伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7 }, dmgMul: 3 },
+  { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.6, pull: 260, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 190, fling: 1100 }, dmgMul: 3 },
   // 暴雪旋风：唯一能扩散冻结的（spreadFreeze）
   { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
-  { els: ['wind', 'light'],   host: 'laser',   name: '真空射线', desc: '光束两侧的敌人被吸到光束上，穿透 +2，伤害 ×2；光束路径上的灼烧、中毒等状态扩散到被击中的目标身上',
-    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pathSpread: true }, dmgMul: 2 },
+  // 疾风射线（原"真空射线"：用户觉得吸怪像光暗组合，改成风的效果——击飞 + 吹远 + 扩散；特效不变）
+  { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束卷着狂风：穿透 +3，每 0.9 秒把光束上的敌人击飞并顺着光束吹远；光束路径上的灼烧、中毒、潮湿扩散到被击中的目标，伤害 ×2.2',
+    mods: { pierceAdd: 3, gustEvery: 0.9, gustAir: 0.55, gustPush: 260, gustLand: 2, pullWidth: 140, pathSpread: true }, dmgMul: 2.2 },
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 ×2.6，每跳必定冻结 0.6 秒，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
@@ -49,7 +51,7 @@ export const PAIRS = [
   { els: ['void', 'water'],   host: 'voidorb', name: '深渊漩涡', desc: '吸力 ×1.8、范围 ×1.35，球内敌人潮湿，伤害 ×2', mods: { radiusMul: 1.35, pullMul: 1.8 }, dmgMul: 2 },
   { els: ['void', 'wind'],    host: 'voidorb', name: '虚空风暴', desc: '飞得更快更远、虚空球 +1，扩散球内敌人身上的灼烧 / 中毒 / 潮湿，伤害 ×1.8', mods: { countAdd: 1, speedMul: 1.6, lifeMul: 1.3 }, dmgMul: 1.8 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
-  { els: ['fire', 'earth'], host: 'aura', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
+  { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
     // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
     // 用户第二次反馈频率仍过高 → 冷却 ×1.4（约 2.7 秒一轮）
@@ -57,17 +59,18 @@ export const PAIRS = [
   // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
   { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
   // 火毒 腐炎领域（用户：整个火圈都会留下路径，大范围燃烧 + 毒伤害）：烈焰领域 ← 毒沼路径
-  { els: ['fire', 'poison'], host: 'aura', name: '腐炎领域', desc: '整个火圈走过的地方都留下燃烧的毒沼（灼烧 + 中毒），伤害 ×1.8',
-    mods: { ringTrail: true, trailLife: 3, trailTick: 0.5, trailMul: 0.6 }, dual: true, dmgMul: 1.8 },
+  // 火改成烈焰喷射后：喷过的地方不断留下燃烧毒沼（原"腐炎领域"是整个火圈留路径）
+  { els: ['fire', 'poison'], host: 'flame', name: '腐炎喷射', desc: '喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），火焰更宽，伤害 ×1.8',
+    mods: { coneTrail: true, trailLife: 3, trailTick: 0.5, trailMul: 0.6, angleMul: 1.15 }, dual: true, dmgMul: 1.8 },
   // 冰
   // 冰潮环（用户：水冰不知道有什么用）→ 群体冻结控制：冰锥每隔一段时间爆出一圈寒潮，先打湿再冰冻（冻结反应），范围内的怪直接冻住
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、伤害 ×2.2；每 2.6 秒爆出一圈寒潮，把范围内的敌人直接冻住', mods: { countAdd: 2, sizeMul: 1.2, knockback: 120, frostNova: 2.6, novaRadius: 230 }, dual: true, dmgMul: 2.2 },
   // 冰土 冻土（用户：范围减速 + 多次击中冻结）：岩盾 ← 霜棱环。身边常驻冻土减速；震地变冰震（更大、更频繁，叠寒冷 3 次冻结）；仍然挡伤害
-  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、每 2.5 秒一次），多次被震叠满寒冷冻结；护甲照常挡伤害',
+  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、每 2.5 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
     mods: { quakeRadiusMul: 1.35, pulseMul: 0.5, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   // 冰火两重天（第一版）：领域每次结算先冰后火——冰打在灼烧的敌人身上触发融化 ×2，随后火又重新点燃，持续融化
-  { els: ['ice', 'fire'], host: 'aura', name: '冰火两重天', desc: '领域同时带冰和火：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，范围 ×1.1，伤害 ×1.6',
-    mods: { radiusMul: 1.1 }, dual: true, dmgMul: 1.6 },
+  { els: ['ice', 'fire'], host: 'flame', name: '冰火两重天', desc: '冰火交织的喷射：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，火焰更长，伤害 ×1.6',
+    mods: { lengthMul: 1.15 }, dual: true, dmgMul: 1.6 },
   // 冷冻光束（用户重做：小怪直接冻结；精英 / Boss 有冻结条，被照一直减速，照满一定时间冻结，冻结结束重新累计）
   { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2.3；照到的小怪直接冻住（打冻结目标 +50%）；精英 / Boss 被照时减速并累计冻结条，满了冻结；周围敌人低伤害 + 减速',
     mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 105, splashMul: 0.35, splashSlow: 0.45,
@@ -79,7 +82,8 @@ export const PAIRS = [
   { els: ['water', 'light'], host: 'laser', name: '高压水炮', desc: '伤害 ×2，更粗的水柱、穿透 +2；目标周围水花四溅（潮湿 + 击退）',
     mods: { widthMul: 1.8, pierceAdd: 2, splashRadius: 95, splashMul: 0.5, splashTrait: true, splashKnock: 240 }, dmgMul: 2 },
   // 火
-  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害 ×2.4，持续灼烧叠层；目标周围的敌人也被点燃', mods: { widthMul: 1.2, splashRadius: 75, splashMul: 0.3, splashTrait: true }, dmgMul: 2.4 },
+  // 灼热射线（用户：太弱）→ 伤害 ×2.4→3.2、打灼烧目标再 ×1.3、周围点燃范围 75→105、溅射伤害 0.3→0.45
+  { els: ['fire', 'light'], host: 'laser', name: '灼热射线', desc: '伤害 ×3.2，持续灼烧叠层，打灼烧中的目标再 +30%；目标周围一大片敌人也被点燃', mods: { widthMul: 1.3, splashRadius: 105, splashMul: 0.45, splashTrait: true, burnBonus: 1.3 }, dmgMul: 3.2 },
   // ---- 第一版补全（用户 2026-12-12：土和毒、水和毒、电和毒、电和土……不能落单，先有再改） ----
   // 毒
   { els: ['wind', 'poison'], host: 'tornado', name: '瘴气旋风', desc: '裹着毒雾的龙卷风：卷到的敌人叠中毒（易伤、死亡传染），数量 +1、范围 ×1.2，伤害 ×3',
@@ -90,7 +94,7 @@ export const PAIRS = [
     mods: { radiusMul: 1.3, lifeMul: 1.2 }, dmgMul: 1.8 },
   { els: ['ice', 'poison'], host: 'orbit', name: '毒冰棱', desc: '冰锥带毒：命中叠寒冷 + 中毒，冰锥 +1，伤害 ×2.2',
     mods: { countAdd: 1 }, dual: true, dmgMul: 2.2 },
-  { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.25、更频繁；护甲照常挡伤害，伤害 ×2',
+  { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.25、更频繁；碰撞减伤照常，伤害 ×2',
     mods: { quakeRadiusMul: 1.25, pulseMul: 0.7 }, dual: true, dmgMul: 2 },
   { els: ['poison', 'light'], host: 'laser', name: '腐蚀射线', desc: '伤害 ×2.2，目标快速叠中毒（易伤），目标周围的敌人也中毒',
     mods: { splashRadius: 80, splashMul: 0.3, splashTrait: true }, dmgMul: 2.2 },

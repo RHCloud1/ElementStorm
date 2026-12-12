@@ -30,6 +30,7 @@ export class InputController {
 
   onDown(pointer) {
     if (this.pointerId !== null) return;
+    if (this.blocker && this.blocker(pointer.x, pointer.y)) return; // 点在 HUD 按钮上（清场等）
     this.pointerId = pointer.id;
     this.originX = pointer.x;
     this.originY = pointer.y;

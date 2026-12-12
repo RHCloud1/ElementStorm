@@ -84,6 +84,9 @@ export class XpSystem {
       run.level++;
       run.xpNext = xpToNext(run.level);
       this.pending++;
+      // 每次升级回血（用户：20%）
+      const p = this.player;
+      if (p.alive && p.stats.levelUpHeal > 0) p.heal(p.stats.maxHp * p.stats.levelUpHeal);
     }
   }
 }

@@ -24,7 +24,7 @@ const info = await page.evaluate(() => {
   for (let i = 0; i < 4 && i < L.length; i++) gs.combat.status.freeze(L[i], 5);
   for (let i = 4; i < 10 && i < L.length; i++) { gs.combat.status.burnStack(L[i], 1, 5, 5); L[i].burnStacks = 5; L[i].burnTime = 5; }
   gs.combat.emitters.forEach((em) => em.killAll());
-  return { charges: w.owned.get('guard').charges, enemies: L.length };
+  return { quakes: w.owned.get('guard').quakeCount || 0, enemies: L.length };
 });
 await page.waitForTimeout(2200);
 await page.screenshot({ path: 'vis4.png' });

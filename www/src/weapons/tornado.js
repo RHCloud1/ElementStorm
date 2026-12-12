@@ -21,6 +21,7 @@ function mixHex(a, b, t) {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 }
 // 火焰旋风留下的火焰地面
+const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰减，约抛出 140 像素，别抛出屏幕）
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
 export class Tornado extends WeaponBase {
@@ -84,10 +85,12 @@ export class Tornado extends WeaponBase {
     t.trailT = 0;
     t.life = s.life * this.mod('lifeMul', 1);
     t.maxLife = t.life;
-    t.cx = player.x;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
-    t.cy = player.y;
-    t.x = player.x;
-    t.y = player.y;
+    // 漩涡（spawnAhead）：生成在前方一段距离，吸力中心不要在玩家身上（用户：吸过来的怪让角色扣血，负收益）
+    const ahead = this.mod('spawnAhead', 0);
+    t.cx = player.x + Math.cos(t.heading) * ahead;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
+    t.cy = player.y + Math.sin(t.heading) * ahead;
+    t.x = t.cx;
+    t.y = t.cy;
     const bodyColor = this.fused ? mixHex(HEX.gale, ELEMENTS[this.fused].color, 0.6) : HEX.gale;
     t.body.setTint(bodyColor);
     t.body2.setTint(bodyColor);
@@ -95,6 +98,26 @@ export class Tornado extends WeaponBase {
     t.halo.setTint(pal.accent);
     for (const o of t.parts) o.setVisible(true);
     t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
+  }
+
+  // 吸怪的龙卷风（漩涡 / Lv5）结束时：把吸住的怪往远离玩家的方向抛出去（用户），抛飞期间也不造成碰撞伤害
+  fling(t) {
+    const { player, grid, combat } = this.ctx;
+    const power = this.mod('fling', FLING);
+    for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, this._near)) {
+      if (e.dead || e.boss) continue;
+      let dx = e.x - player.x;
+      let dy = e.y - player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      dx /= d;
+      dy /= d;
+      const k = 1 - (e.kbResist || 0);
+      e.kbX += dx * power * k;
+      e.kbY += dy * power * k;
+      e.harmlessT = Math.max(e.harmlessT || 0, 0.8);
+      combat.status.knockup(e, 0.5, 0);
+    }
+    combat.shockwave(t.x, t.y, t.radius * 2.2, this.palette.accent);
   }
 
   release(t) {
@@ -150,22 +173,24 @@ export class Tornado extends WeaponBase {
         t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
-      // 带走：卷在龙卷风里的敌人（包括浮空的）跟着龙卷风移动 → 远离主角
+      // 带走：卷在龙卷风里的敌人（包括浮空的）跟着龙卷风移动 → 远离主角；卷在里面不造成碰撞伤害
       for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
-        if (e.dead) continue;
+        if (e.dead || e.boss) continue; // Boss 太重，不被带走
         e.x += vx * d.carry * dt;
         e.y += vy * d.carry * dt;
+        e.harmlessT = Math.max(e.harmlessT || 0, 0.25);
       }
 
       // 吸引（Lv5 / 漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
       if (t.pull > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * 2.6, near)) {
-          if (e.dead || e.airborne > 0) continue;
+          if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
           const dx = t.x - e.x;
           const dy = t.y - e.y;
           const dist = Math.hypot(dx, dy) || 1;
           e.x += (dx / dist) * t.pull * dt;
           e.y += (dy / dist) * t.pull * dt;
+          e.harmlessT = Math.max(e.harmlessT || 0, 0.25); // 被吸的怪取消碰撞伤害（用户）
         }
       }
 
@@ -177,7 +202,10 @@ export class Tornado extends WeaponBase {
         if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul);
       }
 
-      if (t.life <= 0) this.release(t);
+      if (t.life <= 0) {
+        if (t.pull > 0) this.fling(t);
+        this.release(t);
+      }
     });
     if (this.fires) this.updateFires(dt);
   }

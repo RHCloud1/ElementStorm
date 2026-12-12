@@ -5,7 +5,9 @@
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推 / frozenBonus 打冻结目标的伤害倍数
 //   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime/freezeOnHit/frostRate 冷冻光束：被照的小怪直接冻住；精英 / Boss 累计冻结条（见 buildCold）；
 //   目标周围溅射（低伤害 + 减速 + 累计寒意）
-//   pullToBeam/pullWidth 真空射线：光束两侧 pullWidth 内的敌人每秒被往光束中线吸 pullToBeam 像素
+//   pullToBeam/pullWidth 光束两侧的敌人往中线吸（旧真空射线，用户觉得像光暗组合，现已不用，保留）
+//   gustEvery/gustAir/gustPush/gustLand 疾风射线：定期把光束上的敌人击飞并顺光束吹远 / burnBonus 打灼烧目标增伤
+// 目标选择：范围内血量最多的（用户）；融合光束射程至少 ×1.3
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { DEPTH } from '../config/game.js';
@@ -18,6 +20,8 @@ const MAX_BEAMS = 4;
 const MAX_PIERCE = 6;
 const BEAM_TEX_W = 64;
 const MUZZLE_Y = -14;      // 光束从玩家胸口发出
+const FUSED_RANGE_MIN = 1.3; // 融合光束的最低射程倍数
+const RETARGET = 0.5;        // 每隔多久看一次范围内有没有血厚得多的敌人
 
 export class Laser extends WeaponBase {
   constructor(ctx) {
@@ -38,7 +42,9 @@ export class Laser extends WeaponBase {
   }
 
   get range() {
-    return (this.stats.range ?? this.def.range) * this.mod('rangeMul', 1) * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
+    // 融合后的光束不管是什么元素至少 +30% 射程（用户）；闪电束自己 ×2.2
+    const rm = this.fused ? Math.max(FUSED_RANGE_MIN, this.mod('rangeMul', 1)) : 1;
+    return (this.stats.range ?? this.def.range) * rm * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
   }
 
   // 颜色随融合元素变化：变了才重新着色
@@ -82,8 +88,19 @@ export class Laser extends WeaponBase {
       let t = b.target;
       if (!t || t.dead || (t.x - px) ** 2 + (t.y - py) ** 2 > keep2) {
         this.lock(b, null);
-        t = this.nearestFree(range);
+        t = this.pickTarget(range);
         this.lock(b, t);
+      } else {
+        // 用户：优先打范围内血厚的。定期检查，有血量多 50% 以上的敌人就换过去（避免来回切丢掉专注）
+        b.retargetT = (b.retargetT || 0) - dt;
+        if (b.retargetT <= 0) {
+          b.retargetT = RETARGET;
+          const best = this.pickTarget(range);
+          if (best && best.hp > t.hp * 1.5) {
+            this.lock(b, best);
+            t = best;
+          }
+        }
       }
       if (!t) {
         this.hide(b);
@@ -109,6 +126,7 @@ export class Laser extends WeaponBase {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
         for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
+        this.gust(b, hits, dmg, ux, uy, tick);
         this.splash(t, dmg, px, py, tick);
         if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
       }
@@ -263,7 +281,8 @@ export class Laser extends WeaponBase {
 
   strike(e, dmg, px, py, ux, uy, tick) {
     if (e.dead) return;
-    const bonus = e.frozen > 0 ? this.mod('frozenBonus', 1) : 1;
+    let bonus = e.frozen > 0 ? this.mod('frozenBonus', 1) : 1;
+    if (e.burnTime > 0) bonus *= this.mod('burnBonus', 1); // 灼热射线：打灼烧中的目标增伤
     this.hit(e, dmg * bonus, px, py, 0, { small: true, noTrait: this.mod('noTrait', false) });
     if (e.dead) return;
     // 冷冻光束：被照射的目标大幅减速（借用领域减速字段，status.js 每帧处理）
@@ -281,23 +300,45 @@ export class Laser extends WeaponBase {
     }
   }
 
-  // 离玩家最近、且没被其他光束锁定的敌人
-  nearestFree(range) {
+  // 范围内血量最多、且没被其他光束锁定的敌人（用户：优先打血厚的）；闪电束潮湿的优先（等效血量 ×3）
+  pickTarget(range) {
     const { player, enemies } = this.ctx;
     let best = null;
-    let bestD = range * range;
-    const wetFirst = this.fused === 'thunder'; // 闪电束：优先锁定潮湿的敌人
+    let bestV = -1;
+    const wetFirst = this.fused === 'thunder';
+    const r2 = range * range;
     for (const e of enemies.list) {
       if (e.dead || e._laserLock) continue;
       const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
-      if (d0 > range * range) continue;
-      const d = wetFirst && e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0;
-      if (d < bestD) {
-        bestD = d;
+      if (d0 > r2) continue;
+      const v = wetFirst && e.wet > 0 ? e.hp * 3 : e.hp;
+      if (v > bestV) {
+        bestV = v;
         best = e;
       }
     }
     return best;
+  }
+
+  // 疾风射线（光 + 风）：每隔 gustEvery 秒，光束上被击中的敌人被卷起击飞（落地受伤）并顺着光束往外吹
+  gust(b, hits, dmg, ux, uy, tick) {
+    const every = this.mod('gustEvery', 0);
+    if (every <= 0) return;
+    b.gustT = (b.gustT ?? 0) - tick;
+    if (b.gustT > 0) return;
+    b.gustT = every;
+    const c = this.ctx.combat;
+    const push = this.mod('gustPush', 200);
+    const pal = this.palette;
+    for (const e of hits) {
+      if (e.dead) continue;
+      c.status.knockup(e, this.mod('gustAir', 0.5), dmg * this.mod('gustLand', 2));
+      e.kbX += ux * push * (1 - (e.kbResist || 0));
+      e.kbY += uy * push * (1 - (e.kbResist || 0));
+      c.burst(e.x, e.y + e.radius * 0.4, pal.core, 4, 'spark', { speed: 160, life: 260, scale: 0.6 });
+    }
+    const t = hits[0];
+    if (t) c.streak(this.ctx.player.x, this.ctx.player.y, t.x, t.y, pal.color);
   }
 
   lock(b, t) {

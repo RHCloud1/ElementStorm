@@ -22,6 +22,7 @@ export class Player {
     this.stats = { ...PLAYER_BASE };
     this.hp = this.stats.maxHp;
     this.invuln = 0;
+    this.contactDR = 0;  // 碰撞（接触）伤害减免比例，由 土 · 岩盾 设置（0～1）
     this.alive = true;
     this.radius = PLAYER_BASE.radius;
     this.facingX = 1;   // 最近一次移动方向（风刃等技能会用）
