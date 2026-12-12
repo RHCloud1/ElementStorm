@@ -8,8 +8,6 @@ page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto('http://127.0.0.1:8080/');
 await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
 await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
-await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
-await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
 await page.waitForFunction(() => window.__ES.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 const out = await page.evaluate(async () => {
   const { PAIRS, elementOfSkill } = await import('./src/config/fusions.js');

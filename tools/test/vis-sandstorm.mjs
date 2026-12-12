@@ -11,8 +11,6 @@ page.on('crash', () => errs.push('PAGE CRASH'));
 await page.goto(url);
 await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
 await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
-await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
-await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 const n = await page.evaluate((which) => {
   const gs = window.__ES.scene.getScene('Game');

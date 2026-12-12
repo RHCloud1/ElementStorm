@@ -83,10 +83,6 @@ try {
   // 开局选择主武器界面 → 截图 → 选激光
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
   await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
-  await page.waitForFunction(() => window.__ES?.scene.getScene('WeaponSelect')?.sys.isActive(), null, { timeout: 20000 });
-  await sleep(1500);
-  await shot('00-weapon-select');
-  await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
   await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
   await sleep(1500);
   await step('01-start');
@@ -268,9 +264,7 @@ try {
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive(), null, { timeout: 10000 });
   await sleep(800);
   await shot('07b-menu');
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true));
-  await page.waitForFunction(() => window.__ES.scene.getScene('WeaponSelect').sys.isActive(), null, { timeout: 10000 });
-  await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('voidorb'));
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'voidorb'));
   await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive() && window.__ES.scene.getScene('Game').weapons?.has('voidorb'), null, { timeout: 20000 });
   report.dark = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

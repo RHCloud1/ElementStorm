@@ -1,19 +1,23 @@
 // 主菜单 + 选关（P3.2，用户：做成本地存档，每次进去可以接着上次的玩；做点关卡）。
 // 上方：标题、持有金币；有进行中的一局时显示"继续"大按钮（读 Save.run，进游戏后 run-save.js 恢复）。
 // 下方：关卡卡片（每页 5 关；第 6 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
-// 点关卡 → 选主武器（WeaponSelect）→ 开局。有进行中的一局时先确认放弃。startStage(n) / continueRun() 也给测试脚本调用。
+// 标题下面一行"主武器"：显示当前装备的主武器，点进 WeaponSelect 更换（用户：主武器选了以后永久生效，推关解锁新的）。
+// 点关卡 → 直接用装备的主武器开局。有进行中的一局时先确认放弃。startStage(n) / continueRun() 也给测试脚本调用。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { stageAt, biasText, THEMES } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
+import { MAIN_WEAPONS, equippedMain, isMainUnlocked } from '../config/mains.js';
+import { WEAPONS } from '../config/weapons.js';
+import { MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
-const CARD_H = 136;
-const GAP = 14;
+const CARD_H = 128;
+const GAP = 10;
 const PER_PAGE = THEMES.length;
 
 function cssOf(hex) {
@@ -31,8 +35,8 @@ export class MenuScene extends Phaser.Scene {
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
-    this.add.image(cx, 150, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(4, 1.4).setAlpha(0.16);
-    this.add.text(cx, 150, '元 素 风 暴', {
+    this.add.image(cx, 130, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(4, 1.4).setAlpha(0.16);
+    this.add.text(cx, 130, '元 素 风 暴', {
       fontFamily: FONT, fontSize: '72px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.uiAccent, 24, false, true);
     // 金币
@@ -41,14 +45,15 @@ export class MenuScene extends Phaser.Scene {
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
     this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
 
-    let top = 250;
+    this.makeMainRow(cx, 236);
+    let top = 290;
     const snap = Save.run;
     if (snap) {
-      this.makeContinue(cx, top + 60, snap);
-      top += 150;
+      this.makeContinue(cx, top + 56, snap);
+      top += 128;
     }
     this.add.text(cx, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
-    this.listTop = top + 50;
+    this.listTop = top + 46;
     this.cards = [];
     const unlocked = Save.unlocked;
     this.maxPage = Math.floor((unlocked - 1) / PER_PAGE);
@@ -57,11 +62,30 @@ export class MenuScene extends Phaser.Scene {
     this.picked = false;
   }
 
+  // 当前主武器（点击更换）；有新解锁但还没看过的主武器时显示"新"
+  makeMainRow(x, y) {
+    const id = equippedMain(Save);
+    const def = WEAPONS[id];
+    const el = MAIN_ELEMENTS[def.mainElement];
+    const color = el.color;
+    const c = this.add.container(x, y);
+    const bg = this.add.rectangle(0, 0, CARD_W, 74, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
+    const t1 = this.add.text(-CARD_W / 2 + 24, 0, '主武器', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5);
+    const t2 = this.add.text(-CARD_W / 2 + 120, 0, `${el.name} · ${def.name}`, {
+      fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: cssOf(color),
+    }).setOrigin(0, 0.5).setPadding(10).setShadow(0, 0, cssOf(color), 8, false, true);
+    const total = MAIN_WEAPONS.length;
+    const open = MAIN_WEAPONS.filter((m) => isMainUnlocked(m, Save)).length;
+    const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${total}) ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent }).setOrigin(1, 0.5);
+    c.add([bg, t1, t2, t3]).setSize(CARD_W, 74).setInteractive({ useHandCursor: true });
+    this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('WeaponSelect'); } });
+  }
+
   makeContinue(x, y, snap) {
     const st = stageAt(snap.stage);
     const c = this.add.container(x, y);
     const glow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(5, 1.3).setAlpha(0.22);
-    const bg = this.add.rectangle(0, 0, CARD_W, 120, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
+    const bg = this.add.rectangle(0, 0, CARD_W, 110, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
     const t1 = this.add.text(-CARD_W / 2 + 32, -22, '继续上一局', {
       fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(0, 0.5).setPadding(12).setShadow(0, 0, CSS.gold, 10, false, true);
@@ -69,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '24px', color: CSS.uiText,
     }).setOrigin(0, 0.5);
     const arrow = this.add.text(CARD_W / 2 - 36, 0, '▶', { fontFamily: FONT, fontSize: '40px', color: CSS.gold }).setOrigin(0.5);
-    c.add([glow, bg, t1, t2, arrow]).setSize(CARD_W, 120).setInteractive({ useHandCursor: true });
+    c.add([glow, bg, t1, t2, arrow]).setSize(CARD_W, 110).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: glow, alpha: 0.36, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.tapper(c, () => this.continueRun());
   }
@@ -163,18 +187,19 @@ export class MenuScene extends Phaser.Scene {
     this.scene.start('Game', { resume: snap });
   }
 
-  // 选关 → 选主武器。有进行中的一局时先确认放弃
-  startStage(n, force = false) {
+  // 选关 → 用装备的主武器直接开局。有进行中的一局时先确认放弃。main：测试用，指定主武器（跳过解锁检查）
+  startStage(n, force = false, main = null) {
     if (this.picked) return;
     if (Save.run && !force) {
       this.confirm(`开始新的一局会放弃进行中的一局（第 ${Save.run.stage} 关），确定吗？`, () => {
         Save.setRun(null, true);
-        this.startStage(n, true);
+        this.startStage(n, true, main);
       });
       return;
     }
+    if (force && Save.run) Save.setRun(null, true);
     this.picked = true;
-    this.scene.start('WeaponSelect', { stage: n });
+    this.scene.start('Game', { stage: n, main: main || equippedMain(Save) });
   }
 
   confirm(text, onYes) {

@@ -100,8 +100,6 @@ await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive
 
 // 3) 通关：第 1 关打死关底 Boss → 通关结算、解锁第 2 关、发通关金币（首通 ×2）
 await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true));
-await page.waitForFunction(() => window.__ES.scene.getScene('WeaponSelect').sys.isActive(), null, { timeout: 20000 });
-await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('laser'));
 await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 20000 });
 R.clear = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
@@ -119,6 +117,26 @@ R.clear = await page.evaluate(() => {
 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/stage-clear.png` });
+
+// 3b) 主武器：通关第 1 关解锁虚空 → 主菜单"主武器"→ 装备虚空 → 选关直接用虚空开局
+R.mains = await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  const unlocks = gs.reward?.unlocks;
+  gs.scene.stop('GameOver'); gs.scene.stop('Hud'); gs.scene.start('Menu');
+  return { unlocks };
+});
+await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('WeaponSelect'); });
+await page.waitForFunction(() => window.__ES.scene.getScene('WeaponSelect').sys.isActive(), null, { timeout: 20000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${out}/stage-mains.png` });
+await page.evaluate(() => window.__ES.scene.getScene('WeaponSelect').pick('voidorb'));
+await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive(), null, { timeout: 20000 });
+await page.waitForTimeout(600);
+await page.screenshot({ path: `${out}/stage-menu-void.png` });
+await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true));
+await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 20000 });
+R.mains.started = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { main: gs.mainWeapon, has: [...gs.weapons.owned.keys()] }; });
 
 // 4) 继续游戏：第 2 关打一会（带技能 / 融合 / 被动）→ 存快照 → 刷新页面 → 主菜单"继续" → 恢复
 await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.scene.stop('GameOver'); gs.scene.stop('Hud'); gs.scene.start('Game', { stage: 2, main: 'laser' }); });

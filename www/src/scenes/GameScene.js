@@ -4,6 +4,8 @@ import { stageAt } from '../config/stages.js';
 import { stageMods } from '../config/enemies.js';
 import { Behaviors } from '../systems/behaviors.js';
 import { snapshot, restore } from '../systems/run-save.js';
+import { unlockedMains } from '../config/mains.js';
+import { WEAPONS } from '../config/weapons.js';
 import { SpatialGrid } from '../core/spatial-grid.js';
 import { Player } from '../entities/player.js';
 import { InputController } from '../systems/input.js';
@@ -300,10 +302,13 @@ export class GameScene extends Phaser.Scene {
     this.settled = true;
     const run = this.run;
     const cleared = !!run.victory;
+    const mainsBefore = unlockedMains(Save);
     const first = Save.record(this.stageN, { time: run.time, kills: run.kills, cleared });
+    // 通关解锁的新主武器（结算界面提示）
+    const unlocks = unlockedMains(Save).filter((id) => !mainsBefore.includes(id)).map((id) => WEAPONS[id].name);
     const survive = Math.floor(run.time / 60) * GOLD.perMinute;
     const clear = cleared ? this.stage.reward * (first ? 2 : 1) : 0;
-    this.reward = { survive, clear, first, total: survive + clear };
+    this.reward = { survive, clear, first, total: survive + clear, unlocks };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();

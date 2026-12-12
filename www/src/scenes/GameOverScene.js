@@ -50,6 +50,12 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(1, 0.5);
     });
 
+    // 通关解锁了新主武器
+    if (rw && rw.unlocks && rw.unlocks.length) {
+      this.add.text(cx, panelY + 190, `解锁新主武器：${rw.unlocks.join('、')}（主菜单更换）`, {
+        fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
+      }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true);
+    }
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰
     let y0 = 880;
