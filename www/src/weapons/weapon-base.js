@@ -48,7 +48,7 @@ export class WeaponBase {
       this._pal = { ...m, accent: m.color };
     } else {
       const m = ELEMENTS[this.fused];
-      this._pal = { name: own.name, color: own.color, core: m.color, accent: m.color, css: own.css, text: m.text };
+      this._pal = { name: own.name, color: own.color, core: m.color, accent: m.color, css: own.css, text: m.text, dark: own.dark, scorch: own.scorch };
     }
     return this._pal;
   }

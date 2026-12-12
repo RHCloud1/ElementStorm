@@ -1,9 +1,9 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
-import { GAME_WIDTH, GAME_HEIGHT, RUN_DURATION, FONT } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, RUN_DURATION, FONT, levelColor } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
-import { ELEMENTS } from '../config/elements.js';
+import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -23,6 +23,9 @@ function elementLine(def) {
 }
 
 const XP_BAR_H = 10;
+const MAX_SKILL_ICONS = 12;
+const SKILL_R = 22;
+const SKILL_Y = 128;
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
@@ -71,21 +74,33 @@ export class HudScene extends Phaser.Scene {
 
     // Boss 血条（屏幕上方，名字 + 长条）与"BOSS 来袭"预告
     const bw = GAME_WIDTH - 120;
-    this.bossName = this.add.text(GAME_WIDTH / 2, 150, '', {
+    this.bossName = this.add.text(GAME_WIDTH / 2, 174, '', {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.eyeEmber,
     }).setOrigin(0.5).setPadding(12).setShadow(0, 0, CSS.eyeEmber, 10, false, true).setVisible(false);
-    this.bossBg = this.add.rectangle(GAME_WIDTH / 2, 186, bw + 6, 20, HEX.void, 0.9).setStrokeStyle(2, HEX.eyeEmber, 0.8).setVisible(false);
-    this.bossFill = this.add.rectangle(60, 186, bw, 14, HEX.hp, 1).setOrigin(0, 0.5).setVisible(false);
+    this.bossBg = this.add.rectangle(GAME_WIDTH / 2, 210, bw + 6, 20, HEX.void, 0.9).setStrokeStyle(2, HEX.eyeEmber, 0.8).setVisible(false);
+    this.bossFill = this.add.rectangle(60, 210, bw, 14, HEX.hp, 1).setOrigin(0, 0.5).setVisible(false);
     this.bossW = bw;
     // 元素属性 / 抗性 / 弱点（用户：不同元素的 Boss）
-    this.bossInfo = this.add.text(GAME_WIDTH / 2, 222, '', {
+    this.bossInfo = this.add.text(GAME_WIDTH / 2, 246, '', {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiText,
     }).setOrigin(0.5).setPadding(8).setStroke(CSS.void, 5).setVisible(false);
     this.warnSub = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32 + 70, '', {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText,
     }).setOrigin(0.5).setPadding(10).setStroke(CSS.void, 6).setVisible(false);
     // Boss 冻结条（韧性：冻结效果先累计，满了才冻结）
-    this.bossFrost = this.add.rectangle(60, 200, bw, 5, HEX.ice, 1).setOrigin(0, 0.5).setVisible(false);
+    this.bossFrost = this.add.rectangle(60, 224, bw, 5, HEX.ice, 1).setOrigin(0, 0.5).setVisible(false);
+    // 技能栏：击杀/时间下面一排小圆图标，底色 = 等级色（白 绿 蓝 紫 橙，融合红色），右下角小字等级
+    this.skillIcons = [];
+    for (let i = 0; i < MAX_SKILL_ICONS; i++) {
+      const x = 24 + SKILL_R + i * (SKILL_R * 2 + 8);
+      const ring = this.add.circle(x, SKILL_Y, SKILL_R, HEX.void, 1).setVisible(false);
+      const icon = this.add.text(x, SKILL_Y, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.void }).setOrigin(0.5).setVisible(false);
+      const lv = this.add.text(x + SKILL_R - 2, SKILL_Y + SKILL_R - 2, '', {
+        fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: CSS.uiText,
+      }).setOrigin(0.5).setStroke(CSS.void, 4).setVisible(false);
+      this.skillIcons.push({ ring, icon, lv });
+    }
+    this.skillSig = '';
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -103,6 +118,8 @@ export class HudScene extends Phaser.Scene {
     this.levelText.setText(String(run.level));
     this.timeText.setText(formatTime(Math.min(run.time, RUN_DURATION)));
     this.killText.setText(String(run.kills));
+
+    this.updateSkills(gs.weapons);
 
     // 镜头紧跟玩家，玩家始终在屏幕中央（读 camera.scrollX 会慢一帧导致血条抖动）
     const sx = GAME_WIDTH / 2;
@@ -148,5 +165,28 @@ export class HudScene extends Phaser.Scene {
     if (this.lastHp !== null && p.hp < this.lastHp - 0.5) this.hurt.setAlpha(0.55);
     this.lastHp = p.hp;
     if (this.hurt.alpha > 0) this.hurt.setAlpha(Math.max(0, this.hurt.alpha - (deltaMs / 1000) * 1.8));
+  }
+
+  // 技能栏：只有技能 / 等级 / 融合变化时才重画
+  updateSkills(w) {
+    if (!w) return;
+    let sig = '';
+    for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''},`;
+    if (sig === this.skillSig) return;
+    this.skillSig = sig;
+    const list = [...w.owned.values()];
+    this.skillIcons.forEach((o, i) => {
+      const inst = list[i];
+      const on = !!inst;
+      o.ring.setVisible(on);
+      o.icon.setVisible(on);
+      o.lv.setVisible(on);
+      if (!on) return;
+      const el = inst.fused ? ELEMENTS[inst.fused] : inst.def.element ? ELEMENTS[inst.def.element] : MAIN_ELEMENTS[inst.def.mainElement];
+      const fused = !!(inst.fused || inst.fusion); // 融合 / 合成出来的技能都算（红色）
+      o.ring.setFillStyle(levelColor(inst.level, fused), 1).setStrokeStyle(2, el ? el.color : HEX.uiBorder, 1);
+      o.icon.setText(fused && inst.fusion && inst.fusion.name ? inst.fusion.name[0] : inst.def.icon);
+      o.lv.setText(fused ? '融' : String(inst.level));
+    });
   }
 }

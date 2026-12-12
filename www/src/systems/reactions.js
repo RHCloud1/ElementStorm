@@ -93,7 +93,7 @@ export class Reactions {
           return amount;
         }
         if (e.wet > 0) {
-          this.conduct(e, amount); // 电到附近所有潮湿的敌人
+          this.conduct(e, amount, opts); // 电到附近所有潮湿的敌人
           return this.mul(e, amount, 'conduct'); // 水给电增伤，潮湿保留（连锁闪电每一跳都吃加成）
         }
         return amount;
@@ -149,18 +149,23 @@ export class Reactions {
   }
 
   // 传导：电弧跳到附近所有潮湿的敌人（最多 max 个），同一只敌人 gap 秒内只吃一次，避免连锁闪电每跳都刷屏
-  conduct(e, amount) {
+  // 技能可以覆盖数量 / 比例（雷霆风暴：def.conductMax / conductSpread，电到整个风暴里潮湿的敌人）
+  conduct(e, amount, opts) {
     const r = REACTIONS.conduct;
+    const wd = opts && opts.weapon && opts.weapon.def;
+    const max = (wd && wd.conductMax) || r.max;
+    const spread = (wd && wd.conductSpread) || r.spread;
+    const radius = (wd && wd.conductRadius) || r.radius;
     const c = this.combat;
     const now = c.scene.time.now / 1000;
-    const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
+    const near = this.grid.queryCircle(e.x, e.y, radius, this._near);
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead || o.wet <= 0 || (o.conductAt && now - o.conductAt < r.gap)) continue;
       o.conductAt = now;
-      c.bolt(e.x, e.y, o.x, o.y, HEX.thunder, ELEMENTS.thunder.core, 0.6);
-      c.damage(o, amount * r.spread * r.mul, { fromX: e.x, fromY: e.y, color: '#d6d0ff', small: true, fx: 'thunder' });
-      if (++n >= r.max) break;
+      if (n < 12) c.bolt(e.x, e.y, o.x, o.y, HEX.thunder, ELEMENTS.thunder.core, 0.6); // 电弧画面最多 12 道，其余只结算伤害
+      c.damage(o, amount * spread * r.mul, { fromX: e.x, fromY: e.y, color: '#d6d0ff', small: true, fx: 'thunder' });
+      if (++n >= max) break;
     }
   }
 

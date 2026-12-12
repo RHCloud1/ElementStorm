@@ -1,5 +1,6 @@
 // 水电合成技能 · 雷霆风暴（参考"围绕自身的雷暴"这种机制，用户提到凯南大招；只借鉴机制，不照搬名字/外观）：
 // 自身周围形成风暴，范围内敌人每 wetTick 秒挂一次潮湿（用户要求；可被风扩散出去），每隔 interval 秒向范围内的随机敌人劈下闪电（伤害 + 感电 + 潮湿 → 可触发传导）；
+// 每次最多劈 targets 个敌人（按普通闪电判定，潮湿 → 传导覆盖整个风暴）；雷暴圈边缘碰到就受伤（edgeMul）。
 // 同一敌人 markTime 秒内被劈满 marks 次 → 眩晕。由 PAIRS 的 result 生成（连锁闪电 + 潮汐环 被吸收、照常生效）。
 // 外观：暗色云底 + 淡淡的水 / 电色风暴环（底色）+ **风暴边缘的动态闪电**（沿圆周噼啪跳动的弧形电光，
 // 每 0.06 秒重画一次、整体旋转，偶尔向内分叉；用户要求参考凯南大招那种外围电光）+ 从高处劈下的闪电 + 命中闪光。
@@ -59,21 +60,49 @@ export class Storm extends WeaponBase {
       for (const e of grid.queryCircle(player.x, player.y, R, this._near)) if (!e.dead) combat.status.wet(e);
     }
 
+    // 雷暴圈：边缘电光碰到的敌人受伤（同一只每 edgeGap 秒一次，按普通闪电判定）
+    this.edgeHitT = (this.edgeHitT || 0) - dt;
+    if (this.edgeHitT <= 0) {
+      this.edgeHitT = 0.1;
+      const band = d.edgeBand;
+      for (const e of grid.queryCircle(player.x, player.y, R + band, this._near)) {
+        if (e.dead || (e.stormEdgeAt && this.time - e.stormEdgeAt < d.edgeGap)) continue;
+        const dist = Math.hypot(e.x - player.x, e.y - player.y);
+        if (Math.abs(dist - R) > band + e.radius * 0.5) continue;
+        e.stormEdgeAt = this.time;
+        this.hit(e, s.damage * d.edgeMul * player.stats.damageMul, player.x, player.y, 60);
+        combat.burst(e.x, e.y, ELEMENTS.thunder.core, 2, 'spark', { speed: 140, life: 200, scale: 0.5 });
+      }
+    }
+
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = s.interval * player.stats.cooldownMul;
     const all = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead);
     if (all.length === 0) return;
+    // 每次最多劈 targets 个不同的敌人（用户：区域内最多三个目标被雷击），优先潮湿的；
+    // 被劈的按普通闪电判定（电元素：感电，潮湿 → 传导，传导的电弧覆盖整个风暴里潮湿的敌人）
     const wet = all.filter((e) => e.wet > 0);
-    const list = wet.length ? wet : all; // 优先劈潮湿的敌人
-    // 优先劈没被劈过 / 层数少的
-    const t = list[Math.floor(Math.random() * list.length)];
+    const pool = wet.length >= d.targets ? wet : all;
+    const n = Math.min(d.targets, pool.length);
+    for (let k = 0; k < n; k++) {
+      const j = k + Math.floor(Math.random() * (pool.length - k));
+      const t = pool[j];
+      pool[j] = pool[k];
+      pool[k] = t;
+      this.strike(t);
+    }
+  }
+
+  strike(t) {
+    const { player, combat } = this.ctx;
+    const d = this.def;
     const el = ELEMENTS.thunder;
     combat.bolt(t.x + (Math.random() - 0.5) * 60, t.y - 260, t.x, t.y, el.color, el.core, 1.0);
     combat.flash(t.x, t.y, 70, ELEMENTS.water.color, 0.6, 160);
     const x = t.x;
     const y = t.y;
-    this.hit(t, s.damage * player.stats.damageMul, x, y - 40, 40);
+    this.hit(t, this.stats.damage * player.stats.damageMul, x, y - 40, 40);
     if (t.dead) return;
     combat.status.wet(t);
     // 风暴印记：markTime 内被劈满 marks 次 → 眩晕

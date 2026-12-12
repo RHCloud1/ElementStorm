@@ -122,9 +122,14 @@ report.storm = await page.evaluate(() => {
   gs.upgrades.apply(f);
   const px = gs.player.x, py = gs.player.y;
   const list = [];
-  for (let k = 0; k < 12; k++) { const e = gs.enemies.spawn('slime', px + Math.cos(k) * 180, py + Math.sin(k) * 180, 50); e.speed = 0; list.push(e); }
-  for (let i = 0; i < 30; i++) gs.update(0, 33);
-  return { owned: [...w.owned.keys()], wet: list.filter((e) => !e.dead && e.wet > 0).length, alive: list.filter((e) => !e.dead).length };
+  for (let k = 0; k < 16; k++) { const a = k * 0.9, r = 60 + (k % 4) * 45; const e = gs.enemies.spawn('slime', px + Math.cos(a) * r, py + Math.sin(a) * r, 400); e.speed = 0; list.push(e); }
+  const edge = [];
+  for (let k = 0; k < 6; k++) { const a = k * 1.05; const e = gs.enemies.spawn('slime', px + Math.cos(a) * 232, py + Math.sin(a) * 232, 400); e.speed = 0; edge.push(e); }
+  const st = w.owned.get('storm');
+  let strikes = 0; const orig = st.strike.bind(st); st.strike = (t) => { strikes++; orig(t); };
+  for (let i = 0; i < 45; i++) { gs.update(0, 33); for (const e of [...list, ...edge]) { e.hp = Math.max(e.hp, 1); } }
+  const hurt = (L) => L.filter((e) => !e.dead && e.hp < e.maxHp).length;
+  return { owned: [...w.owned.keys()], wet: list.filter((e) => !e.dead && e.wet > 0).length, inner: list.length, innerHurt: hurt(list), edgeHurt: hurt(edge), strikesPerSec: +(strikes / 1.5).toFixed(1) };
 });
 report.errs = errs;
 console.log(JSON.stringify(report, null, 1));

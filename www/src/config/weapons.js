@@ -53,14 +53,21 @@ export const WEAPONS = {
     marks: 3,                // 被劈满几次眩晕
     markTime: 2.5,           // 印记的有效时间
     stunTime: 0.9,
+    targets: 3,              // 每次最多劈几个敌人（用户：区域内最多 3 个目标被雷击）
+    edgeBand: 22,            // 雷暴圈"碰到"的判定宽度（像素）
+    edgeMul: 0.6,            // 碰到雷暴圈的伤害 = damage × 0.6
+    edgeGap: 0.5,            // 同一敌人碰圈的伤害间隔
+    conductSpread: 0.35,     // 风暴触发的传导：电弧伤害比例（普通 0.6）、数量不限，整个风暴里潮湿的都被电到
+    conductMax: 60,
+    conductRadius: 470,      // 从风暴里任何一点都能覆盖整个风暴（直径 460）
     wetTick: 0.5,            // 风暴区域每隔多少秒给范围内所有敌人挂潮湿（用户：雷暴区域也能挂潮湿；潮湿可被风的扩散带出去）
-    // 用户：雷暴略弱 → 伤害 20→24、劈落间隔 0.14→0.13（单体约 +30% 秒伤）；加上区域潮湿，传导覆盖整个风暴
+    // 用户：雷暴略弱 → 伤害 20→24；改为每 0.32 秒劈 3 个（约 9.4 次/秒，原来 7.7）；加上区域潮湿，传导覆盖整个风暴、碰圈也受伤
     levels: [
-      { damage: 24, interval: 0.13, radius: 230, desc: '' },
-      { damage: 24, interval: 0.13, radius: 230, desc: '' },
-      { damage: 24, interval: 0.13, radius: 230, desc: '' },
-      { damage: 24, interval: 0.13, radius: 230, desc: '' },
-      { damage: 24, interval: 0.13, radius: 230, desc: '' },
+      { damage: 24, interval: 0.32, radius: 230, desc: '' },
+      { damage: 24, interval: 0.32, radius: 230, desc: '' },
+      { damage: 24, interval: 0.32, radius: 230, desc: '' },
+      { damage: 24, interval: 0.32, radius: 230, desc: '' },
+      { damage: 24, interval: 0.32, radius: 230, desc: '' },
     ],
   },
 

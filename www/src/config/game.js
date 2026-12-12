@@ -17,6 +17,14 @@ export const COLORS = {
   accent: HEX.uiAccent,
 };
 
+// 技能等级底色（用户：Lv1～Lv5 白 绿 蓝 紫 橙，融合技能红色，一眼看出技能几级）——升级卡片图标和 HUD 技能栏共用
+export const LEVEL_COLORS = [0xe8e6f0, 0x3ee07a, 0x3a86ff, 0xa45cff, 0xff9a2e];
+export const FUSED_COLOR = 0xff3b3b;
+export function levelColor(level, fused) {
+  if (fused) return FUSED_COLOR;
+  return LEVEL_COLORS[Math.max(0, Math.min(LEVEL_COLORS.length - 1, level - 1))];
+}
+
 export const FONT = 'system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif';
 
 // 氛围

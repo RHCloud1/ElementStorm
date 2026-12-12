@@ -45,9 +45,9 @@ export class Trail extends WeaponBase {
     const { player } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
-    f.r = s.radius * player.stats.areaMul;
-    f.life = s.duration;
-    f.maxLife = s.duration;
+    f.r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
+    f.life = s.duration * this.mod('lifeMul', 1);
+    f.maxLife = f.life;
     f.tickT = 0;
     f.dmg = s.damage * player.stats.damageMul;
     f.seed = Math.random() * 10;
