@@ -26,9 +26,13 @@ const r = await page.evaluate(async ([name, frames]) => {
   gs.enemies.releaseAll();
   const px = gs.player.x, py = gs.player.y;
   for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.28, rr = 110 + (k % 3) * 60; const e = gs.enemies.spawn('slime', px + Math.cos(a) * rr, py + Math.sin(a) * rr - 40, 60); e.speed = 0; }
-  for (let i = 0; i < frames; i++) gs.update(0, 33);
+  let frozenMax = 0, impacts = 0;
+  const M = w.owned.get('meteor');
+  if (M) { const orig = M.impact.bind(M); M.impact = (m) => { impacts++; orig(m); }; }
+  for (let i = 0; i < frames; i++) { gs.update(0, 33); frozenMax = Math.max(frozenMax, gs.enemies.list.filter((e) => e.frozen > 0).length); }
   gs.scene.pause();
-  return [...w.owned.keys()];
+  const L = gs.enemies.list;
+  return { owned: [...w.owned.keys()], frozenMax, hurt: L.filter((e) => e.hp < e.maxHp).length, alive: L.length, impacts, seconds: +(frames * 0.033).toFixed(1) };
 }, [name, +(framesArg || 30)]);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/focus.png` });

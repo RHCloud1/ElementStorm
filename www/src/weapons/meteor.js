@@ -36,10 +36,19 @@ export class Meteor extends WeaponBase {
     const s = this.stats;
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
-      this.timer = s.cooldown * player.stats.cooldownMul * this.mod('cooldownMul', 1);
-      const base = this.mod('countOverride', 0) || (s.count + Math.min(1, player.stats.projectileBonus));
-      const count = Math.min(d.maxPerCast, base);
-      for (let i = 0; i < count; i++) this.launch(i);
+      const cycle = s.cooldown * player.stats.cooldownMul * this.mod('cooldownMul', 1);
+      const rain = this.mod('rain', 0);
+      if (rain > 0) {
+        // 连续落下（用户：不要有间断）：一轮的时间里均匀落 rain 颗（多重施法再多 1 颗）
+        const n = rain + Math.min(1, player.stats.projectileBonus);
+        this.timer = cycle / n;
+        this.launch(0);
+      } else {
+        this.timer = cycle;
+        const base = this.mod('countOverride', 0) || (s.count + Math.min(1, player.stats.projectileBonus));
+        const count = Math.min(d.maxPerCast, base);
+        for (let i = 0; i < count; i++) this.launch(i);
+      }
     }
     const total = d.warnTime + d.fallTime;
     for (const m of this.meteors) {

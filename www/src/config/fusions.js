@@ -61,7 +61,8 @@ export const PAIRS = [
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
     // 陨火 每 1.6 秒 2 颗（66 伤害、半径约 99），燃烧地面 + 灼烧覆盖面积 ≈ 烈焰领域，落点内 ≈ 85 秒伤 + 击退 + 眩晕 ≈ 原来的 1.2 倍
     // 用户第二次反馈频率仍过高 → 冷却 ×1.4（约 2.7 秒一轮）
-    mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 1.15, countOverride: 2, knockback: 300, stun: 0.4 } }, // 用户：范围再大一点 0.85→1.15
+    // 用户 12-12：陨火太弱，一次只打两下 → 间隔不变但不要间断：每轮的时间里均匀地一颗接一颗落下（rain 颗 / 轮，约 0.67 秒一颗）
+    mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 1.15, countOverride: 2, rain: 4, knockback: 300, stun: 0.4 } }, // 用户：范围再大一点 0.85→1.15
   // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
   { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
   // 火毒 腐炎领域（用户：整个火圈都会留下路径，大范围燃烧 + 毒伤害）：烈焰领域 ← 毒沼路径
@@ -79,9 +80,10 @@ export const PAIRS = [
   { els: ['ice', 'fire'], host: 'flame', name: '冰火两重天', desc: '冰火交织的喷射：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，火焰更长，伤害 ×1.6',
     mods: { lengthMul: 1.15 }, dual: true, dmgMul: 1.6 },
   // 冷冻光束（用户重做：小怪直接冻结；精英 / Boss 有冻结条，被照一直减速，照满一定时间冻结，冻结结束重新累计）
-  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2.3；照到的小怪直接冻住（打冻结目标 +50%）；精英 / Boss 被照时减速并累计冻结条，满了冻结；周围敌人低伤害 + 减速',
-    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 105, splashMul: 0.35, splashSlow: 0.45,
-      freezeOnHit: true, frostRate: 2, freezeAfter: 1.0, freezeTime: 0.45 }, dmgMul: 2.3 },
+  // 冷冻光束第三版（用户 12-12：太弱 → 目标周围一个寒冰圈，圈里的怪都吃冰属性伤害、叠寒冷，满了全部冻结；被打的直接冻结；精英要累积）
+  { els: ['ice', 'light'], host: 'laser', name: '冷冻光束', desc: '伤害 ×2.8；照到的小怪直接冻住（打冻结目标 +50%）；目标周围展开寒冰圈：圈里的敌人受到 0.6 倍冰伤害并叠寒冷，叠满冻结；精英 / Boss 累计冻结条',
+    mods: { slowTarget: 0.6, noTrait: true, frozenBonus: 1.5, rangeMul: 1.2, splashRadius: 120, splashMul: 0.6, splashSlow: 0.5, splashTrait: true, frostRing: true,
+      freezeOnHit: true, frostRate: 2, freezeAfter: 0.6, freezeTime: 0.8 }, dmgMul: 2.8 },
   // 水
   // 沸腾潮汐（第一版）：潮汐环 ← 烈焰领域，水波带火：灼烧 + 潮湿，火打潮湿触发蒸发
   { els: ['water', 'fire'], host: 'nova', name: '沸腾潮汐', desc: '滚烫的潮汐：灼烧 + 潮湿（火打潮湿触发蒸发），范围 ×1.15、波数 +1，伤害 ×2',

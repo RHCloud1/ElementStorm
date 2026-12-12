@@ -48,7 +48,10 @@ export class Laser extends WeaponBase {
       // 真空射线（黑洞配色，用户：更像黑洞，只是长条形）：光束中间一条普通混合的黑芯 + 命中点黑色球心
       const dark = id === 'vacuum' ? scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 2).setTint(0x05000a).setVisible(false) : null;
       const darkHit = id === 'vacuum' ? scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setTint(0x000000).setVisible(false) : null;
-      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, target: null, tickT: 0, hits: [] });
+      // 冷冻光束：目标周围的寒冰圈（旋转冰环 + 冷光）
+      const frost = scene.add.image(0, 0, 'ring').setDepth(DEPTH.shadow + 1).setBlendMode(ADD).setVisible(false);
+      const frostGlow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow).setBlendMode(ADD).setVisible(false);
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, frost, frostGlow, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
@@ -180,6 +183,7 @@ export class Laser extends WeaponBase {
       if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
+      if (this.mod('frostRing', false)) this.drawFrost(b, t, dt);
       if (Math.random() < 0.35) {
         const k = Math.random() * Math.min(len, dist);
         this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
@@ -500,6 +504,8 @@ export class Laser extends WeaponBase {
     b.cone.clear().setVisible(false);
     b.ring1.setVisible(false);
     b.ring2.setVisible(false);
+    b.frost.setVisible(false);
+    b.frostGlow.setVisible(false);
     if (b.dark) {
       b.dark.setVisible(false);
       b.darkHit.setVisible(false);
@@ -647,6 +653,21 @@ export class Laser extends WeaponBase {
     }
     if (lift) c.shockwave(x, y, R, this.palette.color);
     this.ringCount = (this.ringCount || 0) + 1; // 测试脚本读取
+  }
+
+  // 冷冻光束的寒冰圈：半径 = splashRadius，冰环慢慢转、冷光呼吸、圈里冒冰晶
+  drawFrost(b, t, dt) {
+    const R = this.mod('splashRadius', 100) * this.ctx.player.stats.areaMul;
+    b.frostA = (b.frostA || 0) + dt * 1.5;
+    const pulse = 1 + Math.sin(b.frostA * 3) * 0.04;
+    b.frost.setVisible(true).setPosition(t.x, t.y).setRotation(b.frostA).setScale((R * 2 * pulse) / 108).setTint(ELEMENTS.ice.color).setAlpha(0.75);
+    b.frostGlow.setVisible(true).setPosition(t.x, t.y).setScale((R * 2.3) / 128).setTint(ELEMENTS.ice.color).setAlpha(0.22);
+    if (!this.frostDust) this.frostDust = this.ctx.combat.emitter('shard', ELEMENTS.ice.core, { speed: 40, life: 500, scale: 0.18 });
+    if (Math.random() < 0.6) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.sqrt(Math.random()) * R;
+      this.frostDust.emitParticleAt(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, 1);
+    }
   }
 
   drawRing(b, t, dt) {
