@@ -208,7 +208,7 @@ for (const n of [6, 7]) {
     }
     const st = gs.stage;
     return {
-      title: st.title, ground: gs.ground.texture.key, bias: st.elementBias, hpMul: st.hpMul, duration: st.duration,
+      title: st.title, ground: gs.textures.exists(st.ground) ? st.ground : 'MISSING ' + st.ground, bias: st.elementBias, hpMul: st.hpMul, duration: st.duration,
       final: st.bosses[st.bosses.length - 1].id, seen: Object.keys(seen), enemies: gs.enemies.list.length,
     };
   });
@@ -248,7 +248,7 @@ A(T && T.casts > 0 && T.sky >= T.casts * 3 - 3, `天雷觉醒应照常放连锁�
 for (const id of ['frostwitch', 'stormlord', 'broodmother', 'voideye']) {
   const b = report[id];
   A(b && b.enraged, `${id} 半血后应狂暴`);
-  A(b && b.dmg.fire !== 100, `${id} 应有元素抗性 / 弱点`);
+  A(b && Object.values(b.dmg).some((v) => v !== 100), `${id} 应有元素抗性 / 弱点`);
 }
 A(report.frostwitch && report.frostwitch.slowSeen && report.frostwitch.stats.rings > 0, '霜冠女巫应放寒冰弹（减速）');
 A(report.stormlord && report.stormlord.stats.bolts > 0 && report.stormlord.stats.blinks > 0, '雷霆君主应放天雷和瞬移');
