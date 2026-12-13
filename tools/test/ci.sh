@@ -1,0 +1,41 @@
+#!/bin/sh
+# GitHub Actions 里跑的检查（12-13：测试机过期了，改在构建前由 CI 跑）。在仓库根目录运行。
+#   1) 所有游戏 JS 做语法检查（node --check，按 ES 模块）
+#   2) 起静态服务，无头浏览器跑 check-1213 / check-fusions / smoke，页面报错就失败
+# 需要：node、playwright（工作流里装）。截图输出到 $1（默认 ci-shots/）。
+set -eu
+out=$(mkdir -p "${1:-ci-shots}" && cd "${1:-ci-shots}" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"; [ -n "${srv:-}" ] && kill "$srv" 2>/dev/null || true' EXIT
+
+echo "== syntax"
+fail=0
+for f in $(find www/src -name '*.js'); do
+	cp "$f" "$tmp/check.mjs"
+	node --check "$tmp/check.mjs" 2>"$tmp/err" || { echo "SYNTAX ERROR in $f"; cat "$tmp/err"; fail=1; }
+done
+[ $fail -eq 0 ] || exit 1
+echo "syntax ok"
+
+python3 tools/test/serve.py 8080 www >/dev/null 2>&1 &
+srv=$!
+sleep 1
+url=http://127.0.0.1:8080/
+
+# 输出整体是 JSON 且 errors 为空才算通过
+json_ok() {
+	node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const e = r.errors || []; if (e.length) { console.error(JSON.stringify(e, null, 1)); process.exit(1); }' "$1"
+}
+
+cd tools/test
+for t in check-1213 smoke; do
+	echo "== $t"
+	node "$t.mjs" "$url" "$out" > "$out/$t.json"
+	cat "$out/$t.json"
+	json_ok "$out/$t.json"
+done
+echo "== check-fusions"
+node check-fusions.mjs "$url" "$out" > "$out/check-fusions.txt"
+cat "$out/check-fusions.txt"
+tail -1 "$out/check-fusions.txt" | grep -qx 'errors \[\]'
+echo "ALL CHECKS PASSED"

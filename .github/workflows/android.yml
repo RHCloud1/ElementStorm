@@ -21,7 +21,31 @@ permissions:
   contents: write
 
 jobs:
+  # 构建前先检查游戏（12-13：测试机过期了，改在这里跑）：JS 语法 + 无头浏览器跑 check-1213 / smoke / check-fusions，
+  # 有页面报错就不打包。截图作为 artifact ElementStorm-ci-shots 上传。
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        working-directory: tools/test
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Game checks
+        run: ./tools/test/ci.sh ci-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ElementStorm-ci-shots
+          path: ci-shots/
+
   apk:
+    needs: check
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
