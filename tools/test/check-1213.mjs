@@ -15,6 +15,7 @@ await page.evaluate(() => { window.__ES.scene.getScene('Menu').startStage(1, tru
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 
 const report = {};
+try {
 
 // 1) 土：岩盾满级震地半径、贴身 / 中间 / 边缘的击退距离（应该近的远、远的近）
 report.earth = await page.evaluate(() => {
@@ -193,7 +194,7 @@ for (const n of [6, 7]) {
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.run.over = true; gs.scene.stop('Hud'); gs.scene.stop('Debug'); gs.scene.start('Menu'); });
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
   await page.evaluate((n) => { window.__ES.scene.getScene('Menu').startStage(n, true, 'laser'); }, n);
-  await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').run.time === 0, null, { timeout: 20000 });
+  await page.waitForFunction((n) => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.stage?.n === n && g.player; }, n, { timeout: 20000 });
   report['stage' + n] = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     gs.openLevelUp = () => {};
@@ -225,6 +226,37 @@ await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.page
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${out}/menu-page2.png` });
 report.menu = await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { maxPage: m.maxPage, cards: m.cards.length }; });
+
+} catch (e) {
+  errs.push('TEST: ' + String(e.stack || e));
+}
+
+// 断言：关键行为不对就记成错误（CI 据此判定失败）
+const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
+const E = report.earth;
+A(E && E.radii[2] <= 160, `岩盾满级第三段半径应 ≤ 160，实际 ${E && E.radii}`);
+A(E && E.pushed[0].moved > E.pushed[2].moved, `贴身的应该比边缘的震得远：${JSON.stringify(E && E.pushed)}`);
+const D = report.debug;
+A(D && D.oneLitPairs === 8 && D.oneLitSkill, `选一个元素应高亮 8 个组合 + 元素技能：${D && D.oneLitPairs}`);
+A(D && D.twoLit.length === 1 && D.twoLit[0] === '火焰旋风', `风 + 火应只高亮火焰旋风：${D && D.twoLit}`);
+A(D && D.afterThird.join() === 'fire,ice', `第三个元素应顶掉最早的：${D && D.afterThird}`);
+A(D && D.keys.length === 8 && D.consumed.length === 0, `技能应全部同时存在且不消耗：${D && D.keys}`);
+const R = report.debugRun;
+A(R && R.sameKeys && R.removed, `存档恢复后键应一致、再点应移除：${JSON.stringify(R)}`);
+const T = report.thunder;
+A(T && T.casts > 0 && T.sky >= T.casts * 3 - 3, `天雷觉醒应照常放连锁闪电且每次 3 道天雷：${JSON.stringify(T)}`);
+for (const id of ['frostwitch', 'stormlord', 'broodmother', 'voideye']) {
+  const b = report[id];
+  A(b && b.enraged, `${id} 半血后应狂暴`);
+  A(b && b.dmg.fire !== 100, `${id} 应有元素抗性 / 弱点`);
+}
+A(report.frostwitch && report.frostwitch.slowSeen && report.frostwitch.stats.rings > 0, '霜冠女巫应放寒冰弹（减速）');
+A(report.stormlord && report.stormlord.stats.bolts > 0 && report.stormlord.stats.blinks > 0, '雷霆君主应放天雷和瞬移');
+A(report.broodmother && report.broodmother.maxPools > 0, '腐沼毒母应放毒池');
+A(report.voideye && report.voideye.stats.pulls > 0 && report.voideye.stats.rings > 0, '虚空之眼应放引力和螺旋弹');
+A(report.stage6 && report.stage6.ground === 'ground_blight' && report.stage6.seen.includes('毒蛛') && report.stage6.final === 'broodmother', '第 6 关');
+A(report.stage7 && report.stage7.ground === 'ground_abyss' && report.stage7.seen.includes('暗影') && report.stage7.final === 'voideye', '第 7 关');
+A(report.menu && report.menu.maxPage >= 1, '主菜单应有第二页');
 
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
