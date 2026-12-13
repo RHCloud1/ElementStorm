@@ -27,9 +27,10 @@ function fusedChars(inst) {
 // "土属性 · 抗 电 毒 · 弱 水"
 function elementLine(def) {
   const parts = [];
-  if (def.element && ELEMENTS[def.element]) parts.push(`${ELEMENTS[def.element].name}属性`);
+  const el = (k) => ELEMENTS[k] || MAIN_ELEMENTS[k]; // 光 / 暗也要显示中文名（虚空之眼：抗暗、弱光）
+  if (def.element && el(def.element)) parts.push(`${el(def.element).name}属性`);
   const m = def.elementMul || {};
-  const name = (k) => (ELEMENTS[k] ? ELEMENTS[k].name : k);
+  const name = (k) => (el(k) ? el(k).name : k);
   const res = Object.keys(m).filter((k) => m[k] < 1).map(name);
   const weak = Object.keys(m).filter((k) => m[k] > 1).map(name);
   if (res.length) parts.push(`抗 ${res.join(' ')}`);
