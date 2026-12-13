@@ -12,8 +12,8 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm`（本机）；GitHub https://github.com/RHCloud1/ElementStorm ，直接推 `main` |
 | 当前阶段 | 战斗体系、关卡制（P3 大部分）、本地存档 / 继续游戏、起始元素 + 觉醒、元素累积、音效、Logo、**安卓外壳 + 初版 APK v0.1.0** 都已完成；用户在手机 / 测试网址上试玩、边玩边提意见 |
-| 下一步 | 12-13 这批（土系收紧、测试面板第二版、电觉醒、新关卡 6/7 + 4 个新 Boss、两版 APK）**测试机宕机没能实测**——测试机恢复后先部署并跑 `check-1213.mjs` + 回归；之后按 0.3「待办」继续 |
-| 测试网址 | 地址 / 账号只写在记忆文件里（仓库公开）；部署、测试脚本见第 9 节 |
+| 下一步 | v0.1.1（12-13 这批：土系收紧、测试面板第二版、电觉醒、新关卡 6/7 + 4 个新 Boss、两版 APK）已构建，等用户实机反馈（尤其新 Boss / 新关卡难度）；之后按 0.3「待办」继续 |
+| 测试网址 | **测试机 2026-12-13 已过期，目前没有测试网址**；测试改在 GitHub Actions 里跑（`android.yml` 的 `check` 任务 = `tools/test/ci.sh`，见 9.2），用户用测试版 APK 试玩 |
 | APK | Release v0.1.0（预发布）`ElementStorm-0.1.0.apk`；工作流 `.github/workflows/android.yml`（手动触发，**用户说"构建"才跑**）；**12-13 起每次构建出两版**：`ElementStorm-X.apk` 正式版（无测试面板）+ `ElementStorm-X-test.apk` 测试版（可随便选技能，包名 `.test`，可同时安装） |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md`（服务器 IP、SSH、部署命令都在里面） |
 | 仓库可见性 | **当前公开**，用户实机测试通过后改回私有 |
@@ -572,7 +572,8 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 - 用户：之后构建都构建两版，一版可以随便选择技能、一版普通正常 → `android/build.sh` 的 `VARIANT`（见 9.4），工作流每次出两个 APK。
 - 用户：选技能菜单有问题——上面每个技能各自的强化保留；下面选中一个元素后它的所有组合和相关的全部高亮，再选一个元素高亮它们的唯一组合；元素选择栏不给技能、只筛选；底下的技能选了就直接获得、不做冲突判定 → `DebugScene` 第二版（见 0.3）。
 - 用户：电属性终极形态应该保留普通闪电并随即召唤天雷 → 天雷觉醒：连锁闪电照常放，每放一次紧接着劈下 3 道天雷（间隔 0.09 秒，屏幕内随机敌人），另外每 0.6 秒一道背景天雷（原来只有每 0.35 秒一道）。
-- **测试情况**：测试机（记忆文件里的 VPS）整段时间 No route to host，没能部署和跑测试；本机没有 JS 引擎，只做了人工代码检查 + 新贴图预览。新测试 `check-1213.mjs` 写好待跑。
+- **测试情况**：测试机（记忆文件里的 VPS）整段时间 No route to host，用户确认**已过期**。改成在 GitHub Actions 构建前跑检查：`tools/test/ci.sh`（全部 JS `node --check` + Playwright 跑 `check-1213` / `smoke` / `check-fusions`，页面报错或断言失败就不打包），截图上传为 artifact `ElementStorm-ci-shots`。实测：岩盾满级三段半径 90 / 117 / 144；贴身 25 → 推开 57、中间 55 → 35、边缘 80 → 17；面板 选风 8 个组合高亮、风 + 火只亮火焰旋风、8 个技能同时存在不消耗、存档恢复键一致；天雷 3 秒 4 次连锁 + 16 道天雷；4 个新 Boss 技能全部触发、半血狂暴、抗性正确；第 6 / 7 关刷出新怪；check-fusions 36 组、冒烟测试 0 报错。截图发现 Boss 抗性一行"抗 void · 弱 light"没有中文名 → 已修（92bd515，v0.1.1 之后，下次构建带上）。
+- 用户说"构建" → **v0.1.1**（预发布）：`ElementStorm-0.1.1.apk`（正式版，`DEBUG_PANEL = false`）+ `ElementStorm-0.1.1-test.apk`（测试版，包名 `.test`、桌面名"元素风暴测试"）；已下载核对两个包的面板开关 / 包名 / 桌面名。仍是临时密钥签名（Secrets 未设置）。
 
 ### 2026-12-12 · 交接整理（用户：准备关闭窗口，让下一个窗口接任，要求记录详细）
 - 重写第 0 节（接手须知、工作规则含测试机踩坑和权限限制、按元素整理的用户偏好、完成情况与待办）、第 4.1～4.5 节（起始元素 / 觉醒表和 36 组融合表由配置自动生成，保证和代码一致）、4.8、第 2 节技术方案 / 模块表、第 6 节阶段表、第 9 节（测试服务器、部署命令、全部测试脚本和时长、美术、APK 构建与签名）；README 更新；记忆文件更新。
@@ -684,6 +685,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 ## 9. 测试、部署与构建
 
 ### 9.1 测试服务器与部署
+- **2026-12-13 起测试机已过期**，下面是原来的做法（换新测试机时照做）；现在的自动测试见 9.2 的 `ci.sh`。
 - **测试服务器**：地址 / SSH 只写在记忆文件 `project-elementstorm.md`（仓库公开）。静态网页由 systemd 服务 `elementstorm-web` 提供：`/opt/elementstorm/serve.py`（= 仓库 `tools/test/serve.py`，:8080，所有响应 `Cache-Control: no-cache`），目录 `/opt/elementstorm/www`。用户用测试网址在手机浏览器上试玩。
 - **部署**（在仓库根目录，`S` = 记忆文件里的 ssh 命令）：
   `tar -C www -czf - . | $S 'rm -rf /opt/elementstorm/www.new && mkdir -p /opt/elementstorm/www.new && tar -C /opt/elementstorm/www.new -xzf - && rm -rf /opt/elementstorm/www && mv /opt/elementstorm/www.new /opt/elementstorm/www'`
@@ -709,6 +711,8 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 | `vis-levels.mjs`、`vis-guard.mjs`、`vis-skills.mjs`、`vis-deathfx.mjs`、`vis-laser-bolt.mjs` | 早期的特效截图脚本（等级底色、岩盾、技能、击杀特效、激光闪电） | |
 
 改了战斗相关代码，至少跑 `check-fusions` + `check-starter` + `smoke`；改关卡 / 存档跑 `check-stages`。
+
+**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + Playwright 跑 `check-1213` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。`android.yml` 的 `check` 任务先跑它，过了才打包；截图在 artifact `ElementStorm-ci-shots`（`gh run download <id> -n ElementStorm-ci-shots`）。目前只能跟构建一起跑（要单独跑可以加一个只含 check 任务的工作流）。
 
 ### 9.3 美术
 - `python3 tools/art/build.py`（全部）或 `python3 tools/art/build.py 名字…`（只生成指定贴图，例如 `logo ground_lava wolf`）→ `www/assets/sprites/*.png`，同时重写 `www/src/config/palette.js`（不要手改）。新贴图要加进 `BootScene.SPRITE_KEYS`。
