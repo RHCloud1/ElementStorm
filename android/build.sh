@@ -5,7 +5,13 @@
 #
 # 签名：ELEMENTSTORM_KEYSTORE（PKCS12 文件）、ELEMENTSTORM_KEYSTORE_PASS、ELEMENTSTORM_KEY_ALIAS（默认 elementstorm）。
 # 没有时用临时密钥签名（这样的 APK 不能覆盖安装正式密钥签名的版本）。
+#
+# VARIANT（用户 12-13：每次构建都出两版）：
+#   normal（默认）→ ElementStorm-<ver>.apk，正式版：测试技能面板关掉（DEBUG_PANEL = false）
+#   test          → ElementStorm-<ver>-test.apk，测试版：技能面板打开（随便选技能），
+#                   包名 cc.rhcloud.elementstorm.test、桌面名"元素风暴测试"，可以和正式版同时装在一台手机上（存档各自独立）
 set -eu
+variant=${VARIANT:-normal}
 out=$(mkdir -p "${1:-dist}" && cd "${1:-dist}" && pwd)
 ver=${VERSION:-0.1.0}
 ver=${ver#v}
@@ -20,14 +26,31 @@ fi
 JAR=$PLATFORM/android.jar
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-echo "build-tools $BT, platform $JAR, version $ver ($code)"
+echo "build-tools $BT, platform $JAR, version $ver ($code), variant $variant"
 
 # 网页游戏 → assets/www（测试工具不打进去）
 mkdir -p "$work/assets"
 cp -r www "$work/assets/www"
+cp -r "$src/res" "$work/res"
+cfg=$work/assets/www/src/config/game.js
+case $variant in
+normal)
+	sed -i 's/^export const DEBUG_PANEL = true;/export const DEBUG_PANEL = false;/' "$cfg"
+	grep -q '^export const DEBUG_PANEL = false;' "$cfg"
+	rename="" suffix=""
+	;;
+test)
+	sed -i 's/^export const DEBUG_PANEL = false;/export const DEBUG_PANEL = true;/' "$cfg"
+	grep -q '^export const DEBUG_PANEL = true;' "$cfg"
+	sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">元素风暴测试</string>|' "$work/res/values/strings.xml"
+	rename="--rename-manifest-package cc.rhcloud.elementstorm.test" suffix="-test"
+	;;
+*) echo "unknown VARIANT $variant" >&2; exit 1 ;;
+esac
 
-"$BT/aapt2" compile --dir "$src/res" -o "$work/res.zip"
-"$BT/aapt2" link -o "$work/base.apk" -I "$JAR" --manifest "$src/AndroidManifest.xml" \
+"$BT/aapt2" compile --dir "$work/res" -o "$work/res.zip"
+# shellcheck disable=SC2086
+"$BT/aapt2" link -o "$work/base.apk" -I "$JAR" --manifest "$src/AndroidManifest.xml" $rename \
 	--java "$work/gen" --min-sdk-version 24 --target-sdk-version 35 \
 	--version-code "$code" --version-name "$ver" -A "$work/assets" "$work/res.zip"
 
@@ -50,7 +73,7 @@ if [ -z "$ks" ]; then
 	keytool -genkeypair -keystore "$ks" -storetype PKCS12 -storepass "$pass" -alias "$alias" \
 		-keyalg RSA -keysize 2048 -validity 3650 -dname CN=throwaway >/dev/null 2>&1
 fi
-name=ElementStorm-$ver.apk
+name=ElementStorm-$ver$suffix.apk
 ELEMENTSTORM_KEYSTORE_PASS=$pass "$BT/apksigner" sign --ks "$ks" --ks-type PKCS12 \
 	--ks-pass env:ELEMENTSTORM_KEYSTORE_PASS --ks-key-alias "$alias" --out "$out/$name" "$work/aligned.apk"
 rm -f "$out/$name.idsig"

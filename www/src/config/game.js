@@ -2,7 +2,8 @@
 // 颜色统一来自 palette.js（由 tools/art/palette.py 生成）。
 import { HEX, CSS } from './palette.js';
 
-// 测试用技能面板（HUD 左上"技"按钮，scenes/DebugScene.js）：测试期打开，正式版改成 false
+// 测试用技能面板（HUD 左上"技"按钮，scenes/DebugScene.js）：仓库里保持 true（测试网址用）；
+// APK 由 android/build.sh 按版本改写：正式版 false、测试版 true（这一行的格式不要改，构建脚本靠它匹配）
 export const DEBUG_PANEL = true;
 
 export const GAME_WIDTH = 720;
