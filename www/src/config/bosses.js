@@ -33,6 +33,14 @@ export const BOSS = {
 //   summon 在身边召唤一圈小怪
 //   volley 朝玩家扇形发射 count 发弹幕（spread = 扇形总角度，弧度），碰到玩家受伤
 //   pools  在玩家附近 scatter 范围内画 count 个预警圈，落下后变成持续 life 秒的伤害地面（每 0.6 秒结算一次）
+//          color / core（可选）：地面颜色（默认 Boss 颜色 / 火）
+// 12-13 新增（每关专属 Boss）：
+//   volley / ring 的 chill：打中玩家后减速 40%，持续 chill 秒
+//   ring   以 Boss 为中心朝四周一圈发射 count 发弹；waves 波、每波间隔 waveGap 秒、每波转 twist 弧度（螺旋）
+//   bolts  在玩家附近 scatter 范围画 count 个小预警圈（第一个在脚下），warn 秒后天雷劈下
+//   blink  在玩家附近 near 距离处显示落点预警，warn 秒后瞬移过去
+//   pull   引力：time 秒内把玩家往 Boss 拉（force 像素 / 秒，走路能顶住但很吃力），离 Boss 140 以内不再拉
+//   enrage 狂暴（多阶段）：血量低于 at 时技能计时 × speed，并加入 add 里的技能
 export const BOSS_SKILLS = {
   golem: {
     slam: { every: 4.5, warn: 1.0, radius: 170, damage: 26 },
@@ -49,5 +57,33 @@ export const BOSS_SKILLS = {
     pools: { every: 5, count: 3, warn: 0.9, radius: 95, life: 4.5, damage: 10, scatter: 170 },
     volley: { every: 4.2, count: 5, spread: 0.7, speed: 290, damage: 16, radius: 14, life: 3.5 },
     summon: { every: 12, count: 6, type: 'slime', radius: 90 },
+  },
+  // 霜冠女巫（第 4 关关底）：扇形冰锥（减速）+ 一圈寒冰弹 + 召唤冰狼；狂暴后寒冰弹变成两波
+  frostwitch: {
+    volley: { every: 3.4, count: 9, spread: 1.4, speed: 220, damage: 12, radius: 14, life: 4, chill: 1.6 },
+    ring: { every: 7, count: 16, speed: 180, damage: 12, radius: 13, life: 4.5, chill: 1.2 },
+    summon: { every: 14, count: 3, type: 'wolf', radius: 130 },
+    enrage: { at: 0.5, speed: 1.3, add: { ring: { every: 7, count: 16, speed: 190, damage: 12, radius: 13, life: 4.5, chill: 1.2, waves: 2, waveGap: 0.35, twist: 0.2 } } },
+  },
+  // 雷霆君主（第 5 关关底，多阶段）：天雷（脚下 + 周围一串预警圈）+ 瞬移 + 召唤雷灵；狂暴后更快、加螺旋电弹
+  stormlord: {
+    bolts: { every: 3.6, count: 5, warn: 0.9, radius: 70, damage: 20, scatter: 220 },
+    blink: { every: 9, warn: 0.7, near: [200, 260] },
+    summon: { every: 13, count: 4, type: 'wisp', radius: 120 },
+    enrage: { at: 0.5, speed: 1.4, add: { ring: { every: 6, count: 12, speed: 200, damage: 14, radius: 13, life: 4, waves: 3, waveGap: 0.25, twist: 0.13 } } },
+  },
+  // 腐沼毒母（第 6 关关底）：毒池 + 毒液扇射 + 一大群毒蛛
+  broodmother: {
+    pools: { every: 5, count: 4, warn: 0.9, radius: 90, life: 5, damage: 10, scatter: 190, color: 0x6aa61c, core: 0xc6e85c },
+    volley: { every: 3.8, count: 5, spread: 0.8, speed: 240, damage: 14, radius: 14, life: 4 },
+    summon: { every: 10, count: 8, type: 'spider', radius: 110 },
+    enrage: { at: 0.5, speed: 1.3 },
+  },
+  // 虚空之眼（第 7 关关底）：引力（把你往它身上拉）+ 螺旋虚空弹 + 召唤暗影；狂暴后更快
+  voideye: {
+    pull: { every: 10, time: 2.6, force: 120 },
+    ring: { every: 5, count: 12, speed: 170, damage: 14, radius: 14, life: 5, waves: 3, waveGap: 0.25, twist: 0.13 },
+    summon: { every: 12, count: 4, type: 'shade', radius: 140 },
+    enrage: { at: 0.5, speed: 1.4 },
   },
 };

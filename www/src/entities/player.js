@@ -62,7 +62,9 @@ export class Player {
     this.time += dt;
     this.syncVisuals();
     if (!this.alive) return;
-    const speed = this.stats.moveSpeed;
+    // 减速（12-13 霜冠女巫的寒冰弹）：slowT 秒内移速 × (1 - slowMul)
+    if (this.slowT > 0) this.slowT -= dt;
+    const speed = this.stats.moveSpeed * (this.slowT > 0 ? 1 - (this.slowMul || 0) : 1);
     if (dir.x !== 0 || dir.y !== 0) {
       this.sprite.x += dir.x * speed * dt;
       this.sprite.y += dir.y * speed * dt;
@@ -89,6 +91,12 @@ export class Player {
         this.sprite.clearTint();
       }
     }
+    // 被减速时身体染冰蓝（受伤的红色闪过之后）
+    if (this.invuln <= 0) {
+      if (this.slowT > 0) this.sprite.setTint(0x9fd6ff);
+      else if (this.wasSlow) this.sprite.clearTint();
+      this.wasSlow = this.slowT > 0;
+    }
   }
 
   // 护盾（地图道具）：持续期间免疫伤害，身上一圈光罩
@@ -113,6 +121,20 @@ export class Player {
       this.bubble.setVisible(false);
       this.bubbleGlow.setVisible(false);
     }
+  }
+
+  // 被减速（取更长的时间）；外观：冰蓝色调，减速结束恢复
+  chill(time, mul = 0.4) {
+    if (!this.alive) return;
+    this.slowT = Math.max(this.slowT || 0, time);
+    this.slowMul = mul;
+  }
+
+  // 被外力移动（虚空之眼的引力）
+  shove(dx, dy) {
+    if (!this.alive) return;
+    this.sprite.x += dx;
+    this.sprite.y += dy;
   }
 
   // 返回是否真的受到了伤害

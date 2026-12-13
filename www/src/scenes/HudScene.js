@@ -185,6 +185,7 @@ export class HudScene extends Phaser.Scene {
     if (!st) return;
     const names = {};
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
+    for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
     this.add.text(GAME_WIDTH / 2, XP_BAR_H + 70, `第 ${st.n} 关 · ${st.title}`, {
       fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
     }).setOrigin(0.5, 0).setStroke(CSS.void, 4);

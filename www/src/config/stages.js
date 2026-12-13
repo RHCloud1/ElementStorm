@@ -1,6 +1,8 @@
 // 关卡（P3，用户 2026-12-12：做点关卡，地图背景随关卡变化，部分地图部分元素比较强势）。
 // 每关：名字、地面贴图、氛围粒子、时长、刷怪表、数值倍率、Boss 时间表、元素环境（elementBias：该元素伤害倍数，>1 强势、<1 受压制）。
-// 胜利条件：击败关底 Boss（bosses 里 final: true 的那个）。第 6 关起主题循环、倍率递增（stageAt(n)）。
+// 胜利条件：击败关底 Boss（bosses 里 final: true 的那个）。第 8 关起主题循环、倍率递增（stageAt(n)）。
+// 12-13（用户：做一做新的关卡、加一加新的 Boss）：第 4～7 关换成各自的专属关底 Boss（霜冠女巫 / 雷霆君主 / 腐沼毒母 / 虚空之眼），
+// 新增第 6 关 腐毒林地、第 7 关 虚空深渊（新怪：毒蛛、孢子菇、暗影、小眼魔）。
 // 敌人的元素抗性 / 弱点在 config/enemies.js（elementMul），和地图环境叠乘。
 import { HEX } from './palette.js';
 
@@ -61,7 +63,7 @@ export const THEMES = [
       { time: 240, rate: 3.5, rateEnd: 4.9, types: [['bat', 2], ['wolf', 2], ['crystal', 1]] },
       { time: 420, rate: 4.9, rateEnd: 6.3, types: [['wolf', 3], ['crystal', 1], ['bat', 2]] },
     ],
-    bosses: [{ at: 300, id: 'magmafiend' }, { at: 600, id: 'golem', final: true }],
+    bosses: [{ at: 300, id: 'magmafiend' }, { at: 600, id: 'frostwitch', final: true }],
   },
   {
     key: 'storm', name: '雷鸣荒原', ground: 'ground_storm', accent: HEX.thunder,
@@ -75,7 +77,35 @@ export const THEMES = [
       { time: 240, rate: 5.0, rateEnd: 7.0, types: [['bat', 1], ['wisp', 3], ['gargoyle', 1]] },
       { time: 420, rate: 7.0, rateEnd: 9.0, types: [['wisp', 3], ['gargoyle', 2], ['bat', 1]] },
     ],
-    bosses: [{ at: 200, id: 'tidejelly' }, { at: 400, id: 'magmafiend' }, { at: 600, id: 'golem', final: true }],
+    bosses: [{ at: 200, id: 'tidejelly' }, { at: 400, id: 'frostwitch' }, { at: 600, id: 'stormlord', final: true }],
+  },
+  {
+    key: 'blight', name: '腐毒林地', ground: 'ground_blight', accent: HEX.poison,
+    desc: '腐烂的毒林：毒和火（瘴气易燃）都更猛，水被毒液污染',
+    elementBias: { poison: 1.3, fire: 1.2, water: 0.85 },
+    ambient: { tex: 'ember', color: 0xa6e83a, rate: 8, speed: 10, gravityY: -10, scale: 0.5, life: 3400, alpha: 0.5 }, // 飘浮的孢子
+    enemies: ['spider', 'shroom', 'toad'],
+    spawn: [
+      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['spider', 2], ['slime', 1]] },
+      { time: 90,  rate: 3.2, rateEnd: 5.0, types: [['spider', 2], ['shroom', 1], ['toad', 1]] },
+      { time: 240, rate: 5.0, rateEnd: 7.0, types: [['spider', 3], ['shroom', 1], ['toad', 1], ['beetle', 1]] },
+      { time: 420, rate: 7.0, rateEnd: 9.0, types: [['spider', 3], ['shroom', 2], ['toad', 1]] },
+    ],
+    bosses: [{ at: 200, id: 'magmafiend' }, { at: 400, id: 'stormlord' }, { at: 600, id: 'broodmother', final: true }],
+  },
+  {
+    key: 'abyss', name: '虚空深渊', ground: 'ground_abyss', accent: HEX.voidEl,
+    desc: '吞噬光线的深渊：暗被放大，光在这里格外刺眼，火焰黯淡',
+    elementBias: { void: 1.3, light: 1.2, fire: 0.85 },
+    ambient: { tex: 'ember', color: 0xc77dff, rate: 7, speed: 16, gravityY: 12, scale: 0.45, life: 2600, alpha: 0.55 }, // 往下沉的紫色光尘
+    enemies: ['shade', 'eyeling', 'gargoyle'],
+    spawn: [
+      { time: 0,   rate: 1.8, rateEnd: 3.2, types: [['bat', 2], ['shade', 1]] },
+      { time: 90,  rate: 3.2, rateEnd: 5.0, types: [['bat', 1], ['shade', 2], ['eyeling', 1]] },
+      { time: 240, rate: 5.0, rateEnd: 7.0, types: [['shade', 2], ['eyeling', 2], ['gargoyle', 1]] },
+      { time: 420, rate: 7.0, rateEnd: 9.0, types: [['shade', 3], ['eyeling', 2], ['gargoyle', 1], ['bat', 1]] },
+    ],
+    bosses: [{ at: 200, id: 'broodmother' }, { at: 400, id: 'frostwitch' }, { at: 620, id: 'voideye', final: true }],
   },
 ];
 
@@ -86,6 +116,8 @@ const STAGE_MUL = [
   { hp: 1.55, dmg: 1.3, spawn: 1.1 },
   { hp: 1.75, dmg: 1.35, spawn: 1.05 }, // 第 4 关（用户：太难）1.9/1.45/1.15 → 1.75/1.35/1.05
   { hp: 2.3, dmg: 1.6, spawn: 1.2 },
+  { hp: 2.7, dmg: 1.75, spawn: 1.2 },  // 第 6 关 腐毒林地（12-13 新增）
+  { hp: 3.1, dmg: 1.9, spawn: 1.25 },  // 第 7 关 虚空深渊（12-13 新增）
 ];
 const LOOP = { hp: 2.2, dmg: 1.5, spawn: 1.1 };
 

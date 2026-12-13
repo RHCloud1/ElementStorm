@@ -91,6 +91,39 @@ export const ENEMIES = {
     ccMul: 0.5, slowResist: 0.3,   // 韧性高（又厚又硬）
     elementMul: { earth: 0.5, poison: 0.5, thunder: 1.4 },
   },
+  // ---- 12-13 新关卡的怪（用户：做一做新的关卡）----
+  // 林地：毒蛛——成群、很快、脆，抗毒怕火
+  spider: {
+    name: '毒蛛', texture: 'spider',
+    hp: 70, speed: 165, damage: 6, radius: 18, xp: 7, group: 4,
+    knockbackResist: 0, eye: HEX.eyeToxic, anim: 'squash',
+    elementMul: { poison: 0.3, fire: 1.4 },
+  },
+  // 林地：孢子菇——又慢又厚，保持距离喷三发孢子
+  shroom: {
+    name: '孢子菇', texture: 'shroom',
+    hp: 260, speed: 45, damage: 10, radius: 24, xp: 20,
+    knockbackResist: 0.4, eye: HEX.eyeToxic, anim: 'squash',
+    ccMul: 0.8,
+    elementMul: { poison: 0.2, fire: 1.5, wind: 1.3 },
+    behavior: { type: 'ranged', keep: 300, every: 3.2, speed: 200, damage: 8, radius: 12, count: 3, spread: 0.5, color: HEX.poison, core: HEX.poisonCore },
+  },
+  // 深渊：暗影——隔几秒瞬移到你身边，怕光
+  shade: {
+    name: '暗影', texture: 'shade',
+    hp: 150, speed: 120, damage: 10, radius: 20, xp: 14,
+    knockbackResist: 0, eye: HEX.voidRim, anim: 'squash',
+    elementMul: { void: 0.3, light: 1.6 },
+    behavior: { type: 'blink', every: 4.0, minDist: 240, near: [140, 200] },
+  },
+  // 深渊：小眼魔——远程虚空弹，怕光和电
+  eyeling: {
+    name: '小眼魔', texture: 'eyeling',
+    hp: 160, speed: 80, damage: 8, radius: 20, xp: 15,
+    knockbackResist: 0.1, eye: HEX.voidEl, anim: 'squash',
+    elementMul: { void: 0.3, light: 1.5, thunder: 1.2 },
+    behavior: { type: 'ranged', keep: 300, every: 2.8, speed: 250, damage: 10, radius: 13, color: HEX.voidEl, core: HEX.voidRim },
+  },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
   // color = HUD / 特效主色。控制抗性：免疫击飞 / 眩晕；冻结走冻结条（config/bosses.js TENACITY.boss）
@@ -115,6 +148,35 @@ export const ENEMIES = {
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
     elementMul: { fire: 0.3, poison: 0.7, water: 1.5, ice: 1.4 }, // 火：几乎免疫火（含灼烧）、抗毒；怕水和冰
     eye: HEX.eyeMagma,
+  },
+  // ---- 12-13 新 Boss（每关专属关底 Boss；技能见 config/bosses.js）----
+  frostwitch: {
+    name: '霜冠女巫', texture: 'frostwitch', boss: true, element: 'ice', color: HEX.eyeFrost,
+    hp: 2600, speed: 60, damage: 20, radius: 58, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { ice: 0.2, water: 0.7, fire: 1.6, earth: 1.2 },  // 冰：几乎免疫冰、抗水；怕火
+    eye: HEX.eyeFrost,
+  },
+  stormlord: {
+    name: '雷霆君主', texture: 'stormlord', boss: true, element: 'thunder', color: HEX.eyeStorm,
+    hp: 3000, speed: 64, damage: 22, radius: 64, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { thunder: 0.3, wind: 0.7, earth: 1.5, poison: 1.2 }, // 电：几乎免疫电、抗风；怕土（接地）
+    eye: HEX.eyeStorm,
+  },
+  broodmother: {
+    name: '腐沼毒母', texture: 'broodmother', boss: true, element: 'poison', color: HEX.eyeToxic,
+    hp: 3200, speed: 52, damage: 22, radius: 66, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { poison: 0.2, earth: 0.8, fire: 1.5, wind: 1.3 },  // 毒：几乎免疫毒；怕火、怕风吹散
+    eye: HEX.eyeToxic,
+  },
+  voideye: {
+    name: '虚空之眼', texture: 'voideye', boss: true, element: 'void', color: HEX.voidEl,
+    hp: 3600, speed: 55, damage: 24, radius: 62, xp: 0,
+    knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
+    elementMul: { void: 0.25, thunder: 0.8, light: 1.6 },          // 暗：几乎免疫暗；怕光
+    eye: HEX.voidEl,
   },
 };
 

@@ -996,3 +996,278 @@ def gem():
     c.fill(polygon([(cx, cy), r_up, r_dn, bot]), mix(base, BLACK, 0.35))    # 右下暗面
     c.glow(4, 1.3, base)
     return c
+
+
+# ---------------- 12-13 新关卡：地面、小怪、Boss ----------------
+
+def ground_blight():
+    """腐毒林地：黑绿腐土 + 发光的毒绿裂纹"""
+    return ground_tile(seed=69, base='blightGround', light='blightLight', line='blightLine', cracks=7, crack_alpha=0.22, glow=0.7, crack_w=0.6)
+
+
+def ground_abyss():
+    """虚空深渊：近黑的紫色地面 + 淡淡发光的紫色裂隙"""
+    return ground_tile(seed=81, base='abyssGround', light='abyssLight', line='abyssLine', cracks=6, crack_alpha=0.26, glow=0.9, crack_w=0.55)
+
+
+def spider():
+    """毒蛛（林地，成群、快）：圆鼓的腹部 + 小头 + 八条弯折的腿；四只毒绿小眼，腹部发光毒纹"""
+    w, h = 84, 56
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        abdomen = ellipse(cx + dx, 34 + dy, 15, 13)
+        head = ellipse(cx + dx, 18 + dy, 8, 7)
+        legs = []
+        for k, (yy, kx, ky) in enumerate(((20, 22, 6), (25, 28, 14), (31, 28, 26), (36, 22, 36))):
+            for sgn in (-1, 1):
+                kneeX, kneeY = cx + sgn * kx + dx, yy - 10 + k * 2 + dy
+                footX, footY = cx + sgn * (kx + 8) + dx, yy + ky * 0.5 + 6 + dy
+                legs.append(capsule(cx + sgn * 6 + dx, yy + dy, kneeX, kneeY, 1.8))
+                legs.append(capsule(kneeX, kneeY, footX, footY, 1.5))
+        return union(abdomen, head, *legs)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.6)
+    c.fill(ellipse(cx + 3, 36, 10, 9), rgb('enemyMid'), alpha=0.9, mode='atop')
+    tox = rgb('eyeToxic')
+    marks = _glowing(w, h, lambda g: (
+        g.fill(polygon([(cx, 26), (cx + 5, 34), (cx, 44), (cx - 5, 34)]), tox, alpha=0.55),
+        g.fill(circle(cx, 34, 2.2), mix(tox, WHITE, 0.5)),
+    ), 3, 1.3)
+    c.draw(marks, 0, 0)
+    _eyes(c, w, h, [(cx - 4, 16, 0), (cx + 4, 16, 0), (cx - 2, 20, 0), (cx + 2, 20, 0)], tox, r=(1.5, 1.5), hi=False)
+    return c
+
+
+def shroom():
+    """孢子菇（林地，远程孢子）：宽伞盖 + 粗菌柄，伞盖上一圈发光毒斑，菌柄上一双小眼"""
+    w, h = 64, 72
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        top = quad_bezier((cx - 28 + dx, 34 + dy), (cx - 26 + dx, 4 + dy), (cx + dx, 4 + dy), 14)
+        top2 = quad_bezier((cx + dx, 4 + dy), (cx + 26 + dx, 4 + dy), (cx + 28 + dx, 34 + dy), 14)
+        under = quad_bezier((cx + 28 + dx, 34 + dy), (cx + dx, 40 + dy), (cx - 28 + dx, 34 + dy), 10)
+        cap = polygon(path(top, top2, under))
+        stem = polygon([(cx - 9 + dx, 34 + dy), (cx + 9 + dx, 34 + dy), (cx + 12 + dx, 66 + dy), (cx - 12 + dx, 66 + dy)])
+        foot = ellipse(cx + dx, 66 + dy, 15, 4)
+        return union(cap, stem, foot)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.8)
+    c.fill(polygon([(cx - 6, 38), (cx + 8, 38), (cx + 10, 62), (cx - 8, 62)]), rgb('enemyMid'), alpha=0.9, mode='atop')
+    tox = rgb('poisonCore')
+    spots = _glowing(w, h, lambda g: [g.fill(circle(x, y, r), tox, alpha=0.85) for x, y, r in
+                                      ((cx - 14, 20, 3.4), (cx + 2, 12, 4.0), (cx + 15, 22, 3.0), (cx - 4, 26, 2.4), (cx + 20, 30, 2.0), (cx - 21, 29, 2.0))], 4, 1.5)
+    c.draw(spots, 0, 0)
+    _eyes(c, w, h, [(cx - 4, 46, 0.2), (cx + 4, 46, -0.2)], rgb('eyeToxic'), r=(1.8, 2.4))
+    return c
+
+
+def shade():
+    """暗影（深渊，会瞬移）：兜帽幽魂，下摆破碎飘散；品红发光的眼睛"""
+    w, h = 60, 76
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        hood = quad_bezier((cx - 18 + dx, 40 + dy), (cx - 18 + dx, 2 + dy), (cx + 4 + dx, 4 + dy), 14)
+        hood2 = quad_bezier((cx + 4 + dx, 4 + dy), (cx + 22 + dx, 10 + dy), (cx + 20 + dx, 40 + dy), 14)
+        hem = [(cx + 22 + dx, 58 + dy), (cx + 14 + dx, 52 + dy), (cx + 10 + dx, 72 + dy), (cx + 3 + dx, 56 + dy),
+               (cx - 4 + dx, 70 + dy), (cx - 9 + dx, 54 + dy), (cx - 16 + dx, 66 + dy), (cx - 22 + dx, 56 + dy)]
+        robe = polygon(path(hood, hood2, hem))
+        armL = capsule(cx - 16 + dx, 30 + dy, cx - 26 + dx, 46 + dy, 3.2)
+        armR = capsule(cx + 18 + dx, 30 + dy, cx + 27 + dx, 44 + dy, 3.2)
+        return union(robe, armL, armR)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.8)
+    c.fill(ellipse(cx + 1, 22, 10, 10), (0, 0, 0), alpha=0.95, mode='atop')  # 兜帽里漆黑
+    _eyes(c, w, h, [(cx - 4, 22, 0.15), (cx + 5, 22, -0.15)], rgb('voidRim'), r=(2.2, 1.4))
+    return c
+
+
+def eyeling():
+    """小眼魔（深渊，远程）：悬浮的眼球 + 下方几条短触手；紫色虹膜 + 黑色竖瞳"""
+    w, h = 60, 64
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        ball = circle(cx + dx, 26 + dy, 19)
+        parts = [ball]
+        for k, x in enumerate((-12, -4, 4, 12)):
+            px, py = cx + x + dx, 40 + dy
+            for j in range(4):
+                nx = cx + x * (1.1 + j * 0.12) + math.sin(k * 1.7 + j) * 3 + dx
+                ny = 40 + (j + 1) * 5.5 + dy
+                parts.append(capsule(px, py, nx, ny, max(1.2, 3.0 - j * 0.5)))
+                px, py = nx, ny
+        return union(*parts)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.6)
+    v = rgb('voidEl')
+    iris = _glowing(w, h, lambda g: (g.fill(ellipse(cx, 25, 11, 9), v, alpha=0.9), g.fill(ellipse(cx, 25, 6, 5), mix(v, rgb('voidRim'), 0.5))), 4, 1.6)
+    c.draw(iris, 0, 0)
+    c.fill(ellipse(cx, 25, 1.8, 6), (0, 0, 0))
+    c.fill(circle(cx - 4, 21, 1.4), WHITE, alpha=0.8)
+    return c
+
+
+def frostwitch():
+    """霜冠女巫（冰 Boss）：悬浮的长袍身影，头顶一圈冰冠，袍摆是锯齿冰凌，手持冰晶法杖；冰蓝发光"""
+    w, h = 176, 188
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        head = ellipse(cx + dx, 42 + dy, 15, 17)
+        hood = polygon([(cx - 22 + dx, 52 + dy), (cx - 16 + dx, 26 + dy), (cx + dx, 18 + dy), (cx + 16 + dx, 26 + dy), (cx + 22 + dx, 52 + dy)])
+        crown = union(*[polygon([(cx + x - 5 + dx, 26 + dy), (cx + x + dx, 26 - hh + dy), (cx + x + 5 + dx, 26 + dy)])
+                        for x, hh in ((-16, 12), (-8, 20), (0, 28), (8, 20), (16, 12))])
+        shoulders = polygon([(cx - 40 + dx, 66 + dy), (cx - 18 + dx, 52 + dy), (cx + 18 + dx, 52 + dy), (cx + 40 + dx, 66 + dy)])
+        hem = []
+        n = 8
+        for i in range(n + 1):
+            x = cx + 58 - (116 * i) / n
+            hem.append((x + dx, (176 if i % 2 == 0 else 156) + dy))
+        robe = polygon([(cx - 40 + dx, 66 + dy), (cx + 40 + dx, 66 + dy)] + hem)
+        sleeveL = polygon([(cx - 38 + dx, 66 + dy), (cx - 64 + dx, 112 + dy), (cx - 50 + dx, 118 + dy), (cx - 30 + dx, 90 + dy)])
+        sleeveR = polygon([(cx + 38 + dx, 66 + dy), (cx + 62 + dx, 100 + dy), (cx + 50 + dx, 108 + dy), (cx + 30 + dx, 88 + dy)])
+        staff = capsule(cx + 60 + dx, 34 + dy, cx + 54 + dx, 170 + dy, 2.8)
+        return union(head, hood, crown, shoulders, robe, sleeveL, sleeveR, staff)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(polygon([(cx - 26, 74), (cx + 24, 74), (cx + 40, 150), (cx - 38, 152)]), rgb('enemyMid'), alpha=0.9, mode='atop')
+    frost = rgb('eyeFrost')
+    glow = _glowing(w, h, lambda g: (
+        *[g.fill(polygon([(cx + x - 3, 25), (cx + x, 25 - hh + 4), (cx + x + 3, 25)]), mix(frost, WHITE, 0.3), alpha=0.9)
+          for x, hh in ((-16, 12), (-8, 20), (0, 28), (8, 20), (16, 12))],
+        g.fill(ellipse(cx - 6, 44, 3.2, 2.0, 0.2), frost),
+        g.fill(ellipse(cx + 6, 44, 3.2, 2.0, -0.2), frost),
+        g.fill(polygon([(cx + 60, 14), (cx + 69, 32), (cx + 60, 48), (cx + 51, 32)]), frost, alpha=0.9),
+        g.fill(circle(cx + 60, 31, 4), WHITE),
+        g.fill(circle(cx, 96, 7), frost, alpha=0.55),
+        *[g.fill(capsule(cx + x, 150, cx + x * 1.05, 166, 1.3), frost, alpha=0.7) for x in (-42, -14, 14, 42)],
+    ), 5, 1.8)
+    c.draw(glow, 0, 0)
+    return c
+
+
+def stormlord():
+    """雷霆君主（电 Boss）：披甲的巨人，带尖刺的肩甲和角盔，背后一圈雷环；胸口雷核和身上的电纹发蓝紫光"""
+    w, h = 192, 184
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        torso = polygon([(cx - 42 + dx, 62 + dy), (cx + 42 + dx, 62 + dy), (cx + 30 + dx, 128 + dy), (cx - 30 + dx, 128 + dy)])
+        helm = polygon([(cx - 18 + dx, 30 + dy), (cx + 18 + dx, 30 + dy), (cx + 22 + dx, 62 + dy), (cx - 22 + dx, 62 + dy)])
+        hornL = polygon([(cx - 16 + dx, 34 + dy), (cx - 34 + dx, 6 + dy), (cx - 8 + dx, 30 + dy)])
+        hornR = polygon([(cx + 16 + dx, 34 + dy), (cx + 34 + dx, 6 + dy), (cx + 8 + dx, 30 + dy)])
+        padL = polygon([(cx - 40 + dx, 56 + dy), (cx - 76 + dx, 50 + dy), (cx - 86 + dx, 36 + dy), (cx - 72 + dx, 76 + dy), (cx - 40 + dx, 80 + dy)])
+        padR = polygon([(cx + 40 + dx, 56 + dy), (cx + 76 + dx, 50 + dy), (cx + 86 + dx, 36 + dy), (cx + 72 + dx, 76 + dy), (cx + 40 + dx, 80 + dy)])
+        armL = polygon([(cx - 62 + dx, 74 + dy), (cx - 76 + dx, 126 + dy), (cx - 58 + dx, 132 + dy), (cx - 44 + dx, 84 + dy)])
+        armR = polygon([(cx + 62 + dx, 74 + dy), (cx + 76 + dx, 126 + dy), (cx + 58 + dx, 132 + dy), (cx + 44 + dx, 84 + dy)])
+        fists = union(circle(cx - 67 + dx, 134 + dy, 13), circle(cx + 67 + dx, 134 + dy, 13))
+        legs = union(polygon([(cx - 28 + dx, 124 + dy), (cx - 6 + dx, 124 + dy), (cx - 10 + dx, 176 + dy), (cx - 34 + dx, 176 + dy)]),
+                     polygon([(cx + 6 + dx, 124 + dy), (cx + 28 + dx, 124 + dy), (cx + 34 + dx, 176 + dy), (cx + 10 + dx, 176 + dy)]))
+        return union(torso, helm, hornL, hornR, padL, padR, armL, armR, fists, legs)
+
+    st = rgb('thunder')
+    halo = _glowing(w, h, lambda g: g.fill(subtract(circle(cx, 70, 66), circle(cx, 70, 61)), st, alpha=0.55), 4, 1.4)
+    c.draw(halo, 0, 0)
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(polygon([(cx - 28, 70), (cx + 26, 70), (cx + 20, 120), (cx - 22, 122)]), rgb('enemyMid'), alpha=0.9, mode='atop')
+    eye = rgb('eyeStorm')
+    glow = _glowing(w, h, lambda g: (
+        g.fill(polygon([(cx - 14, 44), (cx - 3, 47), (cx - 4, 51), (cx - 14, 49)]), eye),
+        g.fill(polygon([(cx + 14, 44), (cx + 3, 47), (cx + 4, 51), (cx + 14, 49)]), eye),
+        g.fill(circle(cx, 90, 11), st, alpha=0.8),
+        g.fill(circle(cx, 90, 5), WHITE),
+        g.fill(capsule(cx - 4, 80, cx - 16, 70, 1.6), eye),
+        g.fill(capsule(cx - 16, 70, cx - 22, 76, 1.4), eye),
+        g.fill(capsule(cx + 6, 100, cx + 18, 112, 1.6), eye),
+        g.fill(capsule(cx + 18, 112, cx + 14, 120, 1.4), eye),
+        g.fill(capsule(cx - 70, 96, cx - 64, 112, 1.4), eye),
+        g.fill(capsule(cx + 70, 96, cx + 64, 112, 1.4), eye),
+    ), 5, 1.8)
+    c.draw(glow, 0, 0)
+    return c
+
+
+def broodmother():
+    """腐沼毒母（毒 Boss）：巨大的蛛后，鼓胀的腹部上是发光的毒纹，八条粗腿，前面一圈毒绿小眼"""
+    w, h = 200, 160
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        abdomen = ellipse(cx + dx, 96 + dy, 46, 40)
+        thorax = ellipse(cx + dx, 50 + dy, 26, 20)
+        head = ellipse(cx + dx, 30 + dy, 16, 12)
+        fangs = union(polygon([(cx - 8 + dx, 36 + dy), (cx - 12 + dx, 50 + dy), (cx - 4 + dx, 40 + dy)]),
+                      polygon([(cx + 8 + dx, 36 + dy), (cx + 12 + dx, 50 + dy), (cx + 4 + dx, 40 + dy)]))
+        legs = []
+        for k, (yy, kx, fy) in enumerate(((42, 54, 8), (50, 70, 34), (58, 72, 86), (66, 60, 132))):
+            for sgn in (-1, 1):
+                kneeX, kneeY = cx + sgn * kx + dx, yy - 22 + k * 6 + dy
+                footX, footY = cx + sgn * (kx + 26) + dx, fy + 14 + dy
+                legs.append(capsule(cx + sgn * 20 + dx, yy + dy, kneeX, kneeY, 4.2))
+                legs.append(capsule(kneeX, kneeY, footX, footY, 3.4))
+        return union(abdomen, thorax, head, fangs, *legs)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    c.fill(ellipse(cx + 6, 100, 34, 30), rgb('enemyMid'), alpha=0.9, mode='atop')
+    tox = rgb('eyeToxic')
+    core = rgb('poisonCore')
+    glow = _glowing(w, h, lambda g: (
+        g.fill(polygon([(cx, 64), (cx + 16, 92), (cx, 132), (cx - 16, 92)]), tox, alpha=0.6),
+        g.fill(polygon([(cx, 76), (cx + 8, 92), (cx, 116), (cx - 8, 92)]), core, alpha=0.9),
+        g.fill(ellipse(cx - 28, 100, 6, 10, 0.3), tox, alpha=0.6),
+        g.fill(ellipse(cx + 28, 100, 6, 10, -0.3), tox, alpha=0.6),
+        *[g.fill(circle(cx + x, y, r), tox) for x, y, r in ((-6, 26, 2.6), (6, 26, 2.6), (-11, 30, 1.8), (11, 30, 1.8), (-3, 32, 1.5), (3, 32, 1.5))],
+    ), 5, 1.8)
+    c.draw(glow, 0, 0)
+    return c
+
+
+def voideye():
+    """虚空之眼（暗 Boss）：悬浮的巨大眼球，外面一圈尖刺眼睑，下面垂着长触手；紫色虹膜、品红外圈、漆黑竖瞳"""
+    w, h = 188, 196
+    c = Canvas(w, h)
+    cx = w / 2
+    cy = 74
+
+    def body_at(dx, dy):
+        ball = circle(cx + dx, cy + dy, 52)
+        spikes = []
+        for k in range(12):
+            a = k / 12 * math.pi * 2 + 0.13
+            ca, sa = math.cos(a), math.sin(a)
+            tip = 72 if k % 2 == 0 else 64
+            spikes.append(polygon([(cx + ca * 46 - sa * 9 + dx, cy + sa * 46 + ca * 9 + dy),
+                                   (cx + ca * tip + dx, cy + sa * tip + dy),
+                                   (cx + ca * 46 + sa * 9 + dx, cy + sa * 46 - ca * 9 + dy)]))
+        parts = [ball, *spikes]
+        for k, x in enumerate((-36, -18, 0, 18, 36)):
+            px, py = cx + x * 0.8 + dx, cy + 44 + dy
+            for j in range(8):
+                nx = cx + x * (0.8 + j * 0.07) + math.sin(k * 1.4 + j * 0.8) * 8 + dx
+                ny = cy + 44 + (j + 1) * 9 + dy
+                parts.append(capsule(px, py, nx, ny, max(1.6, 6.0 - j * 0.6)))
+                px, py = nx, ny
+        return union(*parts)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.4)
+    v = rgb('voidEl')
+    rim = rgb('voidRim')
+    glow = _glowing(w, h, lambda g: (
+        g.fill(subtract(circle(cx, cy, 36), circle(cx, cy, 31)), rim, alpha=0.9),
+        g.fill(circle(cx, cy, 31), v, alpha=0.9),
+        g.fill(circle(cx, cy, 18), mix(v, rim, 0.45)),
+    ), 6, 1.9)
+    c.draw(glow, 0, 0)
+    c.fill(ellipse(cx, cy, 5, 24), (0, 0, 0))
+    c.fill(ellipse(cx - 12, cy - 13, 5, 3.4, -0.6), WHITE, alpha=0.8)
+    return c

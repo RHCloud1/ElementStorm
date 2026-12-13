@@ -1,12 +1,12 @@
 // 主菜单 + 选关（P3.2，用户：做成本地存档，每次进去可以接着上次的玩；做点关卡）。
 // 上方：标题、持有金币；有进行中的一局时显示"继续"大按钮（读 Save.run，进游戏后 run-save.js 恢复）。
-// 下方：关卡卡片（每页 5 关；第 6 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
+// 下方：关卡卡片（每页 5 关；7 个主题，第 8 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
 // 标题下面一行"主武器"：显示当前装备的主武器，点进 WeaponSelect 更换（用户：主武器选了以后永久生效，推关解锁新的）。
 // 点关卡 → 直接用装备的主武器开局。有进行中的一局时先确认放弃。startStage(n) / continueRun() 也给测试脚本调用。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
-import { stageAt, biasText, THEMES } from '../config/stages.js';
+import { stageAt, biasText } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
@@ -19,7 +19,7 @@ const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
 const CARD_H = 128;
 const GAP = 10;
-const PER_PAGE = THEMES.length;
+const PER_PAGE = 5; // 一页放得下 5 张卡片（主题 12-13 起有 7 个，第二页 = 第 6～10 关）
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -34,6 +34,7 @@ export class MenuScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     this.names = {};
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;
+    for (const k in MAIN_ELEMENTS) this.names[k] = MAIN_ELEMENTS[k].name; // 光 / 暗（深渊的元素环境）
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
     this.add.image(cx, 130, 'logo').setScale(0.82).setAlpha(0.28); // 徽标（tools/art sprites.logo）做标题背景
@@ -116,7 +117,7 @@ export class MenuScene extends Phaser.Scene {
       const card = this.makeStageCard(cx, y, stageAt(n), n <= unlocked, k);
       this.cards.push(card);
     }
-    // 翻页（通关第 5 关后出现"噩梦"关卡）
+    // 翻页（通关第 5 关后出现第二页）
     if (this.maxPage > 0) {
       const y = this.listTop + PER_PAGE * (CARD_H + GAP) + 30;
       const pageText = this.add.text(cx, y, `${this.page + 1} / ${this.maxPage + 1}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);

@@ -31,6 +31,9 @@ PALETTE = {
     'lavaGround':  '#170c0a', 'lavaLight':  '#22120e', 'lavaLine':  '#ff5a1f',
     'iceGround':   '#0c1824', 'iceLight':   '#15283a', 'iceLine':   '#7cc4e6',
     'stormGround': '#100d1f', 'stormLight': '#191530', 'stormLine': '#6a5cff',
+    # 12-13 新关卡：第 6 关 腐毒林地 / 第 7 关 虚空深渊
+    'blightGround': '#0c130a', 'blightLight': '#142010', 'blightLine': '#7acc2a',
+    'abyssGround':  '#0b0713', 'abyssLight':  '#150e22', 'abyssLine':  '#9b30ff',
 
     # 主角
     'cloak':       '#2a2650',
