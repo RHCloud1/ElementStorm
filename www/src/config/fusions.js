@@ -76,8 +76,8 @@ export const PAIRS = [
   { els: ['ice', 'water'], host: 'orbit', name: '冰潮环', desc: '冰锥 +2、伤害 ×2.2；每 2.6 秒爆出一圈寒潮，把范围内的敌人直接冻住', mods: { countAdd: 2, sizeMul: 1.2, knockback: 120, frostNova: 2.6, novaRadius: 230 }, dual: true, dmgMul: 2.2 },
   // 冰土 冻土（用户：范围减速 + 多次击中冻结）：岩盾 ← 霜棱环。身边常驻冻土减速；震地变冰震（更大、更频繁，叠寒冷 3 次冻结）；仍然挡伤害
   // 用户 2026-12-12：冻土频率略微降低、太强 → pulseMul 0.5→0.65（满级岩盾 3.2 秒 → 冰震约每 1.6 秒 改为约每 2.1 秒）
-  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围更大、约每 2 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
-    mods: { quakeRadiusMul: 1.35, pulseMul: 0.65, frostAura: 170, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
+  { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围略大、约每 2 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
+    mods: { quakeRadiusMul: 1.12, pulseMul: 0.65, frostAura: 135, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   // 冰火两重天（第一版）：领域每次结算先冰后火——冰打在灼烧的敌人身上触发融化 ×2，随后火又重新点燃，持续融化
   { els: ['ice', 'fire'], host: 'flame', name: '冰火两重天', desc: '冰火交织的喷射：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，火焰更长，伤害 ×1.6',
     mods: { lengthMul: 1.15 }, dual: true, dmgMul: 1.6 },
@@ -109,8 +109,8 @@ export const PAIRS = [
   // 毒冰棱（用户 12-12：毒直接没了，视觉很重要）→ 冰锥裹黑绿毒雾、拖毒雾尾巴、冒毒泡；冰锥扫过的一圈持续叠中毒（mod toxMist）
   { els: ['ice', 'poison'], host: 'orbit', name: '毒冰棱', desc: '冰锥裹着毒雾：命中叠寒冷 + 中毒，冰锥扫过的一圈每 0.5 秒给圈上的敌人叠中毒，冰锥 +1，伤害 ×2.2',
     mods: { countAdd: 1, toxMist: true, bandMul: 0.6 }, dual: true, dmgMul: 2.2 },
-  { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.25、更频繁；碰撞减伤照常，伤害 ×2',
-    mods: { quakeRadiusMul: 1.25, pulseMul: 0.7 }, dual: true, dmgMul: 2 },
+  { els: ['poison', 'earth'], host: 'guard', name: '腐蚀岩盾', desc: '震地的岩刺带毒：眩晕 + 中毒叠层，震地范围 ×1.1、更频繁；碰撞减伤照常，伤害 ×2',
+    mods: { quakeRadiusMul: 1.1, pulseMul: 0.7 }, dual: true, dmgMul: 2 },
   // 光毒：蚀骨射线（用户 12-12：光毒没试过，看看能不能改；原"腐蚀射线"目标周围中毒）→ 目标脚下不断滴毒液成毒滩，光束对中毒的敌人每层 +8% 伤害
   { els: ['poison', 'light'], host: 'laser', name: '蚀骨射线', desc: '毒光束：目标脚下每 0.6 秒滴下一滩毒液（3 秒，范围内敌人持续中毒），光束对中毒的敌人每层中毒伤害 +8%（最多 10 层 = +80%），伤害 ×2.2',
     mods: { toxEvery: 0.6, toxRadius: 75, toxLife: 3, toxMul: 0.4, toxPerStack: 0.08 }, dmgMul: 2.2 },
@@ -123,9 +123,9 @@ export const PAIRS = [
   // 光土：裂地光束（用户 12-12：光土的不好；原"岩爆射线"目标周围岩爆）→ 光束在地上烧出裂缝，每 0.8 秒整条线爆出岩刺：
   // 线上的敌人受伤、短暂眩晕、被推到光束两侧
   // 磐石射线（用户 12-12：光土怪怪的、光不给穿透；裂地光束代码保留不用）→ 每 1 秒目标脚下爆出一圈岩刺：目标 1.5 倍伤害，周围敌人被往远处震开、突进被打断
-  { els: ['earth', 'light'], host: 'laser', name: '磐石射线', desc: '更粗的光束，每 1 秒在目标脚下爆出一圈岩刺：目标受到 1.5 倍伤害，周围的敌人被往远离你的方向震开（并打断突进），伤害 ×2.4',
-    mods: { widthMul: 1.3, rockEvery: 1, rockMul: 1.5, rockRadius: 90, rockPush: 260 }, dmgMul: 2.4 },
-  { els: ['void', 'earth'], host: 'guard', name: '重力震地', desc: '震地带着重力：每段震地额外造成最大生命 3% 伤害，被震到的敌人被重力压住减速 45%（1.5 秒），震地范围 ×1.2，伤害 ×2', mods: { pctHp: 0.03, quakeRadiusMul: 1.2, gravSlow: 0.45, gravTime: 1.5 }, dmgMul: 2 },
+  { els: ['earth', 'light'], host: 'laser', name: '磐石射线', desc: '更粗的光束，每 1 秒在目标脚下爆出一圈岩刺：目标受到 1.5 倍伤害，周围的敌人被往远离你的方向震开（离岩刺越近震得越远，并打断突进），伤害 ×2.4',
+    mods: { widthMul: 1.3, rockEvery: 1, rockMul: 1.5, rockRadius: 75, rockPush: 240 }, dmgMul: 2.4 },
+  { els: ['void', 'earth'], host: 'guard', name: '重力震地', desc: '震地带着重力：每段震地额外造成最大生命 3% 伤害，被震到的敌人被重力压住减速 45%（1.5 秒），震地范围 ×1.1，伤害 ×2', mods: { pctHp: 0.03, quakeRadiusMul: 1.1, gravSlow: 0.45, gravTime: 1.5 }, dmgMul: 2 },
 ];
 
 // 技能的元素（主武器：激光 = 光、虚空 = 暗）

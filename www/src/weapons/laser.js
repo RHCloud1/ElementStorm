@@ -13,6 +13,7 @@
 // 目标选择（用户最终版）：离玩家最近的，但精英 / Boss 优先——范围内有精英或 Boss 就打最近的那只，正在打小怪时精英 / Boss 进入范围会立刻转过去；融合光束射程至少 ×1.3
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
+import { knockFalloff } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { WeaponBase } from './weapon-base.js';
@@ -629,7 +630,8 @@ export class Laser extends WeaponBase {
       const dx = e.x - player.x;
       const dy = e.y - player.y;
       const dd = Math.hypot(dx, dy) || 1;
-      const k = push * (1 - (e.kbResist || 0)) * Math.min(1, e.ccMul ?? 1);
+      // 用户 12-13：土的击退跟距离成反比（离岩刺中心越近震得越远）
+      const k = push * knockFalloff(Math.hypot(e.x - x, e.y - y), R) * (1 - (e.kbResist || 0)) * Math.min(1, e.ccMul ?? 1);
       e.kbX += (dx / dd) * k;
       e.kbY += (dy / dd) * k;
     }

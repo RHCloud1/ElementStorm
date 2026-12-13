@@ -19,20 +19,46 @@ export class ChainLightning extends WeaponBase {
     const { player } = this.ctx;
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
-      if (this.fire()) this.timer = this.stats.cooldown * player.stats.cooldownMul;
-      else this.timer = 0.1;
+      if (this.fire()) {
+        this.timer = this.stats.cooldown * player.stats.cooldownMul;
+        this.queueSky();
+      } else this.timer = 0.1;
     }
     this.skyStrikes(dt);
   }
 
-  // 天雷（电的第二档觉醒，用户 12-12：电的大招没看出效果 → 全图随机召唤闪电劈向地面）：
-  // 每 skyStrike 秒，从天上劈一道雷到屏幕内随机一个敌人（没有敌人就劈地面）：半径 skyRadius 范围伤害 + 感电
+  // 天雷（电的第二档觉醒）：
+  //   12-12 用户：电的大招没看出效果 → 全图随机召唤闪电劈向地面
+  //   12-13 用户：终极形态应该保留普通闪电，并随即召唤天雷 → 普通连锁闪电照常打；每放一次连锁闪电，
+  //   紧接着从天上劈下 skyPerCast 道天雷（间隔 0.09 秒），各自劈向屏幕内随机一个敌人；
+  //   另外每 skyStrike 秒还有一道背景天雷（没在放闪电时也有雷）。每道：半径 skyRadius 范围伤害 + 感电
+  queueSky() {
+    const n = this.mod('skyPerCast', 0);
+    if (n <= 0) return;
+    const q = this.skyQueue || (this.skyQueue = []);
+    for (let i = 0; i < n; i++) q.push(0.06 + i * 0.09);
+  }
+
   skyStrikes(dt) {
     const every = this.mod('skyStrike', 0);
     if (every <= 0 || !this.ctx.player.alive) return;
+    const q = this.skyQueue;
+    if (q) {
+      for (let i = q.length - 1; i >= 0; i--) {
+        q[i] -= dt;
+        if (q[i] <= 0) {
+          q.splice(i, 1);
+          this.skyBolt();
+        }
+      }
+    }
     this.skyT = (this.skyT ?? every) - dt;
     if (this.skyT > 0) return;
     this.skyT = every * this.ctx.player.stats.cooldownMul;
+    this.skyBolt();
+  }
+
+  skyBolt() {
     const { scene, enemies, grid, combat, player } = this.ctx;
     const view = scene.cameras.main.worldView;
     const inView = enemies.list.filter((e) => !e.dead && view.contains(e.x, e.y));

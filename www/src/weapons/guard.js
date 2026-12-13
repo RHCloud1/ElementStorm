@@ -10,6 +10,7 @@ import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { ELEMENTS } from '../config/elements.js';
 import { blockCircle } from '../systems/shotblock.js';
+import { knockFalloff } from '../core/math.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_STONES = 4;
@@ -147,6 +148,7 @@ export class Guard extends WeaponBase {
   // 开始一次震地：第一段立刻，后面的段每隔 waveGap 秒
   quake() {
     this.quakeCount = (this.quakeCount || 0) + 1; // 测试脚本读取
+    this.quakeTag = {}; // 标记"这次震地已经击退过"（每次震地一个新对象，多个岩盾实例互不影响）
     const n = this.stats.waves;
     this.wave(0);
     for (let i = 1; i < n; i++) this.waves.push({ t: this.def.waveGap * i, i });
@@ -169,7 +171,14 @@ export class Guard extends WeaponBase {
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
       if (e.dead) continue;
       this.waveHits++;
-      this.hit(e, dmg, player.x, player.y, 240); // × 土的击退倍率 2 → 强击退
+      // 用户 12-13：击飞太远 → 一次震地（多段）每只怪只被击退一次（第一段打到它的那段），
+      // 力度跟距离成反比：贴身的飞得远（约 55 像素），边缘的只轻推一下
+      let kb = 0;
+      if (e.quakeMark !== this.quakeTag) {
+        e.quakeMark = this.quakeTag;
+        kb = this.def.knock * knockFalloff(Math.hypot(e.x - player.x, e.y - player.y), r);
+      }
+      this.hit(e, dmg, player.x, player.y, kb); // × 土的击退倍率 2
       // 重力震地（暗土）：被震到的敌人被重力压住减速
       const gs = this.mod('gravSlow', 0);
       if (gs > 0 && !e.dead) {

@@ -13,14 +13,16 @@ export function snapshot(gs) {
   const w = gs.weapons;
   const bd = gs.bosses;
   const weapons = [];
-  for (const [id, inst] of w.owned) {
+  for (const [key, inst] of w.owned) {
     weapons.push({
-      id,
+      id: inst.id,
+      key: key !== inst.id ? key : undefined, // 测试面板加的独立实例（pair:n / awk:id），和同名技能同时存在
       level: inst.level,
       fused: inst.fused || null,
       pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,
-      result: !!(inst.fusion && inst.fusion.result === id),
+      result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
+      locked: !!inst.locked,
     });
   }
   return {
@@ -54,6 +56,19 @@ export function restore(gs, snap) {
   w.consumed.clear();
   for (const s of snap.weapons) {
     const pair = s.pair >= 0 ? PAIRS[s.pair] : null;
+    if (s.key) {
+      // 测试面板加的独立实例：照原样重建在原来的键下
+      if (!REGISTRY[s.id]) continue;
+      const R = new REGISTRY[s.id](w.ctx);
+      R.level = Math.min(s.level, w.maxLevel(s.id));
+      if (pair && s.result) R.fusion = pair;
+      else if (pair && s.fused) R.fuse(s.fused, pair);
+      const m = s.awaken ? mainDef(s.id) : null;
+      for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) R.awakenWith(m.awaken[i]);
+      R.locked = !!s.locked;
+      w.owned.set(s.key, R);
+      continue;
+    }
     if (s.result && pair) {
       const R = new REGISTRY[s.id](w.ctx);
       R.level = w.maxLevel(s.id);

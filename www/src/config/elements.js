@@ -81,7 +81,7 @@ export const BUILDUP = {
   fire:    { name: '爆燃', radius: 90, dpsMul: 1.5, pct: 0.04, bossPct: 0.012, max: 8, gainMul: 2 }, // 炸开：周围的敌人受伤并被点燃（不炸自己）；火的主要效果（用户：火就是爆炸）→ 累积速度 ×2
   water:   { name: '浸透', wet: 6, slow: 0.25, time: 3, thunderVuln: 0.3 },               // 长时间潮湿 + 小减速，期间受到的电伤害 +30%
   wind:    { name: '卷起', time: 0.9, bossAlt: { name: '失衡', delay: 2 } },              // 卷上天（浮空，不再有落地伤害）；Boss：技能全部推迟 2 秒
-  earth:   { name: '崩裂', pct: 0.06, bossPct: 0.02, radius: 100, push: 320 },            // 脚下岩刺崩裂：最大生命 6% 伤害，周围敌人被震开
+  earth:   { name: '崩裂', pct: 0.06, bossPct: 0.02, radius: 80, push: 300 },             // 脚下岩刺崩裂：最大生命 6% 伤害，周围敌人被震开（12-13：范围 100 → 80，越近震得越远）
 };
 
 // 元素反应：敌人带状态时被另一元素命中触发（规则见 systems/reactions.js）

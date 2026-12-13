@@ -29,7 +29,8 @@ export const MAIN_WEAPONS = [
   { id: 'chain', el: 'thunder', tag: '远程 · 多目标弹跳', unlock: { stage: 2 },
     awaken: [
       { name: '雷网', desc: '弹跳 +2，伤害 ×1.3', mods: { targetsAdd: 2 }, dmgMul: 1.3 },
-      { name: '天雷', desc: '全屏随机落雷：每 0.35 秒一道天雷劈向屏幕内的敌人（范围伤害 + 感电），伤害 ×1.2', mods: { skyStrike: 0.35, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 }, // 用户：电的大招没看出效果
+      // 用户 12-12：电的大招没看出效果；12-13：终极形态保留普通闪电，并随即召唤天雷
+      { name: '天雷', desc: '连锁闪电照常释放，每放一次随即从天上劈下 3 道天雷，劈向屏幕内随机的敌人（范围伤害 + 感电）；另外每 0.6 秒还有一道天雷，伤害 ×1.2', mods: { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 },
     ] },
   { id: 'tornado', el: 'wind', tag: '控制 · 击飞 · 吹开', unlock: { stage: 3 },
     awaken: [
@@ -48,8 +49,9 @@ export const MAIN_WEAPONS = [
     ] },
   { id: 'guard', el: 'earth', tag: '防御 · 震地', unlock: { stage: 4 },
     awaken: [
-      { name: '山岳', desc: '震地范围 ×1.3、更频繁，伤害 ×1.3', mods: { quakeRadiusMul: 1.3, pulseMul: 0.8 }, dmgMul: 1.3 },
-      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 ×1.15，伤害 ×1.5', mods: { drAdd: 0.15, quakeRadiusMul: 1.15 }, dmgMul: 1.5 },
+      // 用户 12-13：震地范围太大 → 范围加成收紧（×1.3 → ×1.12、×1.15 → ×1.08），换成更频繁 / 更高伤害
+      { name: '山岳', desc: '震地范围 ×1.12、更频繁，伤害 ×1.4', mods: { quakeRadiusMul: 1.12, pulseMul: 0.75 }, dmgMul: 1.4 },
+      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 ×1.08，伤害 ×1.6', mods: { drAdd: 0.15, quakeRadiusMul: 1.08 }, dmgMul: 1.6 },
     ] },
 ];
 

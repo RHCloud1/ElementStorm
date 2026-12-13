@@ -1,6 +1,7 @@
 // 火 · 陨火：每隔一段时间向屏幕内敌人最密集的地方砸下陨石——预警圈 → 陨石斜着落下 → 爆炸（伤害 + 灼烧叠层 + 击退）
 // → 落点留下一片燃烧的地面持续灼烧。既有爆发又是"范围持续灼烧"（火的特色）。
 // 外观：脉动预警环；白热陨石 + 红橙光晕 + 火星拖尾；爆炸闪光 + 冲击环 + 火花 + 轻微震屏；燃烧地面 = 闪烁的红橙光团 + 上飘火星。
+import { knockFalloff } from '../core/math.js';
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
@@ -119,7 +120,7 @@ export class Meteor extends WeaponBase {
     const kb = this.mod('knockback', 200);
     for (const e of grid.queryCircle(m.x, m.y, m.r, this._near)) {
       if (e.dead) continue;
-      this.hit(e, dmg, m.x, m.y, kb);
+      this.hit(e, dmg, m.x, m.y, kb * knockFalloff(Math.hypot(e.x - m.x, e.y - m.y), m.r)); // 土：越靠近落点震得越远
       if (!e.dead && this.mod('stun', 0) > 0) this.ctx.combat.status.stun(e, this.mod('stun', 0));
     }
     const pal = this.palette;

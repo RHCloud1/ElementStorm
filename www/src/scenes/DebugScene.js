@@ -1,33 +1,53 @@
 // 测试用技能面板（用户：下一版测试先给一个额外的技能选择栏，可以直接试或者换所有技能，方便测试）。
-// HUD 左上"技"按钮打开（config/game.js DEBUG_PANEL 控制，正式版关掉）。打开时游戏暂停。
-//   第一行 觉醒版（用户：清空后起始技能就没了 → 第一行直接给所有起始技能的特殊版本，当成单独学习的技能）：
-//     点一下 = 满级 + 两档觉醒全开、不能融合的版本（替换同元素的普通版）；再点移除
-//   元素技能：点一下 = 学会并直接满级；已有的再点 = 移除
-//   组合技：点一下 = 自动补齐两个材料并满级，直接融合 / 合成（不检查起始技能和名额限制）
-//   工具：全部满级、清空（全部清掉，包括起始技能）
+// HUD 左上"技"按钮打开（config/game.js DEBUG_PANEL 控制；APK 测试版打开、正式版关掉，见 android/build.sh）。打开时游戏暂停。
+// 第二版（用户 12-13：选技能菜单有问题）：
+//   觉醒版（保留）：点一下 = 满级 + 两档觉醒全开、不能融合的版本；再点移除
+//   元素筛选：9 个元素，**只用来筛选、不给技能**——
+//     选一个元素：下面这个元素的技能 + 所有带它的组合技全部高亮；
+//     再选第二个元素：只高亮这两个元素唯一的组合技；再点已选的元素取消；选第三个时顶掉最早选的
+//   技能（9 个元素技能 + 36 个组合技）：点了直接获得（满级），**不做冲突判定**——选了的技能就都在，
+//     同一个主体的几个组合技可以同时存在、也不消耗元素技能（每个组合技是独立的实例）；再点移除
+//   工具：全部满级、清空全部（包括起始技能）、清除筛选
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS, elementOfSkill } from '../config/fusions.js';
 import { MAIN_WEAPONS } from '../config/mains.js';
+import { REGISTRY } from '../weapons/weapon-manager.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
 }
 const elOf = (k) => ELEMENTS[k] || MAIN_ELEMENTS[k];
-const skillOf = (el) => MAIN_WEAPONS.find((m) => m.el === el)?.id;
+const pairKey = (p) => `pair:${PAIRS.indexOf(p)}`; // 测试面板加的组合技在 owned 里的键（独立实例，不和元素技能冲突）
+const awkKey = (m) => `awk:${m.id}`;               // 测试面板加的觉醒版
+
+const COL_W = 212;
+const col = (i) => 24 + (i % 3) * 228 + COL_W / 2;
 
 export class DebugScene extends Phaser.Scene {
   constructor() {
     super('Debug');
+    this.sel = []; // 元素筛选（最多两个，跨打开保留）
   }
 
   create() {
     this.gs = this.scene.get('Game');
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.92).setOrigin(0, 0).setInteractive();
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.94).setOrigin(0, 0).setInteractive();
     this.layer = this.add.container(0, 0);
     this.draw();
+  }
+
+  // 高亮规则：没选元素 → 全部正常；选一个 → 它的元素技能 + 带它的组合技；选两个 → 只有它们的组合技
+  litSkill(el) {
+    return this.sel.length === 1 && this.sel[0] === el;
+  }
+
+  litPair(p) {
+    if (this.sel.length === 1) return p.els.includes(this.sel[0]);
+    if (this.sel.length === 2) return p.els.includes(this.sel[0]) && p.els.includes(this.sel[1]);
+    return false;
   }
 
   draw() {
@@ -35,127 +55,223 @@ export class DebugScene extends Phaser.Scene {
     const L = this.layer;
     const w = this.gs.weapons;
     const cx = GAME_WIDTH / 2;
-    L.add(this.add.text(cx, 40, '测试 · 技能面板', { fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
-    L.add(this.add.text(cx, 72, '觉醒版 = 起始技能满级 + 两档觉醒（不能融合）\n点元素 = 满级（再点移除）；点组合技 = 直接合成', {
-      fontFamily: FONT, fontSize: '17px', color: CSS.uiDim, align: 'center',
-    }).setOrigin(0.5));
-    const col = (i) => 24 + (i % 3) * 228 + 106;
+    const filtering = this.sel.length > 0;
+    L.add(this.add.text(cx, 36, '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
+    L.add(this.add.text(cx, 70, '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
+
     // 觉醒版 3 × 3
-    let y = 120;
-    L.add(this.add.text(24, y - 8, '觉醒版', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
-    y += 22;
+    let y = 104;
+    L.add(this.add.text(24, y, '觉醒版（起始技能满级 + 两档觉醒）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
+    y += 30;
     MAIN_WEAPONS.forEach((m, i) => {
       const el = elOf(m.el);
-      const inst = w.owned.get(m.id);
-      const on = !!(inst && inst.awaken > 0);
-      this.btn(col(i), y + Math.floor(i / 3) * 50, 212, 44, `${el.name} ${m.awaken[m.awaken.length - 1].name}`, on ? HEX.gold : HEX.uiBorder, on, () => this.toggleAwakened(m), '18px');
+      const on = this.hasAwakened(m);
+      this.btn(col(i), y + Math.floor(i / 3) * 48, COL_W, 42, `${el.name} ${m.awaken[m.awaken.length - 1].name}`,
+        { color: on ? HEX.gold : HEX.uiBorder, on }, () => this.toggleAwakened(m), '18px');
     });
-    // 元素技能 3 × 3
-    y += 3 * 50 + 12;
-    L.add(this.add.text(24, y - 8, '元素技能', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
-    y += 22;
-    MAIN_WEAPONS.forEach((m, i) => {
-      const el = elOf(m.el);
-      const inst = w.owned.get(m.id);
-      const owned = !!inst && !(inst.awaken > 0);
-      const label = `${el.name} ${WEAPONS[m.id].name}${owned ? (inst.fusion ? ' 融' : ` Lv${inst.level}`) : ''}`;
-      this.btn(col(i), y + Math.floor(i / 3) * 50, 212, 44, label, owned ? el.color : HEX.uiBorder, owned, () => this.toggleSkill(m.id), '18px');
-    });
-    // 工具
-    y += 3 * 50 + 6;
-    this.btn(24 + 106 + 114, y, 440, 44, '全部满级', HEX.uiAccent, false, () => this.maxAll(), '18px');
-    this.btn(24 + 456 + 106, y, 212, 44, '清空全部', HEX.hp, false, () => this.clearAll(), '18px');
-    // 组合技 3 列
+
+    // 元素筛选：一行 9 个
+    y += 3 * 48 + 8;
+    L.add(this.add.text(24, y, '元素筛选（只筛选，不给技能）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
     y += 40;
-    L.add(this.add.text(24, y, '组合技', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
-    y += 28;
-    const pairs = PAIRS.filter((p) => !p.reserved);
-    pairs.forEach((p, i) => {
+    const chipW = 70;
+    const gap = (GAME_WIDTH - 48 - chipW * 9) / 8;
+    MAIN_WEAPONS.forEach((m, i) => {
+      const el = elOf(m.el);
+      const k = this.sel.indexOf(m.el);
+      this.chip(24 + chipW / 2 + i * (chipW + gap), y, chipW, 52, m.el, k);
+    });
+    y += 42;
+    L.add(this.add.text(cx, y, this.filterText(), { fontFamily: FONT, fontSize: '18px', color: filtering ? CSS.uiAccent : CSS.uiDim }).setOrigin(0.5));
+
+    // 元素技能 3 × 3
+    y += 34;
+    MAIN_WEAPONS.forEach((m, i) => {
+      const el = elOf(m.el);
+      const inst = w.owned.get(m.id);
+      const owned = !!inst && !(inst.awaken > 0) && !inst.fusion;
+      const label = `${el.name} ${WEAPONS[m.id].name}${owned ? ` Lv${inst.level}` : ''}`;
+      this.btn(col(i), y + Math.floor(i / 3) * 44, COL_W, 39, label,
+        { color: el.color, on: owned, lit: this.litSkill(m.el), dim: filtering && !this.litSkill(m.el) }, () => this.toggleSkill(m.id), '18px');
+    });
+
+    // 组合技 3 列（36 个）
+    y += 3 * 44 - 4;
+    L.add(this.add.text(24, y, '组合技', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
+    y += 26;
+    PAIRS.filter((p) => !p.reserved).forEach((p, i) => {
       const a = elOf(p.els[0]);
       const b = elOf(p.els[1]);
-      const have = this.hasPair(p);
-      this.btn(col(i), y + Math.floor(i / 3) * 44, 212, 39, `${a.name}${b.name} ${p.name}`, have ? b.color : HEX.uiBorder, have, () => this.makePair(p), '17px');
+      const lit = this.litPair(p);
+      this.btn(col(i), y + Math.floor(i / 3) * 42, COL_W, 37, `${a.name}${b.name} ${p.name}`,
+        { color: b.color, color2: a.color, on: this.hasPair(p), lit, dim: filtering && !lit }, () => this.togglePair(p), '17px');
     });
-    // 关闭
-    this.btn(cx, GAME_HEIGHT - 40, 300, 56, '关闭（继续游戏）', HEX.uiAccent, true, () => {
+
+    // 工具 + 关闭
+    const ty = GAME_HEIGHT - 112;
+    this.btn(col(0), ty, COL_W, 46, '全部满级', { color: HEX.uiAccent }, () => this.maxAll(), '19px');
+    this.btn(col(1), ty, COL_W, 46, '清除筛选', { color: HEX.uiAccent }, () => { this.sel = []; }, '19px');
+    this.btn(col(2), ty, COL_W, 46, '清空全部技能', { color: HEX.hp }, () => this.clearAll(), '19px');
+    this.btn(cx, GAME_HEIGHT - 48, 320, 56, '关闭（继续游戏）', { color: HEX.uiAccent, on: true }, () => {
       this.scene.stop();
       this.gs.scene.resume();
     }, '24px');
   }
 
-  btn(x, y, w, h, text, color, on, fn, size = '20px') {
+  filterText() {
+    const s = this.sel;
+    if (s.length === 0) return '点元素筛选：选一个看它的全部组合，选两个看它们的组合';
+    if (s.length === 1) {
+      const n = PAIRS.filter((p) => !p.reserved && p.els.includes(s[0])).length;
+      return `${elOf(s[0]).name}：元素技能 + ${n} 个组合技已高亮（再选一个元素看唯一组合）`;
+    }
+    const p = PAIRS.find((x) => !x.reserved && x.els.includes(s[0]) && x.els.includes(s[1]));
+    return `${elOf(s[0]).name} + ${elOf(s[1]).name} → ${p ? p.name : '（没有组合）'}`;
+  }
+
+  // 元素筛选按钮：k = 在筛选里的序号（-1 = 没选）
+  chip(x, y, w, h, key, k) {
+    const el = elOf(key);
+    const on = k >= 0;
     const c = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, w, h, on ? HEX.uiPanel2 : HEX.uiPanel, 0.95).setStrokeStyle(2, color, on ? 1 : 0.7);
-    const t = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: size, fontStyle: on ? 'bold' : 'normal', color: on ? cssOf(color) : CSS.uiText }).setOrigin(0.5);
-    if (t.width > w - 10) t.setScale((w - 10) / t.width);
-    c.add([bg, t]).setSize(w, h).setInteractive({ useHandCursor: true });
+    const glow = this.add.rectangle(0, 0, w + 8, h + 8, el.color, on ? 0.25 : 0);
+    const bg = this.add.rectangle(0, 0, w, h, on ? el.color : HEX.uiPanel, on ? 0.45 : 0.95).setStrokeStyle(on ? 3 : 2, el.color, on ? 1 : 0.6);
+    const t = this.add.text(0, 0, el.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: on ? '#ffffff' : cssOf(el.color) }).setOrigin(0.5);
+    c.add([glow, bg, t]);
+    if (on) c.add(this.add.text(w / 2 - 6, -h / 2 + 4, String(k + 1), { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(1, 0));
+    c.setSize(w, h).setInteractive({ useHandCursor: true });
+    c.on('pointerup', () => { this.toggleFilter(key); this.draw(); });
+    this.layer.add(c);
+  }
+
+  toggleFilter(k) {
+    const i = this.sel.indexOf(k);
+    if (i >= 0) this.sel.splice(i, 1);
+    else {
+      this.sel.push(k);
+      if (this.sel.length > 2) this.sel.shift(); // 第三个顶掉最早选的
+    }
+  }
+
+  // o: { color 边框色, color2 第二元素色（组合技左边的色条）, on 已拥有, lit 高亮, dim 被筛掉（变暗） }
+  btn(x, y, w, h, text, o, fn, size = '20px') {
+    const { color, on = false, lit = false, dim = false } = o;
+    const c = this.add.container(x, y);
+    const parts = [];
+    if (lit) parts.push(this.add.rectangle(0, 0, w + 10, h + 10, color, 0.3)); // 高亮：外发光
+    const bg = this.add.rectangle(0, 0, w, h, on ? HEX.uiPanel2 : HEX.uiPanel, 0.95)
+      .setStrokeStyle(lit ? 3 : 2, lit ? 0xffffff : color, lit || on ? 1 : 0.55);
+    parts.push(bg);
+    if (on) parts.push(this.add.rectangle(-w / 2 + 4, 0, 6, h - 8, color, 1)); // 已拥有：左边一条元素色
+    if (on && o.color2 !== undefined) parts.push(this.add.rectangle(-w / 2 + 11, 0, 5, h - 8, o.color2, 1));
+    const t = this.add.text(on ? 6 : 0, 0, (on ? '✓ ' : '') + text, {
+      fontFamily: FONT, fontSize: size, fontStyle: on || lit ? 'bold' : 'normal', color: on ? cssOf(color) : lit ? '#ffffff' : CSS.uiText,
+    }).setOrigin(0.5);
+    if (t.width > w - 18) t.setScale((w - 18) / t.width);
+    parts.push(t);
+    c.add(parts).setSize(w, h).setInteractive({ useHandCursor: true }).setAlpha(dim ? 0.28 : 1);
     c.on('pointerup', () => { fn(); this.draw(); });
     this.layer.add(c);
     return c;
   }
 
-  maxOut(id) {
+  // ---- 技能操作（测试脚本也直接调用）----
+  spawn(id) {
     const w = this.gs.weapons;
-    if (!w.owned.has(id)) w.add(id);
-    while (w.levelOf(id) < w.maxLevel(id)) w.levelUp(id);
+    const inst = new REGISTRY[id](w.ctx);
+    inst.level = w.maxLevel(id);
+    return inst;
   }
 
+  remove(key) {
+    const w = this.gs.weapons;
+    const inst = w.owned.get(key);
+    if (!inst) return false;
+    inst.destroy();
+    w.owned.delete(key);
+    if (w.starter === key) w.starter = null;
+    return true;
+  }
+
+  // 元素技能：没有 → 满级获得；有普通版 → 移除（觉醒版 / 融合过的主体不动，另算）
   toggleSkill(id) {
     const w = this.gs.weapons;
     const inst = w.owned.get(id);
-    if (inst) {
-      const awakened = inst.awaken > 0;
-      inst.destroy();
-      w.owned.delete(id);
-      if (!awakened) return; // 普通版再点 = 移除；觉醒版 → 换成普通版
+    if (inst && !(inst.awaken > 0) && !inst.fusion) {
+      this.remove(id);
+      return;
     }
-    w.consumed.delete(elementOfSkill(WEAPONS[id]));
-    this.maxOut(id);
+    if (inst) {
+      // 键被觉醒版 / 正常流程融合出的主体占着 → 把它挪到独立的键下（和测试面板加的一样），腾出位置给普通版
+      const to = inst.fusion ? pairKey(inst.fusion) : `awk:${id}`;
+      this.remove(to);
+      w.owned.delete(id);
+      w.owned.set(to, inst);
+    }
+    w.owned.set(id, this.spawn(id));
+  }
+
+  // 已有这个组合技：测试面板加的独立实例 / 正常流程融合的主体 / 合成技能
+  pairKeyOwned(p) {
+    const w = this.gs.weapons;
+    if (p.result) return w.owned.has(p.result) ? p.result : null;
+    if (w.owned.has(pairKey(p))) return pairKey(p);
+    const h = w.owned.get(p.host);
+    return h && h.fusion === p ? p.host : null;
   }
 
   hasPair(p) {
-    const w = this.gs.weapons;
-    if (p.result) return w.owned.has(p.result);
-    const h = w.owned.get(p.host);
-    return !!(h && h.fusion === p);
+    return !!this.pairKeyOwned(p);
   }
 
+  // 直接获得组合技（满级、已融合 / 已合成）；不消耗、不检查任何冲突（测试脚本用：已有就不动）
   makePair(p) {
-    const w = this.gs.weapons;
     if (this.hasPair(p)) return;
-    const hostEl = elementOfSkill(WEAPONS[p.host]);
-    const matEl = p.els.find((e) => e !== hostEl);
-    const matId = skillOf(matEl);
-    // 主体已经融合过别的 → 先换成新的主体
-    for (const id of [p.host, matId]) {
-      const o = w.owned.get(id);
-      if (o && (o.fused || o.fusion || o.awaken > 0 || o.locked)) { o.destroy(); w.owned.delete(id); }
+    const w = this.gs.weapons;
+    if (p.result) {
+      const R = this.spawn(p.result);
+      R.fusion = p;
+      R.locked = true;
+      w.owned.set(p.result, R);
+      return;
     }
-    // 组合里有起始技能：测试面板允许，起始技能当普通技能处理（会被消耗）
-    if (w.starter === p.host || w.starter === matId) w.starter = null;
-    for (const id of [p.host, matId]) { w.consumed.delete(elementOfSkill(WEAPONS[id])); this.maxOut(id); }
-    w.fuse(p.host, matId, p);
+    const inst = this.spawn(p.host);
+    const hostEl = elementOfSkill(WEAPONS[p.host]);
+    inst.fuse(p.els.find((e) => e !== hostEl), p);
+    inst.locked = true;
+    w.owned.set(pairKey(p), inst);
   }
 
-  // 觉醒版：满级 + 所有觉醒档、锁定不能融合（替换同元素的普通版 / 融合版）；已有觉醒版再点 = 移除
-  toggleAwakened(m) {
+  togglePair(p) {
+    const k = this.pairKeyOwned(p);
+    if (k) this.remove(k);
+    else this.makePair(p);
+  }
+
+  // 觉醒版：满级 + 所有觉醒档、锁定不能融合（独立的键，和普通版同时存在也可以）
+  hasAwakened(m) {
     const w = this.gs.weapons;
     const inst = w.owned.get(m.id);
-    if (inst) {
-      const was = inst.awaken > 0;
-      inst.destroy();
-      w.owned.delete(m.id);
-      if (was) return;
+    return w.owned.has(awkKey(m)) || !!(inst && inst.awaken > 0);
+  }
+
+  toggleAwakened(m) {
+    const w = this.gs.weapons;
+    if (this.hasAwakened(m)) {
+      this.remove(awkKey(m));
+      const inst = w.owned.get(m.id);
+      if (inst && inst.awaken > 0) this.remove(m.id);
+      return;
     }
-    w.consumed.delete(m.el);
-    this.maxOut(m.id);
-    const a = w.owned.get(m.id);
+    const a = this.spawn(m.id);
     for (const cfg of m.awaken) a.awakenWith(cfg);
     a.locked = true; // 和起始技能一样不能融合
+    w.owned.set(awkKey(m), a);
   }
 
   maxAll() {
-    for (const id of [...this.gs.weapons.owned.keys()]) this.maxOut(id);
+    const w = this.gs.weapons;
+    for (const inst of w.owned.values()) inst.level = w.maxLevel(inst.id);
   }
 
   clearAll() {
@@ -163,5 +279,6 @@ export class DebugScene extends Phaser.Scene {
     for (const inst of w.owned.values()) inst.destroy();
     w.owned.clear();
     w.consumed.clear();
+    w.starter = null;
   }
 }

@@ -4,6 +4,7 @@
 //   风 卷起：浮空（无落地伤害）（Boss：失衡 = 技能全部推迟 2 秒）  土 崩裂：最大生命 6% 爆发伤害 + 周围敌人被震开
 //   冰 不在这里：原来的寒冷叠 3 层冻结就是冰的累积（精英 / Boss 是冻结条）。
 // combat.hit() 调用 add()；update() 每帧处理回落、冷却、易碎 / 水牢计时。Boss 的累积条画在 HUD 血条下。
+import { knockFalloff } from '../core/math.js';
 import { BUILDUP, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
@@ -141,7 +142,7 @@ export class Buildup {
         c.burst(x, y, el.color, 10, 'ember', { speed: 200, life: 420, scale: 0.9 });
         for (const o of c.enemies.grid.queryCircle(x, y, cfg.radius, this._near)) {
           if (o.dead || o === e) continue;
-          c.enemies.hitReact(o, x, y, cfg.push);
+          c.enemies.hitReact(o, x, y, cfg.push * knockFalloff(Math.hypot(o.x - x, o.y - y), cfg.radius)); // 土：越近震得越远
         }
         c.damage(e, e.maxHp * (e.boss ? cfg.bossPct : cfg.pct), { color: el.text, fx: 'earth' });
         break;

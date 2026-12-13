@@ -215,13 +215,16 @@ export const WEAPONS = {
     orbit: 46,               // 环绕石块半径（只是外观，数量 = 减伤档位）
     ringSpikes: 9,           // 每段震地冒出的岩刺数量
     waveGap: 0.3,            // 多段震地每段的间隔（秒）
-    waveGrow: 0.55,          // 每段比上一段半径大多少（倍）
+    // 用户 12-13：震地范围太大、击飞太远 → 半径 100～125 → 75～90、每段扩大 0.55 → 0.3（满级第三段 262 → 144）；
+    // 击退 240 → 220 且按距离衰减（core/math.js knockFalloff：中心 ×1.2 → 边缘 ×0.15），一次震地每只怪只退一次
+    waveGrow: 0.3,           // 每段比上一段半径大多少（倍）
+    knock: 220,              // 击退力度（× 土的击退倍率 2 × 距离衰减）
     levels: [
-      { dr: 0.12, pulse: 4.0, waves: 1, damage: 18, radius: 100, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退）' },
-      { dr: 0.16, pulse: 3.8, waves: 1, damage: 22, radius: 105, desc: '碰撞伤害 -16%，伤害 +4' },
-      { dr: 0.20, pulse: 3.6, waves: 2, damage: 24, radius: 110, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 3.4, waves: 2, damage: 28, radius: 118, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
-      { dr: 0.30, pulse: 3.2, waves: 3, damage: 32, radius: 125, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 75, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 78, desc: '碰撞伤害 -16%，伤害 +4' },
+      { dr: 0.20, pulse: 3.6, waves: 2, damage: 27, radius: 82, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 86, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
+      { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 90, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
   },
 
