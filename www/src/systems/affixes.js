@@ -91,7 +91,8 @@ export class EliteAffixes {
     // 头顶名字跟着走
     this.labels.forEachActive((t) => {
       const e = t.owner;
-      if (!e || e.dead || !e.active || e.serial !== t.serial) { // 死了 / 被回收（releaseAll 不标 dead）/ 对象被复用 t.owner = null; this.labels.release(t); return; }
+      // 死了 / 被回收（releaseAll 不标 dead）/ 对象被复用 → 收回标签
+      if (!e || e.dead || !e.active || e.serial !== t.serial) { t.owner = null; this.labels.release(t); return; }
       t.setPosition(e.x, e.y - e.radius - 18).setVisible(e.visible !== false);
     });
   }
