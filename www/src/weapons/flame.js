@@ -11,6 +11,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
 import { Sound } from '../systems/sound.js';
 import { rand, fxRand } from '../core/rng.js';
+import { timeToContact } from '../core/math.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const AIM_EVERY = 0.25;   // 多久重新挑一次方向
@@ -323,8 +324,10 @@ export class Flame extends WeaponBase {
       const any = grid.queryCircle(player.x, player.y, L, this._near).some((e) => !e.dead);
       if (any) {
         this.emberT = this.mod('emberEvery', 2.4) * player.stats.cooldownMul;
+        // 实验（第三轮对照，默认关）：expEmberThreat 时余烬弧朝预计 1 秒内撞上来的敌人最多的方向，而不是喷射方向
+        const aim = this.mod('expEmberThreat', 0) ? this.threatAngle(player, grid) : this.angle;
         this.emberArc = {
-          x: player.x, y: player.y - 8, a: this.angle, half: this.mod('emberHalf', 0.873),
+          x: player.x, y: player.y - 8, a: aim, half: this.mod('emberHalf', 0.873),
           r: this.stats.length * player.stats.areaMul * this.mod('emberDist', 0.5),
           life: this.mod('emberLife', 1.6), maxLife: this.mod('emberLife', 1.6),
           seen: new Map(), hit: new Set(),
@@ -393,6 +396,25 @@ export class Flame extends WeaponBase {
   }
 
   // 结算战报里的形态数据（可核查的数字）
+  // 实验：16 个方向里，±emberHalf 内「1 秒内会撞上来」的敌人按 1/撞上时间加权，取最大的方向；没有就用喷射方向
+  threatAngle(player, grid) {
+    const half = this.mod('emberHalf', 0.873);
+    const w = new Array(16).fill(0);
+    for (const e of grid.queryCircle(player.x, player.y, 420, this._near)) {
+      if (e.dead) continue;
+      const ttc = timeToContact(e, player);
+      if (!(ttc < 1)) continue;
+      const a = Math.atan2(e.y - player.y, e.x - player.x);
+      for (let k = 0; k < 16; k++) if (Math.abs(angDiff(a, (k / 16) * Math.PI * 2)) <= half) w[k] += 1 / (0.1 + ttc);
+    }
+    let best = -1;
+    let bw = 0;
+    for (let k = 0; k < 16; k++) if (w[k] > bw) { bw = w[k]; best = k; }
+    if (best < 0) return this.angle;
+    this.emberThreatAims = (this.emberThreatAims || 0) + 1;
+    return (best / 16) * Math.PI * 2;
+  }
+
   formStats() {
     if (!(this.mod('emberEvery', 0) > 0)) return null;
     const s = `留烬 ${this.emberDrops || 0} 道，烧到穿越的敌人 ${this.emberHits || 0} 次`;

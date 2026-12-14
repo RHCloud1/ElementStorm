@@ -294,12 +294,30 @@ export class Guard extends WeaponBase {
         best = a;
       }
     }
+    // 实验（第三轮对照，默认关）：expRidgeLock 时屏幕内有精英 / Boss 就朝最近的那只推，并把段距压缩到岩峰正好落在它身上
+    let lockStep = null;
+    if (this.mod('expRidgeLock', 0)) {
+      let tgt = null;
+      let td = Infinity;
+      for (const e of list) {
+        if (!(e.elite || e.boss)) continue;
+        const d = Math.hypot(e.x - player.x, e.y - player.y);
+        if (d < td) { td = d; tgt = e; }
+      }
+      if (tgt) {
+        best = Math.atan2(tgt.y - player.y, tgt.x - player.x);
+        const segsN = this.mod('ridgeSegs', 3);
+        const base = this.mod('ridgeStep', 70) * player.stats.areaMul;
+        lockStep = Math.max(base * 0.4, Math.min(base * 1.5, td / (segsN + 1.2)));
+        this.ridgeLocks = (this.ridgeLocks || 0) + 1;
+      }
+    }
     this.ridgeCount = (this.ridgeCount || 0) + 1; // 测试脚本读取
     this.ridgeDir = best;
     this.ridgeHit = new Map(); // serial -> 这一轮已经吃到的脊伤
     const segs = this.mod('ridgeSegs', 3);
     const gap = this.mod('ridgeGap', 0.09);
-    const o = { ox: player.x, oy: player.y, dir: best };
+    const o = { ox: player.x, oy: player.y, dir: best, step: lockStep };
     this.ridgeSeg({ ...o, seg: 0 });
     for (let s = 1; s < segs; s++) this.waves.push({ ...o, seg: s, t: gap * s });
     if (this.mod('ridgePeak', 0) > 0) this.waves.push({ ...o, seg: segs, peak: true, t: gap * segs + 0.05 });
@@ -309,7 +327,7 @@ export class Guard extends WeaponBase {
     const { player, grid, combat, scene } = this.ctx;
     if (!player.alive) return;
     const area = player.stats.areaMul;
-    const step = this.mod('ridgeStep', 70) * area;
+    const step = w.step || this.mod('ridgeStep', 70) * area;
     const cos = Math.cos(w.dir);
     const sin = Math.sin(w.dir);
     const dist = step * (w.seg + 1) + (w.peak ? step * 0.2 : 0);

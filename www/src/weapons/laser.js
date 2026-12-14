@@ -14,7 +14,7 @@
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { Sound } from '../systems/sound.js';
-import { knockFalloff } from '../core/math.js';
+import { knockFalloff, timeToContact } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { skillLabel } from '../systems/ledger.js';
@@ -564,10 +564,11 @@ export class Laser extends WeaponBase {
     if (!t || b.guardCd > 0) return t;
     const R = this.mod('guardRange', 150) * player.stats.areaMul;
     let near = null;
-    let bestD = R * R;
+    let bestD = this.mod('expGuardTTC', 0) ? Infinity : R * R;
     for (const e of grid.queryCircle(player.x, player.y, R, this._guardNear || (this._guardNear = []))) {
       if (e.dead || e === t || e.boss || e.elite) continue;
-      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      // 实验（第三轮对照，默认关）：expGuardTTC 时按「预计多久撞上来」挑，而不是按距离
+      const d = this.mod('expGuardTTC', 0) ? (timeToContact(e, player) * 1e4) ** 2 : (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (d < bestD) {
         bestD = d;
         near = e;

@@ -19,6 +19,7 @@ export class ChainLightning extends WeaponBase {
 
   update(dt) {
     const { player } = this.ctx;
+    this.time = (this.time || 0) + dt; // 实验 expChargeStun 的冷却计时
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
       if (this.fire()) {
@@ -95,6 +96,16 @@ export class ChainLightning extends WeaponBase {
     const serial = target.serial;
     this.hit(target, dmg, player.x, player.y, 80, { noTrait: !this.fused });
     if (!target.dead) combat.status.shock(target);
+    // 实验（第三轮对照，默认关）：expChargeStun 秒——被近敌触发的放电打断第一只普通怪，同一只 1.5 秒内只打断一次；超时放电不打断
+    const stun = this.mod('expChargeStun', 0);
+    if (stun > 0 && guard && !target.dead && !target.elite && !target.boss) {
+      const now = this.time || 0;
+      if (!(now - (target.chargeStunAt ?? -1e9) < 1.5)) {
+        target.chargeStunAt = now;
+        combat.status.stun(target, stun);
+        this.chargeStuns = (this.chargeStuns || 0) + 1;
+      }
+    }
     if (this.mod('chargeLoop', 0) <= 0) return;
     // 回路：沿附近感电的敌人折返一次
     let next = null;
@@ -149,8 +160,16 @@ export class ChainLightning extends WeaponBase {
 
   skyStrikes(dt) {
     const every = this.mod('skyStrike', 0);
-    if (every <= 0 || !this.ctx.player.alive) return;
     const q = this.skyQueue;
+    // 只配了 skyPerCast（没有背景天雷，例如第三轮对照的「一觉每次施法 1 道预雷」）：队列照样处理
+    if (every <= 0 && q && q.length && this.ctx.player.alive) {
+      for (let i = q.length - 1; i >= 0; i--) {
+        q[i] -= dt;
+        if (q[i] <= 0) { q.splice(i, 1); this.skyBolt(); }
+      }
+      return;
+    }
+    if (every <= 0 || !this.ctx.player.alive) return;
     if (q) {
       for (let i = q.length - 1; i >= 0; i--) {
         q[i] -= dt;

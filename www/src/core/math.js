@@ -68,3 +68,12 @@ export function stunFalloff(d, r) {
 // 击退速度 → 实际被推开的距离：enemy-manager 里击退速度每秒 ×e^-8 衰减，60 帧下总位移 ≈ 速度 × 0.1335；
 // 想把怪推开 px 像素，给的击退速度 = px × KB_PER_PX（再 × 敌人的击退抗性 / 韧性）
 export const KB_PER_PX = 7.5;
+
+// 第三轮对照实验（Codex 设计复核 docs/design-review-v2.md）用：敌人预计多久撞上主角（秒）。不动 / 被控的怪返回 Infinity
+export function timeToContact(e, p) {
+  const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.radius + p.radius);
+  if (d <= 0) return 0;
+  const sp = (e.speed || 0) * (e.slowMul ?? 1);
+  if (sp <= 1 || e.frozen > 0 || e.stun > 0 || e.airborne > 0) return Infinity;
+  return d / sp;
+}
