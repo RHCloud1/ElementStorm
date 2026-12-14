@@ -155,6 +155,8 @@
 
 ## 7　多人协作与代码完成声明
 
+> 维护说明（2026-12-14，项目负责人确认）：主要开发者（Claude）照旧直接推 main，不走分支和 PR；本节的 fork / 分支 / PR 流程适用于其他协作者。
+
 本次约定适用于后续协作，优先于旧 [DEVELOPING.md](https://github.com/RHCloud1/ElementStorm/blob/153aa11db864a8aea45f6dbb332799f9ec63f2e5/DEVELOPING.md) 中直接推 main 的流程。当前未改仓库中的说明、工作流或权限。
 
 - 上游为 RHCloud1/ElementStorm，合并负责人为 RHCloud1。只有核实当前 GitHub CLI 登录为 FHQ666 后才建立或复用该账号的 fork。开发仓库 origin 指向个人 fork，upstream 指向上游。每次推送前分别核对 gh 登录身份、Git 推送地址和提交署名，不自动切账号。
