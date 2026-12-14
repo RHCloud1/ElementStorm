@@ -20,8 +20,19 @@ export const SPREADABLE = new Set(['burn', 'poison', 'wet']);
 // 状态 → 扩散风痕的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
+// 反应触发预算（设计指导 v2 §15，ES-PERF-02）：范围型反应（超载、毒爆、传导扩散、扩散）每帧最多 AREA_FRAME 次，
+// 同一区域（AREA_CELL 像素见方）每帧最多 AREA_PER_CELL 次；超出的只结算对目标本身的部分（倍率、状态），跳过范围伤害和特效，计入 skipped。
+// 正常战斗基本碰不到上限，满屏潮湿 + 雷暴这类极端情况才会截断，防止一帧里几百次范围查询卡住。
+const AREA_FRAME = 40;
+const AREA_PER_CELL = 6;
+const AREA_CELL = 240;
+
 export class Reactions {
   constructor(combat) {
+    this.areaCells = new Map();
+    this.areaTotal = 0;
+    this.budgetFrame = -1;
+    this.skipped = 0;   // 预算截掉的范围反应次数（性能面板 / 测试读取）
     this.combat = combat;
     this.status = combat.status;
     this.grid = combat.enemies.grid;
@@ -107,6 +118,35 @@ export class Reactions {
     }
   }
 
+  /**
+   * @module M09
+   * @feature ES-PERF-02
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 范围型反应每帧总数 / 每区域数有上限；超出时目标本身照常结算，只跳过范围部分；按帧计数，结果可复现
+   * @depends M04/combat.frame
+   * @verify tools/test/check-perf.mjs（budget）
+   * @evidence pending
+   * @completed pending
+   */
+  areaOk(e) {
+    const f = this.combat.frame;
+    if (f !== this.budgetFrame) {
+      this.budgetFrame = f;
+      this.areaTotal = 0;
+      this.areaCells.clear();
+    }
+    const key = Math.floor(e.x / AREA_CELL) * 100003 + Math.floor(e.y / AREA_CELL);
+    const n = this.areaCells.get(key) || 0;
+    if (this.areaTotal >= AREA_FRAME || n >= AREA_PER_CELL) {
+      this.skipped++;
+      return false;
+    }
+    this.areaCells.set(key, n + 1);
+    this.areaTotal++;
+    return true;
+  }
+
   mul(e, amount, id) {
     const r = REACTIONS[id];
     this.combat.showReaction(e, r);
@@ -118,6 +158,7 @@ export class Reactions {
     const r = REACTIONS.overload;
     const c = this.combat;
     c.showReaction(e, r);
+    if (!this.areaOk(e)) { c.enemies.hitReact(e, e.x - 1, e.y, r.knockback); return; } // 预算用完：只炸开目标本身
     c.flash(e.x, e.y, r.radius * 2.6, 0xff8a2a, 0.7, 260); // 超载 = 火 + 电的爆炸：橙色闪光（原来电的靛紫和火红叠在一起偏粉）
     c.shockwave(e.x, e.y, r.radius, 0xffa040);
     c.burst(e.x, e.y, ELEMENTS.thunder.core, 8, 'spark', { speed: 340, life: 280, scale: 0.9 });
@@ -137,6 +178,7 @@ export class Reactions {
     const stacks = Math.max(1, e.poison);
     this.status.clearPoison(e);
     c.showReaction(e, r);
+    if (!this.areaOk(e)) return; // 预算用完：毒照样清掉，不爆周围
     c.flash(e.x, e.y, r.radius * 2.4, HEX.poison, 0.75, 300);
     c.shockwave(e.x, e.y, r.radius, HEX.poisonCore);
     c.burst(e.x, e.y, HEX.poisonCore, 12, 'ember', { speed: 220, life: 560, scale: 1 });
@@ -158,6 +200,7 @@ export class Reactions {
     const radius = (wd && wd.conductRadius) || r.radius;
     const gap = wd && wd.conductGap !== undefined ? wd.conductGap : r.gap; // 雷霆风暴：0 = 每道雷都传导
     const c = this.combat;
+    if (!this.areaOk(e)) return; // 预算用完：目标本身的增伤照常（mul），不往外传
     const now = c.scene.time.now / 1000;
     const near = this.grid.queryCircle(e.x, e.y, radius, this._near);
     let n = 0;
@@ -187,6 +230,7 @@ export class Reactions {
     const kinds = this._kinds; // spreadable() 里已经填好
     const color = STATUS_COLOR[kinds[0]] || HEX.wind;
     c.showReaction(e, r);
+    if (!this.areaOk(e)) return; // 预算用完：不往外扩散
     c.shockwave(e.x, e.y, r.radius * 0.6, color);
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     let n = 0;

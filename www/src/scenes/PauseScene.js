@@ -1,5 +1,6 @@
 // 暂停菜单（HUD 右上暂停按钮打开）：继续 / 保存并退出（下次在主菜单"继续"）/ 放弃本局（按失败结算后回主菜单）。
-import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, DEBUG_PANEL } from '../config/game.js';
+import { Save } from '../systems/save.js';
 import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
 import { drawSettingsRow } from './SettingsRow.js';
@@ -45,6 +46,13 @@ export class PauseScene extends Phaser.Scene {
     });
     // 特效强度 / 震动 / 伤害数字（ES-SET-01）
     this.settingsRow = drawSettingsRow(this, cx, 1160);
+    // 性能面板开关（ES-PERF-03，只在测试版）
+    if (DEBUG_PANEL) {
+      const label = () => `性能面板（测试版）：${Save.data.perfHud ? '开' : '关'}`;
+      this.perfToggle = this.add.text(cx, 1236, label(), { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim, padding: { x: 20, y: 8 } })
+        .setOrigin(0.5).setInteractive({ useHandCursor: true });
+      this.perfToggle.on('pointerup', () => { Save.data.perfHud = !Save.data.perfHud; Save.markDirty(); this.perfToggle.setText(label()); });
+    }
   }
 
   button(x, y, text, primary, fn) {

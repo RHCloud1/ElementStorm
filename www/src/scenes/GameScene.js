@@ -26,6 +26,8 @@ import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
+import { PerfMonitor } from '../systems/perf.js';
+import { DEBUG_PANEL } from '../config/game.js';
 import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
@@ -120,6 +122,7 @@ export class GameScene extends Phaser.Scene {
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
     this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
     this.lastResearch = [];
+    this.perf = new PerfMonitor(this);      // 性能监控（ES-PERF-03，测试版 HUD / 战报显示）
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
@@ -166,7 +169,14 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('Hud');
   }
 
+  // 每帧：逻辑（step）+ 性能记录（ES-PERF-03）
   update(time, deltaMs) {
+    const t0 = performance.now();
+    this.step(time, deltaMs);
+    if (this.perf) this.perf.frame(deltaMs, performance.now() - t0);
+  }
+
+  step(time, deltaMs) {
     const dt = Math.min(deltaMs / 1000, LIMITS.maxDt);
     const run = this.run;
     if (run.over) return;
@@ -286,6 +296,7 @@ export class GameScene extends Phaser.Scene {
       discoveries: this.codex.found.map((f) => f.name), // 本局图鉴新发现
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
+      perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }

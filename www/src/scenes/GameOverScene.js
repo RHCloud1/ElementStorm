@@ -199,6 +199,10 @@ export class GameOverScene extends Phaser.Scene {
       const un = r.research.flatMap((x) => x.unlocks);
       if (un.length) lines.push([`研究解锁　${un.join(' · ')}`, 'head']);
     }
+    if (r.perf) {
+      const p = r.perf;
+      lines.push([`性能（测试版）　帧 P95 ${p.frameP95}ms · 逻辑 P95 ${p.logicP95}ms（最大 ${p.logicMax}）· 卡顿 ${p.spikes} 次 · 同屏最多 ${p.peakEnemies} 只 · 反应预算截断 ${p.reactionSkipped} · 对象池丢弃 ${p.drops}`, 'dim']);
+    }
     const box = this.add.container(0, 0);
     layer.push(box);
     let y = 120;

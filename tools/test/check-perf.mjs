@@ -1,0 +1,125 @@
+// 性能项回归（设计指导 v2 §15，ES-PERF-02～05）：
+//   budget     一帧里大量潮湿怪被电：范围反应每帧 / 每区域有上限，超出的计入 skipped；下一帧恢复
+//   merge      同一只怪同一时间的同色伤害数字合并成一个，暴击单独显示
+//   offscreen  镜头外的怪隐藏，回到镜头内显示
+//   monitor    性能监控有数据；测试版 HUD 性能面板（暂停菜单开关）；战报性能行
+// 用法（CI：tools/test/ci.sh）：node check-perf.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
+/**
+ * @module M09
+ * @feature ES-PERF-02.t, ES-PERF-03.t, ES-PERF-04.t, ES-PERF-05.t
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 见文件头
+ * @depends M09/reactions.areaOk perf, M04/combat.showNumber, enemy-manager
+ * @verify 本文件
+ * @evidence pending
+ * @completed pending
+ */
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+const report = {};
+
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').startStage(1, true, 'chain'); });
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.spawner.update = () => {};
+    gs.bosses.update = () => {};
+    gs.openLevelUp = () => {};
+    gs.player.stats.maxHp = gs.player.hp = 1e7;
+  });
+
+  report.budget = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const p = gs.player;
+    const R = gs.combat.reactions;
+    const list = [];
+    for (let i = 0; i < 60; i++) { const e = gs.enemies.spawn('slime', p.x + 300 + (i % 8) * 12, p.y + Math.floor(i / 8) * 12, 1e6); e.speed = 0; list.push(e); }
+    gs.update(0, 1); // 进网格
+    for (const e of list) gs.combat.status.wet(e, 99);
+    const ch = gs.weapons.owned.get('chain');
+    const s0 = R.skipped;
+    const frame = gs.combat.frame;
+    for (const e of list) ch.hit(e, 10, p.x, p.y, 0);
+    const r = { sameFrame: gs.combat.frame === frame, skipped: R.skipped - s0, total: R.areaTotal };
+    gs.combat.update(0.016);
+    ch.hit(list[0], 10, p.x, p.y, 0);
+    r.nextFrameTotal = R.areaTotal;
+    gs.enemies.releaseAll();
+    return r;
+  });
+
+  report.merge = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const p = gs.player;
+    const c = gs.combat;
+    const e = gs.enemies.spawn('slime', p.x + 100, p.y, 1e6); e.speed = 0;
+    const count = () => { let k = 0; c.texts.forEachActive(() => k++); return k; };
+    const m0 = c.mergedNumbers;
+    const t0 = count();
+    for (let i = 0; i < 5; i++) c.damage(e, 10, { color: '#ffffff' });
+    const r = { added: count() - t0, merged: c.mergedNumbers - m0, text: e.numText && e.numText.text };
+    c.showNumber(e.x, e.y, 99, '#ffffff', false, true, e); // 暴击：单独一个
+    r.critAdded = count() - t0 - r.added;
+    gs.enemies.releaseAll();
+    return r;
+  });
+
+  report.offscreen = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const p = gs.player;
+    const far = gs.enemies.spawn('slime', p.x + 700, p.y, 1e6); far.speed = 0;
+    const near = gs.enemies.spawn('slime', p.x + 100, p.y, 1e6); near.speed = 0;
+    gs.update(0, 16);
+    const r = { far: far.visible, near: near.visible, count: gs.enemies.offscreen };
+    far.x = p.x + 150;
+    gs.update(0, 16);
+    r.back = far.visible;
+    gs.enemies.releaseAll();
+    return r;
+  });
+
+  await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); Save.data.perfHud = true; });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${out}/perf-hud.png` });
+  report.monitor = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    const hud = window.__ES.scene.getScene('Hud');
+    const s = gs.perf.summary();
+    return { fps: s.fps, frameP95: s.frameP95, logicP95: s.logicP95, hud: hud.perfText.visible && hud.perfText.text, report: !!gs.battleReport().perf };
+  });
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.scene.pause(); gs.scene.launch('Pause'); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/perf-pause.png` });
+  report.monitor.toggle = await page.evaluate(() => { const ps = window.__ES.scene.getScene('Pause'); return ps.perfToggle ? ps.perfToggle.text : null; });
+} catch (e) {
+  errs.push('TEST: ' + String(e.stack || e));
+}
+
+const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
+const B = report.budget || {};
+A(B.sameFrame && B.total <= 40 && B.skipped > 0, 'budget: 同一帧范围反应有上限，超出的计入 skipped');
+A(B.nextFrameTotal === 1, 'budget: 下一帧重新计数');
+const M = report.merge || {};
+A(M.added === 1 && M.merged === 4 && M.text === '50', 'merge: 同一只怪 5 次同色伤害合并成一个「50」');
+A(M.critAdded === 1, 'merge: 暴击单独显示');
+const O = report.offscreen || {};
+A(O.far === false && O.near === true && O.count >= 1 && O.back === true, 'offscreen: 镜头外隐藏、回来显示');
+const P = report.monitor || {};
+A(P.fps > 0 && P.logicP95 > 0, 'monitor: 有帧数据');
+A(typeof P.hud === 'string' && P.hud.includes('fps'), 'monitor: 测试版 HUD 性能面板');
+A(P.report, 'monitor: 战报性能汇总');
+A(P.toggle && P.toggle.includes('性能面板'), 'monitor: 暂停菜单开关');
+report.errors = errs;
+console.log(JSON.stringify(report, null, 1));
+await browser.close();

@@ -114,6 +114,9 @@ export class HudScene extends Phaser.Scene {
     this.resSig = null;
     // 图鉴新发现提示（ES-CODEX-01，功能占位）
     // 角色资源（ES-CHAR-01，功能占位）
+    // 性能面板（ES-PERF-03，只在测试版、暂停菜单里打开）
+    this.perfText = this.add.text(GAME_WIDTH - 24, XP_BAR_H + 96, '', { fontFamily: FONT, fontSize: '17px', color: '#9fe8a8' }).setOrigin(1, 0).setStroke(CSS.void, 4).setVisible(false);
+    this.perfT = 0;
     this.charText = this.add.text(24, XP_BAR_H + 112, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
     this.discoverText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 150, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
@@ -328,6 +331,12 @@ export class HudScene extends Phaser.Scene {
     this.levelText.setText(String(run.level));
     this.timeText.setText(formatTime(run.time));
     this.killText.setText(String(run.kills));
+    if (DEBUG_PANEL && gs.perf) {
+      const on = !!Save.data.perfHud;
+      if (this.perfText.visible !== on) this.perfText.setVisible(on);
+      this.perfT -= deltaMs / 1000;
+      if (on && this.perfT <= 0) { this.perfT = 0.5; this.perfText.setText(gs.perf.hudText()); }
+    }
     if (gs.character) { const ct = gs.character.hudText(); if (ct !== this.charText.text) this.charText.setText(ct); }
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
 

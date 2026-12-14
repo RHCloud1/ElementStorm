@@ -17,6 +17,8 @@ const ANIM = {
   flap: { speed: 18, amount: 0.22 },
 };
 
+const OFFSCREEN_MARGIN = 100; // 镜头外多少像素以外算「屏幕外」（ES-PERF-04）
+
 export class EnemyManager {
   constructor(scene, player, grid) {
     this.scene = scene;
@@ -162,6 +164,17 @@ export class EnemyManager {
     else e.clearTint();
   }
 
+  /**
+   * @module M09
+   * @feature ES-PERF-04
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 镜头外的怪隐藏、不算待机动画、推挤隔帧；回到镜头内立刻显示；移动 / 行为 / 伤害不降频
+   * @depends core/spatial-grid
+   * @verify tools/test/check-perf.mjs（offscreen）
+   * @evidence pending
+   * @completed pending
+   */
   update(dt) {
     const px = this.player.x;
     const py = this.player.y;
@@ -171,6 +184,13 @@ export class EnemyManager {
 
     const list = this.pool.active;
     const decay = Math.exp(-KNOCKBACK_DECAY * dt);
+    // 屏幕外降频（设计指导 v2 §15，ES-PERF-04）：镜头外（留 OFFSCREEN_MARGIN）的怪不绘制、不算待机动画，
+    // 互相推开隔帧算一次。移动、行为、伤害照常每帧算（结果不变，只省绘制和推挤）。
+    this.frameNo = (this.frameNo || 0) + 1;
+    const view = this.scene.cameras.main.worldView;
+    const vx0 = view.x - OFFSCREEN_MARGIN, vx1 = view.right + OFFSCREEN_MARGIN;
+    const vy0 = view.y - OFFSCREEN_MARGIN, vy1 = view.bottom + OFFSCREEN_MARGIN;
+    let off = 0;
     this.time = (this.time || 0) + dt;
     const t = this.time;
 
@@ -209,9 +229,14 @@ export class EnemyManager {
         if (Math.abs(mx) > 0.05) e.facing = mx < 0 ? -1 : 1;
       }
 
+      const vis = e.x > vx0 && e.x < vx1 && e.y > vy0 && e.y < vy1;
+      if (e.visible !== vis) e.setVisible(vis);
+      if (!vis) off++;
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
       const anim = ANIM[e.def.anim];
-      if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) {
+      if (!vis) {
+        // 镜头外：不算动画
+      } else if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) {
         // 冻结 / 浮空：保持当前姿势
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
@@ -234,8 +259,11 @@ export class EnemyManager {
 
     // 2) 互相推开（只看附近格子，避免叠成一坨）
     const near = this._near;
+    this.offscreen = off; // 性能面板读取
+    const odd = this.frameNo & 1;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
+      if (odd && !e.visible) continue; // 镜头外隔帧推挤
       grid.queryRadius(e.x, e.y, e.radius, near);
       let checked = 0;
       for (let j = 0; j < near.length && checked < 8; j++) {

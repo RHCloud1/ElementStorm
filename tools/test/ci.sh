@@ -38,7 +38,7 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-core check-build check-meta check-chars check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke; do
+for t in check-core check-build check-meta check-chars check-perf check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"

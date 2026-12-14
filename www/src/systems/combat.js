@@ -23,6 +23,8 @@ const CRIT_COLOR = '#fff3a0';
 const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
 const RESIST_COLOR = '#8b88a8';
+const NUMBER_LIFE = 0.65;  // 伤害数字存在时间（秒）
+const NUMBER_MERGE = 0.2;  // 同一只怪这段时间内的同类数字合并
 const REACTION_TEXT_GAP = 0.35;
 const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
@@ -68,6 +70,8 @@ export class Combat {
     this.bus = new CombatEvents(); // 战斗事件总线（ES-CORE-02）：遗物 / 角色 / 图鉴监听这里；GameScene.bus 是同一个
     this.ledger = new Ledger(run); // 战斗记账：有效 / 溢出伤害、击杀、反应（结算战报、平衡脚本读取）
     this.reactionShownAt = {};      // 反应名 -> 上次飘字时间（全屏限频）
+    this.frame = 0;         // 帧计数（反应预算按帧清零）
+    this.mergedNumbers = 0; // 合并掉的伤害数字（测试读取）
     this.reactionMul = 1;   // 增伤反应的额外倍数（全局天赋「元素」线，systems/talents.js）
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
@@ -211,7 +215,7 @@ export class Combat {
     }
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
-    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit);
+    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e);
     if (e.hp <= 0) this.kill(e);
   }
 
@@ -238,17 +242,44 @@ export class Combat {
     this.enemies.release(e);
   }
 
-  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false) {
+  /**
+   * @module M09
+   * @feature ES-PERF-05
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 同一只怪短时间内同颜色同大小的伤害数字合并；暴击不合并；只影响显示
+   * @depends M04/combat.damage
+   * @verify tools/test/check-perf.mjs（merge）
+   * @evidence pending
+   * @completed pending
+   */
+  // e（可选）：同一只怪 NUMBER_MERGE 秒内同颜色、同大小的数字合并成一个（设计指导 v2 §15，ES-PERF-05）——
+  // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
+  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
     if (!Settings.numbers) return; // 设置：伤害数字关
+    if (e && !crit) {
+      const m = e.numText;
+      if (m && m.life > NUMBER_LIFE - NUMBER_MERGE && m.owner === e.serial && m.color0 === color && m.small === small) {
+        m.total += amount;
+        m.setText(String(Math.max(1, Math.round(m.total))));
+        if (!small) m.setScale(1.25);
+        this.mergedNumbers++;
+        return;
+      }
+    }
     const t = this.texts.obtain();
     if (!t) return;
+    t.total = amount;
+    t.owner = e ? e.serial : -1;
+    t.color0 = color;
+    if (e) e.numText = t;
     t.setText(String(Math.max(1, Math.round(amount))) + (crit ? '!' : ''))
       .setPosition(x + (fxRand() - 0.5) * 20, y)
       .setColor(color)
       .setFontSize(small ? 20 : crit ? 36 : 28)
       .setScale(small ? 1 : crit ? 1.5 : 1.25)
       .setAlpha(1);
-    t.life = 0.65;
+    t.life = NUMBER_LIFE;
     t.small = small;
   }
 
@@ -436,6 +467,7 @@ export class Combat {
   }
 
   update(dt) {
+    this.frame++;
     this.status.update(dt);
     this.buildup.update(dt);
     this.deathFx.update(dt);
