@@ -62,7 +62,18 @@ try {
   // Claude：按游戏时间等过 ACCEPT_DELAY 和入场动画（特效多了以后 CI 里游戏时间比真实时间慢，固定等 600 毫秒会偶尔点空）
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
   await page.mouse.click(202, (rect.y+rect.h/2)*405/720);
-  await page.waitForFunction(() => window.__ES.scene.isActive('Game'));
+  // Claude：偶发卡在这里，失败时记下当时的状态
+  try {
+    await page.waitForFunction(() => window.__ES.scene.isActive('Game'), null, { timeout: 20000 });
+  } catch (e) {
+    const diag = await page.evaluate(() => {
+      const sm = window.__ES.scene; const s = sm.getScene('LevelUp'); const gs = sm.getScene('Game');
+      return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), picked: s.picked, fusionPage: s.fusionPage, armed: !!s.armed, sinceOpen: s.time.now - s.openedAt,
+        layout: s.layout, pending: gs.xp.pending, relicPending: gs.relicPending, gamePaused: gs.sys.isPaused() };
+    });
+    errors.push('DIAG ' + JSON.stringify(diag));
+    throw e;
+  }
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     if (gs.xp.pending || gs.upgrades.usedSlots() !== 6 ||
@@ -72,4 +83,9 @@ try {
   await snap('pause');
   console.log(JSON.stringify({errors}));
   if (errors.length) process.exitCode = 1;
+} catch (e) {
+  // Claude：异常时也把 errors（含 DIAG）打出来
+  errors.push('TEST: ' + String(e.stack || e));
+  console.log(JSON.stringify({errors}));
+  process.exitCode = 1;
 } finally { await browser.close(); }
