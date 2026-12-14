@@ -87,7 +87,7 @@ const samples = [];
 for (const cfg of configs) {
   for (const sc of SCENES) {
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const r = await page.evaluate(async ({ cfg, sc, seed, seconds }) => {
+      const r = await page.evaluate(async ({ cfg, sc, seed, seconds, TRIG }) => {
         const { awakenDef } = await import('./src/config/mains.js');
         const { Ledger } = await import('./src/systems/ledger.js');
         const { Pool } = await import('./src/core/pool.js');
@@ -177,7 +177,7 @@ for (const cfg of configs) {
           p.alive = true;
           p.hp = p.stats.maxHp;
         }
-      }, { cfg, sc, seed, seconds: SECONDS });
+      }, { cfg, sc, seed, seconds: SECONDS, TRIG });
       samples.push({ cfg: cfg.label, scene: `${sc.name}/${sc.move}`, seed, ...r });
     }
   }
