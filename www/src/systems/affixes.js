@@ -67,7 +67,7 @@ export class EliteAffixes {
     const list = this.list;
     for (let i = list.length - 1; i >= 0; i--) {
       const e = list[i];
-      if (e.dead || !e.affixes) { list.splice(i, 1); continue; }
+      if (e.dead || !e.active || !e.affixes) { list.splice(i, 1); continue; }
       // 再生：上次掉血后 delay 秒开始回
       if (e.hp < e.affixPrevHp - 1e-6) e.affixHurtT = 0; else e.affixHurtT += dt;
       if (e.affixes.includes('regen')) {
@@ -91,7 +91,7 @@ export class EliteAffixes {
     // 头顶名字跟着走
     this.labels.forEachActive((t) => {
       const e = t.owner;
-      if (!e || e.dead || e.serial !== t.serial) { t.owner = null; this.labels.release(t); return; }
+      if (!e || e.dead || !e.active || e.serial !== t.serial) { // 死了 / 被回收（releaseAll 不标 dead）/ 对象被复用 t.owner = null; this.labels.release(t); return; }
       t.setPosition(e.x, e.y - e.radius - 18).setVisible(e.visible !== false);
     });
   }
