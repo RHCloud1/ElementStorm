@@ -577,6 +577,17 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-15 · 第三轮实验结果；接入 Codex 第四 / 六轮规格的第一批（用户：看项目指导，功能模块可以先改起来）
+- 第三轮对照结果写成 `docs/balance-round3.md` 给 Codex：电攻「一觉每次施法 +1 道预雷」和土攻「锁定精英 / Boss」有效（电一觉密群 1.9 万 → 5.5～6.9 万、一觉到二觉跳幅 ×5.3 → ×1.5～1.8；土攻打石巨人超时 90% → 30.9 秒击杀），电攻二觉 3 → 2 道、电守打断、光守按撞击时间转火、火守选向 / 宽弧都无效；火守、电守、光守的碰撞伤都没比攻路线低，只有土守做到了。
+- 用户 / Codex 推送：设计指导顶部写明负责人同意按 D12～D14 评审推进（风廊可选、毒保留名字试酸性和金属锈蚀、普通专精全角色开放、角色扩展延后），新规格 `docs/art/element-review-04.md`（本局屏蔽融合、风守 / 冰守主动、天雷 / 岩甲 / 吸积环）、`element-review-06.md`（冰阵统一、光守截光、暗按等级牵引）、`single-evolution-v1.md`（九元素普通专精）；独立试映分支 `feat/element-preview-v6`（`tools/evolution/`，不进游戏包）——**合并被权限拦下，等用户同意**。
+- 已接入（数值都是 Codex 的首测值）：
+  - **本局屏蔽融合**（ES-DRAFT-03）：融合选择页每张卡右上角「本局屏蔽」，这组配方本局不再出现（按两个元素 id，和宿主方向无关），材料照常可学、可和别的元素融合；只补这一格；本次选卡结束前点标题「点这里撤销」可撤销；进快照，下一局清空。
+  - **天雷选目标**（ES-VFX-04 的玩法部分）：每道天雷 Boss 优先，其次精英，再随机普通怪；落点主目标系数 1.65、周边仍 1.1，主目标只算一次。
+  - **暗按等级牵引**（第六轮）：Lv1～4 吸力 28 / 65 / 122 / 210（原 120 / 150 / 180 / 215），满级仍按黑洞 340，觉醒倍率照乘。
+  - **光守截光**（第六轮）：一觉起每 0.22 秒自动打掉预计最早命中你的敌方子弹（远离 / 擦身的不管），拦截时主光束停一下不伤敌；射线、地面技能拦不了。原「警戒」效果保留。
+- 测试：新 `check-ban.mjs`（屏蔽 / 撤销 / 快照 / 截光）进 `ci.sh`。
+- 还没接：九元素普通专精（单系进化，量最大）、风守 / 冰守主动技能、毒酸性 + 金属锈蚀、风廊、冰阵 / 岩甲 / 吸积环的画面部分、光攻「破晓」。
+
 ### 2026-12-15 · 第三轮平衡实验 + 精英词缀 + 3 星评价，构建 v0.1.4（用户：1、2 先做一下，做完构建）
 - **第三轮对照实验**（按 Codex 设计复核 `docs/design-review-v2.md` 的清单）：在技能里加了实验开关，默认关闭，正式游戏不受影响，只有对照脚本会打开：火守 `expEmberThreat`（余烬弧朝 1 秒内会撞上来的敌人方向）+ 宽弧参数（140°、2.1 秒）；土攻 `expRidgeLock`（屏幕内有精英 / Boss 时朝它推，压缩段距让岩峰落在它身上）；电守 `expChargeStun`（近敌触发的放电打断普通怪 0.35 秒，同一只 1.5 秒一次）；光守 `expGuardTTC`（转火按预计撞上时间挑）；电攻一觉 `skyPerCast: 1`（没有背景天雷时也处理预雷队列）、二觉 3 → 2 道。`balance-forms.mjs` 加 `groups=r3`：试验组 + 基准 + 攻守原路线，多一个中性 Boss 场景（石巨人去掉元素克制），表格为中位数（P25～P75）、超时比例、Boss 剩血、触发次数；`balance.yml` 每个起始技能一个并行任务。`check-exp.mjs` 验证每个开关能触发。
 - **Codex 评审 D12～D14**（`docs/design-review-d12-d14.md`）指出的问题已修：无尽最好成绩在结算时也按最大值记（原来只在发奖时记，最后不满一分钟的部分会丢）；无尽 Boss 时间表快用完时自动续排（原来 60 个后停）；反应预算改成「每秒额度按帧时长折算」（原来按帧计数，结果会随帧率变）。评审里关于 D12 风廊、D13 酸性 / 金属、D14 专精（Codex 建议所有角色都能专精、角色只给专属变体，和用户「绑定到角色」的想法不同）的部分等用户定。
@@ -826,6 +837,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 | `check-forms.mjs` | 觉醒攻守路线：数据、二选一流程（返回不重抽、确认才消耗）、火守 / 土攻 / 电守行为、读档（路线 / 储能 / 旧档 / 未知路线）、测试面板切换；截图 forms-*.png | ~1 分钟 |
 | `check-ledger.mjs` | 战斗记账 / 结算战报 / 反应飘字限频 / 扩散提示 / 稳定配方 ID / 开场怪物提示 / 觉醒统计 / 光守 | ~1 分钟 |
 | `check-pressure.mjs` | 60 / 150 / 260 只怪的逻辑帧耗时、按池丢弃数、连续重开不增长 | ~1 分钟 |
+| `check-ban.mjs` | 本局屏蔽融合（屏蔽 / 补位 / 撤销 / 快照 / 旧卡被拒）、光守截光 | ~1 分钟 |
 | `check-exp.mjs` | 第三轮对照的实验开关（默认关）打开后都能触发 | ~1 分钟 |
 | `check-elite.mjs` | 精英词缀数量 / 六种效果 / 头顶名字 / 对象池复用；3 星评价规则、结算页、存档 | ~1 分钟 |
 | `check-perf.mjs` | 反应预算、伤害数字合并、屏幕外隐藏、性能监控 / 测试版 HUD 面板 / 战报性能行 | ~1 分钟 |
@@ -847,7 +859,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 
 改了战斗相关代码，至少跑 `check-fusions` + `check-starter` + `smoke`；改关卡 / 存档跑 `check-stages`。
 
-**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + 源码里不许有裸 `Math.random` + Playwright 跑 `check-core` / `check-build` / `check-meta` / `check-chars` / `check-perf` / `check-endless` / `check-exp` / `check-elite` / `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
+**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + 源码里不许有裸 `Math.random` + Playwright 跑 `check-core` / `check-build` / `check-meta` / `check-chars` / `check-perf` / `check-endless` / `check-exp` / `check-elite` / `check-ban` / `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
 
 ### 9.3 美术
 - `python3 tools/art/build.py`（全部）或 `python3 tools/art/build.py 名字…`（只生成指定贴图，例如 `logo ground_lava wolf`）→ `www/assets/sprites/*.png`，同时重写 `www/src/config/palette.js`（不要手改）。新贴图要加进 `BootScene.SPRITE_KEYS`。
