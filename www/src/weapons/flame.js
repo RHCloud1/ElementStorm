@@ -193,6 +193,7 @@ export class Flame extends WeaponBase {
     this.updatePuffs(dt);
     if (this.mod('coneTrail', false)) this.updateConeTrail(dt, ox, oy, L, half);
 
+    if (this.mod('emberArc', false)) this.updateEmbers(dt);
     this.tickT -= dt;
     if (this.tickT > 0) return;
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
@@ -200,6 +201,65 @@ export class Flame extends WeaponBase {
     this.hitCone(ox, oy, this.angle, L, half, dmg);
     if (this.hasElement('ice')) blockCone(this.ctx.scene, ox, oy, this.angle, L, half); // 冰：冰火喷射挡子弹
     if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg);
+  }
+
+  /** @module M03 @feature ES-FIRE-01 @owner Codex @status REVIEW @verify check-forms
+   * 固定弧线。用运动线段与圆的入点检测越线，避免高速穿过漏判。
+   */
+  updateEmbers(dt) {
+    const { scene, player, enemies, combat } = this.ctx;
+    this.emberTimer = (this.emberTimer || 0) - dt;
+    if (this.emberTimer <= 0) {
+      this.emberTimer = 2.4;
+      this.ember = { x: player.x, y: player.y, r: this.length / 2, angle: this.angle,
+        life: 1.6, tracks: new Map() };
+      this.arcFx ??= scene.add.graphics().setDepth(DEPTH.enemy - 1).setBlendMode(ADD);
+    }
+    const a = this.ember;
+    if (!a) return;
+    const g = this.arcFx.clear();
+    a.life -= dt;
+    if (a.life <= 0) { this.ember = null; return; }
+    const half = 50 * Math.PI / 180;
+    for (const [width, color] of [[15, 0xb3320a], [4, 0xffaa33]]) {
+      g.lineStyle(width, color, Math.min(0.9, a.life * 4)).beginPath()
+        .arc(a.x, a.y, a.r, a.angle - half, a.angle + half).strokePath();
+    }
+    const dmg = this.stats.damage * player.stats.damageMul;
+    for (const e of enemies.list) {
+      if (e.dead) continue;
+      const x = e.x - a.x, y = e.y - a.y;
+      let p = a.tracks.get(e);
+      if (!p || p.serial !== e.spawnSerial) {
+        a.tracks.set(e, { x, y, serial: e.spawnSerial });
+        continue;
+      }
+      if (p.hit) continue;
+      const dx = x - p.x, dy = y - p.y;
+      const dot = p.x * dx + p.y * dy, len = dx * dx + dy * dy;
+      const disc = dot * dot - len * (p.x * p.x + p.y * p.y - a.r * a.r);
+      p.x = x; p.y = y;
+      if (!len || disc < 0) continue;
+      const t = (-dot - Math.sqrt(disc)) / len;
+      if (t < 0 || t > 1) continue;
+      const ix = x - dx * (1 - t), iy = y - dy * (1 - t);
+      if (Math.abs(angDiff(Math.atan2(iy, ix), a.angle)) > half) continue;
+      p.hit = true;
+      if (!this.mod('backdraft', false)) {
+        this.hit(e, dmg * 3, a.x, a.y, 60);
+        continue;
+      }
+      const bx = ix + a.x, by = iy + a.y;
+      combat.explosion(bx, by, 110, 'fire');
+      combat.shockwave(bx, by, 110, this.palette.core);
+      for (const target of enemies.list) {
+        if (target.dead || (target !== e && Math.hypot(target.x - bx, target.y - by) > 110)) continue;
+        this.hit(target, dmg * 7, a.x, a.y, 190);
+      }
+      g.clear();
+      this.ember = null;
+      break;
+    }
   }
 
   hitCone(ox, oy, angle, L, half, dmg) {
@@ -283,6 +343,8 @@ export class Flame extends WeaponBase {
   }
 
   destroy() {
+    this.arcFx?.destroy();
+    this.ember = null;
     this.cone.clear().setVisible(false);
     this.cone2.clear().setVisible(false);
     this.puffs.clear();

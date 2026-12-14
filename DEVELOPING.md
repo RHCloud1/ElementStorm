@@ -29,7 +29,7 @@
 | 规则 | 说明 |
 |---|---|
 | **只有用户说「构建」才打包** | 平时只 commit 和 push。打包走 GitHub Actions：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=true`，版本号每次加一，每次出正式版和测试版两个 APK。 |
-| **直接推 `main`** | 不开分支，不开 PR。小步提交。 |
+| **协作分支** | 本轮协作者使用独立功能分支提交 PR，由 RHCloud1 合并。每次声明开发者、模块、功能与测试范围。下文推送 main 的旧流程仅供维护者参考。见 [协作指导](docs/ELEMENT_STORM_GUIDE.md) §7、§9。 |
 | **本机不跑 node / Gradle / JDK** | 开发服务器只有 1 vCPU / 1.9G 内存，跑过会卡死。所有 JS 测试都在 CI 里跑（见 §4）。Python 脚本可以本机跑。 |
 | **仓库目前公开** | 不提交密钥、服务器 IP、域名、支付地址。签名密钥在私有仓库 `RHCloud-secrets/ElementStorm/android-signing/`，服务器信息只写在 Claude 的记忆文件里。 |
 | **已完成的东西不删** | 不用的技能或效果设 `hidden: true`，旧代码注释掉保留。例：`aura` / `fissure` / `miasma`、激光的 `bladeRing` / `faultLine` / `gust`，以及被暴风雨替换的「漩涡」那一行。以后可能做成角色能力。 |

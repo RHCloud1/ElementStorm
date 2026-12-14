@@ -120,6 +120,7 @@ export class EnemyManager {
     e.stormMarks = 0;       // 雷霆风暴印记
     e.stormMarkAt = 0;
     e.dead = false;
+    e.spawnSerial = (e.spawnSerial || 0) + 1; // ES-FIRE-01 池内同对象重生后重新计命中
     e.phase = Math.random() * Math.PI * 2;
     e.facing = 1;
     if (this.behaviors) this.behaviors.init(e);

@@ -13,6 +13,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS, elementOfSkill } from '../config/fusions.js';
+import { alternatives } from '../config/forms.js';
 import { MAIN_WEAPONS } from '../config/mains.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 
@@ -59,6 +60,19 @@ export class DebugScene extends Phaser.Scene {
     L.add(this.add.text(cx, 36, '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
     L.add(this.add.text(cx, 70, '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
+    // @module M07 @feature ES-FORM-01.e @owner Codex @status REVIEW @verify check-forms
+    Object.entries(alternatives).forEach(([id, path], i) => {
+      const key = 'alt:' + id;
+      const on = w.owned.has(key);
+      this.btn(col(i), 1080, COL_W, 44, '试 · ' + path[1].name, { color: HEX.gold, on }, () => {
+        if (on) return this.remove(key);
+        const a = this.spawn(id);
+        a.route = 'alternate';
+        for (const cfg of path) a.awakenWith(cfg);
+        a.locked = true;
+        w.owned.set(key, a);
+      }, '19px');
+    });
     // 觉醒版 3 × 3
     let y = 104;
     L.add(this.add.text(24, y, '觉醒版（起始技能满级 + 两档觉醒）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));

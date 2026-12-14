@@ -8,6 +8,7 @@ import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { alternatives, pathFor } from '../config/forms.js';
 import { mainDef, MAX_SKILLS } from '../config/mains.js';
 import { weightedSample } from '../core/math.js';
 
@@ -44,14 +45,27 @@ export class UpgradeSystem {
     const inst = w.starter && w.owned.get(w.starter);
     const m = inst && mainDef(w.starter);
     if (!m || !m.awaken || inst.level < w.maxLevel(inst.id) || inst.awaken >= m.awaken.length) return;
-    const cfg = m.awaken[inst.awaken];
+    // @feature ES-FORM-01.b @module M02 @owner Codex @status REVIEW @verify check-forms
+    const route = inst.route || 'original';
+    const cfg = pathFor(m, route)[inst.awaken];
     const elc = ELEMENTS[m.el] || MAIN_ELEMENTS[m.el];
-    out.push({
-      kind: 'awaken', id: inst.id, tier: inst.awaken + 1, awaken: cfg, level: 0, isNew: false,
+    const card = {
+      route, kind: 'awaken', id: inst.id, tier: inst.awaken + 1, awaken: cfg, level: 0, isNew: false,
       name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc, color: elc.color, icon: elc.name,
       hint: `起始技能专属觉醒 ${inst.awaken + 1}/${m.awaken.length}`,
       weight: FUSION_WEIGHT,
-    });
+    };
+    if (!inst.awaken && alternatives[m.id]) {
+      const alt = alternatives[m.id][0];
+      const earth = m.id === 'guard';
+      const branches = [
+        { ...card, name: (earth ? '守' : '攻') + ' · ' + cfg.name, hint: '二觉 · ' + m.awaken[1].name },
+        { ...card, route: 'alternate', awaken: alt, name: (earth ? '攻' : '守') + ' · ' + alt.name,
+          desc: alt.desc, hint: '二觉 · ' + alternatives[m.id][1].name },
+      ];
+      out.push({ ...card, branches, name: inst.def.name + ' · 选形态',
+        desc: branches.map(b => b.name).join('   /   '), hint: '点开比较，本局锁定' });
+    } else out.push(card);
   }
 
   // 正在学习（没升满）的元素技能数量
@@ -140,7 +154,15 @@ export class UpgradeSystem {
       this.weapons.fuse(choice.id, choice.material, choice.fusion);
     } else if (choice.kind === 'awaken') {
       const inst = this.weapons.owned.get(choice.id);
-      if (inst) inst.awakenWith(choice.awaken);
+      const m = mainDef(choice.id);
+      const route = choice.route || 'original';
+      if (!inst || !m || this.weapons.starter !== choice.id || inst.level < this.weapons.maxLevel(choice.id)
+        || choice.tier !== inst.awaken + 1 || !['original', 'alternate'].includes(route)
+        || (inst.awaken && route !== (inst.route || 'original'))) return false;
+      const cfg = pathFor(m, route)?.[inst.awaken];
+      if (!cfg) return false;
+      inst.route = route;
+      inst.awakenWith(cfg);
     } else if (choice.kind === 'passive') {
       this.passives.set(choice.id, (this.passives.get(choice.id) || 0) + 1);
       this.recalcPlayer();

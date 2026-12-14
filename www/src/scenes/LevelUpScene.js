@@ -5,7 +5,7 @@ import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 
 const CARD_W = 640;
-const CARD_H = 176;
+const CARD_H = 222;
 const CARD_GAP = 26;
 const ACCEPT_DELAY = 300; // 打开后这段时间内不接受点击，防止松开摇杆时误选
 const ADD = Phaser.BlendModes.ADD;
@@ -29,7 +29,9 @@ export class LevelUpScene extends Phaser.Scene {
   }
 
   create(data) {
-    const { choices, level, onPick } = data;
+    // @module M07 @feature ES-FORM-01.d @owner Codex @status REVIEW @verify check-forms
+    const { choices, level, onPick, parent } = data;
+    this.backToCards = parent ? () => this.scene.restart(parent) : null;
     const cx = GAME_WIDTH / 2;
     this.openedAt = this.time.now;
     this.picked = false;
@@ -40,15 +42,20 @@ export class LevelUpScene extends Phaser.Scene {
 
     // 标题：发光文字 + 背后一团光
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
-    this.add.text(cx, 250, '升 级', {
+    this.add.text(cx, 250, parent ? '选择形态' : '升 级', {
       fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 22, false, true);
     this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
 
+    if (parent) {
+      this.add.text(cx, 1080, '‹ 返回原选项', { fontFamily: FONT, fontSize: '32px', color: CSS.uiAccent })
+        .setOrigin(0.5).setPadding(24).setInteractive({ useHandCursor: true })
+        .on('pointerup', () => { if (!this.picked) this.backToCards(); });
+    }
     const totalH = choices.length * CARD_H + (choices.length - 1) * CARD_GAP;
-    const top = GAME_HEIGHT / 2 - totalH / 2 + 70;
+    const top = GAME_HEIGHT / 2 - totalH / 2 + 100;
 
     choices.forEach((c, i) => {
       const y = top + i * (CARD_H + CARD_GAP) + CARD_H / 2;
@@ -71,7 +78,7 @@ export class LevelUpScene extends Phaser.Scene {
         fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
       }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
 
-      const title = this.add.text(left + 160, -44, c.name, {
+      const title = this.add.text(left + 160, -76, c.name, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
       }).setOrigin(0, 0.5);
 
@@ -79,7 +86,7 @@ export class LevelUpScene extends Phaser.Scene {
 
       if (c.kind !== 'heal') {
         const tagText = c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
-        const tag = this.add.text(title.x + title.width + 16, -44, tagText, {
+        const tag = this.add.text(title.x + title.width + 16, -76, tagText, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
           color: cssOf(tier),
           backgroundColor: CSS.void,
@@ -88,10 +95,12 @@ export class LevelUpScene extends Phaser.Scene {
         items.push(tag);
       }
 
-      const desc = this.add.text(left + 160, -10, c.desc, {
+      const desc = this.add.text(left + 160, -45, c.desc, {
         fontFamily: FONT, fontSize: '25px', color: tier === null ? CSS.uiDim : '#dedcf2', // 彩色底上用浅色字
         wordWrap: { width: CARD_W - 190, useAdvancedWrap: true }, lineSpacing: 6,
       }).setOrigin(0, 0);
+      const maxH = c.hint ? 102 : 138;
+      if (desc.height > maxH) desc.setScale(maxH / desc.height);
       items.push(desc);
 
       // 反应提示（右下角，引导玩家搭配元素）
@@ -99,6 +108,7 @@ export class LevelUpScene extends Phaser.Scene {
         const hint = this.add.text(CARD_W / 2 - 22, CARD_H / 2 - 24, c.hint, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.uiAccent,
         }).setOrigin(1, 0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 8, false, true);
+        if (hint.width > CARD_W - 60) hint.setScale((CARD_W - 60) / hint.width);
         items.push(hint);
       }
 
@@ -126,7 +136,8 @@ export class LevelUpScene extends Phaser.Scene {
         if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
         this.picked = true;
         Sound.play('pick');
-        onPick(c);
+        if (c.branches) this.scene.restart({ ...data, choices: c.branches, parent: data });
+        else onPick(c);
       });
 
       // 入场动画

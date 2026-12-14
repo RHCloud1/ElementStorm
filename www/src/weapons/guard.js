@@ -94,6 +94,7 @@ export class Guard extends WeaponBase {
       p.glow.setPosition(x, y).setScale(0.32).setAlpha(0.28);
     }
 
+    if (this.ridge) this.updateRidge(dt);
     this.updateFrostAura(dt);
     this.updateSpikes(dt);
   }
@@ -192,6 +193,7 @@ export class Guard extends WeaponBase {
     if (!player.alive) return;
     const s = this.stats;
     const pal = this.palette;
+    if (i === 2 && this.mod('ridge', false) && this.startRidge()) return;
     const r = this.radiusOf(i);
     const dmg = s.damage * player.stats.damageMul;
     const reach = this.radiusOf(1) + this.def.reachPad; // 贴身的怪被推开这么远 = 第二环外（满级 117 + 14）
@@ -241,6 +243,63 @@ export class Guard extends WeaponBase {
     this.crack.setVisible(true).setPosition(player.x, player.y + 12).setScale((r * 2) / 128, r / 128).setAlpha(0.8);
     this.crackT = 0.6;
     scene.cameras.main.shake(80 + i * 30, 0.003 + i * 0.0015);
+  }
+
+  /** @module M03 @feature ES-EARTH-01 @owner Codex @status REVIEW @verify check-forms
+   * 按方向统计密度，锁定施放原点。三段共用命中表，末峰仅补伤害差。
+   */
+  startRidge() {
+    const { enemies, player, scene } = this.ctx;
+    const bins = new Map();
+    const step = 2 * Math.PI / 16;
+    const gap = this.radiusOf(2) * 0.72;
+    let best;
+    for (const e of enemies.list) {
+      if (e.dead || !scene.cameras.main.worldView.contains(e.x, e.y)) continue;
+      const x = e.x - player.x, y = e.y - player.y;
+      const d = Math.hypot(x, y);
+      if (d > gap * 3.9) continue;
+      const key = (Math.round(Math.atan2(y, x) / step) + 16) % 16;
+      const bin = bins.get(key) || { n: 0, d: Infinity, angle: key * step };
+      bins.set(key, bin);
+      bin.n++;
+      bin.d = Math.min(bin.d, d);
+      if (!best || bin.n > best.n || (bin.n === best.n && bin.d < best.d)) best = bin;
+    }
+    if (!best) return false;
+    this.ridge = { x: player.x, y: player.y, gap, angle: best.angle, i: 0, t: 0, hits: new Map() };
+    return true;
+  }
+
+  updateRidge(dt) {
+    const r = this.ridge;
+    r.t -= dt;
+    if (r.t > 0) return;
+    const { player, grid, combat } = this.ctx;
+    if (!player.alive) { this.ridge = null; return; }
+    r.t += 0.14;
+    const d = ++r.i * r.gap;
+    const x = r.x + Math.cos(r.angle) * d, y = r.y + Math.sin(r.angle) * d;
+    const peak = r.i === 3 && this.mod('peak', false);
+    const radius = r.gap * (peak ? 1.12 : 0.9);
+    for (let k = -2; k <= 2; k++) {
+      const offset = radius * k / 3;
+      this.spawnSpike(x - Math.sin(r.angle) * offset, y + Math.cos(r.angle) * offset, 0);
+    }
+    combat.shockwave(x, y, radius, this.mainColor);
+    if (peak) {
+      Sound.play('quake', 2);
+      combat.flash(x, y, radius * 2, this.mainColor, 0.8, 180);
+    }
+    for (const e of grid.queryCircle(x, y, radius, this._near)) {
+      if (e.dead) continue;
+      const seen = r.hits.has(e) && r.hits.get(e) === e.spawnSerial;
+      if (seen && !peak) continue;
+      r.hits.set(e, e.spawnSerial);
+      const factor = peak ? (seen ? 1.5 : 3) : 1.5;
+      this.hit(e, this.stats.damage * player.stats.damageMul * factor, r.x, r.y, 0, { rawKnock: true });
+    }
+    if (r.i === 3) this.ridge = null;
   }
 
   spawnSpike(x, y, delay) {

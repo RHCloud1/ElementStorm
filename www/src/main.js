@@ -35,7 +35,8 @@ window.__esBack = () => {
   const on = (k) => sm.isActive(k);
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
-  if (on('LevelUp') || on('GameOver')) return true; // 必须在界面里选
+  if (on('LevelUp')) { sm.getScene('LevelUp').backToCards?.(); return true; }
+  if (on('GameOver')) return true; // 必须在界面里选
   if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
   if (on('WeaponSelect')) { sm.getScene('WeaponSelect').scene.start('Menu'); return true; }
   return false;

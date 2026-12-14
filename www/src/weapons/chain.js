@@ -17,6 +17,7 @@ export class ChainLightning extends WeaponBase {
 
   update(dt) {
     const { player } = this.ctx;
+    if (this.mod('reserve', false)) this.updateCharge(dt);
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
       if (this.fire()) {
@@ -26,6 +27,40 @@ export class ChainLightning extends WeaponBase {
     }
     this.skyStrikes(dt);
   }
+
+  /** @module M03 @feature ES-CHAIN-01 @owner Codex @status REVIEW @verify check-forms
+   * 单格储能，拦截不调用 strike，不能自行充能。
+   */
+  updateCharge(dt) {
+    const { player, scene, enemies, combat } = this.ctx;
+    if (!this.charge || !player.alive) { this.cell?.setVisible(false); return; }
+    this.cell ??= scene.add.image(0, 0, 'orb').setTint(this.palette.color).setDisplaySize(21, 21);
+    this.cell.setVisible(true).setPosition(player.x + 38, player.y - 26);
+    this.charge = Math.max(0, this.charge - dt);
+    let target, best = this.charge ? 140 : Infinity;
+    for (const e of enemies.list) {
+      if (e.dead || !scene.cameras.main.worldView.contains(e.x, e.y)) continue;
+      const d = Math.hypot(player.x - e.x, player.y - e.y);
+      if (d < best) { best = d; target = e; }
+    }
+    if (!target && this.charge) return;
+    this.charge = 0;
+    this.cell.setVisible(false);
+    let x = this.cell.x, y = this.cell.y;
+    this._hit.clear();
+    const count = this.mod('relay', false) ? 2 : 1;
+    for (let i = 0; i < count && target; i++) {
+      this._hit.add(target);
+      const tx = target.x, ty = target.y;
+      combat.bolt(x, y, tx, ty, this.palette.color, this.palette.core, 1.5);
+      this.hit(target, this.stats.damage * player.stats.damageMul * 1.6, x, y, 100, { noTrait: true });
+      if (!target.dead) combat.status.shock(target);
+      x = tx; y = ty;
+      if (i + 1 < count) target = this.nextTarget(x, y);
+    }
+  }
+
+  destroy() { this.cell?.destroy(); }
 
   // 天雷（电的第二档觉醒）：
   //   12-12 用户：电的大招没看出效果 → 全图随机召唤闪电劈向地面
@@ -153,7 +188,11 @@ export class ChainLightning extends WeaponBase {
   strike(x, y, target) {
     const { player, combat } = this.ctx;
     const pal = this.palette;
-    const targets = this.stats.targets + this.mod('targetsAdd', 0);
+    let targets = this.stats.targets + this.mod('targetsAdd', 0);
+    if (this.mod('reserve', false) && !this.charge && targets > 1) {
+      targets--;
+      this.charge = 2;
+    }
     let dmg = this.stats.damage * player.stats.damageMul;
     let fromX = x;
     let fromY = y;

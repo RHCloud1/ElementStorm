@@ -1,0 +1,90 @@
+// @module M10 @feature ES-FORM-01.f @owner Codex @status REVIEW
+// 固定目标验证三条分支、两档觉醒、旧档和真实选卡交互。失败退出非零。
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(process.argv[2] || 'http://127.0.0.1:8080/');
+  await page.waitForFunction(() => window.__ES?.scene.isActive('Menu'));
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'flame'));
+  await page.waitForFunction(() => window.__ES.scene.isActive('Game'));
+  const checks = await page.evaluate(async () => {
+    const { snapshot, restore } = await import('/src/systems/run-save.js');
+    const gs = window.__ES.scene.getScene('Game');
+    const w = gs.weapons, u = gs.upgrades;
+    gs.spawner.update = () => {};
+    const card = () => { const a = []; u.awakenChoice(a); return a[0]; };
+    const ok = (v, msg) => { if (!v) throw Error(msg); };
+    const build = (id) => {
+      w.starter = gs.mainWeapon = id;
+      if (!w.owned.has(id)) w.add(id);
+      const inst = w.owned.get(id);
+      inst.level = w.maxLevel(id);
+      const c = card().branches[1];
+      u.apply(c);
+      ok(u.apply(c) === false && inst.awaken === 1, 'double pick');
+      ok(u.apply({ ...card(), route: 'original' }) === false, 'route change');
+      u.apply(card());
+      ok(!card() && inst.awaken === 2, 'tier cap');
+      return inst;
+    };
+    const mob = x => {
+      const e = gs.enemies.spawn('slime', x, 0, 1e5);
+      e.speed = 0;
+      gs.grid.insert(e);
+      return e;
+    };
+    const f = build('flame');
+    f.angle = 0;
+    const a = mob(f.length / 2 + 35);
+    f.updateEmbers(0.01);
+    a.x = 10;
+    f.updateEmbers(0.01);
+    ok(!f.ember && a.hp < a.maxHp, 'backdraft');
+    const g = build('guard'), b = mob(g.radiusOf(2) * 2.16);
+    g.wave(2);
+    ok(g.ridge, 'ridge direction');
+    for (let i = 0; i < 3; i++) g.updateRidge(0.15);
+    ok(!g.ridge && b.hp < b.maxHp, 'peak');
+    const c = build('chain');
+    c.fire();
+    ok(c.charge > 0, 'charge');
+    const hp = a.hp;
+    c.updateCharge(0.01);
+    ok(!c.charge && a.hp < hp, 'intercept');
+    c.charge = 1.25;
+    const save = snapshot(gs);
+    restore(gs, save);
+    ok(w.owned.get('chain').charge === 1.25 && w.owned.get('guard').mod('peak', false)
+      && w.owned.get('flame').mod('backdraft', false), 'restore alternate');
+    for (const item of save.weapons) delete item.route;
+    restore(gs, save);
+    ok(w.owned.get('flame').mod('twinCone', false), 'legacy save');
+    for (const inst of w.owned.values()) inst.destroy();
+    w.owned.clear();
+    w.starter = gs.mainWeapon = 'flame';
+    w.add('flame');
+    w.owned.get('flame').level = 5;
+    const rock = u.choices(100).find(c => c.id === 'guard');
+    u.choices = () => [card(), { ...rock, hint: '可触发 碎裂' }, { ...rock, hint: null }];
+    gs.xp.pending = 1;
+    return ['fire', 'earth', 'chain', 'resume', 'legacy'];
+  });
+  await page.waitForFunction(() => window.__ES.scene.isActive('LevelUp'));
+  const click = async y => { await page.waitForTimeout(700); await page.mouse.click(202, y); };
+  await click(277);
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('LevelUp').backToCards);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: (process.argv[3] || '.') + '/forms.png' });
+  await page.evaluate(() => window.__esBack());
+  await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp').backToCards);
+  await click(277);
+  await click(486);
+  await page.waitForFunction(() => window.__ES.scene.isActive('Game'));
+  assert.equal(await page.evaluate(() => window.__ES.scene.getScene('Game').weapons.owned.get('flame').route), 'alternate');
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ checks, selection: true, errors }));
+} finally { await browser.close(); }

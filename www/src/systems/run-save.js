@@ -4,6 +4,7 @@
 //     属性被动、生命、碰撞减伤、Boss 进度。不存场上的怪和掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
 import { PAIRS } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
+import { pathFor } from '../config/forms.js';
 import { mainDef } from '../config/mains.js';
 
 export const RUN_SAVE_VERSION = 1;
@@ -22,6 +23,7 @@ export function snapshot(gs) {
       pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
+      route: inst.route, charge: inst.charge, emberTimer: inst.emberTimer,
       locked: !!inst.locked,
     });
   }
@@ -45,6 +47,19 @@ export function snapshot(gs) {
   };
 }
 
+// @module M08 @feature ES-FORM-01.c @owner Codex @status REVIEW @verify check-forms
+function restoreForm(inst, s) {
+  if (!s.awaken) return;
+  const m = mainDef(s.id);
+  if (!m) return;
+  inst.route = s.route === 'alternate' && pathFor(m, s.route) ? 'alternate' : 'original';
+  const path = pathFor(m, inst.route);
+  if (!path) return;
+  for (const cfg of path.slice(0, s.awaken)) inst.awakenWith(cfg);
+  inst.charge = s.charge || 0;
+  inst.emberTimer = s.emberTimer || 0;
+}
+
 export function restore(gs, snap) {
   const run = gs.run;
   Object.assign(run, snap.run);
@@ -63,8 +78,7 @@ export function restore(gs, snap) {
       R.level = Math.min(s.level, w.maxLevel(s.id));
       if (pair && s.result) R.fusion = pair;
       else if (pair && s.fused) R.fuse(s.fused, pair);
-      const m = s.awaken ? mainDef(s.id) : null;
-      for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) R.awakenWith(m.awaken[i]);
+      restoreForm(R, s);
       R.locked = !!s.locked;
       w.owned.set(s.key, R);
       continue;
@@ -82,8 +96,7 @@ export function restore(gs, snap) {
     const inst = w.owned.get(s.id);
     inst.level = Math.min(s.level, w.maxLevel(s.id));
     if (s.fused && pair) inst.fuse(s.fused, pair);
-    const m = s.awaken ? mainDef(s.id) : null; // 起始技能的觉醒
-    for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) inst.awakenWith(m.awaken[i]);
+    restoreForm(inst, s);
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);
