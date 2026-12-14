@@ -40,7 +40,8 @@ export class Orbit extends WeaponBase {
     if (this.tintedAs === pal) return;
     this.tintedAs = pal;
     for (const s of this.shards) {
-      s.setTint(pal.color);
+      if (this.fused || this.fusion) s.setTexture('shard').setBlendMode(ADD).setTint(pal.color);
+      else s.setTexture('ice-prism').setBlendMode(Phaser.BlendModes.NORMAL).clearTint();
       s.halo.setTint(pal.accent);
     }
     this.dust = this.ctx.combat.emitter('ember', pal.core, { speed: 25, life: 420, scale: 0.5 });
@@ -101,8 +102,10 @@ export class Orbit extends WeaponBase {
       const a = this.angle + (i / count) * Math.PI * 2;
       const x = player.x + Math.cos(a) * orbit;
       const y = player.y + Math.sin(a) * orbit;
-      // 棱晶尖端指向旋转方向（贴图尖端朝上，所以 +π）
-      s.setPosition(x, y).setRotation(a + Math.PI).setScale(scale);
+      // 纯冰竖立绕行，折射面随自转收放。融合沿用切向冰锥。中心严格贴合碰撞点。
+      s.setPosition(x, y);
+      if (this.fused || this.fusion) s.setRotation(a + Math.PI).setScale(scale);
+      else s.setRotation(.17 * Math.sin(a * 2)).setScale(scale * (.31 + .045 * Math.cos(a * 3)), scale * .285);
       s.halo.setPosition(x, y).setScale((hitR * 3) / 128);
       if (fxRand() < 0.15) this.dust.emitParticleAt(x, y, 1);
       if (tox) this.drawTox(s, x, y, a, orbit, hitR);

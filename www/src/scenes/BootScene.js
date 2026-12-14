@@ -33,6 +33,12 @@ export class BootScene extends Phaser.Scene {
     this.load.on('progress', (p) => { bar.width = Math.max(1, w * p); });
 
     for (const key of SPRITE_KEYS) this.load.image(key, `assets/sprites/${key}.png`);
+    // ES-VFX-09.b · tools/art/element-textures.mjs 离线生成，运行时不做逐像素计算。
+    for (const key of ['ice-prism', 'frost-lace', 'frost-script', 'venom-pearl', 'venom-mist']) {
+      this.load.image(key, `assets/fx/${key}.png`);
+    }
+    this.load.spritesheet('fire-stream', 'assets/fx/fire-stream.png', { frameWidth: 256, frameHeight: 256 });
+    this.load.spritesheet('venom-splash', 'assets/fx/venom-splash.png', { frameWidth: 128, frameHeight: 128 });
   }
 
   create() {
