@@ -13,6 +13,18 @@ const TOP = 200;
 
 const cssOf = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
+// 按字换行（Phaser 自带换行按空格断，中文会断在数字和单位之间）
+function wrapChars(t, text, width) {
+  const ctx = t.context;
+  const lines = [];
+  let cur = '';
+  for (const ch of text) {
+    if (cur && ctx.measureText(cur + ch).width > width) { lines.push(cur); cur = ch.trim() ? ch : ''; } else cur += ch;
+  }
+  if (cur) lines.push(cur);
+  return lines.join('\n');
+}
+
 export class CharacterSelectScene extends Phaser.Scene {
   constructor() {
     super('CharacterSelect');
@@ -36,10 +48,10 @@ export class CharacterSelectScene extends Phaser.Scene {
       const icon = this.add.circle(-ROW_W / 2 + 60, -30, 38, HEX.void, 1).setStrokeStyle(3, c.color, open ? 1 : 0.4);
       const it = this.add.text(-ROW_W / 2 + 60, -30, c.icon, { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: cssOf(c.color) }).setOrigin(0.5).setAlpha(open ? 1 : 0.4);
       const name = this.add.text(-ROW_W / 2 + 116, -60, c.name + (id === cur ? '　· 使用中' : ''), { fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: open ? CSS.uiText : CSS.uiDim });
-      const desc = this.add.text(-ROW_W / 2 + 116, -14, open ? c.desc : `${charUnlockText(id)}　${c.desc}`, {
-        fontFamily: FONT, fontSize: '21px', color: open ? '#d8d4ea' : CSS.uiDim, wordWrap: { width: ROW_W - 140, useAdvancedWrap: true }, lineSpacing: 4,
-      });
-      if (desc.height > ROW_H - 60) desc.setScale((ROW_H - 60) / desc.height);
+      const desc = this.add.text(-ROW_W / 2 + 116, -14, ' ', { fontFamily: FONT, fontSize: '21px', color: open ? '#d8d4ea' : CSS.uiDim, lineSpacing: 4 });
+      desc.setText(wrapChars(desc, open ? c.desc : `${charUnlockText(id)}　${c.desc}`, ROW_W - 140));
+      const room = ROW_H / 2 + 14 - 12; // 描述顶部到卡片底边
+      if (desc.height > room) desc.setScale(room / desc.height);
       box.add([bg, icon, it, name, desc]).setSize(ROW_W, ROW_H).setInteractive({ useHandCursor: true });
       box.on('pointerup', () => this.pick(id));
       return { id, open, current: id === cur };

@@ -580,7 +580,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | **C 探索与长期** ✅ REVIEW | ES-CODEX-01 | M11 | 元素图鉴与发现（含形态印记）→ `systems/codex.js` + 图鉴界面；印记第一批 3 枚 | ES-CORE-02、ES-SAVE-02 |
 | | ES-LAB-01 | M11 | 元素研究院（研究等级解锁路线、融合、遗物）→ `systems/research.js`；第一批解锁：五条框架路线 Lv3 进卡池 | ES-CODEX-01 |
 | | ES-TALENT-01 | M11 | 全局天赋六线（命运线给刷新 / 锁定 / 放逐次数）→ `systems/talents.js` + 天赋界面；点数 = 首通 ×2 + 研究等级 | ES-DRAFT-02 |
-| **D 角色** | ES-CHAR-01 | M11/M03 | 角色框架 + 雷行者 / 寒霜骑士 / 深渊使徒 | ES-CORE-02 |
+| **D 角色** | ES-CHAR-01 ✅ REVIEW | M11/M03 | 角色框架 + 雷行者 / 寒霜骑士 / 深渊使徒 → `config/characters.js` `systems/character.js` + 角色选择界面（数值试验值） | ES-CORE-02 |
 | | ES-CHAR-02 | M11 | 角色熟练度与晋升 | ES-CHAR-01 |
 | **E 技能深度** | ES-EVO-01 | M01/M02/M03 | 普通技能 Lv3 形态选择 | — |
 | | ES-AFFIX-01 | M01/M03 | 技能词缀（第一批 4 个） | — |

@@ -132,6 +132,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `events.js` | 战斗事件总线 `combat.bus`（= `gs.bus`；Phaser 自带的 `scene.events` 是另一个东西）。遗物、角色、图鉴、成就**一律监听这里**，不要再往 combat / status 里加回调。见 §6.10。 |
 | `relics.js` / `resonance.js` | 遗物（持有、三选一、6 个效果：属性类走 `upgrades.extraMods`，规则类监听事件总线）/ 元素共鸣（按构筑算点数和阶数，写 `inst.resDmg`、`inst.resMods`）。新遗物：`config/relics.js` 加一项 + `RelicSystem.add/mods` 里实现。共鸣各阶效果：写进 `config/resonance.js RES_TIERS`，技能里 `this.mod()` 读。 |
 | `codex.js` / `research.js` / `talents.js` | 局外长期（路线图 C）：图鉴（`Codex.discover`，本局 `CodexTracker` 监听事件 + 轮询构筑）、研究（`Research.grant`，经验 = 记账 `byEl`；解锁表 `config/research.js`）、天赋（`Talents.apply(gs)` 开局生效：`upgrades.baseMods`、工具次数、`combat.reactionMul`）。界面 `scenes/CodexScene.js` `TalentScene.js`（功能占位）。 |
+| `character.js` | 角色（ES-CHAR-01）：`CharacterSystem` 开局按 `equippedChar` / 快照建；属性走 `upgrades.charMods`，机制走事件总线 / 每帧 update / `player.charAbsorb`；`hudText()` `summary()` `saveState()`。新角色：`config/characters.js` 加一项 + 这里按 id 写机制。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
 | `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
