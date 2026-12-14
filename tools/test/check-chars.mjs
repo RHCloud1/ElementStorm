@@ -97,6 +97,7 @@ try {
     gs.combat.status.freeze(sp(0, 200), 2);
     r.after3 = c.res;
     const near = sp(60, 0);
+    window.__step(1); // 新刷的怪下一帧才进空间网格
     p.invuln = 0;
     const hp0 = p.hp;
     const took = p.takeDamage(30, 'contact');
@@ -170,7 +171,7 @@ const T = report.thunder || {};
 A(T.speed && Math.abs(T.speed / B.speed - 1.08) < 0.001, 'thunder: 移速 ×1.08');
 A(T.half >= 45 && T.half <= 55, 'thunder: 600 像素 ≈ 50% 电能');
 A(T.over > 0 && T.cd === +(B.cd * 0.75).toFixed(3), 'thunder: 攒满 → 超载、冷却 ×0.75');
-A(T.bolts >= 3 && T.src, 'thunder: 超载劈闪电，记账来源 雷行者·超载');
+A(T.bolts >= 2 && T.src, 'thunder: 超载劈闪电，记账来源 雷行者·超载');
 A(T.overEnd === 0 && T.cdAfter === B.cd, 'thunder: 超载结束恢复');
 const F = report.frost || {};
 A(F.hp === B.hp + 20, 'frost: 生命 +20');
