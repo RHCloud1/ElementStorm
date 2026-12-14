@@ -126,6 +126,8 @@ export const ENEMIES = {
   },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
+  // 12-14（设计指导 v2 D10，用户同意）：Boss 不能接近免疫任何元素，抗性下限 BOSS_RESIST_FLOOR = 0.5（combat.damage 里也兜底），
+  // 免得纯元素流派打到这关直接失效；
   // color = HUD / 特效主色。控制抗性：免疫击飞 / 眩晕；冻结走冻结条（config/bosses.js TENACITY.boss）
   golem: {
     name: '石巨人', texture: 'golem', boss: true, element: 'earth', color: HEX.earth,
@@ -139,14 +141,14 @@ export const ENEMIES = {
     hp: 2300, speed: 62, damage: 18, radius: 60, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
     alwaysWet: true,                                         // 身上一直潮湿 → 电系优先锁定、可触发传导
-    elementMul: { fire: 0.5, water: 0.3, thunder: 1.6 },    // 水：抗火、几乎免疫水；怕电
+    elementMul: { fire: 0.5, water: 0.5, thunder: 1.6 },    // 水：抗火、抗水（原 0.3，12-14 Boss 抗性下限 0.5）；怕电
     eye: HEX.eyeTide,
   },
   magmafiend: {
     name: '熔岩魔', texture: 'magmafiend', boss: true, element: 'fire', color: HEX.eyeMagma,
     hp: 2700, speed: 58, damage: 22, radius: 64, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
-    elementMul: { fire: 0.3, poison: 0.7, water: 1.5, ice: 1.4 }, // 火：几乎免疫火（含灼烧）、抗毒；怕水和冰
+    elementMul: { fire: 0.5, poison: 0.7, water: 1.5, ice: 1.4 }, // 火：抗火（原 0.3，下限 0.5）、抗毒；怕水和冰
     eye: HEX.eyeMagma,
   },
   // ---- 12-13 新 Boss（每关专属关底 Boss；技能见 config/bosses.js）----
@@ -154,28 +156,28 @@ export const ENEMIES = {
     name: '霜冠女巫', texture: 'frostwitch', boss: true, element: 'ice', color: HEX.eyeFrost,
     hp: 2600, speed: 60, damage: 20, radius: 58, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
-    elementMul: { ice: 0.2, water: 0.7, fire: 1.6, earth: 1.2 },  // 冰：几乎免疫冰、抗水；怕火
+    elementMul: { ice: 0.5, water: 0.7, fire: 1.6, earth: 1.2 },  // 冰：抗冰（原 0.2，下限 0.5）、抗水；怕火
     eye: HEX.eyeFrost,
   },
   stormlord: {
     name: '雷霆君主', texture: 'stormlord', boss: true, element: 'thunder', color: HEX.eyeStorm,
     hp: 3000, speed: 64, damage: 22, radius: 64, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
-    elementMul: { thunder: 0.3, wind: 0.7, earth: 1.5, poison: 1.2 }, // 电：几乎免疫电、抗风；怕土（接地）
+    elementMul: { thunder: 0.5, wind: 0.7, earth: 1.5, poison: 1.2 }, // 电：抗电（原 0.3，下限 0.5）、抗风；怕土（接地）
     eye: HEX.eyeStorm,
   },
   broodmother: {
     name: '腐沼毒母', texture: 'broodmother', boss: true, element: 'poison', color: HEX.eyeToxic,
     hp: 3200, speed: 52, damage: 22, radius: 66, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
-    elementMul: { poison: 0.2, earth: 0.8, fire: 1.5, wind: 1.3 },  // 毒：几乎免疫毒；怕火、怕风吹散
+    elementMul: { poison: 0.5, earth: 0.8, fire: 1.5, wind: 1.3 },  // 毒：抗毒（原 0.2，下限 0.5）；怕火、怕风吹散
     eye: HEX.eyeToxic,
   },
   voideye: {
     name: '虚空之眼', texture: 'voideye', boss: true, element: 'void', color: HEX.voidEl,
     hp: 3600, speed: 55, damage: 24, radius: 62, xp: 0,
     knockbackResist: 0.92, knockupImmune: true, stunImmune: true,
-    elementMul: { void: 0.25, thunder: 0.8, light: 1.6 },          // 暗：几乎免疫暗；怕光
+    elementMul: { void: 0.5, thunder: 0.8, light: 1.6 },           // 暗：抗暗（原 0.25，下限 0.5）；怕光
     eye: HEX.voidEl,
   },
 };

@@ -19,7 +19,8 @@ const CRIT_COLOR = '#fff3a0';
 const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
 const RESIST_COLOR = '#8b88a8';
-const REACTION_TEXT_GAP = 0.35; // 同一种反应全屏飘字的最小间隔（秒）
+const REACTION_TEXT_GAP = 0.35;
+const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
 const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
 
@@ -179,6 +180,7 @@ export class Combat {
     let elMul = 1;
     if (fxEl && e.def.elementMul && e.def.elementMul[fxEl] !== undefined) {
       elMul = e.def.elementMul[fxEl];
+      if (e.boss && elMul < BOSS_RESIST_FLOOR) elMul = BOSS_RESIST_FLOOR; // 设计指导 v2 D10：Boss 不接近免疫任何元素
       amount *= elMul;
       this.noteElementMul(e, elMul);
     }

@@ -112,6 +112,10 @@ report.void = await page.evaluate(async () => {
   for (let i = 0; i < 60 && !at; i++) { window.__step(1); v.pool.forEachActive((b) => { if (!b.flying && !at) at = Math.round(Math.hypot(b.x - px, b.y - py)); }); }
   return { openDist: at, deflects: v.deflects || 0 };
 });
+report.bossFloor = await page.evaluate(async () => {
+  const { ENEMIES } = await import('./src/config/enemies.js');
+  return Object.entries(ENEMIES).filter(([, d]) => d.boss && d.elementMul).flatMap(([id, d]) => Object.entries(d.elementMul).filter(([, m]) => m < 0.5).map(([el, m]) => `${id}.${el}=${m}`));
+});
 } catch (e) {
   errs.push('TEST: ' + String(e.stack || e));
 }
@@ -125,6 +129,7 @@ A(R.water && R.water.surges >= 1 && R.water.crests >= 1, '聚流扇形水波 + �
 A(R.wind && R.wind.gusts >= 1 && R.wind.pushed > 10, '侧风把侧面的怪往外吹');
 A(R.poison && R.poison.mired && R.poison.slow > 0, '蚀足：黏住减速');
 A(R.void && R.void.deflects >= 1 && R.void.openDist >= 200, '偏转：黑洞落在安全距离外');
+A(R.bossFloor && R.bossFloor.length === 0, 'Boss 元素抗性不低于 0.5（设计指导 v2 D10）');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();
