@@ -66,11 +66,12 @@ export class LevelUpScene extends Phaser.Scene {
     this.picked = false;
     this.armed = null; // 必须在同一张卡片上按下再抬起
 
-    const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setAlpha(0);
+    const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 160 });
 
     drawLoadout(this, this.scene.get('Game'), 16);
     this.fusionPage = null;
+    this.routeCard = null;
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
     this.add.text(cx, 250, '升 级', {
       fontFamily: FONT, fontSize: '50px', fontStyle: 'bold', color: CSS.uiAccent,

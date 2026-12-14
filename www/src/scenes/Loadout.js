@@ -26,11 +26,11 @@ export function drawLoadout(scene, gs, y, expanded = false) {
   const panel = scene.add.graphics();
   panel.fillStyle(0x0c1325, 0.98).fillRoundedRect(40, y, 640, h, 18);
   panel.lineStyle(2, 0x35415b).strokeRoundedRect(40, y, 640, h, 18);
-  label(scene, 62, y + 36, '主修', 22, '#e4bb71', 60, true);
+  label(scene, 62, y + 36, '主技', 22, '#e4bb71', 60, true);
   const form = main?.awaken ? awakenDef(main.id, main.route, main.awaken - 1)?.name : '';
   const name = main ? main.def.name + '  Lv.' + main.level + (form ? ' · ' + form : '') : '未装备';
   label(scene, 130, y + 36, name, 26, '#fff0c7', 360, true);
-  label(scene, 506, y + 36, others.length > 6 ? '另有 ' + (others.length - 6) + ' 项' : '在修副技 ' + gs.upgrades.learningCount(), 21, '#afbedb', 155);
+  label(scene, 506, y + 36, others.length > 6 ? '另有 ' + (others.length - 6) + ' 项' : '升级中 ' + gs.upgrades.learningCount() + ' 项', 21, '#afbedb', 155);
   if (!others.length) label(scene, 62, y + 96, '尚未学习副技能 · 两个满级副技能可融合', 23, '#a4b6d5', 580);
   others.slice(0, 6).forEach((inst, i) => {
     const x = 54 + (i % 3) * 206, cy = y + 96 + Math.floor(i / 3) * 60;

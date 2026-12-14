@@ -14,7 +14,7 @@ export class PauseScene extends Phaser.Scene {
   create() {
     const cx = GAME_WIDTH / 2;
     const gs = this.scene.get('Game');
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setInteractive();
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setInteractive();
     drawLoadout(this, gs, 32, true);
     this.add.image(cx, 400, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.4, 1.2).setAlpha(0.14);
     this.add.text(cx, 400, '暂 停', {

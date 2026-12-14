@@ -79,8 +79,8 @@ export class UpgradeSystem {
         out.push({
           ...base,
           name: `${inst.def.name} · 觉醒`,
-          desc: routes.map((r) => `${ROUTE_NAMES[r.dir]}：${r.tiers[0].name}`).join(' / ') + '（点开二选一）',
-          hint: `起始技能专属觉醒 1/${m.awaken.length} · 选定后本局不再改`,
+          desc: routes.map((r) => `${ROUTE_NAMES[r.dir]}：${r.tiers[0].name}`).join('  /  '),
+          hint: `点开二选一 · 本局锁定形态`,
           routes: routes.map((r) => ({ id: r.id, dir: r.dir, star: r.star, cfg: r.tiers[0], next: r.tiers[1] || null })),
         });
         return;
@@ -209,13 +209,13 @@ export class UpgradeSystem {
     if (awake) picked.push(awake);
     if (pairs.length) {
       const [first] = pairs;
-      picked.push({ ...first, pairs, name: pairs.length === 1 ? first.name : '选择融合',
+      picked.push({ ...first, pairs, icon: pairs.length > 1 ? '融' : first.icon, name: pairs.length === 1 ? first.name : '选择融合',
         desc: pairs.length === 1 ? first.desc : pairs.map(p => p.name).join(' · '),
         hint: pairs.length === 1 ? '查看材料并确认' : '共 ' + pairs.length + ' 种搭配 · 自选一组' });
     }
     // 同时有两个里程碑时，最后一位仍允许被动或新元素，避免强制融合。
     if (learning >= 2 && picked.length < 2) take(c => c.kind === 'weapon' && !c.isNew);
-    if (!learning && !picked.length) take(c => c.kind === 'weapon' && c.isNew);
+    if (!learning && !picked.length) take(c => c.kind === 'weapon');
     picked.push(...weightedSample(pool, 3 - picked.length));
     for (let i = picked.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));

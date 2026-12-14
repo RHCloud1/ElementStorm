@@ -1,12 +1,12 @@
-// 融合：7 个元素技能（火 水 风 电 冰 毒 土）+ 光（激光）+ 暗（虚空）两两组合，35 组全部开放（用户：不能有落单的技能；后加的 18 组是第一版，以后可改）。
-// 条件：两个技能都满级，升级时随机刷出融合卡片。
+// 融合：7 个元素技能（火 水 风 电 冰 毒 土）+ 光（激光）+ 暗（虚空）两两组合，36 组全部开放。
+// 条件：两个非起始技能都满级，普通升级时统一展示可选配方。
 // 结果：主体（host）升级成融合技能；材料技能被**消耗**（移除、不再刷出），它的关键效果做进主体 + 伤害倍数补偿，
 //       融合后不比原来两者弱（用户：要消耗，但要在数值和效果上补回来）。
 // 通用效果：主体保留自己的攻击方式，命中附带材料的元素、伤害 × dmgMul（默认 2，旋风 2.5）；配色主体为主、材料点缀。
 // 用户要求：合成后至少是原来两者之和——材料消耗，靠 dmgMul + mods 把材料的作用补进主体。
 // dual：命中时额外施加主体自身元素的特性（例如冰潮环既潮湿又叠寒冷）。
 // reserved：不搭 / 还没想好的组合，先预留不开放。result：合成出一个新技能（主体和材料都被吸收）。
-// 激光为主体的组合：任意元素技能满级后就可能刷出（激光不需要满级；但激光满级的"专注"仍要激光自己 Lv5）。以后"风强化电"和"电强化风"可以做成不同效果：同一组 els 加第二条、host 不同即可。
+// 激光作为副技能时遵循相同满级规则。
 // mods：数值调整/专属效果，由各技能类读取（weapon.mod(key, 默认值)），支持的键：
 //   laser   rangeMul beamsAdd pierceAdd widthMul slowTarget noTrait pushback frozenBonus
 //           splashRadius splashMul splashSlow splashTrait splashKnock freezeAfter freezeTime（目标周围溅射：减速 / 元素 / 击退 / 持续照射冻结）
@@ -22,7 +22,7 @@
 //   voidorb countAdd radiusMul pullMul speedMul lifeMul
 //   meteor  damageMul cooldownMul radiusMul countOverride knockback stun（合成技能）
 
-export const FUSION_WEIGHT = 4;    // 融合卡片的出现权重（随机刷出，不是必出）
+export const FUSION_WEIGHT = 4;    // 非标准候选池的权重，普通三选一由 draft 保留入口
 export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以单独写 dmgMul）
 
 // 每组的补偿思路：材料被消耗 → 把材料的关键效果做进主体（mods）+ 伤害倍数，让融合后 ≥ 原来两者之和
