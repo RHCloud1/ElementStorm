@@ -8,6 +8,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { skillLabel } from '../systems/ledger.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 
@@ -236,7 +237,7 @@ export class Tornado extends WeaponBase {
         if (e.dead || this.time < e.tornadoNext) continue;
         e.tornadoNext = this.time + d.hitInterval;
         this.hit(e, t.dmg, t.x, t.y, push);
-        if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul);
+        if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul, skillLabel(this));
       }
 
       if (t.life <= 0) {

@@ -74,7 +74,7 @@ export class StatusSystem {
 
   // 击飞：浮空 time 秒（不能移动、不造成接触伤害），落地时受到 landDamage 伤害。
   // 浮空的高度用改变贴图原点实现（位置不变，碰撞/索敌照常）。已经浮空的不会再次击飞。
-  knockup(e, time, landDamage) {
+  knockup(e, time, landDamage, src) {
     if (e.dead || e.airborne > 0) return false;
     if (e.def.knockupImmune) { this.resisted(e); return false; }
     time *= e.ccMul; // 韧性：精英浮空时间缩短
@@ -82,7 +82,7 @@ export class StatusSystem {
     e.airborne = time;
     e.airTime = time;
     e.airDamage = landDamage;
-    if (this.combat.hitSrc) e.airSrc = this.combat.hitSrc; // 记账：落地伤害算给击飞它的技能
+    e.airSrc = src || this.combat.hitSrc || null; // 记账：落地伤害算给击飞它的技能（在命中结算外击飞的由调用方传 src）
     return true;
   }
 

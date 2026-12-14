@@ -1,0 +1,189 @@
+// 平衡对照实验（设计指导 §6）：同一起始技能、同一等级、同一关卡、没有副技能，分别测
+//   基础满级 / 原路线一觉 / 新路线一觉 / 原路线二觉 / 新路线二觉，在固定的脚本波次里跑，记录：
+//   有效伤害、溢出（单列）、击杀、碰撞伤 / 弹伤 / Boss 技能伤（分开）、首次突破时间（第一次有怪贴身）、
+//   远程怪首次受击时间、死亡时间、Boss 击杀时间（没打死记为失败）、逻辑帧耗时 P95、对象池丢弃数。
+// 随机源：每个样本把 Math.random 换成带种子的 mulberry32（波次、怪的随机行为、技能随机都可复现）；同一种子在各配置之间成对比较。
+// 场景：swarm 低血密群、chasers 高速追兵两侧突进、mixed 远射与近战混编、boss 高韧性 Boss；swarm / chasers 各测站立和缓慢绕圈两种移动。
+// 用法（GitHub Actions balance.yml 手动触发）：node balance-forms.mjs [url] [outDir] [seeds=3] [seconds=20] [ids=flame,guard,chain,laser]
+//   → outDir/balance.json（全部样本）+ outDir/balance.md（按配置 × 场景取中位数，括号里是最小～最大）。
+// 样本数和阈值只是排查起点（设计指导：先 10 对排查机制，再 30 对以上看中位数和离散），不能据此宣称平衡。
+/**
+ * @module M10
+ * @feature ES-BAL-03.a
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 同一种子同一配置结果可复现；失败样本（没打死 Boss / 死亡）保留；只读游戏状态、不改数值
+ * @depends M04/Ledger, M01/routesOf awakenDef
+ * @verify tools/test/balance-forms.mjs
+ * @evidence pending
+ * @completed pending
+ */
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const SEEDS = +(process.argv[4] || 3);
+const SECONDS = +(process.argv[5] || 20);
+const IDS = (process.argv[6] || 'flame,guard,chain,laser').split(',');
+fs.mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+await page.goto(url);
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => { window.__ES.scene.getScene('Menu').startStage(1, true, 'laser'); });
+await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
+await page.evaluate(() => {
+  const gs = window.__ES.scene.getScene('Game');
+  gs.scene.pause(); // 实时循环停掉，全部由脚本推进
+  window.__ES.scene.getScene('Hud')?.scene.pause();
+  gs.spawner.update = () => {};
+  gs.openLevelUp = () => {};
+  gs.endRun = () => {};
+  gs.bosses.schedule = [];
+  window.__dir = { x: 0, y: 0 };
+  gs.inputCtl.getDirection = () => window.__dir;
+});
+
+const configs = await page.evaluate(async (ids) => {
+  const { routesOf } = await import('./src/config/mains.js');
+  const list = [];
+  for (const id of ids) {
+    const rs = routesOf(id);
+    list.push({ id, label: `${id} 基础满级`, route: null, tiers: 0 });
+    for (const t of [1, 2]) for (const r of rs) list.push({ id, label: `${id} ${r.id}${r.star ? '★' : ''} ${t} 觉`, route: r.id, tiers: t });
+  }
+  return list;
+}, IDS);
+
+const SCENES = [
+  { name: 'swarm', move: 'stand' }, { name: 'swarm', move: 'circle' },
+  { name: 'chasers', move: 'stand' }, { name: 'chasers', move: 'circle' },
+  { name: 'mixed', move: 'circle' },
+  { name: 'boss', move: 'circle' },
+];
+
+const samples = [];
+for (const cfg of configs) {
+  for (const sc of SCENES) {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const r = await page.evaluate(async ({ cfg, sc, seed, seconds }) => {
+        const { awakenDef } = await import('./src/config/mains.js');
+        const { Ledger } = await import('./src/systems/ledger.js');
+        const { Pool } = await import('./src/core/pool.js');
+        // 带种子的随机源
+        let a = seed * 0x9e3779b9;
+        const rnd = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        const realRandom = Math.random;
+        Math.random = rnd;
+        const gs = window.__ES.scene.getScene('Game');
+        const p = gs.player;
+        try {
+          // 重置
+          gs.enemies.releaseAll();
+          gs.bosses.clearAttacks();
+          gs.bosses.boss = null;
+          gs.bosses.eliteT = 1e9;
+          const w = gs.weapons;
+          for (const inst of w.owned.values()) inst.destroy();
+          w.owned.clear();
+          w.consumed.clear();
+          w.starter = cfg.id;
+          w.add(cfg.id);
+          const inst = w.owned.get(cfg.id);
+          inst.level = 5;
+          for (let i = 0; i < cfg.tiers; i++) { inst.route = cfg.route; inst.awakenWith(awakenDef(cfg.id, cfg.route, i)); }
+          gs.run.time = 0;
+          gs.run.kills = 0;
+          gs.combat.ledger = new Ledger(gs.run);
+          p.alive = true;
+          p.stats.maxHp = p.hp = 1000;
+          p.invuln = 0;
+          p.taken = null;
+          p.contactDR = 0;
+          const ox = p.x, oy = p.y;
+          const drops0 = Pool.drops;
+          // 脚本波次
+          const ranged = new Set(['toad', 'imp']);
+          const spawnAt = (type, ang, d, hp) => gs.enemies.spawn(type, p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, hp);
+          const waves = [];
+          if (sc.name === 'swarm') for (let i = 0; i < 4; i++) waves.push({ t: i * 4, fn: () => { for (let k = 0; k < 30; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 160, 0.8); } });
+          if (sc.name === 'chasers') for (let i = 0; i < 8; i++) waves.push({ t: i * 2.2, fn: () => { const side = i % 2 ? 0 : Math.PI; for (let k = 0; k < 7; k++) spawnAt('bat', side + (rnd() - 0.5) * 0.6, 380 + rnd() * 60, 1.2); } });
+          if (sc.name === 'mixed') for (let i = 0; i < 4; i++) waves.push({ t: i * 4.5, fn: () => { for (let k = 0; k < 4; k++) spawnAt(k % 2 ? 'toad' : 'imp', rnd() * 6.283, 320 + rnd() * 80, 2); for (let k = 0; k < 14; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 140, 1.5); } });
+          let boss = null;
+          if (sc.name === 'boss') waves.push({ t: 0, fn: () => { gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss; } });
+          const res = { breachAt: null, firstRangedHit: null, deathAt: null, bossKillAt: null };
+          const ts = [];
+          const dt = 0.033;
+          for (let f = 0; f * dt < seconds; f++) {
+            const t = f * dt;
+            for (const wv of waves) if (!wv.done && t >= wv.t) { wv.done = true; wv.fn(); }
+            // 移动：站立 / 绕着起点缓慢转圈（半径 120，速度 60%）
+            if (sc.move === 'circle') {
+              const dx = p.x - ox, dy = p.y - oy;
+              const d = Math.hypot(dx, dy) || 1;
+              const radial = (120 - d) / 120;
+              let mx = -dy / d + (dx / d) * radial, my = dx / d + (dy / d) * radial;
+              if (d < 5) { mx = 1; my = 0; }
+              const m = Math.hypot(mx, my) || 1;
+              window.__dir = { x: (mx / m) * 0.6, y: (my / m) * 0.6 };
+            } else window.__dir = { x: 0, y: 0 };
+            const t0 = performance.now();
+            gs.update(0, dt * 1000);
+            ts.push(performance.now() - t0);
+            if (res.breachAt === null && gs.enemies.list.some((e) => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < p.radius + e.radius + 6)) res.breachAt = +t.toFixed(2);
+            if (res.firstRangedHit === null && gs.enemies.list.some((e) => !e.dead && ranged.has(e.typeId) && e.hp < e.maxHp)) res.firstRangedHit = +t.toFixed(2);
+            if (boss && res.bossKillAt === null && boss.dead) res.bossKillAt = +t.toFixed(2);
+            if (!p.alive) { res.deathAt = +t.toFixed(2); break; }
+          }
+          ts.sort((x, y) => x - y);
+          const sum = gs.combat.ledger.summary();
+          const tk = p.taken || {};
+          return {
+            ...res, eff: Math.round(sum.total), over: Math.round(sum.overkill), kills: sum.kills,
+            contact: Math.round(tk.contact || 0), shot: Math.round(tk.shot || 0), skill: Math.round(tk.skill || 0),
+            p95: +ts[Math.floor(ts.length * 0.95)].toFixed(2), drops: Pool.drops - drops0,
+            bossFailed: sc.name === 'boss' ? res.bossKillAt === null : null,
+          };
+        } finally {
+          Math.random = realRandom;
+          p.alive = true;
+          p.hp = p.stats.maxHp;
+        }
+      }, { cfg, sc, seed, seconds: SECONDS });
+      samples.push({ cfg: cfg.label, scene: `${sc.name}/${sc.move}`, seed, ...r });
+    }
+  }
+}
+
+// 汇总：配置 × 场景，中位数（最小～最大）
+const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((p, q) => p - q); return v.length ? v[Math.floor(v.length / 2)] : null; };
+const rng = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined); return v.length ? `${Math.min(...v)}～${Math.max(...v)}` : '—'; };
+const fmt = (xs) => { const m = med(xs); return m === null ? '—' : `${m}（${rng(xs)}）`; };
+const groups = new Map();
+for (const s of samples) {
+  const k = `${s.scene}\u0000${s.cfg}`;
+  if (!groups.has(k)) groups.set(k, []);
+  groups.get(k).push(s);
+}
+let md = `# 平衡对照（${new Date().toISOString().slice(0, 16)}，每格 ${SEEDS} 个种子、每局 ${SECONDS} 秒；中位数（最小～最大））\n\n`;
+md += '> 只是排查起点：样本少、CI 无头环境，不能据此宣称平衡（设计指导 §6）。死亡 / 没打死 Boss 的样本保留。\n\n';
+let lastScene = null;
+for (const [k, list] of groups) {
+  const [scene, cfg] = k.split('\u0000');
+  if (scene !== lastScene) {
+    md += `\n## ${scene}\n\n| 配置 | 有效伤害 | 溢出 | 击杀 | 碰撞伤 | 弹伤 | 首次突破(s) | 远程首次受击(s) | 死亡(s) | Boss 击杀(s) / 失败 | 帧 P95(ms) | 池丢弃 |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+    lastScene = scene;
+  }
+  const col = (f) => fmt(list.map((s) => s[f]));
+  const fails = list.filter((s) => s.bossFailed).length;
+  md += `| ${cfg} | ${col('eff')} | ${col('over')} | ${col('kills')} | ${col('contact')} | ${col('shot')} | ${col('breachAt')} | ${col('firstRangedHit')} | ${col('deathAt')} | ${scene.startsWith('boss') ? `${col('bossKillAt')} / ${fails}` : '—'} | ${col('p95')} | ${col('drops')} |\n`;
+}
+fs.writeFileSync(`${out}/balance.json`, JSON.stringify({ seeds: SEEDS, seconds: SECONDS, samples, errors: errs }, null, 1));
+fs.writeFileSync(`${out}/balance.md`, md);
+console.log(md);
+console.log(JSON.stringify({ samples: samples.length, errors: errs }));
+await browser.close();
+if (errs.length) process.exit(1);

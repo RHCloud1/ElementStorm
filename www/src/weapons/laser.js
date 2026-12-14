@@ -17,6 +17,7 @@ import { Sound } from '../systems/sound.js';
 import { knockFalloff } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
+import { skillLabel } from '../systems/ledger.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockSegment } from '../systems/shotblock.js';
 import { drawFireCone, FirePuffs } from './flame.js';
@@ -406,7 +407,7 @@ export class Laser extends WeaponBase {
     const pal = this.palette;
     for (const e of hits) {
       if (e.dead) continue;
-      c.status.knockup(e, this.mod('gustAir', 0.5), dmg * this.mod('gustLand', 2));
+      c.status.knockup(e, this.mod('gustAir', 0.5), dmg * this.mod('gustLand', 2), skillLabel(this));
       e.kbX += ux * push * (1 - (e.kbResist || 0));
       e.kbY += uy * push * (1 - (e.kbResist || 0));
       c.burst(e.x, e.y + e.radius * 0.4, pal.core, 4, 'spark', { speed: 160, life: 260, scale: 0.6 });

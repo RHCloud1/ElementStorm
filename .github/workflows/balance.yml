@@ -1,0 +1,50 @@
+# 平衡对照实验（设计指导 §6）：手动触发，跑 tools/test/balance-forms.mjs，结果表格上传为 artifact ElementStorm-balance（balance.md / balance.json）。
+# 不打包、不影响 main。样本少时只用来排查机制，不能据此宣称平衡。
+name: Balance experiments
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: '每个配置 × 场景的种子数（先 10 排查，再 30 以上看中位数）'
+        default: '3'
+      seconds:
+        description: '每局秒数'
+        default: '20'
+      ids:
+        description: '起始技能（逗号分隔）'
+        default: 'flame,guard,chain,laser'
+
+permissions:
+  contents: read
+
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        working-directory: tools/test
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Run experiments
+        env:
+          SEEDS: ${{ inputs.seeds }}
+          SECONDS_PER_RUN: ${{ inputs.seconds }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          python3 tools/test/serve.py 8080 www >/dev/null 2>&1 &
+          sleep 1
+          cd tools/test
+          node balance-forms.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "$SECONDS_PER_RUN" "$IDS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ElementStorm-balance
+          path: balance-out/
