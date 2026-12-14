@@ -1,5 +1,6 @@
 // 暂停菜单（HUD 右上暂停按钮打开）：继续 / 保存并退出（下次在主菜单"继续"）/ 放弃本局（按失败结算后回主菜单）。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 
@@ -14,12 +15,13 @@ export class PauseScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const gs = this.scene.get('Game');
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setInteractive();
+    drawLoadout(this, gs, 32, true);
     this.add.image(cx, 400, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.4, 1.2).setAlpha(0.14);
     this.add.text(cx, 400, '暂 停', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 20, false, true);
     if (gs && gs.stage) {
-      this.add.text(cx, 480, `第 ${gs.stage.n} 关 · ${gs.stage.title}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+      this.add.text(cx, 480, `第 ${gs.stage.n} 关 · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
     }
     this.button(cx, 640, '继续游戏', true, () => {
       this.scene.stop();

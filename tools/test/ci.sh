@@ -28,7 +28,7 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-1213 check-1214 check-cards check-forms smoke; do
+for t in check-1213 check-1214 check-cards check-forms check-draft smoke; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"

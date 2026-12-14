@@ -29,8 +29,9 @@ export const PASSIVES = {
   },
   multicast: {
     name: '多重施法', color: HEX.uiAccent,
-    levelDesc: (lv) => `投射物数量 +${multicastBonus(lv)}`,
-    apply: (s, lv) => { s.projectileBonus += multicastBonus(lv); },
+    // @module M01 @feature ES-DRAFT-01.b @owner Codex @status REVIEW @verify check-draft
+    levelDesc: (lv) => lv % 2 ? '投射物数量 +1（受各技能上限限制）' : '多重技能伤害再 +4%（最多 +8%）',
+    apply: (s, lv) => { s.projectileBonus += multicastBonus(lv); s.multicastDamage = Math.floor(lv / 2) * 0.04; },
   },
   luck: {
     name: '幸运星', color: HEX.gold,

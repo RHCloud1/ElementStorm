@@ -332,7 +332,7 @@ export class HudScene extends Phaser.Scene {
   updateSkills(w) {
     if (!w) return;
     let sig = '';
-    for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''},`;
+    for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.awaken}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''},`;
     if (sig === this.skillSig) return;
     this.skillSig = sig;
     const list = [...w.owned.values()];
@@ -348,7 +348,7 @@ export class HudScene extends Phaser.Scene {
       o.ring.setFillStyle(levelColor(inst.level, fused), 1).setStrokeStyle(2, el ? el.color : HEX.uiBorder, 1);
       // 图标统一用元素字（用户）：普通技能一个字；融合 / 合成显示两个元素字（如"电冰"）
       o.icon.setText(fused ? fusedChars(inst) : inst.def.icon).setFontSize(fused ? 14 : 20);
-      o.lv.setText(fused ? '融' : String(inst.level));
+      o.lv.setText(fused ? '融' : inst.awaken ? '觉' + inst.awaken : String(inst.level));
     });
   }
 

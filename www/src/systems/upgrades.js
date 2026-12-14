@@ -115,7 +115,7 @@ export class UpgradeSystem {
   learningCount() {
     const w = this.weapons;
     let n = 0;
-    for (const inst of w.owned.values()) if (!inst.def.main && inst.level < w.maxLevel(inst.id)) n++;
+    for (const inst of w.owned.values()) if (inst.id !== w.starter && !inst.locked && !inst.fused && inst.level < w.maxLevel(inst.id)) n++;
     return n;
   }
 
@@ -151,6 +151,8 @@ export class UpgradeSystem {
     const w = this.weapons;
     this.fusionChoices(out);
     this.awakenChoice(out);
+    const learning = this.learningCount();
+    const newScale = learning >= 4 ? 0.25 : learning === 3 ? 0.55 : learning === 0 ? 1.2 : 1;
     const full = this.usedSlots() >= MAX_SKILLS;
 
     for (const id of w.availableIds()) {
@@ -164,12 +166,13 @@ export class UpgradeSystem {
         name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
         color: def.element ? ELEMENTS[def.element].color : MAIN_ELEMENTS[def.mainElement].color, icon: def.icon,
         hint: lv === 0 ? this.newSkillHint(id) : null,
-        weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
+        weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew * newScale : CHOICE_WEIGHTS.weaponUpgrade,
       });
     }
 
     for (const [id, def] of Object.entries(PASSIVES)) {
       const lv = this.passives.get(id) || 0;
+      if (id === 'multicast' && !this.hasMulticastTarget(lv + 1)) continue;
       if (lv >= PASSIVE_MAX_LEVEL) continue;
       out.push({
         kind: 'passive', id, level: lv + 1, isNew: lv === 0,
@@ -179,7 +182,7 @@ export class UpgradeSystem {
       });
     }
 
-    const picked = weightedSample(out, n);
+    const picked = n === 3 ? this.draft(out, learning) : weightedSample(out, n);
     if (picked.length === 0) {
       picked.push({
         kind: 'heal', id: 'heal', level: 0, isNew: false,
@@ -190,11 +193,58 @@ export class UpgradeSystem {
     return picked;
   }
 
+  /** @module M02 @feature ES-DRAFT-01.a @owner Codex @status REVIEW
+   * @contract 普通三选一按类别保留成长机会。融合共用一个名额，满级可直接选，仍消耗一次升级。
+   * @verify tools/test/check-draft.mjs
+   */
+  draft(out, learning) {
+    const picked = [];
+    const pairs = out.filter(c => c.kind === 'fusion');
+    const awake = out.find(c => c.kind === 'awaken');
+    const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'awaken');
+    const take = (filter) => {
+      const [card] = weightedSample(pool.filter(filter), 1);
+      if (card) picked.push(...pool.splice(pool.indexOf(card), 1));
+    };
+    if (awake) picked.push(awake);
+    if (pairs.length) {
+      const [first] = pairs;
+      picked.push({ ...first, pairs, name: pairs.length === 1 ? first.name : '选择融合',
+        desc: pairs.length === 1 ? first.desc : pairs.map(p => p.name).join(' · '),
+        hint: pairs.length === 1 ? '查看材料并确认' : '共 ' + pairs.length + ' 种搭配 · 自选一组' });
+    }
+    // 同时有两个里程碑时，最后一位仍允许被动或新元素，避免强制融合。
+    if (learning >= 2 && picked.length < 2) take(c => c.kind === 'weapon' && !c.isNew);
+    if (!learning && !picked.length) take(c => c.kind === 'weapon' && c.isNew);
+    picked.push(...weightedSample(pool, 3 - picked.length));
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [picked[i], picked[j]] = [picked[j], picked[i]];
+    }
+    return picked;
+  }
+
+  hasMulticastTarget(level) {
+    for (const inst of this.weapons.owned.values()) {
+      if (inst.id === 'chain' || inst.id === 'nova') return true;
+      if (inst.id === 'orbit' && (level % 2 === 0 ||
+          inst.stats.count + inst.mod('countAdd', 0) + this.player.stats.projectileBonus < 10)) return true;
+      if (inst.id === 'tornado' && (level % 2 === 0 ||
+          (level === 1 && inst.stats.count + inst.mod('countAdd', 0) < inst.def.maxPerCast))) return true;
+      if (inst.id === 'meteor' && (level % 2 === 0 || (level === 1 && !inst.mod('countOverride', 0)))) return true;
+    }
+    return false;
+  }
+
   apply(choice) {
     if (choice.kind === 'weapon') {
       this.weapons.add(choice.id);
     } else if (choice.kind === 'fusion') {
-      this.weapons.fuse(choice.id, choice.material, choice.fusion);
+      const valid = [];
+      this.fusionChoices(valid);
+      const match = valid.find(c => c.id === choice.id && c.material === choice.material && c.fusion === choice.fusion);
+      if (!match) return false;
+      this.weapons.fuse(match.id, match.material, match.fusion);
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
     } else if (choice.kind === 'passive') {
