@@ -109,15 +109,17 @@ for (const cfg of configs) {
           const ranged = new Set(['toad', 'imp']);
           const spawnAt = (type, ang, d, hp) => gs.enemies.spawn(type, p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, hp);
           const waves = [];
-          if (sc.name === 'swarm') for (let i = 0; i < 4; i++) waves.push({ t: i * 4, fn: () => { for (let k = 0; k < 30; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 160, 0.8); } });
-          if (sc.name === 'chasers') for (let i = 0; i < 8; i++) waves.push({ t: i * 2.2, fn: () => { const side = i % 2 ? 0 : Math.PI; for (let k = 0; k < 7; k++) spawnAt('bat', side + (rnd() - 0.5) * 0.6, 380 + rnd() * 60, 1.2); } });
+          // 第一次实验（3 种子）所有配置都能清光 swarm / chasers，数字一样比不出差别 → 加量加血，让场景"打不完"
+          if (sc.name === 'swarm') for (let i = 0; i < 6; i++) waves.push({ t: i * 3, fn: () => { for (let k = 0; k < 40; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 160, 4); } });
+          if (sc.name === 'chasers') for (let i = 0; i < 10; i++) waves.push({ t: i * 1.8, fn: () => { const side = i % 2 ? 0 : Math.PI; for (let k = 0; k < 10; k++) spawnAt('bat', side + (rnd() - 0.5) * 0.6, 380 + rnd() * 60, 5); } });
           if (sc.name === 'mixed') for (let i = 0; i < 4; i++) waves.push({ t: i * 4.5, fn: () => { for (let k = 0; k < 4; k++) spawnAt(k % 2 ? 'toad' : 'imp', rnd() * 6.283, 320 + rnd() * 80, 2); for (let k = 0; k < 14; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 140, 1.5); } });
           let boss = null;
           if (sc.name === 'boss') waves.push({ t: 0, fn: () => { gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss; } });
           const res = { breachAt: null, firstRangedHit: null, deathAt: null, bossKillAt: null };
           const ts = [];
           const dt = 0.033;
-          for (let f = 0; f * dt < seconds; f++) {
+          const limit = sc.name === 'boss' ? Math.max(seconds, 40) : seconds; // Boss 给够时间，没打死才算失败
+          for (let f = 0; f * dt < limit; f++) {
             const t = f * dt;
             for (const wv of waves) if (!wv.done && t >= wv.t) { wv.done = true; wv.fn(); }
             // 移动：站立 / 绕着起点缓慢转圈（半径 120，速度 60%）
@@ -171,7 +173,9 @@ for (const s of samples) {
 let md = `# 平衡对照（${new Date().toISOString().slice(0, 16)}，每格 ${SEEDS} 个种子、每局 ${SECONDS} 秒；中位数（最小～最大））\n\n`;
 md += '> 只是排查起点：样本少、CI 无头环境，不能据此宣称平衡（设计指导 §6）。死亡 / 没打死 Boss 的样本保留。\n\n';
 let lastScene = null;
-for (const [k, list] of groups) {
+const order = [...groups.keys()].sort((x, y) => x.split('\u0000')[0].localeCompare(y.split('\u0000')[0]) || configs.findIndex((c) => c.label === x.split('\u0000')[1]) - configs.findIndex((c) => c.label === y.split('\u0000')[1]));
+for (const k of order) {
+  const list = groups.get(k);
   const [scene, cfg] = k.split('\u0000');
   if (scene !== lastScene) {
     md += `\n## ${scene}\n\n| 配置 | 有效伤害 | 溢出 | 击杀 | 碰撞伤 | 弹伤 | 首次突破(s) | 远程首次受击(s) | 死亡(s) | Boss 击杀(s) / 失败 | 帧 P95(ms) | 池丢弃 |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
