@@ -6,6 +6,7 @@
 // 觉醒二选一（ES-FORM-01）：带 routes 的觉醒卡点了不直接生效，原地换成两张形态卡 + "返回"；
 // 返回恢复原来三张卡（不重抽、不扣升级），点形态卡才确认（onPick 带上 route / awaken）。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
+import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { ROUTE_NAMES } from '../config/mains.js';
@@ -25,7 +26,7 @@ const AREA_BOTTOM = GAME_HEIGHT - 40;
 const ACCEPT_DELAY = 300; // 打开后这段时间内不接受点击，防止松开摇杆时误选
 const ADD = Phaser.BlendModes.ADD;
 
-const TIER_MIX = 0.42; // 卡片底色里等级色的比例
+const TIER_MIX = 0.16; // 卡片底色里等级色的比例
 
 // 两个颜色按 t 混合
 function mixHex(a, b, t) {
@@ -65,13 +66,15 @@ export class LevelUpScene extends Phaser.Scene {
     this.picked = false;
     this.armed = null; // 必须在同一张卡片上按下再抬起
 
-    const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setAlpha(0);
+    const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 160 });
 
-    // 标题：发光文字 + 背后一团光
+    drawLoadout(this, this.scene.get('Game'), 16);
+    this.fusionPage = null;
+    this.routeCard = null;
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
     this.add.text(cx, 250, '升 级', {
-      fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: CSS.uiAccent,
+      fontFamily: FONT, fontSize: '50px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 22, false, true);
     this.subtitle = this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
@@ -83,6 +86,10 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 点了一张卡：觉醒二选一卡 → 打开形态面板；其他 → 直接确认
   choose(c) {
+    if (c.pairs) {
+      this.openFusions(c, 0);
+      return;
+    }
     if (c.routes && c.routes.length > 1) {
       this.openRoutes(c);
       return;
@@ -112,7 +119,27 @@ export class LevelUpScene extends Phaser.Scene {
     this.showCards(cards, (rc) => this.confirm(rc.pick), true);
   }
 
+  // @module M07 @feature ES-DRAFT-01.c @owner Codex @status REVIEW @verify check-draft
+  openFusions(group, page) {
+    this.fusionPage = page;
+    this.openedAt = this.time.now;
+    const pages = Math.ceil(group.pairs.length / 2);
+    this.subtitle.setText('选择融合 · 消耗两项满级副技 · ' + (page + 1) + '/' + pages);
+    this.showCards(group.pairs.slice(page * 2, page * 2 + 2), c => this.confirm(c), true);
+    if (pages === 1) return;
+    for (const step of [-1, 1]) {
+      const t = this.add.text(GAME_WIDTH / 2 + step * 215, this.backButton.y, step < 0 ? '‹ 上一页' : '下一页 ›', {
+        fontFamily: FONT, fontSize: '26px', color: CSS.uiAccent, padding: { x: 20, y: 14 },
+      }).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
+      t.on('pointerup', () => {
+        if (!this.picked && !this.detailOpen) this.openFusions(group, (page + step + pages) % pages);
+      });
+      this.cardLayer.push(t);
+    }
+  }
+
   closeRoutes() {
+    this.fusionPage = null;
     this.routeCard = null;
     this.subtitle.setText(this.subtitleText);
     this.showCards(this.choices, (c) => this.choose(c));
@@ -168,6 +195,7 @@ export class LevelUpScene extends Phaser.Scene {
   showCards(list, onChoose, withBack = false) {
     if (this.cardLayer) this.cardLayer.forEach((o) => o.destroy());
     this.cardLayer = [];
+    this.openedAt = this.time.now;
     this.layout = [];
     this.armed = null;
     const cx = GAME_WIDTH / 2;

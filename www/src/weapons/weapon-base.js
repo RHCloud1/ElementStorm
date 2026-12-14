@@ -7,6 +7,8 @@ import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
 
+const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
+
 export class WeaponBase {
   constructor(ctx, id) {
     this.ctx = ctx;   // { scene, player, enemies, grid, combat }
@@ -89,6 +91,8 @@ export class WeaponBase {
     o.noTrait = extra?.noTrait || false;
     o.rawKnock = extra?.rawKnock || false;   // 击退不再 × 元素击退倍率（岩盾按像素算好的击退）
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
+    // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
+    if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
     this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg, o);
   }
 
