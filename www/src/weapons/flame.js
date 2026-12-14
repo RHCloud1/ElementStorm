@@ -9,6 +9,7 @@ import { Pool } from '../core/pool.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
+import { Sound } from '../systems/sound.js';
 import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -162,6 +163,7 @@ export class Flame extends WeaponBase {
       this.updatePuffs(dt);
       return;
     }
+    Sound.hold('flame', twin ? 0.9 : 0.72);
     this.aimT -= dt;
     if (this.aimT <= 0) {
       this.aimT = AIM_EVERY;
