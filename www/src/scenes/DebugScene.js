@@ -13,7 +13,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS, elementOfSkill } from '../config/fusions.js';
-import { MAIN_WEAPONS } from '../config/mains.js';
+import { MAIN_WEAPONS, ROUTE_NAMES, routesOf } from '../config/mains.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 
 function cssOf(hex) {
@@ -61,13 +61,16 @@ export class DebugScene extends Phaser.Scene {
 
     // 觉醒版 3 × 3
     let y = 104;
-    L.add(this.add.text(24, y, '觉醒版（起始技能满级 + 两档觉醒）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
+    L.add(this.add.text(24, y, '觉醒版（满级 + 两档觉醒；有攻/守两条路线的，再点切换）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
     y += 30;
     MAIN_WEAPONS.forEach((m, i) => {
       const el = elOf(m.el);
-      const on = this.hasAwakened(m);
-      this.btn(col(i), y + Math.floor(i / 3) * 48, COL_W, 42, `${el.name} ${m.awaken[m.awaken.length - 1].name}`,
-        { color: on ? HEX.gold : HEX.uiBorder, on }, () => this.toggleAwakened(m), '18px');
+      const cur = this.awakenedInst(m);
+      const routes = routesOf(m.id);
+      const r = cur ? routes.find((x) => x.id === (cur.route || routes[0].id)) || routes[0] : routes[0];
+      const multi = routes.length > 1 ? `${ROUTE_NAMES[r.dir][0]}·` : '';
+      this.btn(col(i), y + Math.floor(i / 3) * 48, COL_W, 42, `${el.name} ${multi}${r.tiers[r.tiers.length - 1].name}`,
+        { color: cur ? HEX.gold : HEX.uiBorder, on: !!cur }, () => this.toggleAwakened(m), '18px');
     });
 
     // 元素筛选：一行 9 个
@@ -250,21 +253,31 @@ export class DebugScene extends Phaser.Scene {
 
   // 觉醒版：满级 + 所有觉醒档、锁定不能融合（独立的键，和普通版同时存在也可以）
   hasAwakened(m) {
-    const w = this.gs.weapons;
-    const inst = w.owned.get(m.id);
-    return w.owned.has(awkKey(m)) || !!(inst && inst.awaken > 0);
+    return !!this.awakenedInst(m);
   }
 
+  awakenedInst(m) {
+    const w = this.gs.weapons;
+    const inst = w.owned.get(m.id);
+    return w.owned.get(awkKey(m)) || (inst && inst.awaken > 0 ? inst : null);
+  }
+
+  // 觉醒版：没有 → 原路线；原路线 → 另一条路线（有的话）；最后一条 → 移除。路线定义和正式流程同一份（config/mains.js routesOf）
   toggleAwakened(m) {
     const w = this.gs.weapons;
-    if (this.hasAwakened(m)) {
+    const routes = routesOf(m.id);
+    const cur = this.awakenedInst(m);
+    const idx = cur ? Math.max(0, routes.findIndex((r) => r.id === (cur.route || routes[0].id))) : -1;
+    if (cur) {
       this.remove(awkKey(m));
       const inst = w.owned.get(m.id);
       if (inst && inst.awaken > 0) this.remove(m.id);
-      return;
     }
+    const r = routes[idx + 1];
+    if (!r) return;
     const a = this.spawn(m.id);
-    for (const cfg of m.awaken) a.awakenWith(cfg);
+    a.route = r.id;
+    for (const cfg of r.tiers) a.awakenWith(cfg);
     a.locked = true; // 和起始技能一样不能融合
     w.owned.set(awkKey(m), a);
   }

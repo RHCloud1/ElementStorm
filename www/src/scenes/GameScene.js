@@ -89,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setPalette(this.weapons.owned.get(this.mainWeapon).palette);
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
+    this.upgrades.stage = this.stage; // 卡片上的"本关增强"提示
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
@@ -211,8 +212,8 @@ export class GameScene extends Phaser.Scene {
       choices,
       level: this.run.level - this.xp.pending + 1,
       onPick: (choice) => {
-        this.upgrades.apply(choice);
-        this.xp.pending--;
+        // 觉醒确认时会重查资格，不生效就不消耗这次升级（下一帧重新出卡）
+        if (this.upgrades.apply(choice) !== false) this.xp.pending--;
         this.scene.stop('LevelUp');
         this.scene.resume(); // 还有待选升级时，下一帧会再次打开
       },

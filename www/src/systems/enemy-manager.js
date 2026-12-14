@@ -56,6 +56,8 @@ export class EnemyManager {
     e.setTexture(def.texture).setPosition(x, y).setAlpha(1).setScale(1).clearTint();
     e.typeId = typeId;
     e.def = def;
+    this.serialSeq = (this.serialSeq || 0) + 1;
+    e.serial = this.serialSeq; // 每次生成唯一（对象池会复用对象，去重 / 命中记录用它，不用对象引用）
     e.maxHp = def.hp * hpMul;
     e.hp = e.maxHp;
     e.speed = def.speed;

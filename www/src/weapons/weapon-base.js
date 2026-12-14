@@ -16,6 +16,7 @@ export class WeaponBase {
     this.fused = null;  // 融合进来的材料元素 id
     this.fusion = null; // 融合配置（config/fusions.js 的 PAIRS 一项）
     this.awaken = 0;          // 起始技能的觉醒档数（config/mains.js awaken）
+    this.route = null;        // 觉醒路线 ID（例如 fire.defense；config/mains.js routesOf），第一次觉醒时确定
     this.awakenMods = null;   // 觉醒合并后的 mods
     this.awakenDmg = 1;       // 觉醒伤害倍数
   }

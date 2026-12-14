@@ -1,12 +1,27 @@
 // 升级界面：覆盖在暂停的游戏上，展示三张选项卡片（深色玻璃面板 + 元素色点缀）。
 // 启动参数：{ choices, level, onPick(choice) }
+//
+// 卡片排版（设计指导 §4 / ES-UI-01）：标题行 → 正文（最多 DESC_MAX_LINES 行，超出的部分放进"详情"）→ 提示独占底行；
+// 卡高按实际测量的文字高度算，点击区域跟着卡高走。布局数据放在 this.layout（测试脚本 check-cards 读取，世界坐标 = 最终位置）。
+// 觉醒二选一（ES-FORM-01）：带 routes 的觉醒卡点了不直接生效，原地换成两张形态卡 + "返回"；
+// 返回恢复原来三张卡（不重抽、不扣升级），点形态卡才确认（onPick 带上 route / awaken）。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
+import { ROUTE_NAMES } from '../config/mains.js';
 
 const CARD_W = 640;
-const CARD_H = 176;
+const CARD_MIN_H = 150;
 const CARD_GAP = 26;
+const PAD_TOP = 20;
+const PAD_BOTTOM = 18;
+const TITLE_H = 46;
+const TEXT_X = 160;              // 标题 / 正文 / 提示的左边（卡片内，从左边缘算）
+const TEXT_W = CARD_W - TEXT_X - 26;
+const DESC_MAX_LINES = 3;
+const HINT_H = 34;
+const AREA_TOP = 350;            // 卡片区域（标题下面）
+const AREA_BOTTOM = GAME_HEIGHT - 40;
 const ACCEPT_DELAY = 300; // 打开后这段时间内不接受点击，防止松开摇杆时误选
 const ADD = Phaser.BlendModes.ADD;
 
@@ -23,6 +38,19 @@ function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
 }
 
+/**
+ * 升级卡排版 + 觉醒形态二选一面板。
+ * @module M07
+ * @feature ES-UI-01.a, ES-FORM-01.c
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 正文、提示、卡片边界互不相交（正文超过 3 行进"详情"）；返回恢复原三张卡、不重抽、不扣升级；
+ *           只有点形态卡才调用 onPick（界面不自己应用倍率，最终写入在 M02 UpgradeSystem.applyAwaken）
+ * @depends M02/awakenChoice（routes 字段）
+ * @verify tools/test/check-cards.mjs、tools/test/check-forms.mjs（panel）
+ * @evidence pending
+ * @completed pending
+ */
 export class LevelUpScene extends Phaser.Scene {
   constructor() {
     super('LevelUp');
@@ -30,10 +58,12 @@ export class LevelUpScene extends Phaser.Scene {
 
   create(data) {
     const { choices, level, onPick } = data;
+    this.choices = choices;
+    this.onPick = onPick;
     const cx = GAME_WIDTH / 2;
     this.openedAt = this.time.now;
     this.picked = false;
-    let armed = null; // 必须在同一张卡片上按下再抬起
+    this.armed = null; // 必须在同一张卡片上按下再抬起
 
     const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.8).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 160 });
@@ -43,95 +73,237 @@ export class LevelUpScene extends Phaser.Scene {
     this.add.text(cx, 250, '升 级', {
       fontFamily: FONT, fontSize: '68px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 22, false, true);
-    this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
+    this.subtitle = this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
+    this.subtitleText = this.subtitle.text;
 
-    const totalH = choices.length * CARD_H + (choices.length - 1) * CARD_GAP;
-    const top = GAME_HEIGHT / 2 - totalH / 2 + 70;
+    this.showCards(choices, (c) => this.choose(c));
+  }
 
-    choices.forEach((c, i) => {
-      const y = top + i * (CARD_H + CARD_GAP) + CARD_H / 2;
-      const card = this.add.container(cx, y);
-      const left = -CARD_W / 2;
-      const color = c.color;
+  // 点了一张卡：觉醒二选一卡 → 打开形态面板；其他 → 直接确认
+  choose(c) {
+    if (c.routes && c.routes.length > 1) {
+      this.openRoutes(c);
+      return;
+    }
+    this.confirm(c);
+  }
 
-      // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
-      // 和暗色面板按比例混合，保证白字看得清
-      const tier = c.kind === 'heal' ? null : c.kind === 'awaken' ? 0xffd166 : levelColor(c.level || 1, c.kind === 'fusion');
-      const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
-      const border = tier ?? HEX.uiBorder;
-      const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, fill, 0.96).setStrokeStyle(3, border, 0.9);
-      const stripe = this.add.rectangle(left + 3, 0, 6, CARD_H - 2, color, 1);
-      const sheen = this.add.image(left + 90, 0, 'glow').setTint(color).setBlendMode(ADD).setScale(1.6).setAlpha(0.22);
+  confirm(c) {
+    if (this.picked) return;
+    this.picked = true;
+    Sound.play('pick');
+    this.onPick(c);
+  }
 
-      // 图标：暗色圆底 + 元素色发光字（元素 / 融合都用单个元素字）
-      const iconRing = this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
-      const iconText = this.add.text(left + 90, 0, c.icon, {
-        fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
-      }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
+  // 形态二选一：两张形态卡（一觉效果 + 二觉预告）+ 返回
+  openRoutes(c) {
+    this.routeCard = c;
+    this.subtitle.setText(`${c.name.split(' · ')[0]} · 选择觉醒形态（选定后本局不再改）`);
+    const cards = c.routes.map((r) => ({
+      kind: 'route', id: c.id, tier: 1, level: 0, color: c.color, icon: c.icon,
+      name: `${ROUTE_NAMES[r.dir]} · ${r.cfg.name}`,
+      desc: r.cfg.desc,
+      hint: r.next ? `二觉：${r.next.name}${r.star ? ' · 原路线' : ''}` : null,
+      detail: r.next ? `${r.cfg.desc}\n\n二觉 · ${r.next.name}：${r.next.desc}` : null,
+      pick: { ...c, routes: undefined, route: r.id, awaken: r.cfg },
+    }));
+    this.showCards(cards, (rc) => this.confirm(rc.pick), true);
+  }
 
-      const title = this.add.text(left + 160, -44, c.name, {
-        fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
-      }).setOrigin(0, 0.5);
+  closeRoutes() {
+    this.routeCard = null;
+    this.subtitle.setText(this.subtitleText);
+    this.showCards(this.choices, (c) => this.choose(c));
+  }
 
-      const items = [bg, sheen, stripe, iconRing, iconText, title];
+  // 量出一张卡的内容高度，返回 { h, descText, overflow }
+  measure(c) {
+    const probe = this.add.text(0, 0, c.desc, {
+      fontFamily: FONT, fontSize: '25px', lineSpacing: 6,
+      wordWrap: { width: TEXT_W, useAdvancedWrap: true },
+    }).setVisible(false);
+    let lines = probe.getWrappedText(c.desc);
+    let overflow = false;
+    if (lines.length > DESC_MAX_LINES) {
+      overflow = true;
+      lines = lines.slice(0, DESC_MAX_LINES);
+      lines[DESC_MAX_LINES - 1] = lines[DESC_MAX_LINES - 1].replace(/.{1,2}$/, '') + '…';
+    }
+    probe.setWordWrapWidth(null).setText(lines.join('\n'));
+    const descH = probe.height;
+    probe.destroy();
+    const hintRow = !!(c.hint || overflow || c.detail);
+    const h = Math.max(CARD_MIN_H, PAD_TOP + TITLE_H + 6 + descH + (hintRow ? 8 + HINT_H : 0) + PAD_BOTTOM);
+    return { h, descText: lines.join('\n'), overflow: overflow || !!c.detail, hintRow };
+  }
 
-      if (c.kind !== 'heal') {
-        const tagText = c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
-        const tag = this.add.text(title.x + title.width + 16, -44, tagText, {
-          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
-          color: cssOf(tier),
-          backgroundColor: CSS.void,
-          padding: { x: 10, y: 3 },
-        }).setOrigin(0, 0.5);
-        items.push(tag);
-      }
-
-      const desc = this.add.text(left + 160, -10, c.desc, {
-        fontFamily: FONT, fontSize: '25px', color: tier === null ? CSS.uiDim : '#dedcf2', // 彩色底上用浅色字
-        wordWrap: { width: CARD_W - 190, useAdvancedWrap: true }, lineSpacing: 6,
-      }).setOrigin(0, 0);
-      items.push(desc);
-
-      // 反应提示（右下角，引导玩家搭配元素）
-      if (c.hint) {
-        const hint = this.add.text(CARD_W / 2 - 22, CARD_H / 2 - 24, c.hint, {
-          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.uiAccent,
-        }).setOrigin(1, 0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 8, false, true);
-        items.push(hint);
-      }
-
-      card.add(items);
-      card.setSize(CARD_W, CARD_H).setInteractive({ useHandCursor: true });
-
-      const highlight = (on) => {
-        bg.setStrokeStyle(on ? 5 : 3, on ? 0xffffff : border, on ? 1 : 0.9);
-        sheen.setAlpha(on ? 0.4 : 0.22);
-      };
-      card.on('pointerover', () => highlight(true));
-      card.on('pointerdown', () => {
-        armed = card;
-        highlight(true);
-        card.setScale(0.98);
-      });
-      card.on('pointerout', () => {
-        if (armed === card) armed = null;
-        highlight(false);
-        card.setScale(1);
-      });
-      card.on('pointerup', () => {
-        card.setScale(1);
-        if (armed !== card || this.picked) return;
-        if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
-        this.picked = true;
-        Sound.play('pick');
-        onPick(c);
-      });
-
-      // 入场动画
-      card.setAlpha(0).setY(y + 40);
-      this.tweens.add({ targets: card, alpha: 1, y, duration: 240, delay: 80 + i * 70, ease: 'Cubic.easeOut' });
+  showCards(list, onChoose, withBack = false) {
+    if (this.cardLayer) this.cardLayer.forEach((o) => o.destroy());
+    this.cardLayer = [];
+    this.layout = [];
+    this.armed = null;
+    const cx = GAME_WIDTH / 2;
+    const ms = list.map((c) => this.measure(c));
+    const backH = withBack ? 70 : 0;
+    const totalH = ms.reduce((a, m) => a + m.h, 0) + (list.length - 1) * CARD_GAP + backH;
+    const room = AREA_BOTTOM - AREA_TOP;
+    let y = AREA_TOP + Math.max(0, (room - totalH) / 2);
+    list.forEach((c, i) => {
+      const m = ms[i];
+      const card = this.makeCard(c, m, cx, y + m.h / 2, i, () => onChoose(c));
+      this.cardLayer.push(card);
+      y += m.h + CARD_GAP;
     });
+    if (withBack) {
+      const by = y + 10;
+      const back = this.add.text(cx, by, '‹ 返回', {
+        fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText,
+        backgroundColor: cssOf(HEX.uiPanel), padding: { x: 36, y: 12 },
+      }).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
+      back.on('pointerup', () => {
+        if (this.picked) return;
+        this.closeRoutes();
+      });
+      this.cardLayer.push(back);
+      this.backButton = back;
+    } else this.backButton = null;
+  }
+
+  makeCard(c, m, cx, y, i, onChoose) {
+    const left = -CARD_W / 2;
+    const top = -m.h / 2;
+    const color = c.color;
+    const card = this.add.container(cx, y);
+
+    // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
+    // 和暗色面板按比例混合，保证白字看得清
+    const tier = c.kind === 'heal' ? null : (c.kind === 'awaken' || c.kind === 'route') ? 0xffd166 : levelColor(c.level || 1, c.kind === 'fusion');
+    const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
+    const border = tier ?? HEX.uiBorder;
+    const bg = this.add.rectangle(0, 0, CARD_W, m.h, fill, 0.96).setStrokeStyle(3, border, 0.9);
+    const stripe = this.add.rectangle(left + 3, 0, 6, m.h - 2, color, 1);
+    const sheen = this.add.image(left + 90, 0, 'glow').setTint(color).setBlendMode(ADD).setScale(1.6).setAlpha(0.22);
+
+    // 图标：暗色圆底 + 元素色发光字（元素 / 融合都用单个元素字）
+    const iconRing = this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
+    const iconText = this.add.text(left + 90, 0, c.icon, {
+      fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
+    }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
+
+    const titleY = top + PAD_TOP + TITLE_H / 2;
+    const title = this.add.text(left + TEXT_X, titleY, c.name, {
+      fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
+    }).setOrigin(0, 0.5);
+
+    const items = [bg, sheen, stripe, iconRing, iconText, title];
+    let tag = null;
+    if (c.kind !== 'heal' && c.kind !== 'route') {
+      const tagText = c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
+      tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
+        fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
+        color: cssOf(tier),
+        backgroundColor: CSS.void,
+        padding: { x: 10, y: 3 },
+      }).setOrigin(0, 0.5);
+      items.push(tag);
+    }
+
+    const descY = top + PAD_TOP + TITLE_H + 6;
+    const desc = this.add.text(left + TEXT_X, descY, m.descText, {
+      fontFamily: FONT, fontSize: '25px', color: tier === null ? CSS.uiDim : '#dedcf2', // 彩色底上用浅色字
+      lineSpacing: 6,
+    }).setOrigin(0, 0);
+    items.push(desc);
+
+    // 底行：左边提示（反应 / 本关增强 / 觉醒档数），右边"详情"
+    const rowY = m.h / 2 - PAD_BOTTOM - HINT_H / 2;
+    let hint = null;
+    let chip = null;
+    if (m.overflow) {
+      chip = this.add.text(CARD_W / 2 - 18, rowY, '详情 ›', {
+        fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiText,
+        backgroundColor: CSS.void, padding: { x: 12, y: 4 },
+      }).setOrigin(1, 0.5);
+      items.push(chip);
+    }
+    if (c.hint) {
+      hint = this.add.text(left + TEXT_X, rowY, c.hint, {
+        fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiAccent,
+      }).setOrigin(0, 0.5).setShadow(0, 0, CSS.uiAccent, 8, false, true);
+      const maxW = (chip ? CARD_W / 2 - 18 - chip.width - 14 : CARD_W / 2 - 18) - (left + TEXT_X);
+      if (hint.width > maxW) hint.setScale(maxW / hint.width); // 只缩这一行，正文字号不动
+      items.push(hint);
+    }
+
+    card.add(items);
+    card.setSize(CARD_W, m.h).setInteractive({ useHandCursor: true });
+
+    const highlight = (on) => {
+      bg.setStrokeStyle(on ? 5 : 3, on ? 0xffffff : border, on ? 1 : 0.9);
+      sheen.setAlpha(on ? 0.4 : 0.22);
+    };
+    // "详情"区域（卡片内的局部坐标）：点这里只打开详情，不选卡
+    const inChip = (p) => {
+      if (!chip) return false;
+      const lx = p.x - card.x;
+      const ly = p.y - card.y;
+      return lx >= chip.x - chip.width - 10 && lx <= chip.x + 10 && Math.abs(ly - chip.y) <= chip.height / 2 + 10;
+    };
+    card.on('pointerover', () => highlight(true));
+    card.on('pointerdown', () => {
+      this.armed = card;
+      highlight(true);
+      card.setScale(0.98);
+    });
+    card.on('pointerout', () => {
+      if (this.armed === card) this.armed = null;
+      highlight(false);
+      card.setScale(1);
+    });
+    card.on('pointerup', (p) => {
+      card.setScale(1);
+      if (this.armed !== card || this.picked || this.detailOpen) return;
+      if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
+      if (inChip(p)) {
+        this.openDetail(c);
+        return;
+      }
+      onChoose();
+    });
+
+    // 布局数据（世界坐标，按最终位置）：测试脚本检查文字有没有越界 / 重叠
+    const abs = (o, ox, oy) => ({ x: cx + o.x - o.width * o.scaleX * ox, y: y + o.y - o.height * o.scaleY * oy, w: o.width * o.scaleX, h: o.height * o.scaleY });
+    this.layout.push({
+      name: c.name, kind: c.kind,
+      card: { x: cx - CARD_W / 2, y: y - m.h / 2, w: CARD_W, h: m.h },
+      title: abs(title, 0, 0.5), tag: tag && abs(tag, 0, 0.5), desc: abs(desc, 0, 0), hint: hint && abs(hint, 0, 0.5), chip: chip && abs(chip, 1, 0.5),
+    });
+
+    // 入场动画
+    card.setAlpha(0).setY(y + 40);
+    this.tweens.add({ targets: card, alpha: 1, y, duration: 240, delay: 80 + i * 70, ease: 'Cubic.easeOut' });
+    return card;
+  }
+
+  // 详情：完整说明，点任意处关闭
+  openDetail(c) {
+    this.detailOpen = true;
+    const cx = GAME_WIDTH / 2;
+    const layer = [];
+    const shade = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive();
+    const body = this.add.text(cx, GAME_HEIGHT / 2, `${c.name}\n\n${c.detail || c.desc}${c.hint ? `\n\n${c.hint}` : ''}`, {
+      fontFamily: FONT, fontSize: '28px', color: CSS.uiText, lineSpacing: 10, align: 'left',
+      wordWrap: { width: CARD_W - 40, useAdvancedWrap: true },
+      backgroundColor: cssOf(HEX.uiPanel), padding: { x: 28, y: 24 },
+    }).setOrigin(0.5);
+    const tip = this.add.text(cx, body.y + body.height / 2 + 34, '点任意处返回', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0.5);
+    layer.push(shade, body, tip);
+    shade.on('pointerup', () => {
+      layer.forEach((o) => o.destroy());
+      this.time.delayedCall(0, () => { this.detailOpen = false; });
+    });
+    this.detailLayer = layer;
   }
 }

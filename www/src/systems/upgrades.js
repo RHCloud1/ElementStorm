@@ -8,7 +8,7 @@ import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
-import { mainDef, MAX_SKILLS } from '../config/mains.js';
+import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
 import { weightedSample } from '../core/math.js';
 
 export class UpgradeSystem {
@@ -30,6 +30,17 @@ export class UpgradeSystem {
     return names.size ? `可触发 ${[...names].join(' · ')}` : null;
   }
 
+  // 新技能卡的提示：本关元素环境增强（设计指导 §1：用一次真实选择教会环境规则）+ 能触发的反应
+  newSkillHint(id) {
+    const el = WEAPONS[id].element || WEAPONS[id].mainElement;
+    const bias = this.stage && this.stage.elementBias ? this.stage.elementBias[el] : 0;
+    const parts = [];
+    if (bias > 1) parts.push(`本关增强 +${Math.round((bias - 1) * 100)}%`);
+    const r = this.reactionHint(id);
+    if (r) parts.push(r);
+    return parts.length ? parts.join(' · ') : null;
+  }
+
   // 已占用的元素技能名额（不含起始技能）：被消耗的元素 + 手上的非合成技能（融合主体算 1，它吸收的材料在 consumed 里）
   usedSlots() {
     const w = this.weapons;
@@ -38,20 +49,66 @@ export class UpgradeSystem {
     return n;
   }
 
-  // 起始技能的觉醒卡（满级后依次两档）
+  /**
+   * 起始技能的觉醒卡（满级后依次两档）。第一档有两条路线时出一张"二选一"卡（只占一个候选位），
+   * 卡上预告两个形态，点开后在升级界面里原地选（LevelUpScene），确认后才消耗这次升级、锁定本局路线；
+   * 第二档只出已选路线的下一档。
+   * @module M02
+   * @feature ES-FORM-01.b
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 候选只带路线 ID 和期望档数（tier）；apply 时重查起始资格、满级、当前档数、路线一致，不符就不生效
+   * @depends M01/routesOf awakenDef offeredRoutes, M07/LevelUpScene routes 面板
+   * @verify tools/test/check-forms.mjs（choice / confirm / back）
+   * @evidence pending
+   * @completed pending
+   */
   awakenChoice(out) {
     const w = this.weapons;
     const inst = w.starter && w.owned.get(w.starter);
     const m = inst && mainDef(w.starter);
     if (!m || !m.awaken || inst.level < w.maxLevel(inst.id) || inst.awaken >= m.awaken.length) return;
-    const cfg = m.awaken[inst.awaken];
     const elc = ELEMENTS[m.el] || MAIN_ELEMENTS[m.el];
+    const tier = inst.awaken; // 0 起
+    const base = {
+      kind: 'awaken', id: inst.id, tier: tier + 1, level: 0, isNew: false, color: elc.color, icon: elc.name, weight: FUSION_WEIGHT,
+    };
+    if (tier === 0 && !inst.route) {
+      const routes = offeredRoutes(inst.id);
+      if (routes.length > 1) {
+        out.push({
+          ...base,
+          name: `${inst.def.name} · 觉醒`,
+          desc: routes.map((r) => `${ROUTE_NAMES[r.dir]}：${r.tiers[0].name}`).join(' / ') + '（点开二选一）',
+          hint: `起始技能专属觉醒 1/${m.awaken.length} · 选定后本局不再改`,
+          routes: routes.map((r) => ({ id: r.id, dir: r.dir, star: r.star, cfg: r.tiers[0], next: r.tiers[1] || null })),
+        });
+        return;
+      }
+    }
+    const route = inst.route || defaultRoute(inst.id);
+    const cfg = awakenDef(inst.id, route, tier);
+    if (!cfg) return; // 未知路线（旧档兼容问题）：不再出卡
     out.push({
-      kind: 'awaken', id: inst.id, tier: inst.awaken + 1, awaken: cfg, level: 0, isNew: false,
-      name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc, color: elc.color, icon: elc.name,
-      hint: `起始技能专属觉醒 ${inst.awaken + 1}/${m.awaken.length}`,
-      weight: FUSION_WEIGHT,
+      ...base, route, awaken: cfg,
+      name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc,
+      hint: `起始技能专属觉醒 ${tier + 1}/${m.awaken.length}`,
     });
+  }
+
+  // 确认觉醒：重查资格后才写入（返回是否生效）
+  applyAwaken(choice) {
+    const w = this.weapons;
+    const inst = w.owned.get(choice.id);
+    if (!inst || choice.id !== w.starter || inst.level < w.maxLevel(inst.id)) return false;
+    if (inst.awaken !== choice.tier - 1) return false;
+    const route = choice.route || inst.route || defaultRoute(inst.id);
+    if (inst.route && inst.route !== route) return false;
+    const cfg = awakenDef(inst.id, route, inst.awaken);
+    if (!cfg) return false;
+    inst.route = route;
+    inst.awakenWith(cfg);
+    return true;
   }
 
   // 正在学习（没升满）的元素技能数量
@@ -106,7 +163,7 @@ export class UpgradeSystem {
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
         name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
         color: def.element ? ELEMENTS[def.element].color : MAIN_ELEMENTS[def.mainElement].color, icon: def.icon,
-        hint: lv === 0 ? this.reactionHint(id) : null,
+        hint: lv === 0 ? this.newSkillHint(id) : null,
         weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew : CHOICE_WEIGHTS.weaponUpgrade,
       });
     }
@@ -139,8 +196,7 @@ export class UpgradeSystem {
     } else if (choice.kind === 'fusion') {
       this.weapons.fuse(choice.id, choice.material, choice.fusion);
     } else if (choice.kind === 'awaken') {
-      const inst = this.weapons.owned.get(choice.id);
-      if (inst) inst.awakenWith(choice.awaken);
+      return this.applyAwaken(choice);
     } else if (choice.kind === 'passive') {
       this.passives.set(choice.id, (this.passives.get(choice.id) || 0) + 1);
       this.recalcPlayer();

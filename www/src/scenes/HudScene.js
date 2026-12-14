@@ -61,6 +61,7 @@ export class HudScene extends Phaser.Scene {
 
   create() {
     this.gs = this.scene.get('Game');
+    this.time.delayedCall(400, () => this.showWarnings());
 
     // 暗角：最底层，压暗屏幕四周，把视线集中到中间
     this.add.image(0, 0, 'vignette').setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
@@ -249,6 +250,18 @@ export class HudScene extends Phaser.Scene {
     if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp')) return;
     gs.scene.pause();
     this.scene.launch('Pause');
+  }
+
+  // 读档兼容提示（run-save.js restore 填的 restoreWarnings）：屏幕上方停留几秒
+  showWarnings() {
+    const list = this.gs && this.gs.restoreWarnings;
+    if (!list || !list.length) return;
+    const t = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 110, list.join('\n'), {
+      fontFamily: FONT, fontSize: '22px', color: '#ffd166', align: 'center',
+      wordWrap: { width: GAME_WIDTH - 60, useAdvancedWrap: true }, backgroundColor: '#000000cc', padding: { x: 16, y: 10 },
+    }).setOrigin(0.5, 0);
+    this.warningText = t;
+    this.tweens.add({ targets: t, alpha: 0, duration: 800, delay: 7000, onComplete: () => t.destroy() });
   }
 
   update(time, deltaMs) {

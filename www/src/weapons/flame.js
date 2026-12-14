@@ -192,6 +192,7 @@ export class Flame extends WeaponBase {
     }
     this.updatePuffs(dt);
     if (this.mod('coneTrail', false)) this.updateConeTrail(dt, ox, oy, L, half);
+    if (this.mod('emberEvery', 0) > 0) this.updateEmber(dt);
 
     this.tickT -= dt;
     if (this.tickT > 0) return;
@@ -282,7 +283,122 @@ export class Flame extends WeaponBase {
     });
   }
 
+  /**
+   * 火守（觉醒路线 fire.defense）：留烬 → 回燃。
+   * 一觉：持续喷射时每 emberEvery 秒沿当前喷射方向留下一道余烬弧（半径 = 基础射程 × emberDist，角度 2 × emberHalf），
+   *       固定在地面 emberLife 秒，同时最多一道（新的盖掉旧的）；穿过弧线的敌人受一次火命中（每道弧每个目标只记一次）。
+   * 二觉：第一只从外往里越线的敌人引爆整道弧（向外爆燃 + 击退），弧被消耗；越线者只吃爆燃，不再叠弧线命中。
+   * 越线判定：每帧记下附近敌人到弧心的距离，上一帧在外 / 这一帧在里（或反过来）且越线点在弧的角度内 = 穿过；
+   * 只看距离变化，高速敌人一帧跨过也能判到。命中记录按 e.serial，不靠对象引用。
+   * @module M03
+   * @feature ES-FIRE-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 每道余烬弧对每个目标只命中一次；回燃每道弧只触发一次，触发后弧消失、不保留命中记录；越线者同帧不双算
+   * @depends M01/fire.defense, M04/hit
+   * @verify tools/test/check-forms.mjs（fireDefense）
+   * @evidence pending
+   * @completed pending
+   */
+  updateEmber(dt) {
+    const { player, grid, scene, combat } = this.ctx;
+    if (!this.emberG) {
+      this.emberG = scene.add.graphics().setDepth(DEPTH.shadow - 1);
+      if (this.emberT === undefined) this.emberT = 0.6; // 读档恢复的冷却优先
+      this.emberArc = null;
+      this.emberDrops = 0;
+      this.emberHits = 0;
+      this.emberBlasts = 0;
+    }
+    const g = this.emberG;
+    g.clear();
+    this.emberT -= dt;
+    if (this.emberT <= 0 && player.alive) {
+      // 只在有敌人可烧时留弧（"持续喷射时"）
+      const L = this.length;
+      const any = grid.queryCircle(player.x, player.y, L, this._near).some((e) => !e.dead);
+      if (any) {
+        this.emberT = this.mod('emberEvery', 2.4) * player.stats.cooldownMul;
+        this.emberArc = {
+          x: player.x, y: player.y - 8, a: this.angle, half: this.mod('emberHalf', 0.873),
+          r: this.stats.length * player.stats.areaMul * this.mod('emberDist', 0.5),
+          life: this.mod('emberLife', 1.6), maxLife: this.mod('emberLife', 1.6),
+          seen: new Map(), hit: new Set(),
+        };
+        this.emberDrops++;
+      } else this.emberT = 0.2;
+    }
+    const arc = this.emberArc;
+    if (!arc) return;
+    arc.life -= dt;
+    if (arc.life <= 0) {
+      this.emberArc = null;
+      return;
+    }
+    const dmg = this.stats.damage * player.stats.damageMul * this.mod('emberMul', 4);
+    const blast = this.mod('emberBlast', 0);
+    for (const e of grid.queryCircle(arc.x, arc.y, arc.r + 140, this._near)) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - arc.x, e.y - arc.y);
+      const prev = arc.seen.get(e.serial);
+      arc.seen.set(e.serial, d);
+      if (prev === undefined || (prev > arc.r) === (d > arc.r)) continue;
+      if (Math.abs(angDiff(Math.atan2(e.y - arc.y, e.x - arc.x), arc.a)) > arc.half + Math.atan2(e.radius, arc.r)) continue;
+      const inward = prev > arc.r && d <= arc.r;
+      if (blast > 0 && inward) {
+        this.emberBlast(arc, dmg * blast / this.mod('emberMul', 4));
+        return; // 弧被消耗
+      }
+      if (arc.hit.has(e.serial)) continue;
+      arc.hit.add(e.serial);
+      this.emberHits++;
+      this.hit(e, dmg, arc.x, arc.y, 0);
+    }
+    // 外观（先做功能，特效以后再细化）：暗红炭痕弧 + 里面一条亮一点的火线
+    const k = Math.min(1, arc.life / 0.4) * Math.min(1, (arc.maxLife - arc.life) / 0.12);
+    g.lineStyle(12, 0x5a1206, 0.75 * k);
+    g.beginPath();
+    g.arc(arc.x, arc.y, arc.r, arc.a - arc.half, arc.a + arc.half);
+    g.strokePath();
+    g.lineStyle(4, this.palette.core, 0.7 * k * (0.8 + Math.random() * 0.2));
+    g.beginPath();
+    g.arc(arc.x, arc.y, arc.r, arc.a - arc.half, arc.a + arc.half);
+    g.strokePath();
+  }
+
+  // 回燃：整道弧向外爆开（弧附近、弧外侧一圈的敌人受伤 + 往外推）
+  emberBlast(arc, dmg) {
+    const { grid, combat } = this.ctx;
+    const band = this.mod('emberBlastBand', 110);
+    const kb = this.mod('emberBlastKnock', 280);
+    const done = new Set();
+    for (const e of grid.queryCircle(arc.x, arc.y, arc.r + band, this._near)) {
+      if (e.dead || done.has(e.serial)) continue;
+      const d = Math.hypot(e.x - arc.x, e.y - arc.y);
+      if (d < arc.r - 50) continue;
+      if (Math.abs(angDiff(Math.atan2(e.y - arc.y, e.x - arc.x), arc.a)) > arc.half + 0.2) continue;
+      done.add(e.serial);
+      this.hit(e, dmg, arc.x, arc.y, kb);
+    }
+    for (let i = -1; i <= 1; i++) {
+      const a = arc.a + i * arc.half * 0.7;
+      combat.explosion(arc.x + Math.cos(a) * arc.r, arc.y + Math.sin(a) * arc.r, 60, 'fire');
+    }
+    this.emberBlasts++;
+    this.emberArc = null;
+  }
+
+  saveState() {
+    return this.emberT !== undefined ? { emberT: this.emberT } : undefined;
+  }
+
+  loadState(st) {
+    if (st && st.emberT !== undefined) this.emberT = st.emberT;
+  }
+
   destroy() {
+    if (this.emberG) this.emberG.clear();
+    this.emberArc = null;
     this.cone.clear().setVisible(false);
     this.cone2.clear().setVisible(false);
     this.puffs.clear();

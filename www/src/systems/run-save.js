@@ -4,7 +4,7 @@
 //     属性被动、生命、碰撞减伤、Boss 进度。不存场上的怪和掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
 import { PAIRS } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
-import { mainDef } from '../config/mains.js';
+import { awakenDef, defaultRoute } from '../config/mains.js';
 
 export const RUN_SAVE_VERSION = 1;
 
@@ -22,6 +22,8 @@ export function snapshot(gs) {
       pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
+      route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
+      state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
     });
   }
@@ -45,7 +47,39 @@ export function snapshot(gs) {
   };
 }
 
+/**
+ * 觉醒恢复：从基础实例按路线重放一次（不保存最终倍率）。
+ * @module M08
+ * @feature ES-FORM-01.d
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 旧档（有档数、没路线）映射到默认 ★ 路线；未知路线保留原记录（route / awaken 原样写回）并提示，不清档、不应用效果；
+ *           形态状态（电荷、冷却）通过 saveState/loadState 原样恢复
+ * @depends M01/awakenDef defaultRoute
+ * @verify tools/test/check-forms.mjs（resume）
+ * @evidence pending
+ * @completed pending
+ */
+function replayAwaken(inst, s, warn) {
+  if (s.awaken > 0) {
+    const route = s.route || defaultRoute(s.id);
+    const ok = route && Array.from({ length: s.awaken }, (_, i) => awakenDef(s.id, route, i)).every(Boolean);
+    if (ok) {
+      inst.route = route;
+      for (let i = 0; i < s.awaken; i++) inst.awakenWith(awakenDef(s.id, route, i));
+    } else {
+      inst.route = s.route || null;
+      inst.awaken = s.awaken;
+      inst.routeUnknown = true;
+      warn.push(`${inst.def.name} 的觉醒路线 ${s.route || '?'} 在这个版本里不存在，效果暂未生效（存档已保留）`);
+    }
+  }
+  if (s.state && inst.loadState) inst.loadState(s.state);
+}
+
 export function restore(gs, snap) {
+  const warn = [];
+  gs.restoreWarnings = warn;
   const run = gs.run;
   Object.assign(run, snap.run);
   gs.xp.pending = snap.pending || 0;
@@ -63,8 +97,7 @@ export function restore(gs, snap) {
       R.level = Math.min(s.level, w.maxLevel(s.id));
       if (pair && s.result) R.fusion = pair;
       else if (pair && s.fused) R.fuse(s.fused, pair);
-      const m = s.awaken ? mainDef(s.id) : null;
-      for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) R.awakenWith(m.awaken[i]);
+      replayAwaken(R, s, warn);
       R.locked = !!s.locked;
       w.owned.set(s.key, R);
       continue;
@@ -82,8 +115,7 @@ export function restore(gs, snap) {
     const inst = w.owned.get(s.id);
     inst.level = Math.min(s.level, w.maxLevel(s.id));
     if (s.fused && pair) inst.fuse(s.fused, pair);
-    const m = s.awaken ? mainDef(s.id) : null; // 起始技能的觉醒
-    for (let i = 0; m && i < Math.min(s.awaken, m.awaken.length); i++) inst.awakenWith(m.awaken[i]);
+    replayAwaken(inst, s, warn); // 起始技能的觉醒
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);

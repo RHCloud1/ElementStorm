@@ -74,7 +74,9 @@ export class Guard extends WeaponBase {
       w.t -= dt;
       if (w.t > 0) continue;
       this.waves.splice(k, 1);
-      this.wave(w.i);
+      if (w.ridge) this.ridge();
+      else if (w.seg !== undefined) this.ridgeSeg(w);
+      else this.wave(w.i);
     }
 
     // 环绕的石块（数量表示减伤档位）
@@ -178,7 +180,8 @@ export class Guard extends WeaponBase {
     this.quakeTag = {}; // 标记"这次震地已经击退过"（每次震地一个新对象，多个岩盾实例互不影响）
     const n = this.stats.waves;
     this.wave(0);
-    for (let i = 1; i < n; i++) this.waves.push({ t: this.def.waveGap * i, i });
+    const ridge = this.mod('ridgeSegs', 0) > 0; // 土攻：第三震换成岩脊
+    for (let i = 1; i < n; i++) this.waves.push({ t: this.def.waveGap * i, i, ridge: ridge && i === 2 });
   }
 
   radiusOf(i) {
@@ -241,6 +244,107 @@ export class Guard extends WeaponBase {
     this.crack.setVisible(true).setPosition(player.x, player.y + 12).setScale((r * 2) / 128, r / 128).setAlpha(0.8);
     this.crackT = 0.6;
     scene.cameras.main.shake(80 + i * 30, 0.003 + i * 0.0015);
+  }
+
+  /**
+   * 土攻（觉醒路线 earth.offense）：断层 → 地脊。
+   * 一觉：前两震照旧（整圈，保留近身击退 / 打断），第三震锁定屏幕内敌人最密的方向（同分取最近威胁），
+   *       从脚下沿这个方向依次抬起 ridgeSegs 段岩脊（每段间隔 ridgeGap 秒）；没有目标就照常震第三圈。
+   * 二觉：岩脊末端隆起岩峰重击（单体也吃满）；已被岩脊打过的目标只补差额。
+   * 每个目标每轮最多吃一次脊伤（按 e.serial 记）。控制照旧走韧性和击退阻力（hitReact）。
+   * @module M03
+   * @feature ES-EARTH-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 一次施放只选一次方向；每个目标每轮最多一次脊伤，末峰只补差额；没有目标时退回基础第三震
+   * @depends M01/earth.offense, M04/hit
+   * @verify tools/test/check-forms.mjs（earthOffense）
+   * @evidence pending
+   * @completed pending
+   */
+  ridge() {
+    const { player, enemies, scene } = this.ctx;
+    if (!player.alive) return;
+    const view = scene.cameras.main.worldView;
+    const list = enemies.list.filter((e) => !e.dead && view.contains(e.x, e.y));
+    if (!list.length) {
+      this.wave(2);
+      return;
+    }
+    let best = 0;
+    let bestN = -1;
+    let bestNear = Infinity;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      let n = 0;
+      let near = Infinity;
+      for (const e of list) {
+        let d = Math.atan2(e.y - player.y, e.x - player.x) - a;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        if (Math.abs(d) > 0.4) continue;
+        n++;
+        near = Math.min(near, Math.hypot(e.x - player.x, e.y - player.y));
+      }
+      if (n > bestN || (n === bestN && near < bestNear)) {
+        bestN = n;
+        bestNear = near;
+        best = a;
+      }
+    }
+    this.ridgeCount = (this.ridgeCount || 0) + 1; // 测试脚本读取
+    this.ridgeDir = best;
+    this.ridgeHit = new Map(); // serial -> 这一轮已经吃到的脊伤
+    const segs = this.mod('ridgeSegs', 3);
+    const gap = this.mod('ridgeGap', 0.09);
+    const o = { ox: player.x, oy: player.y, dir: best };
+    this.ridgeSeg({ ...o, seg: 0 });
+    for (let s = 1; s < segs; s++) this.waves.push({ ...o, seg: s, t: gap * s });
+    if (this.mod('ridgePeak', 0) > 0) this.waves.push({ ...o, seg: segs, peak: true, t: gap * segs + 0.05 });
+  }
+
+  ridgeSeg(w) {
+    const { player, grid, combat, scene } = this.ctx;
+    if (!player.alive) return;
+    const area = player.stats.areaMul;
+    const step = this.mod('ridgeStep', 70) * area;
+    const cos = Math.cos(w.dir);
+    const sin = Math.sin(w.dir);
+    const dist = step * (w.seg + 1) + (w.peak ? step * 0.2 : 0);
+    const x = w.ox + cos * dist;
+    const y = w.oy + sin * dist;
+    const R = (w.peak ? this.mod('ridgePeakR', 70) : this.mod('ridgeR', 55)) * area;
+    const base = this.stats.damage * player.stats.damageMul;
+    const dmg = base * (w.peak ? this.mod('ridgePeak', 4) : this.mod('ridgeMul', 1.6));
+    const kb = this.mod('ridgeKnock', 170) * (w.peak ? 1.3 : 1);
+    for (const e of grid.queryCircle(x, y, R, this._near)) {
+      if (e.dead) continue;
+      const prior = this.ridgeHit.get(e.serial) || 0;
+      const amount = w.peak ? dmg - prior : (prior ? 0 : dmg);
+      if (amount <= 0) continue;
+      this.ridgeHit.set(e.serial, prior + amount);
+      if (w.peak) this.peakHits = (this.peakHits || 0) + 1;
+      else this.ridgeHits = (this.ridgeHits || 0) + 1;
+      // 沿岩脊方向往前推
+      this.hit(e, amount, e.x - cos * 30, e.y - sin * 30, kb, { rawKnock: true, stunMul: 0.6 });
+    }
+    // 外观（先做功能）：岩刺沿这一段冒出 + 冲击环；末峰更大、震屏
+    const n = w.peak ? 7 : 4;
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * R * 0.7;
+      this.spawnSpike(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 10, k * 0.015);
+    }
+    combat.shockwave(x, y, R, this.mainColor);
+    if (w.peak) scene.cameras.main.shake(120, 0.006);
+  }
+
+  saveState() {
+    return { pulseT: this.pulseT };
+  }
+
+  loadState(st) {
+    if (st && st.pulseT !== undefined) this.pulseT = st.pulseT;
   }
 
   spawnSpike(x, y, delay) {

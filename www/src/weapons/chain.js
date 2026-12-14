@@ -6,6 +6,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockSegment } from '../systems/shotblock.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WET_PRIORITY } from '../config/elements.js';
+import { DEPTH } from '../config/game.js';
 
 export class ChainLightning extends WeaponBase {
   constructor(ctx) {
@@ -25,6 +26,106 @@ export class ChainLightning extends WeaponBase {
       } else this.timer = 0.1;
     }
     this.skyStrikes(dt);
+    if (this.mod('chargeStore', 0) > 0) this.updateCharge(dt);
+  }
+
+  /**
+   * 电守（觉醒路线 thunder.defense）：蓄电 → 回路。
+   * 一觉：电荷格空着时，一次释放的最后一跳（有下一个目标可跳时）不打出去，存成 1 格电荷（上限 1）；
+   *       有敌人进入 chargeGuard 范围就立刻从主角身边劈向最近的那只；chargeHold 秒没用就劈屏幕内随机一只普通敌人。
+   * 二觉：放电命中后沿附近感电的敌人折返一次（只一次）。放电本身不会重新充能（只有普通连锁的最后一跳能充）。
+   * 外观（先做功能）：有电荷时主角身边一粒紫白电光，放掉后熄灭。
+   * @module M03
+   * @feature ES-BAL-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 电荷最多 1 格；放电不充能；回路每次放电最多折返一次；读档保留电荷和计时（防读档套利）
+   * @depends M01/thunder.defense, M04/hit
+   * @verify tools/test/check-forms.mjs（thunderDefense）
+   * @evidence pending
+   * @completed pending
+   */
+  updateCharge(dt) {
+    const { player, scene, enemies, grid, combat } = this.ctx;
+    if (!this.chargeOrb) {
+      this.chargeOrb = scene.add.image(0, 0, 'glow').setDepth(DEPTH.player + 2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+      this.charge = this.charge || 0;
+      this.chargeStored = this.chargeStored || 0;
+      this.chargeUsed = this.chargeUsed || 0;
+      this.chargeLoops = this.chargeLoops || 0;
+    }
+    const on = this.charge > 0 && player.alive;
+    this.chargeOrb.setVisible(on);
+    if (!on) return;
+    const t = scene.time.now / 1000;
+    this.chargeOrb.setPosition(player.x + Math.cos(t * 4) * 30, player.y - 14 + Math.sin(t * 4) * 12)
+      .setTint(0xe8dcff).setScale(0.22 + Math.sin(t * 20) * 0.03).setAlpha(0.9);
+    this.chargeT -= dt;
+    const guardR = this.mod('chargeGuard', 160) * player.stats.areaMul;
+    let target = null;
+    let bestD = guardR;
+    for (const e of grid.queryCircle(player.x, player.y, guardR, this._near)) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < bestD) {
+        bestD = d;
+        target = e;
+      }
+    }
+    if (!target && this.chargeT <= 0) {
+      const view = scene.cameras.main.worldView;
+      const pool = enemies.list.filter((e) => !e.dead && !e.boss && view.contains(e.x, e.y));
+      if (pool.length) target = pool[(Math.random() * pool.length) | 0];
+      else this.chargeT = 0.3;
+    }
+    if (target) this.discharge(target, !!bestD && bestD < guardR);
+  }
+
+  discharge(target, guard) {
+    const { player, combat, grid } = this.ctx;
+    const pal = this.palette;
+    this.charge = 0;
+    this.chargeUsed++;
+    if (guard) this.chargeGuardHits = (this.chargeGuardHits || 0) + 1;
+    const dmg = this.stats.damage * player.stats.damageMul * this.mod('chargeMul', 1.6);
+    combat.bolt(player.x, player.y - 10, target.x, target.y, 0xe8dcff, pal.core, 1.2);
+    const tx = target.x;
+    const ty = target.y;
+    const serial = target.serial;
+    this.hit(target, dmg, player.x, player.y, 80, { noTrait: !this.fused });
+    if (!target.dead) combat.status.shock(target);
+    if (this.mod('chargeLoop', 0) <= 0) return;
+    // 回路：沿附近感电的敌人折返一次
+    let next = null;
+    let bestD = this.mod('chargeLoopRange', 220) * player.stats.areaMul;
+    for (const e of grid.queryCircle(tx, ty, bestD, this._near)) {
+      if (e.dead || e.serial === serial || !(e.shock > 0)) continue;
+      const d = Math.hypot(e.x - tx, e.y - ty);
+      if (d < bestD) {
+        bestD = d;
+        next = e;
+      }
+    }
+    if (!next) return;
+    this.chargeLoops++;
+    combat.bolt(tx, ty, next.x, next.y, 0xe8dcff, pal.core, 1.0);
+    this.hit(next, dmg * 0.8, tx, ty, 40, { noTrait: !this.fused });
+    if (!next.dead) combat.status.shock(next);
+  }
+
+  destroy() {
+    if (this.chargeOrb) this.chargeOrb.setVisible(false);
+    this.charge = 0;
+  }
+
+  saveState() {
+    return this.mod('chargeStore', 0) > 0 ? { charge: this.charge || 0, chargeT: this.chargeT || 0 } : undefined;
+  }
+
+  loadState(st) {
+    if (!st) return;
+    this.charge = Math.min(1, st.charge || 0);
+    this.chargeT = st.chargeT || 0;
   }
 
   // 天雷（电的第二档觉醒）：
@@ -127,12 +228,16 @@ export class ChainLightning extends WeaponBase {
     const chains = this.stats.chains + player.stats.projectileBonus + this.mod('chainsAdd', 0);
     this._hit.clear();
     let fired = false;
+    // 电守：电荷格空着时，这次释放的最后一道闪电的最后一跳存成电荷
+    this.withhold = this.mod('chargeStore', 0) > 0 && !(this.charge > 0);
     for (let c = 0; c < chains; c++) {
       const first = this.firstTarget();
       if (!first) break;
       fired = true;
+      this.lastChain = c === chains - 1;
       this.strike(player.x, player.y - 10, first);
     }
+    this.withhold = false;
     if (fired) combat.flash(player.x, player.y - 10, 60, this.mod('boltColor', this.palette.color), 0.7, 140);
     return fired;
   }
@@ -159,6 +264,13 @@ export class ChainLightning extends WeaponBase {
     let fromY = y;
     let t = target;
     for (let i = 0; i < targets && t; i++) {
+      if (this.withhold && this.lastChain && i === targets - 1 && i > 0) {
+        // 最后一跳有目标可跳 → 不打出去，存成 1 格电荷
+        this.charge = 1;
+        this.chargeT = this.mod('chargeHold', 2);
+        this.chargeStored = (this.chargeStored || 0) + 1;
+        break;
+      }
       this._hit.add(t);
       // 炎链（用户：电火的闪电改成橙色）：mods boltColor / boltCore 覆盖闪电颜色
       const bc = this.mod('boltColor', pal.color);
