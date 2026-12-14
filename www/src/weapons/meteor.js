@@ -6,6 +6,7 @@ import { knockFalloff } from '../core/math.js';
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_METEORS = 8;
@@ -80,7 +81,7 @@ export class Meteor extends WeaponBase {
     let bestN = -1;
     // 用户 12-12：固定时间砸一个，选当前怪密度最高的地方 → 抽 24 只（原 10 只）看谁周围怪最多
     for (let k = 0; k < 24 && list.length; k++) {
-      const e = list[Math.floor(Math.random() * list.length)];
+      const e = list[Math.floor(rand() * list.length)];
       if (e.dead || !view.contains(e.x, e.y)) continue;
       if (this.meteors.some((m) => m.t > -1 && m !== this.meteors[i] && (m.x - e.x) ** 2 + (m.y - e.y) ** 2 < 120 * 120)) continue;
       const n = grid.queryCircle(e.x, e.y, 110, this._cand).length;
@@ -90,7 +91,7 @@ export class Meteor extends WeaponBase {
       }
     }
     if (best) return { x: best.x, y: best.y };
-    const a = Math.random() * Math.PI * 2;
+    const a = rand() * Math.PI * 2;
     return { x: player.x + Math.cos(a) * 220, y: player.y + Math.sin(a) * 300 };
   }
 
@@ -144,7 +145,7 @@ export class Meteor extends WeaponBase {
     g.life = time;
     g.maxLife = time;
     g.tickT = 0.25;
-    g.seed = Math.random() * 10;
+    g.seed = fxRand() * 10;
     g.setPosition(x, y).setTint(pal.color).setScale((r * 2.5) / 128);
     g.core.setPosition(x, y).setTint(pal.core).setScale((r * 1.1) / 128).setVisible(true);
     g.flames = this.ctx.combat.emitter('ember', pal.color, { speed: 60, life: 700, scale: 0.9 });
@@ -156,12 +157,12 @@ export class Meteor extends WeaponBase {
       g.life -= dt;
       g.tickT -= dt;
       const fade = Math.min(1, g.life / 0.6) * Math.min(1, (g.maxLife - g.life) / 0.2);
-      const flick = 0.82 + Math.sin(g.life * 16 + g.seed) * 0.1 + Math.random() * 0.08;
+      const flick = 0.82 + Math.sin(g.life * 16 + g.seed) * 0.1 + fxRand() * 0.08;
       g.setAlpha(0.55 * fade * flick);
       g.core.setAlpha(0.35 * fade * flick);
-      if (Math.random() < 0.35) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * g.r;
+      if (fxRand() < 0.35) {
+        const a = fxRand() * Math.PI * 2;
+        const d = Math.sqrt(fxRand()) * g.r;
         g.flames.emitParticleAt(g.x + Math.cos(a) * d, g.y + Math.sin(a) * d * 0.7, 1);
       }
       if (g.tickT <= 0) {

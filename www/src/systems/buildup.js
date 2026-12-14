@@ -8,6 +8,7 @@ import { Sound } from './sound.js';
 import { knockFalloff } from '../core/math.js';
 import { BUILDUP, ELEMENTS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
+import { fxRand } from '../core/rng.js';
 
 export const BUILDUP_ELEMENTS = ['poison', 'thunder', 'fire', 'water', 'wind', 'earth'];
 
@@ -165,11 +166,11 @@ export class Buildup {
       }
       if (e.brittleT > 0) {
         e.brittleT -= dt;
-        if (Math.random() < 0.08) this.combat.burst(e.x + (Math.random() - 0.5) * e.radius, e.y - e.radius * 0.3, HEX.thunderCore, 1, 'spark', { speed: 60, life: 200, scale: 0.4 });
+        if (fxRand() < 0.08) this.combat.burst(e.x + (fxRand() - 0.5) * e.radius, e.y - e.radius * 0.3, HEX.thunderCore, 1, 'spark', { speed: 60, life: 200, scale: 0.4 });
       }
       if (e.soakT > 0) {
         e.soakT -= dt;
-        if (Math.random() < 0.15) this.combat.burst(e.x + (Math.random() - 0.5) * e.radius * 1.6, e.y + (Math.random() - 0.5) * e.radius * 1.6, HEX.waterCore, 1, 'ember', { speed: 20, life: 400, scale: 0.6 });
+        if (fxRand() < 0.15) this.combat.burst(e.x + (fxRand() - 0.5) * e.radius * 1.6, e.y + (fxRand() - 0.5) * e.radius * 1.6, HEX.waterCore, 1, 'ember', { speed: 20, life: 400, scale: 0.6 });
       }
     }
   }

@@ -4,6 +4,7 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_PATCHES = 160;
@@ -90,7 +91,7 @@ export class Trail extends WeaponBase {
     f.maxLife = f.life;
     f.tickT = 0;
     f.dmg = s.damage * player.stats.damageMul;
-    f.seed = Math.random() * 10;
+    f.seed = fxRand() * 10;
     f.setPosition(x, y).setTint(pal.color).setScale((f.r * 2.4) / 128);
     f.base.setPosition(x, y).setTint(pal.dark ?? pal.scorch ?? 0x000000).setScale((f.r * 2.6) / 128, (f.r * 2.0) / 128).setVisible(true);
     f.core.setPosition(x, y).setTint(pal.core).setScale((f.r * 0.9) / 128).setVisible(true);
@@ -115,12 +116,12 @@ export class Trail extends WeaponBase {
       f.life -= dt;
       f.tickT -= dt;
       const fade = Math.min(1, f.life / 0.6) * Math.min(1, (f.maxLife - f.life) / 0.15);
-      const flick = 0.8 + Math.sin(f.life * 18 + f.seed) * 0.12 + Math.random() * 0.08;
+      const flick = 0.8 + Math.sin(f.life * 18 + f.seed) * 0.12 + fxRand() * 0.08;
       const glow = this.def.glow ?? 0.3;
       f.setAlpha(glow * fade * flick);
       f.base.setAlpha(0.7 * fade);
       f.core.setAlpha(glow * 0.7 * fade * flick);
-      if (Math.random() < 0.16) this.flames.emitParticleAt(f.x + (Math.random() - 0.5) * f.r * 1.4, f.y + (Math.random() - 0.5) * f.r * 0.8, 1);
+      if (fxRand() < 0.16) this.flames.emitParticleAt(f.x + (fxRand() - 0.5) * f.r * 1.4, f.y + (fxRand() - 0.5) * f.r * 0.8, 1);
       if (f.tickT <= 0) {
         f.tickT = tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {

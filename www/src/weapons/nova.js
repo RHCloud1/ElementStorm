@@ -5,6 +5,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { ELEMENTS } from '../config/elements.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118; // wave 贴图里亮边的半径（256 贴图）
@@ -97,7 +98,7 @@ export class Nova extends WeaponBase {
 
       // 边缘甩水珠
       for (let i = 0; i < DROPS_PER_FRAME; i++) {
-        const a = Math.random() * Math.PI * 2;
+        const a = fxRand() * Math.PI * 2;
         w.drops.emitParticleAt(px + Math.cos(a) * r, py + Math.sin(a) * r, 1);
       }
       // 沸腾潮汐：内侧火环 + 火苗 + 蒸汽
@@ -105,9 +106,9 @@ export class Nova extends WeaponBase {
         const rf = r * 0.86;
         w.fire.setPosition(px, py).setScale(rf / WAVE_TEX_RADIUS).setAlpha((k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5) * 0.95);
         for (let i = 0; i < 4; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const rr = rf * (0.9 + Math.random() * 0.15);
-          const roll = Math.random();
+          const a = fxRand() * Math.PI * 2;
+          const rr = rf * (0.9 + fxRand() * 0.15);
+          const roll = fxRand();
           const em = roll < 0.5 ? this.flames : roll < 0.75 ? this.flameCores : this.steam;
           em.emitParticleAt(px + Math.cos(a) * rr, py + Math.sin(a) * rr, 1);
         }

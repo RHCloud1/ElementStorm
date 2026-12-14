@@ -3,6 +3,7 @@ import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
 import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { rand } from '../core/rng.js';
 
 const MAGNET_START_SPEED = 180;
 const MAGNET_ACCEL = 1400;
@@ -24,7 +25,7 @@ export class XpSystem {
     if (!g) {
       // 经验球太多：把经验加到一个已有的球上
       const list = this.pool.active;
-      if (list.length > 0) this.setValue(list[Math.floor(Math.random() * list.length)], null, value);
+      if (list.length > 0) this.setValue(list[Math.floor(rand() * list.length)], null, value);
       return;
     }
     g.setPosition(x, y);

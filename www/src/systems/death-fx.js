@@ -14,6 +14,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { ELEMENTS, LIGHT, VOID } from '../config/elements.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const DURATION = { thunder: 0.5, fire: 0.75, ice: 0.12, water: 0.32, wind: 0.5, light: 0.32, poison: 0.6, earth: 0.45, void: 0.55 };
@@ -52,7 +53,7 @@ export class DeathFx {
       case 'thunder': {
         const el = ELEMENTS.thunder;
         c.burst(e.x, e.y, el.core, Math.round(6 * n), 'spark', { speed: 240, life: 260, scale: 0.7 });
-        const a = Math.random() * Math.PI * 2;
+        const a = fxRand() * Math.PI * 2;
         c.bolt(e.x, e.y, e.x + Math.cos(a) * 46, e.y + Math.sin(a) * 46, el.color, el.core, 0.45);
         if (secondary) c.flash(e.x, e.y, e.radius * 2.4, el.color, 0.6, 160);
         return true;
@@ -122,7 +123,7 @@ export class DeathFx {
       const l = Math.hypot(dx, dy) || 1;
       k.vx = (dx / l) * 460;
       k.vy = (dy / l) * 460 - 120;
-      k.spin = (Math.random() < 0.5 ? -1 : 1) * 14;
+      k.spin = (fxRand() < 0.5 ? -1 : 1) * 14;
     }
     if (kind === 'fire') {
       k.setTint(CHAR);
@@ -148,15 +149,15 @@ export class DeathFx {
           if (k.t < 0.3) k.setTintFill(Math.floor(k.t * 26) % 2 === 0 ? 0xffffff : HEX.thunder);
           else {
             k.setTint(SHOCKED).setAlpha(1 - (k.t - 0.3) / (k.dur - 0.3));
-            if (Math.random() < 0.3) c.burst(k.x, k.y, ELEMENTS.thunder.core, 1, 'spark', { speed: 120, life: 200, scale: 0.5 });
+            if (fxRand() < 0.3) c.burst(k.x, k.y, ELEMENTS.thunder.core, 1, 'spark', { speed: 120, life: 200, scale: 0.5 });
           }
           break;
         case 'fire':
           k.setScale(k.sx * (1 + u * 0.1), k.sy * (1 - u * 0.55)).setAlpha(u < 0.5 ? 1 : 1 - (u - 0.5) * 2);
           k.glow.setAlpha(0.7 * (1 - u));
-          if (Math.random() < 0.55) {
+          if (fxRand() < 0.55) {
             c.emitter('ember', ELEMENTS.fire.color, { speed: 70, life: 600, scale: 0.8 })
-              .emitParticleAt(k.x + (Math.random() - 0.5) * k.r * 1.6, k.y - Math.random() * k.r, 1);
+              .emitParticleAt(k.x + (fxRand() - 0.5) * k.r * 1.6, k.y - fxRand() * k.r, 1);
           }
           break;
         case 'ice':
@@ -170,7 +171,7 @@ export class DeathFx {
           k.y += k.vy * dt;
           k.rotation += k.spin * dt;
           k.setAlpha(1 - u).setScale(k.sx * (1 - u * 0.3), k.sy * (1 - u * 0.3));
-          if (Math.random() < 0.5) {
+          if (fxRand() < 0.5) {
             c.emitter('spark', ELEMENTS.wind.color, { speed: 40, life: 260, scale: 0.6 }).emitParticleAt(k.x, k.y, 1);
           }
           break;
@@ -189,14 +190,14 @@ export class DeathFx {
         }
         case 'poison':
           k.setScale(k.sx * (1 + u * 0.4), k.sy * (1 - u * 0.7)).setAlpha(1 - u * u);
-          if (Math.random() < 0.4) {
+          if (fxRand() < 0.4) {
             c.emitter('ember', ELEMENTS.poison.core, { speed: 25, life: 700, scale: 0.6 })
-              .emitParticleAt(k.x + (Math.random() - 0.5) * k.r * 1.4, k.y + k.r * 0.3, 1);
+              .emitParticleAt(k.x + (fxRand() - 0.5) * k.r * 1.4, k.y + k.r * 0.3, 1);
           }
           break;
         case 'earth':
           // 先抖动（石化），最后碎成石块
-          k.x += (Math.random() - 0.5) * 3;
+          k.x += (fxRand() - 0.5) * 3;
           if (u >= 1) {
             c.burst(k.x, k.y, ELEMENTS.earth.color, 8, 'shard', { speed: 220, life: 450, scale: 0.28 });
             c.burst(k.x, k.y, ELEMENTS.earth.core, 6, 'ember', { speed: 110, life: 500, scale: 0.8 });

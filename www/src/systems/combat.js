@@ -5,7 +5,7 @@
 import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
+import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -13,6 +13,9 @@ import { ElementTraits } from './traits.js';
 import { DeathFx } from './death-fx.js';
 import { Buildup } from './buildup.js';
 import { Ledger, skillLabel } from './ledger.js';
+import { CombatEvents } from './events.js';
+import { Settings } from './settings.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -22,6 +25,7 @@ const RESIST_COLOR = '#8b88a8';
 const REACTION_TEXT_GAP = 0.35;
 const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
+const REACTION_ID = new Map(Object.entries(REACTIONS).map(([id, r]) => [r, id])); // 反应对象 → id（事件总线用）
 const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
 
 export class Combat {
@@ -60,6 +64,7 @@ export class Combat {
     this.traits = new ElementTraits(this);
     this.buildup = new Buildup(this); // 元素累积（满了触发毒发 / 易碎 / 爆燃 / 水牢 / 卷起 / 石化）
     this.deathFx = new DeathFx(this);
+    this.bus = new CombatEvents(); // 战斗事件总线（ES-CORE-02）：遗物 / 角色 / 图鉴监听这里；GameScene.bus 是同一个
     this.ledger = new Ledger(run); // 战斗记账：有效 / 溢出伤害、击杀、反应（结算战报、平衡脚本读取）
     this.reactionShownAt = {};      // 反应名 -> 上次飘字时间（全屏限频）
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
@@ -84,6 +89,7 @@ export class Combat {
     // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
     const element = (w.fused && ELEMENTS[w.fused] ? w.fused : null) || w.def.element;
     const lv = w.fused ? 5 : w.level;
+    if (this.bus.has('hit')) this.bus.emit('hit', { e, amount, weapon: w, element: element || null });
     const o = this._opts;
     o.element = element;
     o.direct = true;
@@ -168,7 +174,7 @@ export class Combat {
     let crit = false;
     if (opts.direct) {
       const ps = this.player.stats;
-      if (ps.critChance > 0 && Math.random() < ps.critChance) {
+      if (ps.critChance > 0 && rand() < ps.critChance) {
         crit = true;
         amount *= ps.critMul;
       }
@@ -195,6 +201,10 @@ export class Combat {
     const hpBefore = e.hp;
     e.hp -= amount;
     this.ledger.damage(e, amount, hpBefore, opts, this.hitSrc);
+    if (this.bus.has('damage')) {
+      const eff = Math.max(0, Math.min(amount, hpBefore));
+      this.bus.emit('damage', { e, amount, eff, over: amount - eff, element: fxEl || null, direct: !!opts.direct, crit, src: e.lastSrc || null });
+    }
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
     this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit);
@@ -214,6 +224,7 @@ export class Combat {
     if (e.dead) return;
     this.run.kills++;
     this.ledger.kill(e);
+    this.bus.kill(e, e.lastSrc);
     if (e.lastElement === 'fire') Sound.play('sear');
     else if (e.lastElement === 'thunder') Sound.play('arc');
     else Sound.play('kill');
@@ -224,10 +235,11 @@ export class Combat {
   }
 
   showNumber(x, y, amount, color = '#ffffff', small = false, crit = false) {
+    if (!Settings.numbers) return; // 设置：伤害数字关
     const t = this.texts.obtain();
     if (!t) return;
     t.setText(String(Math.max(1, Math.round(amount))) + (crit ? '!' : ''))
-      .setPosition(x + (Math.random() - 0.5) * 20, y)
+      .setPosition(x + (fxRand() - 0.5) * 20, y)
       .setColor(color)
       .setFontSize(small ? 20 : crit ? 36 : 28)
       .setScale(small ? 1 : crit ? 1.5 : 1.25)
@@ -257,6 +269,8 @@ export class Combat {
     if (!note) {
       this.reactionCount = (this.reactionCount || 0) + 1; // 测试脚本读取
       this.ledger.reaction(reaction.name);
+      const id = REACTION_ID.get(reaction);
+      if (id && this.bus.has('reaction')) this.bus.emit('reaction', { e, id, name: reaction.name, src: this.hitSrc || null });
     }
     if (!first && now - (this.reactionShownAt[reaction.name] ?? -1e9) < REACTION_TEXT_GAP * 1000) return;
     if (e.reactionTextAt === now) return;
@@ -305,7 +319,7 @@ export class Combat {
         const ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
         const sx = bx - ax, sy = by - ay;
         const sl = Math.hypot(sx, sy) || 1;
-        const o = (Math.random() - 0.5) * 2 * disp;
+        const o = (fxRand() - 0.5) * 2 * disp;
         next.push((ax + bx) / 2 - (sy / sl) * o, (ay + by) / 2 + (sx / sl) * o, bx, by);
       }
       pts = next;

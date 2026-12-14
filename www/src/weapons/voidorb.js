@@ -12,6 +12,7 @@ import { Sound } from '../systems/sound.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
@@ -89,7 +90,7 @@ export class VoidOrb extends WeaponBase {
     let bestN = -1;
     const tmp = [];
     for (let k = 0; k < 14 && list.length; k++) {
-      const e = list[(Math.random() * list.length) | 0];
+      const e = list[(rand() * list.length) | 0];
       if (e.dead) continue;
       const d = Math.hypot(e.x - player.x, e.y - player.y);
       if (d < HOLE_MIN || d > this.def.range) continue;
@@ -269,7 +270,7 @@ export class VoidOrb extends WeaponBase {
           b.core.setPosition(b.x, b.y).setScale((rs * 2) / 128).setAlpha(1);
           b.ring.setPosition(b.x, b.y).setScale((rs * 2.4) / RING_TEX_D).setRotation(this.time * 6).setAlpha(0.9);
           b.ring2.setPosition(b.x, b.y).setScale((rs * 1.7) / RING_TEX_D).setAlpha(0.6);
-          if (Math.random() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
+          if (fxRand() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
           return;
         }
       }
@@ -292,8 +293,8 @@ export class VoidOrb extends WeaponBase {
       b.core.setPosition(b.x, b.y).setScale((r * 1.25 * pulse) / 128).setAlpha(1);
       b.ring2.setPosition(b.x, b.y).setScale((r * 0.95) / RING_TEX_D).setRotation(this.time * 3).setAlpha(0.6);   // 光子环（贴着黑心的一圈亮光）
       // 被吸进去的碎光：从视界边缘冒出
-      if (Math.random() < 0.6) {
-        const ang = Math.random() * Math.PI * 2;
+      if (fxRand() < 0.6) {
+        const ang = fxRand() * Math.PI * 2;
         b.motes.emitParticleAt(b.x + Math.cos(ang) * h, b.y + Math.sin(ang) * h, 1);
       }
 

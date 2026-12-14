@@ -14,6 +14,7 @@ import { MAIN_WEAPONS, equippedMain, isMainUnlocked, mainDef } from '../config/m
 import { WEAPONS } from '../config/weapons.js';
 import { MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
+import { drawSettingsRow } from './SettingsRow.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
@@ -31,6 +32,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    this.settingsLayer = null; // 场景重开会复用实例
     const cx = GAME_WIDTH / 2;
     this.names = {};
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;
@@ -51,6 +53,10 @@ export class MenuScene extends Phaser.Scene {
     const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
     sfx.on('pointerup', () => { Sound.on = !Sound.on; sfx.setText(`音效 ${Sound.on ? '开' : '关'}`); Sound.play('pick'); });
+    // 设置（ES-SET-01）：特效强度 / 震动 / 伤害数字
+    const st = this.add.text(sfx.x + sfx.width + 12, 52, '设置', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+    st.on('pointerup', () => { Sound.play('pick'); this.openSettings(); });
 
     this.makeMainRow(cx, 236);
     let top = 290;
@@ -210,6 +216,32 @@ export class MenuScene extends Phaser.Scene {
     this.picked = true;
     Sound.play('pick');
     this.scene.start('Game', { stage: n, main: main || equippedMain(Save) });
+  }
+
+  // 设置面板（功能占位，外观交给 Codex）
+  openSettings() {
+    if (this.settingsLayer) return;
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const layer = this.add.container(0, 0).setDepth(100);
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(cx, cy, 680, 330, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1);
+    const title = this.add.text(cx, cy - 115, '设置', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
+    layer.add([dim, box, title]);
+    this.settingsRow = drawSettingsRow(this, cx, cy - 20, 620);
+    for (const c of Object.values(this.settingsRow)) layer.add(c);
+    const close = this.add.text(cx, cy + 95, '关闭', { fontFamily: FONT, fontSize: '30px', color: CSS.uiText }).setOrigin(0.5).setPadding(14)
+      .setInteractive({ useHandCursor: true });
+    close.on('pointerup', () => this.closeSettings());
+    layer.add(close);
+    this.settingsLayer = layer;
+  }
+
+  closeSettings() {
+    if (!this.settingsLayer) return;
+    this.settingsLayer.destroy();
+    this.settingsLayer = null;
+    this.settingsRow = null;
   }
 
   confirm(text, onYes) {

@@ -2,6 +2,7 @@
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
+import { drawSettingsRow } from './SettingsRow.js';
 import { HEX, CSS } from '../config/palette.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -42,6 +43,8 @@ export class PauseScene extends Phaser.Scene {
       sfx.list[1].setText(`音效：${Sound.on ? '开' : '关'}`);
       Sound.play('pick');
     });
+    // 特效强度 / 震动 / 伤害数字（ES-SET-01）
+    this.settingsRow = drawSettingsRow(this, cx, 1160);
   }
 
   button(x, y, text, primary, fn) {

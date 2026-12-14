@@ -9,6 +9,7 @@ import { ENEMIES, enemyHpMul, enemyDmgMul } from '../config/enemies.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64; // 12-13：螺旋弹幕一次最多 36 发
@@ -163,8 +164,8 @@ export class BossDirector {
       else if (k === 'bolts') {
         this.stats.bolts++;
         for (let i = 0; i < sk.count; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const d = i === 0 ? 0 : 60 + Math.random() * sk.scatter; // 第一个一定在玩家脚下
+          const a = rand() * Math.PI * 2;
+          const d = i === 0 ? 0 : 60 + rand() * sk.scatter; // 第一个一定在玩家脚下
           this.telegraph(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, sk, false, true);
         }
       } else if (k === 'blink') this.startBlink(sk);
@@ -178,8 +179,8 @@ export class BossDirector {
       } else if (k === 'volley') this.volley(e, sk);
       else if (k === 'pools') {
         for (let i = 0; i < sk.count; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const d = i === 0 ? 0 : Math.sqrt(Math.random()) * sk.scatter; // 第一个一定在玩家脚下
+          const a = rand() * Math.PI * 2;
+          const d = i === 0 ? 0 : Math.sqrt(rand()) * sk.scatter; // 第一个一定在玩家脚下
           this.telegraph(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, sk, true);
         }
       }
@@ -217,7 +218,7 @@ export class BossDirector {
   ring(e, sk) {
     this.stats.rings++;
     const waves = sk.waves || 1;
-    const base = Math.random() * Math.PI * 2;
+    const base = rand() * Math.PI * 2;
     for (let w = 0; w < waves; w++) {
       const fire = () => {
         if (this.boss !== e || e.dead) return;
@@ -248,7 +249,7 @@ export class BossDirector {
   // 瞬移：先在玩家附近显示落点（Boss 颜色的圈），warn 秒后 Boss 闪到那里
   startBlink(sk) {
     const { player } = this.ctx;
-    const a = Math.random() * Math.PI * 2;
+    const a = rand() * Math.PI * 2;
     const d = randRange(sk.near[0], sk.near[1]);
     this.blinkX = player.x + Math.cos(a) * d;
     this.blinkY = player.y + Math.sin(a) * d;
@@ -314,9 +315,9 @@ export class BossDirector {
       const rad = 420 * (1 - r.ph) + e.radius;
       r.setPosition(e.x, e.y).setScale((rad * 2) / 108).setAlpha(0.55 * r.ph);
     }
-    if (Math.random() < 0.6) {
-      const a = Math.random() * Math.PI * 2;
-      const rr = 160 + Math.random() * 240;
+    if (fxRand() < 0.6) {
+      const a = fxRand() * Math.PI * 2;
+      const rr = 160 + fxRand() * 240;
       combat.burst(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, this.color, 1, 'ember', { speed: 20, life: 400, scale: 0.8 });
     }
   }
@@ -379,7 +380,7 @@ export class BossDirector {
       if ((player.x - s.x) ** 2 + (player.y - s.y) ** 2 < s.slam.radius ** 2) player.takeDamage(s.slam.damage * dmgMul, 'skill');
       if (s.bolt) {
         // 天雷（雷霆君主）：从天上劈下来
-        combat.bolt(s.x + (Math.random() - 0.5) * 70, s.y - 460, s.x, s.y, this.color, 0xffffff, 1.6);
+        combat.bolt(s.x + (fxRand() - 0.5) * 70, s.y - 460, s.x, s.y, this.color, 0xffffff, 1.6);
         combat.flash(s.x, s.y, s.slam.radius * 2.6, this.color, 0.9, 220);
         combat.shockwave(s.x, s.y, s.slam.radius, this.color);
         continue;
@@ -418,9 +419,9 @@ export class BossDirector {
       const fade = Math.min(1, p.life / 0.5, (p.maxLife - p.life) / 0.2);
       p.fill.setAlpha((0.42 + Math.sin(p.life * 9) * 0.06) * fade);
       p.ring.setAlpha(0.7 * fade);
-      if (Math.random() < 0.35) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.sqrt(Math.random()) * p.r;
+      if (fxRand() < 0.35) {
+        const a = fxRand() * Math.PI * 2;
+        const r = Math.sqrt(fxRand()) * p.r;
         combat.burst(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, p.color, 1, 'ember', { speed: 30, life: 500, scale: 0.8 });
       }
       p.tick -= dt;
@@ -468,8 +469,8 @@ export class BossDirector {
       if (this.bossFinal) this.ctx.run.victory = true; // 关底 Boss 被击败 → 通关（GameScene 结算）
       this.clearAttacks();
       for (let i = 0; i < BOSS.gemCount; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const d = 30 + Math.random() * 110;
+        const a = rand() * Math.PI * 2;
+        const d = 30 + rand() * 110;
         xp.drop(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, BOSS.gemValue);
       }
       pickups.dropChest(e.x, e.y);

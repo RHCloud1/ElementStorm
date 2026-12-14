@@ -7,6 +7,7 @@ import { blockSegment } from '../systems/shotblock.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WET_PRIORITY } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
+import { rand, fxRand } from '../core/rng.js';
 
 export class ChainLightning extends WeaponBase {
   constructor(ctx) {
@@ -75,7 +76,7 @@ export class ChainLightning extends WeaponBase {
     if (!target && this.chargeT <= 0) {
       const view = scene.cameras.main.worldView;
       const pool = enemies.list.filter((e) => !e.dead && !e.boss && view.contains(e.x, e.y));
-      if (pool.length) target = pool[(Math.random() * pool.length) | 0];
+      if (pool.length) target = pool[(rand() * pool.length) | 0];
       else this.chargeT = 0.3;
     }
     if (target) this.discharge(target, !!bestD && bestD < guardR);
@@ -172,15 +173,15 @@ export class ChainLightning extends WeaponBase {
     let x;
     let y;
     if (inView.length) {
-      const e = inView[(Math.random() * inView.length) | 0];
+      const e = inView[(rand() * inView.length) | 0];
       x = e.x;
       y = e.y;
     } else {
-      x = view.x + Math.random() * view.width;
-      y = view.y + Math.random() * view.height;
+      x = view.x + rand() * view.width;
+      y = view.y + rand() * view.height;
     }
     const pal = this.palette;
-    combat.bolt(x + (Math.random() - 0.5) * 60, y - 420, x, y, pal.color, pal.core, 1.4);
+    combat.bolt(x + (fxRand() - 0.5) * 60, y - 420, x, y, pal.color, pal.core, 1.4);
     combat.flash(x, y, 150, pal.color, 0.9, 200);
     combat.shockwave(x, y, this.mod('skyRadius', 70) * player.stats.areaMul, pal.core);
     combat.burst(x, y, pal.core, 8, 'spark', { speed: 280, life: 260, scale: 0.8 });

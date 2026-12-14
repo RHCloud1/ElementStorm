@@ -8,6 +8,7 @@
 // enemy-manager 每帧对有 behavior 的敌人调用 steer() 得到移动方向和速度倍数；update() 处理敌方子弹和预警画面。
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64;
@@ -34,8 +35,8 @@ export class Behaviors {
   init(e) {
     const b = e.def.behavior;
     e.bState = 0;
-    e.bT = b ? (b.every ?? 1) * (0.4 + Math.random() * 0.6) : 0;
-    e.bSide = Math.random() < 0.5 ? -1 : 1;
+    e.bT = b ? (b.every ?? 1) * (0.4 + rand() * 0.6) : 0;
+    e.bSide = rand() < 0.5 ? -1 : 1;
     e.bX = 0;
     e.bY = 0;
   }
@@ -60,9 +61,9 @@ export class Behaviors {
         if (cc) break;
         e.bT -= dt;
         if (e.bT <= 0 && d < b.keep + 170) {
-          e.bT = b.every * (0.85 + Math.random() * 0.3);
+          e.bT = b.every * (0.85 + rand() * 0.3);
           this.shoot(e, b, dx / d, dy / d);
-          if (Math.random() < 0.3) e.bSide = -e.bSide;
+          if (rand() < 0.3) e.bSide = -e.bSide;
         }
         break;
       }
@@ -93,8 +94,8 @@ export class Behaviors {
           mv.y = e.bY;
           mv.s = b.dashSpeed / e.speed;
           e.bT -= dt;
-          if (Math.random() < 0.5) this.combat.burst(e.x, e.y, HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
-          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + Math.random() * 0.3); }
+          if (fxRand() < 0.5) this.combat.burst(e.x, e.y, HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
+          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); }
         } else if (!cc) {
           e.bT -= dt;
           if (e.bT <= 0 && d < b.range) {
@@ -110,7 +111,7 @@ export class Behaviors {
         if (cc) break;
         e.bT -= dt;
         if (e.bT <= 0 && d > b.minDist) {
-          e.bT = b.every * (0.85 + Math.random() * 0.3);
+          e.bT = b.every * (0.85 + rand() * 0.3);
           this.blink(e, b);
         }
         break;
@@ -173,8 +174,8 @@ export class Behaviors {
     const p = this.player;
     const c = this.combat;
     c.burst(e.x, e.y, HEX.thunder, 8, 'spark', { speed: 200, life: 260, scale: 0.6 });
-    const a = Math.random() * Math.PI * 2;
-    const r = b.near[0] + Math.random() * (b.near[1] - b.near[0]);
+    const a = rand() * Math.PI * 2;
+    const r = b.near[0] + rand() * (b.near[1] - b.near[0]);
     const ox = e.x;
     const oy = e.y;
     e.x = p.x + Math.cos(a) * r;

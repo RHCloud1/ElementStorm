@@ -9,6 +9,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const SEGS = 16;
@@ -26,7 +27,7 @@ export class Sandstorm extends WeaponBase {
         const dust = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy + 2).setTint(SAND_DARK).setVisible(false);
         const lit = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy + 3).setBlendMode(ADD).setTint(SAND).setVisible(false);
         const edge = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy + 3).setBlendMode(ADD).setTint(0xfff0cc).setVisible(false);
-        w.segs.push({ dust, lit, edge, spin: (Math.random() - 0.5) * 3 });
+        w.segs.push({ dust, lit, edge, spin: (fxRand() - 0.5) * 3 });
       }
       return w;
     }, 3);
@@ -129,8 +130,8 @@ export class Sandstorm extends WeaponBase {
         s.lit.setPosition(x - w.ux * size * 0.2, y - w.uy * size * 0.2).setScale((size * 2.1) / 128).setAlpha(0.42 * fade * endFade);
         s.edge.setPosition(x + w.ux * size * 0.55, y + w.uy * size * 0.55).setScale((size * 0.9) / 128, (size * 1.6) / 128)
           .setRotation(w.angle).setAlpha(0.5 * fade * endFade);
-        const r = Math.random();
-        if (r < 0.55) this.grains.emitParticleAt(x + (Math.random() - 0.5) * size, y + (Math.random() - 0.5) * size, 1);
+        const r = fxRand();
+        if (r < 0.55) this.grains.emitParticleAt(x + (fxRand() - 0.5) * size, y + (fxRand() - 0.5) * size, 1);
         else if (r < 0.68) this.rocks.emitParticleAt(x, y, 1);
       }
       // 扫到的敌人：每次每只一次，砂石伤害 + 致盲（不击退）

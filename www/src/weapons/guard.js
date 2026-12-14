@@ -14,6 +14,7 @@ import { ELEMENTS } from '../config/elements.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { inverseFalloff, KB_PER_PX } from '../core/math.js';
 import { Sound } from '../systems/sound.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_STONES = 4;
@@ -120,18 +121,18 @@ export class Guard extends WeaponBase {
         this.iceT += 0.05;
         const k = this.iceSpikes.obtain();
         if (!k) break;
-        const a = Math.random() * Math.PI * 2;
-        const d = (0.25 + Math.sqrt(Math.random()) * 0.75) * R;
+        const a = fxRand() * Math.PI * 2;
+        const d = (0.25 + Math.sqrt(fxRand()) * 0.75) * R;
         k.ox = Math.cos(a) * d;
         k.oy = Math.sin(a) * d * 0.85;
         k.t = 0;
-        k.life = 0.7 + Math.random() * 0.5;
-        k.base = 0.35 + Math.random() * 0.3;
-        k.setTint(Math.random() < 0.5 ? ELEMENTS.ice.color : 0x9fd6ff).setFlipX(Math.random() < 0.5).setAlpha(0.9);
+        k.life = 0.7 + fxRand() * 0.5;
+        k.base = 0.35 + fxRand() * 0.3;
+        k.setTint(fxRand() < 0.5 ? ELEMENTS.ice.color : 0x9fd6ff).setFlipX(fxRand() < 0.5).setAlpha(0.9);
       }
-      if (Math.random() < 0.3) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * R;
+      if (fxRand() < 0.3) {
+        const a = fxRand() * Math.PI * 2;
+        const d = Math.sqrt(fxRand()) * R;
         this.frostDust.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
       }
     }
@@ -226,8 +227,8 @@ export class Guard extends WeaponBase {
     // 岩刺：沿这一段的外缘一圈（越外圈越多）
     const n = Math.round(this.def.ringSpikes * (1 + i * 0.6));
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + Math.random() * 0.25;
-      const d = r * (0.72 + Math.random() * 0.2);
+      const a = (k / n) * Math.PI * 2 + fxRand() * 0.25;
+      const d = r * (0.72 + fxRand() * 0.2);
       this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, k * 0.012);
     }
     combat.shockwave(player.x, player.y, r, this.mainColor);
@@ -332,8 +333,8 @@ export class Guard extends WeaponBase {
     // 外观（先做功能）：岩刺沿这一段冒出 + 冲击环；末峰更大、震屏
     const n = w.peak ? 7 : 4;
     for (let k = 0; k < n; k++) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.random() * R * 0.7;
+      const a = fxRand() * Math.PI * 2;
+      const d = fxRand() * R * 0.7;
       this.spawnSpike(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 10, k * 0.015);
     }
     combat.shockwave(x, y, R, this.mainColor);
@@ -361,9 +362,9 @@ export class Guard extends WeaponBase {
     // 冻土：冰晶柱（shard 贴图，细高、带一点发光）；其它：岩刺
     const ice = this.fused === 'ice';
     k.setTexture(ice ? 'shard' : 'spike');
-    k.base = ice ? 0.7 + Math.random() * 0.5 : 0.75 + Math.random() * 0.35;
-    k.setPosition(x, y).setTint(ice ? (Math.random() < 0.5 ? ELEMENTS.ice.color : 0xd8f4ff) : this.mainColor)
-      .setScale(k.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+    k.base = ice ? 0.7 + fxRand() * 0.5 : 0.75 + fxRand() * 0.35;
+    k.setPosition(x, y).setTint(ice ? (fxRand() < 0.5 ? ELEMENTS.ice.color : 0xd8f4ff) : this.mainColor)
+      .setScale(k.base, 0.01).setAlpha(1).setFlipX(fxRand() < 0.5);
   }
 
   updateSpikes(dt) {

@@ -8,6 +8,7 @@ import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { ELEMENTS } from '../config/elements.js';
 import { blockCircle } from '../systems/shotblock.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
@@ -103,7 +104,7 @@ export class Orbit extends WeaponBase {
       // 棱晶尖端指向旋转方向（贴图尖端朝上，所以 +π）
       s.setPosition(x, y).setRotation(a + Math.PI).setScale(scale);
       s.halo.setPosition(x, y).setScale((hitR * 3) / 128);
-      if (Math.random() < 0.15) this.dust.emitParticleAt(x, y, 1);
+      if (fxRand() < 0.15) this.dust.emitParticleAt(x, y, 1);
       if (tox) this.drawTox(s, x, y, a, orbit, hitR);
       this.blockShots(x, y, hitR);
 
@@ -138,8 +139,8 @@ export class Orbit extends WeaponBase {
     const ta = a - 0.32; // 尾巴落后一点（顺着旋转方向的反方向）
     s.tail.setPosition(this.ctx.player.x + Math.cos(ta) * orbit, this.ctx.player.y + Math.sin(ta) * orbit)
       .setTint(0x3d7a1c).setScale((hitR * 2.8) / 128, (hitR * 1.9) / 128).setRotation(ta).setAlpha(0.55);
-    if (Math.random() < 0.35) this.bubbles.emitParticleAt(x + (Math.random() - 0.5) * hitR, y + (Math.random() - 0.5) * hitR, 1);
-    if (Math.random() < 0.15) this.drips.emitParticleAt(x, y, 1);
+    if (fxRand() < 0.35) this.bubbles.emitParticleAt(x + (fxRand() - 0.5) * hitR, y + (fxRand() - 0.5) * hitR, 1);
+    if (fxRand() < 0.15) this.drips.emitParticleAt(x, y, 1);
   }
 
   // 毒冰棱：冰锥扫过的那一圈（环带）每 0.5 秒给圈上的敌人叠一层中毒

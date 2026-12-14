@@ -10,6 +10,7 @@ import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
 import { Sound } from '../systems/sound.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const AIM_EVERY = 0.25;   // 多久重新挑一次方向
@@ -59,14 +60,14 @@ export class FirePuffs {
   spawn(ox, oy, angle, L, half, sizeMul = 1) {
     const p = this.pool.obtain();
     if (!p) return;
-    const a = angle + (Math.random() * 2 - 1) * half * 0.85;
-    const sp = (L / PUFF_LIFE) * (0.75 + Math.random() * 0.3);
+    const a = angle + (fxRand() * 2 - 1) * half * 0.85;
+    const sp = (L / PUFF_LIFE) * (0.75 + fxRand() * 0.3);
     p.vx = Math.cos(a) * sp;
     p.vy = Math.sin(a) * sp;
     p.life = PUFF_LIFE;
-    p.size = (0.18 + Math.random() * 0.1) * sizeMul;
+    p.size = (0.18 + fxRand() * 0.1) * sizeMul;
     p.grow = 0.85 * sizeMul;
-    p.setPosition(ox, oy).setRotation(Math.random() * 6.28).setAlpha(0.9).setScale(p.size);
+    p.setPosition(ox, oy).setRotation(fxRand() * 6.28).setAlpha(0.9).setScale(p.size);
   }
 
   update(dt, pal) {
@@ -187,9 +188,9 @@ export class Flame extends WeaponBase {
       drawFireCone(this.cone2, ox2, oy2, a2, L, half, this.time + 1.7, this.palette);
       for (let k = 0; k < 3; k++) this.puffs.spawn(ox2, oy2, a2, L, half);
     }
-    if (Math.random() < 0.6) {
-      const a = this.angle + (Math.random() * 2 - 1) * half;
-      const r = (0.3 + Math.random() * 0.7) * L;
+    if (fxRand() < 0.6) {
+      const a = this.angle + (fxRand() * 2 - 1) * half;
+      const r = (0.3 + fxRand() * 0.7) * L;
       this.sparks.emitParticleAt(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 1);
     }
     this.updatePuffs(dt);
@@ -248,8 +249,8 @@ export class Flame extends WeaponBase {
       this.dropT = 0.22;
       const p = this.ring.obtain();
       if (p) {
-        const a = this.angle + (Math.random() * 2 - 1) * half * 0.8;
-        const r = L * (0.45 + Math.random() * 0.5);
+        const a = this.angle + (rand() * 2 - 1) * half * 0.8;
+        const r = L * (0.45 + rand() * 0.5);
         p.r = L * 0.24;
         p.life = this.mod('trailLife', 3);
         p.maxLife = p.life;
@@ -267,11 +268,11 @@ export class Flame extends WeaponBase {
       p.tickT -= dt;
       const fade = Math.min(1, p.life / 0.6) * Math.min(1, (p.maxLife - p.life) / 0.2);
       p.setAlpha(0.7 * fade);
-      p.fire.setAlpha(0.28 * fade * (0.85 + Math.random() * 0.15));
-      if (Math.random() < 0.2) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * p.r;
-        (Math.random() < 0.6 ? this.ringFlames : this.ringBubbles).emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1);
+      p.fire.setAlpha(0.28 * fade * (0.85 + fxRand() * 0.15));
+      if (fxRand() < 0.2) {
+        const a = fxRand() * Math.PI * 2;
+        const d = Math.sqrt(fxRand()) * p.r;
+        (fxRand() < 0.6 ? this.ringFlames : this.ringBubbles).emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1);
       }
       if (p.tickT <= 0) {
         p.tickT = this.mod('trailTick', 0.5);
@@ -363,7 +364,7 @@ export class Flame extends WeaponBase {
     g.beginPath();
     g.arc(arc.x, arc.y, arc.r, arc.a - arc.half, arc.a + arc.half);
     g.strokePath();
-    g.lineStyle(4, this.palette.core, 0.7 * k * (0.8 + Math.random() * 0.2));
+    g.lineStyle(4, this.palette.core, 0.7 * k * (0.8 + fxRand() * 0.2));
     g.beginPath();
     g.arc(arc.x, arc.y, arc.r, arc.a - arc.half, arc.a + arc.half);
     g.strokePath();

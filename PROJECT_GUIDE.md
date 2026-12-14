@@ -13,7 +13,7 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm`（本机）；GitHub https://github.com/RHCloud1/ElementStorm ，直接推 `main` |
 | 当前阶段 | 战斗体系、关卡制（P3 大部分）、本地存档 / 继续游戏、起始元素 + 觉醒、元素累积、音效、Logo、**安卓外壳 + 初版 APK v0.1.0** 都已完成；用户在手机 / 测试网址上试玩、边玩边提意见 |
-| 下一步 | **v0.1.2 已构建**（12-14 两批：土系 / 冻土 / 黑洞 / 暴风雨 / 音效 + 设计指导第一批：升级卡、觉醒攻守、火守 / 土攻 / 电守）。之后又推了设计指导第二批功能（战斗记账 + 结算战报、反应飘字限频、扩散提示修正、稳定配方 ID、开场怪物提示、觉醒统计、光守、压测 / 声明检查 / 平衡对照），**还没构建**。等用户实机反馈；Codex 的 PR #2 已合并（升级选项 + 技能概览），PR #1 暂不处理；**设计指导已和总体蓝图融合（v2），下一步按其第 20 章路线图做 A 底座（事件总线、随机源、存档迁移、设置），待决策清单 D1～D12 等用户定** |
+| 下一步 | **v0.1.2 已构建**（12-14 两批：土系 / 冻土 / 黑洞 / 暴风雨 / 音效 + 设计指导第一批：升级卡、觉醒攻守、火守 / 土攻 / 电守）。之后又推了设计指导第二批功能（战斗记账 + 结算战报、反应飘字限频、扩散提示修正、稳定配方 ID、开场怪物提示、觉醒统计、光守、压测 / 声明检查 / 平衡对照），**还没构建**。等用户实机反馈；Codex 的 PR #2 已合并（升级选项 + 技能概览），PR #1 暂不处理；**设计指导已和总体蓝图融合（v2），路线图 A 底座已完成（事件总线、随机源、存档迁移、设置，状态 REVIEW），下一步 B 局内构筑（共鸣、遗物、刷新 / 锁定 / 放逐、构筑分析）；数值平衡交给 Codex** |
 | 测试网址 | **测试机 2026-12-13 已过期，目前没有测试网址**；测试改在 GitHub Actions 里跑（`tools/test/ci.sh`：推送到 main 自动跑 `check.yml`，构建前 `android.yml` 的 `check` 任务也跑，见 9.2），用户用测试版 APK 试玩 |
 | APK | Release v0.1.0（预发布）`ElementStorm-0.1.0.apk`；工作流 `.github/workflows/android.yml`（手动触发，**用户说"构建"才跑**）；**12-13 起每次构建出两版**：`ElementStorm-X.apk` 正式版（无测试面板）+ `ElementStorm-X-test.apk` 测试版（可随便选技能，包名 `.test`，可同时安装） |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md`（服务器 IP、SSH、部署命令都在里面） |
@@ -577,6 +577,13 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-14 · 路线图 A 底座（用户：数值交给 Codex，继续做路线图 A 底座）
+- **随机源**（ES-CORE-01，`core/rng.js`）：游戏代码里 228 处 `Math.random` 分成逻辑随机 `rand()` 48 处（暴击、刷怪、怪的行为、Boss 落点、掉落、升级卡、技能选目标、龙卷风路径、火守火圈落点）和表现随机 `fxRand()` 180 处（粒子、闪电折线、飘字抖动、音效）。逻辑随机带种子（`run.seed`，`scene.restart({…, seed})` 可指定），快照存当前状态 `rng`，继续游戏接上（读档不能重抽升级卡）。`ci.sh` 查源码里不许再出现裸 `Math.random`；`balance-forms` 改用 `Rng.seed`。
+- **战斗事件总线**（ES-CORE-02，`systems/events.js`，`combat.bus` = `gs.bus`）：cast / hit / damage / status / freeze / reaction / kill / chainEnd / hurt；递归深度上限 4、同帧去重（带 key）、每帧每种 2000 次预算；没人监听不建 payload；监听抛错只打日志不打断结算；连锁击杀（1.2 秒内）计数，战报带 `bestChain`。cast 目前只有调用 `newCast()` 的火 / 土 / 电会发，其余技能逐步接入。
+- **存档迁移**（ES-SAVE-02，`save.js`）：版本 1 → 2，迁移函数链 `MIGRATIONS`，新增 codex / research / talents / relics / settings 字段；迁移前原档备份到 `es.save.bak`；以前版本号不一致会直接丢档，现在会迁移。
+- **设置**（ES-SET-01，`systems/settings.js` + `scenes/SettingsRow.js`）：特效强度 高 / 中 / 低（粒子数量 ×1 / 0.6 / 0.3）、震动开关、伤害数字开关；暂停菜单底部一行，主菜单左上「设置」打开面板。外观是功能占位，交给 Codex。
+- 测试：新 `check-core.mjs` 进 `ci.sh`（run 49291997509 全部通过）：同一种子跑 30 秒两遍（第二遍每帧多调 25 次表现随机 + 低特效）击杀 29、等级 9、升级选择、伤害 3980、逻辑随机 435 次完全一致，换种子不同；事件 9 种都发、深度截断在第 4 层、去重 / 预算 / 出错隔离、连杀 3 → chainEnd 3；v1 存档迁移后金币 / 关卡 / 最好成绩 / 进行中一局 / 统计都在；特效 高 / 中 / 低 = 200 / 120 / 60 个粒子。压测 P95 3.8～4.2 毫秒（和之前一样）。
+
 ### 2026-12-14 · 平衡对照实验第二轮（balance.yml run 49254683048，每格 5 种子，场景加难后能区分配置）
 - 新路线全部被原路线压制，连「守」都没守得更好（中位数）：火 二觉 混编碰撞伤 双向喷射 8 / 回燃 112，追兵站立 0 / 42；土 二觉 密群有效伤害 不动如山 8.2 万 / 地脊 6.1 万，打 Boss 不动如山 36 秒 / 地脊 5 局失败 4；电 二觉 密群 天雷 10 万 / 回路 2.3 万；光 二觉 密群 歼星 1.6 万 / 折返 0.7 万，碰撞伤相同。
 - 起始元素之间差距也大：密群里电在天雷之前几乎清不动（一觉 1.9 万、击杀 0～14），天雷后 10 万（二觉一档 ×5）；激光本来就是单体（打 Boss 最快 7.6 秒），群战最弱；土没有二觉时 40 秒打不死石巨人。
@@ -770,6 +777,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 | `check-forms.mjs` | 觉醒攻守路线：数据、二选一流程（返回不重抽、确认才消耗）、火守 / 土攻 / 电守行为、读档（路线 / 储能 / 旧档 / 未知路线）、测试面板切换；截图 forms-*.png | ~1 分钟 |
 | `check-ledger.mjs` | 战斗记账 / 结算战报 / 反应飘字限频 / 扩散提示 / 稳定配方 ID / 开场怪物提示 / 觉醒统计 / 光守 | ~1 分钟 |
 | `check-pressure.mjs` | 60 / 150 / 260 只怪的逻辑帧耗时、按池丢弃数、连续重开不增长 | ~1 分钟 |
+| `check-core.mjs` | 路线图 A 底座：存档迁移、同种子可复现（表现随机不影响结算）、事件总线（各事件 + 三道限制 + 连锁击杀）、设置三项 + 暂停 / 主菜单设置界面 | ~1 分钟 |
 | `check-claims.mjs` | 纯 Node：代码完成声明格式检查（设计指导 §7） | 秒级 |
 | `balance-forms.mjs` | 平衡对照实验（不在 ci.sh，手动工作流 `balance.yml`：`gh workflow run balance.yml -R RHCloud1/ElementStorm -f seeds=10`，artifact `ElementStorm-balance`） | 3 种子约 20 分钟 |
 | `check-1214.mjs` | 12-14 一批：岩盾 / 冻土击退（贴身推到第二环外、越远越少、远处小眩晕）+ 音效 + 玄冰阵、黑洞（碰到第一只怪展开、视界外不吸、视界内吸到中心）、暴风雨（正式流程消耗、全图潮湿、范围内随机龙卷风、雨丝）、新音效全部能合成；截图 1214-*.png | ~1 分钟 |
@@ -783,7 +791,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 
 改了战斗相关代码，至少跑 `check-fusions` + `check-starter` + `smoke`；改关卡 / 存档跑 `check-stages`。
 
-**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + Playwright 跑 `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
+**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + 源码里不许有裸 `Math.random` + Playwright 跑 `check-core` / `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
 
 ### 9.3 美术
 - `python3 tools/art/build.py`（全部）或 `python3 tools/art/build.py 名字…`（只生成指定贴图，例如 `logo ground_lava wolf`）→ `www/assets/sprites/*.png`，同时重写 `www/src/config/palette.js`（不要手改）。新贴图要加进 `BootScene.SPRITE_KEYS`。

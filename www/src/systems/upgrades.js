@@ -10,6 +10,7 @@ import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
 import { weightedSample } from '../core/math.js';
+import { rand } from '../core/rng.js';
 
 export class UpgradeSystem {
   constructor(player, weapons) {
@@ -218,7 +219,7 @@ export class UpgradeSystem {
     if (!learning && !picked.length) take(c => c.kind === 'weapon');
     picked.push(...weightedSample(pool, 3 - picked.length));
     for (let i = picked.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rand() * (i + 1));
       [picked[i], picked[j]] = [picked[j], picked[i]];
     }
     return picked;

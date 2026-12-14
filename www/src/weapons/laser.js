@@ -24,6 +24,7 @@ import { drawFireCone, FirePuffs } from './flame.js';
 import { TRAITS, ELEMENTS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
 import { WET_PRIORITY } from '../config/elements.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_BEAMS = 4;
@@ -183,7 +184,7 @@ export class Laser extends WeaponBase {
 
       // 画光束
       const ang = Math.atan2(uy, ux);
-      const flicker = 0.88 + Math.random() * 0.24;
+      const flicker = 0.88 + fxRand() * 0.24;
       const sx = len / BEAM_TEX_W;
       const rw = w * (1 + (ramp - 1) * 0.18); // 专注越久光束越粗
       b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + (ramp - 1) * 0.08));
@@ -206,24 +207,24 @@ export class Laser extends WeaponBase {
         b.darkHit.setVisible(false);
         b.impact.setScale((70 * rw * flicker) / 128).setAlpha(0.6);
         // 光束边缘往命中点流的白黄光点（吸积流）
-        if (Math.random() < 0.7) {
-          const k = Math.random() * Math.min(len, dist);
-          const side = (Math.random() < 0.5 ? -1 : 1) * this.def.beamHalfWidth * rw * (0.8 + Math.random() * 0.6);
+        if (fxRand() < 0.7) {
+          const k = fxRand() * Math.min(len, dist);
+          const side = (fxRand() < 0.5 ? -1 : 1) * this.def.beamHalfWidth * rw * (0.8 + fxRand() * 0.6);
           this.motes.emitParticleAt(px + ux * k - uy * side, py + uy * k + ux * side, 1);
         }
       }
-      if (Math.random() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
+      if (fxRand() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
       if (this.mod('frostRing', false)) this.drawFrost(b, t, dt);
-      if (Math.random() < 0.35) {
-        const k = Math.random() * Math.min(len, dist);
+      if (fxRand() < 0.35) {
+        const k = fxRand() * Math.min(len, dist);
         this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
       }
     }
 
     this.muzzle.setVisible(any);
-    if (any) this.muzzle.setPosition(px, py).setScale((58 + Math.random() * 10) / 128).setAlpha(0.9);
+    if (any) this.muzzle.setPosition(px, py).setScale((58 + fxRand() * 10) / 128).setAlpha(0.9);
   }
 
   // 本次结算要打的敌人：锁定目标 + 光束延长线上最近的 pierce 个
@@ -276,7 +277,7 @@ export class Laser extends WeaponBase {
       }
       this.buildCold(e, tick, false);
     }
-    if (Math.random() < 0.5) this.ctx.combat.burst(t.x + (Math.random() - 0.5) * R, t.y + (Math.random() - 0.5) * R, this.palette.core, 1, 'shard', { speed: 60, life: 400, scale: 0.2 });
+    if (fxRand() < 0.5) this.ctx.combat.burst(t.x + (fxRand() - 0.5) * R, t.y + (fxRand() - 0.5) * R, this.palette.core, 1, 'shard', { speed: 60, life: 400, scale: 0.2 });
   }
 
   // 冷冻光束的冻结（用户重做方案）：
@@ -451,9 +452,9 @@ export class Laser extends WeaponBase {
     b.cone.setVisible(true).clear();
     drawFireCone(b.cone, ox, oy, ang, L, half, this.time + b.bloom.x * 0.01, this.palette, 1.6);
     for (let k = 0; k < 3; k++) this.firePuffs.spawn(t.x, t.y, ang, L, half, 1);
-    if (Math.random() < 0.4) {
-      const a = ang + (Math.random() * 2 - 1) * half;
-      const r = (0.3 + Math.random() * 0.7) * L;
+    if (fxRand() < 0.4) {
+      const a = ang + (fxRand() * 2 - 1) * half;
+      const r = (0.3 + fxRand() * 0.7) * L;
       this.motes.emitParticleAt(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 1);
     }
   }
@@ -637,12 +638,12 @@ export class Laser extends WeaponBase {
     for (let k = 1; k <= n; k++) {
       const s = this.spikes.obtain();
       if (!s) break;
-      const side = (k % 2 ? 1 : -1) * (6 + Math.random() * 8);
+      const side = (k % 2 ? 1 : -1) * (6 + fxRand() * 8);
       const x = px + ux * k * step - uy * side;
       const y = py + 16 + uy * k * step + ux * side;
       s.t = -k * 0.012; // 从近到远依次冒出
-      s.base = 0.95 + Math.random() * 0.45;
-      s.setPosition(x, y).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+      s.base = 0.95 + fxRand() * 0.45;
+      s.setPosition(x, y).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(fxRand() < 0.5);
       if (k % 3 === 0) this.spikeDust.emitParticleAt(x, y, 2);
     }
     const mx = px + ux * len * 0.5;
@@ -687,11 +688,11 @@ export class Laser extends WeaponBase {
     for (let k = 0; k < 9; k++) {
       const s = this.spikes.obtain();
       if (!s) break;
-      const a = (k / 9) * Math.PI * 2 + Math.random() * 0.3;
-      const d = k === 0 ? 0 : R * (0.45 + Math.random() * 0.35);
+      const a = (k / 9) * Math.PI * 2 + fxRand() * 0.3;
+      const d = k === 0 ? 0 : R * (0.45 + fxRand() * 0.35);
       s.t = -k * 0.01;
-      s.base = k === 0 ? 1.5 : 0.9 + Math.random() * 0.4;
-      s.setPosition(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 14).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+      s.base = k === 0 ? 1.5 : 0.9 + fxRand() * 0.4;
+      s.setPosition(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 14).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(fxRand() < 0.5);
     }
     this.spikeDust.emitParticleAt(x, y, 6);
     Sound.play('rock');
@@ -758,10 +759,10 @@ export class Laser extends WeaponBase {
       p.tickT -= dt;
       const fade = Math.min(1, p.life / 0.6) * Math.min(1, (p.maxLife - p.life) / 0.2);
       p.setAlpha(0.8 * fade);
-      p.lit.setAlpha(0.45 * fade * (0.85 + Math.random() * 0.15));
-      if (Math.random() < 0.3) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * p.r;
+      p.lit.setAlpha(0.45 * fade * (0.85 + fxRand() * 0.15));
+      if (fxRand() < 0.3) {
+        const a = fxRand() * Math.PI * 2;
+        const d = Math.sqrt(fxRand()) * p.r;
         this.poolBubbles.emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.7, 1);
       }
       if (p.tickT <= 0) {
@@ -812,9 +813,9 @@ export class Laser extends WeaponBase {
     b.frost.setVisible(true).setPosition(t.x, t.y).setRotation(b.frostA).setScale((R * 2 * pulse) / 108).setTint(ELEMENTS.ice.color).setAlpha(0.75);
     b.frostGlow.setVisible(true).setPosition(t.x, t.y).setScale((R * 2.3) / 128).setTint(ELEMENTS.ice.color).setAlpha(0.22);
     if (!this.frostDust) this.frostDust = this.ctx.combat.emitter('shard', ELEMENTS.ice.core, { speed: 40, life: 500, scale: 0.18 });
-    if (Math.random() < 0.6) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.sqrt(Math.random()) * R;
+    if (fxRand() < 0.6) {
+      const a = fxRand() * Math.PI * 2;
+      const d = Math.sqrt(fxRand()) * R;
       this.frostDust.emitParticleAt(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, 1);
     }
   }
@@ -825,8 +826,8 @@ export class Laser extends WeaponBase {
     const sc = R / 40; // blade 贴图风臂半径 40
     b.ring1.setVisible(true).setPosition(t.x, t.y).setRotation(b.ringA).setScale(sc).setTint(this.palette.color).setAlpha(0.75);
     b.ring2.setVisible(true).setPosition(t.x, t.y).setRotation(-b.ringA * 0.7).setScale(sc * 0.7).setTint(this.palette.core).setAlpha(0.6);
-    if (Math.random() < 0.5) {
-      const a = Math.random() * Math.PI * 2;
+    if (fxRand() < 0.5) {
+      const a = fxRand() * Math.PI * 2;
       this.motes.emitParticleAt(t.x + Math.cos(a) * R * 0.9, t.y + Math.sin(a) * R * 0.9, 1);
     }
   }

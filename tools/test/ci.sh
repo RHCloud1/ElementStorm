@@ -17,6 +17,11 @@ done
 [ $fail -eq 0 ] || exit 1
 echo "syntax ok"
 
+# 随机源（ES-CORE-01）：游戏代码只能用 core/rng.js 的 rand()（逻辑）/ fxRand()（表现），不能直接写 Math.random
+echo "== rng"
+if grep -rn "Math\.random" www/src --include='*.js' | grep -v "^www/src/core/rng.js:"; then echo "Math.random outside core/rng.js (use rand / fxRand)"; exit 1; fi
+echo "rng ok"
+
 echo "== check-claims"
 node tools/test/check-claims.mjs > "$out/check-claims.json"
 cat "$out/check-claims.json"
@@ -33,7 +38,7 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke; do
+for t in check-core check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"

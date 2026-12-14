@@ -11,6 +11,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { skillLabel } from '../systems/ledger.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const BLADE_TEX_RADIUS = 40;   // blade 贴图（96）里风臂的半径
@@ -144,7 +145,7 @@ export class Tornado extends WeaponBase {
     const t = this.pool.obtain();
     if (!t) return;
     const { player, enemies } = this.ctx;
-    let base = Math.random() * Math.PI * 2;
+    let base = rand() * Math.PI * 2;
     let bestD = Infinity;
     for (const e of enemies.list) {
       const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
@@ -156,7 +157,7 @@ export class Tornado extends WeaponBase {
     const s = this.stats;
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * this.def.spread;
-    t.seed = Math.random() * 10;
+    t.seed = rand() * 10;
     t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     t.dmg = s.damage * player.stats.damageMul;
     t.pull = Math.max(s.pull, this.mod('pull', 0));
@@ -205,7 +206,7 @@ export class Tornado extends WeaponBase {
     if (!t) return;
     const pal = this.palette;
     t.heading = p.heading + side * 0.9;
-    t.seed = Math.random() * 10;
+    t.seed = rand() * 10;
     t.radius = p.radius * 0.6;
     t.dmg = p.dmg * 0.6;
     t.pull = 0;
@@ -274,10 +275,10 @@ export class Tornado extends WeaponBase {
       t.base.setFlipX(Math.sin(this.time * 20 + t.seed) > 0);
       t.halo.setPosition(t.x, by - t.radius * 0.5).setScale((t.radius * 2.2) / 128).setAlpha(0.22 * k);
       // 风痕：在漏斗高度范围内随机冒出，往上飘
-      if (Math.random() < 0.7) {
-        const h = Math.random();
+      if (fxRand() < 0.7) {
+        const h = fxRand();
         const halfW = (t.radius * 0.9) * (0.25 + 0.75 * h) * grow;
-        t.dust.emitParticleAt(t.x + sway + (Math.random() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
+        t.dust.emitParticleAt(t.x + sway + (fxRand() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
       if (this.hasElement('ice')) blockCircle(this.ctx.scene, t.x, t.y, t.radius); // 冰：龙卷风挡子弹
@@ -343,8 +344,8 @@ export class Tornado extends WeaponBase {
     this.fires.forEachActive((f) => {
       f.life -= dt;
       f.tickT -= dt;
-      f.setAlpha(0.55 * Math.min(1, f.life / 0.5) * (0.85 + Math.random() * 0.15));
-      if (Math.random() < 0.25) this.flames.emitParticleAt(f.x + (Math.random() - 0.5) * TRAIL.radius, f.y, 1);
+      f.setAlpha(0.55 * Math.min(1, f.life / 0.5) * (0.85 + fxRand() * 0.15));
+      if (fxRand() < 0.25) this.flames.emitParticleAt(f.x + (fxRand() - 0.5) * TRAIL.radius, f.y, 1);
       if (f.tickT <= 0) {
         f.tickT = TRAIL.tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, TRAIL.radius, near)) {

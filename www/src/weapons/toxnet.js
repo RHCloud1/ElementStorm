@@ -9,6 +9,7 @@
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS, TRAITS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_NODES = 60;
@@ -61,7 +62,7 @@ export class Toxnet extends WeaponBase {
     const R = d.range * player.stats.areaMul;
     const cand = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead);
     if (cand.length === 0) return;
-    cand.sort((a, b) => (a.poison || 0) - (b.poison || 0) || Math.random() - 0.5);
+    cand.sort((a, b) => (a.poison || 0) - (b.poison || 0) || rand() - 0.5);
     const dmg = this.stats.seedDamage * player.stats.damageMul;
     const pc = ELEMENTS.poison;
     for (let k = 0; k < Math.min(d.seeds, cand.length); k++) {
@@ -157,9 +158,9 @@ export class Toxnet extends WeaponBase {
         const ay = a === this.ctx.player ? a.y - 10 : a.y;
         this.paths.push(this.jag(a.x, ay, b.x, b.y));
       }
-      if (Math.random() < 0.5 && links.length) {
-        const [a, b] = links[(Math.random() * links.length) | 0];
-        const t = Math.random();
+      if (fxRand() < 0.5 && links.length) {
+        const [a, b] = links[(fxRand() * links.length) | 0];
+        const t = fxRand();
         this.sparks.emitParticleAt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1);
       }
     }
@@ -199,7 +200,7 @@ export class Toxnet extends WeaponBase {
     const amp = Math.min(14, len * 0.12);
     for (let i = 1; i < 4; i++) {
       const t = i / 4;
-      const o = (Math.random() - 0.5) * 2 * amp;
+      const o = (fxRand() - 0.5) * 2 * amp;
       pts.push(x1 + dx * t + nx * o, y1 + dy * t + ny * o);
     }
     pts.push(x2, y2);

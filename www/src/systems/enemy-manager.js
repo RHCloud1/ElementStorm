@@ -6,6 +6,7 @@ import { TENACITY } from '../config/bosses.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { STATUS } from '../config/elements.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
@@ -123,7 +124,7 @@ export class EnemyManager {
     e.stormMarks = 0;       // 雷霆风暴印记
     e.stormMarkAt = 0;
     e.dead = false;
-    e.phase = Math.random() * Math.PI * 2;
+    e.phase = fxRand() * Math.PI * 2;
     e.facing = 1;
     if (this.behaviors) this.behaviors.init(e);
     if (this.buildup) this.buildup.init(e);
@@ -188,7 +189,7 @@ export class EnemyManager {
         let sp = e.speed * e.slowMul;
         if (e.blindT > 0) {
           // 致盲：看不见主角，朝随机方向晃晃悠悠地乱走
-          e.blindA += (Math.random() - 0.5) * 6 * dt;
+          e.blindA += (rand() - 0.5) * 6 * dt;
           mx = Math.cos(e.blindA);
           my = Math.sin(e.blindA);
           sp *= STATUS.blindSpeed;
