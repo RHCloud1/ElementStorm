@@ -442,8 +442,8 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | 蓝图模块 | Demo 对应 | 状态 | 任务 |
 |---|---|---|---|
 | Core / GameLoop · GameState · TimeManager | `scenes/GameScene.js`（编排、更新顺序）、`run` 对象 | ✅ | — |
-| Core / **EventBus** | 只有 `combat.onKill` 回调；命中、反应、受伤没有统一事件 | 🟡 | **ES-CORE-02**（M13）：`systems/events.js`，标准事件 cast / hit / damage / status / reaction / kill / hurt / freeze，**带递归深度上限和同帧去重**（蓝图强调的无限连锁风险）；遗物、角色、图鉴、成就都靠它 |
-| Core / **Random** | 全部用 `Math.random`；平衡脚本临时替换成种子化 | 🟡 | **ES-CORE-01**（M13）：`core/rng.js`，逻辑随机和表现随机分开（这样「低特效结算不变」才能成立），每日挑战 / 平衡复现都靠它 |
+| Core / **EventBus** | `systems/events.js`（`combat.bus`），2026-12-14 完成，REVIEW；cast 目前只有火 / 土 / 电发 | ✅ | **ES-CORE-02**（M13）：`systems/events.js`，标准事件 cast / hit / damage / status / reaction / kill / hurt / freeze，**带递归深度上限和同帧去重**（蓝图强调的无限连锁风险）；遗物、角色、图鉴、成就都靠它 |
+| Core / **Random** | `core/rng.js`：逻辑 `rand()` / 表现 `fxRand()`，开局种子、快照存状态；2026-12-14 完成，REVIEW | ✅ | **ES-CORE-01**（M13）：`core/rng.js`，逻辑随机和表现随机分开（这样「低特效结算不变」才能成立），每日挑战 / 平衡复现都靠它 |
 | Core / ObjectPool | `core/pool.js`（带池名丢弃统计） | ✅ | — |
 | Combat / Damage · Hit · Status · Attribute | `systems/combat.js` `status.js` `traits.js` `buildup.js` `entities/player.js` | ✅ | — |
 | Combat / Projectile · Collision | 分散在各技能、`behaviors.js`；`core/spatial-grid.js` | 🟡 | 等投射物类技能多了再抽公共 `ProjectileSystem`（ES-SKILL-02） |
@@ -461,7 +461,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | Progression / 全部 | 只有 `systems/save.js` 的金币和解锁 | ⬜ | M11：ES-CODEX-01、ES-LAB-01、ES-TALENT-01、ES-CHAR-01/02、ES-RUNE-01 |
 | Presentation | Phaser 场景 + `combat.js` 特效工具 + `death-fx.js` + `sound.js` | ✅ | M06（Codex） |
 | Data | `config/*.js` | ✅ | 新系统一律先写 config |
-| Persistence / Save · **Migration** · **Settings** | `save.js`（版本 1）、`run-save.js`（稳定配方 ID、路线兼容）；设置只有音效开关 | 🟡 | ES-SAVE-02：存档版本迁移函数链；ES-SET-01：设置（特效强度、屏幕震动、伤害数字） |
+| Persistence / Save · **Migration** · **Settings** | `save.js`（版本 2，迁移链）、`run-save.js`（稳定配方 ID、路线兼容、随机状态）；`settings.js`（特效强度 / 震动 / 伤害数字）；2026-12-14 完成，REVIEW | ✅ | ES-SAVE-02：存档版本迁移函数链；ES-SET-01：设置（特效强度、屏幕震动、伤害数字） |
 | Tools / DebugPanel · CombatSimulator · BalanceAnalyzer · PerformanceMonitor | 测试技能面板、`balance-forms.mjs` + `balance.yml`、战斗记账、`check-pressure` | 🟡 | ES-PERF-03：真机性能监控（设备信息、帧耗时 P95、掉帧片段，测试版可查看） |
 
 **蓝图的四条架构原则在 Demo 里的情况：**
@@ -478,7 +478,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
    - 同一只怪只算一次击杀。
    - 记账带施放 ID 和目标序号。
 
-   缺事件总线，是 ES-CORE-02，**遗物、角色、图鉴之前必须先做**。
+   事件总线 ES-CORE-02 已完成（2026-12-14），遗物、角色、图鉴都监听它。
 4. **局内与局外数据分离**：✅。
    - config 是静态配置。
    - Save 是永久存档。
@@ -569,10 +569,10 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 
 | 阶段 | 任务 | 模块 | 内容 | 依赖 |
 |---|---|---|---|---|
-| **A 底座** | ES-CORE-02 | M13 | 战斗事件总线（带递归上限、同帧去重） | — |
-| | ES-CORE-01 | M13 | 逻辑 / 表现随机源分离、种子 | — |
-| | ES-SAVE-02 | M08 | 存档版本迁移链（v1 → v2：加 codex / research / talents / relics / characters 字段） | — |
-| | ES-SET-01 | M07 | 设置：特效强度、震动、伤害数字 | — |
+| **A 底座** ✅ REVIEW | ES-CORE-02 | M13 | 战斗事件总线（带递归上限、同帧去重）→ `systems/events.js` | — |
+| | ES-CORE-01 | M13 | 逻辑 / 表现随机源分离、种子 → `core/rng.js` | — |
+| | ES-SAVE-02 | M08 | 存档版本迁移链（v1 → v2：加 codex / research / talents / relics / characters 字段）→ `save.js MIGRATIONS` | — |
+| | ES-SET-01 | M07 | 设置：特效强度、震动、伤害数字 → `systems/settings.js`（界面是功能占位，交给 Codex） | — |
 | **B 局内构筑** | ES-RES-01 | M01/M03 | 元素共鸣框架（6 阶，HUD 显示） | A |
 | | ES-RELIC-01 | M12 | 遗物框架 + 第一批 6 个；精英宝箱改三选一 | ES-CORE-02 |
 | | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 | — |

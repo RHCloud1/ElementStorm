@@ -110,7 +110,7 @@ www/
       enemies.js / bosses.js / stages.js   怪物数值与抗性 / Boss 技能 / 关卡主题与刷怪表、元素环境
       upgrades.js / pickups.js / economy.js 被动、道具、金币与价格
       palette.js        自动生成（tools/art/palette.py），不要手改
-    core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js
+    core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js、rng.js（逻辑 / 表现随机）
     entities/player.js  属性重算、受伤、护盾、contactDR
     systems/            各管一件事（下面详述）
     weapons/            每个技能一个类，继承 WeaponBase
@@ -129,6 +129,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 | 系统 | 职责 / 关键接口 |
 |---|---|
+| `events.js` | 战斗事件总线 `combat.bus`（= `gs.bus`；Phaser 自带的 `scene.events` 是另一个东西）。遗物、角色、图鉴、成就**一律监听这里**，不要再往 combat / status 里加回调。见 §6.10。 |
+| `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
 | `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
 | `status.js` / `reactions.js` / `traits.js` / `buildup.js` | 依次是：元素状态（灼烧、潮湿、寒冷、冻结、感电、中毒、眩晕、击飞）、8 种反应、命中特性（土的眩晕乘 `traits.stunMul`）、累积条满了触发的效果。 |
@@ -136,7 +138,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `behaviors.js` / `bosses.js` | 怪物行为（远程、自爆、冲刺、瞬移）、敌方子弹、预警圈 / Boss 技能循环、狂暴。 |
 | `shotblock.js` | 冰挡飞行道具。 |
 | `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。 |
-| `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 1 / 进行中一局的快照（继续游戏）。 |
+| `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 2，迁移链 `MIGRATIONS`（加字段见 §6.11）/ 进行中一局的快照（继续游戏，含逻辑随机状态）。 |
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件。 |
 | `weapon-manager.js` | `REGISTRY`（id → 类）、`add` / `levelUp` / `fuse(host, material, pair)`，以及 `owned` 和 `consumed`。 |
 
@@ -235,8 +237,18 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 7. 末尾写断言，失败时 `errs.push('ASSERT: …')`；最后输出 `{…report, errors: errs}`。
 8. 截图用 `page.screenshot`，文件名带前缀，例如 `1214-*.png`。
 
+### 6.10 随机数与战斗事件（路线图 A 底座）
+- **随机**：不要写 `Math.random`（CI 会拦）。会影响结算的（伤害、暴击、目标、位置、掉落、选卡、怪的行为）用 `rand()`，只影响画面和声音的用 `fxRand()`，都从 `core/rng.js` 引。拿不准就用 `rand()`。表现随机用多少次都不会改变逻辑结果，这是「低特效结算不变」和种子复现的前提。
+- **事件**：`gs.bus.on('kill', (ev) => …)` 返回取消函数，场景关闭前要取消（总线跟着 Combat 每局新建，一般不用管）。payload 字段见 `events.js` 文件头。发事件前先 `bus.has(type)`，没人监听就别建对象。监听里可以照常调 `combat.hit / damage`，深度上限会截断无限连锁；需要「同一只怪同一帧只触发一次」就给 `emit` 传 key（例如 `e.serial`）。
+- 新技能每次施放调一次 `this.newCast()`：记账的施放 ID 和 `cast` 事件都靠它。
+
+### 6.11 存档加字段
+- `save.js`：`SAVE_VERSION` 加一，`fresh()` 里加默认值，`MIGRATIONS[旧版本]` 写一个旧 → 新的函数（只加不删）。`check-core` 的 save 部分照着加断言。
+- 进行中一局的快照（`run-save.js`）加字段要能读旧快照（没有这个字段时按默认）。
+
 ## 7. 踩坑清单
 
+- **要逐帧可复现的测试**（比如同种子对比）：先 `game.loop.sleep()`，再用 `game.scene.update(t, 33.3)` 手动推进（`check-core` 的 `__step`）。直接调 `gs.update` 时浏览器自己的帧也在跑，每次结果都不一样。
 - **Playwright 的 `page.evaluate` 不能返回 Phaser 对象**（`scene.start()` 的返回值也算），序列化会撑爆内存。一律写成 `() => { …; }`，只返回纯数据。
 - 无头浏览器里逻辑推进比实时快，数量类指标会偏大（例如雨丝数）。断言只写下限或范围，不写精确值。
 - 测试里打死「关底 Boss」会直接结束本局（`run.over`），Boss 类测试先设 `gs.bosses.schedule = null`。起始技能不能融合，融合测试先设 `gs.weapons.starter = null`，或者用别的起始技能开局。
