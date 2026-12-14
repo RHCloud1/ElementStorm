@@ -2,7 +2,8 @@
 // 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
 // 属性被动不限数量；元素技能（用户 12-12）：起始技能 + 最多 6 个其他元素（两两融合成 3 个组合技，一局最多学 7 个）。
 // 起始技能（weapons.starter）不能融合（既不当主体也不当材料），满级后出两档"觉醒"卡（config/mains.js awaken）。
-import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK } from '../config/upgrades.js';
+import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS } from '../config/upgrades.js';
+import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
@@ -17,6 +18,80 @@ export class UpgradeSystem {
     this.player = player;
     this.weapons = weapons;
     this.passives = new Map(); // 被动 id -> 等级
+    // 升级卡工具（ES-DRAFT-02）：本局剩余次数、放逐名单、锁定的卡（都进快照）
+    this.tools = { refresh: DRAFT_TOOLS.refresh, lock: DRAFT_TOOLS.lock, banish: DRAFT_TOOLS.banish };
+    this.banned = new Set();   // 'weapon:flame' / 'passive:area'
+    this.lockKey = null;       // 锁定的卡（下次升级必出，出现过的那一轮结束后清掉）
+    this.lockShown = false;    // 锁定的卡已经出现在当前这一轮
+    this.run = null;           // GameScene 设置（跳过给金币）
+    this.extraMods = null;     // () => [属性修正]，排在被动后面（遗物，systems/relics.js）
+    this.history = [];         // 构筑路径（ES-REPORT-02）：[{ t, kind, name }]，进快照
+  }
+
+  static keyOf(c) {
+    return c && (c.kind === 'weapon' || c.kind === 'passive') ? `${c.kind}:${c.id}` : null;
+  }
+
+  /**
+   * 刷新 / 锁定 / 放逐 / 跳过（设计指导 v2 §7.1）。
+   * @module M02
+   * @feature ES-DRAFT-02
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 次数用完不能再用；锁定的卡下次升级一定出现（仍然有效时），刷新时保留；放逐的卡本局不再出现并当场补一张；
+   *           只能锁定 / 放逐技能和被动（觉醒、融合、药水不行）；跳过不改构筑、只给金币；次数 / 名单 / 锁定都进快照
+   * @depends M02/choices, M08/run-save, M07/LevelUpScene 工具栏
+   * @verify tools/test/check-build.mjs（draft / ui）
+   * @evidence pending
+   * @completed pending
+   */
+  canUse(tool, card) {
+    if (tool === 'skip') return true;
+    if (!(this.tools[tool] > 0)) return false;
+    if (tool === 'refresh') return true;
+    const k = UpgradeSystem.keyOf(card);
+    if (!k) return false;
+    return tool === 'banish' || k !== this.lockKey;
+  }
+
+  // 刷新：返回新的一组选项（失败返回 null）
+  refresh() {
+    if (!this.canUse('refresh')) return null;
+    this.tools.refresh--;
+    return this.choices(3);
+  }
+
+  // 锁定当前这一轮里的一张卡（这一轮选完后依然有效，下一轮出现）
+  lock(card) {
+    if (!this.canUse('lock', card)) return false;
+    this.tools.lock--;
+    this.lockKey = UpgradeSystem.keyOf(card);
+    this.lockShown = false;
+    return true;
+  }
+
+  // 放逐：list = 当前这一轮的卡；返回补上那张卡后的新列表（失败返回 null）
+  banish(card, list) {
+    if (!this.canUse('banish', card)) return null;
+    this.tools.banish--;
+    const k = UpgradeSystem.keyOf(card);
+    this.banned.add(k);
+    if (this.lockKey === k) { this.lockKey = null; this.lockShown = false; }
+    const shown = new Set(list.map((c) => UpgradeSystem.keyOf(c)).filter(Boolean));
+    const pool = this.candidates().filter((c) => {
+      const ck = UpgradeSystem.keyOf(c);
+      return ck && !shown.has(ck) && !this.banned.has(ck);
+    });
+    const [rep] = weightedSample(pool, 1);
+    return list.map((c) => (c === card ? (rep || this.healCard()) : c));
+  }
+
+  healCard() {
+    return {
+      kind: 'heal', id: 'heal', level: 0, isNew: false,
+      name: '生命药水', desc: `回复 ${HEAL_FALLBACK * 100}% 生命`,
+      color: HEX.hp, icon: '药',
+    };
   }
 
   // 新元素技能能和已有技能触发哪些反应，例如 "可触发 融化 · 蒸发"；没有返回 null
@@ -109,6 +184,7 @@ export class UpgradeSystem {
     if (!cfg) return false;
     inst.route = route;
     inst.awakenWith(cfg);
+    this.note('awaken', `觉醒 ${cfg.name}`);
     return true;
   }
 
@@ -148,6 +224,30 @@ export class UpgradeSystem {
 
   // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, material?, fusion?, level, isNew, name, desc, color, icon, weight, hint? }
   choices(n = 3) {
+    const out = this.candidates().filter((c) => !this.banned.has(UpgradeSystem.keyOf(c)));
+    const learning = this.learningCount();
+    let picked = n === 3 ? this.draft(out, learning) : weightedSample(out, n);
+    // 锁定的卡：还有效就一定出现（顶掉最后一张普通卡，不顶觉醒 / 融合）
+    const locked = this.lockKey && out.find((c) => UpgradeSystem.keyOf(c) === this.lockKey);
+    if (this.lockKey && !locked) { this.lockKey = null; this.lockShown = false; } // 满级了 / 名额满了：锁定作废
+    if (locked) {
+      const card = { ...locked, lockedCard: true };
+      const i = picked.findIndex((c) => UpgradeSystem.keyOf(c) === this.lockKey);
+      if (i >= 0) picked[i] = card;
+      else {
+        let j = -1;
+        for (let k = picked.length - 1; k >= 0; k--) if (UpgradeSystem.keyOf(picked[k])) { j = k; break; }
+        if (j >= 0) picked[j] = card;
+        else if (picked.length < n) picked.push(card);
+      }
+      this.lockShown = true;
+    }
+    if (picked.length === 0) picked.push(this.healCard());
+    return picked;
+  }
+
+  // 全部候选（未经放逐过滤、未抽样）
+  candidates() {
     const out = [];
     const w = this.weapons;
     this.fusionChoices(out);
@@ -182,16 +282,7 @@ export class UpgradeSystem {
         weight: lv === 0 ? CHOICE_WEIGHTS.passiveNew : CHOICE_WEIGHTS.passiveUpgrade,
       });
     }
-
-    const picked = n === 3 ? this.draft(out, learning) : weightedSample(out, n);
-    if (picked.length === 0) {
-      picked.push({
-        kind: 'heal', id: 'heal', level: 0, isNew: false,
-        name: '生命药水', desc: `回复 ${HEAL_FALLBACK * 100}% 生命`,
-        color: HEX.hp, icon: '药',
-      });
-    }
-    return picked;
+    return out;
   }
 
   /** @module M02 @feature ES-DRAFT-01.a @owner Codex @status REVIEW
@@ -238,14 +329,25 @@ export class UpgradeSystem {
   }
 
   apply(choice) {
+    // 这一轮结束：锁定的卡已经出现过 → 清掉（这一轮刚锁的留到下一轮）
+    if (this.lockShown) { this.lockKey = null; this.lockShown = false; }
+    if (choice.kind !== 'awaken') this.note(choice.kind, choice.kind === 'fusion' ? choice.fusion.name : choice.kind === 'weapon' || choice.kind === 'passive' ? `${choice.name}${choice.isNew ? '' : ' Lv' + choice.level}` : choice.name);
+    if (choice.kind === 'skip') {
+      const g = DRAFT_TOOLS.skipGold;
+      if (this.run) this.run.gold += g;
+      Save.addGold(g);
+      return;
+    }
     if (choice.kind === 'weapon') {
       this.weapons.add(choice.id);
+      if (this.extraMods) this.recalcPlayer(); // 名额变了（孤独王冠）
     } else if (choice.kind === 'fusion') {
       const valid = [];
       this.fusionChoices(valid);
       const match = valid.find(c => c.id === choice.id && c.material === choice.material && c.fusion === choice.fusion);
       if (!match) return false;
       this.weapons.fuse(match.id, match.material, match.fusion);
+      if (this.extraMods) this.recalcPlayer();
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
     } else if (choice.kind === 'passive') {
@@ -256,12 +358,19 @@ export class UpgradeSystem {
     }
   }
 
+  // 构筑路径记一笔（遗物、觉醒也走这里）
+  note(kind, name) {
+    this.history.push({ t: Math.round(this.run ? this.run.time : 0), kind, name });
+    if (this.history.length > 80) this.history.shift();
+  }
+
   recalcPlayer() {
     const mods = [];
     for (const [id, lv] of this.passives) {
       const def = PASSIVES[id];
       mods.push((s) => def.apply(s, lv));
     }
+    if (this.extraMods) mods.push(...this.extraMods());
     this.player.recalc(mods);
   }
 }

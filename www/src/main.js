@@ -40,7 +40,8 @@ window.__esBack = () => {
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('LevelUp')) {
     const ui = sm.getScene('LevelUp');
-    if (!ui.detailOpen && (ui.routeCard || ui.fusionPage != null)) ui.closeRoutes();
+    if (ui.mode) ui.setMode(null); // 锁定 / 放逐模式：取消
+    else if (!ui.detailOpen && (ui.routeCard || ui.fusionPage != null)) ui.closeRoutes();
     return true;
   }
   if (on('GameOver')) return true; // 必须在界面里选

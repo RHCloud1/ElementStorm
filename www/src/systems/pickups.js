@@ -50,7 +50,7 @@ export class PickupSystem {
       it.glow.setPosition(it.bx, it.by + bob).setScale(1.1 * pulse).setAlpha(0.5 * blink);
       it.ring.setPosition(it.bx, it.by + bob).setScale(0.62 * pulse).setAlpha(0.7 * blink);
       if (p.alive && (p.x - it.bx) ** 2 + (p.y - it.by) ** 2 < r2) {
-        this.apply(it.kind, it.def);
+        this.apply(it.kind, it.def, it);
         this.combat.flash(it.bx, it.by, 160, it.def.color, 0.9, 260);
         this.release(it);
       } else if (it.life <= 0) {
@@ -72,14 +72,16 @@ export class PickupSystem {
     this.place(pick.id, pick.def, this.player.x + Math.cos(a) * d, this.player.y + Math.sin(a) * d * 1.2, PICKUP_SPAWN.life);
   }
 
-  // 精英 / Boss 掉落宝箱（拾取 = 一次免费升级），60 秒不消失
-  dropChest(x, y) {
-    this.place('chest', PICKUPS.chest, x, y, 60);
+  // 精英 / Boss 掉落宝箱，60 秒不消失。relic：精英宝箱（拾取 = 遗物三选一）；否则拾取 = 一次免费升级
+  dropChest(x, y, relic = false) {
+    const it = this.place('chest', PICKUPS.chest, x, y, 60);
+    if (it) it.relic = relic;
   }
 
   place(kind, def, x, y, life) {
     const it = this.pool.obtain();
-    if (!it) return;
+    if (!it) return null;
+    it.relic = false;
     const pick = { id: kind, def };
     it.kind = pick.id;
     it.def = pick.def;
@@ -90,6 +92,7 @@ export class PickupSystem {
     it.setTexture(pick.def.icon).setTint(0xffffff);
     it.glow.setTint(pick.def.color).setVisible(true);
     it.ring.setTint(pick.def.color).setVisible(true);
+    return it;
   }
 
   release(it) {
@@ -98,7 +101,7 @@ export class PickupSystem {
     this.pool.release(it);
   }
 
-  apply(kind, def) {
+  apply(kind, def, it) {
     const p = this.player;
     if (kind === 'magnet') {
       this.xp.magnetAll();
@@ -107,7 +110,9 @@ export class PickupSystem {
     } else if (kind === 'heal') {
       p.heal(p.stats.maxHp * def.ratio);
     } else if (kind === 'chest') {
-      this.xp.pending++; // 一次免费升级（GameScene 下一帧打开升级界面）
+      // 精英宝箱：遗物三选一（ES-RELIC-01，GameScene 下一帧打开；遗物满了改成免费升级）；Boss 宝箱：一次免费升级
+      if (it && it.relic && this.scene.relics && !this.scene.relics.full) this.scene.relicPending = (this.scene.relicPending || 0) + 1;
+      else this.xp.pending++;
     } else if (kind === 'bomb') {
       const dmg = def.damage * enemyHpMul(this.run.time);
       const view = this.scene.cameras.main.worldView;

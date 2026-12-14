@@ -54,11 +54,14 @@ export class WeaponBase {
 
   // 读取融合的数值调整，没有融合或没配置时返回默认值
   // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
+  // 第三层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
   mod(key, fallback) {
     const m = this.fusion && this.fusion.mods;
     if (m && m[key] !== undefined) return m[key];
     const a = this.awakenMods;
-    return a && a[key] !== undefined ? a[key] : fallback;
+    if (a && a[key] !== undefined) return a[key];
+    const r = this.resMods;
+    return r && r[key] !== undefined ? r[key] : fallback;
   }
 
   get stats() {
@@ -93,7 +96,7 @@ export class WeaponBase {
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
-    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg, o);
+    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1), o); // resDmg：元素共鸣（ES-RES-01）
   }
 
   // 新的一次施放：之后的命中都带这个施放 ID（战斗记账的事件日志用，systems/ledger.js）
@@ -105,5 +108,15 @@ export class WeaponBase {
     return this.castId;
   }
 
+  // 冷却缩短 sec 秒（遗物「永动核心」）：默认缩 HASTE_KEYS 里的计时器；冷却字段叫别的名字的技能自己覆盖这两个方法
+  canHaste() {
+    return WeaponBase.HASTE_KEYS.some((k) => this[k] > 0);
+  }
+
+  haste(sec) {
+    for (const k of WeaponBase.HASTE_KEYS) if (this[k] > 0) this[k] = Math.max(0, this[k] - sec);
+  }
+
   update() {}
 }
+WeaponBase.HASTE_KEYS = ['timer', 'pulseT'];

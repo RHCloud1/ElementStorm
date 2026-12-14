@@ -5,11 +5,14 @@
 // 卡高按实际测量的文字高度算，点击区域跟着卡高走。布局数据放在 this.layout（测试脚本 check-cards 读取，世界坐标 = 最终位置）。
 // 觉醒二选一（ES-FORM-01）：带 routes 的觉醒卡点了不直接生效，原地换成两张形态卡 + "返回"；
 // 返回恢复原来三张卡（不重抽、不扣升级），点形态卡才确认（onPick 带上 route / awaken）。
+// 底部工具栏（ES-DRAFT-02）：刷新 / 锁定 / 放逐 / 跳过。锁定、放逐是"模式"：点按钮后再点一张卡；再点按钮取消。
+// 次数和规则在 UpgradeSystem（data.draft），这里只管界面。工具栏外观是功能占位（交给 Codex）。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor } from '../config/game.js';
 import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { ROUTE_NAMES } from '../config/mains.js';
+import { DRAFT_TOOLS } from '../config/upgrades.js';
 
 const CARD_W = 640;
 const CARD_MIN_H = 150;
@@ -23,6 +26,8 @@ const DESC_MAX_LINES = 3;
 const HINT_H = 34;
 const AREA_TOP = 350;            // 卡片区域（标题下面）
 const AREA_BOTTOM = GAME_HEIGHT - 40;
+const TOOLS_H = 64;              // 工具栏高度
+const TOOLS_Y = GAME_HEIGHT - 26 - TOOLS_H / 2;
 const ACCEPT_DELAY = 300; // 打开后这段时间内不接受点击，防止松开摇杆时误选
 const ADD = Phaser.BlendModes.ADD;
 
@@ -61,6 +66,8 @@ export class LevelUpScene extends Phaser.Scene {
     const { choices, level, onPick } = data;
     this.choices = choices;
     this.onPick = onPick;
+    this.draft = data.draft || null;
+    this.mode = null; // 'lock' | 'banish' | null
     const cx = GAME_WIDTH / 2;
     this.openedAt = this.time.now;
     this.picked = false;
@@ -73,10 +80,10 @@ export class LevelUpScene extends Phaser.Scene {
     this.fusionPage = null;
     this.routeCard = null;
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
-    this.add.text(cx, 250, '升 级', {
+    this.add.text(cx, 250, data.title || '升 级', {
       fontFamily: FONT, fontSize: '50px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 22, false, true);
-    this.subtitle = this.add.text(cx, 318, `第 ${level} 级 · 选择一项能力`, {
+    this.subtitle = this.add.text(cx, 318, data.subtitle || `第 ${level} 级 · 选择一项能力`, {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
     this.subtitleText = this.subtitle.text;
@@ -86,6 +93,10 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 点了一张卡：觉醒二选一卡 → 打开形态面板；其他 → 直接确认
   choose(c) {
+    if (this.mode) {
+      this.useOn(c);
+      return;
+    }
     if (c.pairs) {
       this.openFusions(c, 0);
       return;
@@ -138,6 +149,85 @@ export class LevelUpScene extends Phaser.Scene {
     }
   }
 
+  // ---- 工具栏（ES-DRAFT-02）----
+  drawTools() {
+    const d = this.draft;
+    this.toolButtons = {};
+    const defs = [
+      { key: 'refresh', label: () => `刷新 ${d.tools.refresh}` },
+      { key: 'lock', label: () => `锁定 ${d.tools.lock}` },
+      { key: 'banish', label: () => `放逐 ${d.tools.banish}` },
+      { key: 'skip', label: () => `跳过 +${DRAFT_TOOLS.skipGold}金` },
+    ];
+    const gap = 12;
+    const w = (CARD_W - gap * (defs.length - 1)) / defs.length;
+    defs.forEach((def, i) => {
+      const x = GAME_WIDTH / 2 - CARD_W / 2 + w / 2 + i * (w + gap);
+      const on = def.key === 'skip' || d.tools[def.key] > 0;
+      const active = this.mode === def.key;
+      const c = this.add.container(x, TOOLS_Y);
+      const bg = this.add.rectangle(0, 0, w, TOOLS_H, active ? HEX.uiPanel2 : HEX.uiPanel, 0.95)
+        .setStrokeStyle(active ? 3 : 2, active ? HEX.uiAccent : HEX.uiBorder, 1);
+      const t = this.add.text(0, 0, def.label(), {
+        fontFamily: FONT, fontSize: '24px', fontStyle: active ? 'bold' : 'normal', color: active ? CSS.uiAccent : CSS.uiText,
+      }).setOrigin(0.5);
+      c.add([bg, t]).setSize(w, TOOLS_H).setAlpha(on ? 1 : 0.4);
+      if (on) {
+        c.setInteractive({ useHandCursor: true });
+        c.on('pointerup', () => this.tool(def.key));
+      }
+      this.cardLayer.push(c);
+      this.toolButtons[def.key] = { enabled: on, active, y: TOOLS_Y, h: TOOLS_H };
+    });
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    const tip = { lock: '点一张技能 / 被动卡锁定：下次升级它还会出现（再点「锁定」取消）', banish: '点一张技能 / 被动卡放逐：本局不再出现（再点「放逐」取消）' };
+    this.subtitle.setText(mode ? tip[mode] : this.subtitleText);
+    this.showCards(this.choices, (c) => this.choose(c));
+  }
+
+  tool(key) {
+    if (this.picked || this.detailOpen || !this.draft) return;
+    if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
+    const d = this.draft;
+    if (key === 'skip') {
+      this.confirm({ kind: 'skip', id: 'skip', name: '跳过' });
+      return;
+    }
+    if (key === 'refresh') {
+      const list = d.refresh();
+      if (!list) return;
+      Sound.play('pick');
+      this.choices = list;
+      this.mode = null;
+      this.subtitle.setText(this.subtitleText);
+      this.showCards(list, (c) => this.choose(c));
+      return;
+    }
+    if (!(d.tools[key] > 0)) return;
+    this.setMode(this.mode === key ? null : key);
+  }
+
+  // 锁定 / 放逐模式下点了一张卡
+  useOn(c) {
+    const d = this.draft;
+    if (this.mode === 'lock') {
+      if (!d.lock(c)) { this.subtitle.setText('这张卡不能锁定（只能锁技能 / 被动）'); return; }
+      for (const o of this.choices) o.lockedCard = false;
+      c.lockedCard = true;
+    } else if (this.mode === 'banish') {
+      const list = d.banish(c, this.choices);
+      if (!list) { this.subtitle.setText('这张卡不能放逐（只能放逐技能 / 被动）'); return; }
+      this.choices = list;
+    }
+    Sound.play('pick');
+    this.mode = null;
+    this.subtitle.setText(this.subtitleText);
+    this.showCards(this.choices, (cc) => this.choose(cc));
+  }
+
   closeRoutes() {
     this.fusionPage = null;
     this.routeCard = null;
@@ -187,7 +277,7 @@ export class LevelUpScene extends Phaser.Scene {
     probe.setText(lines.join('\n'));
     const descH = probe.height;
     probe.destroy();
-    const hintRow = !!(c.hint || overflow || c.detail);
+    const hintRow = !!(c.hint || c.lockedCard || overflow || c.detail);
     const h = Math.max(CARD_MIN_H, PAD_TOP + TITLE_H + 6 + descH + (hintRow ? 8 + HINT_H : 0) + PAD_BOTTOM);
     return { h, descText: lines.join('\n'), overflow: overflow || !!c.detail, hintRow };
   }
@@ -202,7 +292,8 @@ export class LevelUpScene extends Phaser.Scene {
     const ms = list.map((c) => this.measure(c));
     const backH = withBack ? 70 : 0;
     const totalH = ms.reduce((a, m) => a + m.h, 0) + (list.length - 1) * CARD_GAP + backH;
-    const room = AREA_BOTTOM - AREA_TOP;
+    const tools = !!(this.draft && !withBack);
+    const room = (tools ? TOOLS_Y - TOOLS_H / 2 - 16 : AREA_BOTTOM) - AREA_TOP;
     let y = AREA_TOP + Math.max(0, (room - totalH) / 2);
     list.forEach((c, i) => {
       const m = ms[i];
@@ -223,6 +314,8 @@ export class LevelUpScene extends Phaser.Scene {
       this.cardLayer.push(back);
       this.backButton = back;
     } else this.backButton = null;
+    this.toolButtons = null;
+    if (tools) this.drawTools();
   }
 
   makeCard(c, m, cx, y, i, onChoose) {
@@ -233,7 +326,7 @@ export class LevelUpScene extends Phaser.Scene {
 
     // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
     // 和暗色面板按比例混合，保证白字看得清
-    const tier = c.kind === 'heal' ? null : (c.kind === 'awaken' || c.kind === 'route') ? 0xffd166 : levelColor(c.level || 1, c.kind === 'fusion');
+    const tier = c.kind === 'heal' || c.kind === 'upgrade' ? null : (c.kind === 'awaken' || c.kind === 'route') ? 0xffd166 : c.kind === 'relic' ? 0xc792ff : levelColor(c.level || 1, c.kind === 'fusion');
     const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
     const border = tier ?? HEX.uiBorder;
     const bg = this.add.rectangle(0, 0, CARD_W, m.h, fill, 0.96).setStrokeStyle(3, border, 0.9);
@@ -253,8 +346,8 @@ export class LevelUpScene extends Phaser.Scene {
 
     const items = [bg, sheen, stripe, iconRing, iconText, title];
     let tag = null;
-    if (c.kind !== 'heal' && c.kind !== 'route') {
-      const tagText = c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
+    if (c.kind !== 'heal' && c.kind !== 'route' && c.kind !== 'upgrade') {
+      const tagText = c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
       tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
         fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
         color: cssOf(tier),
@@ -282,8 +375,9 @@ export class LevelUpScene extends Phaser.Scene {
       }).setOrigin(1, 0.5);
       items.push(chip);
     }
-    if (c.hint) {
-      hint = this.add.text(left + TEXT_X, rowY, c.hint, {
+    const hintText = c.lockedCard ? '已锁定' + (c.hint ? ' · ' + c.hint : '') : c.hint;
+    if (hintText) {
+      hint = this.add.text(left + TEXT_X, rowY, hintText, {
         fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiAccent,
       }).setOrigin(0, 0.5).setShadow(0, 0, CSS.uiAccent, 8, false, true);
       const maxW = (chip ? CARD_W / 2 - 18 - chip.width - 14 : CARD_W / 2 - 18) - (left + TEXT_X);

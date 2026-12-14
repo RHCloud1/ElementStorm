@@ -463,7 +463,7 @@ export class BossDirector {
   // 由 GameScene 的 onKill 调用：精英 / Boss 死亡掉落
   onKill(e) {
     const { pickups, xp, combat, scene } = this.ctx;
-    if (e.elite) pickups.dropChest(e.x, e.y);
+    if (e.elite) pickups.dropChest(e.x, e.y, true); // 精英宝箱 = 遗物三选一
     if (e === this.boss) {
       this.boss = null;
       if (this.bossFinal) this.ctx.run.victory = true; // 关底 Boss 被击败 → 通关（GameScene 结算）

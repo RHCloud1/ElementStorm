@@ -1,5 +1,6 @@
 import { FONT } from '../config/game.js';
 import { PASSIVES } from '../config/upgrades.js';
+import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 
@@ -45,6 +46,9 @@ export function drawLoadout(scene, gs, y, expanded = false) {
   const top = y + h - 110;
   panel.fillStyle(0x33405e).fillRect(60, top - 10, 600, 1);
   label(scene, 62, top + 13, '被动能力  ' + passive.length, 21, '#a8bad8', 300);
+  // 遗物（ES-RELIC-01，Claude 加）：被动标题右边一行名字
+  const relics = gs.relics ? gs.relics.owned.map((id) => RELICS[id].name) : [];
+  if (relics.length) label(scene, 300, top + 13, '遗物  ' + relics.join(' · '), 21, '#d4b8ff', 360);
   passive.forEach(([id, lv], i) => label(scene, 62 + (i % 4) * 151, top + 49 + Math.floor(i / 4) * 34,
     PASSIVES[id].name + ' ' + lv, 22, '#e4eafa', 146));
 }

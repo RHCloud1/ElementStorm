@@ -18,6 +18,9 @@ import { UpgradeSystem } from '../systems/upgrades.js';
 import { PickupSystem } from '../systems/pickups.js';
 import { BossDirector } from '../systems/bosses.js';
 import { CoinSystem } from '../systems/coins.js';
+import { RelicSystem } from '../systems/relics.js';
+import { ResonanceSystem } from '../systems/resonance.js';
+import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
 import { HEX } from '../config/palette.js';
@@ -99,6 +102,10 @@ export class GameScene extends Phaser.Scene {
     this.xp = new XpSystem(this, this.player, this.run);
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.upgrades.stage = this.stage; // 卡片上的"本关增强"提示
+    this.upgrades.run = this.run;     // 跳过升级给金币（ES-DRAFT-02）
+    this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
+    this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
+    this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
@@ -158,6 +165,8 @@ export class GameScene extends Phaser.Scene {
 
     this.spawner.update(dt, run.time);
     this.enemies.update(dt);
+    this.relics.update(dt);
+    this.resonance.update(dt);
     this.weapons.update(dt);
     this.combat.update(dt);
     this.xp.update(dt);
@@ -189,7 +198,31 @@ export class GameScene extends Phaser.Scene {
       this.snapT = SNAP_EVERY;
       Save.setRun(snapshot(this));
     }
-    if (this.xp.pending > 0) this.openLevelUp();
+    if (this.relicPending > 0) this.openRelic();
+    else if (this.xp.pending > 0) this.openLevelUp();
+  }
+
+  // 精英宝箱：遗物三选一 + 「改为免费升级」；遗物满了 / 没得选 → 直接给一次升级
+  openRelic() {
+    const cards = this.relics.offer(3);
+    this.relicPending--;
+    if (!cards.length) {
+      this.xp.pending++;
+      return;
+    }
+    cards.push({ kind: 'upgrade', id: 'upgrade', level: 0, isNew: false, name: '改为免费升级', desc: '不拿遗物，换一次升级三选一', color: HEX.gold, icon: '升' });
+    this.scene.pause();
+    this.scene.launch('LevelUp', {
+      choices: cards,
+      title: '遗 物',
+      subtitle: `精英宝箱 · 选择一件遗物（已有 ${this.relics.owned.length}/${RELIC_SLOTS}）`,
+      onPick: (c) => {
+        if (c.kind === 'relic') this.relics.add(c.id);
+        else this.xp.pending++;
+        this.scene.stop('LevelUp');
+        this.scene.resume();
+      },
+    });
   }
 
   // 关卡氛围粒子（萤火虫 / 气泡 / 火星 / 雪 / 电火花）：在镜头范围内随机冒出
@@ -229,6 +262,10 @@ export class GameScene extends Phaser.Scene {
       taken: { contact: Math.round(t.contact || 0), shot: Math.round(t.shot || 0), skill: Math.round(t.skill || 0), other: Math.round(t.other || 0), hits: t.hits || 0 },
       forms,
       bestChain: this.bus.bestChain, // 最高连锁击杀（CHAIN_GAP 秒内连续击杀）
+      relics: this.relics.summary(), // 遗物贡献（触发次数 / 加成）
+      resonance: { ...this.resonance.tiers }, // 结束时各元素共鸣阶数
+      resonanceText: this.resonance.tiersText(),
+      path: this.upgrades.history.slice(), // 构筑路径（ES-REPORT-02）
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }
@@ -239,6 +276,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.pause();
     this.scene.launch('LevelUp', {
       choices,
+      draft: this.upgrades, // 刷新 / 锁定 / 放逐 / 跳过（ES-DRAFT-02）
       level: this.run.level - this.xp.pending + 1,
       onPick: (choice) => {
         // 觉醒确认时会重查资格，不生效就不消耗这次升级（下一帧重新出卡）

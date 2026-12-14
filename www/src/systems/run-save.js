@@ -44,6 +44,9 @@ export function snapshot(gs) {
     weapons,
     consumed: [...w.consumed],
     passives: [...gs.upgrades.passives],
+    relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
+    relicPending: gs.relicPending || 0,
+    draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice() }, // 升级卡工具（ES-DRAFT-02）
     hp: gs.player.hp,
     contactDR: gs.player.contactDR || 0,
     bossIndex: bd.boss && !bd.boss.dead ? bd.bossIndex - 1 : bd.bossIndex, // 正在打的 Boss 恢复后重新出现
@@ -129,6 +132,18 @@ export function restore(gs, snap) {
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);
+  gs.relics.restoring = true; // 恢复时不再记构筑路径
+  for (const id of snap.relics || []) if (!gs.relics.add(id)) warn.push(`遗物 ${id} 在这个版本里不存在`);
+  gs.relics.restoring = false;
+  gs.relicPending = snap.relicPending || 0;
+  if (snap.draft) {
+    const u = gs.upgrades;
+    Object.assign(u.tools, snap.draft.tools || {});
+    u.banned = new Set(snap.draft.banned || []);
+    u.lockKey = snap.draft.lockKey || null;
+    u.lockShown = !!snap.draft.lockShown;
+    u.history = Array.isArray(snap.draft.history) ? snap.draft.history.slice() : [];
+  }
   gs.upgrades.recalcPlayer();
   const p = gs.player;
   p.hp = Math.min(p.stats.maxHp, Math.max(1, snap.hp));

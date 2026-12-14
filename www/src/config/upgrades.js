@@ -60,3 +60,11 @@ export const CHOICE_WEIGHTS = {
 };
 
 export const HEAL_FALLBACK = 0.3; // 全部满级时的选项：回复 30% 生命
+
+// 升级卡工具（设计指导 v2 §7.1，ES-DRAFT-02）：每局次数。蓝图里次数来自局外天赋「命运」线（ES-TALENT-01）和刷新券，
+// 那些还没做，先给试验值让功能能用；数值 REVIEW，等负责人 / Codex 定（可以改成 0，界面会显示成灰色）。
+//   refresh 刷新：重新抽这一次的选项（锁定的卡保留）
+//   lock    锁定：选一张卡，下次升级它还会出现（只能锁技能 / 被动）
+//   banish  放逐：选一张卡，本局不再出现（只能放逐技能 / 被动；当场补一张新的）
+//   skip    跳过：不选，拿 skipGold 金币（不限次数）
+export const DRAFT_TOOLS = { refresh: 2, lock: 1, banish: 2, skipGold: 5 };

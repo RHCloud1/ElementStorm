@@ -165,6 +165,33 @@ export class GameOverScene extends Phaser.Scene {
       lines.push(['觉醒形态', 'sub']);
       for (const f of r.forms) lines.push([f, 'row']);
     }
+    /**
+     * 构筑分析（设计指导 v2 §19 特色 5）：每分钟伤害、最高连锁、共鸣阶数、遗物贡献、构筑路径（最后 14 步）。
+     * 「新发现组合」等图鉴（ES-CODEX-01）、「历史构筑收藏」等存档字段做好以后再加。内容超出屏幕时整体缩小。
+     * @module M07
+     * @feature ES-REPORT-02
+     * @owner Claude（主要开发者，直接推 main）
+     * @status REVIEW
+     * @contract 只显示 battleReport() 给的数据；每分钟伤害来自记账 perMin，构筑路径来自 UpgradeSystem.history
+     * @depends M04/Ledger.perMin, M13/events.bestChain, M12/relics.summary, M03/resonance, M02/history
+     * @verify tools/test/check-build.mjs（report）
+     * @evidence pending
+     * @completed pending
+     */
+    lines.push(['构筑分析', 'sub']);
+    if (r.perMin && r.perMin.length) lines.push([`每分钟伤害　${r.perMin.map(k).join(' · ')}`, 'row']);
+    lines.push([`最高连锁击杀 ${r.bestChain || 0}${r.resonanceText ? `　${r.resonanceText}` : ''}`, 'row']);
+    if (r.relics && r.relics.length) {
+      lines.push([`遗物　${r.relics.map((x) => `${x.name}${x.triggers ? `（触发 ${x.triggers}）` : x.bonus ? `（+${Math.round(x.bonus * 100)}%）` : ''}`).join(' · ')}`, 'row']);
+    }
+    if (r.path && r.path.length) {
+      const fmt = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+      const steps = r.path.filter((p) => p.kind !== 'skip' && p.kind !== 'heal');
+      const shown = steps.length > 14 ? steps.slice(-14) : steps;
+      lines.push([`构筑路径${steps.length > 14 ? `（最后 14 步，共 ${steps.length}）` : ''}　${shown.map((p) => `${fmt(p.t)} ${p.name}`).join(' → ')}`, 'dim']);
+    }
+    const box = this.add.container(0, 0);
+    layer.push(box);
     let y = 120;
     const style = {
       title: { fontSize: '40px', fontStyle: 'bold', color: CSS.uiAccent },
@@ -178,9 +205,17 @@ export class GameOverScene extends Phaser.Scene {
       const t = this.add.text(kind === 'title' ? cx : 40, y, text, {
         fontFamily: FONT, ...style[kind], wordWrap: { width: GAME_WIDTH - 80, useAdvancedWrap: true }, lineSpacing: 4,
       }).setOrigin(kind === 'title' ? 0.5 : 0, 0);
-      layer.push(t);
+      box.add(t);
       y += t.height + 10;
     }
+    // 内容太长：整体按比例缩小放得下（从顶部居中缩）
+    const room = GAME_HEIGHT - 110;
+    if (y > room) {
+      const s = room / y;
+      box.setScale(s).setX((GAME_WIDTH * (1 - s)) / 2);
+      y = room;
+    }
+    this.reportScale = box.scaleX;
     layer.push(this.add.text(cx, Math.min(GAME_HEIGHT - 50, y + 30), '点任意处返回', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0.5));
     this.reportLines = lines.map((l) => l[0]);
     shade.on('pointerup', () => layer.forEach((o) => o.destroy()));

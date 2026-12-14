@@ -41,6 +41,7 @@ export class Ledger {
     this.log = false;
     this.events = [];
     this.kills = 0;
+    this.perMin = [];          // 每分钟（局内时间）有效伤害（ES-REPORT-02 伤害曲线）
   }
 
   // 来源：直接命中 / 带 weapon 的连带 → 技能名；持续伤害带 src（挂上它的技能）；命中过程中触发的反应 → 正在结算的技能（hitSrc）；
@@ -61,6 +62,8 @@ export class Ledger {
     let s = this.src.get(key);
     if (!s) this.src.set(key, (s = { eff: 0, over: 0, hits: 0, kills: 0, direct: 0, secondary: 0 }));
     s.eff += eff;
+    const m = Math.floor(this.run.time / 60);
+    this.perMin[m] = (this.perMin[m] || 0) + eff;
     s.over += over;
     s.hits++;
     if (opts && opts.direct) s.direct += eff;
@@ -95,6 +98,7 @@ export class Ledger {
       total, overkill: rows.reduce((a, r) => a + r.over, 0), kills: this.kills,
       rows: rows.map((r) => ({ ...r, eff: Math.round(r.eff), over: Math.round(r.over), direct: Math.round(r.direct), secondary: Math.round(r.secondary), share: total ? r.eff / total : 0 })),
       reactions: { ...this.reactions },
+      perMin: Array.from(this.perMin, (v) => Math.round(v || 0)),
     };
   }
 }

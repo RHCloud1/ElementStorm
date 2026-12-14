@@ -110,6 +110,9 @@ export class HudScene extends Phaser.Scene {
 
     this.add.text(24, XP_BAR_H + 18, '击杀', label);
     this.killText = this.add.text(24, XP_BAR_H + 44, '', value).setStroke(CSS.void, 5);
+    // 元素共鸣阶数（ES-RES-01，功能占位，外观交给 Codex）
+    this.resSig = null;
+    this.resText = this.add.text(24, XP_BAR_H + 86, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
 
     this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
     // 发光文字需要 padding（否则模糊阴影被裁成方块），x 相应右移
@@ -310,6 +313,7 @@ export class HudScene extends Phaser.Scene {
     this.levelText.setText(String(run.level));
     this.timeText.setText(formatTime(run.time));
     this.killText.setText(String(run.kills));
+    if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
 
     this.updateSkills(gs.weapons);
     this.updateEconomy(run);
