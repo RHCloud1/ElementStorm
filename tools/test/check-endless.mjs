@@ -108,8 +108,23 @@ try {
   });
 
   // 死亡 → 战报
-  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.player.invuln = 0; gs.player.shieldT = 0; gs.player.hp = 1; gs.player.takeDamage(10, 'contact'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').reportButton, null, { timeout: 10000 });
+  await page.evaluate(() => {
+    const sm = window.__ES.scene;
+    const gs = sm.getScene('Game');
+    // 别让升级 / 遗物界面把游戏暂停住（宝箱、经验都可能触发）
+    gs.relicPending = 0;
+    gs.xp.pending = 0;
+    gs.pickups.pool.releaseAll();
+    if (sm.isActive('LevelUp')) sm.stop('LevelUp');
+    if (gs.sys.isPaused()) gs.scene.resume();
+    gs.player.invuln = 0; gs.player.shieldT = 0; gs.player.hp = 1; gs.player.takeDamage(10, 'contact');
+  });
+  try {
+    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').reportButton, null, { timeout: 20000 });
+  } catch (e) {
+    report.endDiag = await page.evaluate(() => { const sm = window.__ES.scene; const gs = sm.getScene('Game'); return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), paused: gs.sys.isPaused(), alive: gs.player.alive, over: gs.run.over }; });
+    throw e;
+  }
   report.end = await page.evaluate(async () => {
     const { Save } = await import('./src/systems/save.js');
     const s = window.__ES.scene.getScene('GameOver');
