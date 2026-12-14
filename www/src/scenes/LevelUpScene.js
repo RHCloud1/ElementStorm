@@ -13,6 +13,7 @@ import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { ROUTE_NAMES } from '../config/mains.js';
 import { DRAFT_TOOLS } from '../config/upgrades.js';
+import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 
 const CARD_W = 640;
 const CARD_MIN_H = 150;
@@ -87,6 +88,9 @@ export class LevelUpScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
     this.subtitleText = this.subtitle.text;
+    // 屏蔽融合后的「点这里撤销」（ES-DRAFT-03）
+    this.undo = null;
+    this.subtitle.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (this.undo && !this.picked) this.undoBan(); });
 
     this.showCards(choices, (c) => this.choose(c));
   }
@@ -147,6 +151,35 @@ export class LevelUpScene extends Phaser.Scene {
       });
       this.cardLayer.push(t);
     }
+  }
+
+  // ---- 本局屏蔽融合（ES-DRAFT-03）----
+  banPair(c) {
+    const d = this.draft;
+    if (!d || this.picked || !c.fusion) return;
+    const prev = this.choices;
+    const group = prev.find((x) => x.pairs && x.pairs.includes(c));
+    const idx = prev.indexOf(group);
+    const list = d.blockPair(c.fusion, prev);
+    if (!list) return;
+    Sound.play('pick');
+    const els = c.fusion.els.map((el) => (ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el }).name).join(' + ');
+    this.undo = { key: c.fusion.key, prev, els };
+    this.choices = list;
+    const g2 = list[idx];
+    if (g2 && g2.pairs && g2.pairs.length) this.openFusions(g2, 0);
+    else this.closeRoutes();
+    this.subtitle.setText(`本局已屏蔽 ${els} · 点这里撤销`);
+  }
+
+  undoBan() {
+    const u = this.undo;
+    if (!u) return;
+    this.draft.unblockPair(u.key);
+    this.choices = u.prev;
+    this.undo = null;
+    Sound.play('pick');
+    this.closeRoutes();
   }
 
   // ---- 工具栏（ES-DRAFT-02）----
@@ -364,6 +397,14 @@ export class LevelUpScene extends Phaser.Scene {
     }).setOrigin(0, 0);
     items.push(desc);
 
+    // 融合候选卡右上角「本局屏蔽」（ES-DRAFT-03，独立触控区，不会选中这张卡）
+    let ban = null;
+    if (this.draft && c.kind === 'fusion' && c.fusion && !c.pairs) {
+      ban = this.add.text(CARD_W / 2 - 14, top + PAD_TOP + TITLE_H / 2, '本局屏蔽', {
+        fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffb3b3', backgroundColor: CSS.void, padding: { x: 10, y: 6 },
+      }).setOrigin(1, 0.5);
+      items.push(ban);
+    }
     // 底行：左边提示（反应 / 本关增强 / 觉醒档数），右边"详情"
     const rowY = m.h / 2 - PAD_BOTTOM - HINT_H / 2;
     let hint = null;
@@ -399,6 +440,12 @@ export class LevelUpScene extends Phaser.Scene {
       const ly = p.y - card.y;
       return lx >= chip.x - chip.width - 10 && lx <= chip.x + 10 && Math.abs(ly - chip.y) <= chip.height / 2 + 10;
     };
+    const inBan = (p) => {
+      if (!ban) return false;
+      const lx = p.x - card.x;
+      const ly = p.y - card.y;
+      return lx >= ban.x - ban.width - 8 && lx <= ban.x + 8 && Math.abs(ly - ban.y) <= ban.height / 2 + 8;
+    };
     card.on('pointerover', () => highlight(true));
     card.on('pointerdown', () => {
       this.armed = card;
@@ -416,6 +463,10 @@ export class LevelUpScene extends Phaser.Scene {
       if (this.time.now - this.openedAt < ACCEPT_DELAY) return;
       if (inChip(p)) {
         this.openDetail(c);
+        return;
+      }
+      if (inBan(p)) {
+        this.banPair(c);
         return;
       }
       onChoose();

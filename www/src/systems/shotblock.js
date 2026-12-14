@@ -70,3 +70,37 @@ export function blockCone(scene, ox, oy, angle, L, half) {
   }
   return n;
 }
+
+// 光守「截光」（第六轮评审 docs/art/element-review-06.md）：找预计最早命中主角的敌方子弹（任意方向；远离 / 擦身而过的不算），
+// 返回 { shot, t }；没有返回 null。只看会飞的子弹（射线、地面技能、预警圈不在这两张表里，本来就拦不了）。
+export function soonestThreat(scene, player, maxT = 1.5) {
+  let best = null;
+  let bestT = maxT;
+  for (const list of lists(scene)) {
+    if (!list) continue;
+    for (const s of list) {
+      if (!(s.life > 0)) continue;
+      const rx = s.x - player.x;
+      const ry = s.y - player.y;
+      const vv = (s.vx || 0) ** 2 + (s.vy || 0) ** 2;
+      if (vv < 1) continue;
+      const tc = -(rx * s.vx + ry * s.vy) / vv; // 最近点的时间
+      if (tc < 0 || tc > s.life || tc >= bestT) continue; // 已经在远离 / 飞不到
+      const cx = rx + s.vx * tc;
+      const cy = ry + s.vy * tc;
+      const hitR = (s.radius ?? s.r ?? 10) + player.radius;
+      if (cx * cx + cy * cy > hitR * hitR) continue; // 擦身而过
+      bestT = tc;
+      best = s;
+    }
+  }
+  return best ? { shot: best, t: bestT } : null;
+}
+
+export function shatterLight(scene, s, color) {
+  s.life = 0;
+  s.glow.setVisible(false);
+  s.core.setVisible(false);
+  scene.combat.burst(s.x, s.y, color, 6, 'spark', { speed: 200, life: 260, scale: 0.5 });
+  scene.shotsIntercepted = (scene.shotsIntercepted || 0) + 1; // 测试脚本读取
+}

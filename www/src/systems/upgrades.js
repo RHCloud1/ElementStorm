@@ -23,6 +23,7 @@ export class UpgradeSystem {
     this.banned = new Set();   // 'weapon:flame' / 'passive:area'
     this.lockKey = null;       // 锁定的卡（下次升级必出，出现过的那一轮结束后清掉）
     this.lockShown = false;    // 锁定的卡已经出现在当前这一轮
+    this.blockedPairs = new Set(); // 本局屏蔽的融合配方（ES-DRAFT-03，pair.key = 两个元素 id 排序拼接），进快照
     this.run = null;           // GameScene 设置（跳过给金币）
     this.extraMods = null;     // () => [属性修正]，排在被动后面（遗物，systems/relics.js）
     this.baseMods = [];        // 属性修正，排在被动前面（全局天赋，systems/talents.js）
@@ -207,7 +208,7 @@ export class UpgradeSystem {
       if (!inst.fused && !inst.locked && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst);
     }
     for (const pair of PAIRS) {
-      if (pair.reserved) continue;
+      if (pair.reserved || this.blockedPairs.has(pair.key)) continue; // 本局屏蔽（ES-DRAFT-03）
       const host = w.owned.get(pair.host);
       if (!host || host.fused || host.locked || host.id === w.starter) continue;
       // 主体也要满级（光不再是"万能主体"，用户 12-12：光变普通元素）
@@ -301,12 +302,7 @@ export class UpgradeSystem {
       if (card) picked.push(...pool.splice(pool.indexOf(card), 1));
     };
     if (awake) picked.push(awake);
-    if (pairs.length) {
-      const [first] = pairs;
-      picked.push({ ...first, pairs, icon: pairs.length > 1 ? '融' : first.icon, name: pairs.length === 1 ? first.name : '选择融合',
-        desc: pairs.length === 1 ? first.desc : pairs.map(p => p.name).join(' · '),
-        hint: pairs.length === 1 ? '查看材料并确认' : '共 ' + pairs.length + ' 种搭配 · 自选一组' });
-    }
+    if (pairs.length) picked.push(this.groupFusion(pairs));
     // 同时有两个里程碑时，最后一位仍允许被动或新元素，避免强制融合。
     if (learning >= 2 && picked.length < 2) take(c => c.kind === 'weapon' && !c.isNew);
     if (!learning && !picked.length) take(c => c.kind === 'weapon');
@@ -316,6 +312,51 @@ export class UpgradeSystem {
       [picked[i], picked[j]] = [picked[j], picked[i]];
     }
     return picked;
+  }
+
+  // 融合候选合成一张卡（点开后分页挑一组）
+  groupFusion(pairs) {
+    const [first] = pairs;
+    return { ...first, pairs, icon: pairs.length > 1 ? '融' : first.icon, name: pairs.length === 1 ? first.name : '选择融合',
+      desc: pairs.length === 1 ? first.desc : pairs.map(p => p.name).join(' · '),
+      hint: pairs.length === 1 ? '查看材料并确认' : '共 ' + pairs.length + ' 种搭配 · 自选一组' };
+  }
+
+  /**
+   * 本局屏蔽一个融合配方（Codex 第四轮评审 docs/art/element-review-04.md）：这一局任何选牌入口都不再出现这组配方，
+   * 两种材料照样能学、能和别的元素融合；只补被屏蔽的那一格（融合组里还有别的配方就只去掉这一组）。不限次数、不消耗升级。
+   * @module M02
+   * @feature ES-DRAFT-03
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 按 pair.key（两个元素 id 排序）屏蔽，和宿主方向、卡片实例无关；刷新 / 锁定 / 续局都生效；可在本次选牌结束前撤销；下一局清空
+   * @depends M02/fusionChoices draft, M07/LevelUpScene, M08/run-save
+   * @verify tools/test/check-ban.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  blockPair(pair, list) {
+    if (!pair || !pair.key) return null;
+    this.blockedPairs.add(pair.key);
+    const out = list.slice();
+    const idx = out.findIndex((c) => c.pairs && c.pairs.some((p) => p.fusion === pair));
+    if (idx < 0) return out;
+    const rest = out[idx].pairs.filter((p) => p.fusion !== pair);
+    if (rest.length) out[idx] = this.groupFusion(rest);
+    else {
+      const shown = new Set(out.map((c) => UpgradeSystem.keyOf(c)).filter(Boolean));
+      const pool = this.candidates().filter((c) => {
+        const k = UpgradeSystem.keyOf(c);
+        return k && !shown.has(k) && !this.banned.has(k);
+      });
+      const [rep] = weightedSample(pool, 1);
+      out[idx] = rep || this.healCard();
+    }
+    return out;
+  }
+
+  unblockPair(key) {
+    this.blockedPairs.delete(key);
   }
 
   hasMulticastTarget(level) {

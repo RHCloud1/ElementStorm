@@ -19,7 +19,7 @@ import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { skillLabel } from '../systems/ledger.js';
 import { WeaponBase } from './weapon-base.js';
-import { blockSegment } from '../systems/shotblock.js';
+import { blockSegment, soonestThreat, shatterLight } from '../systems/shotblock.js';
 import { drawFireCone, FirePuffs } from './flame.js';
 import { TRAITS, ELEMENTS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
@@ -116,6 +116,7 @@ export class Laser extends WeaponBase {
     this.firePuffs.update(dt, this.palette);
     this.updateSpikes(dt);
     this.updatePools(dt);
+    this.updateIntercept(dt);
 
     for (let i = 0; i < MAX_BEAMS; i++) {
       const b = this.beams[i];
@@ -163,7 +164,7 @@ export class Laser extends WeaponBase {
       b.tickT -= dt;
       if (b.tickT <= 0) {
         b.tickT = Math.max(0, b.tickT + tick);
-        const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
+        const hits = this.interceptHold > 0 && i === 0 ? [] : this.collectHits(b, t, px, py, ux, uy, len, pierce, w); // 截光占用主光束这一下
         const gm = b.guarding ? this.mod('guardMul', 1) : 1; // 折返：转火打近敌加伤
         for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp : 1), px, py, ux, uy, tick);
         this.gust(b, hits, dmg, ux, uy, tick);
@@ -588,7 +589,40 @@ export class Laser extends WeaponBase {
     return near;
   }
 
+  /**
+   * 光守「截光」（第六轮评审 docs/art/element-review-06.md）：每 interceptEvery 秒（首测 0.22，不随咏唱加速）自动打掉预计最早命中你的
+   * 敌方子弹（任意方向，远离 / 擦身而过的不算）。每次拦截占用主光束 interceptHold 秒、这段时间主光束不结算对敌伤害，之后照常打原目标。
+   * 射线、地面技能、预警圈不是子弹，拦不了。
+   * @module M03
+   * @feature ES-LIGHT-02
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只拦预计命中的子弹、最早命中的优先；间隔固定；拦截期间主光束不伤敌；数值为首测值
+   * @depends systems/shotblock.soonestThreat
+   * @verify tools/test/check-ban.mjs（intercept）
+   * @evidence pending
+   * @completed pending
+   */
+  updateIntercept(dt) {
+    const every = this.mod('interceptEvery', 0);
+    if (!(every > 0)) return;
+    if (this.interceptHold > 0) this.interceptHold -= dt;
+    this.interceptT = (this.interceptT ?? 0) - dt;
+    if (this.interceptT > 0) return;
+    const { scene, player, combat } = this.ctx;
+    if (!player.alive) return;
+    const th = soonestThreat(scene, player, 1.5);
+    if (!th) { this.interceptT = 0.05; return; }
+    this.interceptT = every;
+    this.interceptHold = this.mod('interceptHold', 0.08);
+    const pal = this.palette;
+    combat.bolt(player.x, player.y + MUZZLE_Y, th.shot.x, th.shot.y, pal.color, 0xffffff, 0.5, 'arc');
+    shatterLight(scene, th.shot, pal.core);
+    this.intercepts = (this.intercepts || 0) + 1;
+  }
+
   formStats() {
+    if (this.mod('interceptEvery', 0) > 0) return `截光 ${this.intercepts || 0} 发，警戒转火 ${this.guardSwitches || 0} 次`;
     if (!(this.mod('guardRange', 0) > 0)) return null;
     return `警戒转火打近敌 ${this.guardSwitches || 0} 次，锁回原目标 ${this.guardReturns || 0} 次`;
   }

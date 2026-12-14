@@ -50,7 +50,7 @@ export function snapshot(gs) {
     relicPending: gs.relicPending || 0,
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
-    draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice() }, // 升级卡工具（ES-DRAFT-02）
+    draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice(), blockedPairs: [...gs.upgrades.blockedPairs] }, // 升级卡工具（ES-DRAFT-02）
     hp: gs.player.hp,
     contactDR: gs.player.contactDR || 0,
     bossIndex: bd.boss && !bd.boss.dead ? bd.bossIndex - 1 : bd.bossIndex, // 正在打的 Boss 恢复后重新出现
@@ -148,6 +148,7 @@ export function restore(gs, snap) {
     u.lockKey = snap.draft.lockKey || null;
     u.lockShown = !!snap.draft.lockShown;
     u.history = Array.isArray(snap.draft.history) ? snap.draft.history.slice() : [];
+    u.blockedPairs = new Set(snap.draft.blockedPairs || []); // 本局屏蔽的融合（ES-DRAFT-03），旧快照没有 = 空
   }
   gs.upgrades.recalcPlayer();
   const p = gs.player;

@@ -191,10 +191,16 @@ export class ChainLightning extends WeaponBase {
     const inView = enemies.list.filter((e) => !e.dead && view.contains(e.x, e.y));
     let x;
     let y;
+    // 第四轮评审（docs/art/element-review-04.md ES-VFX-04）：每道天雷重新选目标，Boss 优先，其次精英，再随机普通怪；
+    // 落点主目标吃 skyMainMul（首测 1.65），周边仍是 skyMul，主目标只算一次——补单体、不全屏增伤
+    let tgt = null;
     if (inView.length) {
-      const e = inView[(rand() * inView.length) | 0];
-      x = e.x;
-      y = e.y;
+      const bosses = inView.filter((e) => e.boss);
+      const elites = bosses.length ? bosses : inView.filter((e) => e.elite);
+      const pool = elites.length ? elites : inView;
+      tgt = pool[(rand() * pool.length) | 0];
+      x = tgt.x;
+      y = tgt.y;
     } else {
       x = view.x + rand() * view.width;
       y = view.y + rand() * view.height;
@@ -205,9 +211,15 @@ export class ChainLightning extends WeaponBase {
     combat.shockwave(x, y, this.mod('skyRadius', 70) * player.stats.areaMul, pal.core);
     combat.burst(x, y, pal.core, 8, 'spark', { speed: 280, life: 260, scale: 0.8 });
     const R = this.mod('skyRadius', 70) * player.stats.areaMul;
-    const dmg = this.stats.damage * player.stats.damageMul * this.mod('skyMul', 1);
+    const base = this.stats.damage * player.stats.damageMul;
+    const dmg = base * this.mod('skyMul', 1);
+    if (tgt && !tgt.dead) {
+      this.hit(tgt, base * this.mod('skyMainMul', 1.65), x, y, 0, { noTrait: true });
+      if (!tgt.dead) combat.status.shock(tgt);
+      this.skyMainHits = (this.skyMainHits || 0) + 1;
+    }
     for (const e of grid.queryCircle(x, y, R, this._near2 || (this._near2 = []))) {
-      if (e.dead) continue;
+      if (e.dead || e === tgt) continue;
       this.hit(e, dmg, x, y, 0, { small: true, noTrait: true });
       if (!e.dead) combat.status.shock(e);
     }

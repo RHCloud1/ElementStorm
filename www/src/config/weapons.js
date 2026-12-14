@@ -54,13 +54,14 @@ export const WEAPONS = {
     bonusCap: 1,             // 多重施法最多 +1
     holeSpeed: 0.35,         // 满级黑洞：飞行速度倍数（几乎停在敌群里）
     holePull: 340,           // 满级黑洞：把范围内的怪一直吸到中间的速度
+    // 第六轮评审（docs/art/element-review-06.md）：先弱牵引再形成聚怪——Lv1～4 吸力 28 / 65 / 122 / 210（原 120 / 150 / 180 / 215），满级仍按 holePull 340，觉醒 pullMul 照乘
     // 用户 12-12：暗 = 吸（黑洞）；场上只有一个（cooldown = 黑洞消失后再等多久）；升级主要加黑洞范围和吸力；
     // 满级黑洞：完全吸住怪直到消失，最后坍缩。吸力受韧性影响（精英 / Boss / 重型怪吸得慢）
     levels: [
-      { damage: 12, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 120, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%）并把周围的怪吸过来' },
-      { damage: 15, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 150, desc: '黑洞更大，吸力增强' },
-      { damage: 18, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 180, desc: '黑洞更大，吸力增强' },
-      { damage: 22, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 215, desc: '黑洞更大，吸力增强，持续更久' },
+      { damage: 12, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%）并把周围的怪吸过来' },
+      { damage: 15, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
+      { damage: 18, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
+      { damage: 22, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
       { damage: 28, cooldown: 0.7, count: 1, radius: 64, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
     ],
   },

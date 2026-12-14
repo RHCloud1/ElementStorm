@@ -13,7 +13,8 @@ export const MAIN_WEAPONS = [
     ],
     // 设计指导 §2 光的守势 + §8 ES-PILOT-01（试验值）
     alt: { route: 'defense', offer: true, awaken: [
-      { name: '警戒', desc: '敌人靠近到 150 以内时光束转火打它 0.6 秒，原目标留光印、保留一半专注，打完锁回，伤害 ×1.2', mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 0.5 }, dmgMul: 1.2 },
+      // 第六轮评审（docs/art/element-review-06.md）：光守加「截光」——每 0.22 秒自动打掉预计最早命中你的敌方子弹（首测值）
+      { name: '警戒', desc: '敌人靠近到 150 以内时光束转火打它 0.6 秒，原目标留光印、保留一半专注，打完锁回；另外每 0.22 秒自动打掉一颗快要打中你的敌方子弹（截光），伤害 ×1.2', mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 0.5, interceptEvery: 0.22 }, dmgMul: 1.2 },
       { name: '折返', desc: '转火打近敌的伤害 ×1.5，锁回原目标时专注全部保留，伤害 ×1.2', mods: { guardMul: 1.5, guardKeep: 1 }, dmgMul: 1.2 },
     ] } },
   { id: 'voidorb', route: 'offense', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
