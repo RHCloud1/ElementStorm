@@ -16,6 +16,7 @@ import { Sandstorm } from './sandstorm.js';
 import { Toxnet } from './toxnet.js';
 import { Rodpillar } from './rodpillar.js';
 import { Tornado } from './tornado.js';
+import { Tempest } from './tempest.js';
 import { Flame } from './flame.js';
 import { WEAPONS } from '../config/weapons.js';
 
@@ -39,6 +40,7 @@ export const REGISTRY = {
   rodpillar: Rodpillar,
   vacuum: Vacuum,
   tornado: Tornado,
+  tempest: Tempest,
 };
 
 export class WeaponManager {

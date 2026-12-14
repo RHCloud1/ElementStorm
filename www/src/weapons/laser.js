@@ -13,6 +13,7 @@
 // 目标选择（用户最终版）：离玩家最近的，但精英 / Boss 优先——范围内有精英或 Boss 就打最近的那只，正在打小怪时精英 / Boss 进入范围会立刻转过去；融合光束射程至少 ×1.3
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
+import { Sound } from '../systems/sound.js';
 import { knockFalloff } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
@@ -622,6 +623,7 @@ export class Laser extends WeaponBase {
       s.setPosition(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 14).setTint(ELEMENTS.earth.core).setScale(s.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
     }
     this.spikeDust.emitParticleAt(x, y, 6);
+    Sound.play('rock');
     combat.shockwave(x, y, R, ELEMENTS.earth.color);
     this.hit(t, dmg * this.mod('rockMul', 1.5), px, py, 0, { noTrait: true });
     const push = this.mod('rockPush', 260);

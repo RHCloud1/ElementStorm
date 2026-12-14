@@ -70,9 +70,9 @@ report.debug = await page.evaluate(async () => {
   res.afterThird = [...dbg.sel];
   dbg.sel = [];
   dbg.draw();
-  // 不冲突：旋风 + 火焰旋风 + 雷暴旋风 + 漩涡 + 沙尘暴 同时存在
+  // 不冲突：旋风 + 火焰旋风 + 雷暴旋风 + 暴风雨 + 沙尘暴 同时存在（12-14：漩涡换成暴风雨）
   dbg.toggleSkill('tornado');
-  for (const n of ['火焰旋风', '雷暴旋风', '漩涡', '沙尘暴', '炎链']) dbg.togglePair(PAIRS.find((p) => p.name === n));
+  for (const n of ['火焰旋风', '雷暴旋风', '暴风雨', '沙尘暴', '炎链']) dbg.togglePair(PAIRS.find((p) => p.name === n));
   dbg.toggleSkill('chain'); // 炎链之后再拿普通连锁闪电
   dbg.toggleAwakened(MAIN_WEAPONS.find((m) => m.id === 'chain')); // 觉醒版也同时存在
   res.keys = [...w.owned.keys()];

@@ -11,6 +11,7 @@ export class ElementTraits {
     this.status = combat.status;
     this.grid = combat.enemies.grid;
     this._near = [];
+    this.stunMul = 1; // combat.hit 设置：这一击的眩晕时间倍数（岩盾：越远越短）
   }
 
   knockbackMul(element) {
@@ -27,7 +28,7 @@ export class ElementTraits {
     else if (element === 'water') st.wet(e);
     else if (element === 'thunder') st.shock(e);
     else if (element === 'poison') this.poison(e, amount, lv);
-    else if (element === 'earth') st.stun(e, TRAITS.earth.time + TRAITS.earth.perLevel * (lv - 1));
+    else if (element === 'earth') st.stun(e, (TRAITS.earth.time + TRAITS.earth.perLevel * (lv - 1)) * this.stunMul);
   }
 
   poison(e, amount, lv) {
@@ -53,7 +54,7 @@ export class ElementTraits {
         if (!e.dead) this.poison(e, amount, lv);
         break;
       case 'earth':
-        if (!e.dead) st.stun(e, t.time + t.perLevel * (lv - 1));
+        if (!e.dead) st.stun(e, (t.time + t.perLevel * (lv - 1)) * this.stunMul);
         break;
       case 'thunder':
         if (!e.dead) st.shock(e);

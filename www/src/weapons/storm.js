@@ -98,7 +98,7 @@ export class Storm extends WeaponBase {
     const { player, combat } = this.ctx;
     const d = this.def;
     const el = ELEMENTS.thunder;
-    combat.bolt(t.x + (Math.random() - 0.5) * 60, t.y - 260, t.x, t.y, el.color, el.core, 1.0);
+    combat.bolt(t.x + (Math.random() - 0.5) * 60, t.y - 260, t.x, t.y, el.color, el.core, 1.0, 'thunder');
     combat.flash(t.x, t.y, 70, ELEMENTS.water.color, 0.6, 160);
     const x = t.x;
     const y = t.y;

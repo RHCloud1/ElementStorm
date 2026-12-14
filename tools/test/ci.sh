@@ -1,7 +1,7 @@
 #!/bin/sh
 # GitHub Actions 里跑的检查（12-13：测试机过期了，改在构建前由 CI 跑）。在仓库根目录运行。
 #   1) 所有游戏 JS 做语法检查（node --check，按 ES 模块）
-#   2) 起静态服务，无头浏览器跑 check-1213 / check-fusions / smoke，页面报错就失败
+#   2) 起静态服务，无头浏览器跑 check-1213 / check-1214 / check-fusions / smoke，页面报错或断言失败就失败
 # 需要：node、playwright（工作流里装）。截图输出到 $1（默认 ci-shots/）。
 set -eu
 out=$(mkdir -p "${1:-ci-shots}" && cd "${1:-ci-shots}" && pwd)
@@ -28,7 +28,7 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-1213 smoke; do
+for t in check-1213 check-1214 smoke; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"

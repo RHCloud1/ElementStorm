@@ -3,6 +3,7 @@
 // Lv5：龙卷风变大，吹得更远。
 // 外观（参考亚索的龙卷风）：灰白色漏斗 tornado 贴图两层（一层水平翻转，交替淡入淡出模拟旋转）+ 左右摆动，
 // 脚下绿色风旋(blade) + 绿色风痕粒子；融合后漏斗带上材料元素色，粒子/光晕用材料色。
+import { Sound } from '../systems/sound.js';
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -28,8 +29,8 @@ const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰�
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
 export class Tornado extends WeaponBase {
-  constructor(ctx) {
-    super(ctx, 'tornado');
+  constructor(ctx, id = 'tornado') {
+    super(ctx, id); // 暴风雨（weapons/tempest.js）复用龙卷风的全部逻辑
     this.timer = 0.5;
     this.time = 0;
     const scene = ctx.scene;
@@ -59,6 +60,7 @@ export class Tornado extends WeaponBase {
       const want = this.stats.count + Math.min(d.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
       const count = Math.min(d.maxPerCast, want, d.maxAlive - this.pool.size);
       for (let i = 0; i < count; i++) this.spawn(i, count);
+      if (count > 0) Sound.play('whoosh'); // 12-14 用户：风用呼啸声
     }
     this.updateTornados(dt);
   }
@@ -101,6 +103,7 @@ export class Tornado extends WeaponBase {
     t.halo.setTint(pal.accent);
     for (const o of t.parts) o.setVisible(true);
     t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
+    return t;
   }
 
   // 吸怪的龙卷风（漩涡 / Lv5）结束时：把吸住的怪往远离玩家的方向抛出去（用户），抛飞期间也不造成碰撞伤害

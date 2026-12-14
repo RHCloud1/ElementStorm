@@ -63,7 +63,7 @@ export class Combat {
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
     this.hitSeq++;
-    Sound.play('hit');
+    if (!opts.small) Sound.play('hit'); // 持续伤害的小数字（黑洞 / 领域每跳）不响，免得一直哒哒哒
     const w = opts.weapon;
     // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
     const element = (w.fused && ELEMENTS[w.fused] ? w.fused : null) || w.def.element;
@@ -73,7 +73,8 @@ export class Combat {
     o.direct = true;
     o.fromX = opts.fromX;
     o.fromY = opts.fromY;
-    o.knockback = (opts.knockback || 0) * (element ? this.traits.knockbackMul(element) : 1);
+    o.knockback = (opts.knockback || 0) * (element && !opts.rawKnock ? this.traits.knockbackMul(element) : 1);
+    this.traits.stunMul = opts.stunMul ?? 1;
     o.small = opts.small || false;
     o.weapon = w;
     o.fx = element || w.def.mainElement || 'light'; // 没有元素的命中来自主武器（光 / 暗）→ 对应击杀特效
@@ -118,6 +119,7 @@ export class Combat {
     }
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
+    this.traits.stunMul = 1;
   }
 
   // 融合技能的第二个元素（主体自己的元素 / 合成技能组合里的另一个元素）；不是融合技能返回 null
@@ -227,8 +229,9 @@ export class Combat {
 
   // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），
   // 避免逐段画线时接头处重叠变亮（像螺丝拧在一起）。三层：外层宽柔光 + 中层主色 + 白热细芯，200ms 淡出。
-  bolt(x1, y1, x2, y2, color, core, width = 1) {
-    Sound.play('thunder');
+  // sfx：'thunder' 落雷（天雷 / 雷暴 / Boss）、'zap' 闪电出手、'arc' 小电弧；不传按粗细选（12-14 用户：闪电声音分几种、多了不能吵）
+  bolt(x1, y1, x2, y2, color, core, width = 1, sfx) {
+    Sound.play(sfx || (width >= 1.4 ? 'thunder' : width >= 0.9 ? 'zap' : 'arc'));
     const g = this.bolts.obtain();
     if (!g) return;
     const pts = this.boltPath(x1, y1, x2, y2);

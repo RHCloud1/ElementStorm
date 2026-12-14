@@ -86,6 +86,8 @@ export class WeaponBase {
     o.color = this.palette.text;
     o.small = extra?.small || false;
     o.noTrait = extra?.noTrait || false;
+    o.rawKnock = extra?.rawKnock || false;   // 击退不再 × 元素击退倍率（岩盾按像素算好的击退）
+    o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg, o);
   }
 

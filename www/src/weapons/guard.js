@@ -5,12 +5,15 @@
 //   被融合消耗时碰撞减伤保留（材料的防御并入，融合不变弱）。
 // 外观：身边环绕的圆润石块（数量 = 减伤档位）；震地 = 一圈岩刺破土伸出又下沉 + 冲击环 + 尘土 + 脚下暗色裂痕 + 震屏。
 // 融合 mods：quakeRadiusMul pulseMul frostAura frostSlow quakeChill（冻土）。
+// 12-14（用户）：击退做成反比例函数（core/math.js inverseFalloff），贴身的怪直接震到第二环外，越远越不明显、只有个小眩晕；
+// 震地 / 冰震各自的音效（systems/sound.js quake / icequake）；冻土参考"玄冰阵"：脚下常驻旋转的冰阵法阵，冰震时法阵亮起、外缘冒出冰晶柱。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { ELEMENTS } from '../config/elements.js';
 import { blockCircle } from '../systems/shotblock.js';
-import { knockFalloff } from '../core/math.js';
+import { inverseFalloff, KB_PER_PX } from '../core/math.js';
+import { Sound } from '../systems/sound.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_STONES = 4;
@@ -33,6 +36,7 @@ export class Guard extends WeaponBase {
     }
     this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 72);
     this.crack = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow).setVisible(false);
+    this.flareT = 0; // 冻土法阵震地时的闪亮
     this._near = [];
   }
 
@@ -107,6 +111,7 @@ export class Guard extends WeaponBase {
       this.iceT = 0;
     }
     const on = player.alive;
+    this.updateArray(dt, R, on);
     if (on) {
       this.iceT -= dt;
       while (this.iceT <= 0) {
@@ -145,6 +150,28 @@ export class Guard extends WeaponBase {
     }
   }
 
+  // 玄冰阵法阵：脚下两层冰阵（外层慢转、内层反转），平时淡淡发光，冰震时闪亮（flareT）
+  updateArray(dt, R, on) {
+    const { player, scene } = this.ctx;
+    if (!this.array) {
+      this.array = scene.add.image(0, 0, 'icearray').setDepth(DEPTH.shadow).setBlendMode(ADD).setTint(ELEMENTS.ice.color);
+      this.array2 = scene.add.image(0, 0, 'icearray').setDepth(DEPTH.shadow).setBlendMode(ADD).setTint(0xd8f4ff);
+      this.arrayT = 0;
+    }
+    this.array.setVisible(on);
+    this.array2.setVisible(on);
+    if (!on) return;
+    this.arrayT += dt;
+    this.flareT = Math.max(0, this.flareT - dt);
+    const flare = this.flareT / 0.45;
+    const sc = (R * 2) / 240;
+    const breathe = 0.3 + Math.sin(this.arrayT * 2.2) * 0.06;
+    this.array.setPosition(player.x, player.y + 10).setScale(sc * (1 + flare * 0.06)).setRotation(this.arrayT * 0.35)
+      .setAlpha(Math.min(1, breathe + flare * 0.7));
+    this.array2.setPosition(player.x, player.y + 10).setScale(sc * 0.5).setRotation(-this.arrayT * 0.8)
+      .setAlpha(Math.min(1, breathe * 0.8 + flare * 0.6));
+  }
+
   // 开始一次震地：第一段立刻，后面的段每隔 waveGap 秒
   quake() {
     this.quakeCount = (this.quakeCount || 0) + 1; // 测试脚本读取
@@ -167,18 +194,23 @@ export class Guard extends WeaponBase {
     const pal = this.palette;
     const r = this.radiusOf(i);
     const dmg = s.damage * player.stats.damageMul;
+    const reach = this.radiusOf(1) + this.def.reachPad; // 贴身的怪被推开这么远 = 第二环外（满级 117 + 14）
     this.waveHits = (this.waveHits || 0);
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
       if (e.dead) continue;
       this.waveHits++;
-      // 用户 12-13：击飞太远 → 一次震地（多段）每只怪只被击退一次（第一段打到它的那段），
-      // 力度跟距离成反比：贴身的飞得远（约 55 像素），边缘的只轻推一下
+      // 一次震地（多段）每只怪只被击退一次（第一段打到它的那段）；
+      // 推开距离 = (reach - 距离) × (1 - t)/(1 + 2t)，t 从"贴身"（主角半径 + 怪的半径）0 → 这段半径 1：
+      // 贴身的怪正好被推到第二环外，往外迅速变弱，边缘 ≈ 0；
+      // 眩晕同样按距离：贴身完整眩晕，边缘只有 1/4（冻土的融合同样适用，仍然是土的形态）
+      const dist = Math.hypot(e.x - player.x, e.y - player.y);
+      const f = inverseFalloff(dist, r, player.radius + e.radius, 2);
       let kb = 0;
       if (e.quakeMark !== this.quakeTag) {
         e.quakeMark = this.quakeTag;
-        kb = this.def.knock * knockFalloff(Math.hypot(e.x - player.x, e.y - player.y), r);
+        kb = Math.max(0, reach - dist) * f * KB_PER_PX;
       }
-      this.hit(e, dmg, player.x, player.y, kb); // × 土的击退倍率 2
+      this.hit(e, dmg, player.x, player.y, kb, { rawKnock: true, stunMul: 0.25 + 0.75 * f });
       // 重力震地（暗土）：被震到的敌人被重力压住减速
       const gs = this.mod('gravSlow', 0);
       if (gs > 0 && !e.dead) {
@@ -195,7 +227,17 @@ export class Guard extends WeaponBase {
       this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, k * 0.012);
     }
     combat.shockwave(player.x, player.y, r, this.mainColor);
-    combat.burst(player.x, player.y, pal.core, 8 + i * 4, 'ember', { speed: 200 + i * 80, life: 450, scale: 0.9 });
+    if (this.fused === 'ice') {
+      // 玄冰阵：法阵亮起、冰屑向上溅、一圈寒雾
+      Sound.play('icequake', i);
+      this.flareT = 0.45;
+      combat.flash(player.x, player.y, r * 2.2, ELEMENTS.ice.color, 0.55, 260);
+      combat.burst(player.x, player.y, 0xe6f7ff, 10 + i * 4, 'shard', { speed: 240 + i * 70, life: 520, scale: 0.28 });
+      combat.burst(player.x, player.y, ELEMENTS.ice.color, 6 + i * 3, 'glow', { speed: 120 + i * 50, life: 600, scale: 0.35 });
+    } else {
+      Sound.play('quake', i);
+      combat.burst(player.x, player.y, pal.core, 8 + i * 4, 'ember', { speed: 200 + i * 80, life: 450, scale: 0.9 });
+    }
     this.crack.setVisible(true).setPosition(player.x, player.y + 12).setScale((r * 2) / 128, r / 128).setAlpha(0.8);
     this.crackT = 0.6;
     scene.cameras.main.shake(80 + i * 30, 0.003 + i * 0.0015);
@@ -205,8 +247,12 @@ export class Guard extends WeaponBase {
     const k = this.spikes.obtain();
     if (!k) return;
     k.t = -delay;
-    k.base = 0.75 + Math.random() * 0.35;
-    k.setPosition(x, y).setTint(this.mainColor).setScale(k.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
+    // 冻土：冰晶柱（shard 贴图，细高、带一点发光）；其它：岩刺
+    const ice = this.fused === 'ice';
+    k.setTexture(ice ? 'shard' : 'spike');
+    k.base = ice ? 0.7 + Math.random() * 0.5 : 0.75 + Math.random() * 0.35;
+    k.setPosition(x, y).setTint(ice ? (Math.random() < 0.5 ? ELEMENTS.ice.color : 0xd8f4ff) : this.mainColor)
+      .setScale(k.base, 0.01).setAlpha(1).setFlipX(Math.random() < 0.5);
   }
 
   updateSpikes(dt) {
@@ -238,5 +284,9 @@ export class Guard extends WeaponBase {
     this.spikes.forEachActive((k) => this.spikes.release(k));
     this.crack.setVisible(false);
     if (this.iceSpikes) this.iceSpikes.releaseAll();
+    if (this.array) {
+      this.array.setVisible(false);
+      this.array2.setVisible(false);
+    }
   }
 }

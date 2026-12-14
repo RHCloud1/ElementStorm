@@ -48,9 +48,22 @@ export function formatTime(seconds) {
   return `${m < 10 ? '0' : ''}${m}:${r < 10 ? '0' : ''}${r}`;
 }
 
-// 土系击退的距离衰减（用户 12-13：击飞距离跟怪和中心的距离成反比——靠得近的飞得远，边缘的只轻轻推一下）
-// d = 怪到震源的距离，r = 这次震地的半径；返回击退力度倍数：中心 1.2 → 边缘 0.15
-export function knockFalloff(d, r) {
-  const t = r > 0 ? clamp(d / r, 0, 1) : 1;
-  return 0.15 + 1.05 * (1 - t);
+// 土系击退的距离衰减（用户 12-13：击飞距离跟怪和中心的距离成反比——靠得近的飞得远，边缘的只轻轻推一下；
+// 12-14：近距离再远一点，做成反比例函数，越远效果越不明显）。t = d / r（0 中心 → 1 边缘）：
+//   inverseFalloff = (1 - t) / (1 + k·t)，k = 3：中心 1 → t=0.1 0.69 → t=0.3 0.37 → t=0.5 0.2 → 边缘 0
+//   d0：从这个距离开始算衰减（岩盾用"贴身"距离 = 主角半径 + 怪的半径，贴着主角的怪 t = 0）
+export function inverseFalloff(d, r, d0 = 0, k = 3) {
+  const t = r > d0 ? clamp((d - d0) / (r - d0), 0, 1) : 1;
+  return (1 - t) / (1 + k * t);
 }
+// 击退力度倍数：中心 1.45 → 边缘 0.08
+export function knockFalloff(d, r) {
+  return 0.08 + 1.37 * inverseFalloff(d, r);
+}
+// 眩晕倍数：中心 1（完整眩晕）→ 边缘 0.25（只有个小眩晕）
+export function stunFalloff(d, r) {
+  return 0.25 + 0.75 * inverseFalloff(d, r);
+}
+// 击退速度 → 实际被推开的距离：enemy-manager 里击退速度每秒 ×e^-8 衰减，60 帧下总位移 ≈ 速度 × 0.1335；
+// 想把怪推开 px 像素，给的击退速度 = px × KB_PER_PX（再 × 敌人的击退抗性 / 韧性）
+export const KB_PER_PX = 7.5;

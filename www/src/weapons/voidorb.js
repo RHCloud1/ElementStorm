@@ -1,18 +1,25 @@
 // 主武器 · 暗（虚空）：向最近的敌人发射缓慢飞行的虚空球，球内的敌人每 tick 秒受伤（附带最大生命百分比），
-// 周围 pullRange 内的敌人被吸向球心；Lv5 黑洞：几乎停在敌群里，消失前一直把周围的怪吸到中间（holePull），最后坍缩重创。
+// 事件视界（半径 × horizon）内的敌人被吸向球心；Lv5 黑洞：几乎停在敌群里，消失前一直把周围的怪吸到中间（holePull），最后坍缩重创。
 // 吸力 × 敌人韧性 ccMul（精英 0.5、Boss 0.3、重型怪 0.5～0.8；用户：所有控制效果都受韧性影响，越强的怪韧性越高）。
 // 和激光（持续单体）不分强弱，玩法不同：慢、群体、控制、打厚血怪。
 // 外观：黑色球心（普通混合，真正"吃掉"光）+ 深紫光晕 + 旋转的品红边环 + 被吸进去的紫色碎光；坍缩 = 大环向内收缩 + 闪光。
+// 12-14（用户：吸附范围太大，只能吸事件视界内的怪；打到第一个怪再扩散开来；声音不好；动画参考"黑洞枪"）：
+//   小球飞出去，碰到的第一只怪处展开（没碰到就在落点展开）→ 一圈向外扩散的冲击环；
+//   只吸事件视界（看得见的旋涡范围 = 半径 × horizon）以内的怪，视界里的怪一边被吸一边绕着转（旋进去）；
+//   外观：快速旋转的紫色螺旋旋涡（vortex 贴图两层）+ 黑色球心 + 光子环；音效：展开 hole、持续低鸣 vortex、坍缩 implode。
 import { Pool } from '../core/pool.js';
+import { Sound } from '../systems/sound.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
-const HOLE_MIN = 200;   // 满级黑洞的落点至少离主角这么远
-const PULL_SAFE = 160;  // 球离主角这么近时不吸（再远 80 像素逐渐恢复）
+const VORTEX_TEX_R = 92; // vortex 贴图（192）里旋涡的半径
+const HOLE_MIN = 200;   // 落点（没碰到怪时展开的位置）至少离主角这么远
+const MIN_FLY = 60;     // 小球至少飞这么远才会因为碰到怪而展开（不在主角脸上展开）
 const FLY_SPEED = 520;  // 小球飞向落点的速度
+const SWIRL = 1.3;      // 视界内的怪绕着转的速度（相对吸力）
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -28,12 +35,15 @@ export class VoidOrb extends WeaponBase {
       };
       const b = {
         halo: add('glow', DEPTH.projectile, ADD),
-        core: add('glow', DEPTH.projectile + 1),          // 黑色球心（普通混合）
-        ring: add('ring', DEPTH.projectile + 2, ADD),
-        ring2: add('ring', DEPTH.projectile + 2, ADD),
+        shade: add('glow', DEPTH.projectile),             // 视界范围压暗（普通混合的黑）
+        swirl: add('vortex', DEPTH.projectile + 1, ADD),  // 旋涡（紫）
+        swirl2: add('vortex', DEPTH.projectile + 1, ADD), // 旋涡内层（亮）
+        core: add('glow', DEPTH.projectile + 2),          // 黑色球心（普通混合）
+        ring: add('ring', DEPTH.projectile + 3, ADD),     // 飞行中的小球外环
+        ring2: add('ring', DEPTH.projectile + 3, ADD),    // 光子环
         hits: new Map(),
       };
-      b.parts = [b.halo, b.core, b.ring, b.ring2];
+      b.parts = [b.halo, b.shade, b.swirl, b.swirl2, b.core, b.ring, b.ring2];
       return b;
     }, 10);
     this.implosions = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 6);
@@ -136,11 +146,19 @@ export class VoidOrb extends WeaponBase {
     b.hits.clear();
     // 黑洞外观（用户 12-12：暗做成黑洞，和真空射线一样的吸积盘感）：黑色球心 + 倾斜旋转的白黄吸积盘 + 外层淡黑紫光；
     // 融合后内圈用材料元素色（看得出融合了什么）
+    b.sx = player.x;
+    b.sy = player.y - 10;
     b.halo.setTint(this.fused ? pal.color : 0x5a1c8c);
+    b.shade.setTint(0x000000);
+    b.swirl.setTint(this.fused ? pal.color : 0x9b4dff);
+    b.swirl2.setTint(this.fused ? (pal.accent ?? pal.color) : 0xe0c4ff);
     b.core.setTint(0x000000);
-    b.ring.setTint(0xffe2a0);
+    b.ring.setTint(0xe0c4ff);
     b.ring2.setTint(this.fused ? (pal.accent ?? pal.color) : 0xffffff);
     for (const o of b.parts) o.setVisible(true);
+    b.shade.setVisible(false);
+    b.swirl.setVisible(false);
+    b.swirl2.setVisible(false);
     b.motes = this.ctx.combat.emitter('spark', 0xffe2a0, { speed: 40, life: 300, scale: 0.55 });
   }
 
@@ -149,12 +167,29 @@ export class VoidOrb extends WeaponBase {
     this.pool.release(b);
   }
 
+  // 小球展开成黑洞：一圈向外扩散的冲击环 + 闪光 + 展开音效（从这里开始吸 / 伤害 / 计寿命）
+  open(b) {
+    const { combat } = this.ctx;
+    b.flying = false;
+    b.age = 0;
+    b.swirl.setVisible(true);
+    b.swirl2.setVisible(true);
+    b.shade.setVisible(true);
+    b.ring.setVisible(false);
+    const h = b.r * this.def.horizon;
+    combat.flash(b.x, b.y, h * 2.4, 0x7a3cff, 0.7, 240);
+    combat.shockwave(b.x, b.y, h * 1.25, this.fused ? this.palette.color : 0xb57aff);
+    combat.burst(b.x, b.y, 0xe0c4ff, 10, 'spark', { speed: 300, life: 260, scale: 0.7 });
+    Sound.play('hole');
+    this.opened = (this.opened || 0) + 1; // 测试脚本读取
+  }
+
   updateOrbs(dt) {
     const { grid } = this.ctx;
     const d = this.def;
     const near = this._near;
     this.pool.forEachActive((b) => {
-      // 飞行中：小球快速飞向落点（不吸、不伤害、不计寿命）
+      // 飞行中：小球快速飞向落点（不吸、不伤害、不计寿命）；飞出 MIN_FLY 后碰到的第一只怪处展开
       if (b.flying) {
         const dx = b.tx - b.x;
         const dy = b.ty - b.y;
@@ -163,67 +198,85 @@ export class VoidOrb extends WeaponBase {
         if (dd <= step) {
           b.x = b.tx;
           b.y = b.ty;
-          b.flying = false;
-          b.age = 0;
-          this.ctx.combat.flash(b.x, b.y, b.r * 3, 0x7a3cff, 0.7, 220); // 展开的一下
+          this.open(b);
         } else {
           b.x += (dx / dd) * step;
           b.y += (dy / dd) * step;
+          const rs0 = b.r * 0.32;
+          if (Math.hypot(b.x - b.sx, b.y - b.sy) >= MIN_FLY) {
+            for (const e of grid.queryCircle(b.x, b.y, rs0 + 30, near)) {
+              if (e.dead || Math.hypot(e.x - b.x, e.y - b.y) > rs0 + e.radius) continue;
+              this.open(b);
+              break;
+            }
+          }
         }
-        const rs = b.r * 0.32;
-        b.halo.setPosition(b.x, b.y).setScale((rs * 4) / 128).setAlpha(0.6);
-        b.core.setPosition(b.x, b.y).setScale((rs * 2) / 128).setAlpha(1);
-        b.ring.setPosition(b.x, b.y).setScale((rs * 2.6) / RING_TEX_D, (rs * 1.2) / RING_TEX_D).setRotation(this.time * 6).setAlpha(0.9);
-        b.ring2.setPosition(b.x, b.y).setScale((rs * 2) / RING_TEX_D).setAlpha(0.6);
-        if (Math.random() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
-        return;
+        if (b.flying) {
+          const rs = b.r * 0.32;
+          b.halo.setPosition(b.x, b.y).setScale((rs * 4) / 128).setAlpha(0.6);
+          b.core.setPosition(b.x, b.y).setScale((rs * 2) / 128).setAlpha(1);
+          b.ring.setPosition(b.x, b.y).setScale((rs * 2.4) / RING_TEX_D).setRotation(this.time * 6).setAlpha(0.9);
+          b.ring2.setPosition(b.x, b.y).setScale((rs * 1.7) / RING_TEX_D).setAlpha(0.6);
+          if (Math.random() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
+          return;
+        }
       }
       b.age += dt;
       b.life -= dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      const grow = Math.min(1, b.age / 0.25) * Math.min(1, b.life / 0.3 + 0.4);
+      // 展开：0.3 秒从小球扩散到完整大小（先冲过头一点再回来）；快结束时缩小
+      const a = Math.min(1, b.age / 0.3);
+      const pop = a < 1 ? a * (1 + 0.25 * Math.sin(a * Math.PI)) : 1;
+      const grow = Math.max(0.32, pop) * Math.min(1, b.life / 0.3 + 0.4);
       const r = b.r * grow;
+      const h = r * d.horizon;             // 事件视界（旋涡的外缘）
       const pulse = 1 + Math.sin(this.time * 7 + b.maxLife) * 0.05;
-      const tilt = -0.35 + Math.sin(this.time * 0.8 + b.maxLife) * 0.08;
-      b.halo.setPosition(b.x, b.y).setScale((r * 3.8) / 128).setAlpha(0.45);
-      b.core.setPosition(b.x, b.y).setScale((r * 1.9 * pulse) / 128).setAlpha(1);
-      b.ring.setPosition(b.x, b.y).setScale((r * 3 * pulse) / RING_TEX_D, (r * 1.1 * pulse) / RING_TEX_D).setRotation(tilt).setAlpha(0.9);  // 吸积盘（压扁的白黄环）
-      b.ring2.setPosition(b.x, b.y).setScale((r * 2.1) / RING_TEX_D, (r * 2.1) / RING_TEX_D).setRotation(this.time * 3).setAlpha(0.55);   // 光子环（贴着黑心的一圈亮光）
-      // 被吸进去的碎光：从外圈冒出
+      Sound.hold('vortex', 1);
+      b.halo.setPosition(b.x, b.y).setScale((h * 2.6) / 128).setAlpha(0.4);
+      b.shade.setPosition(b.x, b.y).setScale((h * 2.3) / 128).setAlpha(0.55);
+      b.swirl.setPosition(b.x, b.y).setScale(h / VORTEX_TEX_R).setRotation(-this.time * 5.5).setAlpha(0.95);
+      b.swirl2.setPosition(b.x, b.y).setScale((h * 0.72) / VORTEX_TEX_R).setRotation(-this.time * 8.5 + 1).setAlpha(0.75);
+      b.core.setPosition(b.x, b.y).setScale((r * 1.25 * pulse) / 128).setAlpha(1);
+      b.ring2.setPosition(b.x, b.y).setScale((r * 0.95) / RING_TEX_D).setRotation(this.time * 3).setAlpha(0.6);   // 光子环（贴着黑心的一圈亮光）
+      // 被吸进去的碎光：从视界边缘冒出
       if (Math.random() < 0.6) {
-        const a = Math.random() * Math.PI * 2;
-        b.motes.emitParticleAt(b.x + Math.cos(a) * r * 1.6, b.y + Math.sin(a) * r * 1.6, 1);
+        const ang = Math.random() * Math.PI * 2;
+        b.motes.emitParticleAt(b.x + Math.cos(ang) * h, b.y + Math.sin(ang) * h, 1);
       }
 
-      // 吸引：外圈的敌人往球心拉（满级黑洞：一直吸到中间）；× 韧性；被吸的怪不造成碰撞伤害。
-      // 球离主角太近（PULL_SAFE 以内）时不吸——避免把怪吸到主角脸上（用户：负收益）
+      // 吸引：只吸事件视界以内的怪（用户 12-14），一边往中心拉一边绕着转（旋进去）；× 韧性；被吸的怪不造成碰撞伤害。
       const hole = !!this.stats.blackHole;
-      const pr = r * d.pullRange * (hole ? 1.15 : 1);
       const pull = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
-      const pd = Math.hypot(b.x - this.ctx.player.x, b.y - this.ctx.player.y);
-      const safeK = Math.max(0, Math.min(1, (pd - PULL_SAFE) / 80));
-      for (const e of safeK > 0 ? grid.queryCircle(b.x, b.y, pr, near) : []) {
+      for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead || e.airborne > 0) continue;
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const step = Math.min(dist, pull * safeK * (e.ccMul ?? 1) * dt);
+        const cc = e.ccMul ?? 1;
+        const step = Math.min(dist, pull * cc * dt);
         e.x += (dx / dist) * step;
         e.y += (dy / dist) * step;
+        if (dist > r * 0.3) { // 绕着转（离心越近转得越快，看起来是被卷进去）
+          const sw = Math.min(dist * 0.5, pull * SWIRL * cc * dt * Math.min(2, h / dist));
+          e.x += (-dy / dist) * sw;
+          e.y += (dx / dist) * sw;
+        }
+        e.kbX *= 0.5;
+        e.kbY *= 0.5;
         // 满级黑洞：吸到中心附近的怪被完全吸住（锁在中心一圈里，直到黑洞消失；Boss 除外，受韧性）
         if (hole && !e.boss && dist < r * 0.7) {
           e.kbX = 0;
           e.kbY = 0;
-          const k = Math.min(1, (e.ccMul ?? 1) * 6 * dt);
+          const k = Math.min(1, cc * 6 * dt);
           e.x += (b.x - e.x) * k * 0.5;
           e.y += (b.y - e.y) * k * 0.5;
         }
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
       }
-      if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, r); // 冰（永冻奇点）：球挡子弹
-      // 伤害：球内的敌人每 tick 秒一次，附带最大生命百分比
-      for (const e of grid.queryCircle(b.x, b.y, r, near)) {
+      if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹
+      // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比
+      for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead) continue;
         const next = b.hits.get(e);
         if (next !== undefined && b.age < next) continue;
@@ -238,11 +291,12 @@ export class VoidOrb extends WeaponBase {
     });
   }
 
-  // 坍缩：周围敌人被吸到中心并受到 3 倍伤害（+ 最大生命百分比）
+  // 坍缩：视界附近的敌人被吸到中心并受到 3 倍伤害（+ 最大生命百分比）
   collapse(b) {
     const { grid, combat } = this.ctx;
     const pal = this.palette;
-    const R = b.r * 2.6;
+    const R = b.r * this.def.horizon * 1.2;
+    Sound.play('implode');
     for (const e of grid.queryCircle(b.x, b.y, R, this._near)) {
       if (e.dead) continue;
       const k = 0.6 * (e.ccMul ?? 1);

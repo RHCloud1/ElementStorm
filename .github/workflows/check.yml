@@ -1,0 +1,34 @@
+# 只跑游戏检查、不打包（12-14）：推送改动到 main 时自动跑一遍 tools/test/ci.sh（JS 语法 + 无头浏览器回归），
+# 结果截图上传为 artifact ElementStorm-check-shots。打 APK 仍然是 android.yml（手动触发，用户说"构建"才跑）。
+name: Game checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'tools/test/**'
+      - '.github/workflows/check.yml'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        working-directory: tools/test
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Game checks
+        run: ./tools/test/ci.sh check-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ElementStorm-check-shots
+          path: check-shots/

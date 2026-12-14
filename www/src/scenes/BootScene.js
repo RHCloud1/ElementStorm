@@ -12,6 +12,7 @@ export const SPRITE_KEYS = [
   'glow', 'orb', 'spark', 'ember', 'ring', 'gem',
   'wave', 'blade', 'shard', 'beam', 'bloom', 'tornado',
   'item_magnet', 'item_shield', 'item_heal', 'item_bomb', 'spike', 'iceblock', 'boulder',
+  'vortex', 'icearray', 'rain',
 ];
 
 export class BootScene extends Phaser.Scene {

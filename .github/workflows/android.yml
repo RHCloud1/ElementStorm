@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 jobs:
-  # 构建前先检查游戏（12-13：测试机过期了，改在这里跑）：JS 语法 + 无头浏览器跑 check-1213 / smoke / check-fusions，
+  # 构建前先检查游戏（12-13：测试机过期了，改在这里跑）：JS 语法 + 无头浏览器跑 check-1213 / check-1214 / smoke / check-fusions，
   # 有页面报错就不打包。截图作为 artifact ElementStorm-ci-shots 上传。
   check:
     runs-on: ubuntu-latest

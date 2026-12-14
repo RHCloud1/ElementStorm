@@ -49,7 +49,8 @@ export const WEAPONS = {
     speed: 150,              // 飞行速度（慢）
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
     pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
-    pullRange: 2.8,          // 吸引范围 = 半径 × 2.8（用户 12-12：吸附效果增强 2.2 → 2.8）
+    // 12-14（用户：吸附范围太大，只能吸事件视界内的怪）：原来吸引范围 = 半径 × 2.8（满级 × 1.15）→ 只吸视界（旋涡外缘）以内
+    horizon: 1.3,            // 事件视界 = 半径 × 1.3（看得见的旋涡大小；吸、伤害、坍缩都以它为准）
     bonusCap: 1,             // 多重施法最多 +1
     holeSpeed: 0.35,         // 满级黑洞：飞行速度倍数（几乎停在敌群里）
     holePull: 340,           // 满级黑洞：把范围内的怪一直吸到中间的速度
@@ -124,6 +125,27 @@ export const WEAPONS = {
     levels: [
       { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' },
       { damage: 70, cooldown: 4.2, desc: '' }, { damage: 70, cooldown: 4.2, desc: '' },
+    ],
+  },
+
+  // 风水合成技能 · 暴风雨（用户 12-14）：全图下雨，所有敌人每 wetTick 秒挂一次潮湿；
+  // 身边 range 范围内（离主角至少 minDist）每 interval 秒随机刮起一个龙卷风，慢慢朝随机方向游走（龙卷风的其余数值同旋风）
+  tempest: {
+    name: '暴风雨', icon: '风', element: 'wind', hidden: true,
+    desc: '整张地图下起暴风雨，所有敌人持续潮湿；身边范围内不停随机刮起龙卷风',
+    wetTick: 0.5,            // 全图挂潮湿的间隔
+    range: 320,              // 龙卷风刷新范围（以主角为中心）
+    minDist: 80,             // 离主角至少这么远（不刷在脸上）
+    wander: 70,              // 龙卷风游走速度（旋风是 210）
+    maxAlive: 5,             // 场上最多同时几个
+    speed: 70, spread: 0, sway: 18, carry: 0.85, push: 240, maxPerCast: 1, bonusCap: 0,
+    hitInterval: 0.5, airTime: 0.8, landMul: 0.4,
+    levels: [
+      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
     ],
   },
 
@@ -218,7 +240,8 @@ export const WEAPONS = {
     // 用户 12-13：震地范围太大、击飞太远 → 半径 100～125 → 75～90、每段扩大 0.55 → 0.3（满级第三段 262 → 144）；
     // 击退 240 → 220 且按距离衰减（core/math.js knockFalloff：中心 ×1.2 → 边缘 ×0.15），一次震地每只怪只退一次
     waveGrow: 0.3,           // 每段比上一段半径大多少（倍）
-    knock: 220,              // 击退力度（× 土的击退倍率 2 × 距离衰减）
+    // 12-14（用户）：近距离击退增加、做成反比例函数：贴身的怪被推到第二环外（第二环半径 + reachPad），越远越不明显，边缘只有小眩晕
+    reachPad: 14,
     levels: [
       { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 75, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
       { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 78, desc: '碰撞伤害 -16%，伤害 +4' },

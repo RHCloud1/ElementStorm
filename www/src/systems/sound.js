@@ -1,17 +1,32 @@
 // 音效（用户 12-12：细化音效）：全部用 WebAudio 现场合成（振荡器 + 噪声 + 滤波），不需要音频文件，APK 体积不变。
-// Sound.play(name)：每种音效有最短间隔（同一帧几十只怪同时死只响一下），总音量和开关存在 Save.data.sfx。
+// Sound.play(name, arg)：每种音效有最短间隔（同一帧几十只怪同时死只响一下），总音量和开关存在 Save.data.sfx。
+// Sound.hold(name, level)：持续音（雨声、黑洞低鸣、风的呼啸）——每帧调用保持发声，不再调用 0.3 秒内自己淡出（暂停 / 结束都会自然停）。
 // 手机浏览器 / WebView 要在第一次触摸后才能出声：第一次 pointerdown / touchstart 时创建并 resume AudioContext。
+//
+// 12-14（用户：黑洞声音不好；风用呼啸声；闪电声音怪，多给几种类似的、或打雷声，多了不能太吵；参考植物大战僵尸 2 这类游戏）：
+// 这类游戏的做法：同一种声音准备几个变体随机挑 + 每次音高随机一点（不机械）；同类声音限制同时发声数，
+// 短时间内响得越多每个越小声（密集时自动压低）；总线上一个压缩器把峰值压住；大声音（雷、黑洞）带一点混响显得远而不刺耳。
+// 这里照这个思路：variant 随机变体 + detune、duck（最近 0.6 秒内同名声音越多音量越低）、压缩器、混响发送。
 import { Save } from './save.js';
 
 const MIN_GAP = {
-  hit: 0.05, kill: 0.045, explode: 0.1, thunder: 0.07, freeze: 0.15, gem: 0.04, coin: 0.06,
+  hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
   levelup: 0.3, pick: 0.05, boss: 1, victory: 1, defeat: 1, hurt: 0.2, reaction: 0.12, open: 0.3,
+  zap: 0.09, arc: 0.07, thunder: 0.09, whoosh: 0.25, quake: 0.1, icequake: 0.1, hole: 0.3, implode: 0.3, rock: 0.12,
 };
+// 密集时压低：最近 DUCK_WINDOW 秒内同名声音每多响一次，音量 ×1/(1 + k·n)
+const DUCK_WINDOW = 0.6;
+const DUCK = { zap: 0.35, arc: 0.5, thunder: 0.45, hit: 0.25, kill: 0.2, quake: 0.3, icequake: 0.3, whoosh: 0.4, rock: 0.4 };
+
+const rnd = (a, b) => a + Math.random() * (b - a);
 
 class SoundFx {
   constructor() {
     this.ctx = null;
     this.last = {};
+    this.recent = {};
+    this.holds = {};
+    this.v = 1;
     this.noiseBuf = null;
     try {
       const unlock = () => this.unlock();
@@ -38,21 +53,59 @@ class SoundFx {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
-        this.master = this.ctx.createGain();
-        this.master.gain.value = 0.55;
-        this.master.connect(this.ctx.destination);
-        const n = this.ctx.sampleRate;
-        this.noiseBuf = this.ctx.createBuffer(1, n, n);
+        const c = (this.ctx = new AC());
+        // 总线：master → 压缩器 → 输出；混响发送 reverb → master
+        this.comp = c.createDynamicsCompressor();
+        this.comp.threshold.value = -16;
+        this.comp.knee.value = 10;
+        this.comp.ratio.value = 4;
+        this.comp.attack.value = 0.003;
+        this.comp.release.value = 0.25;
+        this.comp.connect(c.destination);
+        this.master = c.createGain();
+        this.master.gain.value = 0.6;
+        this.master.connect(this.comp);
+        const n = c.sampleRate;
+        this.noiseBuf = c.createBuffer(1, n * 2, n);
         const d = this.noiseBuf.getChannelData(0);
-        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // 褐噪声（低频更多，雷声的隆隆、风的底噪用）
+        this.brownBuf = c.createBuffer(1, n * 2, n);
+        const b = this.brownBuf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < b.length; i++) {
+          last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+          b[i] = last * 3.5;
+        }
+        // 混响：1.6 秒衰减的立体声噪声脉冲
+        const len = Math.floor(n * 1.6);
+        const ir = c.createBuffer(2, len, n);
+        for (let ch = 0; ch < 2; ch++) {
+          const x = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        }
+        this.reverb = c.createConvolver();
+        this.reverb.buffer = ir;
+        const wet = c.createGain();
+        wet.gain.value = 0.5;
+        this.reverb.connect(wet).connect(this.master);
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
     } catch (e) { /* 忽略 */ }
   }
 
-  // 一个音：freq → toFreq（滑音），type 波形，dur 秒，vol 音量，delay 延后
-  tone(freq, dur, { type = 'sine', vol = 0.3, to = null, delay = 0, attack = 0.005 } = {}) {
+  // 输出：直出 master，rev > 0 时同时按比例送混响
+  out(node, rev) {
+    node.connect(this.master);
+    if (rev > 0) {
+      const s = this.ctx.createGain();
+      s.gain.value = rev;
+      node.connect(s).connect(this.reverb);
+    }
+  }
+
+  // 一个音：freq → to（滑音），type 波形，dur 秒，vol 音量，delay 延后；lp：再过一个低通
+  tone(freq, dur, { type = 'sine', vol = 0.3, to = null, delay = 0, attack = 0.005, lp = 0, rev = 0 } = {}) {
     const c = this.ctx;
     const t = c.currentTime + delay;
     const o = c.createOscillator();
@@ -61,57 +114,269 @@ class SoundFx {
     o.frequency.setValueAtTime(freq, t);
     if (to) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * this.v), t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master);
+    let src = o;
+    if (lp) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = lp;
+      src = o.connect(f);
+    }
+    src.connect(g);
+    this.out(g, rev);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
 
-  // 噪声（爆炸 / 雷声 / 撞击）：filter 低通 / 高通 / 带通，freq → toFreq
-  noise(dur, { vol = 0.3, filter = 'lowpass', freq = 1200, to = null, delay = 0, q = 0.7 } = {}) {
+  // 噪声（爆炸 / 雷声 / 撞击 / 风）：filter 低通 / 高通 / 带通，freq → to；
+  // sweep: [[秒, 频率], ...] 多点扫频（风的呼啸）；attack > 0 时先渐强（倒放感的吸入声）；brown：用褐噪声
+  noise(dur, { vol = 0.3, filter = 'lowpass', freq = 1200, to = null, delay = 0, q = 0.7, attack = 0, sweep = null, brown = false, rev = 0, rate = 0 } = {}) {
     const c = this.ctx;
     const t = c.currentTime + delay;
     const src = c.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    src.buffer = brown ? this.brownBuf : this.noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = rate || 0.8 + Math.random() * 0.4;
     const f = c.createBiquadFilter();
     f.type = filter;
     f.Q.value = q;
     f.frequency.setValueAtTime(freq, t);
-    if (to) f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+    if (sweep) for (const [at, fr] of sweep) f.frequency.exponentialRampToValueAtTime(Math.max(30, fr), t + at);
+    else if (to) f.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
     const g = c.createGain();
-    g.gain.setValueAtTime(vol, t);
+    const v = Math.max(0.0002, vol * this.v);
+    if (attack > 0) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + attack);
+    } else {
+      g.gain.setValueAtTime(v, t);
+    }
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.master);
-    src.start(t, Math.random() * 0.5);
+    src.connect(f).connect(g);
+    this.out(g, rev);
+    src.start(t, Math.random() * 1.2);
     src.stop(t + dur + 0.02);
   }
 
-  play(name) {
+  // 噼啪：count 个极短的带通噪声脉冲随机散布在 span 秒内（电火花 / 碎石 / 冰裂）
+  crackle(count, span, { vol = 0.1, freq = [2500, 6000], q = 2, len = [0.008, 0.025], delay = 0, rev = 0 } = {}) {
+    for (let i = 0; i < count; i++) {
+      this.noise(rnd(len[0], len[1]), { vol: vol * rnd(0.5, 1), filter: 'bandpass', freq: rnd(freq[0], freq[1]), q, delay: delay + Math.random() * span, rev });
+    }
+  }
+
+  play(name, arg) {
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (now - (this.last[name] || -9) < (MIN_GAP[name] ?? 0.05)) return;
     this.last[name] = now;
+    // 密集压低：最近 DUCK_WINDOW 秒内同名响过几次
+    const r = (this.recent[name] || (this.recent[name] = []));
+    while (r.length && now - r[0] > DUCK_WINDOW) r.shift();
+    this.v = 1 / (1 + (DUCK[name] ?? 0) * r.length);
+    r.push(now);
     try {
-      switch (name) {
-        case 'hit': this.tone(520 + Math.random() * 120, 0.05, { type: 'triangle', vol: 0.05, to: 260 }); break;
-        case 'kill': this.noise(0.09, { vol: 0.12, filter: 'bandpass', freq: 1400, to: 400, q: 1.2 }); this.tone(300, 0.08, { type: 'sine', vol: 0.07, to: 120 }); break;
-        case 'explode': this.noise(0.45, { vol: 0.35, filter: 'lowpass', freq: 1800, to: 120 }); this.tone(90, 0.35, { type: 'sine', vol: 0.25, to: 40 }); break;
-        case 'thunder': this.noise(0.22, { vol: 0.22, filter: 'highpass', freq: 2500, to: 900 }); this.noise(0.4, { vol: 0.12, filter: 'lowpass', freq: 600, to: 120, delay: 0.03 }); break;
-        case 'freeze': this.tone(1800, 0.25, { type: 'sine', vol: 0.06, to: 2600 }); this.tone(2400, 0.2, { type: 'triangle', vol: 0.04, to: 3200, delay: 0.04 }); break;
-        case 'gem': this.tone(900 + Math.random() * 300, 0.06, { type: 'sine', vol: 0.05, to: 1500 }); break;
-        case 'coin': this.tone(1320, 0.08, { type: 'square', vol: 0.04 }); this.tone(1760, 0.12, { type: 'square', vol: 0.04, delay: 0.06 }); break;
-        case 'levelup': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.12, delay: i * 0.07 })); break;
-        case 'pick': this.tone(700, 0.06, { type: 'triangle', vol: 0.1, to: 1000 }); break;
-        case 'open': this.tone(440, 0.12, { type: 'sine', vol: 0.08, to: 660 }); break;
-        case 'boss': this.tone(110, 0.9, { type: 'sawtooth', vol: 0.12, to: 82, attack: 0.08 }); this.tone(55, 1.1, { type: 'sine', vol: 0.2, attack: 0.1 }); break;
-        case 'hurt': this.noise(0.12, { vol: 0.2, filter: 'lowpass', freq: 700, to: 200 }); this.tone(180, 0.12, { type: 'square', vol: 0.06, to: 90 }); break;
-        case 'reaction': this.tone(660, 0.1, { type: 'triangle', vol: 0.06, to: 990 }); break;
-        case 'victory': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.14, delay: i * 0.12 })); break;
-        case 'defeat': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, { type: 'sine', vol: 0.14, delay: i * 0.16 })); break;
-        default: break;
+      this.voice(name, arg, now);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  voice(name, arg, now) {
+    switch (name) {
+      case 'hit': this.tone(rnd(480, 620), 0.05, { type: 'triangle', vol: 0.045, to: 260 }); break;
+      case 'kill': this.noise(0.09, { vol: 0.12, filter: 'bandpass', freq: 1400, to: 400, q: 1.2 }); this.tone(300, 0.08, { type: 'sine', vol: 0.07, to: 120 }); break;
+      case 'explode': this.noise(0.45, { vol: 0.35, filter: 'lowpass', freq: 1800, to: 120 }); this.tone(90, 0.35, { type: 'sine', vol: 0.25, to: 40 }); break;
+      case 'freeze': this.tone(1800, 0.25, { type: 'sine', vol: 0.06, to: 2600 }); this.tone(2400, 0.2, { type: 'triangle', vol: 0.04, to: 3200, delay: 0.04 }); break;
+      case 'gem': this.tone(900 + Math.random() * 300, 0.06, { type: 'sine', vol: 0.05, to: 1500 }); break;
+      case 'coin': this.tone(1320, 0.08, { type: 'square', vol: 0.04 }); this.tone(1760, 0.12, { type: 'square', vol: 0.04, delay: 0.06 }); break;
+      case 'levelup': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.12, delay: i * 0.07 })); break;
+      case 'pick': this.tone(700, 0.06, { type: 'triangle', vol: 0.1, to: 1000 }); break;
+      case 'open': this.tone(440, 0.12, { type: 'sine', vol: 0.08, to: 660 }); break;
+      case 'boss': this.tone(110, 0.9, { type: 'sawtooth', vol: 0.12, to: 82, attack: 0.08 }); this.tone(55, 1.1, { type: 'sine', vol: 0.2, attack: 0.1 }); break;
+      case 'hurt': this.noise(0.12, { vol: 0.2, filter: 'lowpass', freq: 700, to: 200 }); this.tone(180, 0.12, { type: 'square', vol: 0.06, to: 90 }); break;
+      case 'reaction': this.tone(660, 0.1, { type: 'triangle', vol: 0.06, to: 990 }); break;
+      case 'victory': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.14, delay: i * 0.12 })); break;
+      case 'defeat': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, { type: 'sine', vol: 0.14, delay: i * 0.16 })); break;
+
+      // ---- 电 ----
+      // zap：连锁闪电出手（4 种变体：噼啪的密度 / 音高 / 嗡鸣不同），短促清脆，不带隆隆声
+      case 'zap': {
+        const v = (Math.random() * 4) | 0;
+        const hi = [5200, 4200, 6400, 3600][v];
+        this.noise(0.035, { vol: 0.16, filter: 'highpass', freq: hi, q: 0.8 });
+        this.crackle(4 + v, 0.09 + v * 0.02, { vol: 0.13, freq: [hi * 0.5, hi * 1.2], q: 3 });
+        this.tone(rnd(95, 150), 0.12 + v * 0.02, { type: 'sawtooth', vol: 0.05, to: rnd(50, 70), lp: 1400 });
+        break;
       }
+      // arc：反应 / 感电的小电弧，很轻
+      case 'arc': this.crackle(2, 0.04, { vol: 0.06, freq: [3500, 7000], q: 4 }); break;
+      // thunder：天雷 / 雷暴的落雷——一声脆响 + 隆隆的雷声（混响）；0.45 秒内只有第一道带隆隆声，后面的只有脆响（多了不吵）
+      case 'thunder': {
+        const v = (Math.random() * 3) | 0;
+        const big = arg !== 'small';
+        this.noise(0.05, { vol: 0.26, filter: 'highpass', freq: 2600 + v * 500, q: 0.7, rev: 0.4 });
+        this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });
+        if (big && now - (this.rumbleAt || -9) > 0.45) {
+          this.rumbleAt = now;
+          const len = [1.0, 1.3, 0.85][v];
+          this.noise(len, { vol: 0.34, filter: 'lowpass', freq: 900, to: 90, delay: 0.02, brown: true, rev: 0.6 });
+          this.noise(len * 1.1, { vol: 0.2, filter: 'lowpass', freq: 260, attack: 0.18, delay: 0.1 + v * 0.05, brown: true, rev: 0.6 }); // 滚过去的余雷
+          this.tone(62 - v * 6, 0.45, { type: 'sine', vol: 0.2, to: 32 });
+        }
+        break;
+      }
+
+      // ---- 风 ----
+      // whoosh：风的呼啸（旋风放出 / 龙卷风刷出）：高 Q 带通扫过噪声 → 有音高的"呜——"，再叠一层更高的哨音
+      case 'whoosh': {
+        const p = rnd(0.85, 1.2);
+        this.noise(0.95, { vol: 0.22, filter: 'bandpass', q: 7, freq: 380 * p, attack: 0.28, sweep: [[0.35, 1300 * p], [0.95, 520 * p]], rev: 0.25 });
+        this.noise(0.8, { vol: 0.08, filter: 'bandpass', q: 14, freq: 900 * p, attack: 0.3, sweep: [[0.4, 2600 * p], [0.8, 1100 * p]], delay: 0.05 });
+        this.noise(0.7, { vol: 0.1, filter: 'lowpass', freq: 500, attack: 0.2, brown: true });
+        break;
+      }
+
+      // ---- 土 ----
+      // quake：震地（第 arg 段，越外圈越低沉、越小声）：低频闷响 + 隆隆的土层 + 碎石噼啪
+      case 'quake': {
+        const i = arg || 0;
+        const k = Math.pow(0.8, i);
+        this.tone(rnd(78, 92) * (1 - i * 0.08), 0.38, { type: 'sine', vol: 0.36 * k, to: 34 });
+        this.tone(rnd(140, 170), 0.12, { type: 'triangle', vol: 0.12 * k, to: 60 });
+        this.noise(0.55, { vol: 0.32 * k, filter: 'lowpass', freq: 520, to: 60, brown: true, rev: 0.2 });
+        this.crackle(7, 0.3, { vol: 0.07 * k, freq: [900, 2400], q: 1.5, len: [0.015, 0.05], delay: 0.03 });
+        break;
+      }
+      // rock：碎石冲击（陨石 / 磐石射线的岩爆 / 崩裂），比震地短
+      case 'rock':
+        this.tone(rnd(90, 110), 0.25, { type: 'sine', vol: 0.26, to: 40 });
+        this.noise(0.3, { vol: 0.22, filter: 'lowpass', freq: 900, to: 120, brown: true });
+        this.crackle(5, 0.18, { vol: 0.07, freq: [1000, 2600], q: 1.5, len: [0.015, 0.04], delay: 0.02 });
+        break;
+      // icequake：冻土 · 玄冰阵的冰震——冰晶叮当（带混响）+ 冰裂脆响 + 一阵寒风 + 很轻的低频
+      case 'icequake': {
+        const i = arg || 0;
+        const k = Math.pow(0.82, i);
+        const base = [1975, 2349, 2637, 2960][(Math.random() * 4) | 0];
+        [1, 1.5, 2.24].forEach((m, j) => this.tone(base * m, 0.9 - j * 0.2, { type: 'sine', vol: (0.07 - j * 0.015) * k, delay: j * 0.03, rev: 0.6 }));
+        for (let j = 0; j < 4; j++) this.tone(rnd(3000, 5200), 0.22, { type: 'triangle', vol: 0.035 * k, delay: 0.05 + Math.random() * 0.3, rev: 0.5 });
+        this.noise(0.07, { vol: 0.2 * k, filter: 'highpass', freq: 3200, q: 0.8 });
+        this.crackle(6, 0.16, { vol: 0.09 * k, freq: [2200, 6000], q: 3, delay: 0.01 });
+        this.noise(0.7, { vol: 0.07 * k, filter: 'bandpass', q: 3, freq: 700, attack: 0.15, sweep: [[0.3, 2400], [0.7, 1200]] });
+        this.tone(72, 0.3, { type: 'sine', vol: 0.18 * k, to: 38 });
+        break;
+      }
+
+      // ---- 暗 ----
+      // hole：黑洞展开——低频"嗡"地一沉 + 吸进去的倒放噪声
+      case 'hole':
+        this.tone(170, 0.75, { type: 'sine', vol: 0.3, to: 36, rev: 0.4 });
+        this.tone(85, 0.6, { type: 'sawtooth', vol: 0.06, to: 30, lp: 400 });
+        this.noise(0.5, { vol: 0.18, filter: 'lowpass', freq: 2400, to: 200, q: 2, rev: 0.4 });
+        break;
+      // implode：黑洞坍缩——先吸气般渐强，再一声深沉的闷响
+      case 'implode':
+        this.noise(0.38, { vol: 0.22, filter: 'lowpass', freq: 250, sweep: [[0.36, 3000]], attack: 0.34, q: 3 });
+        this.tone(95, 0.7, { type: 'sine', vol: 0.36, to: 28, delay: 0.34, rev: 0.5 });
+        this.noise(0.5, { vol: 0.24, filter: 'lowpass', freq: 700, to: 60, delay: 0.34, brown: true, rev: 0.5 });
+        break;
+      default: break;
+    }
+  }
+
+  // ---- 持续音 ----
+  makeHold(name) {
+    const c = this.ctx;
+    const g = c.createGain();
+    g.gain.value = 0;
+    const lfo = (hz, depth, param) => {
+      const o = c.createOscillator();
+      const d = c.createGain();
+      o.frequency.value = hz;
+      d.gain.value = depth;
+      o.connect(d).connect(param);
+      o.start();
+    };
+    const loopNoise = (buf) => {
+      const s = c.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      s.start(0, Math.random());
+      return s;
+    };
+    const filt = (type, freq, q) => {
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      return f;
+    };
+    let vol;
+    if (name === 'rain') {
+      // 雨：高频沙沙 + 低频雨幕
+      vol = 0.16;
+      loopNoise(this.noiseBuf).connect(filt('highpass', 1800, 0.5)).connect(filt('lowpass', 7500, 0.5)).connect(g);
+      const low = c.createGain();
+      low.gain.value = 0.9;
+      loopNoise(this.brownBuf).connect(filt('lowpass', 700, 0.5)).connect(low).connect(g);
+    } else if (name === 'howl') {
+      // 暴风的呼啸：两层带通，中心频率被慢 LFO 推来推去（风声忽高忽低）
+      vol = 0.2;
+      const f1 = filt('bandpass', 650, 5);
+      lfo(0.17, 320, f1.frequency);
+      loopNoise(this.noiseBuf).connect(f1).connect(g);
+      const f2 = filt('bandpass', 1500, 11);
+      lfo(0.23, 600, f2.frequency);
+      const g2 = c.createGain();
+      g2.gain.value = 0.45;
+      loopNoise(this.noiseBuf).connect(f2).connect(g2).connect(g);
+      const amp = c.createGain();
+      amp.gain.value = 0.75;
+      lfo(0.31, 0.25, amp.gain);
+      g.connect(amp);
+      this.out(amp, 0.3);
+      return { gain: g, vol, last: -9 };
+    } else if (name === 'vortex') {
+      // 黑洞：低沉的旋转嗡鸣（两路略微失谐的锯齿波 + 被 LFO 扫动的低通）+ 被吸进去的气流
+      vol = 0.13;
+      const lp = filt('lowpass', 240, 6);
+      lfo(1.6, 120, lp.frequency);
+      for (const hz of [52, 54.5]) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = hz;
+        o.connect(lp);
+        o.start();
+      }
+      lp.connect(g);
+      const air = filt('bandpass', 420, 4);
+      lfo(1.6, 200, air.frequency);
+      const ag = c.createGain();
+      ag.gain.value = 0.8;
+      loopNoise(this.noiseBuf).connect(air).connect(ag).connect(g);
+    } else {
+      return null;
+    }
+    this.out(g, 0.25);
+    return { gain: g, vol, last: -9 };
+  }
+
+  // 每帧调用：保持 name 持续音在 level（0～1）；停止调用后约 0.3 秒淡出
+  hold(name, level = 1) {
+    if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
+    try {
+      let h = this.holds[name];
+      if (h === undefined) h = this.holds[name] = this.makeHold(name);
+      if (!h) return;
+      const now = this.ctx.currentTime;
+      if (now - h.last < 0.05 && Math.abs(level - h.level) < 0.05) return;
+      h.last = now;
+      h.level = level;
+      const g = h.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.setTargetAtTime(h.vol * level, now, 0.08);
+      g.setTargetAtTime(0, now + 0.25, 0.12);
     } catch (e) { /* 忽略 */ }
   }
 }

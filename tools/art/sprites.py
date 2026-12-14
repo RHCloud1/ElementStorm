@@ -1271,3 +1271,93 @@ def voideye():
     c.fill(ellipse(cx, cy, 5, 24), (0, 0, 0))
     c.fill(ellipse(cx - 12, cy - 13, 5, 3.4, -0.6), WHITE, alpha=0.8)
     return c
+
+
+# ---------------- 12-14 新增特效贴图 ----------------
+
+def vortex(size=192):
+    """黑洞的旋涡（用户 12-14：参考"黑洞枪"那种旋涡）：四条向内卷的螺旋臂，内侧亮、外缘渐隐，中心留空给黑色球心；
+    运行时 ADD 叠加 + 快速旋转 + 着色（紫 / 白）"""
+    c = Canvas(size, size)
+    m = size / 2
+    R = size / 2 - 4
+    arms = 5
+    for y in range(size):
+        for x in range(size):
+            dx, dy = x + 0.5 - m, y + 0.5 - m
+            d = math.hypot(dx, dy)
+            if d >= R or d < 2:
+                continue
+            u = d / R
+            th = math.atan2(dy, dx)
+            # 对数螺旋：越往里绕得越紧
+            ph = arms * th + 9.0 * math.log(u + 0.04)
+            arm = (0.5 + 0.5 * math.cos(ph)) ** 7
+            env = min(1.0, max(0.0, (u - 0.14) / 0.16)) * (1 - u) ** 1.1  # 中心空、外缘淡
+            a = min(1.0, (arm * 1.9 + 0.16) * env * 1.5)
+            i = y * size + x
+            c.r[i] = c.g[i] = c.b[i] = c.a[i] = a
+    c.glow(2, 0.6)
+    return c
+
+
+def icearray(size=256):
+    """冻土 · 玄冰阵的地面法阵（用户 12-14：参考玄冰阵）：内外双环 + 刻度符文 + 六芒星 + 六条带分枝的冰晶辐条 + 内环；
+    运行时压扁成椭圆贴地、慢慢旋转、ADD 着冰色，震地时闪亮"""
+    c = Canvas(size, size)
+    m = size / 2
+    R = size / 2 - 8
+
+    def ring_shape(r0, r1):
+        return (lambda x, y: r0 <= math.hypot(x - m, y - m) <= r1, (m - r1 - 1, m - r1 - 1, m + r1 + 1, m + r1 + 1))
+
+    def line(a, b, w, alpha):
+        c.fill(capsule(a[0], a[1], b[0], b[1], w), WHITE, alpha=alpha)
+
+    def pt(r, ang):
+        return (m + math.cos(ang) * r, m + math.sin(ang) * r)
+
+    c.fill(ring_shape(R - 2.2, R), WHITE, alpha=0.95)          # 外环
+    c.fill(ring_shape(R * 0.88 - 1.4, R * 0.88), WHITE, alpha=0.8)
+    for k in range(48):                                         # 双环之间的刻度（符文感）
+        a = k * math.tau / 48
+        long = k % 4 == 0
+        line(pt(R * 0.89, a), pt(R * (0.985 if long else 0.94), a), 1.0 if long else 0.7, 0.75)
+    for k in range(12):                                         # 小菱形符文
+        a = (k + 0.5) * math.tau / 12
+        cx, cy = pt(R * 0.935, a)
+        s = 3.2
+        c.fill(polygon([(cx, cy - s), (cx + s, cy), (cx, cy + s), (cx - s, cy)]), WHITE, alpha=0.85)
+    r6 = R * 0.86                                               # 六芒星
+    for off in (0.0, math.pi / 3):
+        tri = [pt(r6, off - math.pi / 2 + k * math.tau / 3) for k in range(3)]
+        for k in range(3):
+            line(tri[k], tri[(k + 1) % 3], 1.2, 0.7)
+    c.fill(ring_shape(R * 0.43 - 1.6, R * 0.43), WHITE, alpha=0.85)  # 内环
+    for k in range(6):                                          # 冰晶辐条（雪花分枝）
+        a = k * math.tau / 6 - math.pi / 2
+        line(pt(R * 0.12, a), pt(R * 0.43, a), 1.3, 0.9)
+        for f, ln in ((0.24, 0.07), (0.33, 0.05)):
+            base = pt(R * f, a)
+            for s in (-1, 1):
+                line(base, pt(R * f + R * ln * 1.2, a + s * 0.35 * (0.43 / f) * 0.4), 0.9, 0.8)
+    c.radial(m, m, R * 0.2, WHITE, 0.55, 1.6, mode='add')     # 阵心
+    c.radial(m, m, R, WHITE, 0.12, 0.6, mode='add')            # 整体淡淡的冰光
+    c.glow(3, 1.1)
+    return c
+
+
+def rain(w=6, h=44):
+    """暴风雨的雨丝：上淡下亮的细线；运行时斜着落、着淡蓝色"""
+    c = Canvas(w, h)
+    m = w / 2
+    for y in range(h):
+        t = y / (h - 1)
+        a = 0.15 + 0.85 * t ** 1.6
+        for x in range(w):
+            d = abs(x + 0.5 - m)
+            cov = max(0.0, 1 - d / 1.4)
+            i = y * w + x
+            v = a * cov
+            c.r[i] = c.g[i] = c.b[i] = c.a[i] = v
+    return c
