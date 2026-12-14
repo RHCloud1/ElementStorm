@@ -78,9 +78,10 @@
   → 用 Read 看截图和 *.json（实测数据从这里抄进汇报）
 ```
 
-- `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-1213`、`check-1214`、`check-cards`、`check-forms`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
+- `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-claims`（纯 Node）+ `check-1213`、`check-1214`、`check-cards`、`check-forms`、`check-ledger`、`check-pressure`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
 - `check.yml` 在推送（或向 main 发 PR）改了 `www/**` 或 `tools/test/**` 时自动跑，不打包。`android.yml` 打包前也会先跑一遍 `ci.sh`。
 - 新写的回归脚本记得加进 `ci.sh`。命名惯例是 `check-<月日>.mjs`，每批改动一个。
+- 平衡对照：`gh workflow run balance.yml -R RHCloud1/ElementStorm -f seeds=10`（手动，约 1 小时内），下载 artifact `ElementStorm-balance` 里的 `balance.md`。
 - 其他脚本（`check-starter` / `check-stages` / `check-bosses` / `check-economy` / `check-round`、`vis-*.mjs` 截图）不在 CI 里。需要时临时加进 `ci.sh`，或者写一个一次性的 workflow 步骤。各脚本内容见 `PROJECT_GUIDE.md` §9.2。
 - 本地试玩只需要静态服务：`python3 tools/test/serve.py 8080 www`（全部响应 no-cache）。目前没有可用的测试网址，测试机 2026-12-13 已过期。
 - **构建**（仅在用户说了之后）：
@@ -127,6 +128,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 | 系统 | 职责 / 关键接口 |
 |---|---|
+| `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
 | `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
 | `status.js` / `reactions.js` / `traits.js` / `buildup.js` | 依次是：元素状态（灼烧、潮湿、寒冷、冻结、感电、中毒、眩晕、击飞）、8 种反应、命中特性（土的眩晕乘 `traits.stunMul`）、累积条满了触发的效果。 |
 | `enemy-manager.js` | 敌人池、移动、互相推开、击退衰减（`kbX/kbY` 每秒衰减 e^-8）、`hitReact`。 |
@@ -137,7 +139,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件。 |
 | `weapon-manager.js` | `REGISTRY`（id → 类）、`add` / `levelUp` / `fuse(host, material, pair)`，以及 `owned` 和 `consumed`。 |
 
-**性能约定**：频繁创建的东西一律走 `Pool`；查附近敌人用 `grid.queryCircle`，不要遍历全部敌人；同屏敌人、粒子、飘字都有上限（`LIMITS`）。
+**性能约定**：频繁创建的东西一律走 `Pool`（新池创建后设 `pool.name`，池满丢弃按名字统计）；查附近敌人用 `grid.queryCircle`，不要遍历全部敌人；同屏敌人、粒子、飘字都有上限（`LIMITS`）。
 
 ## 6. 核心机制与扩展配方
 
