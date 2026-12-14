@@ -27,6 +27,7 @@ import { Talents } from '../systems/talents.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
+import { ENDLESS } from '../config/endless.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
@@ -225,8 +226,68 @@ export class GameScene extends Phaser.Scene {
       this.snapT = SNAP_EVERY;
       Save.setRun(snapshot(this));
     }
+    if (run.endless) this.updateEndless(dt);
     if (this.relicPending > 0) this.openRelic();
     else if (this.xp.pending > 0) this.openLevelUp();
+  }
+
+  /**
+   * 无尽模式（设计指导 v2 D3）：通关后从结算页进入，这一局接着打。本关 Boss 每 bossEvery 秒轮流出现（不是关底，打死不结束），
+   * 每坚持 rewardEvery 秒：金币（越往后越多）+ 宝箱。通关奖励已经在通关时发过，不会重复发；死了照常结算（研究经验、无尽最好成绩）。
+   * @module M12
+   * @feature ES-MODE-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只有通关后能进；Boss 按时间表轮流、不触发通关；奖励按时间发、只发一次；快照恢复后时间表和奖励计时接上；数值为试验值
+   * @depends M05/BossDirector.schedule, M12/pickups.dropChest, M08/Save
+   * @verify tools/test/check-endless.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  startEndless() {
+    const run = this.run;
+    if (!run.victory || run.endless) return false;
+    run.victory = false;
+    run.over = false;
+    run.endless = true;
+    run.endlessAt = run.time;
+    run.endlessGold = 0;
+    run.endlessChests = 0;
+    this.endlessT = ENDLESS.rewardEvery;
+    this.setupEndlessBosses();
+    this.bosses.bossIndex = 0;
+    this.scene.stop('GameOver');
+    this.scene.resume();
+    this.player.invuln = 2;
+    const hud = this.scene.get('Hud');
+    if (hud && hud.showDiscovery) hud.showDiscovery('无尽模式：坚持越久奖励越多');
+    return true;
+  }
+
+  // 无尽的 Boss 时间表（从进入无尽的时间算，继续游戏时按同样的规则重建）
+  setupEndlessBosses() {
+    const ids = this.stage.bosses.map((b) => b.id);
+    const at0 = this.run.endlessAt + ENDLESS.firstBoss;
+    this.bosses.schedule = Array.from({ length: 60 }, (_, k) => ({ at: at0 + k * ENDLESS.bossEvery, id: ids[k % ids.length] }));
+  }
+
+  updateEndless(dt) {
+    const run = this.run;
+    this.endlessT -= dt;
+    if (this.endlessT > 0) return;
+    this.endlessT += ENDLESS.rewardEvery;
+    const k = ++run.endlessChests;
+    const gold = ENDLESS.goldBase + ENDLESS.goldGrow * (k - 1);
+    Save.addGold(gold);
+    run.gold += gold;
+    run.endlessGold += gold;
+    const p = this.player;
+    if (ENDLESS.chest) this.pickups.dropChest(p.x + 70, p.y, !this.relics.full);
+    const best = Save.data.endlessBest || (Save.data.endlessBest = {});
+    best[this.stageN] = Math.max(best[this.stageN] || 0, Math.floor(run.time - run.endlessAt));
+    Save.markDirty();
+    const hud = this.scene.get('Hud');
+    if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${k} 分钟：宝箱 + ${gold} 金币`);
   }
 
   // 精英宝箱：遗物三选一 + 「改为免费升级」；遗物满了 / 没得选 → 直接给一次升级
@@ -297,6 +358,7 @@ export class GameScene extends Phaser.Scene {
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
       perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
+      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }
@@ -404,6 +466,7 @@ export class GameScene extends Phaser.Scene {
         onRestart: () => this.restartRun(),
         onNext: () => this.restartRun(this.stageN + 1),
         onMenu: () => this.toMenu(),
+        onEndless: victory ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）
       });
     });
   }

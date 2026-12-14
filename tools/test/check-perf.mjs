@@ -58,7 +58,9 @@ try {
     return r;
   });
 
+  report.numDiag = await page.evaluate(() => { const c = window.__ES.scene.getScene('Game').combat; const lifes = []; c.texts.forEachActive((t) => lifes.push(+(t.life || 0).toFixed(2))); return { frame: c.frame, active: lifes.length, lifes: lifes.slice(0, 8) }; });
   await page.waitForTimeout(1200); // 等上一项的伤害数字飘完（数字对象池有上限）
+  report.numDiag.after = await page.evaluate(() => { const c = window.__ES.scene.getScene('Game').combat; const lifes = []; c.texts.forEachActive((t) => lifes.push(+(t.life || 0).toFixed(2))); return { frame: c.frame, active: lifes.length, lifes: lifes.slice(0, 8), paused: window.__ES.scene.getScene('Game').sys.isPaused(), scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key) }; });
   await page.evaluate(async () => { const { Settings } = await import('./src/systems/settings.js'); window.__numbersOn = Settings.numbers; });
   report.merge = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

@@ -14,6 +14,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(data) {
+    this.endlessButton = null; // 场景重开复用实例
     const cx = GAME_WIDTH / 2;
     Sound.play(data.victory ? 'victory' : 'defeat');
     const accent = data.victory ? HEX.uiAccent : HEX.hp;
@@ -121,6 +122,10 @@ export class GameOverScene extends Phaser.Scene {
 
     // 次要按钮：通关时"再打一次"，以及"主菜单"（选关、换主武器）
     let y2 = y0 + 125;
+    if (data.victory && data.onEndless) {
+      this.endlessButton = this.smallButton(cx, y2, '无尽模式 · 继续坚持', () => data.onEndless(), openedAt); // ES-MODE-01
+      y2 += 96;
+    }
     if (data.victory && data.hasNext) {
       this.smallButton(cx, y2, '再打一次', () => data.onRestart(), openedAt);
       y2 += 96;
@@ -199,6 +204,7 @@ export class GameOverScene extends Phaser.Scene {
       const un = r.research.flatMap((x) => x.unlocks);
       if (un.length) lines.push([`研究解锁　${un.join(' · ')}`, 'head']);
     }
+    if (r.endless) lines.push([`无尽模式　坚持 ${Math.floor(r.endless.time / 60)}:${String(r.endless.time % 60).padStart(2, '0')} · 宝箱 ${r.endless.chests} · 金币 +${r.endless.gold}`, 'head']);
     if (r.perf) {
       const p = r.perf;
       lines.push([`性能（测试版）　帧 P95 ${p.frameP95}ms · 逻辑 P95 ${p.logicP95}ms（最大 ${p.logicMax}）· 卡顿 ${p.spikes} 次 · 同屏最多 ${p.peakEnemies} 只 · 反应预算截断 ${p.reactionSkipped} · 对象池丢弃 ${p.drops}`, 'dim']);

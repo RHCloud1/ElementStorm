@@ -38,7 +38,9 @@ export function snapshot(gs) {
       time: run.time, kills: run.kills, level: run.level, xp: run.xp, xpNext: run.xpNext,
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
       id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
+      endless: run.endless || undefined, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
     },
+    endlessT: gs.endlessT,
     rng: Rng.state(), // 逻辑随机源的当前状态（继续游戏接着走，读档不能重抽升级卡）
     pending: gs.xp.pending,
     weapons,
@@ -153,6 +155,10 @@ export function restore(gs, snap) {
   p.contactDR = snap.contactDR || 0;
   gs.bosses.bossIndex = snap.bossIndex || 0;
   if (snap.eliteT !== undefined) gs.bosses.eliteT = snap.eliteT;
+  if (run.endless) {
+    gs.setupEndlessBosses();
+    gs.endlessT = snap.endlessT ?? 60;
+  }
   const main = w.owned.get(gs.mainWeapon);
   if (main) p.setPalette(main.palette);
 }
