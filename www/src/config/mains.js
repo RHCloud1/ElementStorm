@@ -20,7 +20,12 @@ export const MAIN_WEAPONS = [
     awaken: [
       { name: '扩张奇点', desc: '黑洞范围 ×1.3，伤害 ×1.2', mods: { radiusMul: 1.3 }, dmgMul: 1.2 }, // 用户：暗只要一个，强化在范围和吸力
       { name: '事件视界', desc: '吸力 ×1.6、持续 ×1.4、范围 ×1.15，伤害 ×1.4', mods: { pullMul: 1.6, lifeMul: 1.4, radiusMul: 1.15 }, dmgMul: 1.4 },
-    ] },
+    ],
+    // 设计指导 §2 暗的守势（框架，试验值；offer: false = 正式版先不出，测试面板可试）
+    alt: { route: 'defense', offer: false, awaken: [
+      { name: '偏转', desc: '黑洞不再追敌群，而是落在威胁方向、离你 230 的安全距离外，挡在你和怪之间，伤害 ×1.2', mods: { deflectDist: 230 }, dmgMul: 1.2 },
+      { name: '守界', desc: '你走得离黑洞太近时，黑洞向外挪一次，重新拉开距离，伤害 ×1.2', mods: { deflectShift: 1 }, dmgMul: 1.2 },
+    ] } },
   { id: 'flame', route: 'offense', el: 'fire', tag: '扇形 · 高频灼烧', unlock: { stage: 1 },
     awaken: [
       { name: '烈焰长龙', desc: '火焰更长更宽（×1.3 / ×1.2），伤害 ×1.3', mods: { lengthMul: 1.3, angleMul: 1.2 }, dmgMul: 1.3 },
@@ -35,7 +40,12 @@ export const MAIN_WEAPONS = [
     awaken: [
       { name: '连绵潮汐', desc: '每轮多一道水波，范围 ×1.2，伤害 ×1.2', mods: { wavesAdd: 1, radiusMul: 1.2 }, dmgMul: 1.2 },
       { name: '怒涛', desc: '击退 ×1.6、范围 ×1.15，伤害 ×1.6', mods: { knockMul: 1.6, radiusMul: 1.15 }, dmgMul: 1.6 },
-    ] },
+    ],
+    // 设计指导 §2 水的攻势（框架）
+    alt: { route: 'offense', offer: false, awaken: [
+      { name: '聚流', desc: '第一道水波照常一整圈挂潮湿，后面的水波集中成扇形，冲向潮湿敌人最多的方向，更远更痛，伤害 ×1.2', mods: { surgeHalf: 0.6, surgeRange: 1.35, surgeMul: 1.6 }, dmgMul: 1.2 },
+      { name: '破浪', desc: '扇形水波到头时在波峰炸开水压爆裂，伤害 ×1.3', mods: { crestBurst: 2.5, crestR: 60 }, dmgMul: 1.3 },
+    ] } },
   { id: 'chain', route: 'offense', el: 'thunder', tag: '远程 · 多目标弹跳', unlock: { stage: 2 },
     awaken: [
       { name: '雷网', desc: '弹跳 +2，伤害 ×1.3', mods: { targetsAdd: 2 }, dmgMul: 1.3 },
@@ -51,17 +61,32 @@ export const MAIN_WEAPONS = [
     awaken: [
       { name: '风暴群', desc: '龙卷风 +1、变大 ×1.2，伤害 ×1.3', mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 1.3 },
       { name: '风暴眼', desc: '龙卷风更大（×1.35）、吹得更远，结束时分裂成两个小龙卷风继续推进，伤害 ×1.4', mods: { radiusMul: 1.35, pushMul: 1.3, split: true }, dmgMul: 1.4 }, // 用户：风的和普通区别不大
-    ] },
+    ],
+    // 设计指导 §2 风的守势（框架）：不吸怪
+    alt: { route: 'defense', offer: false, awaken: [
+      { name: '侧风', desc: '每 1.2 秒沿移动方向两侧各刮一道侧风，把两边的怪往外吹开（正后方护不到），伤害 ×1.2', mods: { sideEvery: 1.2, sideReach: 200, sideLen: 130, sidePush: 260, sideMul: 0.8 }, dmgMul: 1.2 },
+      { name: '开路', desc: '侧风之后在前方缺口两边再推一次，把挡路的怪推出路线，伤害 ×1.2', mods: { openPath: 1, openPush: 240 }, dmgMul: 1.2 },
+    ] } },
   { id: 'orbit', route: 'defense', el: 'ice', tag: '贴身 · 减速冻结', unlock: { stage: 3 },
     awaken: [
       { name: '冰锥环阵', desc: '冰锥 +2、变大，伤害 ×1.2', mods: { countAdd: 2, sizeMul: 1.2 }, dmgMul: 1.2 },
       { name: '极寒新星', desc: '每 3 秒爆出一圈寒潮，把周围的敌人冻住，伤害 ×1.3', mods: { frostNova: 3, novaRadius: 210 }, dmgMul: 1.3 },
-    ] },
+    ],
+    // 设计指导 §2 冰的攻势（框架）：射出期间环上留下真实挡弹缺口，没有冻结目标时冰锥不射
+    alt: { route: 'offense', offer: false, awaken: [
+      { name: '裂晶', desc: '每 2 秒取一枚外轨冰锥射向冻住的敌人，命中后碎裂、向前扇射碎晶，伤害 ×1.2', mods: { lanceEvery: 2, lanceRange: 320, lanceMul: 2.5, fanCount: 5, fanLen: 170, fanMul: 0.8 }, dmgMul: 1.2 },
+      { name: '棱枪', desc: '冰锥变成棱枪，穿透路上的敌人，碎晶更多更远，伤害 ×1.3', mods: { lancePierce: 1, fanCount: 7, fanLen: 220 }, dmgMul: 1.3 },
+    ] } },
   { id: 'trail', route: 'offense', el: 'poison', tag: '走位 · 毒沼 · 易伤', unlock: { stage: 4 },
     awaken: [
       { name: '蔓延毒沼', desc: '毒沼更宽、更持久（×1.3），伤害 ×1.3', mods: { radiusMul: 1.3, lifeMul: 1.3 }, dmgMul: 1.3 },
       { name: '剧毒', desc: '毒沼再宽一点，伤害 ×1.8', mods: { radiusMul: 1.15 }, dmgMul: 1.8 },
-    ] },
+    ],
+    // 设计指导 §2 毒的守势（框架）：依赖走位，站桩收益低
+    alt: { route: 'defense', offer: false, awaken: [
+      { name: '蚀足', desc: '追兵在毒沼里连续待 0.8 秒后被黏住减速 35%，离开后很快恢复，伤害 ×1.2', mods: { mireDelay: 0.8, mireSlow: 0.35 }, dmgMul: 1.2 },
+      { name: '迟滞带', desc: '黏得更快（0.4 秒）、减速 55%，伤害 ×1.2', mods: { mireDelay: 0.4, mireSlow: 0.55 }, dmgMul: 1.2 },
+    ] } },
   { id: 'guard', route: 'defense', el: 'earth', tag: '防御 · 震地', unlock: { stage: 4 },
     awaken: [
       // 用户 12-13：震地范围太大 → 范围加成收紧（×1.3 → ×1.12、×1.15 → ×1.08），换成更频繁 / 更高伤害

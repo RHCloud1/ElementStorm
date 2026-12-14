@@ -64,6 +64,79 @@ export class Tornado extends WeaponBase {
       if (count > 0) Sound.play('whoosh'); // 12-14 用户：风用呼啸声
     }
     this.updateTornados(dt);
+    if (this.mod('sideEvery', 0) > 0) this.updateSideWind(dt);
+  }
+
+  /**
+   * 风守（觉醒路线 wind.defense）：侧风 → 开路（设计指导 §2，框架版，正式版暂不发卡）。
+   * 每 sideEvery 秒沿最近的移动方向两侧各刮一道侧风：移动轴两侧 sideReach 以内、沿轴前后 sideLen 以内的敌人被垂直往外吹（sidePush）并受少量伤害。
+   * 静止时沿最近一次移动方向；正后方、正前方不在侧风里（护不到）。不吸怪。
+   * 二觉：侧风后 0.25 秒在前方缺口两边（前方 ±45° 扇形）再推一次，把挡路的怪往两侧推出路线。
+   * @module M03
+   * @feature ES-WIND-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status IN_PROGRESS
+   * @contract 只往外推、不吸；每道侧风每个敌人最多一次；控制照旧乘韧性（hitReact）
+   * @depends M01/wind.defense, M04/hit
+   * @verify tools/test/check-frame.mjs（wind）
+   * @evidence pending
+   * @completed pending
+   */
+  updateSideWind(dt) {
+    const { player, grid, combat } = this.ctx;
+    this.sideT = (this.sideT ?? 0.5) - dt;
+    if (this.openT !== undefined && this.openT !== null) {
+      this.openT -= dt;
+      if (this.openT <= 0) { this.openT = null; this.openPath(); }
+    }
+    if (this.sideT > 0 || !player.alive) return;
+    this.sideT = this.mod('sideEvery', 1.2) * player.stats.cooldownMul;
+    const fx = player.facingX || 1;
+    const fy = player.facingY || 0;
+    const reach = this.mod('sideReach', 200) * player.stats.areaMul;
+    const len = this.mod('sideLen', 130) * player.stats.areaMul;
+    const push = this.mod('sidePush', 260);
+    const dmg = this.stats.damage * player.stats.damageMul * this.mod('sideMul', 0.8);
+    let n = 0;
+    for (const e of grid.queryCircle(player.x, player.y, Math.hypot(reach, len), this._near || (this._near = []))) {
+      if (e.dead) continue;
+      const rx = e.x - player.x;
+      const ry = e.y - player.y;
+      const along = rx * fx + ry * fy;          // 沿移动方向
+      const side = rx * -fy + ry * fx;          // 垂直方向（正 = 左侧）
+      if (Math.abs(along) > len || Math.abs(side) > reach || Math.abs(side) < 12) continue;
+      const s = Math.sign(side);
+      this.hit(e, dmg, e.x + fy * s * 40, e.y - fx * s * 40, push); // 从内侧往外吹
+      n++;
+    }
+    for (const s of [-1, 1]) {
+      const x = player.x - fy * s * reach * 0.55;
+      const y = player.y + fx * s * reach * 0.55;
+      combat.streak(x - fx * len, y - fy * len, x + fx * len, y + fy * len, this.palette.core);
+    }
+    this.sideGusts = (this.sideGusts || 0) + 1;
+    this.sideHits = (this.sideHits || 0) + n;
+    if (this.mod('openPath', 0)) this.openT = 0.25;
+  }
+
+  // 开路：前方 ±45° 扇形里的敌人往两侧推出路线
+  openPath() {
+    const { player, grid } = this.ctx;
+    const fx = player.facingX || 1;
+    const fy = player.facingY || 0;
+    const R = this.mod('sideReach', 200) * player.stats.areaMul * 1.2;
+    const push = this.mod('openPush', 240);
+    for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
+      if (e.dead) continue;
+      const rx = e.x - player.x;
+      const ry = e.y - player.y;
+      const along = rx * fx + ry * fy;
+      const side = rx * -fy + ry * fx;
+      if (along <= 0 || Math.abs(side) > along) continue; // 前方 ±45°
+      const s = Math.sign(side) || 1;
+      this.hit(e, 1, e.x + fy * s * 40, e.y - fx * s * 40, push, { small: true });
+      this.openHits = (this.openHits || 0) + 1;
+    }
   }
 
   // 朝最近的敌人方向放出（多个时散开），没有敌人就随机方向
@@ -283,6 +356,11 @@ export class Tornado extends WeaponBase {
   }
 
   // 被融合消耗时清理画面上的残留对象
+  formStats() {
+    if (!(this.mod('sideEvery', 0) > 0)) return null;
+    return `侧风 ${this.sideGusts || 0} 次，吹开 ${this.sideHits || 0} 次${this.mod('openPath', 0) ? `，开路推开 ${this.openHits || 0} 次` : ''}`;
+  }
+
   destroy() {
     this.pool.forEachActive((t) => this.release(t));
     if (this.fires) this.fires.releaseAll();

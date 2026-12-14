@@ -83,10 +83,12 @@ export class Orbit extends WeaponBase {
     this.angle += (st.spin / ps.cooldownMul) * dt;
 
     this.toxBand(dt, orbit, hitR, dmg * (this.fusion?.dmgMul ?? 1));
+    if (this.mod('lanceEvery', 0) > 0) this.updateLance(dt, count, orbit, scale);
     const near = this._near;
     for (let i = 0; i < MAX_SHARDS; i++) {
       const s = this.shards[i];
-      const on = i < count && player.alive;
+      const lanced = this.lance && i === count - 1; // 射出去的那枚：环上留下真实缺口（不显示、不伤害、不挡弹）
+      const on = i < count && player.alive && !lanced;
       s.setVisible(on);
       s.halo.setVisible(on);
       const tox = on && this.mod('toxMist', false);
@@ -158,7 +160,120 @@ export class Orbit extends WeaponBase {
   }
 
   // 被融合消耗时清理画面上的残留对象
+  /**
+   * 冰攻（觉醒路线 ice.offense）：裂晶 → 棱枪（设计指导 §2，框架版，正式版暂不发卡）。
+   * 每 lanceEvery 秒，如果 lanceRange 内有冻住的敌人，就把环上最后一枚冰锥射过去（飞行期间环上缺一枚：不伤害、不挡弹）；
+   * 命中后碎裂，从命中点朝飞行方向扇射 fanCount 道碎晶（每道打第一个碰到的敌人）。二觉：冰锥穿透路上的敌人，碎晶更多更远。
+   * 没有冻结目标时冰锥留在环上。外观是占位（沿用冰锥贴图 + combat.streak），演出交给 M06。
+   * @module M03
+   * @feature ES-ICE-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status IN_PROGRESS
+   * @contract 只射向冻结目标；飞行期间环上真的少一枚；每道碎晶最多打一个敌人；冰锥飞完一定回到环上
+   * @depends M01/ice.offense, M04/hit
+   * @verify tools/test/check-frame.mjs（ice）
+   * @evidence pending
+   * @completed pending
+   */
+  updateLance(dt, count, orbit, scale) {
+    const { player, grid, enemies, scene, combat } = this.ctx;
+    if (!this.lanceImg) {
+      this.lanceImg = scene.add.image(0, 0, 'shard').setDepth(DEPTH.projectile).setVisible(false);
+      this.lanceT = this.lanceT ?? 1;
+      this.lances = this.lances || 0;
+      this.fanHits = this.fanHits || 0;
+    }
+    const L = this.lance;
+    if (L) {
+      const step = 720 * dt;
+      const dx = L.tx - L.x;
+      const dy = L.ty - L.y;
+      const dd = Math.hypot(dx, dy) || 1;
+      const ux = dx / dd;
+      const uy = dy / dd;
+      const nx = L.x + ux * Math.min(step, dd);
+      const ny = L.y + uy * Math.min(step, dd);
+      const dmg = this.stats.damage * player.stats.damageMul;
+      // 棱枪：沿途穿透
+      if (this.mod('lancePierce', 0)) {
+        for (const e of grid.queryCircle(nx, ny, 30, this._near)) {
+          if (e.dead || L.hit.has(e.serial)) continue;
+          L.hit.add(e.serial);
+          this.hit(e, dmg * this.mod('lanceMul', 2.5) * 0.5, L.x, L.y, 40);
+        }
+      }
+      L.x = nx;
+      L.y = ny;
+      this.lanceImg.setVisible(true).setPosition(nx, ny).setRotation(Math.atan2(uy, ux) + Math.PI / 2).setScale(scale * 1.2).setTint(this.palette.core);
+      const t = L.target;
+      const arrived = dd <= step || (t && !t.dead && t.serial === L.serial && Math.hypot(t.x - nx, t.y - ny) < t.radius + 10);
+      if (arrived) {
+        if (t && !t.dead && t.serial === L.serial && !L.hit.has(t.serial)) this.hit(t, dmg * this.mod('lanceMul', 2.5), L.x - ux * 10, L.y - uy * 10, 80);
+        this.shatter(nx, ny, Math.atan2(uy, ux), dmg);
+        this.lance = null;
+        this.lanceImg.setVisible(false);
+      }
+      return;
+    }
+    this.lanceT -= dt;
+    if (this.lanceT > 0 || !player.alive || count < 2) return;
+    const R = this.mod('lanceRange', 320) * player.stats.areaMul;
+    let best = null;
+    let bestD = R;
+    for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
+      if (e.dead || !(e.frozen > 0)) continue;
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    if (!best) { this.lanceT = 0.25; return; }
+    this.lanceT = this.mod('lanceEvery', 2) * player.stats.cooldownMul;
+    const a = this.angle + ((count - 1) / count) * Math.PI * 2;
+    this.lance = { x: player.x + Math.cos(a) * orbit, y: player.y + Math.sin(a) * orbit, tx: best.x, ty: best.y, target: best, serial: best.serial, hit: new Set() };
+    this.lances++;
+  }
+
+  // 碎裂：朝飞行方向扇射碎晶（每道打第一个碰到的敌人）
+  shatter(x, y, ang, dmg) {
+    const { grid, combat } = this.ctx;
+    const n = this.mod('fanCount', 5);
+    const len = this.mod('fanLen', 170) * this.ctx.player.stats.areaMul;
+    const spread = 0.9;
+    const cand = grid.queryCircle(x, y, len + 20, this._near).filter((e) => !e.dead);
+    const used = new Set();
+    for (let k = 0; k < n; k++) {
+      const a = ang + (n === 1 ? 0 : (k / (n - 1) - 0.5) * spread);
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      let hitE = null;
+      let hitT = len;
+      for (const e of cand) {
+        if (used.has(e.serial)) continue;
+        const t = (e.x - x) * ux + (e.y - y) * uy;
+        if (t < 0 || t > hitT) continue;
+        const px = x + ux * t - e.x;
+        const py = y + uy * t - e.y;
+        if (px * px + py * py > (e.radius + 8) ** 2) continue;
+        hitT = t;
+        hitE = e;
+      }
+      combat.streak(x, y, x + ux * hitT, y + uy * hitT, this.palette.core);
+      if (hitE) {
+        used.add(hitE.serial);
+        this.fanHits++;
+        if (!hitE.dead) this.hit(hitE, dmg * this.mod('fanMul', 0.8), x, y, 50);
+      }
+    }
+    combat.burst(x, y, this.palette.core, 10, 'shard', { speed: 260, life: 380, scale: 0.25 });
+  }
+
+  formStats() {
+    if (!(this.mod('lanceEvery', 0) > 0)) return null;
+    return `裂晶射出 ${this.lances || 0} 次，碎晶命中 ${this.fanHits || 0} 次`;
+  }
+
   destroy() {
+    if (this.lanceImg) this.lanceImg.setVisible(false);
+    this.lance = null;
     for (const s of this.shards) {
       s.setVisible(false);
       s.halo.setVisible(false);

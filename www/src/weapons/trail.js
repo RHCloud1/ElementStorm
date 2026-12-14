@@ -37,6 +37,46 @@ export class Trail extends WeaponBase {
       this.drop(player.x, player.y + 18); // 脚下
     }
     this.updatePatches(dt);
+    if (this.mod('mireSlow', 0) > 0) this.updateMire(dt);
+  }
+
+  /**
+   * 毒守（觉醒路线 poison.defense）：蚀足 → 迟滞带（设计指导 §2，框架版，正式版暂不发卡）。
+   * 敌人在毒沼里连续待够 mireDelay 秒后被黏住减速 mireSlow；离开毒沼后黏着值很快回落（3 倍速），减速随之消失。
+   * 依赖走位铺路：站桩时毒沼只在脚下，收益低。控制乘韧性（ccMul）。
+   * @module M03
+   * @feature ES-POISON-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status IN_PROGRESS
+   * @contract 只减速、不定身；离开毒沼后迅速恢复；韧性越高减速越弱
+   * @depends M01/poison.defense
+   * @verify tools/test/check-frame.mjs（poison）
+   * @evidence pending
+   * @completed pending
+   */
+  updateMire(dt) {
+    const { enemies } = this.ctx;
+    const inside = new Set();
+    this.pool.forEachActive((f) => {
+      for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, this._near)) if (!e.dead) inside.add(e);
+    });
+    const delay = this.mod('mireDelay', 0.8);
+    const slow = this.mod('mireSlow', 0.35);
+    for (const e of enemies.list) {
+      if (e.dead) continue;
+      if (inside.has(e)) e.mireT = (e.mireT || 0) + dt;
+      else if (e.mireT) e.mireT = Math.max(0, e.mireT - dt * 3);
+      if ((e.mireT || 0) >= delay) {
+        if (!e.mired) { e.mired = true; this.mires = (this.mires || 0) + 1; }
+        e.fieldSlow = Math.max(e.fieldSlow || 0, slow * (e.ccMul ?? 1));
+        e.fieldSlowT = Math.max(e.fieldSlowT || 0, 0.15);
+      } else e.mired = false;
+    }
+  }
+
+  formStats() {
+    if (!(this.mod('mireSlow', 0) > 0)) return null;
+    return `蚀足黏住敌人 ${this.mires || 0} 次`;
   }
 
   drop(x, y) {

@@ -61,6 +61,7 @@ export class VoidOrb extends WeaponBase {
       else this.timer = 0.15;
     }
     this.updateOrbs(dt);
+    this.updateDeflect();
     this.updateImplosions(dt);
   }
 
@@ -103,7 +104,7 @@ export class VoidOrb extends WeaponBase {
     const count = 1; // 只有一个黑洞（多重施法 / countAdd 不再加数量）
     // 用户 12-12：暗的黑洞都是先打出一颗小球，飞到一定距离再展开，展开后才有吸附效果。
     // 落点：离主角 HOLE_MIN 以外最密的敌群；找不到就朝最近的敌人方向，至少飞 HOLE_MIN
-    let spot = this.holeSpot();
+    let spot = this.mod('deflectDist', 0) > 0 ? this.deflectSpot() : this.holeSpot();
     if (!spot) {
       const t = this.nearest();
       if (!t) return false;
@@ -111,6 +112,7 @@ export class VoidOrb extends WeaponBase {
       const dist = Math.max(HOLE_MIN, Math.hypot(t.x - player.x, t.y - player.y));
       spot = { x: player.x + Math.cos(a) * dist, y: player.y + Math.sin(a) * dist };
     }
+    this._deflecting = !!spot.deflect;
     const base = Math.atan2(spot.y - player.y, spot.x - player.x);
     const dist = Math.hypot(spot.x - player.x, spot.y - player.y);
     for (let i = 0; i < count; i++) {
@@ -120,10 +122,60 @@ export class VoidOrb extends WeaponBase {
     return true;
   }
 
+  /**
+   * 暗守（觉醒路线 void.defense）：偏转 → 守界（设计指导 §2，框架版，正式版暂不发卡）。
+   * 一觉：黑洞不追最密的敌群，而是落在威胁方向（离主角最近的敌人那边）、离主角 deflectDist 的安全距离处，飞行中不提前展开——挡在主角和怪之间。
+   * 二觉：主角走得离黑洞太近（< 0.6 × deflectDist）时，黑洞沿原方向向外挪一次，重新拉开距离。
+   * 仍然只有一个黑洞，绝不把远怪吸到主角身边（落点离主角 ≥ deflectDist）。
+   * @module M03
+   * @feature ES-VOID-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status IN_PROGRESS
+   * @contract 落点离主角至少 deflectDist（× 范围加成）；每个黑洞最多外移一次
+   * @depends M01/void.defense
+   * @verify tools/test/check-frame.mjs（void）
+   * @evidence pending
+   * @completed pending
+   */
+  deflectSpot() {
+    const t = this.nearest();
+    if (!t) return null;
+    const { player } = this.ctx;
+    const a = Math.atan2(t.y - player.y, t.x - player.x);
+    const D = this.mod('deflectDist', 230) * player.stats.areaMul;
+    this.deflects = (this.deflects || 0) + 1;
+    return { x: player.x + Math.cos(a) * D, y: player.y + Math.sin(a) * D, deflect: true };
+  }
+
+  updateDeflect() {
+    if (!this.mod('deflectShift', 0)) return;
+    const { player } = this.ctx;
+    const D = this.mod('deflectDist', 230) * player.stats.areaMul;
+    this.pool.forEachActive((b) => {
+      if (b.flying || b.shifted) return;
+      const dx = b.x - player.x;
+      const dy = b.y - player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d >= D * 0.6) return;
+      b.shifted = true;
+      b.x = player.x + (dx / d) * D;
+      b.y = player.y + (dy / d) * D;
+      this.shifts = (this.shifts || 0) + 1;
+      this.ctx.combat.flash(b.x, b.y, b.r * 2, 0x9b30ff, 0.6, 200);
+    });
+  }
+
+  formStats() {
+    if (!(this.mod('deflectDist', 0) > 0)) return null;
+    return `偏转落点 ${this.deflects || 0} 次${this.mod('deflectShift', 0) ? `，守界外移 ${this.shifts || 0} 次` : ''}`;
+  }
+
   // 打出一颗小球飞向 (tx, ty)，到了展开成黑洞（展开后才吸 / 才造成伤害、才开始计寿命）
   spawn(angle, tx, ty) {
     const b = this.pool.obtain();
     if (!b) return;
+    b.noEarlyOpen = !!this._deflecting; // 暗守：飞到安全距离的落点才展开
+    b.shifted = false;
     const { player } = this.ctx;
     const s = this.stats;
     const pal = this.palette;
@@ -203,7 +255,7 @@ export class VoidOrb extends WeaponBase {
           b.x += (dx / dd) * step;
           b.y += (dy / dd) * step;
           const rs0 = b.r * 0.32;
-          if (Math.hypot(b.x - b.sx, b.y - b.sy) >= MIN_FLY) {
+          if (!b.noEarlyOpen && Math.hypot(b.x - b.sx, b.y - b.sy) >= MIN_FLY) {
             for (const e of grid.queryCircle(b.x, b.y, rs0 + 30, near)) {
               if (e.dead || Math.hypot(e.x - b.x, e.y - b.y) > rs0 + e.radius) continue;
               this.open(b);
