@@ -1,0 +1,327 @@
+/**
+ * @module M06
+ * @feature ES-VFX-09.a
+ * @owner Codex
+ * @status REVIEW
+ * @contract 只读基础技能现有位置、存活状态和等级。装饰不产生碰撞、不取随机数、不参与存档。
+ * @depends GameScene、DEPTH、Settings.fxMul、武器显示对象及其对象池
+ * @verify tools/test/check-claims.mjs，Chrome 九元素单独预览和高低特效对照
+ * @evidence docs/art/element-vfx.md 第一节，本地实机截图
+ * @completed pending
+ */
+import { DEPTH } from '../config/game.js';
+import { Settings } from './settings.js';
+
+const { cos, sin, PI, min, max } = Math;
+const TAU = PI * 2;
+const WHITE = 0xffffff;
+const FIRE_COLORS = [0xfe390e, 0xff8a0c, 0xffed96];
+const FIRE_ALPHA = [.52, .74, .9];
+
+function line(g, x, y, X, Y, w, color, alpha) {
+  g.lineStyle(w, color, alpha).lineBetween(x, y, X, Y);
+}
+
+function arc(g, x, y, r, a, b, w, color, alpha) {
+  g.lineStyle(w, color, alpha).beginPath().arc(x, y, r, a, b).strokePath();
+}
+
+function star(g, x, y, size, color, alpha, a = 0) {
+  g.fillStyle(color, alpha);
+  for (let i = 0; i < 4; i++, a += PI / 2) {
+    const u = cos(a) * size, v = sin(a) * size;
+    g.fillTriangle(x + u, y + v, x - v * .105, y + u * .105, x + v * .105, y - u * .105);
+  }
+}
+
+// 只在真实电弧的折点分叉，长度受主干限制，避免误导玩家多命中一个目标。
+export function forkBolt(g, pts, width, color) {
+  const q = Settings.fxMul;
+  if (width < .9) return;
+  const n = pts.length - 2;
+  const x = pts[n], y = pts[n + 1];
+  star(g, x, y, min(44, 27 * width), 0xe7cdff, .93, x * .03);
+  if (q < .5) return;
+  const step = q > .8 ? 6 : 12;
+  for (let i = 2; i < n; i += step) {
+    const a = Math.atan2(pts[i+1] - pts[i-1], pts[i] - pts[i-2]) + (i % 4 ? 1.1 : -1.1);
+    const len = min(29, Math.hypot(x - pts[0], y - pts[1]) * .28) * width;
+    const X = pts[i] + cos(a) * len, Y = pts[i+1] + sin(a) * len;
+    line(g, pts[i], pts[i+1], X, Y, 3, color, .9);
+    line(g, X, Y, X + cos(a - .9) * len * .7, Y + sin(a - .9) * len * .7, 1.2, WHITE, .68);
+  }
+}
+
+// 三层火舌沿扇面推进。每条由相邻截面拼接，宽度渐收，尖端摆动大于根部。
+function jet(g, x, y, angle, len, half, t, detail) {
+  const steps = detail ? 15 : 9;
+  const count = detail ? 7 : 3;
+  for (let i = 0; i < count; i++) {
+    const slot = (i * 2 / (count - 1) - 1);
+    const phase = i * 4.7 + t * 10;
+    const reach = len * (.9 - .12 * Math.abs(slot) + .095 * sin(phase * .6));
+    for (let band = 0; band < 3; band++) {
+      g.fillStyle(FIRE_COLORS[band], FIRE_ALPHA[band]);
+      let ax = x, ay = y, bx = x, by = y;
+      for (let j = 1; j <= steps; j++) {
+        const f = j / steps;
+        const u = f * (1 - band * .17);
+        const a = angle + half * (slot * .74 + .19 * sin(phase - u * 10) * u + .055 * sin(phase * 1.6 - u * 19));
+        const r = u * reach;
+        const w = (2 + len * half * (detail ? .125 : .28) * sin(PI * f)) * (1 - .36 * band) * (1 - f ** 4);
+        const X = x + cos(a) * r, Y = y + sin(a) * r;
+        const dx = sin(a) * w, dy = -cos(a) * w;
+        g.fillTriangle(ax, ay, bx, by, X + dx, Y + dy);
+        g.fillTriangle(bx, by, X - dx, Y - dy, X + dx, Y + dy);
+        ax = X + dx; ay = Y + dy; bx = X - dx; by = Y - dy;
+      }
+    }
+  }
+}
+
+export class ElementArt {
+  constructor(scene) {
+    // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
+    this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
+    this.body = scene.add.graphics().setDepth(DEPTH.projectile + 1.5);
+    this.rim = scene.add.graphics().setDepth(DEPTH.projectile + 2).setBlendMode(Phaser.BlendModes.ADD);
+    this.patches = [];
+  }
+
+  update(game) {
+    this.floor.clear();
+    this.body.clear();
+    this.rim.clear();
+    const p = game.player;
+    if (!p.alive) return;
+    this.t = game.run.time;
+    this.q = Settings.fxMul;
+    for (const w of game.weapons.owned.values()) {
+      if (w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
+      this.detail = this.q > .8 && w.level >= 3;
+      switch (w.id) {
+        case 'laser': this.sun(w); break;
+        case 'flame': {
+          const draw = a => jet(this.floor, p.x + cos(a) * 14, p.y - 8 + sin(a) * 14,
+            a, w.length, w.half, this.t, this.q > .5);
+          draw(w.angle);
+          if (w.mod('twinCone', false)) draw(w.angle + PI);
+          break;
+        }
+        case 'orbit': this.ice(w, p); break;
+        case 'nova': w.pool.forEachActive(s => this.wave(s)); break;
+        case 'voidorb': w.pool.forEachActive(s => this.eclipse(s)); break;
+        case 'tornado': w.pool.forEachActive(s => this.wind(s)); break;
+        case 'guard': this.earth(w); break;
+        case 'trail': this.poison(w); break;
+      }
+    }
+  }
+
+  sun(w) {
+    const g = this.rim, t = this.t;
+    for (const b of w.beams) {
+      if (!b.inner.visible || !b.target) continue;
+      const {x, y, rotation: a} = b.inner;
+      const X = b.hot.x, Y = b.hot.y;
+      const len = Math.hypot(X - x, Y - y);
+      const focus = w.stats.ramp ? min(1, (b.focusT || 0) * w.def.rampRate * w.mod('rampRateMul', 1) /
+        max(1, w.def.rampMax * w.mod('rampMaxMul', 1) - 1)) : 0;
+      star(g, X, Y, 39 + focus * 15 + sin(15 * t) * 4, 0xffdc78, .94, .14);
+      if (len < 53 || this.q < .5) continue;
+      const d = min(55, len * .48);
+      const lx = x + d * cos(a), ly = y + d * sin(a);
+      g.lineStyle(2.4, 0xffc255, .95).strokeCircle(lx, ly, 18);
+      g.lineStyle(1.4, 0xffed9c, .85).strokeCircle(lx, ly, 22);
+      for (let j = 0; j < 4; j++) {
+        const u = t * 1.7 + j * PI / 2;
+        const r = 32 - focus * 8;
+        star(g, lx + r * cos(u), ly + r * sin(u), 9, 0xffcc58, 1, u);
+        if (this.detail) {
+          const f = (t * 1.9 + j / 4) % 1;
+          g.fillStyle(0xffd468, .95).fillCircle(lx + (X-lx)*f - 7*sin(a), ly + (Y-ly)*f + 7*cos(a), 2);
+        }
+      }
+    }
+  }
+
+  eclipse(s) {
+    const {x, y} = s, g = this.rim, t = this.t;
+    const r = s.flying ? 17 : s.halo.displayWidth / 2.6;
+    const disk = (cx, cy, a, b, color, width, alpha) => {
+      g.lineStyle(width, color, alpha).beginPath();
+      for (let i = 0; i <= 26; i++) {
+        const u = a + (b - a) * i / 26;
+        const X = cx + r * (.9 * cos(u) + .11 * sin(u));
+        const Y = cy + r * (-.38 * cos(u) + .26 * sin(u));
+        if (!i) g.moveTo(X, Y); else g.lineTo(X, Y);
+      }
+      g.strokePath();
+    };
+    const fade = s.flying ? .9 : min(1, s.life * 4);
+    if (!s.flying) {
+      this.body.fillStyle(0x0c0316,.96*fade).fillCircle(x,y,r*.355);
+      this.body.lineStyle(2.5,0xff60c7,fade).strokeCircle(x,y,r*.355);
+    }
+    disk(x, y, -.4, PI + .35, 0xfc429d, r * .16, .5 * fade);
+    disk(x, y, -.4, PI + .35, 0xff939b, max(2,r * .05), fade);
+    if (s.flying || this.q < .5) return;
+    disk(x, y, PI+.35, TAU-.4, 0xca72ff, 2.5, .48 * fade);
+    const n = this.detail ? 16 : 7;
+    for (let i = 0; i < n; i++) {
+      const f = (t * .67 + i * .618) % 1, a = i * 2.4 - 4 * f * f;
+      const d = r * (1 - .65 * f);
+      const X = x + d * cos(a), Y = y + d * sin(a);
+      star(g, X, Y, 2 + i % 5, 0xe680ff, sin(PI*f)*fade, a);
+    }
+  }
+
+  wave(s) {
+    const r = s.scaleX * 118;
+    if (s.cone || r < 18) return;
+    const g = this.rim, k = s.alpha, t = this.t;
+    const n = this.q > .8 ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = i * TAU / n + t * .29 + sin(s.maxR + r * .012) * .23;
+      arc(g, s.x, s.y, r, a, a + 4.8/n, 3.5, 0x61e9ff, k * .92);
+      arc(g, s.x, s.y, r - 7, a + .1, a + 3.1/n, 7, 0x13bbbb, k * .54);
+      if (this.q < .5) continue;
+      // 浪尖从波前翻折，成组泡沫留在后面。
+      const X = s.x + r*cos(a), Y = s.y + r*sin(a);
+      const h = min(15, r*.13) * (.68 + .3*sin(t*14+i));
+      const u = cos(a)*h, v = sin(a)*h;
+      g.fillStyle(0x9effff,k*.82).fillTriangle(X-v*2,Y+u*2,X-u,Y-v,X+u+v,Y+v-u);
+      line(g,X+u+v,Y+v-u,X+.6*u+2*v,Y+.6*v-2*u,2.5,0xbfffff,k);
+      for (let j = 0; j < (this.detail ? 6 : 3); j++) {
+        const u = a + .035 * j;
+        const h = sin(i * 8 + j * 2 + t * 13);
+        const d = r + (j % 2 ? 8 : -4) * (1 + .65*h);
+        g.fillStyle(0xbafaff, k*.88).fillCircle(s.x + d*cos(u), s.y + d*sin(u), 2.6 + h);
+      }
+    }
+  }
+
+  ice(w, p) {
+    const g = this.floor, t = this.t;
+    const r = w.stats.orbit * p.stats.areaMul * w.mod('orbitMul', 1);
+    const burst = w.novaImg?.visible ? w.novaImg.alpha : 0;
+    const x = p.x, y = p.y;
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3 + .18*t;
+      const len = r * (.68 + .27 * burst);
+      const u = cos(a), v = sin(a);
+      const k = .79 + burst * .2;
+      if (this.detail) {
+        arc(this.rim, x, y, r*.77, a+.23, a+.82, 1.7, 0x51baff,.7);
+        for (let j=1; j<=5; j++) {
+          const b=a+j*PI/18;
+          line(this.rim,x+.8*r*cos(b),y+.8*r*sin(b),x+.88*r*cos(b),y+.88*r*sin(b),2,0x9beaff,.68);
+        }
+      }
+      line(g, x+u*24, y+v*24, x+u*len, y+v*len, 4, 0x79d7ff, k);
+      arc(g, x, y, r*.84, a+.06, a+.98, 1.7, 0x78ddff, k);
+      for (const side of [-1,1]) {
+        for (let j = 0; j < (this.detail ? 3 : 1); j++) {
+          const l = len * (.72 - .16*j), X = x + u*l, Y = y + v*l;
+          line(g, X,Y, X + .18*r*cos(a+side*.8), Y + .18*r*sin(a+side*.8), 2, 0x91ddff,k);
+        }
+      }
+      if (this.q > .5) star(g,x + u * r*.84,y + v * r*.84,7,0xd0ffff,.9,a);
+    }
+    for (const s of w.shards) {
+      if (!s.visible) continue;
+      const a = Math.atan2(s.y-y,s.x-x);
+      arc(this.rim,x,y,r,a-.4,a,2.5,0x59baff,.7);
+      const X=s.x,Y=s.y, h=20*s.scaleX, w2=h*.45;
+      const u=cos(a+PI/2),v=sin(a+PI/2);
+      const ax=X+u*h,ay=Y+v*h,bx=X-u*h,by=Y-v*h;
+      this.body.fillStyle(0x2558b9,.96).fillTriangle(ax,ay,X-v*w2,Y+u*w2,bx,by);
+      this.body.fillStyle(0x79dfff,.96).fillTriangle(ax,ay,X+v*w2,Y-u*w2,bx,by);
+      line(this.rim,ax,ay,X+v*w2,Y-u*w2,2,WHITE,.9);
+      line(this.rim,ax,ay,bx,by,2,0x99ddff,.9);
+    }
+  }
+
+  wind(s) {
+    const g = this.rim, t = this.t;
+    const r = s.body.scaleY * 55, h = r * 2.18;
+    const k = min(1,(s.maxLife-s.life)*4,s.life/.35);
+    const count = this.q > .5 ? 5 : 3;
+    for (let i = 0; i < count; i++) {
+      const f = (t * .83 + i/count) % 1, d = r * (.18 + f*.82);
+      const x = s.body.x + r * .12*sin(t*5+f*6), y = s.body.y - f*h;
+      const a = t*8 + i*2.4, alpha = sin(PI*f)*k;
+      g.lineStyle(4.5,0x7bffdf,alpha).beginPath();
+      for (let j=0;j<=19;j++) {
+        const u = a+j*.23;
+        const X=x+d*cos(u),Y=y+d*(.21*sin(u)-.34*cos(u)) - j*.8;
+        if (!j) g.moveTo(X,Y); else g.lineTo(X,Y);
+      }
+      g.strokePath();
+      if (this.q > .5) {
+        const X=x+d*cos(a),Y=y+d*(.21*sin(a)-.34*cos(a));
+        const u=cos(a+1)*10,v=sin(a+1)*10;
+        g.fillStyle(0x80ff9a,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X-v*.44,Y+u*.44);
+        g.fillStyle(0xd5ff96,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X+v*.28,Y-u*.28);
+      }
+    }
+  }
+
+  earth(w) {
+    for (const s of w.stones) if (s.visible) {
+      line(this.rim,s.x-7,s.y+3,s.x+2,s.y-6,2.4,0xffb646,.88);
+      line(this.rim,s.x+2,s.y-6,s.x+7,s.y-4,1.6,0xffdd8c,.85);
+    }
+    w.spikes.forEachActive(s => {
+      if (s.t < 0) return;
+      const x = s.x, y = s.y, k = s.alpha;
+      const h = s.displayHeight*.83, lean = (s.flipX ? -1 : 1)*h*.21;
+      this.body.fillStyle(0x723c23,k).fillTriangle(x-12,y,x+lean,y-h,x+1,y-3);
+      this.body.fillStyle(0xd88738,k).fillTriangle(x+12,y,x+lean,y-h,x+1,y-3);
+      line(this.rim,x+lean,y-h,x+1,y-3,1.7,0xffcd65,k);
+      if (this.q > .5) {
+        line(this.floor,x-16,y+3,x,y-1,2.6,0xffa833,k);
+        line(this.floor,x-16,y+3,x-23,y-5,1.5,0xff7831,k);
+        const f = s.t/.5, dx = (s.flipX ? -1 : 1)*(10+f*22);
+        const Y = y-4*f*(1-f)*(20+s.base*21);
+        this.body.fillStyle(0xdf8b37,k).fillTriangle(x+dx-4,Y,x+dx+1,Y-6,x+dx+5,Y+4);
+        line(this.rim,x+dx-4,Y,x+dx+1,Y-6,1.7,0xffe195,k);
+      }
+    });
+  }
+
+  poison(w) {
+    const g = this.floor, t = this.t;
+    // 池回收会交换顺序，因此按剩余时长排列；只连接尚在重叠的相邻两团。
+    const patches = this.patches;
+    patches.length = 0;
+    w.pool.forEachActive(s => patches.push(s));
+    patches.sort((a,b) => a.life-b.life);
+    for (let i=0; i<patches.length; i++) {
+      const s=patches[i], next=patches[i+1];
+      const k = min(1,s.life/.6,(s.maxLife-s.life)/.15);
+      const a = s.seed * 11, r = s.r * .74;
+      const x = s.x + cos(a)*r*.45, y = s.y + sin(a)*r*.45;
+      const f = (t*1.3 + s.seed) % 1;
+      const size = (2 + 6*f)*k;
+      g.fillStyle(0x446807,.31*k).fillCircle(s.x,s.y,r*.78);
+      if (next && Math.hypot(next.x-s.x,next.y-s.y)<r+next.r*.74) {
+        const angle = Math.atan2(next.y-s.y,next.x-s.x);
+        const u=sin(angle), v=-cos(angle);
+        const width = r*(.68+.095*sin(t*5+s.life*7));
+        const fade = k*min(1,(next.maxLife-next.life)/.15);
+        line(g,s.x,s.y,next.x,next.y,width*1.7,0x74b708,fade*.32);
+        for (const side of [-1,1]) {
+          const d=side*width;
+          line(g,s.x+d*u,s.y+d*v,next.x+d*u,next.y+d*v,2.7,0xc6f936,fade*.82);
+        }
+      }
+      if (this.q < .5) continue;
+      g.fillStyle(0x254d05,k).fillCircle(x,y-15*f,size);
+      g.lineStyle(1.7,0xceff46,k*(1-f*f)).strokeCircle(x,y-15*f,size);
+      g.fillStyle(0xf4ff9d,k).fillCircle(x-size*.32,y-15*f-size*.35,size*.32);
+      if (this.detail && f>.7) arc(g,x,y+5,size*1.8,a,a+3,1.5,0xd2ff44,k*.65);
+    }
+    patches.length = 0;
+  }
+}

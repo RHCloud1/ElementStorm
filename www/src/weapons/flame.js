@@ -70,7 +70,7 @@ export class FirePuffs {
     p.setPosition(ox, oy).setRotation(fxRand() * 6.28).setAlpha(0.9).setScale(p.size);
   }
 
-  update(dt, pal) {
+  update(dt, pal, opacity = 1) {
     this.pool.forEachActive((p) => {
       p.life -= dt;
       if (p.life <= 0) {
@@ -82,7 +82,7 @@ export class FirePuffs {
       p.y += p.vy * dt - 40 * k * dt;     // 越往后越往上飘
       p.setTint(k < 0.3 ? 0xfff2c8 : k < 0.6 ? pal.core : pal.color)
         .setScale(p.size + k * p.grow)
-        .setAlpha(0.85 * (1 - k * k));
+        .setAlpha(0.85 * opacity * (1 - k * k));
     });
   }
 
@@ -185,7 +185,7 @@ export class Flame extends WeaponBase {
     const oy2 = player.y - 8 + Math.sin(a2) * 14;
     if (twin) {
       this.cone2.clear();
-      drawFireCone(this.cone2, ox2, oy2, a2, L, half, this.time + 1.7, this.palette);
+      drawFireCone(this.cone2, ox2, oy2, a2, L, half, this.time + 1.7, this.palette, .36);
       for (let k = 0; k < 3; k++) this.puffs.spawn(ox2, oy2, a2, L, half);
     }
     if (fxRand() < 0.6) {
@@ -220,7 +220,7 @@ export class Flame extends WeaponBase {
 
   drawCone(ox, oy, L, half) {
     this.cone.clear();
-    drawFireCone(this.cone, ox, oy, this.angle, L, half, this.time, this.palette);
+    drawFireCone(this.cone, ox, oy, this.angle, L, half, this.time, this.palette, this.fused ? 1 : .36);
   }
 
   spawnPuff(ox, oy, L, half) {
@@ -228,7 +228,7 @@ export class Flame extends WeaponBase {
   }
 
   updatePuffs(dt) {
-    this.puffs.update(dt, this.palette);
+    this.puffs.update(dt, this.palette, this.fused ? 1 : .37);
   }
 
   // 腐炎喷射（火毒融合）：喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），持续 trailLife 秒

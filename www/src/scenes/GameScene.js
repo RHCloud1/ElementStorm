@@ -13,6 +13,7 @@ import { EnemyManager } from '../systems/enemy-manager.js';
 import { Spawner } from '../systems/spawner.js';
 import { Combat } from '../systems/combat.js';
 import { WeaponManager } from '../weapons/weapon-manager.js';
+import { ElementArt } from '../systems/element-art.js';
 import { XpSystem } from '../systems/xp.js';
 import { UpgradeSystem } from '../systems/upgrades.js';
 import { PickupSystem } from '../systems/pickups.js';
@@ -93,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies.behaviors = this.behaviors;
     this.enemies.buildup = this.combat.buildup;
     this.makeAmbient();
+    this.elementArt = new ElementArt(this);
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
@@ -168,6 +170,7 @@ export class GameScene extends Phaser.Scene {
     this.relics.update(dt);
     this.resonance.update(dt);
     this.weapons.update(dt);
+    this.elementArt.update(this);
     this.combat.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);
