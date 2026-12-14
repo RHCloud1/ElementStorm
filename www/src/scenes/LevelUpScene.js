@@ -144,20 +144,46 @@ export class LevelUpScene extends Phaser.Scene {
     this.showCards(this.choices, (c) => this.choose(c));
   }
 
+  // 中文按字换行（Phaser 自带的换行按空格切词，"每 2.4 秒…"会在空格处断开）；数字 / 英文 / 符号串保持在一起
+  wrapLines(probe, text, width) {
+    const ctx = probe.context;
+    probe.style.syncFont(probe.canvas, ctx);
+    const W = (s) => ctx.measureText(s).width;
+    const lines = [];
+    for (const para of String(text).split('\n')) {
+      let cur = '';
+      for (const t of para.match(/[A-Za-z0-9.+\-×%/~]+|\s+|[\s\S]/g) || []) {
+        if (W(cur + t) <= width) {
+          cur += t;
+          continue;
+        }
+        if (cur.trim()) lines.push(cur.trimEnd());
+        cur = /^\s+$/.test(t) ? '' : t;
+        while (W(cur) > width) { // 单个串比一行还长：硬切
+          let k = cur.length - 1;
+          while (k > 1 && W(cur.slice(0, k)) > width) k--;
+          lines.push(cur.slice(0, k));
+          cur = cur.slice(k);
+        }
+      }
+      lines.push(cur.trimEnd());
+    }
+    return lines;
+  }
+
   // 量出一张卡的内容高度，返回 { h, descText, overflow }
   measure(c) {
-    const probe = this.add.text(0, 0, c.desc, {
-      fontFamily: FONT, fontSize: '25px', lineSpacing: 6,
-      wordWrap: { width: TEXT_W, useAdvancedWrap: true },
-    }).setVisible(false);
-    let lines = probe.getWrappedText(c.desc);
+    const probe = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '25px', lineSpacing: 6 }).setVisible(false);
+    let lines = this.wrapLines(probe, c.desc, TEXT_W);
     let overflow = false;
     if (lines.length > DESC_MAX_LINES) {
       overflow = true;
       lines = lines.slice(0, DESC_MAX_LINES);
-      lines[DESC_MAX_LINES - 1] = lines[DESC_MAX_LINES - 1].replace(/.{1,2}$/, '') + '…';
+      let last = lines[DESC_MAX_LINES - 1];
+      while (last.length > 1 && probe.context.measureText(last + '…').width > TEXT_W) last = last.slice(0, -1);
+      lines[DESC_MAX_LINES - 1] = last + '…';
     }
-    probe.setWordWrapWidth(null).setText(lines.join('\n'));
+    probe.setText(lines.join('\n'));
     const descH = probe.height;
     probe.destroy();
     const hintRow = !!(c.hint || overflow || c.detail);

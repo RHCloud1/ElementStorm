@@ -30,7 +30,9 @@
 | 规则 | 说明 |
 |---|---|
 | **只有用户说「构建」才打包** | 平时只 commit 和 push。打包走 GitHub Actions：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=true`，版本号每次加一，每次出正式版和测试版两个 APK。 |
-| **直接推 `main`** | 主要开发者（Claude）不开分支，不开 PR。小步提交。设计指导 §7 的 fork / 分支 / PR 流程只适用于其他协作者；开发前先 `git fetch` 看看有没有协作者推的新分支。 |
+| **直接推 `main`** | 主要开发者（Claude）不开分支，不开 PR。小步提交。设计指导 §7 / §10 的分支 / PR 流程只适用于其他协作者（目前是 Codex：主责声音、美术、特效、交互体验和玩法设计；Claude 主责功能实现和系统逻辑）。分工明确的功能不要重复做。 |
+| **协作者的分支只在用户同意后合并** | 有新内容先告诉用户，用户说可以再合并进 main；合并后不删分支。 |
+| **代码入口写完成声明** | 设计指导 §7：每个交付单元的实现入口写 JSDoc（`@module` `@feature ES-…` `@owner` `@status IN_PROGRESS→REVIEW→DONE` `@contract` `@depends` `@verify` `@evidence` `@completed`）。用户实机验收前停在 REVIEW。`git grep -n '@feature ES-'` 能找到全部。 |
 | **本机不跑 node / Gradle / JDK** | 开发服务器只有 1 vCPU / 1.9G 内存，跑过会卡死。所有 JS 测试都在 CI 里跑（见 §4）。Python 脚本可以本机跑。 |
 | **仓库目前公开** | 不提交密钥、服务器 IP、域名、支付地址。签名密钥在私有仓库 `RHCloud-secrets/ElementStorm/android-signing/`，服务器信息只写在 Claude 的记忆文件里。 |
 | **已完成的东西不删** | 不用的技能或效果设 `hidden: true`，旧代码注释掉保留。例：`aura` / `fissure` / `miasma`、激光的 `bladeRing` / `faultLine` / `gust`，以及被暴风雨替换的「漩涡」那一行。以后可能做成角色能力。 |
@@ -76,8 +78,8 @@
   → 用 Read 看截图和 *.json（实测数据从这里抄进汇报）
 ```
 
-- `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-1213`、`check-1214`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
-- `check.yml` 在推送 `www/**` 或 `tools/test/**` 时自动跑，不打包。`android.yml` 打包前也会先跑一遍 `ci.sh`。
+- `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-1213`、`check-1214`、`check-cards`、`check-forms`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
+- `check.yml` 在推送（或向 main 发 PR）改了 `www/**` 或 `tools/test/**` 时自动跑，不打包。`android.yml` 打包前也会先跑一遍 `ci.sh`。
 - 新写的回归脚本记得加进 `ci.sh`。命名惯例是 `check-<月日>.mjs`，每批改动一个。
 - 其他脚本（`check-starter` / `check-stages` / `check-bosses` / `check-economy` / `check-round`、`vis-*.mjs` 截图）不在 CI 里。需要时临时加进 `ci.sh`，或者写一个一次性的 workflow 步骤。各脚本内容见 `PROJECT_GUIDE.md` §9.2。
 - 本地试玩只需要静态服务：`python3 tools/test/serve.py 8080 www`（全部响应 no-cache）。目前没有可用的测试网址，测试机 2026-12-13 已过期。
@@ -172,6 +174,12 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 在 `config/mains.js` 配置。觉醒 mods 由 `WeaponBase.awakenWith` 合并：`xxxMul` 相乘，`xxxAdd` 相加，其他键直接覆盖；伤害倍数相乘。
 - 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在。
 - 名额：起始技能 + 最多 6 个元素技能（`MAX_SKILLS`）。被消耗的材料也占名额。
+
+### 6.3b 觉醒路线（攻势 / 守势）
+- 数据在 `config/mains.js`：`route`（原两档觉醒的方向）+ `alt`（另一条，`offer: false` 可停发新卡但仍能读档）。只用 `routesOf / awakenDef / defaultRoute / offeredRoutes` 取定义。
+- 流程：第一次觉醒出二选一卡（带 `routes`）→ `LevelUpScene` 原地选形态 → `UpgradeSystem.applyAwaken` 重查后写入 `inst.route` 并 `awakenWith`。
+- 形态有储能 / 冷却时实现 `saveState() / loadState(st)`，`run-save` 会存（防读档套利）。
+- 新增一条路线：在 `alt.awaken` 写两档 mods → 技能类里用 `this.mod()` 读 → `check-forms` 加用例。
 
 ### 6.4 击退 / 控制
 - 击退位移约等于 `kb × 0.1335` 像素（60 fps，衰减 e^-8/s），即 `KB_PER_PX = 7.5`。要把怪推到某个距离，就用 `目标像素 × KB_PER_PX` 算 kb，并传 `rawKnock: true`。

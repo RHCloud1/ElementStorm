@@ -104,6 +104,7 @@ Object.assign(report.flow, await page.evaluate(() => {
   res.panelItems = def;
   return res;
 }));
+await page.waitForTimeout(1200); // 入场动画
 await page.screenshot({ path: `${out}/forms-panel.png` });
 Object.assign(report.flow, await page.evaluate(async () => {
   const gs = window.__ES.scene.getScene('Game');

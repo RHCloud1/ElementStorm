@@ -13,7 +13,7 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm`（本机）；GitHub https://github.com/RHCloud1/ElementStorm ，直接推 `main` |
 | 当前阶段 | 战斗体系、关卡制（P3 大部分）、本地存档 / 继续游戏、起始元素 + 觉醒、元素累积、音效、Logo、**安卓外壳 + 初版 APK v0.1.0** 都已完成；用户在手机 / 测试网址上试玩、边玩边提意见 |
-| 下一步 | v0.1.1（12-13 这批）已构建；12-14 这批（土系击退反比例 + 冻土玄冰阵、黑洞只吸视界内、暴风雨、音效重做）已推送并通过 CI 检查，**还没构建**——等用户说"构建"出 v0.1.2；之后等实机反馈 |
+| 下一步 | 12-14 两批都已推送、CI 通过，**还没构建**（下一版 v0.1.2）：① 土系反比例击退 / 冻土玄冰阵 / 黑洞视界 / 暴风雨 / 音效；② 按设计指导 `docs/ELEMENT_STORM_GUIDE.md` 做的 ES-BASE-01 / ES-UI-01 / ES-FORM-01 / 火守 / 土攻 / 电守。等用户说"构建"；之后按设计指导 §8 继续（ES-PILOT-01 光系新手验证等） |
 | 测试网址 | **测试机 2026-12-13 已过期，目前没有测试网址**；测试改在 GitHub Actions 里跑（`tools/test/ci.sh`：推送到 main 自动跑 `check.yml`，构建前 `android.yml` 的 `check` 任务也跑，见 9.2），用户用测试版 APK 试玩 |
 | APK | Release v0.1.0（预发布）`ElementStorm-0.1.0.apk`；工作流 `.github/workflows/android.yml`（手动触发，**用户说"构建"才跑**）；**12-13 起每次构建出两版**：`ElementStorm-X.apk` 正式版（无测试面板）+ `ElementStorm-X-test.apk` 测试版（可随便选技能，包名 `.test`，可同时安装） |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md`（服务器 IP、SSH、部署命令都在里面） |
@@ -567,6 +567,19 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-14 · 按设计指导做功能模块：PR 检查、升级卡排版、觉醒攻守二选一、火守 / 土攻 / 电守
+- 用户要点：设计指导 `docs/ELEMENT_STORM_GUIDE.md`（Codex 写的评审稿）放进 main 作为主要设计指导；我是主要开发者，照旧直接推 main；特效音效先不管，先按文档把功能模块做一做。Codex 在 §10 补充分工：Codex 主责声音、美术、特效、交互体验和玩法设计，Claude 主责功能实现与系统逻辑；PR #1（Codex 的攻守形态试验）保留作参考。
+- **重复开发**：开工时拉取过，当时 `feat/element-forms-review` 只有文档；Codex 随后在同一分支推了同一套功能（PR #1，草稿）。main 上的是我这版，PR #1 未合并，两版并存，待用户决定取舍。
+- ES-BASE-01：`check.yml` 加 `pull_request`（main），只读权限。
+- ES-UI-01（M07）：`LevelUpScene` 重写排版——卡高按实测文字高度；正文最多 3 行，超出进"详情"（点卡上"详情 ›"看全文，不选卡）；提示独占底行（过长只缩这一行）；中文按字换行（数字 / 英文串不拆开，修掉"每 2.4 / 秒…"这种断行）。新技能卡提示加"本关增强 +N%"（关卡 elementBias）。融合卡提示缩短为"X 吸收 Y（消耗）"。
+- ES-FORM-01（M01/M02/M07/M08）：`config/mains.js` 每个起始元素加 `route`（原两档觉醒的方向，按设计指导 §2 ★）+ `alt`（另一条路线，`offer` 可关）；查询函数 `routesOf / awakenDef / defaultRoute / offeredRoutes`，路线 ID 如 `fire.defense`。第一次觉醒出一张二选一卡（只占一个候选位），点开原地换成两张形态卡 + 返回（返回恢复原三张、不重抽、不扣升级），点形态卡才确认；`UpgradeSystem.applyAwaken` 确认时重查资格 / 档数 / 路线，不符不消耗升级。存档记 `route` 和 `state`（`saveState/loadState`：余烬冷却、电荷、震地计时）；旧档按原路线重放；未知路线保留原记录 + HUD 提示、不应用效果。测试面板觉醒版按钮：原路线 → 另一路线 → 移除。敌人加 `e.serial`（对象池复用时去重用）。
+- ES-FIRE-01 火守 `flame.js updateEmber`：留烬（每 2.4 秒、半个基础射程、100°、1.6 秒、最多一道，穿过的每个目标烧一次 = 4× 基础伤害）→ 回燃（第一只从外往里越线的引爆整道弧，10× 基础伤害 + 向外击退 280，越线者不双算）。
+- ES-EARTH-01 土攻 `guard.js ridge`：第三震换成朝屏幕内最密方向的三段岩脊（70 / 140 / 210，半径 55，1.6×，沿方向推 170）→ 地脊（末端岩峰 4×，单体吃满、已被岩脊打过的补差额）；没目标退回第三圈。
+- ES-BAL-01 电守 `chain.js updateCharge`：最后一道闪电的最后一跳存成 1 格电荷，敌人进入 160 立刻放电（1.6×），2 秒没用劈屏幕内普通敌人；放电不充能 → 回路（沿 220 内感电的敌人折返一次 0.8×）。外观都是占位（炭痕弧、岩刺 + 冲击环、电光点），特效音效以后由 Codex / 用户再定。数值都是设计指导里的试验值。
+- 实测（CI run 49246385335，全部通过）：check-cards 149 张卡 + 4 个形态面板 0 问题、正文最多 3 行；check-forms：路线 12 条唯一；二选一 → 返回不重抽、pending 仍为 1 → 选守势后 pending 0、二觉只出回燃、越级 / 换路线被拒；余烬弧慢穿 1 次、一帧跳过 1 次、角度外 0 次，回燃 1 次、越线者不双算、外侧的被推 39px；土攻：密集怪群 6/6 受伤（总伤 449，原路线 36），侧面的怪 0（原路线 36），单体末峰合计 144 = 4× 基础；电守：存 1 格、近敌放电、放电后 0 格、2 秒后自放、回路 1 次；读档：路线 / 档数 / 倍率 / 冷却 1.23 / 电荷 0.7 原样，旧档 → fire.offense，未知路线保留 + 1 条提示。check-1213 / 1214 / smoke / 36 组融合 0 报错。
+- 代码入口都按设计指导 §7 写了 JSDoc 完成声明（`@feature ES-…`，状态 REVIEW，等用户实机验收后改 DONE）。
+- 待用户：实机看手感和取舍；PR #1 和 main 这版怎么取舍；是否构建 v0.1.2。
+
 ### 2026-12-14 · 土系击退反比例 + 冻土玄冰阵、黑洞只吸视界内、暴风雨、音效重做
 - 用户：黑洞吸附范围太大，只能吸事件视界内的怪，打到第一个怪扩散开来；动画参考弹壳特工队的黑洞枪 → 小球飞出 60 像素后碰到的第一只怪处展开（冲击环 + 闪光），只吸视界（半径 × 1.3，原来吸引范围 × 2.8～3.2）以内，视界内的怪一边吸一边绕着转；外观：新贴图 `vortex`（五臂对数螺旋）两层快速旋转 + 视界压暗 + 黑芯 + 光子环；坍缩范围 = 视界 × 1.2。
 - 用户：声音不好、风用呼啸、闪电声怪（多几种类似的或打雷声，多了不能吵，参考植物大战僵尸 2）→ `sound.js` 重做（见 0.3 音效）。
@@ -712,6 +725,8 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 | `check-stages.mjs` | 5 关（地面、刷怪、行为、元素环境倍率）、新怪行为细节、通关解锁 + 奖励、起始元素解锁与装备、存档快照 → 刷新 → 继续 | ~4 分钟 |
 | `check-bosses.mjs` | 冷冻光束 / 冻结条、3 个元素 Boss 抗性与技能、预告、雷霆风暴（秒伤 dps）、岩盾 | ~2 分钟 |
 | `check-1213.mjs` | 12-13 一批：岩盾震地半径 + 击退随距离衰减、测试面板第二版（筛选 / 不冲突 / 存档恢复独立实例）、电觉醒（普通闪电 + 每次随即天雷）、4 个新 Boss（技能、狂暴、抗性）、第 6 / 7 关、主菜单第二页；截图 dbg-*.png、boss-*.png、stage6/7.png、menu-page2.png | ~2 分钟 |
+| `check-cards.mjs` | ES-UI-01：全部升级卡（普通 / 觉醒 / 形态 / 融合 / 被动 / 药水）每三张一组打开，检查文字边界互不相交、正文 ≤3 行；截图 cards-longest-*（三种屏幕）、cards-routes | ~1 分钟 |
+| `check-forms.mjs` | 觉醒攻守路线：数据、二选一流程（返回不重抽、确认才消耗）、火守 / 土攻 / 电守行为、读档（路线 / 储能 / 旧档 / 未知路线）、测试面板切换；截图 forms-*.png | ~1 分钟 |
 | `check-1214.mjs` | 12-14 一批：岩盾 / 冻土击退（贴身推到第二环外、越远越少、远处小眩晕）+ 音效 + 玄冰阵、黑洞（碰到第一只怪展开、视界外不吸、视界内吸到中心）、暴风雨（正式流程消耗、全图潮湿、范围内随机龙卷风、雨丝）、新音效全部能合成；截图 1214-*.png | ~1 分钟 |
 | `check-economy.mjs` | 激光选目标（最近 + 精英优先）、烈焰喷射、金币 / 清场 / 复活、漩涡 | ~1.5 分钟 |
 | `check-round.mjs` | 灼热射线扇形、疾风射线、沙尘暴致盲 / 推开、毒雷网秒伤、元素累积各效果、连锁闪电冷却 | ~2 分钟 |
@@ -723,7 +738,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 
 改了战斗相关代码，至少跑 `check-fusions` + `check-starter` + `smoke`；改关卡 / 存档跑 `check-stages`。
 
-**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + Playwright 跑 `check-1213` / `check-1214` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main 且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
+**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + Playwright 跑 `check-1213` / `check-1214` / `check-cards` / `check-forms` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
 
 ### 9.3 美术
 - `python3 tools/art/build.py`（全部）或 `python3 tools/art/build.py 名字…`（只生成指定贴图，例如 `logo ground_lava wolf`）→ `www/assets/sprites/*.png`，同时重写 `www/src/config/palette.js`（不要手改）。新贴图要加进 `BootScene.SPRITE_KEYS`。

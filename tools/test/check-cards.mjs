@@ -51,7 +51,7 @@ const total = await page.evaluate(async () => {
   for (const p of PAIRS) {
     if (p.reserved) continue;
     const c = elc(p.els[1]).color;
-    cards.push({ kind: 'fusion', id: p.host, level: 0, name: p.name, desc: p.desc, color: c, icon: elc(p.els[1]).name, hint: p.result ? '旋风 + 潮汐环 合成新技能' : '烈焰喷射 吸收 连锁闪电（消耗，效果并入）' });
+    cards.push({ kind: 'fusion', id: p.host, level: 0, name: p.name, desc: p.desc, color: c, icon: elc(p.els[1]).name, hint: p.result ? '旋风 + 潮汐环 合成新技能' : '烈焰喷射 吸收 连锁闪电（消耗）' });
   }
   // 觉醒：每条路线每一档 + 正式流程生成的二选一卡
   const up = gs.upgrades;
