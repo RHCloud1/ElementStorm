@@ -156,7 +156,7 @@ export function restore(gs, snap) {
   gs.bosses.bossIndex = snap.bossIndex || 0;
   if (snap.eliteT !== undefined) gs.bosses.eliteT = snap.eliteT;
   if (run.endless) {
-    gs.setupEndlessBosses();
+    gs.setupEndlessBosses(Math.max(60, (snap.bossIndex || 0) + 60));
     gs.endlessT = snap.endlessT ?? 60;
   }
   const main = w.owned.get(gs.mainWeapon);

@@ -23,6 +23,7 @@ const CRIT_COLOR = '#fff3a0';
 const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
 const RESIST_COLOR = '#8b88a8';
+const WARD_MUL = 0.4;      // 精英词缀「元素护盾」的减伤（config/affixes.js warded.mul 同值）
 const NUMBER_LIFE = 0.65;  // 伤害数字存在时间（秒）
 const NUMBER_MERGE = 0.2;  // 同一只怪这段时间内的同类数字合并
 const REACTION_TEXT_GAP = 0.35;
@@ -197,6 +198,12 @@ export class Combat {
       if (e.boss && elMul < BOSS_RESIST_FLOOR) elMul = BOSS_RESIST_FLOOR; // 设计指导 v2 D10：Boss 不接近免疫任何元素
       amount *= elMul;
       this.noteElementMul(e, elMul);
+    }
+    // 精英词缀「元素护盾」（systems/affixes.js）：对一种元素只受 40% 伤害
+    if (fxEl && e.wardEl === fxEl) {
+      amount *= WARD_MUL;
+      if (elMul >= 1) this.noteElementMul(e, WARD_MUL);
+      elMul = Math.min(elMul, WARD_MUL);
     }
     // 关卡元素环境（config/stages.js elementBias）：例如沼泽 电 ×1.3、火 ×0.8
     if (fxEl && this.elementBias && this.elementBias[fxEl] !== undefined) amount *= this.elementBias[fxEl];
@@ -468,6 +475,7 @@ export class Combat {
 
   update(dt) {
     this.frame++;
+    this.frameDt = dt; // 反应预算按时长折算
     this.status.update(dt);
     this.buildup.update(dt);
     this.deathFx.update(dt);

@@ -92,7 +92,18 @@ try {
     gs.bosses.schedule = null;
     gs.endlessT = 1;
     restore(gs, s);
-    return { endless: s.run.endless, sched: gs.bosses.schedule && gs.bosses.schedule[0].at === first, t: gs.endlessT, idx: gs.bosses.bossIndex };
+    const r = { endless: s.run.endless, sched: gs.bosses.schedule && gs.bosses.schedule[0].at === first, t: gs.endlessT, idx: gs.bosses.bossIndex };
+    // 时间表快用完时续排（Codex 评审）
+    const idx0 = gs.bosses.bossIndex;
+    gs.bosses.bossIndex = gs.bosses.schedule.length - 1;
+    gs.updateEndless(0.01);
+    r.extended = gs.bosses.schedule.length;
+    r.lastGap = Math.round(gs.bosses.schedule[gs.bosses.schedule.length - 1].at - gs.bosses.schedule[gs.bosses.schedule.length - 2].at);
+    gs.bosses.bossIndex = idx0;
+    // 最好成绩：死亡前把时间推到进入无尽后 157 秒（不在发奖时刻），结算时也要记上
+    gs.run.time = gs.run.endlessAt + 157;
+    gs.endlessT = 999;
+    return r;
   });
 
   // 死亡 → 战报
@@ -121,8 +132,9 @@ const B = report.boss || {};
 A(B.spawned && B.final === false && B.victory === false && B.over === false && B.nextIndex === 1, 'boss: 无尽 Boss 按时间表出现，打死不结束');
 const S = report.snap || {};
 A(S.endless === true && S.sched && S.t === 37, 'snap: 快照恢复无尽时间表和奖励计时');
+A(S.extended === 120 && S.lastGap === 120, 'snap: Boss 时间表快用完时续排');
 const N = report.end || {};
-A(N.line && N.best >= 0, 'end: 死亡后战报有无尽一行、记录最好成绩');
+A(N.line && N.best === 157, 'end: 死亡后战报有无尽一行、结算时按最大值记最好成绩（157 秒，不只在发奖时记）');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();

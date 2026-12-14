@@ -5,6 +5,7 @@ import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
+import { STAR_RULES, starText } from '../config/stages.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -28,9 +29,17 @@ export class GameOverScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, 300, `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
+    }
+
+    // 3 星评价（ES-STAR-01）：通关时在关卡名上面显示星数和每颗星的条件
+    if (data.victory && data.reward && data.reward.stars) {
+      const st = data.reward.stars;
+      this.starLine = this.add.text(cx, 232, starText(st), { fontFamily: FONT, fontSize: '48px', color: CSS.gold }).setOrigin(0.5).setShadow(0, 0, CSS.gold, 12, false, true);
+      const conds = STAR_RULES.map((r, i) => `${r.name}${i < st ? ' ✓' : ' ✗'}`).join('　');
+      this.add.text(cx, 272, conds + (data.reward.starsNew ? '　· 新纪录' : ''), { fontFamily: FONT, fontSize: '21px', color: CSS.uiDim }).setOrigin(0.5);
     }
 
     // 数据面板

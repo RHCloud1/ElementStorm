@@ -110,6 +110,7 @@ export class BossDirector {
     e.frostMax = ten.frostMax;
     e.frostFreeze = ten.frostFreeze;
     e.rim.setVisible(true);
+    if (this.affixes) this.affixes.apply(e); // 精英词缀（ES-ELITE-01）
   }
 
   spawnBoss(id = this.nextBossId) {
@@ -464,6 +465,7 @@ export class BossDirector {
   onKill(e) {
     const { pickups, xp, combat, scene } = this.ctx;
     if (e.elite) pickups.dropChest(e.x, e.y, true); // 精英宝箱 = 遗物三选一
+    if (e.elite && this.affixes) this.affixes.onKill(e); // 分裂词缀
     if (e === this.boss) {
       this.boss = null;
       if (this.bossFinal) this.ctx.run.victory = true; // 关底 Boss 被击败 → 通关（GameScene 结算）

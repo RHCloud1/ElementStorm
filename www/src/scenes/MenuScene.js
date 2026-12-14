@@ -6,7 +6,7 @@
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
-import { stageAt, biasText } from '../config/stages.js';
+import { stageAt, biasText, starText } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
@@ -186,7 +186,7 @@ export class MenuScene extends Phaser.Scene {
       parts.push(this.add.text(left + 120, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
         fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
       }).setOrigin(0, 0.5));
-      const tag = best && best.cleared ? '已通关' : best ? `最好 ${formatTime(best.time)}` : '';
+      const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
       if (tag) {
         parts.push(this.add.text(CARD_W / 2 - 20, -38, tag, {
           fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: best.cleared ? CSS.gold : CSS.uiDim,

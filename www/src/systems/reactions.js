@@ -20,11 +20,12 @@ export const SPREADABLE = new Set(['burn', 'poison', 'wet']);
 // 状态 → 扩散风痕的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
-// 反应触发预算（设计指导 v2 §15，ES-PERF-02）：范围型反应（超载、毒爆、传导扩散、扩散）每帧最多 AREA_FRAME 次，
-// 同一区域（AREA_CELL 像素见方）每帧最多 AREA_PER_CELL 次；超出的只结算对目标本身的部分（倍率、状态），跳过范围伤害和特效，计入 skipped。
+// 反应触发预算（设计指导 v2 §15，ES-PERF-02）：范围型反应（超载、毒爆、传导扩散、扩散）每秒最多 AREA_PER_SEC 次，
+// 同一区域（AREA_CELL 像素见方）每秒最多 CELL_PER_SEC 次；按这一帧的时长折算成本帧的额度（Codex 评审：按帧计数会让结果随帧率变，
+// 改成按时间后 30 / 60 帧每秒的额度一样）。超出的只结算对目标本身的部分（倍率、状态），跳过范围伤害和特效，计入 skipped。
 // 正常战斗基本碰不到上限，满屏潮湿 + 雷暴这类极端情况才会截断，防止一帧里几百次范围查询卡住。
-const AREA_FRAME = 40;
-const AREA_PER_CELL = 6;
+const AREA_PER_SEC = 1200;  // 30 帧时每帧 40
+const CELL_PER_SEC = 180;   // 30 帧时每帧 6
 const AREA_CELL = 240;
 
 export class Reactions {
@@ -123,7 +124,7 @@ export class Reactions {
    * @feature ES-PERF-02
    * @owner Claude（主要开发者，直接推 main）
    * @status REVIEW
-   * @contract 范围型反应每帧总数 / 每区域数有上限；超出时目标本身照常结算，只跳过范围部分；按帧计数，结果可复现
+   * @contract 范围型反应每秒总数 / 每区域数有上限（按帧时长折算）；超出时目标本身照常结算，只跳过范围部分；结果可复现
    * @depends M04/combat.frame
    * @verify tools/test/check-perf.mjs（budget）
    * @evidence pending
@@ -135,10 +136,13 @@ export class Reactions {
       this.budgetFrame = f;
       this.areaTotal = 0;
       this.areaCells.clear();
+      const dt = this.combat.frameDt || 1 / 30; // 上一帧的时长（帧间差别很小）
+      this.areaMax = Math.max(4, Math.round(AREA_PER_SEC * dt));
+      this.cellMax = Math.max(2, Math.round(CELL_PER_SEC * dt));
     }
     const key = Math.floor(e.x / AREA_CELL) * 100003 + Math.floor(e.y / AREA_CELL);
     const n = this.areaCells.get(key) || 0;
-    if (this.areaTotal >= AREA_FRAME || n >= AREA_PER_CELL) {
+    if (this.areaTotal >= this.areaMax || n >= this.cellMax) {
       this.skipped++;
       return false;
     }

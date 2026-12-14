@@ -114,8 +114,10 @@ class SaveStore {
   }
 
   // 记录一局成绩（通关或失败都记最好存活时间 / 击杀）；通关解锁下一关。返回是否首次通关
-  record(n, { time, kills, cleared }) {
+  // stars：这一局拿到的星数（ES-STAR-01，config/stages.js starsOf），记最高
+  record(n, { time, kills, cleared, stars = 0 }) {
     const b = this.data.best[n] || { time: 0, kills: 0, cleared: false };
+    b.stars = Math.max(b.stars ?? (b.cleared ? 1 : 0), stars);
     const first = cleared && !b.cleared;
     b.time = Math.max(b.time, Math.floor(time));
     b.kills = Math.max(b.kills, kills);

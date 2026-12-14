@@ -1,0 +1,110 @@
+// 精英词缀系统（ES-ELITE-01）：BossDirector.spawnElite 时 roll 词缀并施加；每帧处理再生 / 狂乱、更新头顶名字；
+// 击杀时处理分裂。元素护盾在 combat.damage 里按 e.wardEl 减伤（和怪本身的元素抗性相乘）。随机用逻辑随机 rand()。
+/**
+ * @module M05
+ * @feature ES-ELITE-01
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 精英按关卡带 1～2 个不重复词缀；效果按说明；头顶显示词缀名；分裂的小怪不再分裂、不是精英；数值为试验值
+ * @depends M05/BossDirector.spawnElite onKill, M04/combat.damage（wardEl）
+ * @verify tools/test/check-elite.mjs
+ * @evidence pending
+ * @completed pending
+ */
+import { ELITE_AFFIXES, AFFIX_IDS, affixCount } from '../config/affixes.js';
+import { ELEMENTS } from '../config/elements.js';
+import { ENEMIES, enemyHpMul, enemyDmgMul } from '../config/enemies.js';
+import { FONT, DEPTH } from '../config/game.js';
+import { Pool } from '../core/pool.js';
+import { rand } from '../core/rng.js';
+
+const WARD_ELEMENTS = Object.keys(ELEMENTS);
+
+export class EliteAffixes {
+  constructor(ctx) {
+    this.ctx = ctx; // { scene, enemies, combat, run, stageN }
+    this.list = [];  // 带词缀的精英
+    this.labels = new Pool(() => ctx.scene.add.text(0, 0, '', {
+      fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffffff', stroke: '#0a0814', strokeThickness: 4,
+    }).setOrigin(0.5, 1).setDepth(DEPTH.damageText - 1), 16);
+    this.labels.name = 'eliteLabels';
+    this.stats = { rolled: {}, splits: 0, regen: 0, frenzy: 0 };
+  }
+
+  roll(n) {
+    const pool = AFFIX_IDS.slice();
+    const out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+    return out;
+  }
+
+  apply(e, ids = this.roll(affixCount(this.ctx.stageN || 1))) {
+    e.affixes = ids;
+    e.affixHurtT = 0;
+    e.affixPrevHp = e.hp;
+    e.frenzied = false;
+    e.wardEl = null;
+    for (const id of ids) {
+      const d = ELITE_AFFIXES[id];
+      this.stats.rolled[id] = (this.stats.rolled[id] || 0) + 1;
+      if (id === 'swift') e.speed *= d.speedMul;
+      else if (id === 'armored') { e.maxHp *= d.hpMul; e.hp *= d.hpMul; e.kbResist = Math.max(e.kbResist, d.kbResist); }
+      else if (id === 'warded') e.wardEl = WARD_ELEMENTS[Math.floor(rand() * WARD_ELEMENTS.length)];
+    }
+    if (!ids.length) return;
+    const names = ids.map((id) => ELITE_AFFIXES[id].name + (id === 'warded' ? `（${ELEMENTS[e.wardEl].name}）` : ''));
+    e.affixName = `${names.join(' · ')} · ${e.def.name}`;
+    const t = this.labels.obtain();
+    if (t) {
+      t.setText(e.affixName).setColor(ELITE_AFFIXES[ids[0]].css).setAlpha(1);
+      t.owner = e;
+      t.serial = e.serial;
+    }
+    this.list.push(e);
+  }
+
+  update(dt) {
+    const list = this.list;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i];
+      if (e.dead || !e.affixes) { list.splice(i, 1); continue; }
+      // 再生：上次掉血后 delay 秒开始回
+      if (e.hp < e.affixPrevHp - 1e-6) e.affixHurtT = 0; else e.affixHurtT += dt;
+      if (e.affixes.includes('regen')) {
+        const d = ELITE_AFFIXES.regen;
+        if (e.affixHurtT >= d.delay && e.hp < e.maxHp) {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * d.pct * dt);
+          this.stats.regen += dt;
+        }
+      }
+      e.affixPrevHp = e.hp;
+      // 狂乱：半血以下一次性变快变痛
+      if (!e.frenzied && e.affixes.includes('frenzy') && e.hp < e.maxHp * ELITE_AFFIXES.frenzy.below) {
+        const d = ELITE_AFFIXES.frenzy;
+        e.frenzied = true;
+        e.speed *= d.speedMul;
+        e.damage *= d.dmgMul;
+        this.stats.frenzy++;
+        this.ctx.combat.showReaction(e, { name: '狂乱', css: d.css });
+      }
+    }
+    // 头顶名字跟着走
+    this.labels.forEachActive((t) => {
+      const e = t.owner;
+      if (!e || e.dead || e.serial !== t.serial) { t.owner = null; this.labels.release(t); return; }
+      t.setPosition(e.x, e.y - e.radius - 18).setVisible(e.visible !== false);
+    });
+  }
+
+  // 击杀：分裂
+  onKill(e) {
+    if (!e.affixes || !e.affixes.includes('splitter') || !ENEMIES[e.typeId]) return;
+    const d = ELITE_AFFIXES.splitter;
+    const { enemies, run } = this.ctx;
+    for (let i = 0; i < d.count; i++) {
+      const a = (i / d.count) * Math.PI * 2;
+      const m = enemies.spawn(e.typeId, e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 30, enemyHpMul(run.time) * d.hpPct, enemyDmgMul(run.time));
+      if (m) this.stats.splits++;
+    }
+  }
+}

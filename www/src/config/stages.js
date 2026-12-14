@@ -124,6 +124,36 @@ const LOOP = { hp: 2.2, dmg: 1.5, spawn: 1.1 };
 export const STAGE_REWARD = { clear: 120, perStage: 40, firstClearMul: 2 }; // 通关金币 = (clear + perStage × (n-1))，首通 ×2
 
 // 第 n 关（从 1 开始）
+/**
+ * 关卡 3 星评价（试验规则）：★1 通关；★2 通关且没有复活；★3 通关、没有复活、也没用金币清场。
+ * 每关记最高星数（Save.best[n].stars，旧存档通关过 = 1 星）；主菜单关卡卡片和通关结算页显示。
+ * @module M05
+ * @feature ES-STAR-01
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 星数只在通关时计算、存最高；旧存档按 1 星显示；条件为试验规则
+ * @depends M08/Save.record, GameScene.settle
+ * @verify tools/test/check-elite.mjs（stars）
+ * @evidence pending
+ * @completed pending
+ */
+export const STAR_RULES = [
+  { name: '通关', test: () => true },
+  { name: '不复活', test: (run) => !run.revives },
+  { name: '不用清场', test: (run) => !run.revives && !run.clears },
+];
+
+export function starsOf(run) {
+  if (!run.victory) return 0;
+  let n = 0;
+  for (const r of STAR_RULES) if (r.test(run)) n++;
+  return n;
+}
+
+export function starText(n, total = STAR_RULES.length) {
+  return '★'.repeat(n) + '☆'.repeat(Math.max(0, total - n));
+}
+
 export function stageAt(n) {
   const i = Math.max(0, n - 1);
   const theme = THEMES[i % THEMES.length];

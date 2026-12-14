@@ -97,6 +97,9 @@ export class EnemyManager {
     e.ice.setVisible(false);
     e.rim.setVisible(false);
     e.elite = false;
+    e.affixes = null;   // 精英词缀（systems/affixes.js），对象池复用要清掉
+    e.wardEl = null;
+    e.frenzied = false;
     e.boss = !!def.boss;
     e.sizeMul = 1;
     e.kbResist = def.knockbackResist || 0;

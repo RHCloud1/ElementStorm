@@ -1,6 +1,6 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
 import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
-import { stageAt } from '../config/stages.js';
+import { stageAt, starsOf } from '../config/stages.js';
 import { stageMods } from '../config/enemies.js';
 import { Behaviors } from '../systems/behaviors.js';
 import { snapshot, restore } from '../systems/run-save.js';
@@ -28,6 +28,7 @@ import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
 import { ENDLESS } from '../config/endless.js';
+import { EliteAffixes } from '../systems/affixes.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
@@ -131,6 +132,7 @@ export class GameScene extends Phaser.Scene {
       player: this.player, run: this.run, xp: this.xp, pickups: this.pickups,
     });
     this.bosses.schedule = this.stage.bosses;
+    this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
@@ -191,6 +193,7 @@ export class GameScene extends Phaser.Scene {
     this.spawner.update(dt, run.time);
     this.enemies.update(dt);
     this.relics.update(dt);
+    this.bosses.affixes.update(dt);
     this.resonance.update(dt);
     this.codex.update(dt);
     this.character.update(dt);
@@ -265,14 +268,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   // 无尽的 Boss 时间表（从进入无尽的时间算，继续游戏时按同样的规则重建）
-  setupEndlessBosses() {
+  setupEndlessBosses(count = 60) {
     const ids = this.stage.bosses.map((b) => b.id);
     const at0 = this.run.endlessAt + ENDLESS.firstBoss;
-    this.bosses.schedule = Array.from({ length: 60 }, (_, k) => ({ at: at0 + k * ENDLESS.bossEvery, id: ids[k % ids.length] }));
+    this.bosses.schedule = Array.from({ length: count }, (_, k) => ({ at: at0 + k * ENDLESS.bossEvery, id: ids[k % ids.length] }));
+  }
+
+  // 无尽最好成绩（每关坚持的秒数）：发奖励时和结束时都按最大值记（Codex 评审：只在发奖励时记会丢掉最后不满一分钟的部分）
+  noteEndlessBest() {
+    const run = this.run;
+    if (!run.endless) return;
+    const best = Save.data.endlessBest || (Save.data.endlessBest = {});
+    best[this.stageN] = Math.max(best[this.stageN] || 0, Math.floor(run.time - run.endlessAt));
+    Save.markDirty();
   }
 
   updateEndless(dt) {
     const run = this.run;
+    // Boss 时间表快用完时续排（每 60 个一批，按同一规则接着算）
+    const sch = this.bosses.schedule;
+    if (sch && this.bosses.bossIndex >= sch.length - 2) this.setupEndlessBosses(sch.length + 60);
     this.endlessT -= dt;
     if (this.endlessT > 0) return;
     this.endlessT += ENDLESS.rewardEvery;
@@ -283,9 +298,7 @@ export class GameScene extends Phaser.Scene {
     run.endlessGold += gold;
     const p = this.player;
     if (ENDLESS.chest) this.pickups.dropChest(p.x + 70, p.y, !this.relics.full);
-    const best = Save.data.endlessBest || (Save.data.endlessBest = {});
-    best[this.stageN] = Math.max(best[this.stageN] || 0, Math.floor(run.time - run.endlessAt));
-    Save.markDirty();
+    this.noteEndlessBest();
     const hud = this.scene.get('Hud');
     if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${k} 分钟：宝箱 + ${gold} 金币`);
   }
@@ -444,6 +457,7 @@ export class GameScene extends Phaser.Scene {
     const run = this.run;
     run.over = true;
     this.grantResearch();
+    this.noteEndlessBest();
     Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
     Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
@@ -479,12 +493,14 @@ export class GameScene extends Phaser.Scene {
     const run = this.run;
     const cleared = !!run.victory;
     const mainsBefore = unlockedMains(Save);
-    const first = Save.record(this.stageN, { time: run.time, kills: run.kills, cleared });
+    const stars = cleared ? starsOf(run) : 0; // 3 星评价（ES-STAR-01）
+    const starsBefore = (Save.best(this.stageN) && Save.best(this.stageN).stars) || (Save.best(this.stageN) && Save.best(this.stageN).cleared ? 1 : 0);
+    const first = Save.record(this.stageN, { time: run.time, kills: run.kills, cleared, stars });
     // 通关解锁的新主武器（结算界面提示）
     const unlocks = unlockedMains(Save).filter((id) => !mainsBefore.includes(id)).map((id) => WEAPONS[id].name);
     const survive = Math.floor(run.time / 60) * GOLD.perMinute;
     const clear = cleared ? this.stage.reward * (first ? 2 : 1) : 0;
-    this.reward = { survive, clear, first, total: survive + clear, unlocks };
+    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();
