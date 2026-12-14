@@ -41,8 +41,9 @@ for (const f of files) {
     const body = m[1];
     if (!/@feature\s/.test(body) || /模板|不代表本次已经实现/.test(body)) continue;
     const line = src.slice(0, m.index).split('\n').length;
+    // 标记可以一行一个，也可以写在同一行（"@module M07 @feature ES-X-01 @owner Codex @status REVIEW"）：值到下一个 @标记或行尾为止
     const tag = (k) => {
-      const r = body.match(new RegExp(`@${k}\\s+([^\\n]*)`));
+      const r = body.match(new RegExp(`@${k}\\s+([^@\\n]*)`));
       return r ? r[1].replace(/\s*\*\s*$/, '').trim() : null;
     };
     const c = { file: f, line, module: tag('module'), feature: tag('feature'), owner: tag('owner'), status: tag('status'), verify: tag('verify'), evidence: tag('evidence'), completed: tag('completed') };
