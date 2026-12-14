@@ -46,7 +46,7 @@ try {
     const gs = window.__ES.scene.getScene('Game');
     const ok = gs.startEndless();
     const s = gs.bosses.schedule;
-    return { ok, again: gs.startEndless(), endless: gs.run.endless, over: gs.run.over, victory: gs.run.victory, sched: s.length, first: +(s[0].at - gs.run.endlessAt).toFixed(1), gap: s[1].at - s[0].at, final: s.some((x) => x.final) };
+    return { ok, again: gs.startEndless(), endless: gs.run.endless, over: gs.run.over, victory: gs.run.victory, sched: s.length, first: +(s[0].at - gs.run.endlessAt).toFixed(1), gap: Math.round(s[1].at - s[0].at), final: s.some((x) => x.final) };
   });
   await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive() && !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 10000 });
 
