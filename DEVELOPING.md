@@ -1,0 +1,251 @@
+# ElementStorm 开发接手指南
+
+> 写给**接手开发**的人和模型。读完这一份就能开始改代码，不需要先读完 `PROJECT_GUIDE.md`。
+> - 本文件：工作规则、设计红线、代码怎么组织、常见改动怎么做、踩过的坑。内容稳定，约定变了才改。
+> - `PROJECT_GUIDE.md`：完整设计表（每个技能、融合、关卡、Boss 的现行数值和说明）、待办、**进度日志**（用户每次的原话要点）。查细节、看来龙去脉时再翻。
+> - `README.md`：面向一般读者的简介。
+>
+> 最后整理：2026-12-14（对应提交 b7faaa9 之后）。
+
+---
+
+## 1. 一分钟了解现状
+
+- **是什么**：竖屏安卓割草（幸存者类）游戏。Phaser 3.90 + 原生 ES Modules（`www/`），手写 Java WebView 外壳（`android/`）离线加载。单机、本地存档、关卡制。
+- **玩法骨架**：
+  - 开局选 1 个**起始元素**（9 选 1，不能融合，满级后有两档觉醒）。
+  - 局内升级三选一，学其他元素技能，最多 6 个。
+  - 两个满级技能可以**融合**成组合技：9 元素两两组合共 36 组，材料被消耗。
+  - 元素之间有反应、特性、累积条。
+  - 击败关底 Boss 通关，目前 7 个主题关卡，第 8 关起噩梦循环。
+- **进度**：
+  - 战斗体系、关卡、存档、音效（合成）、Logo、APK 都已完成。
+  - 已发布 v0.1.0 和 v0.1.1。12-14 这批已推送、CI 通过，**还没构建**，下一版是 v0.1.2。
+  - 用户正在用测试版 APK 实机试玩，边玩边提意见。现阶段的主要工作就是**按反馈逐条改手感、特效、音效和平衡**。
+- **还没做**：背景音乐、3 星评价、P4 局外（角色、养成、签到、商店）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
+
+## 2. 硬规则（违反过就会出事，或用户明确要求过）
+
+| 规则 | 说明 |
+|---|---|
+| **只有用户说「构建」才打包** | 平时只 commit 和 push。打包走 GitHub Actions：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=true`，版本号每次加一，每次出正式版和测试版两个 APK。 |
+| **直接推 `main`** | 不开分支，不开 PR。小步提交。 |
+| **本机不跑 node / Gradle / JDK** | 开发服务器只有 1 vCPU / 1.9G 内存，跑过会卡死。所有 JS 测试都在 CI 里跑（见 §4）。Python 脚本可以本机跑。 |
+| **仓库目前公开** | 不提交密钥、服务器 IP、域名、支付地址。签名密钥在私有仓库 `RHCloud-secrets/ElementStorm/android-signing/`，服务器信息只写在 Claude 的记忆文件里。 |
+| **已完成的东西不删** | 不用的技能或效果设 `hidden: true`，旧代码注释掉保留。例：`aura` / `fissure` / `miasma`、激光的 `bladeRing` / `faultLine` / `gust`，以及被暴风雨替换的「漩涡」那一行。以后可能做成角色能力。 |
+| **用中文汇报** | 先说结论，再分条列出改了什么、实测数据、需要用户确认什么。用户经常一条消息里提五六件事，还会在你干活时连发消息：**逐条拆开，一条都不能漏**。 |
+| **音效 / 手感要说明测不了** | 音效全是合成的，CI 只能证明「能生成、不报错」，好不好听必须让用户实机确认。汇报里写清楚。 |
+| **每批改完更新文档** | `PROJECT_GUIDE.md` 要改三处：§8 加一条日志（含用户原话要点和实测数据），§0.3 完成情况和待办，§4 里受影响的设计表。约定或架构变了再改本文件。 |
+
+## 3. 设计红线（用户反复强调，改任何战斗内容前对照）
+
+1. **视觉是第一竞争力**：暗黑霓虹风，ADD 叠加发光（白热芯 + 主色 + 泛光）。效果必须一眼看得出来；看不出来的效果，用户会要求重做。
+2. **元素定位不能串**：
+
+| 元素 | 定位 | 禁忌 |
+|---|---|---|
+| 光 | 单体、打 Boss，专注叠伤，射程重要 | 不给穿透（只有光暗、光风射线有）；其他射线射程不能超过光电 |
+| 暗 | 黑洞 = **吸**。小球飞出，碰到第一只怪展开，只吸事件视界内的怪；场上只有一个；附带最大生命百分比伤害 | 别的元素尽量不吸 |
+| 电 | 多目标、远、亮 | |
+| 火 | 爆炸、扇形范围 | |
+| 冰 | 减速、冻结，**挡飞行道具** | |
+| 土 | 防御、击退、**打断突进**。击退按反比例：贴身的推到第二环外，远的只有小眩晕 | 不要以眩晕为主（和冻结太像） |
+| 水 | 给周围挂潮湿、小减速 | |
+| 风 | 控制：击飞、往外吹开、扩散 | 不吸怪 |
+| 毒 | 走位留毒沼、叠层易伤 | |
+
+3. **融合后绝不比原来弱，但材料必须真的被消耗**（正式版）。融合技是**双属性伤害**：两个数字、两种颜色，两个元素的特殊效果都要有。暗参与的融合以另一个元素的形态为主。
+4. **测试版例外**：测试面板里技能可以随便叠、不消耗，**只限测试版**。正式版靠升级学技能，不会有重复。
+5. **吸附不能负收益**：不能把远处的怪吸到主角脸上（吸的中心离主角远，被吸的怪不造成碰撞伤害）。
+6. **所有控制都乘韧性 `ccMul`**：精英 0.5、Boss 0.3、重型怪 0.5～0.8。击退还要乘 `kbResist`。
+7. **平衡**：范围越小伤害越高；后期主要追求「看着爽」，人和怪都厚、特效铺满；不能一个技能通吃；怪不要死在屏幕外；站着不动要会死。
+8. **不抄别的游戏的招牌技能**：机制可以参考（用户自己也会说「参考黑洞枪 / 玄冰阵」），名字和外观要做成自己的。
+9. 拿不准的设计**先做一版给用户看**，在汇报里写清楚你的理解。
+
+## 4. 开发循环
+
+本机没有 node，测试全在 GitHub Actions 里跑。
+
+```
+改代码（必要时用 Python 生成贴图）
+  → 改了 JS 就把 www/index.html 里的 main.js?v=YYYYMMDDx 加一（手机 WebView / 浏览器会缓存旧模块）
+  → git commit && git push            # 推到 main 自动触发 check.yml
+  → gh run watch <id> -R RHCloud1/ElementStorm --exit-status
+  → gh run download <id> -R RHCloud1/ElementStorm -n ElementStorm-check-shots -D <scratchpad>
+  → 用 Read 看截图和 *.json（实测数据从这里抄进汇报）
+```
+
+- `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-1213`、`check-1214`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
+- `check.yml` 在推送 `www/**` 或 `tools/test/**` 时自动跑，不打包。`android.yml` 打包前也会先跑一遍 `ci.sh`。
+- 新写的回归脚本记得加进 `ci.sh`。命名惯例是 `check-<月日>.mjs`，每批改动一个。
+- 其他脚本（`check-starter` / `check-stages` / `check-bosses` / `check-economy` / `check-round`、`vis-*.mjs` 截图）不在 CI 里。需要时临时加进 `ci.sh`，或者写一个一次性的 workflow 步骤。各脚本内容见 `PROJECT_GUIDE.md` §9.2。
+- 本地试玩只需要静态服务：`python3 tools/test/serve.py 8080 www`（全部响应 no-cache）。目前没有可用的测试网址，测试机 2026-12-13 已过期。
+- **构建**（仅在用户说了之后）：
+  1. 跑 `gh workflow run android.yml …`（命令见 §2）。
+  2. `gh run watch` 等它跑完。
+  3. 用 `gh release view vX -R RHCloud1/ElementStorm` 拿到两个 APK 的地址给用户。
+- 构建脚本会把正式版的 `DEBUG_PANEL` 改成 false，测试版用包名 `.test`，两版可以同时安装。仓库里的 `config/game.js` 始终保持 `DEBUG_PANEL = true`。
+- **签名**：目前用的是临时密钥。用户设置 Secrets 后，换成正式密钥的那一版需要先卸载旧版（本地存档会丢），构建前提醒用户。命令见 `PROJECT_GUIDE.md` §9.4。
+
+## 5. 代码地图
+
+```
+www/
+  index.html            入口，main.js?v= 缓存版本号
+  lib/phaser.min.js     Phaser 3.90.0（不要升级到 4.x）
+  assets/sprites/*.png  全部由 tools/art 生成，不要手画或手改
+  src/
+    main.js             Phaser 配置、场景注册；window.__ES = game（测试脚本入口）
+    config/             所有数值和表格（改平衡只动这里）
+      game.js           分辨率、PLAYER_BASE、LIMITS、经验曲线、DEBUG_PANEL
+      elements.js       元素配色、TRAITS 特性、STATUS 状态、REACTIONS 反应、BUILDUP 累积
+      weapons.js        每个技能的 def + levels[5]（hidden = 保留但不进卡池）
+      fusions.js        PAIRS（36 组融合）、mods 键说明（文件头注释是权威清单）
+      mains.js          起始元素、解锁条件、两档觉醒、MAX_SKILLS
+      enemies.js / bosses.js / stages.js   怪物数值与抗性 / Boss 技能 / 关卡主题与刷怪表、元素环境
+      upgrades.js / pickups.js / economy.js 被动、道具、金币与价格
+      palette.js        自动生成（tools/art/palette.py），不要手改
+    core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js
+    entities/player.js  属性重算、受伤、护盾、contactDR
+    systems/            各管一件事（下面详述）
+    weapons/            每个技能一个类，继承 WeaponBase
+    scenes/             Boot / Menu / WeaponSelect / Game / Hud / LevelUp / Pause / GameOver / Debug
+android/                WebView 外壳 + build.sh（aapt2 + javac + d8 + apksigner，不用 Gradle）
+tools/art/              sprites.py（自写光栅 Canvas，无 PIL）、build.py、palette.py、icons.py
+tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
+.github/workflows/      check.yml（推送即测）、android.yml（手动打包 + Release）
+```
+
+**GameScene 是唯一的编排者**。所有系统在 `create()` 里构造，靠构造参数互相拿引用，不用全局变量。每帧更新顺序：
+
+`player → spawner → enemies → weapons → combat → xp → pickups → bosses → behaviors → coins → ambient`
+
+技能拿到的 `ctx` 是 `{ scene, player, enemies, grid, combat }`，再加上 `WeaponManager` 传进去的东西。
+
+| 系统 | 职责 / 关键接口 |
+|---|---|
+| `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
+| `status.js` / `reactions.js` / `traits.js` / `buildup.js` | 依次是：元素状态（灼烧、潮湿、寒冷、冻结、感电、中毒、眩晕、击飞）、8 种反应、命中特性（土的眩晕乘 `traits.stunMul`）、累积条满了触发的效果。 |
+| `enemy-manager.js` | 敌人池、移动、互相推开、击退衰减（`kbX/kbY` 每秒衰减 e^-8）、`hitReact`。 |
+| `behaviors.js` / `bosses.js` | 怪物行为（远程、自爆、冲刺、瞬移）、敌方子弹、预警圈 / Boss 技能循环、狂暴。 |
+| `shotblock.js` | 冰挡飞行道具。 |
+| `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。 |
+| `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 1 / 进行中一局的快照（继续游戏）。 |
+| `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件。 |
+| `weapon-manager.js` | `REGISTRY`（id → 类）、`add` / `levelUp` / `fuse(host, material, pair)`，以及 `owned` 和 `consumed`。 |
+
+**性能约定**：频繁创建的东西一律走 `Pool`；查附近敌人用 `grid.queryCircle`，不要遍历全部敌人；同屏敌人、粒子、飘字都有上限（`LIMITS`）。
+
+## 6. 核心机制与扩展配方
+
+### 6.1 技能（weapon）
+- 定义：`config/weapons.js` 里写 `id: { name, icon, element, …常量, levels: [5 级 {damage, interval, radius…}] }`。只能靠融合获得的技能加 `hidden: true`。
+- 类：`weapons/<id>.js`，`class X extends WeaponBase`，实现 `update(dt)` 和 `destroy()`。`destroy()` 在被当作材料消耗、或在测试面板里移除时调用，必须把画面上的残留对象清干净。
+- 常用：
+  - `this.stats`：当前等级的数值。
+  - `this.def`：常量。
+  - `this.mod(key, 默认值)`：融合 mods 或觉醒 mods。
+  - `this.palette`：`{color, core, accent, text}`，融合后自动变成双色。
+  - `this.hasElement(el)`：带不带某元素，元素特殊效果用。
+  - `this.hit(e, dmg, fromX, fromY, kb, extra)`：统一伤害入口。融合倍率和觉醒倍率在这里乘。
+- `extra` 的可选键：
+  - `small`：持续伤害的小数字，不响 hit 音效。
+  - `noTrait`：不施加元素特性。
+  - `rawKnock`：击退已经按像素算好，不再乘元素击退倍率。
+  - `stunMul`：土的眩晕倍数。
+- 范围类数值要乘 `player.stats.areaMul`，冷却乘 `player.stats.cooldownMul`（范围加成对所有技能生效）。
+- 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
+- 可以直接继承别的技能复用逻辑。例：`Tempest extends Tornado`，构造时传 `super(ctx, 'tempest')`。
+
+### 6.2 融合
+- 在 `config/fusions.js` 的 `PAIRS` 里加一项：`{ els:[a,b], host:'技能id', name, desc, dmgMul?, dual?, mods:{…} }`。
+  - `desc` 就是游戏内卡片文字，写给玩家看。
+  - `result:'新技能id'` 表示两个都消耗，合成一个新技能（新技能本身要在 weapons.js 里 `hidden` 并注册）。
+  - `reserved` 表示预留，不开放。
+- 主体技能类里用 `this.mod('xxx', 默认)` 读取 mods。新增的 mod 键要补进文件头的注释清单。
+- 替换已有组合时，旧的那一行**注释掉保留**。
+- 双属性伤害：一半按融合元素（触发反应），一半按另一元素（单独算抗性和地图环境），在 `combat.hit` 里通过 `secondElement` 处理。
+- `PROJECT_GUIDE.md` §4.5 的融合表是由配置生成的，改了 PAIRS 要同步那张表。
+
+### 6.3 起始元素与觉醒
+- 在 `config/mains.js` 配置。觉醒 mods 由 `WeaponBase.awakenWith` 合并：`xxxMul` 相乘，`xxxAdd` 相加，其他键直接覆盖；伤害倍数相乘。
+- 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在。
+- 名额：起始技能 + 最多 6 个元素技能（`MAX_SKILLS`）。被消耗的材料也占名额。
+
+### 6.4 击退 / 控制
+- 击退位移约等于 `kb × 0.1335` 像素（60 fps，衰减 e^-8/s），即 `KB_PER_PX = 7.5`。要把怪推到某个距离，就用 `目标像素 × KB_PER_PX` 算 kb，并传 `rawKnock: true`。
+- 距离衰减统一用 `core/math.js` 的 `inverseFalloff(d, r, d0, k)`，取值范围 [1 → 0]，形状是 `(1−t)/(1+k·t)`。土系从接触距离 `d0 = player.radius + e.radius` 开始算 t。
+- 一切控制都要乘 `ccMul`，击退还要乘 `(1 − kbResist)`。都在 `hitReact` / `status` 里统一处理，新技能不要绕过 `combat.hit` 直接改敌人坐标。黑洞吸附这类「拖拽」也要按 `ccMul` 缩放。
+
+### 6.5 音效（`systems/sound.js`）
+- 调用：`Sound.play(name, arg)`。会先检查 `MIN_GAP`（同名声音的最小间隔），再按 `DUCK` 压音量：0.6 秒内同名声音每多响一次，音量 ×1/(1+k·n)。
+- 新音效就是在 `voice(name, arg, t)` 的 switch 里加一个 case，用现成的积木拼：
+  - `tone(freq, dur, {type, vol, to, delay, attack, lp, rev})`
+  - `noise(dur, {filter, freq, to, q, sweep, brown, rev…})`
+  - `crackle(count, span, …)`
+  - 变体用 `arg` 或随机数切换，音高要带随机微调。
+- 持续音（雨、呼啸、黑洞低鸣）：在 `makeHold(name)` 里定义，技能**每帧**调用 `Sound.hold(name, level)`，停止调用约 0.3 秒后自动淡出。不用手动停。
+- 总线结构：master（0.6）→ 压缩器 → 输出，外加一路混响发送。大量同时发声不会爆音，但新音效的音量仍要和 hit / zap 对比着调。
+- 设计经验（来自用户反馈）：
+  - 高频触发的声音要准备多个变体，避免机械重复。
+  - 「重」的部分要限频，例如雷声的隆隆 0.45 秒内只响一次。
+  - 持续伤害不要每跳都响。
+- 新音效名要加进 `check-1214.mjs` 的合成检查列表。
+
+### 6.6 美术
+- 新贴图分三步：
+  1. 在 `tools/art/sprites.py` 写绘制函数。白色绘制，运行时用 `setTint` 按元素着色。
+  2. 在 `build.py` 的 `SPRITES` 里注册。
+  3. 把 key 加进 `BootScene.SPRITE_KEYS`。
+- 生成：`python3 -I tools/art/build.py <名字…>`，会同时重写 `palette.js`。
+- 本机没有 PIL。要看效果，用脚本里的 Canvas 把贴图合成到一张 PNG（放 scratchpad），再用 Read 看；或者直接看 CI 截图。
+- 颜色只用 `palette.py` 里的元素色。三层亮度：地面暗 → 怪物近黑剪影 + 发光眼 → 主角和技能最亮。
+
+### 6.7 敌人 / Boss / 关卡
+- 怪物数值和元素抗性（`elementMul`）在 `config/enemies.js`。行为写在怪物的 `behavior: { type: ranged | exploder | charger | blink, … }` 字段里，执行在 `behaviors.js`；没有这个字段就是普通追击。
+- Boss 技能在 `config/bosses.js BOSS_SKILLS`，类型有 `ring`、`bolts`、`blink`、`pull`、`chill`、`enrage`，执行在 `systems/bosses.js`。
+- 关卡在 `config/stages.js`：地面贴图、氛围粒子、刷怪表、倍率、Boss 时间表、`elementBias`。
+- 新怪要有元素抗性或弱点，并在开局横幅里预告。
+
+### 6.8 测试面板（只在测试版）
+- `scenes/DebugScene.js`，入口是 HUD 的「技」按钮。
+- 点了直接获得技能，**不做冲突判定、不消耗**。组合技是独立实例，键为 `pair:n`；觉醒版键为 `awk:id`。
+- 存档快照（`run-save.js`）会保存这些独立实例。
+- 改 `owned` 的键结构时，`run-save` 和 `check-1213` 要一起改。
+
+### 6.9 写回归测试（照着 `tools/test/check-1214.mjs` 抄）
+1. `page.goto(url)`，等 Menu 激活。
+2. `Menu.startStage(1, true, '起始技能id')`，等 Game 场景激活。
+3. 屏蔽干扰：`gs.openLevelUp = () => {}`、`gs.spawner.update = () => {}`、`gs.bosses.update = () => {}`，并把主角血量调高。
+4. 手动摆怪：`gs.enemies.spawn('slime', x, y, hp)`，设 `e.speed = 0`。
+5. 获得技能：`gs.weapons.add(id)`，然后 `owned.get(id).level = 5`；融合用 `gs.weapons.fuse(host, mat, PAIRS.find(…))`。
+6. 用 `gs.update(0, 33)` 手动推进逻辑（每步约 33 ms），然后测距离、状态、计数，**只返回纯 JSON**。
+7. 末尾写断言，失败时 `errs.push('ASSERT: …')`；最后输出 `{…report, errors: errs}`。
+8. 截图用 `page.screenshot`，文件名带前缀，例如 `1214-*.png`。
+
+## 7. 踩坑清单
+
+- **Playwright 的 `page.evaluate` 不能返回 Phaser 对象**（`scene.start()` 的返回值也算），序列化会撑爆内存。一律写成 `() => { …; }`，只返回纯数据。
+- 无头浏览器里逻辑推进比实时快，数量类指标会偏大（例如雨丝数）。断言只写下限或范围，不写精确值。
+- 测试里打死「关底 Boss」会直接结束本局（`run.over`），Boss 类测试先设 `gs.bosses.schedule = null`。起始技能不能融合，融合测试先设 `gs.weapons.starter = null`，或者用别的起始技能开局。
+- 浏览器和 WebView 会缓存 ES 模块：改了 JS 一定要改 `index.html` 里的 `?v=`。
+- Phaser 粒子：直接改 `emitter.ops.x` 不可靠。做法是把 emitter 放在 (0,0)，每帧手动 `emitParticleAt(世界坐标)`。`Rectangle.setSize` 也不可靠，要在构造时就给足尺寸。
+- WebAudio：从噪声 buffer 的随机偏移开始播放时要设 `src.loop = true`，否则可能越界没有声音。必须先经过用户手势 `Sound.unlock()`，CI 里 Chromium 加了 `--autoplay-policy=no-user-gesture-required`。
+- 本机不要 `pkill -f <文件名>`，会把自己的 shell 也杀掉。远程杀进程写成 `pkill -9 -f '[h]eadless_shell'`。
+- 用 Python 批量替换代码时，旧字符串要逐字匹配（中文注释的措辞也一样）。脚本里写成「有一处没匹配上就整体放弃」。
+- `gh secret set` 会被本机的自动权限拦截，要让用户自己在终端用 `! 命令` 执行。
+
+## 8. 版本与文档
+
+| 版本 | 内容 |
+|---|---|
+| v0.1.0（12-12） | 第一个 APK，临时密钥 |
+| v0.1.1（12-13） | 土系收紧、测试面板第二版、新关卡 6 / 7 + 4 个 Boss；从这版起每次出两个包 |
+| 下一版 v0.1.2（未构建） | 12-14：土系反比例击退 + 冻土玄冰阵、黑洞视界、暴风雨（风+水）、音效重做 |
+
+- 新的一批改动的流程：
+  1. 改代码、写或更新 `check-<日期>.mjs`。
+  2. 推送，等 CI 通过，看截图。
+  3. 更新 `PROJECT_GUIDE.md` 的 §8 日志、§0.3 和 §4，再推送。
+  4. 用中文汇报，等用户说「构建」。
+- `PROJECT_GUIDE.md` §8 日志的顺序：**新条目插在第一条 2026-12-12 条目前面**（紧跟在「2026-12-11 · R5」后），所以那个位置的条目就是最新的。
