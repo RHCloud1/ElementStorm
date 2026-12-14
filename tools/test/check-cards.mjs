@@ -62,7 +62,7 @@ const total = await page.evaluate(async () => {
   }
   const choice = [];
   for (const m of MAIN_WEAPONS) {
-    if (!m.alt) continue;
+    if (!m.alt || m.alt.offer === false) continue; // 框架路线（offer: false）正式流程不出二选一卡
     for (const inst of w.owned.values()) inst.destroy();
     w.owned.clear();
     w.starter = m.id;
