@@ -139,7 +139,7 @@ export class UpgradeSystem {
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
         name: pair.name, desc: pair.desc, color: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).color, icon: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).name,
-        hint: pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗，效果并入）`,
+        hint: pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`,
         weight: FUSION_WEIGHT,
       });
     }
