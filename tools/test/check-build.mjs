@@ -103,7 +103,7 @@ try {
     window.__open();
   });
   await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive() && window.__ES.scene.getScene('LevelUp').toolButtons, null, { timeout: 10000 });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 }); // 按游戏时间等过防误触延迟
   await page.screenshot({ path: `${out}/build-levelup-tools.png` });
   report.ui = await page.evaluate(async () => {
     const ui = window.__ES.scene.getScene('LevelUp');
@@ -118,7 +118,7 @@ try {
     r.banishLeft = ui.draft.tools.banish;
     return r;
   });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
   await page.screenshot({ path: `${out}/build-levelup-banished.png` });
   await page.evaluate(() => { window.__ES.scene.getScene('LevelUp').tool('skip'); });
   await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp').sys.isActive() && window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 10000 });

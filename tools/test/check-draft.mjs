@@ -59,7 +59,8 @@ try {
     if (s.fusionPage !== 1 || s.layout.length !== 1) throw Error('pagination');
     return s.layout[0].card;
   });
-  await page.waitForTimeout(600);
+  // Claude：按游戏时间等过 ACCEPT_DELAY 和入场动画（特效多了以后 CI 里游戏时间比真实时间慢，固定等 600 毫秒会偶尔点空）
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
   await page.mouse.click(202, (rect.y+rect.h/2)*405/720);
   await page.waitForFunction(() => window.__ES.scene.isActive('Game'));
   await page.evaluate(() => {
