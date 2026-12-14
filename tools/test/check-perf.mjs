@@ -58,6 +58,7 @@ try {
     return r;
   });
 
+  await page.waitForTimeout(1200); // 等上一项的伤害数字飘完（数字对象池有上限）
   report.merge = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const p = gs.player;
