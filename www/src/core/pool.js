@@ -9,6 +9,8 @@
 // release 时 setActive(false).setVisible(false)。
 
 export class Pool {
+  static drops = 0;
+
   constructor(factory, max) {
     this.factory = factory;
     this.max = max;
@@ -23,7 +25,10 @@ export class Pool {
   obtain() {
     let obj = this.free.pop();
     if (!obj) {
-      if (this.active.length >= this.max) return null;
+      if (this.active.length >= this.max) {
+        Pool.drops++; // 池满丢弃次数（设计指导 §6 平衡表的"池丢弃数"）
+        return null;
+      }
       obj = this.factory();
     }
     obj._poolIndex = this.active.length;

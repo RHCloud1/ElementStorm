@@ -333,7 +333,7 @@ export class BossDirector {
       s.core.setPosition(s.x, s.y);
       const hit = player.alive && (player.x - s.x) ** 2 + (player.y - s.y) ** 2 < (s.r + player.radius) ** 2;
       if (hit) {
-        player.takeDamage(s.damage);
+        player.takeDamage(s.damage, 'shot');
         if (s.chill > 0) { player.chill(s.chill, 0.4); this.stats.chills++; } // 霜冠女巫：寒冰弹减速
         combat.burst(s.x, s.y, this.color, 6, 'spark', { speed: 180, life: 260, scale: 0.6 });
       }
@@ -376,7 +376,7 @@ export class BossDirector {
         continue;
       }
       // 落地：圈内的玩家受伤
-      if ((player.x - s.x) ** 2 + (player.y - s.y) ** 2 < s.slam.radius ** 2) player.takeDamage(s.slam.damage * dmgMul);
+      if ((player.x - s.x) ** 2 + (player.y - s.y) ** 2 < s.slam.radius ** 2) player.takeDamage(s.slam.damage * dmgMul, 'skill');
       if (s.bolt) {
         // 天雷（雷霆君主）：从天上劈下来
         combat.bolt(s.x + (Math.random() - 0.5) * 70, s.y - 460, s.x, s.y, this.color, 0xffffff, 1.6);
@@ -426,7 +426,7 @@ export class BossDirector {
       p.tick -= dt;
       if (p.tick <= 0 && player.alive && (player.x - p.x) ** 2 + (player.y - p.y) ** 2 < p.r ** 2) {
         p.tick = POOL_TICK;
-        player.takeDamage(p.damage);
+        player.takeDamage(p.damage, 'skill');
       }
       if (p.life <= 0) {
         p.fill.setVisible(false);

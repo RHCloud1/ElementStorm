@@ -198,6 +198,7 @@ export class Flame extends WeaponBase {
     if (this.tickT > 0) return;
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
     const dmg = s.damage * player.stats.damageMul;
+    this.newCast();
     this.hitCone(ox, oy, this.angle, L, half, dmg);
     if (this.hasElement('ice')) blockCone(this.ctx.scene, ox, oy, this.angle, L, half); // 冰：冰火喷射挡子弹
     if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg);
@@ -386,6 +387,13 @@ export class Flame extends WeaponBase {
     }
     this.emberBlasts++;
     this.emberArc = null;
+  }
+
+  // 结算战报里的形态数据（可核查的数字）
+  formStats() {
+    if (!(this.mod('emberEvery', 0) > 0)) return null;
+    const s = `留烬 ${this.emberDrops || 0} 道，烧到穿越的敌人 ${this.emberHits || 0} 次`;
+    return this.mod('emberBlast', 0) > 0 ? `${s}，回燃 ${this.emberBlasts || 0} 次` : s;
   }
 
   saveState() {

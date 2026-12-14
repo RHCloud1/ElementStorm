@@ -54,6 +54,35 @@ const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
 
+/**
+ * 关卡开场的怪物特性提示（设计指导 §4："升级前显示一次'水蛭常湿，适合导电'"）：从怪物配置自动生成，最多两条——
+ * 一直潮湿 → 适合导电；最明显的弱点（elementMul ≥ 1.3）→ 怕某元素。
+ * @module M07
+ * @feature ES-REACT-01.b
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只读 config/enemies.js（alwaysWet / elementMul），不写死名字；没有可说的就空着
+ * @depends M05/ENEMIES
+ * @verify tools/test/check-ledger.mjs（tips）
+ * @evidence pending
+ * @completed pending
+ */
+export function stageTips(st, names) {
+  const tips = [];
+  for (const id of st.enemies) {
+    const d = ENEMIES[id];
+    if (d && d.alwaysWet) tips.push(`${d.name}常湿，适合导电`);
+  }
+  let best = null;
+  for (const id of st.enemies) {
+    const d = ENEMIES[id];
+    if (!d || !d.elementMul) continue;
+    for (const [el, m] of Object.entries(d.elementMul)) if (m >= 1.3 && (!best || m > best.m)) best = { name: d.name, el, m };
+  }
+  if (best) tips.push(`${best.name}怕${names[best.el] || best.el}（×${best.m}）`);
+  return tips.slice(0, 2);
+}
+
 export class HudScene extends Phaser.Scene {
   constructor() {
     super('Hud');
@@ -207,7 +236,12 @@ export class HudScene extends Phaser.Scene {
     const t4 = this.add.text(GAME_WIDTH / 2, y + 118, `出没：${foes}`, {
       fontFamily: FONT, fontSize: '23px', color: CSS.uiDim,
     }).setOrigin(0.5).setStroke(CSS.void, 4);
-    banner.add([glow, t1, t2, t3, t4]);
+    const tips = stageTips(st, names);
+    this.stageTips = tips; // 测试脚本读取
+    const t5 = this.add.text(GAME_WIDTH / 2, y + 156, tips.join('　'), {
+      fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#ffd166',
+    }).setOrigin(0.5).setStroke(CSS.void, 4);
+    banner.add([glow, t1, t2, t3, t4, t5]);
     banner.setAlpha(0);
     this.banner = banner;
     this.tweens.add({ targets: banner, alpha: 1, duration: 400 });

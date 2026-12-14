@@ -17,6 +17,11 @@ done
 [ $fail -eq 0 ] || exit 1
 echo "syntax ok"
 
+echo "== check-claims"
+node tools/test/check-claims.mjs > "$out/check-claims.json"
+cat "$out/check-claims.json"
+node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (r.errors.length) process.exit(1);' "$out/check-claims.json"
+
 python3 tools/test/serve.py 8080 www >/dev/null 2>&1 &
 srv=$!
 sleep 1
@@ -28,7 +33,7 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-1213 check-1214 check-cards check-forms smoke; do
+for t in check-1213 check-1214 check-cards check-forms check-ledger check-pressure smoke; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"

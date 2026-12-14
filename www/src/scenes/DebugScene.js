@@ -20,7 +20,7 @@ function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
 }
 const elOf = (k) => ELEMENTS[k] || MAIN_ELEMENTS[k];
-const pairKey = (p) => `pair:${PAIRS.indexOf(p)}`; // 测试面板加的组合技在 owned 里的键（独立实例，不和元素技能冲突）
+const pairKey = (p) => `pair:${p.key}`; // 测试面板加的组合技在 owned 里的键（独立实例，不和元素技能冲突；用稳定配方 ID）
 const awkKey = (m) => `awk:${m.id}`;               // 测试面板加的觉醒版
 
 const COL_W = 212;

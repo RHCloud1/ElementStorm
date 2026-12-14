@@ -12,12 +12,14 @@ import { Reactions } from './reactions.js';
 import { ElementTraits } from './traits.js';
 import { DeathFx } from './death-fx.js';
 import { Buildup } from './buildup.js';
+import { Ledger } from './ledger.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
 const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保留的主体 debuff
 
 const RESIST_COLOR = '#8b88a8';
+const REACTION_TEXT_GAP = 0.35; // 同一种反应全屏飘字的最小间隔（秒）
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
 const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
 
@@ -50,6 +52,8 @@ export class Combat {
     this.traits = new ElementTraits(this);
     this.buildup = new Buildup(this); // 元素累积（满了触发毒发 / 易碎 / 爆燃 / 水牢 / 卷起 / 石化）
     this.deathFx = new DeathFx(this);
+    this.ledger = new Ledger(run); // 战斗记账：有效 / 溢出伤害、击杀、反应（结算战报、平衡脚本读取）
+    this.reactionShownAt = {};      // 反应名 -> 上次飘字时间（全屏限频）
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
   }
@@ -106,7 +110,7 @@ export class Combat {
     }
     // 暗的特色：最大生命百分比伤害（暗系融合 / 真空射线，mod pctHp；精英一半、Boss 四分之一）
     const pct = w.mod ? w.mod('pctHp', 0) : 0;
-    if (pct > 0 && !e.dead) this.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: MAIN_ELEMENTS.void.text });
+    if (pct > 0 && !e.dead) this.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: MAIN_ELEMENTS.void.text, weapon: w });
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
     if (!e.dead) {
       // 元素累积：技能带的所有元素都累积（融合 / 合成技能两个元素都算；用户：所有属性的额外效果在融合后的新技能都具备）
@@ -174,7 +178,9 @@ export class Combat {
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
+    const hpBefore = e.hp;
     e.hp -= amount;
+    this.ledger.damage(e, amount, hpBefore, opts);
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
     this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit);
@@ -193,6 +199,7 @@ export class Combat {
   kill(e) {
     if (e.dead) return;
     this.run.kills++;
+    this.ledger.kill(e);
     Sound.play('kill');
     if (e.poison > 0) this.status.contagion(e); // 毒的传染：死亡时毒传给周围
     this.deathFx.play(e); // 按最后受到的元素播放击杀特效
@@ -213,18 +220,40 @@ export class Combat {
     t.small = small;
   }
 
-  // 反应名飘字：比伤害数字大、带同色发光，同一敌人短时间内只显示一次
+  /**
+   * @module M04
+   * @feature ES-REACT-02.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 反应次数照常记账；本局第一次一定飘字；同种反应全屏限频
+   * @depends M04/Ledger.reaction
+   * @verify tools/test/check-ledger.mjs（labels）
+   * @evidence pending
+   * @completed pending
+   */
+  // 反应名飘字：比伤害数字大、带同色发光，同一敌人短时间内只显示一次。
+  // 设计指导 §4：本局第一次出现的反应飘得更大更久（"第一次成功传导时显示'导电'"）；之后同一种反应全屏
+  // REACTION_TEXT_GAP 秒内只飘一次（满屏潮湿时风一刮全是"扩散"），次数照常记账。
   showReaction(e, reaction) {
+    const note = reaction === RESIST_NOTE || reaction === WEAK_NOTE;
+    const now = this.scene.time.now;
+    const first = !note && this.ledger.reactions[reaction.name] === undefined;
+    if (!note) {
+      this.reactionCount = (this.reactionCount || 0) + 1; // 测试脚本读取
+      this.ledger.reaction(reaction.name);
+    }
+    if (!first && now - (this.reactionShownAt[reaction.name] ?? -1e9) < REACTION_TEXT_GAP * 1000) return;
+    if (e.reactionTextAt === now) return;
     Sound.play('reaction');
-    this.reactionCount = (this.reactionCount || 0) + 1; // 测试脚本读取
-    if (e.reactionTextAt === this.scene.time.now) return;
-    e.reactionTextAt = this.scene.time.now;
+    this.reactionShownAt[reaction.name] = now;
+    e.reactionTextAt = now;
     const t = this.reactionTexts.obtain();
     if (!t) return;
     t.setText(reaction.name).setPosition(e.x, e.y - e.radius - 26)
       .setColor(reaction.css).setShadow(0, 0, reaction.css, 10, false, true)
-      .setScale(1.5).setAlpha(1);
-    t.life = 0.8;
+      .setScale(first ? 2.1 : 1.5).setAlpha(1);
+    t.life = first ? 1.5 : 0.8;
+    this.reactionLabels = (this.reactionLabels || 0) + 1; // 测试脚本读取（实际飘出的字数）
   }
 
   // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），

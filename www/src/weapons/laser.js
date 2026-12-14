@@ -138,6 +138,7 @@ export class Laser extends WeaponBase {
           }
         }
       }
+      if (i === 0 && this.mod('guardRange', 0) > 0) t = this.guardSwitch(b, t, dt, px, py, range);
       if (!t) {
         this.hide(b);
         continue;
@@ -161,7 +162,8 @@ export class Laser extends WeaponBase {
       if (b.tickT <= 0) {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.collectHits(b, t, px, py, ux, uy, len, pierce, w);
-        for (const e of hits) this.strike(e, dmg * (e === t ? ramp : 1), px, py, ux, uy, tick);
+        const gm = b.guarding ? this.mod('guardMul', 1) : 1; // 折返：转火打近敌加伤
+        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp : 1), px, py, ux, uy, tick);
         this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
         this.bladeRing(b, t, dmg, tick);
@@ -518,6 +520,74 @@ export class Laser extends WeaponBase {
     return out;
   }
 
+  /**
+   * 光守（觉醒路线 light.defense）：警戒 → 折返（设计指导 §2 光的守势；§8 ES-PILOT-01 优先补光的分支）。
+   * 一觉：普通敌人进入 guardRange 时，光束短暂转火打它（最多 guardTime 秒或打死为止，每 guardEvery 秒最多一次），
+   *       原目标脚下留一个小光印，打完锁回原目标，专注保留 guardKeep（一半）。仍然只有一束光、不穿透。
+   * 二觉：转火这段伤害 × guardMul，锁回时专注全部保留。
+   * 代价：转火期间原目标没有持续照射（专注不增长）。
+   * @module M03
+   * @feature ES-PILOT-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只有第一束光转火；Boss / 精英不当作"近敌"转火对象；转火结束一定尝试锁回原目标（原目标没了就正常选目标）
+   * @depends M01/light.defense
+   * @verify tools/test/check-ledger.mjs（lightDefense）
+   * @evidence pending
+   * @completed pending
+   */
+  guardSwitch(b, t, dt, px, py, range) {
+    const { player, grid, scene } = this.ctx;
+    if (!this.guardMark) this.guardMark = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff2a8).setVisible(false);
+    b.guardCd = (b.guardCd || 0) - dt;
+    if (b.guarding) {
+      b.guardT -= dt;
+      const saved = b.saved;
+      const savedOk = saved && !saved.dead && saved.serial === b.savedSerial && (saved.x - px) ** 2 + (saved.y - py) ** 2 <= (range * 1.15) ** 2;
+      if (savedOk) this.guardMark.setVisible(true).setPosition(saved.x, saved.y + saved.radius * 0.6).setScale(0.18).setAlpha(0.8);
+      if (b.guardT > 0 && t && t === b.guardTarget && !t.dead && t.serial === b.guardSerial) return t;
+      // 锁回原目标
+      b.guarding = false;
+      this.guardMark.setVisible(false);
+      if (savedOk) {
+        this.lock(b, saved);
+        b.focusT = b.savedFocus * this.mod('guardKeep', 0.5);
+        this.guardReturns = (this.guardReturns || 0) + 1;
+        return saved;
+      }
+      return t && !t.dead ? t : null;
+    }
+    if (!t || b.guardCd > 0) return t;
+    const R = this.mod('guardRange', 150) * player.stats.areaMul;
+    let near = null;
+    let bestD = R * R;
+    for (const e of grid.queryCircle(player.x, player.y, R, this._guardNear || (this._guardNear = []))) {
+      if (e.dead || e === t || e.boss || e.elite) continue;
+      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        near = e;
+      }
+    }
+    if (!near) return t;
+    b.saved = t;
+    b.savedSerial = t.serial;
+    b.savedFocus = b.focusT || 0;
+    b.guarding = true;
+    b.guardT = this.mod('guardTime', 0.6);
+    b.guardCd = this.mod('guardEvery', 1.2) * player.stats.cooldownMul;
+    this.lock(b, near);
+    b.guardTarget = near;
+    b.guardSerial = near.serial;
+    this.guardSwitches = (this.guardSwitches || 0) + 1;
+    return near;
+  }
+
+  formStats() {
+    if (!(this.mod('guardRange', 0) > 0)) return null;
+    return `警戒转火打近敌 ${this.guardSwitches || 0} 次，锁回原目标 ${this.guardReturns || 0} 次`;
+  }
+
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
     if (b.target !== t) b.focusT = (b.focusT || 0) * this.mod('focusKeep', 0); // 换目标：专注清零（觉醒"余辉"保留一部分）
@@ -761,6 +831,7 @@ export class Laser extends WeaponBase {
   }
 
   destroy() {
+    if (this.guardMark) this.guardMark.setVisible(false);
     this.firePuffs.clear();
     for (const b of this.beams) this.hide(b);
     if (this.spikes) this.spikes.releaseAll();

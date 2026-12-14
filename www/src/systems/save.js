@@ -6,6 +6,7 @@ import { GOLD } from '../config/economy.js';
 
 const KEY = 'es.save';
 const VERSION = 1;
+const STATS_KEEP = 50;
 
 function fresh() {
   return { v: VERSION, gold: GOLD.startGold, characters: [], unlocked: 1, best: {}, lastStage: 1, lastMain: 'laser', run: null };
@@ -70,6 +71,42 @@ class SaveStore {
   }
 
   // ---- 进行中的一局（继续游戏）----
+  /**
+   * 觉醒出现时间统计（设计指导 §2 选择节奏 3：先统计首次觉醒出现时间和通关前没见过觉醒的比例，再决定是否把预选前移）。
+   * 每局一条 { id, main, stage, victory, time, awakenAt }（awakenAt = 第一次刷出觉醒卡的局内秒数，没见过为 null），
+   * 同一局（复活后再结束）按 id 覆盖，只留最近 STATS_KEEP 局。
+   * @module M08
+   * @feature ES-FORM-02.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只追加统计，不影响进度 / 金币；旧存档没有 stats 字段时按空处理
+   * @depends —
+   * @verify tools/test/check-ledger.mjs（awakenStats）
+   * @evidence pending
+   * @completed pending
+   */
+  recordRunStats(entry) {
+    const list = this.data.runStats || (this.data.runStats = []);
+    const i = list.findIndex((x) => x.id === entry.id);
+    if (i >= 0) list[i] = entry;
+    else list.push(entry);
+    while (list.length > STATS_KEEP) list.shift();
+    this.markDirty();
+  }
+
+  // 汇总：局数、通关数、首次觉醒的中位时间、通关前没见过觉醒的比例
+  awakenSummary() {
+    const list = this.data.runStats || [];
+    const seen = list.filter((x) => x.awakenAt !== null && x.awakenAt !== undefined).map((x) => x.awakenAt).sort((a, b) => a - b);
+    const clears = list.filter((x) => x.victory);
+    return {
+      runs: list.length,
+      clears: clears.length,
+      medianAwakenAt: seen.length ? seen[Math.floor(seen.length / 2)] : null,
+      clearsWithoutAwaken: clears.filter((x) => x.awakenAt === null || x.awakenAt === undefined).length,
+    };
+  }
+
   get run() {
     return this.data.run || null;
   }

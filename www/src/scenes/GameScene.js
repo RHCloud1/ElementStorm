@@ -47,6 +47,8 @@ export class GameScene extends Phaser.Scene {
     this.snapT = SNAP_EVERY;
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
+      id: Date.now(),   // 本局 ID（统计用，继续游戏时从快照恢复）
+      awakenAt: null,   // 第一次刷出觉醒卡的局内秒数
       time: 0,
       kills: 0,
       level: 1,
@@ -205,8 +207,26 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // 结算战报（纯数据）：技能输出 / 反应 / 受到的伤害 / 起始技能形态数据
+  battleReport() {
+    const sum = this.combat.ledger.summary();
+    const forms = [];
+    for (const inst of this.weapons.owned.values()) {
+      const f = inst.formStats ? inst.formStats() : null;
+      if (f) forms.push(`${inst.def.name}：${f}`);
+    }
+    const t = this.player.taken || {};
+    return {
+      ...sum,
+      taken: { contact: Math.round(t.contact || 0), shot: Math.round(t.shot || 0), skill: Math.round(t.skill || 0), other: Math.round(t.other || 0), hits: t.hits || 0 },
+      forms,
+      resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
+    };
+  }
+
   openLevelUp() {
     const choices = this.upgrades.choices(3);
+    if (this.run.awakenAt == null && choices.some((c) => c.kind === 'awaken')) this.run.awakenAt = Math.round(this.run.time); // 觉醒出现时间统计
     this.scene.pause();
     this.scene.launch('LevelUp', {
       choices,
@@ -283,6 +303,7 @@ export class GameScene extends Phaser.Scene {
   endRun(victory) {
     const run = this.run;
     run.over = true;
+    Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
     Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
     if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
@@ -299,6 +320,7 @@ export class GameScene extends Phaser.Scene {
         hasNext: victory,
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
+        report: this.battleReport(),
         onRevive: () => this.revive(),
         onRestart: () => this.restartRun(),
         onNext: () => this.restartRun(this.stageN + 1),

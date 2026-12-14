@@ -159,7 +159,7 @@ export class Behaviors {
     const p = this.player;
     const scale = e.damage / e.def.damage;
     const c = this.combat;
-    if (p.alive && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (b.radius + p.radius) ** 2) p.takeDamage(b.damage * scale);
+    if (p.alive && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (b.radius + p.radius) ** 2) p.takeDamage(b.damage * scale, 'shot');
     c.flash(e.x, e.y, b.radius * 2.4, HEX.eyeMagma, 0.9, 300);
     c.shockwave(e.x, e.y, b.radius, HEX.fire);
     c.burst(e.x, e.y, HEX.fireCore, 12, 'ember', { speed: 260, life: 420, scale: 1 });
@@ -198,7 +198,7 @@ export class Behaviors {
       s.core.setPosition(s.x, s.y);
       let done = s.life <= 0;
       if (!done && p.alive && (p.x - s.x) ** 2 + (p.y - s.y) ** 2 < (s.radius + p.radius) ** 2) {
-        p.takeDamage(s.damage);
+        p.takeDamage(s.damage, 'shot');
         done = true;
       }
       if (done) {

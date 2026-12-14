@@ -92,5 +92,12 @@ export class WeaponBase {
     this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg, o);
   }
 
+  // 新的一次施放：之后的命中都带这个施放 ID（战斗记账的事件日志用，systems/ledger.js）
+  newCast() {
+    WeaponBase.castSeq = (WeaponBase.castSeq || 0) + 1;
+    this.castId = WeaponBase.castSeq;
+    return this.castId;
+  }
+
   update() {}
 }

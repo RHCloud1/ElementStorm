@@ -358,8 +358,8 @@ report.debug = await page.evaluate(async () => {
 
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg + ' ' + JSON.stringify(report)); };
 const R = report;
-A(R.routes && R.routes.unique && R.routes.starOk && R.routes.ids.length === 12, '路线：9 条原路线 + 3 条新路线，ID 唯一');
-A(R.routes && ['fire.defense', 'thunder.defense', 'earth.offense'].every((x) => R.routes.alt.includes(x)), '新路线应为火守 / 电守 / 土攻');
+A(R.routes && R.routes.unique && R.routes.starOk && R.routes.ids.length === 13, '路线：9 条原路线 + 4 条新路线，ID 唯一');
+A(R.routes && ['fire.defense', 'thunder.defense', 'earth.offense', 'light.defense'].every((x) => R.routes.alt.includes(x)), '新路线应为火守 / 电守 / 土攻 / 光守');
 const F = R.flow || {};
 A(F.cards === 1 && F.routes && F.routes.length === 2, '第一次觉醒只出一张二选一卡');
 A(F.panel && F.panel.length === 2 && F.panelBack, '形态面板：两张形态卡 + 返回');

@@ -137,14 +137,18 @@ export class Player {
     this.sprite.y += dy;
   }
 
-  // 返回是否真的受到了伤害
-  takeDamage(amount) {
+  // 返回是否真的受到了伤害。kind：contact 碰撞 / shot 弹幕 / skill Boss 技能（砸地、毒池）/ other——
+  // 分开记进 this.taken（设计指导 §6：分开统计弹伤与碰撞伤，避免误判岩盾）
+  takeDamage(amount, kind = 'other') {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
     // 技能护甲（岩盾）：抵挡这次伤害
     if (this.absorbHit && this.absorbHit(amount)) {
       this.invuln = this.stats.invulnTime;
       return false;
     }
+    const t = this.taken || (this.taken = { contact: 0, shot: 0, skill: 0, other: 0, hits: 0 });
+    t[kind] = (t[kind] || 0) + Math.min(amount, Math.max(0, this.hp));
+    t.hits++;
     this.hp -= amount;
     Sound.play('hurt');
     this.invuln = this.stats.invulnTime;

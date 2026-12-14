@@ -10,7 +10,12 @@ export const MAIN_WEAPONS = [
       // 用户 12-12 第二次：光的单独强化改成大幅强化单体伤害（其他射线都没有纯光高），略微加射程，打 Boss 用
       { name: '聚能', desc: '单体伤害 ×2.2，专注上限 ×4 → ×6，射程 +10%', mods: { rampMaxMul: 1.5, rangeMul: 1.1, widthMul: 1.2 }, dmgMul: 2.2 },
       { name: '歼星', desc: '单体伤害再 ×2（合计 ×4.4），专注叠得快一倍，换目标保留一半专注，射程再 +10%', mods: { rangeMul: 1.1, rampRateMul: 2, focusKeep: 0.5 }, dmgMul: 2 },
-    ] },
+    ],
+    // 设计指导 §2 光的守势 + §8 ES-PILOT-01（试验值）
+    alt: { route: 'defense', offer: true, awaken: [
+      { name: '警戒', desc: '敌人靠近到 150 以内时光束转火打它 0.6 秒，原目标留光印、保留一半专注，打完锁回，伤害 ×1.2', mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 0.5 }, dmgMul: 1.2 },
+      { name: '折返', desc: '转火打近敌的伤害 ×1.5，锁回原目标时专注全部保留，伤害 ×1.2', mods: { guardMul: 1.5, guardKeep: 1 }, dmgMul: 1.2 },
+    ] } },
   { id: 'voidorb', route: 'offense', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
     awaken: [
       { name: '扩张奇点', desc: '黑洞范围 ×1.3，伤害 ×1.2', mods: { radiusMul: 1.3 }, dmgMul: 1.2 }, // 用户：暗只要一个，强化在范围和吸力

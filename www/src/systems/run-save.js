@@ -2,7 +2,7 @@
 // 下次打开游戏在主菜单点"继续"就用 restore() 把这一局的构筑和进度恢复出来。
 // 存：关卡、主武器、时间 / 击杀 / 等级 / 经验 / 待选升级、本局金币 / 复活 / 清场次数、技能（等级、融合）、被消耗的元素、
 //     属性被动、生命、碰撞减伤、Boss 进度。不存场上的怪和掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
-import { PAIRS } from '../config/fusions.js';
+import { PAIRS, pairByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
 
@@ -19,7 +19,8 @@ export function snapshot(gs) {
       key: key !== inst.id ? key : undefined, // 测试面板加的独立实例（pair:n / awk:id），和同名技能同时存在
       level: inst.level,
       fused: inst.fused || null,
-      pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,
+      pair: inst.fusion ? PAIRS.indexOf(inst.fusion) : -1,   // 旧字段（序号），保留给旧版本读
+      pairKey: inst.fusion ? inst.fusion.key : undefined,    // 稳定配方 ID（优先用这个）
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
       route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
@@ -35,6 +36,7 @@ export function snapshot(gs) {
     run: {
       time: run.time, kills: run.kills, level: run.level, xp: run.xp, xpNext: run.xpNext,
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
+      id: run.id, awakenAt: run.awakenAt ?? null,
     },
     pending: gs.xp.pending,
     weapons,
@@ -89,7 +91,12 @@ export function restore(gs, snap) {
   w.owned.clear();
   w.consumed.clear();
   for (const s of snap.weapons) {
-    const pair = s.pair >= 0 ? PAIRS[s.pair] : null;
+    // 先按稳定配方 ID 找；没有（旧档）再按序号；有 ID 但这个版本没有这条配方 → 不套用、提示
+    let pair = null;
+    if (s.pairKey) {
+      pair = pairByKey(s.pairKey);
+      if (!pair) warn.push(`融合配方 ${s.pairKey} 在这个版本里不存在，${s.id} 按未融合恢复`);
+    } else if (s.pair >= 0) pair = PAIRS[s.pair] || null;
     if (s.key) {
       // 测试面板加的独立实例：照原样重建在原来的键下
       if (!REGISTRY[s.id]) continue;

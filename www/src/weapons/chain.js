@@ -113,6 +113,12 @@ export class ChainLightning extends WeaponBase {
     if (!next.dead) combat.status.shock(next);
   }
 
+  formStats() {
+    if (!(this.mod('chargeStore', 0) > 0)) return null;
+    const s = `蓄电 ${this.chargeStored || 0} 次，放电 ${this.chargeUsed || 0} 次（先手击中近敌 ${this.chargeGuardHits || 0} 次）`;
+    return this.mod('chargeLoop', 0) > 0 ? `${s}，回路折返 ${this.chargeLoops || 0} 次` : s;
+  }
+
   destroy() {
     if (this.chargeOrb) this.chargeOrb.setVisible(false);
     this.charge = 0;
@@ -226,6 +232,7 @@ export class ChainLightning extends WeaponBase {
   fire() {
     const { player, combat } = this.ctx;
     const chains = this.stats.chains + player.stats.projectileBonus + this.mod('chainsAdd', 0);
+    this.newCast();
     this._hit.clear();
     let fired = false;
     // 电守：电荷格空着时，这次释放的最后一道闪电的最后一跳存成电荷

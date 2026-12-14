@@ -131,6 +131,29 @@ export const PAIRS = [
   { els: ['void', 'earth'], host: 'guard', name: '重力震地', desc: '震地带着重力：每段震地额外造成最大生命 3% 伤害，被震到的敌人被重力压住减速 45%（1.5 秒），震地范围 ×1.1，伤害 ×2', mods: { pctHp: 0.03, quakeRadiusMul: 1.1, gravSlow: 0.45, gravTime: 1.5 }, dmgMul: 2 },
 ];
 
+/**
+ * 融合配方的稳定 ID（设计指导 §5 接口约定 4：存档不再依赖 PAIRS 的序号，改表顺序不影响旧档）。
+ * 默认 = 两个元素按字母排序后用 + 连接（例如 "fire+wind"）；同一对元素以后要有第二条配方时，给那一条写明 key。
+ * @module M01
+ * @feature ES-SAVE-01.a
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 每组配方 key 唯一且不随表顺序变化；旧档的序号仍可读（run-save 兜底）
+ * @depends —
+ * @verify tools/test/check-ledger.mjs（pairKeys）
+ * @evidence pending
+ * @completed pending
+ */
+for (const p of PAIRS) if (!p.key) p.key = [...p.els].sort().join('+');
+const PAIR_BY_KEY = new Map();
+for (const p of PAIRS) {
+  if (PAIR_BY_KEY.has(p.key)) console.error(`fusions: 重复的配方 key ${p.key}`);
+  PAIR_BY_KEY.set(p.key, p);
+}
+export function pairByKey(key) {
+  return PAIR_BY_KEY.get(key) || null;
+}
+
 // 技能的元素（主武器：激光 = 光、虚空 = 暗）
 export function elementOfSkill(def) {
   return def.element || def.mainElement || 'light';

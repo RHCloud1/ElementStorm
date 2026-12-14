@@ -263,7 +263,7 @@ export class EnemyManager {
         if (e.frozen > 0 || e.airborne > 0 || e.stun > 0 || e.harmlessT > 0) continue; // 冻结、浮空、眩晕、被漩涡吸住的怪不造成伤害
         if (e.damage > maxDmg) maxDmg = e.damage;
       }
-      if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0))); // 岩盾：碰撞伤害减免
+      if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0)), 'contact'); // 岩盾：碰撞伤害减免
     }
   }
 

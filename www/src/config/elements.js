@@ -30,9 +30,24 @@ const REACTION_PAIRS = [
   ['earth', 'ice', 'shatter'],
 ];
 
+/**
+ * 反应提示与实际结算一致（设计指导 §4：检查 reactionsBetween 的风系提示，特别是光风、暗风）。
+ * @module M01
+ * @feature ES-REACT-01.a
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只提示真的能触发的反应：风只和火 / 毒 / 水提示扩散
+ * @depends M04/reactions SPREADABLE
+ * @verify tools/test/check-ledger.mjs（hints）
+ * @evidence pending
+ * @completed pending
+ */
+// 设计指导 §4（ES-REACT-01）：提示要和实际结算一致——风的扩散只能扩散灼烧 / 中毒 / 潮湿（systems/reactions.js SPREADABLE），
+// 所以只有另一方是火 / 毒 / 水时才提示"扩散"（光 / 暗 / 电 / 冰 / 土不挂可扩散的状态）
+const SWIRL_WITH = new Set(['fire', 'poison', 'water']);
 export function reactionsBetween(a, b) {
   if (a === b) return [];
-  if (a === 'wind' || b === 'wind') return ['swirl'];
+  if (a === 'wind' || b === 'wind') return SWIRL_WITH.has(a === 'wind' ? b : a) ? ['swirl'] : [];
   return REACTION_PAIRS.filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).map((p) => p[2]);
 }
 

@@ -177,6 +177,7 @@ export class Guard extends WeaponBase {
   // 开始一次震地：第一段立刻，后面的段每隔 waveGap 秒
   quake() {
     this.quakeCount = (this.quakeCount || 0) + 1; // 测试脚本读取
+    this.newCast();
     this.quakeTag = {}; // 标记"这次震地已经击退过"（每次震地一个新对象，多个岩盾实例互不影响）
     const n = this.stats.waves;
     this.wave(0);
@@ -337,6 +338,12 @@ export class Guard extends WeaponBase {
     }
     combat.shockwave(x, y, R, this.mainColor);
     if (w.peak) scene.cameras.main.shake(120, 0.006);
+  }
+
+  formStats() {
+    if (!(this.mod('ridgeSegs', 0) > 0)) return null;
+    const s = `断层岩脊 ${this.ridgeCount || 0} 次，命中 ${this.ridgeHits || 0} 次`;
+    return this.mod('ridgePeak', 0) > 0 ? `${s}，岩峰重击 ${this.peakHits || 0} 次` : s;
   }
 
   saveState() {

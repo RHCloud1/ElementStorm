@@ -109,6 +109,16 @@ export class GameOverScene extends Phaser.Scene {
       else data.onRestart();
     });
 
+    // 本局战报（右上角）：技能输出、反应、受到的伤害、形态数据（设计指导 §4："回路先手击中近敌 12 次"这类可核查的数字）
+    if (data.report) {
+      const rb2 = this.add.text(GAME_WIDTH - 24, 40, '本局战报 ›', {
+        fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
+        backgroundColor: CSS.void, padding: { x: 16, y: 8 },
+      }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      rb2.on('pointerup', () => { if (this.time.now - openedAt >= 400) this.openReport(data.report); });
+      this.reportButton = rb2;
+    }
+
     // 次要按钮：通关时"再打一次"，以及"主菜单"（选关、换主武器）
     let y2 = y0 + 125;
     if (data.victory && data.hasNext) {
@@ -116,6 +126,64 @@ export class GameOverScene extends Phaser.Scene {
       y2 += 96;
     }
     if (data.onMenu) this.smallButton(cx, y2, '主菜单', () => data.onMenu(), openedAt);
+  }
+
+  /**
+   * 本局战报浮层：点任意处关闭。
+   * @module M07
+   * @feature ES-BAL-02.b
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只显示 GameScene.battleReport() 给的数字，不自己计算倍率；数字都来自记账（systems/ledger.js），不写死
+   * @depends M04/Ledger.summary, M03/formStats
+   * @verify tools/test/check-ledger.mjs（report）
+   * @evidence pending
+   * @completed pending
+   */
+  openReport(r) {
+    const cx = GAME_WIDTH / 2;
+    const layer = [];
+    const shade = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setInteractive();
+    layer.push(shade);
+    const k = (n) => (n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : String(Math.round(n)));
+    const lines = [];
+    lines.push(['本局战报', 'title']);
+    if (r.resumed) lines.push(['（继续上一局：只统计恢复之后的部分）', 'dim']);
+    lines.push([`总有效伤害 ${k(r.total)}　溢出 ${k(r.overkill)}　击杀 ${r.kills}`, 'head']);
+    lines.push(['技能输出（有效伤害 · 占比 · 击杀）', 'sub']);
+    for (const row of r.rows.slice(0, 8)) {
+      lines.push([`${row.name}　${k(row.eff)} · ${Math.round(row.share * 100)}% · ${row.kills}${row.over > row.eff * 0.3 ? `　溢出 ${k(row.over)}` : ''}`, 'row']);
+    }
+    const reacts = Object.entries(r.reactions).sort((a, b) => b[1] - a[1]);
+    if (reacts.length) {
+      lines.push(['元素反应', 'sub']);
+      lines.push([reacts.slice(0, 8).map(([n, c]) => `${n} ${c}`).join('　'), 'row']);
+    }
+    lines.push(['受到的伤害', 'sub']);
+    lines.push([`碰撞 ${r.taken.contact}　弹幕 ${r.taken.shot}　Boss 技能 ${r.taken.skill}${r.taken.other ? `　其他 ${r.taken.other}` : ''}（${r.taken.hits} 次）`, 'row']);
+    if (r.forms.length) {
+      lines.push(['觉醒形态', 'sub']);
+      for (const f of r.forms) lines.push([f, 'row']);
+    }
+    let y = 120;
+    const style = {
+      title: { fontSize: '40px', fontStyle: 'bold', color: CSS.uiAccent },
+      head: { fontSize: '26px', fontStyle: 'bold', color: CSS.uiText },
+      sub: { fontSize: '24px', fontStyle: 'bold', color: CSS.gold },
+      row: { fontSize: '24px', color: CSS.uiText },
+      dim: { fontSize: '20px', color: CSS.uiDim },
+    };
+    for (const [text, kind] of lines) {
+      if (kind === 'sub') y += 14;
+      const t = this.add.text(kind === 'title' ? cx : 40, y, text, {
+        fontFamily: FONT, ...style[kind], wordWrap: { width: GAME_WIDTH - 80, useAdvancedWrap: true }, lineSpacing: 4,
+      }).setOrigin(kind === 'title' ? 0.5 : 0, 0);
+      layer.push(t);
+      y += t.height + 10;
+    }
+    layer.push(this.add.text(cx, Math.min(GAME_HEIGHT - 50, y + 30), '点任意处返回', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0.5));
+    this.reportLines = lines.map((l) => l[0]);
+    shade.on('pointerup', () => layer.forEach((o) => o.destroy()));
   }
 
   smallButton(x, y, text, fn, openedAt) {
