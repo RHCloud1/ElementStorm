@@ -25,6 +25,7 @@ export class UpgradeSystem {
     this.lockShown = false;    // 锁定的卡已经出现在当前这一轮
     this.run = null;           // GameScene 设置（跳过给金币）
     this.extraMods = null;     // () => [属性修正]，排在被动后面（遗物，systems/relics.js）
+    this.baseMods = [];        // 属性修正，排在被动前面（全局天赋，systems/talents.js）
     this.history = [];         // 构筑路径（ES-REPORT-02）：[{ t, kind, name }]，进快照
   }
 
@@ -365,7 +366,7 @@ export class UpgradeSystem {
   }
 
   recalcPlayer() {
-    const mods = [];
+    const mods = [...this.baseMods];
     for (const [id, lv] of this.passives) {
       const def = PASSIVES[id];
       mods.push((s) => def.apply(s, lv));

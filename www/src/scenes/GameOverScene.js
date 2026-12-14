@@ -190,6 +190,14 @@ export class GameOverScene extends Phaser.Scene {
       const shown = steps.length > 14 ? steps.slice(-14) : steps;
       lines.push([`构筑路径${steps.length > 14 ? `（最后 14 步，共 ${steps.length}）` : ''}　${shown.map((p) => `${fmt(p.t)} ${p.name}`).join(' → ')}`, 'dim']);
     }
+    if (r.discoveries && r.discoveries.length) lines.push([`新发现　${r.discoveries.slice(0, 10).join(' · ')}${r.discoveries.length > 10 ? ` 等 ${r.discoveries.length} 项` : ''}`, 'row']);
+    if (r.research && r.research.length) {
+      const name = (el) => ({ fire: '火', water: '水', wind: '风', thunder: '电', ice: '冰', poison: '毒', earth: '土', light: '光', void: '暗' })[el] || el;
+      const rs = [...r.research].sort((a, b) => b.gain - a.gain).slice(0, 5);
+      lines.push([`元素研究　${rs.map((x) => `${name(x.el)} +${k(x.gain)}${x.to > x.from ? `（Lv${x.from}→${x.to}）` : ''}`).join(' · ')}`, 'row']);
+      const un = r.research.flatMap((x) => x.unlocks);
+      if (un.length) lines.push([`研究解锁　${un.join(' · ')}`, 'head']);
+    }
     const box = this.add.container(0, 0);
     layer.push(box);
     let y = 120;

@@ -112,6 +112,11 @@ export class HudScene extends Phaser.Scene {
     this.killText = this.add.text(24, XP_BAR_H + 44, '', value).setStroke(CSS.void, 5);
     // 元素共鸣阶数（ES-RES-01，功能占位，外观交给 Codex）
     this.resSig = null;
+    // 图鉴新发现提示（ES-CODEX-01，功能占位）
+    this.discoverText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 132, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
+      .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
+    this.discoverQueue = [];
+    this.discoverT = 0;
     this.resText = this.add.text(24, XP_BAR_H + 86, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
 
     this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
@@ -301,8 +306,16 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 0, duration: 800, delay: 7000, onComplete: () => t.destroy() });
   }
 
+  showDiscovery(text) {
+    this.discoverQueue.push(text);
+  }
+
   update(time, deltaMs) {
     const gs = this.gs;
+    // 新发现提示：一条显示 2 秒，排队
+    this.discoverT -= deltaMs / 1000;
+    if (this.discoverT <= 0 && this.discoverQueue.length) { this.discoverText.setText(this.discoverQueue.shift()).setAlpha(1); this.discoverT = 2; }
+    else if (this.discoverT <= 0.4) this.discoverText.setAlpha(Math.max(0, this.discoverT / 0.4));
     if (!gs || !gs.run || !gs.player) return;
     const run = gs.run;
     const p = gs.player;

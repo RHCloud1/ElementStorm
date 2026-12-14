@@ -57,6 +57,13 @@ export class MenuScene extends Phaser.Scene {
     const st = this.add.text(sfx.x + sfx.width + 12, 52, '设置', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
     st.on('pointerup', () => { Sound.play('pick'); this.openSettings(); });
+    // 图鉴 / 研究（ES-CODEX-01 / ES-LAB-01）、天赋（ES-TALENT-01）
+    const cb = this.add.text(st.x + st.width + 12, 52, '图鉴', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+    cb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Codex'); });
+    const tb = this.add.text(cb.x + cb.width + 12, 52, '天赋', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+    tb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Talent'); });
 
     this.makeMainRow(cx, 236);
     let top = 290;

@@ -68,6 +68,7 @@ export class Combat {
     this.bus = new CombatEvents(); // 战斗事件总线（ES-CORE-02）：遗物 / 角色 / 图鉴监听这里；GameScene.bus 是同一个
     this.ledger = new Ledger(run); // 战斗记账：有效 / 溢出伤害、击杀、反应（结算战报、平衡脚本读取）
     this.reactionShownAt = {};      // 反应名 -> 上次飘字时间（全屏限频）
+    this.reactionMul = 1;   // 增伤反应的额外倍数（全局天赋「元素」线，systems/talents.js）
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
   }
@@ -196,7 +197,9 @@ export class Combat {
     // 关卡元素环境（config/stages.js elementBias）：例如沼泽 电 ×1.3、火 ×0.8
     if (fxEl && this.elementBias && this.elementBias[fxEl] !== undefined) amount *= this.elementBias[fxEl];
     if (opts.element) {
+      const pre = amount;
       amount = this.reactions.resolve(e, amount, opts.element, opts);
+      if (amount > pre && this.reactionMul !== 1) amount *= this.reactionMul; // 天赋「元素」：增伤反应再加成
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
     const hpBefore = e.hp;

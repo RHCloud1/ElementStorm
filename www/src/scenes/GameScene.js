@@ -21,6 +21,9 @@ import { BossDirector } from '../systems/bosses.js';
 import { CoinSystem } from '../systems/coins.js';
 import { RelicSystem } from '../systems/relics.js';
 import { ResonanceSystem } from '../systems/resonance.js';
+import { CodexTracker } from '../systems/codex.js';
+import { Research } from '../systems/research.js';
+import { Talents } from '../systems/talents.js';
 import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
@@ -108,6 +111,11 @@ export class GameScene extends Phaser.Scene {
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
+    this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
+    this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
+    this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
+    this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
+    this.lastResearch = [];
     this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
@@ -169,6 +177,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies.update(dt);
     this.relics.update(dt);
     this.resonance.update(dt);
+    this.codex.update(dt);
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
@@ -269,6 +278,8 @@ export class GameScene extends Phaser.Scene {
       resonance: { ...this.resonance.tiers }, // 结束时各元素共鸣阶数
       resonanceText: this.resonance.tiersText(),
       path: this.upgrades.history.slice(), // 构筑路径（ES-REPORT-02）
+      discoveries: this.codex.found.map((f) => f.name), // 本局图鉴新发现
+      research: this.lastResearch,          // 本局研究经验（endRun 时发）
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }
@@ -353,6 +364,7 @@ export class GameScene extends Phaser.Scene {
   endRun(victory) {
     const run = this.run;
     run.over = true;
+    this.grantResearch();
     Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
     Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
@@ -383,6 +395,7 @@ export class GameScene extends Phaser.Scene {
   settle() {
     if (this.settled) return;
     this.settled = true;
+    this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
     const run = this.run;
     const cleared = !!run.victory;
     const mainsBefore = unlockedMains(Save);
@@ -395,6 +408,23 @@ export class GameScene extends Phaser.Scene {
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();
+  }
+
+  // 元素研究经验：记账里按元素汇总的有效伤害，只发增量（复活后再结束不重复算）
+  grantResearch() {
+    const by = this.combat.ledger.byEl;
+    const gains = {};
+    for (const [el, v] of Object.entries(by)) {
+      const g = v - (this.researchGiven[el] || 0);
+      if (g > 0) { gains[el] = g; this.researchGiven[el] = v; }
+    }
+    const res = Research.grant(gains);
+    // 合并到本局记录（复活后第二次结算接着加）
+    for (const r of res) {
+      const old = this.lastResearch.find((x) => x.el === r.el);
+      if (old) { old.gain += r.gain; old.to = r.to; old.unlocks.push(...r.unlocks); } else this.lastResearch.push(r);
+    }
+    return res;
   }
 
   restartRun(stageN = this.stageN) {

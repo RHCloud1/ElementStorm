@@ -140,8 +140,14 @@ export function awakenDef(skillId, routeId, tier) {
 }
 
 // 第一次觉醒时可选的路线（offer 关掉的不出）
+// 局外解锁（元素研究院 ES-LAB-01，systems/research.js 启动时设置）：offer: false 的路线研究到等级后也会发卡
+let routeUnlocked = () => false;
+export function setRouteUnlock(fn) {
+  routeUnlocked = fn;
+}
+
 export function offeredRoutes(skillId) {
-  return routesOf(skillId).filter((r) => r.offer);
+  return routesOf(skillId).filter((r) => r.offer || routeUnlocked(r.id));
 }
 
 export function mainDef(id) {

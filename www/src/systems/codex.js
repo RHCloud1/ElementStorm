@@ -1,0 +1,126 @@
+// 元素图鉴（ES-CODEX-01）：永久记录在 Save.data.codex（{ 分类: { id: 第一次发现的时间戳 } }），本局追踪器 CodexTracker 负责发现。
+//   反应 / 怪物：监听战斗事件总线（reaction、kill；怪物在击杀时记）；
+//   融合 / 形态 / 印记 / 遗物：每 POLL 秒看一眼构筑（不用往融合、觉醒、遗物代码里插调用）。
+// 本局新发现列在 tracker.found（结算战报「新发现」），HUD 飘一行提示（gs.onDiscover）。
+/**
+ * @module M11
+ * @feature ES-CODEX-01
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 每个条目只在第一次发现时记一次并提示；未发现条目只显示元素提示；形态印记按 FORM_MARKS 计数达标点亮；存档持久
+ * @depends M13/events（reaction / kill）, M08/Save.codex（ES-SAVE-02）, M01/config.codex
+ * @verify tools/test/check-meta.mjs（codex）
+ * @evidence pending
+ * @completed pending
+ */
+import { Save } from './save.js';
+import { CODEX_CATS, REACTION_HINT, FORM_MARKS } from '../config/codex.js';
+import { REACTIONS, ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { PAIRS } from '../config/fusions.js';
+import { MAIN_WEAPONS, routesOf, ROUTE_NAMES } from '../config/mains.js';
+import { ENEMIES } from '../config/enemies.js';
+import { RELICS } from '../config/relics.js';
+
+const POLL = 0.5;
+const elName = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el }).name;
+
+export const Codex = {
+  data() {
+    const d = Save.data;
+    if (!d.codex || typeof d.codex !== 'object') d.codex = {};
+    for (const c of [...CODEX_CATS.map((x) => x.id), 'marks']) if (!d.codex[c]) d.codex[c] = {};
+    return d.codex;
+  },
+  has(cat, id) {
+    return !!this.data()[cat][id];
+  },
+  // 返回是否是第一次发现
+  discover(cat, id) {
+    const c = this.data()[cat];
+    if (!c || c[id]) return false;
+    c[id] = Date.now();
+    Save.markDirty();
+    return true;
+  },
+
+  // 图鉴界面用：分类下的全部条目 { id, name, found, hint, sub }
+  entries(cat) {
+    if (cat === 'reactions') {
+      return Object.entries(REACTIONS).map(([id, r]) => ({ id, name: r.name, found: this.has(cat, id), hint: REACTION_HINT[id] || '' }));
+    }
+    if (cat === 'fusions') {
+      return PAIRS.filter((p) => !p.reserved).map((p) => ({
+        id: p.key, name: p.name, found: this.has(cat, p.key), hint: p.els.map(elName).join(' + ') + (p.hint ? ` · ${p.hint}` : ''),
+      }));
+    }
+    if (cat === 'routes') {
+      const out = [];
+      for (const m of MAIN_WEAPONS) {
+        for (const r of routesOf(m.id)) {
+          const mark = FORM_MARKS[r.id];
+          out.push({
+            id: r.id, name: `${r.tiers[0].name} / ${r.tiers[1] ? r.tiers[1].name : ''}`.replace(/ \/ $/, ''),
+            found: this.has(cat, r.id), hint: `${elName(m.el)} · ${ROUTE_NAMES[r.dir]}`,
+            sub: mark ? `印记「${mark.name}」：${this.has('marks', r.id) ? '已点亮' : mark.desc}` : null,
+          });
+        }
+      }
+      return out;
+    }
+    if (cat === 'enemies') {
+      return Object.entries(ENEMIES).map(([id, e]) => ({ id, name: e.name, found: this.has(cat, id), hint: e.boss ? 'Boss' : '' }));
+    }
+    if (cat === 'relics') {
+      return Object.entries(RELICS).map(([id, r]) => ({ id, name: r.name, found: this.has(cat, id), hint: '遗物', sub: this.has(cat, id) ? r.desc : null }));
+    }
+    return [];
+  },
+
+  progress(cat) {
+    const list = this.entries(cat);
+    return { found: list.filter((x) => x.found).length, total: list.length };
+  },
+};
+
+// 本局追踪
+export class CodexTracker {
+  constructor(gs) {
+    this.gs = gs;
+    this.found = [];   // 本局新发现 [{ cat, id, name }]
+    this.t = 0;
+    const bus = gs.bus;
+    this.offs = [
+      bus.on('reaction', (ev) => this.hit('reactions', ev.id, REACTIONS[ev.id] ? REACTIONS[ev.id].name : ev.id)),
+      bus.on('kill', (ev) => { const id = ev.e.typeId; if (id && ENEMIES[id]) this.hit('enemies', id, ENEMIES[id].name); }),
+    ];
+  }
+
+  hit(cat, id, name) {
+    if (!Codex.discover(cat, id)) return;
+    this.found.push({ cat, id, name });
+    if (this.gs.onDiscover) this.gs.onDiscover(`图鉴新发现：${name}`);
+  }
+
+  update(dt) {
+    this.t -= dt;
+    if (this.t > 0) return;
+    this.t = POLL;
+    const gs = this.gs;
+    for (const inst of gs.weapons.owned.values()) {
+      if (inst.fusion && inst.fusion.key && (inst.fused || inst.fusion.result === inst.id)) this.hit('fusions', inst.fusion.key, inst.fusion.name);
+      if (inst.route && inst.awaken > 0) {
+        if (!Codex.has('routes', inst.route)) {
+          const r = routesOf(inst.id).find((x) => x.id === inst.route);
+          this.hit('routes', inst.route, r ? `形态 ${r.tiers[0].name}` : inst.route);
+        }
+        const mark = FORM_MARKS[inst.route];
+        if (mark && inst.id === mark.weapon && (inst[mark.stat] || 0) >= mark.need) this.hit('marks', inst.route, `形态印记 ${mark.name}`);
+      }
+    }
+    if (gs.relics) for (const id of gs.relics.owned) this.hit('relics', id, RELICS[id].name);
+  }
+
+  destroy() {
+    for (const off of this.offs) off();
+  }
+}

@@ -328,7 +328,9 @@ export class Guard extends WeaponBase {
       if (w.peak) this.peakHits = (this.peakHits || 0) + 1;
       else this.ridgeHits = (this.ridgeHits || 0) + 1;
       // 沿岩脊方向往前推
+      const elite = e.elite || e.boss;
       this.hit(e, amount, e.x - cos * 30, e.y - sin * 30, kb, { rawKnock: true, stunMul: 0.6 });
+      if (w.peak && elite && e.dead) this.peakEliteKills = (this.peakEliteKills || 0) + 1; // 图鉴形态印记：末峰击杀精英
     }
     // 外观（先做功能）：岩刺沿这一段冒出 + 冲击环；末峰更大、震屏
     const n = w.peak ? 7 : 4;
