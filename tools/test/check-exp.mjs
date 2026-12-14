@@ -64,9 +64,13 @@ try {
     step(200);
     out.ridge = { locks: w.ridgeLocks || 0, ridges: w.ridgeCount || 0 };
     w = only('chain', 'thunder.defense', 2, { expChargeStun: 0.35 });
-    chasers(12);
-    step(240);
-    out.charge = { stuns: w.chargeStuns || 0, used: w.chargeUsed || 0 };
+    const nearE = gs.enemies.spawn('slime', p.x - 100, p.y, 1e5); nearE.speed = 0;
+    w.charge = 1; w.chargeT = 2; w.timer = 99; // 有一格电荷、这段时间不放普通连锁（同 check-forms）
+    step(2);
+    const s1 = w.chargeStuns || 0;
+    w.charge = 1; w.chargeT = 2;
+    step(2); // 同一只 1.5 秒内不再打断
+    out.charge = { stuns: s1, again: w.chargeStuns || 0, used: w.chargeUsed || 0, stunned: nearE.stun > 0 };
     w = only('laser', 'light.defense', 2, { expGuardTTC: 1 });
     const boss = gs.enemies.spawn('slime', p.x - 300, p.y, 1e6); boss.speed = 0;
     chasers(8);
@@ -90,7 +94,7 @@ const R = report.r || {};
 A(R.ember && R.ember.aims > 0, '火守 expEmberThreat：余烬弧按来敌方向放');
 A(R.wide && R.wide.drops > 0 && R.wide.half === 1.222, '火守宽弧参数生效');
 A(R.ridge && R.ridge.locks > 0, '土攻 expRidgeLock：锁定精英');
-A(R.charge && R.charge.stuns > 0, '电守 expChargeStun：近敌放电打断');
+A(R.charge && R.charge.stuns === 1 && R.charge.again === 1 && R.charge.used === 2, '电守 expChargeStun：近敌放电打断，同一只 1.5 秒内只打断一次');
 A(R.guard && R.guard.switches > 0, '光守 expGuardTTC：按撞上时间转火');
 A(R.sky && R.sky.bolts > 0 && R.sky.every === 0, '电攻一觉 skyPerCast：没有背景天雷也劈预雷');
 report.errors = errs;
