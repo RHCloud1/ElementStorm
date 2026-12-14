@@ -187,9 +187,11 @@ export class Laser extends WeaponBase {
       const flicker = 0.88 + fxRand() * 0.24;
       const sx = len / BEAM_TEX_W;
       const rw = w * (1 + (ramp - 1) * 0.18); // 专注越久光束越粗
-      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + (ramp - 1) * 0.08));
-      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker).setAlpha(0.95);
-      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.5).setAlpha(1);
+      // 起手强化仅用于纯光显示，专注升高后收敛。rw 仍按原值参与挡弹。
+      const shine = this.id === 'laser' && !this.fused && !this.fusion ? Math.max(0, 1 - (ramp - 1) / 3) : 0;
+      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + .08 * shine + (ramp - 1) * 0.08));
+      b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker * (1 + .15 * shine)).setAlpha(0.95);
+      b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.5 * (1 + .25 * shine)).setAlpha(1);
       if (this.hasElement('ice')) blockSegment(this.ctx.scene, px, py, px + ux * len, py + uy * len, this.def.beamHalfWidth * rw + 6); // 冰：光束挡子弹
       b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);

@@ -4,6 +4,7 @@
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
 import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
+import { forkBolt } from './element-art.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
 import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
@@ -296,6 +297,7 @@ export class Combat {
     this.ribbon(g, pts, 13 * width, color, 0.8);
     this.ribbon(g, pts, 5.5 * width, core, 1);
     this.ribbon(g, pts, 2.2 * width, 0xffffff, 1);
+    forkBolt(g, pts, width, color);
     g.setAlpha(1);
     this.scene.tweens.add({
       targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',
