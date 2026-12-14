@@ -269,6 +269,7 @@ A(P.badWarn === 1 && P.badUnfused, '不存在的 key：提示 + 按未融合恢�
 const Rp = R.report || {};
 A(Rp.rows > 0 && Rp.total && Rp.forms && Rp.forms.some((f) => f.includes('蓄电')), '战报：有技能输出行和电守形态数据');
 A(R.reportUi && R.reportUi.lines.some((l) => l.includes('受到的伤害')) && R.reportUi.lines.some((l) => l.includes('蓄电')), '结算浮层显示受伤和形态数字');
+A(R.reportUi && !R.reportUi.lines.some((l) => l.startsWith('风·')), '扩散这类命中引起的反应伤害应算给触发它的技能（旋风），不单列"风·其他"');
 const As = R.awakenStats || {};
 A(As.added === 1 && As.last && As.last.victory === true && As.last.awakenAt === 123 && As.summary.runs >= 1, '觉醒统计：同一局覆盖、写进存档');
 const Ld = R.lightDefense || {};

@@ -12,7 +12,7 @@ import { Reactions } from './reactions.js';
 import { ElementTraits } from './traits.js';
 import { DeathFx } from './death-fx.js';
 import { Buildup } from './buildup.js';
-import { Ledger } from './ledger.js';
+import { Ledger, skillLabel } from './ledger.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -46,6 +46,13 @@ export class Combat {
       stroke: '#0a0814', strokeThickness: 5,
     }).setOrigin(0.5).setPadding(12).setDepth(DEPTH.damageText + 1), 12);
     this.emitters = new Map(); // `${texture}:${color}` -> 粒子发射器
+    // 对象池名字（池满丢弃按名字统计，core/pool.js Pool.dropsBy）
+    this.texts.name = 'damageTexts';
+    this.flashes.name = 'flashes';
+    this.rings.name = 'rings';
+    this.streaks.name = 'streaks';
+    this.bolts.name = 'bolts';
+    this.reactionTexts.name = 'reactionTexts';
 
     this.status = new StatusSystem(this);
     this.reactions = new Reactions(this);
@@ -67,6 +74,8 @@ export class Combat {
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
     this.hitSeq++;
+    const prevSrc = this.hitSrc;
+    this.hitSrc = skillLabel(opts.weapon); // 记账：这次命中引起的反应 / 连带伤害 / 挂上的持续伤害都算给这个技能
     if (!opts.small) Sound.play('hit'); // 持续伤害的小数字（黑洞 / 领域每跳）不响，免得一直哒哒哒
     const w = opts.weapon;
     // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
@@ -124,6 +133,7 @@ export class Combat {
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
     this.traits.stunMul = 1;
+    this.hitSrc = prevSrc;
   }
 
   // 融合技能的第二个元素（主体自己的元素 / 合成技能组合里的另一个元素）；不是融合技能返回 null
@@ -180,7 +190,7 @@ export class Combat {
     }
     const hpBefore = e.hp;
     e.hp -= amount;
-    this.ledger.damage(e, amount, hpBefore, opts);
+    this.ledger.damage(e, amount, hpBefore, opts, this.hitSrc);
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
     this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit);

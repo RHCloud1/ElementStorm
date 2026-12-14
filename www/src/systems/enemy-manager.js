@@ -31,6 +31,7 @@ export class EnemyManager {
       e.rim = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setTint(HEX.gold).setVisible(false);
       return e;
     }, LIMITS.maxEnemies);
+    this.pool.name = 'enemies';
     this._near = [];
     // 血条：只给受过伤、在屏幕内的敌人画；所有血条用同一个 Graphics 每帧重画（约百来个小矩形，开销很小）
     this.bars = scene.add.graphics().setDepth(DEPTH.hpBar);

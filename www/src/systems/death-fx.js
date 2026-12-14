@@ -29,6 +29,7 @@ export class DeathFx {
       k.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.enemy - 1).setBlendMode(ADD).setVisible(false);
       return k;
     }, 48);
+    this.pool.name = 'deathFx';
   }
 
   // 主元素：尸体动画 + 粒子；融合技能击杀时还有第二元素（e.lastElement2）的粒子效果，两种同时出现

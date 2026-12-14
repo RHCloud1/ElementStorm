@@ -64,6 +64,7 @@ try {
       window.__fill(n);
       for (let i = 0; i < 30; i++) { window.__fill(n); gs.update(0, 16.7); } // 预热
       const drops0 = Pool.drops;
+      const by0 = { ...Pool.dropsBy };
       const ts = [];
       for (let i = 0; i < 150; i++) {
         window.__fill(n);
@@ -73,7 +74,7 @@ try {
       }
       ts.sort((a, b) => a - b);
       const q = (p) => +ts[Math.min(ts.length - 1, Math.floor(ts.length * p))].toFixed(2);
-      return { enemies: gs.enemies.list.filter((e) => !e.dead).length, p50: q(0.5), p95: q(0.95), max: +ts[ts.length - 1].toFixed(2), poolDrops: Pool.drops - drops0, bullets: gs.behaviors && gs.behaviors.shots ? gs.behaviors.shots.size : null };
+      return { enemies: gs.enemies.list.filter((e) => !e.dead).length, p50: q(0.5), p95: q(0.95), max: +ts[ts.length - 1].toFixed(2), poolDrops: Pool.drops - drops0, dropsBy: Object.fromEntries(Object.entries(Pool.dropsBy).map(([k, v]) => [k, v - (by0[k] || 0)]).filter(([, v]) => v > 0)), bullets: gs.behaviors && gs.behaviors.shots ? gs.behaviors.shots.size : null };
     }, n));
     await page.screenshot({ path: `${out}/pressure-${n}.png` });
   }

@@ -10,6 +10,7 @@
 
 export class Pool {
   static drops = 0;
+  static dropsBy = {}; // 池名字 -> 丢弃次数（创建后设置 pool.name）
 
   constructor(factory, max) {
     this.factory = factory;
@@ -27,6 +28,8 @@ export class Pool {
     if (!obj) {
       if (this.active.length >= this.max) {
         Pool.drops++; // 池满丢弃次数（设计指导 §6 平衡表的"池丢弃数"）
+        const k = this.name || 'other';
+        Pool.dropsBy[k] = (Pool.dropsBy[k] || 0) + 1;
         return null;
       }
       obj = this.factory();

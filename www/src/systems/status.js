@@ -37,6 +37,7 @@ export class StatusSystem {
 
   burn(e, dps, time) {
     if (e.dead) return;
+    if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc; // 记账：灼烧跳伤算给挂上它的技能
     e.burnPer = Math.max(e.burnPer, dps);
     e.burnStacks = Math.max(1, e.burnStacks);
     e.burnDps = e.burnPer * e.burnStacks;
@@ -46,6 +47,7 @@ export class StatusSystem {
   // 灼烧叠一层（火的特性）：每层 dps 取最大值，层数到上限后只刷新时间
   burnStack(e, dpsPerStack, time, maxStacks) {
     if (e.dead) return;
+    if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc;
     e.burnPer = Math.max(e.burnPer, dpsPerStack);
     e.burnStacks = Math.min(maxStacks, e.burnStacks + 1);
     e.burnDps = e.burnPer * e.burnStacks;
@@ -80,12 +82,14 @@ export class StatusSystem {
     e.airborne = time;
     e.airTime = time;
     e.airDamage = landDamage;
+    if (this.combat.hitSrc) e.airSrc = this.combat.hitSrc; // 记账：落地伤害算给击飞它的技能
     return true;
   }
 
   // 中毒叠一层（毒的特性）：每层 dps 取最大值，层数上限内叠加，刷新持续时间；中毒的敌人受到的伤害提高（易伤，见 combat.damage）
   poisonStack(e, dpsPerStack, time, maxStacks) {
     if (e.dead) return;
+    if (this.combat.hitSrc) e.poisonSrc = this.combat.hitSrc; // 记账：中毒跳伤算给挂上它的技能
     e.poisonPer = Math.max(e.poisonPer, dpsPerStack);
     e.poison = Math.min(maxStacks, e.poison + 1);
     e.poisonTime = time;
@@ -228,7 +232,7 @@ export class StatusSystem {
         if (e.burnTick >= BURN_TICK) {
           e.burnTick -= BURN_TICK;
           this.flameCores.emitParticleAt(e.x, e.y, 2);
-          combat.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true, fx: 'fire' });
+          combat.damage(e, e.burnDps * BURN_TICK, { color: '#ffb070', small: true, fx: 'fire', src: e.burnSrc });
           if (e.dead) continue;
         }
         if (e.burnTime <= 0) this.clearBurn(e);
@@ -241,7 +245,7 @@ export class StatusSystem {
         if (e.poisonTick >= STATUS.poisonTick) {
           e.poisonTick -= STATUS.poisonTick;
           combat.burst(e.x, e.y - e.radius * 0.2, HEX.poisonCore, 1, 'ember', { speed: 40, life: 600, scale: 0.6 });
-          combat.damage(e, e.poisonPer * e.poison * STATUS.poisonTick, { color: '#a6d65a', small: true, fx: 'poison' });
+          combat.damage(e, e.poisonPer * e.poison * STATUS.poisonTick, { color: '#a6d65a', small: true, fx: 'poison', src: e.poisonSrc });
           if (e.dead) continue;
         }
         if (e.poisonTime <= 0) this.clearPoison(e);
@@ -275,7 +279,7 @@ export class StatusSystem {
           e.setOrigin(0.5, 0.5);
           e.rotation = 0;
           combat.burst(e.x, e.y + e.radius * 0.5, 0x8b88b0, 4, 'ember', { speed: 90, life: 300, scale: 0.6 });
-          combat.damage(e, e.airDamage, { color: '#ffffff', small: true, fx: 'wind' });
+          combat.damage(e, e.airDamage, { color: '#ffffff', small: true, fx: 'wind', src: e.airSrc });
           if (e.dead) continue;
         }
       }

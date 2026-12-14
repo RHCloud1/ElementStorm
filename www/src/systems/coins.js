@@ -20,6 +20,7 @@ export class CoinSystem {
       c.glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.gem).setBlendMode(ADD).setTint(HEX.gold);
       return c;
     }, 80);
+    this.pool.name = 'coins';
     this.time = 0;
   }
 

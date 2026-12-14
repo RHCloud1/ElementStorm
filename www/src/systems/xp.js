@@ -15,6 +15,7 @@ export class XpSystem {
     this.run = run;
     this.pending = 0; // 还没选择的升级次数
     this.pool = new Pool(() => scene.add.image(0, 0, 'gem').setDepth(DEPTH.gem), LIMITS.maxGems);
+    this.pool.name = 'gems';
     run.xpNext = xpToNext(run.level);
   }
 

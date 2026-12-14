@@ -22,6 +22,7 @@ export class PickupSystem {
       it.ring = scene.add.image(0, 0, 'ring').setDepth(DEPTH.gem + 1).setBlendMode(ADD);
       return it;
     }, 10);
+    this.pool.name = 'pickups';
     this.list = Object.entries(PICKUPS).filter(([, def]) => def.weight > 0).map(([id, def]) => ({ id, def, weight: def.weight }));
     this.label = scene.add.text(0, 0, '', {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#0a0814', strokeThickness: 5,
@@ -111,7 +112,7 @@ export class PickupSystem {
       const view = this.scene.cameras.main.worldView;
       for (const e of this.combat.enemies.list.slice()) {
         if (e.dead || !view.contains(e.x, e.y)) continue;
-        this.combat.damage(e, dmg, { fromX: p.x, fromY: p.y, knockback: def.knockback, color: '#ffd27a', fx: 'fire' });
+        this.combat.damage(e, dmg, { fromX: p.x, fromY: p.y, knockback: def.knockback, color: '#ffd27a', fx: 'fire', src: '炸弹（道具）' });
       }
       this.combat.flash(p.x, p.y, 900, def.color, 0.55, 420);
       this.combat.shockwave(p.x, p.y, 520, def.color);

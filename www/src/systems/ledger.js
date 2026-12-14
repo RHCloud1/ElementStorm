@@ -43,17 +43,21 @@ export class Ledger {
     this.kills = 0;
   }
 
-  sourceOf(opts) {
+  // 来源：直接命中 / 带 weapon 的连带 → 技能名；持续伤害带 src（挂上它的技能）；命中过程中触发的反应 → 正在结算的技能（hitSrc）；
+  // 都没有（Boss 技能反弹之类）→ 按元素归类
+  sourceOf(opts, hitSrc) {
     if (opts && opts.weapon) return skillLabel(opts.weapon);
+    if (opts && opts.src) return opts.src;
+    if (hitSrc) return hitSrc;
     const el = opts && (opts.element || opts.fx);
-    return `${elName(el)}·持续 / 反应`;
+    return `${elName(el)}·其他`;
   }
 
   // combat.damage 扣血时调用：amount = 结算后的伤害，hpBefore = 扣血前生命
-  damage(e, amount, hpBefore, opts) {
+  damage(e, amount, hpBefore, opts, hitSrc) {
     const eff = Math.max(0, Math.min(amount, hpBefore));
     const over = amount - eff;
-    const key = this.sourceOf(opts);
+    const key = this.sourceOf(opts, hitSrc);
     let s = this.src.get(key);
     if (!s) this.src.set(key, (s = { eff: 0, over: 0, hits: 0, kills: 0, direct: 0, secondary: 0 }));
     s.eff += eff;
