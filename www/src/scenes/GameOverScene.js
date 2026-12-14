@@ -180,6 +180,7 @@ export class GameOverScene extends Phaser.Scene {
      */
     lines.push(['构筑分析', 'sub']);
     if (r.perMin && r.perMin.length) lines.push([`每分钟伤害　${r.perMin.map(k).join(' · ')}`, 'row']);
+    if (r.character && r.character.text) lines.push([`角色 ${r.character.name}　${r.character.text}`, 'row']);
     lines.push([`最高连锁击杀 ${r.bestChain || 0}${r.resonanceText ? `　${r.resonanceText}` : ''}`, 'row']);
     if (r.relics && r.relics.length) {
       lines.push([`遗物　${r.relics.map((x) => `${x.name}${x.triggers ? `（触发 ${x.triggers}）` : x.bonus ? `（+${Math.round(x.bonus * 100)}%）` : ''}`).join(' · ')}`, 'row']);

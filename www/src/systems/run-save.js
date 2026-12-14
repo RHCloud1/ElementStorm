@@ -46,6 +46,8 @@ export function snapshot(gs) {
     passives: [...gs.upgrades.passives],
     relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
     relicPending: gs.relicPending || 0,
+    character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
+    charState: gs.character ? gs.character.saveState() : undefined,
     draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice() }, // 升级卡工具（ES-DRAFT-02）
     hp: gs.player.hp,
     contactDR: gs.player.contactDR || 0,
@@ -136,6 +138,7 @@ export function restore(gs, snap) {
   for (const id of snap.relics || []) if (!gs.relics.add(id)) warn.push(`遗物 ${id} 在这个版本里不存在`);
   gs.relics.restoring = false;
   gs.relicPending = snap.relicPending || 0;
+  if (snap.charState && gs.character) gs.character.loadState(snap.charState);
   if (snap.draft) {
     const u = gs.upgrades;
     Object.assign(u.tools, snap.draft.tools || {});

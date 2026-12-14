@@ -24,6 +24,8 @@ import { ResonanceSystem } from '../systems/resonance.js';
 import { CodexTracker } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
+import { CharacterSystem } from '../systems/character.js';
+import { equippedChar } from '../config/characters.js';
 import { RELIC_SLOTS } from '../config/relics.js';
 import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
@@ -44,6 +46,7 @@ export class GameScene extends Phaser.Scene {
     this.mainWeapon = this.resumeSnap?.main || (data && data.main) || 'laser';
     this.stageN = this.resumeSnap?.stage || (data && data.stage) || 1;
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
+    this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
   }
 
   create() {
@@ -111,6 +114,7 @@ export class GameScene extends Phaser.Scene {
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
+    this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
@@ -178,6 +182,7 @@ export class GameScene extends Phaser.Scene {
     this.relics.update(dt);
     this.resonance.update(dt);
     this.codex.update(dt);
+    this.character.update(dt);
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
@@ -280,6 +285,7 @@ export class GameScene extends Phaser.Scene {
       path: this.upgrades.history.slice(), // 构筑路径（ES-REPORT-02）
       discoveries: this.codex.found.map((f) => f.name), // 本局图鉴新发现
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
+      character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }

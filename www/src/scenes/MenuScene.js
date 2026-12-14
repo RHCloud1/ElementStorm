@@ -15,6 +15,7 @@ import { WEAPONS } from '../config/weapons.js';
 import { MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
 import { drawSettingsRow } from './SettingsRow.js';
+import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../config/characters.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
@@ -66,7 +67,8 @@ export class MenuScene extends Phaser.Scene {
     tb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Talent'); });
 
     this.makeMainRow(cx, 236);
-    let top = 290;
+    this.makeCharRow(cx, 304); // 角色（ES-CHAR-01）
+    let top = 344;
     const snap = Save.run;
     if (snap) {
       this.makeContinue(cx, top + 56, snap);
@@ -100,6 +102,20 @@ export class MenuScene extends Phaser.Scene {
     const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${total}) ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent }).setOrigin(1, 0.5);
     c.add([bg, t1, t2, t3]).setSize(CARD_W, 74).setInteractive({ useHandCursor: true });
     this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('WeaponSelect'); } });
+  }
+
+  // 当前角色（点击更换，ES-CHAR-01）
+  makeCharRow(x, y) {
+    const id = equippedChar(Save);
+    const ch = CHARACTERS[id];
+    const c = this.add.container(x, y);
+    const bg = this.add.rectangle(0, 0, CARD_W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, ch.color, 0.7);
+    const t1 = this.add.text(-CARD_W / 2 + 24, 0, '角色', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
+    const t2 = this.add.text(-CARD_W / 2 + 136, 0, ch.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: cssOf(ch.color) }).setOrigin(0, 0.5);
+    const open = CHARACTER_IDS.filter((k) => isCharUnlocked(k, Save)).length;
+    const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${CHARACTER_IDS.length}) ›`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
+    c.add([bg, t1, t2, t3]).setSize(CARD_W, 54).setInteractive({ useHandCursor: true });
+    this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('CharacterSelect'); } });
   }
 
   makeContinue(x, y, snap) {

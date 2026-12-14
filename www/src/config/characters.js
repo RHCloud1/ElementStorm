@@ -1,0 +1,52 @@
+// 角色（设计指导 v2 §6，ES-CHAR-01）：起始元素之外的第二个选择维度——先选角色，再选起始元素；角色不锁元素。
+// 每个角色：专属被动 + 特殊资源（HUD 显示）。第一批 3 个取自蓝图 6.1（机制最独立、和现有系统接得上的），外加默认的「漫游者」。
+// 专精（2～3 个方向）、专属终极、挑战线 → ES-CHAR-02 及以后；付费角色的专属能力（吸血、主动闪避 D4）框架上可以挂，内购暂缓（D2）。
+// 数值都是试验值（REVIEW），由负责人 / Codex 定；效果代码在 systems/character.js。desc 写给玩家看。
+import { HEX } from './palette.js';
+
+export const CHARACTERS = {
+  wanderer: {
+    name: '漫游者', color: 0xc8c4d8, icon: '漫',
+    desc: '没有专属机制，适合熟悉各元素',
+    resource: null,
+  },
+  thunderwalker: {
+    name: '雷行者', color: HEX.thunder, icon: '雷', unlock: { stage: 1 },
+    desc: '移动积累电能，满了进入超载：技能冷却 -25%，每 0.5 秒向附近敌人劈一道闪电，持续 5 秒。移速 +8%',
+    resource: { name: '电能', max: 100 },
+    perPx: 1 / 12, overload: 5, cdMul: 0.75, boltEvery: 0.5, boltRange: 320, boltDmg: 14, boltPerLevel: 0.15, speedMul: 1.08,
+  },
+  frostknight: {
+    name: '寒霜骑士', color: HEX.ice, icon: '霜', unlock: { stage: 2 },
+    desc: '冻住敌人时获得一层霜甲（最多 4 层），受到伤害时消耗一层完全抵挡，并震出寒潮让周围敌人叠两层寒冷。技能命中有 10% 几率叠一层寒冷。最大生命 +20',
+    resource: { name: '霜甲', max: 4 },
+    gap: 0.3, novaR: 170, novaChill: 2, chillChance: 0.1, hpAdd: 20,
+  },
+  abyssal: {
+    name: '深渊使徒', color: HEX.voidEl, icon: '渊', unlock: { stage: 3 },
+    desc: '生命越低伤害越高：每损失 10% 生命，伤害 +7%（最多 +70%）。最大生命 -15%',
+    resource: { name: '深渊' },
+    perMissing: 0.7, hpMul: 0.85, step: 0.05,
+  },
+};
+
+export const CHARACTER_IDS = Object.keys(CHARACTERS);
+
+export function isCharUnlocked(id, save) {
+  const c = CHARACTERS[id];
+  if (!c) return false;
+  if (!c.unlock) return true;
+  if (c.unlock.stage) return !!(save.best(c.unlock.stage) && save.best(c.unlock.stage).cleared);
+  return false;
+}
+
+export function charUnlockText(id) {
+  const c = CHARACTERS[id];
+  return c && c.unlock && c.unlock.stage ? `通关第 ${c.unlock.stage} 关解锁` : '';
+}
+
+// 当前选择的角色（没解锁 / 不存在时退回漫游者）
+export function equippedChar(save) {
+  const id = save.data.lastChar;
+  return id && isCharUnlocked(id, save) ? id : 'wanderer';
+}

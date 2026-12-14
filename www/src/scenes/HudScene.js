@@ -113,7 +113,9 @@ export class HudScene extends Phaser.Scene {
     // 元素共鸣阶数（ES-RES-01，功能占位，外观交给 Codex）
     this.resSig = null;
     // 图鉴新发现提示（ES-CODEX-01，功能占位）
-    this.discoverText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 132, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
+    // 角色资源（ES-CHAR-01，功能占位）
+    this.charText = this.add.text(24, XP_BAR_H + 112, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
+    this.discoverText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 150, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
     this.discoverQueue = [];
     this.discoverT = 0;
@@ -326,6 +328,7 @@ export class HudScene extends Phaser.Scene {
     this.levelText.setText(String(run.level));
     this.timeText.setText(formatTime(run.time));
     this.killText.setText(String(run.kills));
+    if (gs.character) { const ct = gs.character.hudText(); if (ct !== this.charText.text) this.charText.setText(ct); }
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
 
     this.updateSkills(gs.weapons);

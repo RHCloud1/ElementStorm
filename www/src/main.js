@@ -11,6 +11,7 @@ import { LevelUpScene } from './scenes/LevelUpScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { CodexScene } from './scenes/CodexScene.js';
 import { TalentScene } from './scenes/TalentScene.js';
+import { CharacterSelectScene } from './scenes/CharacterSelectScene.js';
 import { installSettingsHooks } from './systems/settings.js';
 
 installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
@@ -28,7 +29,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, CodexScene, TalentScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, CodexScene, TalentScene, CharacterSelectScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
@@ -48,6 +49,7 @@ window.__esBack = () => {
   }
   if (on('GameOver')) return true; // 必须在界面里选
   if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
+  if (on('CharacterSelect')) { sm.getScene('CharacterSelect').scene.start('Menu'); return true; }
   if (on('Codex') || on('Talent')) { sm.getScene(on('Codex') ? 'Codex' : 'Talent').scene.start('Menu'); return true; }
   if (on('WeaponSelect')) { sm.getScene('WeaponSelect').scene.start('Menu'); return true; }
   if (on('Menu') && sm.getScene('Menu').settingsLayer) { sm.getScene('Menu').closeSettings(); return true; }
