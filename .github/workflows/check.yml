@@ -9,7 +9,17 @@ on:
       - 'www/**'
       - 'tools/test/**'
       - '.github/workflows/check.yml'
+  # 设计指导 §7（ES-BASE-01）：协作者的 PR 也跑同一套检查；只读权限，不碰签名 / 发布凭据（打包仍是 android.yml）
+  pull_request:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'tools/test/**'
+      - '.github/workflows/check.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   check:
