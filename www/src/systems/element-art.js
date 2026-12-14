@@ -15,8 +15,6 @@ import { Settings } from './settings.js';
 const { cos, sin, PI, min, max } = Math;
 const TAU = PI * 2;
 const WHITE = 0xffffff;
-const FIRE_COLORS = [0xfe390e, 0xff8a0c, 0xffed96];
-const FIRE_ALPHA = [.52, .74, .9];
 
 function line(g, x, y, X, Y, w, color, alpha) {
   g.lineStyle(w, color, alpha).lineBetween(x, y, X, Y);
@@ -52,40 +50,42 @@ export function forkBolt(g, pts, width, color) {
   }
 }
 
-// 三层火舌沿扇面推进。每条由相邻截面拼接，宽度渐收，尖端摆动大于根部。
-function jet(g, x, y, angle, len, half, t, detail) {
-  const steps = detail ? 15 : 9;
-  const count = detail ? 7 : 3;
-  for (let i = 0; i < count; i++) {
-    const slot = (i * 2 / (count - 1) - 1);
-    const phase = i * 4.7 + t * 10;
-    const reach = len * (.9 - .12 * Math.abs(slot) + .095 * sin(phase * .6));
-    for (let band = 0; band < 3; band++) {
-      g.fillStyle(FIRE_COLORS[band], FIRE_ALPHA[band]);
-      let ax = x, ay = y, bx = x, by = y;
-      for (let j = 1; j <= steps; j++) {
-        const f = j / steps;
-        const u = f * (1 - band * .17);
-        const a = angle + half * (slot * .74 + .19 * sin(phase - u * 10) * u + .055 * sin(phase * 1.6 - u * 19));
-        const r = u * reach;
-        const w = (2 + len * half * (detail ? .125 : .28) * sin(PI * f)) * (1 - .36 * band) * (1 - f ** 4);
-        const X = x + cos(a) * r, Y = y + sin(a) * r;
-        const dx = sin(a) * w, dy = -cos(a) * w;
-        g.fillTriangle(ax, ay, bx, by, X + dx, Y + dy);
-        g.fillTriangle(bx, by, X - dx, Y - dy, X + dx, Y + dy);
-        ax = X + dx; ay = Y + dy; bx = X - dx; by = Y - dy;
-      }
-    }
-  }
-}
-
+/**
+ * @module M06
+ * @feature ES-VFX-09.b
+ * @owner Codex
+ * @status REVIEW
+ * @contract 仅纯冰、火、毒启用二版纹理。按层复用精灵，切换融合、死亡和低档特效时回收显示。
+ * @depends BootScene 的 fx 纹理、Settings、各技能实时位置
+ * @verify tools/test/check-claims.mjs，单元素循环、混合切换与主线结算对照
+ * @evidence tools/art/element-textures.mjs，Chrome 预览
+ * @completed pending
+ */
 export class ElementArt {
   constructor(scene) {
     // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
     this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
     this.body = scene.add.graphics().setDepth(DEPTH.projectile + 1.5);
     this.rim = scene.add.graphics().setDepth(DEPTH.projectile + 2).setBlendMode(Phaser.BlendModes.ADD);
+    this.scene = scene;
+    this.layers = new Map();
     this.patches = [];
+  }
+
+  // 每种纹理只创建可见峰值所需的显示对象。分层固定，避免逐帧触发深度排序。
+  image(key, x, y, depth, additive = false) {
+    let layer = this.layers.get(key);
+    if (!layer) {
+      layer = { sprites: [], used: 0 };
+      this.layers.set(key, layer);
+    }
+    const i = layer.used++;
+    if (!layer.sprites[i]) {
+      const sprite = this.scene.add.image(x, y, key).setDepth(depth);
+      if (additive) sprite.setBlendMode(Phaser.BlendModes.ADD);
+      layer.sprites.push(sprite);
+    }
+    return layer.sprites[i].setVisible(true).setPosition(x, y);
   }
 
   update(game) {
@@ -93,21 +93,18 @@ export class ElementArt {
     this.body.clear();
     this.rim.clear();
     const p = game.player;
-    if (!p.alive) return;
+    for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
     this.q = Settings.fxMul;
     for (const w of game.weapons.owned.values()) {
-      if (w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
+      if (!p.alive || w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
       this.detail = this.q > .8 && w.level >= 3;
       switch (w.id) {
         case 'laser': this.sun(w); break;
-        case 'flame': {
-          const draw = a => jet(this.floor, p.x + cos(a) * 14, p.y - 8 + sin(a) * 14,
-            a, w.length, w.half, this.t, this.q > .5);
-          draw(w.angle);
-          if (w.mod('twinCone', false)) draw(w.angle + PI);
+        case 'flame':
+          this.jet(w, p, w.angle, 0);
+          if (w.mod('twinCone', false)) this.jet(w, p, w.angle + PI, 11);
           break;
-        }
         case 'orbit': this.ice(w, p); break;
         case 'nova': w.pool.forEachActive(s => this.wave(s)); break;
         case 'voidorb': w.pool.forEachActive(s => this.eclipse(s)); break;
@@ -115,6 +112,30 @@ export class ElementArt {
         case 'guard': this.earth(w); break;
         case 'trail': this.poison(w); break;
       }
+    }
+    for (const { sprites, used } of this.layers.values()) {
+      for (let i = used; i < sprites.length && sprites[i].visible; i++) sprites[i].setVisible(false);
+    }
+  }
+
+  jet(w, p, a, offset) {
+    const u = cos(a), v = sin(a);
+    const x = p.x + 14 * u, y = p.y - 8 + 14 * v;
+    const length = w.length;
+    const frame = (Math.floor(w.time * 32) + offset) % 24;
+    // 火流以喷口为原点，沿瞄准方向展开，残火落在扇区内部。
+    this.image('fire-stream', x, y, DEPTH.shadow + .8)
+      .setFrame(frame).setOrigin(0, .5).setRotation(a)
+      .setDisplaySize(length, length * 2 * sin(w.half));
+    if (this.q < .5) return;
+    const n = this.detail ? 22 : 10;
+    for (let i = 0; i < n; i++) {
+      const f = (w.time * (1.63 + i % 4 * .24) + i * .618) % 1;
+      const b = a + w.half * (.91 * sin(i * 9.1 + offset) + .08 * sin(i + w.time * 6));
+      const r = length * (.37 + f * .63);
+      const X = x + r * cos(b), Y = y + r * sin(b);
+      const heat = sin(PI * f);
+      line(this.rim, X, Y, X + 9 * cos(b), Y + 9 * sin(b), 1.4 + heat, 0xff9625, heat * .88);
     }
   }
 
@@ -202,43 +223,30 @@ export class ElementArt {
   }
 
   ice(w, p) {
-    const g = this.floor, t = this.t;
     const r = w.stats.orbit * p.stats.areaMul * w.mod('orbitMul', 1);
-    const burst = w.novaImg?.visible ? w.novaImg.alpha : 0;
-    const x = p.x, y = p.y;
-    for (let i = 0; i < 6; i++) {
-      const a = i * PI / 3 + .18*t;
-      const len = r * (.68 + .27 * burst);
-      const u = cos(a), v = sin(a);
-      const k = .79 + burst * .2;
-      if (this.detail) {
-        arc(this.rim, x, y, r*.77, a+.23, a+.82, 1.7, 0x51baff,.7);
-        for (let j=1; j<=5; j++) {
-          const b=a+j*PI/18;
-          line(this.rim,x+.8*r*cos(b),y+.8*r*sin(b),x+.88*r*cos(b),y+.88*r*sin(b),2,0x9beaff,.68);
-        }
-      }
-      line(g, x+u*24, y+v*24, x+u*len, y+v*len, 4, 0x79d7ff, k);
-      arc(g, x, y, r*.84, a+.06, a+.98, 1.7, 0x78ddff, k);
-      for (const side of [-1,1]) {
-        for (let j = 0; j < (this.detail ? 3 : 1); j++) {
-          const l = len * (.72 - .16*j), X = x + u*l, Y = y + v*l;
-          line(g, X,Y, X + .18*r*cos(a+side*.8), Y + .18*r*sin(a+side*.8), 2, 0x91ddff,k);
-        }
-      }
-      if (this.q > .5) star(g,x + u * r*.84,y + v * r*.84,7,0xd0ffff,.9,a);
+    const flash = w.novaImg?.visible ? w.novaImg.alpha : 0;
+    const t = this.t, x = p.x, y = p.y;
+    const span = r * (1.96 + .09 * flash);
+    const opacity = .51 + .052 * w.level + .05 * sin(t * 3);
+    this.image('frost-lace', x, y, DEPTH.shadow + .6, true)
+      .setDisplaySize(span, span).setRotation(t * .16)
+      .setAlpha(min(1, opacity + flash * .32) * (this.q < .5 ? .6 : 1));
+    if (this.q >= .5 && w.level >= 3) {
+      this.image('frost-script', x, y, DEPTH.shadow + .7, true)
+        .setDisplaySize(span, span).setRotation(-t * .21).setAlpha(.83 + flash * .15);
     }
-    for (const s of w.shards) {
-      if (!s.visible) continue;
-      const a = Math.atan2(s.y-y,s.x-x);
-      arc(this.rim,x,y,r,a-.4,a,2.5,0x59baff,.7);
-      const X=s.x,Y=s.y, h=20*s.scaleX, w2=h*.45;
-      const u=cos(a+PI/2),v=sin(a+PI/2);
-      const ax=X+u*h,ay=Y+v*h,bx=X-u*h,by=Y-v*h;
-      this.body.fillStyle(0x2558b9,.96).fillTriangle(ax,ay,X-v*w2,Y+u*w2,bx,by);
-      this.body.fillStyle(0x79dfff,.96).fillTriangle(ax,ay,X+v*w2,Y-u*w2,bx,by);
-      line(this.rim,ax,ay,X+v*w2,Y-u*w2,2,WHITE,.9);
-      line(this.rim,ax,ay,bx,by,2,0x99ddff,.9);
+    for (const shard of w.shards) {
+      if (!shard.visible) continue;
+      const a = Math.atan2(shard.y - y, shard.x - x);
+      for (let j = 0; j < (this.detail ? 4 : 1); j++) {
+        const b = a - .13 * j;
+        arc(this.rim, x, y, r, b - .13, b, 3.2 - j * .6, 0x54baff, .68 - .15 * j);
+      }
+      if (this.q < .5) continue;
+      const f = (t * 1.8 + a / TAU + 1) % 1;
+      const d = r * (1 + .10 * sin(a * 7));
+      star(this.rim, x + d * cos(a - f * .65), y + d * sin(a - f * .65),
+        3 + 4 * sin(PI * f), 0xc2faff, sin(PI * f), t);
     }
   }
 
@@ -291,36 +299,51 @@ export class ElementArt {
   }
 
   poison(w) {
-    const g = this.floor, t = this.t;
-    // 池回收会交换顺序，因此按剩余时长排列；只连接尚在重叠的相邻两团。
+    // 每团独立变形、收缩。没有连线，改变走向和原地折返也不会出现矩形接缝。
+    const t = this.t, ground = DEPTH.shadow + .5;
     const patches = this.patches;
     patches.length = 0;
     w.pool.forEachActive(s => patches.push(s));
-    patches.sort((a,b) => a.life-b.life);
-    for (let i=0; i<patches.length; i++) {
-      const s=patches[i], next=patches[i+1];
-      const k = min(1,s.life/.6,(s.maxLife-s.life)/.15);
-      const a = s.seed * 11, r = s.r * .74;
-      const x = s.x + cos(a)*r*.45, y = s.y + sin(a)*r*.45;
-      const f = (t*1.3 + s.seed) % 1;
-      const size = (2 + 6*f)*k;
-      g.fillStyle(0x446807,.31*k).fillCircle(s.x,s.y,r*.78);
-      if (next && Math.hypot(next.x-s.x,next.y-s.y)<r+next.r*.74) {
-        const angle = Math.atan2(next.y-s.y,next.x-s.x);
-        const u=sin(angle), v=-cos(angle);
-        const width = r*(.68+.095*sin(t*5+s.life*7));
-        const fade = k*min(1,(next.maxLife-next.life)/.15);
-        line(g,s.x,s.y,next.x,next.y,width*1.7,0x74b708,fade*.32);
-        for (const side of [-1,1]) {
-          const d=side*width;
-          line(g,s.x+d*u,s.y+d*v,next.x+d*u,next.y+d*v,2.7,0xc6f936,fade*.82);
+    patches.sort((a, b) => a.life - b.life);
+    for (let i = 0; i < patches.length; i++) {
+      const s = patches[i], next = patches[i + 1];
+      const age = s.maxLife - s.life;
+      const k = min(1, s.life / .8, age / .16);
+      const a = s.seed * 17, u = cos(a), v = sin(a);
+      const r = s.r * (.86 + .16 * sin(a * 5) + .06 * sin(t * 3 + a)) * (.55 + .45 * k);
+      const x = s.x + u * r * .23, y = s.y + v * r * .23;
+      // 两团重叠处留一抹顺着流向的浓液，宽度随涡流变化，不描边。
+      if (next && this.q >= .5) {
+        const dx = next.x - s.x, dy = next.y - s.y, d = Math.hypot(dx, dy);
+        if (d > 2 && d < (s.r + next.r) * .8) {
+          this.image('venom-splash', s.x + dx * .5, s.y + dy * .5, ground)
+            .setFrame(Math.floor(s.seed * 34) % 8).setRotation(Math.atan2(dy, dx) + .16 * u)
+            .setDisplaySize(d * 3.1, r * (.83 + .27 * v))
+            .setAlpha(.68 * k * min(1, (next.maxLife - next.life) / .16));
         }
       }
+      this.image('venom-splash', x, y, ground)
+        .setFrame(Math.floor(s.seed * 23) % 8).setRotation(a + .09 * sin(age * 3))
+        .setDisplaySize(r * 2.1, r * (1.45 + .32 * v)).setAlpha(.86 * k);
       if (this.q < .5) continue;
-      g.fillStyle(0x254d05,k).fillCircle(x,y-15*f,size);
-      g.lineStyle(1.7,0xceff46,k*(1-f*f)).strokeCircle(x,y-15*f,size);
-      g.fillStyle(0xf4ff9d,k).fillCircle(x-size*.32,y-15*f-size*.35,size*.32);
-      if (this.detail && f>.7) arc(g,x,y+5,size*1.8,a,a+3,1.5,0xd2ff44,k*.65);
+      // 冒泡与薄雾有独立相位。气泡在顶端破裂，雾沿漂移方向散开。
+      const f = (age * (.86 + .27 * u) + s.seed) % 1;
+      const X = x + r * .34 * v + 4 * sin(f * 5), Y = y - f * 26;
+      const size = (.43 + .26 * u) * r * (.42 + .65 * f);
+      if (this.detail && v > -.34) {
+        this.image('venom-mist', x + u * f * 17, y - 12 - 38 * f, ground + .1)
+          .setDisplaySize(r * 1.8, r * (1.3 + f)).setRotation(a + f)
+          .setAlpha(.51 * k * sin(PI * f));
+      }
+      this.image('venom-pearl', X, Y, ground + .2)
+        .setDisplaySize(size, size).setAlpha(k * min(1, (1 - f) * 7));
+      if (f > .86 && this.detail) {
+        const d = (f - .86) * 75;
+        for (let i = 0; i < 3; i++) {
+          const b = a + i * TAU / 3;
+          this.floor.fillStyle(0xe1ff46, k).fillCircle(X + d*cos(b), Y + d*sin(b), 1.6);
+        }
+      }
     }
     patches.length = 0;
   }
