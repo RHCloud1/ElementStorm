@@ -21,6 +21,7 @@ import { CoinSystem } from '../systems/coins.js';
 import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
 import { HEX } from '../config/palette.js';
+import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -35,11 +36,15 @@ export class GameScene extends Phaser.Scene {
     this.resumeSnap = (data && data.resume) || null;
     this.mainWeapon = this.resumeSnap?.main || (data && data.main) || 'laser';
     this.stageN = this.resumeSnap?.stage || (data && data.stage) || 1;
+    this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
   }
 
   create() {
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
     this.reward = null;
+    // 逻辑随机源的种子（core/rng.js）：继续游戏用快照里的；否则用指定的或新取一个。要在各系统构造前设好
+    const seed = this.resumeSnap?.run?.seed ?? this.seedArg ?? newSeed();
+    Rng.seed(seed);
     // 关卡（config/stages.js）：地面、氛围、刷怪表、倍率、Boss 时间表、元素环境
     this.stage = stageAt(this.stageN);
     stageMods.hp = this.stage.hpMul;
@@ -48,6 +53,7 @@ export class GameScene extends Phaser.Scene {
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
       id: Date.now(),   // 本局 ID（统计用，继续游戏时从快照恢复）
+      seed,             // 逻辑随机种子（快照里存的是当前状态 Rng.state()）
       awakenAt: null,   // 第一次刷出觉醒卡的局内秒数
       time: 0,
       kills: 0,
@@ -77,6 +83,7 @@ export class GameScene extends Phaser.Scene {
     this.spawner = new Spawner(this, this.enemies, this.player);
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
+    this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
     this.spawner.table = this.stage.spawn;
     this.spawner.rateMul = this.stage.spawnMul;
     this.behaviors = new Behaviors(this, this.player, this.combat);
@@ -105,7 +112,7 @@ export class GameScene extends Phaser.Scene {
     this.combat.onKill((e) => {
       if (e.boss) { this.run.bossKills++; this.coins.drop(e.x, e.y, GOLD.bossValue, GOLD.bossCoins); }
       else if (e.elite) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
-      else if (Math.random() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
+      else if (rand() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
     });
     // HUD 上的按钮区域不触发摇杆
     this.inputCtl.blocker = (x, y) => {
@@ -144,6 +151,7 @@ export class GameScene extends Phaser.Scene {
     if (run.over) return;
 
     run.time += dt;
+    this.bus.update(dt);
 
     const dir = this.inputCtl.getDirection();
     this.player.update(dt, dir);
@@ -203,7 +211,7 @@ export class GameScene extends Phaser.Scene {
     const v = this.cameras.main.worldView;
     while (this.ambientAcc >= 1) {
       this.ambientAcc -= 1;
-      this.ambient.emitParticleAt(v.x + Math.random() * v.width, v.y + Math.random() * v.height, 1);
+      this.ambient.emitParticleAt(v.x + fxRand() * v.width, v.y + fxRand() * v.height, 1);
     }
   }
 
@@ -220,6 +228,7 @@ export class GameScene extends Phaser.Scene {
       ...sum,
       taken: { contact: Math.round(t.contact || 0), shot: Math.round(t.shot || 0), skill: Math.round(t.skill || 0), other: Math.round(t.other || 0), hits: t.hits || 0 },
       forms,
+      bestChain: this.bus.bestChain, // 最高连锁击杀（CHAIN_GAP 秒内连续击杀）
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }

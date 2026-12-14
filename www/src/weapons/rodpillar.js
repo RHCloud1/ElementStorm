@@ -7,6 +7,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS, WET_PRIORITY } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const PILLAR_H = 64 * 2.6; // spike 贴图高 64，放大 2.6 倍
@@ -50,7 +51,7 @@ export class Rodpillar extends WeaponBase {
     let bestN = -1;
     const tmp = [];
     for (let k = 0; k < Math.min(12, cand.length); k++) {
-      const e = cand[(Math.random() * cand.length) | 0];
+      const e = cand[(rand() * cand.length) | 0];
       const n = grid.queryCircle(e.x, e.y, 120, tmp).length;
       if (n > bestN) { bestN = n; best = e; }
     }
@@ -98,12 +99,12 @@ export class Rodpillar extends WeaponBase {
     sy *= 1 - out * 0.8;
     p.setScale(2.0, sy).setAlpha(1 - out);
     const topY = p.y - PILLAR_H * (sy / 2.6) * 0.9;
-    const pulse = 0.8 + Math.sin(p.t * 18) * 0.2 * Math.random();
+    const pulse = 0.8 + Math.sin(p.t * 18) * 0.2 * fxRand();
     p.orb.setPosition(p.x, topY).setScale(0.55 * pulse).setAlpha((p.t > 0.15 ? 0.75 : 0) * (1 - out));
     p.hot.setPosition(p.x, topY).setScale(0.16 * pulse).setAlpha((p.t > 0.15 ? 0.95 : 0) * (1 - out));
     p.base.setAlpha(0.8 * (1 - out));
-    if (Math.random() < 0.15) this.sparks.emitParticleAt(p.x, topY, 1);
-    if (Math.random() < 0.04) combat.bolt(p.x, topY, p.x + (Math.random() - 0.5) * 20, p.y - 6, ELEMENTS.thunder.color, ELEMENTS.thunder.core, 0.3);
+    if (fxRand() < 0.15) this.sparks.emitParticleAt(p.x, topY, 1);
+    if (fxRand() < 0.04) combat.bolt(p.x, topY, p.x + (fxRand() - 0.5) * 20, p.y - 6, ELEMENTS.thunder.color, ELEMENTS.thunder.core, 0.3);
     // 引雷：劈向周围最多 zapTargets 个敌人（潮湿的优先）
     p.zapT -= dt;
     if (p.zapT <= 0 && p.t > 0.15 && out === 0) {

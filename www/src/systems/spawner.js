@@ -2,6 +2,7 @@
 import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN_MARGIN, RECYCLE_FACTOR } from '../config/enemies.js';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { randRange } from '../core/math.js';
+import { rand } from '../core/rng.js';
 
 export class Spawner {
   constructor(scene, enemies, player) {
@@ -47,7 +48,7 @@ export class Spawner {
   pickType(seg) {
     let total = 0;
     for (const [, w] of seg.types) total += w;
-    let r = Math.random() * total;
+    let r = rand() * total;
     for (const [id, w] of seg.types) {
       r -= w;
       if (r <= 0) return id;
@@ -57,7 +58,7 @@ export class Spawner {
 
   // 圆环上的随机点；biasX/biasY 不为 0 时偏向该方向（玩家前方）
   ringPoint(biasX = 0, biasY = 0) {
-    let angle = Math.random() * Math.PI * 2;
+    let angle = rand() * Math.PI * 2;
     if (biasX !== 0 || biasY !== 0) {
       angle = Math.atan2(biasY, biasX) + randRange(-0.9, 0.9);
     }

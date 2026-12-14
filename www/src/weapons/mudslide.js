@@ -5,6 +5,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const BLOBS = 13;
@@ -104,7 +105,7 @@ export class Mudslide extends WeaponBase {
         b.mud.setPosition(x, y).setScale((size * 2.4) / 128, (size * 1.9) / 128).setAlpha(0.9 * fade);
         b.glow.setPosition(x, y).setScale((size * 2.2) / 128).setAlpha(0.35 * fade);
         b.shine.setPosition(x, y - size * 0.25).setScale((size * 1.1) / 128).setAlpha(0.45 * fade);
-        const r = Math.random();
+        const r = fxRand();
         if (r < 0.3) this.dirt.emitParticleAt(x, y, 1);
         else if (r < 0.45) this.rocks.emitParticleAt(x, y, 1);
         else if (r < 0.6) this.drops.emitParticleAt(x, y, 1);

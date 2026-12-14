@@ -5,6 +5,7 @@ import { DEPTH, FONT } from '../config/game.js';
 import { PICKUPS, PICKUP_SPAWN } from '../config/pickups.js';
 import { enemyHpMul } from '../config/enemies.js';
 import { weightedSample, randRange } from '../core/math.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -66,7 +67,7 @@ export class PickupSystem {
 
   spawn() {
     const pick = weightedSample(this.list, 1)[0];
-    const a = Math.random() * Math.PI * 2;
+    const a = rand() * Math.PI * 2;
     const d = randRange(PICKUP_SPAWN.distance[0], PICKUP_SPAWN.distance[1]);
     this.place(pick.id, pick.def, this.player.x + Math.cos(a) * d, this.player.y + Math.sin(a) * d * 1.2, PICKUP_SPAWN.life);
   }
@@ -85,7 +86,7 @@ export class PickupSystem {
     it.bx = x;
     it.by = y;
     it.life = life;
-    it.seed = Math.random() * 10;
+    it.seed = fxRand() * 10;
     it.setTexture(pick.def.icon).setTint(0xffffff);
     it.glow.setTint(pick.def.color).setVisible(true);
     it.ring.setTint(pick.def.color).setVisible(true);

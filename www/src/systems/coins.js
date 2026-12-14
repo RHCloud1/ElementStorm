@@ -5,6 +5,7 @@ import { Sound } from './sound.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { Save } from './save.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const COLLECT_R = 34;
@@ -28,14 +29,14 @@ export class CoinSystem {
     for (let i = 0; i < count; i++) {
       const c = this.pool.obtain();
       if (!c) return;
-      const a = Math.random() * Math.PI * 2;
-      const d = count > 1 ? 20 + Math.random() * 60 : 0;
+      const a = rand() * Math.PI * 2;
+      const d = count > 1 ? 20 + rand() * 60 : 0;
       c.bx = x + Math.cos(a) * d;
       c.by = y + Math.sin(a) * d;
       c.value = value;
       c.t = 0;
       c.speed = 0;
-      c.seed = Math.random() * 6;
+      c.seed = fxRand() * 6;
       c.glow.setVisible(true);
       c.setPosition(c.bx, c.by).setScale(count > 3 ? 1.1 : 0.9);
     }

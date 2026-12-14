@@ -100,6 +100,8 @@ export class WeaponBase {
   newCast() {
     WeaponBase.castSeq = (WeaponBase.castSeq || 0) + 1;
     this.castId = WeaponBase.castSeq;
+    const bus = this.ctx.combat && this.ctx.combat.bus;
+    if (bus && bus.has('cast')) bus.emit('cast', { weapon: this, castId: this.castId });
     return this.castId;
   }
 

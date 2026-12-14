@@ -9,6 +9,9 @@ import { DebugScene } from './scenes/DebugScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { LevelUpScene } from './scenes/LevelUpScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
+import { installSettingsHooks } from './systems/settings.js';
+
+installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -43,5 +46,6 @@ window.__esBack = () => {
   if (on('GameOver')) return true; // 必须在界面里选
   if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
   if (on('WeaponSelect')) { sm.getScene('WeaponSelect').scene.start('Menu'); return true; }
+  if (on('Menu') && sm.getScene('Menu').settingsLayer) { sm.getScene('Menu').closeSettings(); return true; }
   return false;
 };

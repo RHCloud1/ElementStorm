@@ -7,6 +7,7 @@
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118;
@@ -47,9 +48,9 @@ export class Storm extends WeaponBase {
       this.drawEdge(R);
     }
     this.edge.setPosition(player.x, player.y);
-    if (Math.random() < 0.4) {
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * R;
+    if (fxRand() < 0.4) {
+      const a = fxRand() * Math.PI * 2;
+      const r = Math.sqrt(fxRand()) * R;
       this.sparks.emitParticleAt(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, 1);
     }
 
@@ -86,7 +87,7 @@ export class Storm extends WeaponBase {
     const pool = wet.length >= d.targets ? wet : all;
     const n = Math.min(d.targets, pool.length);
     for (let k = 0; k < n; k++) {
-      const j = k + Math.floor(Math.random() * (pool.length - k));
+      const j = k + Math.floor(rand() * (pool.length - k));
       const t = pool[j];
       pool[j] = pool[k];
       pool[k] = t;
@@ -98,7 +99,7 @@ export class Storm extends WeaponBase {
     const { player, combat } = this.ctx;
     const d = this.def;
     const el = ELEMENTS.thunder;
-    combat.bolt(t.x + (Math.random() - 0.5) * 60, t.y - 260, t.x, t.y, el.color, el.core, 1.0, 'thunder');
+    combat.bolt(t.x + (fxRand() - 0.5) * 60, t.y - 260, t.x, t.y, el.color, el.core, 1.0, 'thunder');
     combat.flash(t.x, t.y, 70, ELEMENTS.water.color, 0.6, 160);
     const x = t.x;
     const y = t.y;
@@ -126,14 +127,14 @@ export class Storm extends WeaponBase {
     g.clear();
     const arcs = 7;
     for (let k = 0; k < arcs; k++) {
-      if (Math.random() < 0.15) continue; // 偶尔缺一段，更像在噼啪跳
-      const start = this.time * 1.3 + (k / arcs) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-      const span = 0.45 + Math.random() * 0.35;
+      if (fxRand() < 0.15) continue; // 偶尔缺一段，更像在噼啪跳
+      const start = this.time * 1.3 + (k / arcs) * Math.PI * 2 + (fxRand() - 0.5) * 0.35;
+      const span = 0.45 + fxRand() * 0.35;
       const pts = [];
       const n = 9;
       for (let i = 0; i <= n; i++) {
         const a = start + (span * i) / n;
-        const r = R * (1 + (Math.random() - 0.5) * 0.09);
+        const r = R * (1 + (fxRand() - 0.5) * 0.09);
         pts.push(Math.cos(a) * r, Math.sin(a) * r);
       }
       c.ribbon(g, pts, 26, k % 2 ? water.color : el.color, 0.2);
@@ -141,9 +142,9 @@ export class Storm extends WeaponBase {
       c.ribbon(g, pts, 3, 0xffffff, 1);
     }
     // 向内的分叉
-    const forks = 1 + (Math.random() < 0.5 ? 1 : 0);
+    const forks = 1 + (fxRand() < 0.5 ? 1 : 0);
     for (let f = 0; f < forks; f++) {
-      const a = Math.random() * Math.PI * 2;
+      const a = fxRand() * Math.PI * 2;
       const pts = c.boltPath(Math.cos(a) * R, Math.sin(a) * R, Math.cos(a + 0.3) * R * 0.62, Math.sin(a + 0.3) * R * 0.62);
       c.ribbon(g, pts, 7, el.color, 0.45);
       c.ribbon(g, pts, 2, 0xffffff, 0.85);

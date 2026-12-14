@@ -5,11 +5,69 @@
 import { GOLD } from '../config/economy.js';
 
 const KEY = 'es.save';
-const VERSION = 1;
+const BACKUP_KEY = 'es.save.bak'; // 迁移前的原始存档（迁移出错 / 版本回退时能找回）
+export const SAVE_VERSION = 2;
+const VERSION = SAVE_VERSION;
 const STATS_KEEP = 50;
 
 function fresh() {
-  return { v: VERSION, gold: GOLD.startGold, characters: [], unlocked: 1, best: {}, lastStage: 1, lastMain: 'laser', run: null };
+  return {
+    v: VERSION, gold: GOLD.startGold, characters: [], unlocked: 1, best: {}, lastStage: 1, lastMain: 'laser', run: null,
+    // v2（设计指导 v2 路线图 A，ES-SAVE-02）：长期养成的存放位置先占好，各系统做的时候往里写
+    codex: {},      // 元素图鉴与发现（ES-CODEX-01）
+    research: {},   // 元素研究院（ES-LAB-01）
+    talents: {},    // 全局天赋（ES-TALENT-01）
+    relics: {},     // 遗物解锁（ES-RELIC-01）
+    settings: { fx: 'high', shake: true, numbers: true }, // 设置（ES-SET-01，systems/settings.js）
+  };
+}
+
+/**
+ * 存档版本迁移链（ES-SAVE-02）：MIGRATIONS[n] 把 v n 的存档升到 v n+1。读档时从存档自己的版本一路升到 SAVE_VERSION。
+ * 规则：只加字段、改结构，不删玩家已有的进度；加新版本 = SAVE_VERSION + 1，再在这里写一个 n → n+1 的函数。
+ * 迁移前的原始 JSON 存进 BACKUP_KEY；迁移抛错时尽量保留能读的字段（旧档字段 + 新默认值），不清空进度。
+ * 比当前版本还新的存档（装回了旧版 App）：原样备份，按当前版本能认的字段读，不降级覆盖备份。
+ * @module M08
+ * @feature ES-SAVE-02
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract v1 存档升到 v2 后金币 / 关卡 / 最好成绩 / 进行中一局 / 统计都保留；新字段有默认值；迁移出错不清档
+ * @depends —
+ * @verify tools/test/check-core.mjs（save）
+ * @evidence pending
+ * @completed pending
+ */
+export const MIGRATIONS = {
+  // v1 → v2：长期养成字段 + 设置
+  1: (d) => {
+    d.characters = Array.isArray(d.characters) ? d.characters : [];
+    for (const k of ['codex', 'research', 'talents', 'relics']) if (!d[k] || typeof d[k] !== 'object') d[k] = {};
+    if (!d.settings || typeof d.settings !== 'object') d.settings = { fx: 'high', shake: true, numbers: true };
+    return d;
+  },
+};
+
+// 纯函数：任意版本的存档对象 → 当前版本（测试直接调）
+export function migrate(d) {
+  if (!d || typeof d !== 'object') return fresh();
+  let v = Number.isInteger(d.v) && d.v >= 1 ? d.v : 1; // 没有版本号的按 v1
+  let out = { ...d };
+  try {
+    while (v < VERSION) {
+      const step = MIGRATIONS[v];
+      if (!step) throw new Error(`缺少 v${v} → v${v + 1} 的迁移`);
+      out = step(out) || out;
+      v++;
+      out.v = v;
+    }
+  } catch (err) {
+    console.warn('[save] 迁移出错，按旧字段 + 新默认值读取', err);
+  }
+  const base = fresh();
+  const merged = { ...base, ...out, v: VERSION };
+  // 嵌套的默认值（新版本给 settings 加了项、旧档没有）
+  merged.settings = { ...base.settings, ...(out.settings || {}) };
+  return merged;
 }
 
 class SaveStore {
@@ -19,7 +77,11 @@ class SaveStore {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        if (d && d.v === VERSION) this.data = { ...fresh(), ...d };
+        if (d && d.v !== VERSION) {
+          try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) { /* 空间不够也继续 */ }
+          this.migratedFrom = d.v ?? 1; // 测试 / 调试读取
+        }
+        this.data = migrate(d);
       }
     } catch (e) { /* 隐私模式 / 数据损坏：用新存档 */ }
     this.dirty = false;

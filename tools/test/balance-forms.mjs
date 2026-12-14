@@ -2,7 +2,7 @@
 //   基础满级 / 原路线一觉 / 新路线一觉 / 原路线二觉 / 新路线二觉，在固定的脚本波次里跑，记录：
 //   有效伤害、溢出（单列）、击杀、碰撞伤 / 弹伤 / Boss 技能伤（分开）、首次突破时间（第一次有怪贴身）、
 //   远程怪首次受击时间、死亡时间、Boss 击杀时间（没打死记为失败）、逻辑帧耗时 P95、对象池丢弃数。
-// 随机源：每个样本把 Math.random 换成带种子的 mulberry32（波次、怪的随机行为、技能随机都可复现）；同一种子在各配置之间成对比较。
+// 随机源：每个样本用 Rng.seed(种子) 固定逻辑随机（core/rng.js；怪的随机行为、技能随机），波次用脚本自己的种子化随机，表现随机也顺手固定；同一种子在各配置之间成对比较。
 // 场景：swarm 低血密群、chasers 高速追兵两侧突进、mixed 远射与近战混编、boss 高韧性 Boss；swarm / chasers 各测站立和缓慢绕圈两种移动。
 // 用法（GitHub Actions balance.yml 手动触发）：node balance-forms.mjs [url] [outDir] [seeds=3] [seconds=20] [ids=flame,guard,chain,laser]
 //   → outDir/balance.json（全部样本）+ outDir/balance.md（按配置 × 场景取中位数，括号里是最小～最大）。
@@ -77,7 +77,9 @@ for (const cfg of configs) {
         let a = seed * 0x9e3779b9;
         const rnd = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
         const realRandom = Math.random;
-        Math.random = rnd;
+        Math.random = rnd; // 表现随机（fxRand）也固定下来，方便对照截图
+        const { Rng } = await import('./src/core/rng.js');
+        Rng.seed(seed * 0x9e3779b9); // 逻辑随机（ES-CORE-01：游戏代码不再直接用 Math.random）
         const gs = window.__ES.scene.getScene('Game');
         const p = gs.player;
         try {

@@ -8,6 +8,7 @@
 // 短时间内响得越多每个越小声（密集时自动压低）；总线上一个压缩器把峰值压住；大声音（雷、黑洞）带一点混响显得远而不刺耳。
 // 这里照这个思路：variant 随机变体 + detune、duck（最近 0.6 秒内同名声音越多音量越低）、压缩器、混响发送。
 import { Save } from './save.js';
+import { fxRand } from '../core/rng.js';
 
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
@@ -18,7 +19,7 @@ const MIN_GAP = {
 const DUCK_WINDOW = 0.6;
 const DUCK = { zap: 0.35, arc: 0.5, thunder: 0.45, hit: 0.25, kill: 0.2, quake: 0.3, icequake: 0.3, whoosh: 0.4, rock: 0.4 };
 
-const rnd = (a, b) => a + Math.random() * (b - a);
+const rnd = (a, b) => a + fxRand() * (b - a);
 
 class SoundFx {
   constructor() {
@@ -68,13 +69,13 @@ class SoundFx {
         const n = c.sampleRate;
         this.noiseBuf = c.createBuffer(1, n * 2, n);
         const d = this.noiseBuf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < d.length; i++) d[i] = fxRand() * 2 - 1;
         // 褐噪声（低频更多，雷声的隆隆、风的底噪用）
         this.brownBuf = c.createBuffer(1, n * 2, n);
         const b = this.brownBuf.getChannelData(0);
         let last = 0;
         for (let i = 0; i < b.length; i++) {
-          last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+          last = (last + 0.02 * (fxRand() * 2 - 1)) / 1.02;
           b[i] = last * 3.5;
         }
         // 混响：1.6 秒衰减的立体声噪声脉冲
@@ -82,7 +83,7 @@ class SoundFx {
         const ir = c.createBuffer(2, len, n);
         for (let ch = 0; ch < 2; ch++) {
           const x = ir.getChannelData(ch);
-          for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+          for (let i = 0; i < len; i++) x[i] = (fxRand() * 2 - 1) * Math.pow(1 - i / len, 2.6);
         }
         this.reverb = c.createConvolver();
         this.reverb.buffer = ir;
@@ -137,7 +138,7 @@ class SoundFx {
     const src = c.createBufferSource();
     src.buffer = brown ? this.brownBuf : this.noiseBuf;
     src.loop = true;
-    src.playbackRate.value = rate || 0.8 + Math.random() * 0.4;
+    src.playbackRate.value = rate || 0.8 + fxRand() * 0.4;
     const f = c.createBiquadFilter();
     f.type = filter;
     f.Q.value = q;
@@ -155,14 +156,14 @@ class SoundFx {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g);
     this.out(g, rev);
-    src.start(t, Math.random() * 1.2);
+    src.start(t, fxRand() * 1.2);
     src.stop(t + dur + 0.02);
   }
 
   // 噼啪：count 个极短的带通噪声脉冲随机散布在 span 秒内（电火花 / 碎石 / 冰裂）
   crackle(count, span, { vol = 0.1, freq = [2500, 6000], q = 2, len = [0.008, 0.025], delay = 0, rev = 0 } = {}) {
     for (let i = 0; i < count; i++) {
-      this.noise(rnd(len[0], len[1]), { vol: vol * rnd(0.5, 1), filter: 'bandpass', freq: rnd(freq[0], freq[1]), q, delay: delay + Math.random() * span, rev });
+      this.noise(rnd(len[0], len[1]), { vol: vol * rnd(0.5, 1), filter: 'bandpass', freq: rnd(freq[0], freq[1]), q, delay: delay + fxRand() * span, rev });
     }
   }
 
@@ -187,7 +188,7 @@ class SoundFx {
       case 'kill': this.noise(0.09, { vol: 0.12, filter: 'bandpass', freq: 1400, to: 400, q: 1.2 }); this.tone(300, 0.08, { type: 'sine', vol: 0.07, to: 120 }); break;
       case 'explode': this.noise(0.45, { vol: 0.35, filter: 'lowpass', freq: 1800, to: 120 }); this.tone(90, 0.35, { type: 'sine', vol: 0.25, to: 40 }); break;
       case 'freeze': this.tone(1800, 0.25, { type: 'sine', vol: 0.06, to: 2600 }); this.tone(2400, 0.2, { type: 'triangle', vol: 0.04, to: 3200, delay: 0.04 }); break;
-      case 'gem': this.tone(900 + Math.random() * 300, 0.06, { type: 'sine', vol: 0.05, to: 1500 }); break;
+      case 'gem': this.tone(900 + fxRand() * 300, 0.06, { type: 'sine', vol: 0.05, to: 1500 }); break;
       case 'coin': this.tone(1320, 0.08, { type: 'square', vol: 0.04 }); this.tone(1760, 0.12, { type: 'square', vol: 0.04, delay: 0.06 }); break;
       case 'levelup': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.12, delay: i * 0.07 })); break;
       case 'pick': this.tone(700, 0.06, { type: 'triangle', vol: 0.1, to: 1000 }); break;
@@ -201,7 +202,7 @@ class SoundFx {
       // ---- 电 ----
       // zap：连锁闪电出手（4 种变体：噼啪的密度 / 音高 / 嗡鸣不同），短促清脆，不带隆隆声
       case 'zap': {
-        const v = (Math.random() * 4) | 0;
+        const v = (fxRand() * 4) | 0;
         const hi = [5200, 4200, 6400, 3600][v];
         this.noise(0.035, { vol: 0.16, filter: 'highpass', freq: hi, q: 0.8 });
         this.crackle(4 + v, 0.09 + v * 0.02, { vol: 0.13, freq: [hi * 0.5, hi * 1.2], q: 3 });
@@ -212,7 +213,7 @@ class SoundFx {
       case 'arc': this.crackle(2, 0.04, { vol: 0.06, freq: [3500, 7000], q: 4 }); break;
       // thunder：天雷 / 雷暴的落雷——一声脆响 + 隆隆的雷声（混响）；0.45 秒内只有第一道带隆隆声，后面的只有脆响（多了不吵）
       case 'thunder': {
-        const v = (Math.random() * 3) | 0;
+        const v = (fxRand() * 3) | 0;
         const big = arg !== 'small';
         this.noise(0.05, { vol: 0.26, filter: 'highpass', freq: 2600 + v * 500, q: 0.7, rev: 0.4 });
         this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });
@@ -257,9 +258,9 @@ class SoundFx {
       case 'icequake': {
         const i = arg || 0;
         const k = Math.pow(0.82, i);
-        const base = [1975, 2349, 2637, 2960][(Math.random() * 4) | 0];
+        const base = [1975, 2349, 2637, 2960][(fxRand() * 4) | 0];
         [1, 1.5, 2.24].forEach((m, j) => this.tone(base * m, 0.9 - j * 0.2, { type: 'sine', vol: (0.07 - j * 0.015) * k, delay: j * 0.03, rev: 0.6 }));
-        for (let j = 0; j < 4; j++) this.tone(rnd(3000, 5200), 0.22, { type: 'triangle', vol: 0.035 * k, delay: 0.05 + Math.random() * 0.3, rev: 0.5 });
+        for (let j = 0; j < 4; j++) this.tone(rnd(3000, 5200), 0.22, { type: 'triangle', vol: 0.035 * k, delay: 0.05 + fxRand() * 0.3, rev: 0.5 });
         this.noise(0.07, { vol: 0.2 * k, filter: 'highpass', freq: 3200, q: 0.8 });
         this.crackle(6, 0.16, { vol: 0.09 * k, freq: [2200, 6000], q: 3, delay: 0.01 });
         this.noise(0.7, { vol: 0.07 * k, filter: 'bandpass', q: 3, freq: 700, attack: 0.15, sweep: [[0.3, 2400], [0.7, 1200]] });
@@ -301,7 +302,7 @@ class SoundFx {
       const s = c.createBufferSource();
       s.buffer = buf;
       s.loop = true;
-      s.start(0, Math.random());
+      s.start(0, fxRand());
       return s;
     };
     const filt = (type, freq, q) => {

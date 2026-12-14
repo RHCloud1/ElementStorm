@@ -1,4 +1,5 @@
 // 纯函数工具，不依赖 Phaser。
+import { rand } from './rng.js';
 
 export function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -11,7 +12,7 @@ export function dist2(ax, ay, bx, by) {
 }
 
 export function randRange(min, max) {
-  return min + Math.random() * (max - min);
+  return min + rand() * (max - min);
 }
 
 export function randInt(min, max) {
@@ -19,7 +20,7 @@ export function randInt(min, max) {
 }
 
 export function pick(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+  return arr[Math.floor(rand() * arr.length)];
 }
 
 // 按 weight 字段加权随机抽取 count 个不重复元素
@@ -29,7 +30,7 @@ export function weightedSample(items, count) {
   while (out.length < count && pool.length > 0) {
     let total = 0;
     for (const it of pool) total += it.weight ?? 1;
-    let r = Math.random() * total;
+    let r = rand() * total;
     let idx = 0;
     for (; idx < pool.length - 1; idx++) {
       r -= pool[idx].weight ?? 1;

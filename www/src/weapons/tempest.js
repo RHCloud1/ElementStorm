@@ -10,6 +10,7 @@ import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { Tornado } from './tornado.js';
 import { Sound } from '../systems/sound.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RAIN_SLANT = -240;   // 雨丝的水平速度（往左斜）
@@ -76,11 +77,11 @@ export class Tempest extends Tornado {
     const t = this.spawn(0, 1);
     if (!t) return;
     const R = d.range * player.stats.areaMul;
-    const a = Math.random() * Math.PI * 2;
-    const dist = d.minDist + Math.sqrt(Math.random()) * Math.max(0, R - d.minDist);
+    const a = rand() * Math.PI * 2;
+    const dist = d.minDist + Math.sqrt(rand()) * Math.max(0, R - d.minDist);
     t.cx = t.x = player.x + Math.cos(a) * dist;
     t.cy = t.y = player.y + Math.sin(a) * dist;
-    t.heading = Math.random() * Math.PI * 2;
+    t.heading = rand() * Math.PI * 2;
     t.speed = d.wander;
     t.body.setTint(BODY_TINT);
     t.body2.setTint(BODY_TINT);
@@ -102,15 +103,15 @@ export class Tempest extends Tornado {
     // 雨丝：每秒 RAIN_RATE 根，从屏幕上方（往右多出斜飘的距离）随机位置落下
     const w = v.width + -RAIN_SLANT * 1.2 + 40;
     this.rainAcc += dt * RAIN_RATE;
-    for (; this.rainAcc >= 1; this.rainAcc--) this.rain.emitParticleAt(v.x - 20 + Math.random() * w, v.y - 60 - Math.random() * 120, 1);
+    for (; this.rainAcc >= 1; this.rainAcc--) this.rain.emitParticleAt(v.x - 20 + fxRand() * w, v.y - 60 - fxRand() * 120, 1);
     // 水花：每秒约 30 个随机落点
-    if (Math.random() < dt * 30) this.splash.emitParticleAt(v.x + Math.random() * v.width, v.y + Math.random() * v.height, 2);
+    if (fxRand() < dt * 30) this.splash.emitParticleAt(v.x + fxRand() * v.width, v.y + fxRand() * v.height, 2);
     this.rippleT -= dt;
     if (this.rippleT <= 0) {
       this.rippleT = 0.12;
       const r = this.ripples.obtain();
       if (r) {
-        r.setPosition(v.x + Math.random() * v.width, v.y + Math.random() * v.height).setScale(0.04, 0.025).setAlpha(0.7);
+        r.setPosition(v.x + fxRand() * v.width, v.y + fxRand() * v.height).setScale(0.04, 0.025).setAlpha(0.7);
         r.t = 0;
       }
     }

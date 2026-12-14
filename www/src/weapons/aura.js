@@ -5,6 +5,7 @@ import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118;
@@ -61,9 +62,9 @@ export class Aura extends WeaponBase {
       this.disc.setPosition(player.x, player.y).setScale((r * 2.3) / 128).setAlpha(0.22);
       this.edge.setPosition(player.x, player.y).setScale((r * breathe) / WAVE_TEX_RADIUS).setAlpha(0.45);
     }
-    if (Math.random() < 0.8) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.sqrt(Math.random()) * r;
+    if (fxRand() < 0.8) {
+      const a = fxRand() * Math.PI * 2;
+      const d = Math.sqrt(fxRand()) * r;
       this.motes.emitParticleAt(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1);
     }
 
@@ -138,11 +139,11 @@ export class Aura extends WeaponBase {
       p.tickT -= dt;
       const fade = Math.min(1, p.life / 0.6) * Math.min(1, (p.maxLife - p.life) / 0.2);
       p.setAlpha(0.7 * fade);
-      p.fire.setAlpha(0.28 * fade * (0.85 + Math.random() * 0.15));
-      if (Math.random() < 0.3) {
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.sqrt(Math.random()) * p.r;
-        (Math.random() < 0.6 ? this.ringFlames : this.ringBubbles).emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1);
+      p.fire.setAlpha(0.28 * fade * (0.85 + fxRand() * 0.15));
+      if (fxRand() < 0.3) {
+        const a = fxRand() * Math.PI * 2;
+        const d = Math.sqrt(fxRand()) * p.r;
+        (fxRand() < 0.6 ? this.ringFlames : this.ringBubbles).emitParticleAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1);
       }
       if (p.tickT <= 0) {
         p.tickT = this.mod('trailTick', 0.5);

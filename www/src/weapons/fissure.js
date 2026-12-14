@@ -5,6 +5,7 @@
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
+import { fxRand } from '../core/rng.js';
 
 export class Fissure extends WeaponBase {
   constructor(ctx) {
@@ -80,8 +81,8 @@ export class Fissure extends WeaponBase {
     if (k) {
       k.t = 0;
       k.life = this.def.spikeLife;
-      k.base = (q.r / 30) * (0.85 + Math.random() * 0.3);
-      k.setPosition(q.x, q.y).setTint(pal.color).setScale(k.base, 0.05).setAlpha(1).setFlipX(Math.random() < 0.5);
+      k.base = (q.r / 30) * (0.85 + fxRand() * 0.3);
+      k.setPosition(q.x, q.y).setTint(pal.color).setScale(k.base, 0.05).setAlpha(1).setFlipX(fxRand() < 0.5);
       k.crack.setVisible(true).setPosition(q.x, q.y).setTint(pal.dark ?? pal.color).setScale((q.r * 2.2) / 128, (q.r * 1.0) / 128).setAlpha(0.8);
     }
     combat.burst(q.x, q.y, pal.core, 4, 'ember', { speed: 150, life: 380, scale: 0.8 });

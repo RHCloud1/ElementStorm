@@ -150,6 +150,8 @@ export class Player {
     t[kind] = (t[kind] || 0) + Math.min(amount, Math.max(0, this.hp));
     t.hits++;
     this.hp -= amount;
+    const bus = this.scene.bus;
+    if (bus && bus.has('hurt')) bus.emit('hurt', { amount, kind, hp: Math.max(0, this.hp) });
     Sound.play('hurt');
     this.invuln = this.stats.invulnTime;
     this.sprite.setTint(0xff6666);

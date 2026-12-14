@@ -4,6 +4,7 @@
 import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS } from '../config/elements.js';
 import { Sound } from './sound.js';
 import { HEX } from '../config/palette.js';
+import { rand, fxRand } from '../core/rng.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
 const AURA_ALPHA = 0.55;
@@ -35,8 +36,15 @@ export class StatusSystem {
     this.flameCores = combat.emitter('ember', HEX.fireCore, { speed: 20, life: 320, scale: 0.6, gravityY: -260 });
   }
 
+  // 事件总线：挂上状态（ES-CORE-02）。叠层类（灼烧 / 寒冷 / 中毒）每叠一层发一次，其余只在新挂上时发
+  emit(e, kind) {
+    const bus = this.combat.bus;
+    if (bus && bus.has('status')) bus.emit('status', { e, kind, src: this.combat.hitSrc || null });
+  }
+
   burn(e, dps, time) {
     if (e.dead) return;
+    if (!(e.burnTime > 0)) this.emit(e, 'burn');
     if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc; // 记账：灼烧跳伤算给挂上它的技能
     e.burnPer = Math.max(e.burnPer, dps);
     e.burnStacks = Math.max(1, e.burnStacks);
@@ -50,17 +58,20 @@ export class StatusSystem {
     if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc;
     e.burnPer = Math.max(e.burnPer, dpsPerStack);
     e.burnStacks = Math.min(maxStacks, e.burnStacks + 1);
+    this.emit(e, 'burn');
     e.burnDps = e.burnPer * e.burnStacks;
     e.burnTime = time;
   }
 
   wet(e, time = STATUS.wetTime) {
     if (e.dead) return;
+    if (!(e.wet > 0)) this.emit(e, 'wet');
     e.wet = Math.max(e.wet, time);
   }
 
   shock(e, time = STATUS.shockTime) {
     if (e.dead) return;
+    if (!(e.shock > 0)) this.emit(e, 'shock');
     e.shock = Math.max(e.shock, time);
   }
 
@@ -69,6 +80,7 @@ export class StatusSystem {
     if (e.dead || e.frozen > 0) return;
     e.chill = Math.min(STATUS.chillMaxStacks, e.chill + stacks);
     e.chillTime = STATUS.chillTime;
+    this.emit(e, 'chill');
     if (e.chill >= STATUS.chillMaxStacks) this.freeze(e, STATUS.freezeTime);
   }
 
@@ -83,6 +95,7 @@ export class StatusSystem {
     e.airTime = time;
     e.airDamage = landDamage;
     e.airSrc = src || this.combat.hitSrc || null; // 记账：落地伤害算给击飞它的技能（在命中结算外击飞的由调用方传 src）
+    this.emit(e, 'knockup');
     return true;
   }
 
@@ -92,6 +105,7 @@ export class StatusSystem {
     if (this.combat.hitSrc) e.poisonSrc = this.combat.hitSrc; // 记账：中毒跳伤算给挂上它的技能
     e.poisonPer = Math.max(e.poisonPer, dpsPerStack);
     e.poison = Math.min(maxStacks, e.poison + 1);
+    this.emit(e, 'poison');
     e.poisonTime = time;
   }
 
@@ -118,6 +132,7 @@ export class StatusSystem {
   stun(e, time) {
     if (e.dead) return;
     if (e.def.stunImmune) { this.resisted(e); return; }
+    if (!(e.stun > 0)) this.emit(e, 'stun');
     e.stun = Math.max(e.stun, time * e.ccMul);
   }
 
@@ -128,9 +143,10 @@ export class StatusSystem {
     if (e.boss) { this.resisted(e); return; }
     const t = time * e.ccMul;
     if (!(e.blindT > 0)) {
+      this.emit(e, 'blind');
       // 朝远离主角的方向（± 40°）乱走
       const p = this.combat.player;
-      e.blindA = Math.atan2(e.y - p.y, e.x - p.x) + (Math.random() - 0.5) * 1.4;
+      e.blindA = Math.atan2(e.y - p.y, e.x - p.x) + (rand() - 0.5) * 1.4;
     }
     e.blindT = Math.max(e.blindT || 0, t);
     e.harmlessT = Math.max(e.harmlessT || 0, e.blindT);
@@ -172,7 +188,12 @@ export class StatusSystem {
 
   applyFreeze(e, time) {
     if (e.dead) return;
-    if (!(e.frozen > 0)) { this.combat.freezeFx(e); Sound.play('freeze'); }
+    if (!(e.frozen > 0)) {
+      this.combat.freezeFx(e);
+      Sound.play('freeze');
+      const bus = this.combat.bus;
+      if (bus && bus.has('freeze')) bus.emit('freeze', { e, src: this.combat.hitSrc || null }, e.serial);
+    }
     e.frozen = Math.max(e.frozen, time);
     e.chill = 0;
     e.chillTime = 0;
@@ -219,13 +240,13 @@ export class StatusSystem {
       // 致盲：头顶绕着沙尘
       if (e.blindT > 0) {
         e.blindT -= dt;
-        if (Math.random() < 0.18) this.sand.emitParticleAt(e.x + (Math.random() - 0.5) * e.radius * 1.6, e.y - e.radius * (0.6 + Math.random() * 0.5), 1);
+        if (fxRand() < 0.18) this.sand.emitParticleAt(e.x + (fxRand() - 0.5) * e.radius * 1.6, e.y - e.radius * (0.6 + fxRand() * 0.5), 1);
       }
 
       // 灼烧：身上持续冒火苗（层数越多火越旺），每 0.5 秒跳一次伤害
       if (e.burnTime > 0) {
-        if (Math.random() < 0.08 + 0.035 * e.burnStacks) {
-          this.flames.emitParticleAt(e.x + (Math.random() - 0.5) * e.radius * 1.3, e.y + (Math.random() - 0.2) * e.radius, 1);
+        if (fxRand() < 0.08 + 0.035 * e.burnStacks) {
+          this.flames.emitParticleAt(e.x + (fxRand() - 0.5) * e.radius * 1.3, e.y + (fxRand() - 0.2) * e.radius, 1);
         }
         e.burnTime -= dt;
         e.burnTick += dt;
@@ -320,7 +341,7 @@ export class StatusSystem {
     }
     if (kind) {
       // 感电时背光闪烁
-      const a = kind === 'shock' ? AURA_ALPHA * (0.6 + Math.random() * 0.6) : AURA_ALPHA;
+      const a = kind === 'shock' ? AURA_ALPHA * (0.6 + fxRand() * 0.6) : AURA_ALPHA;
       aura.setPosition(e.x, e.y).setAlpha(a);
     }
   }

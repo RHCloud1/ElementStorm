@@ -5,6 +5,7 @@
 import { PAIRS, pairByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
+import { Rng } from '../core/rng.js';
 
 export const RUN_SAVE_VERSION = 1;
 
@@ -36,8 +37,9 @@ export function snapshot(gs) {
     run: {
       time: run.time, kills: run.kills, level: run.level, xp: run.xp, xpNext: run.xpNext,
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
-      id: run.id, awakenAt: run.awakenAt ?? null,
+      id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
     },
+    rng: Rng.state(), // 逻辑随机源的当前状态（继续游戏接着走，读档不能重抽升级卡）
     pending: gs.xp.pending,
     weapons,
     consumed: [...w.consumed],
@@ -84,6 +86,7 @@ export function restore(gs, snap) {
   gs.restoreWarnings = warn;
   const run = gs.run;
   Object.assign(run, snap.run);
+  if (snap.rng !== undefined) Rng.setState(snap.rng);
   gs.xp.pending = snap.pending || 0;
   const w = gs.weapons;
   // 先清掉开局自带的主武器，按存档重建
