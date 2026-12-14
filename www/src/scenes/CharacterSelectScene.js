@@ -18,7 +18,7 @@ function wrapChars(t, text, width) {
   const ctx = t.context;
   const lines = [];
   let cur = '';
-  for (const ch of text) {
+  for (const ch of text.match(/[0-9A-Za-z.%+\-×]+|./gu) || []) { // 数字 / 英文串不拆开
     if (cur && ctx.measureText(cur + ch).width > width) { lines.push(cur); cur = ch.trim() ? ch : ''; } else cur += ch;
   }
   if (cur) lines.push(cur);
