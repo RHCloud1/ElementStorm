@@ -577,9 +577,9 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | | ES-RELIC-01 | M12 | 遗物框架 + 第一批 6 个；精英宝箱改三选一 → `config/relics.js` `systems/relics.js`（数值试验值） | ES-CORE-02 |
 | | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 → `UpgradeSystem` + 升级界面工具栏（每局次数试验值 2 / 1 / 2，待天赋线） | — |
 | | ES-REPORT-02 | M04/M07 | 构筑分析补全 → 每分钟伤害、构筑路径、遗物贡献、共鸣、最高连锁（新发现 / 历史收藏待 C） | ES-CORE-02 |
-| **C 探索与长期** | ES-CODEX-01 | M11 | 元素图鉴与发现（含形态印记） | ES-CORE-02、ES-SAVE-02 |
-| | ES-LAB-01 | M11 | 元素研究院（研究等级解锁路线、融合、遗物） | ES-CODEX-01 |
-| | ES-TALENT-01 | M11 | 全局天赋六线（命运线给刷新 / 锁定 / 放逐次数） | ES-DRAFT-02 |
+| **C 探索与长期** ✅ REVIEW | ES-CODEX-01 | M11 | 元素图鉴与发现（含形态印记）→ `systems/codex.js` + 图鉴界面；印记第一批 3 枚 | ES-CORE-02、ES-SAVE-02 |
+| | ES-LAB-01 | M11 | 元素研究院（研究等级解锁路线、融合、遗物）→ `systems/research.js`；第一批解锁：五条框架路线 Lv3 进卡池 | ES-CODEX-01 |
+| | ES-TALENT-01 | M11 | 全局天赋六线（命运线给刷新 / 锁定 / 放逐次数）→ `systems/talents.js` + 天赋界面；点数 = 首通 ×2 + 研究等级 | ES-DRAFT-02 |
 | **D 角色** | ES-CHAR-01 | M11/M03 | 角色框架 + 雷行者 / 寒霜骑士 / 深渊使徒 | ES-CORE-02 |
 | | ES-CHAR-02 | M11 | 角色熟练度与晋升 | ES-CHAR-01 |
 | **E 技能深度** | ES-EVO-01 | M01/M02/M03 | 普通技能 Lv3 形态选择 | — |

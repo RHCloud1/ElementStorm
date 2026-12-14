@@ -49,7 +49,7 @@ export class TalentScene extends Phaser.Scene {
     this.layer.forEach((o) => o.destroy());
     this.layer = [];
     this.points.setText(`可用点数 ${Talents.free()} / 共 ${Talents.earned()}`);
-    this.rows = TALENT_LINES.map((l) => ({ id: l.id, name: l.name, rank: Talents.rank(l.id), desc: l.desc(Talents.rank(l.id)) }));
+    this.rows = TALENT_LINES.map((l) => ({ id: l.id, name: l.name, rank: Talents.rank(l.id), desc: Talents.rank(l.id) ? l.desc(Talents.rank(l.id)) : `每级：${l.desc(1)}` }));
     this.rows.forEach((r, i) => {
       const y = TOP + i * ROW_H;
       const bg = this.add.rectangle(GAME_WIDTH / 2, y + ROW_H / 2 - 8, GAME_WIDTH - 60, ROW_H - 16, HEX.uiPanel, 0.95).setStrokeStyle(2, r.rank ? HEX.uiAccent : HEX.uiBorder, 1);
@@ -57,7 +57,7 @@ export class TalentScene extends Phaser.Scene {
       const d = this.add.text(50, y + 58, r.desc, { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim });
       if (d.width > 440) d.setScale(440 / d.width);
       this.layer.push(bg, t, d);
-      for (const [dx, label, step] of [[-150, '−', -1], [-60, '+', 1]]) {
+      for (const [dx, label, step] of [[-170, '−', -1], [-82, '+', 1]]) {
         const can = step > 0 ? r.rank < MAX_RANK && Talents.free() > 0 : r.rank > 0;
         const b = this.add.text(GAME_WIDTH + dx, y + ROW_H / 2 - 8, label, { fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: can ? CSS.uiText : CSS.uiDim, backgroundColor: '#1a1630', padding: { x: 22, y: 4 } })
           .setOrigin(0.5).setAlpha(can ? 1 : 0.4);
