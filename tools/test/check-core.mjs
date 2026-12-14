@@ -7,7 +7,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-core.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M13
- * @feature ES-CORE-01, ES-CORE-02, ES-SAVE-02, ES-SET-01
+ * @feature ES-CORE-01.t, ES-CORE-02.t, ES-SAVE-02.t, ES-SET-01.t
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
