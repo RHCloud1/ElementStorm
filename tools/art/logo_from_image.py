@@ -73,8 +73,8 @@ def main():
     save(sq, os.path.join(ROOT, 'www', 'assets', 'icon.png'), 192)
     save(sq, os.path.join(ROOT, 'www', 'assets', 'sprites', 'logo.png'), 256)
 
-    # 自适应图标：金框里面的画面（去掉外框约 8%），铺满 432 前景，系统再按圆形 / 方圆裁切
-    m = int(side * 0.08)
+    # 自适应图标：金框里面的画面（去掉外框约 11.5%，圆角处也不留金边），铺满 432 前景，系统再按圆形 / 方圆裁切
+    m = int(side * 0.115)
     inner = sq.crop((m, m, side - m, side - m)).convert('RGB')
     save(inner, os.path.join(RES, 'mipmap-xxxhdpi', 'ic_launcher_fg.png'), 432)
 
