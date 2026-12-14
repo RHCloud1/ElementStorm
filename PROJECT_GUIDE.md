@@ -13,7 +13,7 @@
 |---|---|
 | 位置 | `/home/claude/workspaces/scratch/ElementStorm`（本机）；GitHub https://github.com/RHCloud1/ElementStorm ，直接推 `main` |
 | 当前阶段 | 战斗体系、关卡制（P3 大部分）、本地存档 / 继续游戏、起始元素 + 觉醒、元素累积、音效、Logo、**安卓外壳 + 初版 APK v0.1.0** 都已完成；用户在手机 / 测试网址上试玩、边玩边提意见 |
-| 下一步 | **v0.1.3 已构建（2026-12-14，含路线图 A / B / C + Codex 音效 / 特效两版）**；之前 **v0.1.2 已构建**（12-14 两批：土系 / 冻土 / 黑洞 / 暴风雨 / 音效 + 设计指导第一批：升级卡、觉醒攻守、火守 / 土攻 / 电守）。之后又推了设计指导第二批功能（战斗记账 + 结算战报、反应飘字限频、扩散提示修正、稳定配方 ID、开场怪物提示、觉醒统计、光守、压测 / 声明检查 / 平衡对照），**还没构建**。等用户实机反馈；Codex 的 PR #2 已合并（升级选项 + 技能概览），PR #1 暂不处理；**设计指导已和总体蓝图融合（v2），路线图 A、B、C 已完成并构建进 v0.1.3；D 角色框架（ES-CHAR-01）已推送未构建；**用户 12-14：角色推迟为后续更新（D14），先完善基础部分**，具体先做哪些等用户选；数值平衡交给 Codex；Codex 的设计复核 `docs/design-review-v2.md` 给了第三轮对照实验清单；PR #3 / #4 已合并（用户同意），PR #5（特效第二版）待用户同意** |
+| 下一步 | **v0.1.3 已构建（2026-12-14，含路线图 A / B / C + Codex 音效 / 特效两版）**；之前 **v0.1.2 已构建**（12-14 两批：土系 / 冻土 / 黑洞 / 暴风雨 / 音效 + 设计指导第一批：升级卡、觉醒攻守、火守 / 土攻 / 电守）。之后又推了设计指导第二批功能（战斗记账 + 结算战报、反应飘字限频、扩散提示修正、稳定配方 ID、开场怪物提示、觉醒统计、光守、压测 / 声明检查 / 平衡对照），**还没构建**。等用户实机反馈；Codex 的 PR #2 已合并（升级选项 + 技能概览），PR #1 暂不处理；**设计指导已和总体蓝图融合（v2），路线图 A、B、C 已完成并构建进 v0.1.3；D 角色框架（ES-CHAR-01）已推送未构建；**用户 12-14：角色推迟为后续更新（D14），先完善基础部分**：用户选了「性能」和「单局时长 + 无尽模式」，都已推送未构建；数值平衡交给 Codex；Codex 的设计复核 `docs/design-review-v2.md` 给了第三轮对照实验清单；PR #3 / #4 已合并（用户同意），PR #5（特效第二版）待用户同意** |
 | 测试网址 | **测试机 2026-12-13 已过期，目前没有测试网址**；测试改在 GitHub Actions 里跑（`tools/test/ci.sh`：推送到 main 自动跑 `check.yml`，构建前 `android.yml` 的 `check` 任务也跑，见 9.2），用户用测试版 APK 试玩 |
 | APK | Release v0.1.0（预发布）`ElementStorm-0.1.0.apk`；工作流 `.github/workflows/android.yml`（手动触发，**用户说"构建"才跑**）；**12-13 起每次构建出两版**：`ElementStorm-X.apk` 正式版（无测试面板）+ `ElementStorm-X-test.apk` 测试版（可随便选技能，包名 `.test`，可同时安装） |
 | 记忆文件 | `~/.claude/projects/-home-claude-workspaces-scratch/memory/project-elementstorm.md`（服务器 IP、SSH、部署命令都在里面） |
@@ -577,6 +577,16 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-15 · 基础完善：性能 + 无尽模式（用户选的两项）
+- **性能**（ES-PERF-02～05）：
+  - 反应预算：范围型反应（超载、毒爆、传导扩散、扩散）每帧最多 40 次、每 240 像素见方的区域每帧最多 6 次，超出的只结算对目标本身的部分（倍率、清状态），跳过范围伤害和特效；按帧计数，结果仍可复现。
+  - 屏幕外降频：镜头外 100 像素以外的怪不绘制、不算待机动画，互相推挤隔帧算；移动、行为、伤害不降频。
+  - 伤害数字合并：同一只怪 0.2 秒内同颜色同大小的数字合成一个，数字回弹一下；暴击单独显示。
+  - 性能监控（`systems/perf.js`）：每帧记帧间隔和逻辑耗时，算 FPS、P50 / P95、卡顿（> 50 毫秒）次数和最卡的 5 帧、同屏怪峰值、屏幕外怪数、对象池丢弃、反应预算截断。**测试版**：暂停菜单底部「性能面板」开关 → HUD 右上一行；结算战报多一行性能汇总。真机试玩时可以打开看。
+- **单局时长**：现有 7 关的关底 Boss 在 6～10 分 20 秒出现，一局都在 15 分钟以内（D3）。
+- **无尽模式**（ES-MODE-01，`config/endless.js`）：通关后结算页多一个「无尽模式 · 继续坚持」，这一局接着打；本关的 Boss 60 秒后开始、每 120 秒轮流来一个（不是关底，打死不结束）；每坚持 1 分钟：金币 20、30、40……递增 + 一个宝箱（遗物没满 = 遗物三选一）；通关奖励不会重复发；死亡后战报有「无尽模式 坚持 m:ss · 宝箱 · 金币」，记录每关无尽最好时间；继续游戏能接上。数值都是试验值。
+- 测试：新 `check-perf.mjs`、`check-endless.mjs` 进 `ci.sh`。check-perf 里发现 CI 的无头浏览器只有约 20 帧 / 秒、单帧时长有上限，所以伤害数字在 CI 里消失得慢（不是 bug，真机不受影响）；测试里改成先清空数字池。
+
 ### 2026-12-14 · 角色推迟、基础优先（D14）
 - 用户：问目前做了哪些、接下来做哪些、是不是已经开始做角色；基础部分还有不少要完善，角色作为后续更新项目，已经做了的不用管；之后的角色可以给专属技能，也可以把单元素强化绑定到角色上（带了指定角色才能用），放进待商议 → 设计指导 v2 D14 +「角色（D14）的方向」（专属技能、元素强化绑定的两个现成接口、和研究院的分工、现有 4 个角色保留）；路线图 D 标为后续更新，ES-CHAR-02 暂停。
 
@@ -808,6 +818,8 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 | `check-forms.mjs` | 觉醒攻守路线：数据、二选一流程（返回不重抽、确认才消耗）、火守 / 土攻 / 电守行为、读档（路线 / 储能 / 旧档 / 未知路线）、测试面板切换；截图 forms-*.png | ~1 分钟 |
 | `check-ledger.mjs` | 战斗记账 / 结算战报 / 反应飘字限频 / 扩散提示 / 稳定配方 ID / 开场怪物提示 / 觉醒统计 / 光守 | ~1 分钟 |
 | `check-pressure.mjs` | 60 / 150 / 260 只怪的逻辑帧耗时、按池丢弃数、连续重开不增长 | ~1 分钟 |
+| `check-perf.mjs` | 反应预算、伤害数字合并、屏幕外隐藏、性能监控 / 测试版 HUD 面板 / 战报性能行 | ~1 分钟 |
+| `check-endless.mjs` | 通关后进无尽、Boss 轮流不结束、每分钟奖励、快照恢复、战报无尽行 | ~1 分钟 |
 | `check-chars.mjs` | 路线图 D：角色解锁、雷行者电能 / 超载 / 闪电、寒霜骑士霜甲 / 寒潮 / 叠寒冷、深渊使徒伤害随生命、快照 / HUD / 选择界面 | ~1 分钟 |
 | `check-meta.mjs` | 路线图 C：天赋点数 / 上限 / 重置 / 开局生效、图鉴各类发现 + HUD 提示、研究经验增量发放 + Lv3 解锁路线、图鉴 / 天赋界面、战报新发现行 | ~1 分钟 |
 | `check-build.mjs` | 路线图 B：刷新 / 锁定 / 放逐 / 跳过（规则 + 工具栏）、6 个遗物 + 精英宝箱三选一、元素共鸣点数 / 阶数 / HUD、战报构筑分析 | ~1 分钟 |
@@ -825,7 +837,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 
 改了战斗相关代码，至少跑 `check-fusions` + `check-starter` + `smoke`；改关卡 / 存档跑 `check-stages`。
 
-**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + 源码里不许有裸 `Math.random` + Playwright 跑 `check-core` / `check-build` / `check-meta` / `check-chars` / `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
+**CI 检查（12-13 起，测试机过期后）**：`tools/test/ci.sh` = 全部 JS `node --check`（按 ES 模块）+ 本地静态服务 + `check-claims` + 源码里不许有裸 `Math.random` + Playwright 跑 `check-core` / `check-build` / `check-meta` / `check-chars` / `check-perf` / `check-endless` / `check-1213` / `check-1214` / `check-cards` / `check-forms` / `check-ledger` / `check-pressure` / `smoke` / `check-fusions`（JSON 里 `errors` 非空、或 check-fusions 最后一行不是 `errors []` 就失败）。两处会跑：① `check.yml`（12-14 起）：推送到 main（或向 main 发 PR）且改了 `www/` / `tools/test/` 时自动跑，不打包，截图 artifact `ElementStorm-check-shots`；也可 `gh workflow run check.yml -R RHCloud1/ElementStorm` 手动跑；② `android.yml` 的 `check` 任务，过了才打包，截图 artifact `ElementStorm-ci-shots`。下载截图：`gh run download <id> -R RHCloud1/ElementStorm -n <artifact>`。新写的回归脚本记得加进 `ci.sh`。
 
 ### 9.3 美术
 - `python3 tools/art/build.py`（全部）或 `python3 tools/art/build.py 名字…`（只生成指定贴图，例如 `logo ground_lava wolf`）→ `www/assets/sprites/*.png`，同时重写 `www/src/config/palette.js`（不要手改）。新贴图要加进 `BootScene.SPRITE_KEYS`。

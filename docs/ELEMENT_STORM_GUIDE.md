@@ -589,8 +589,8 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | **F 地图与终局** | ES-EVENT-01 | M12 | 随机事件框架 + 3 个 | B |
 | | ES-ECO-01 | M05/M12 | 元素生态地块 | — |
 | | ES-ELITE-01 / ES-BOSS-02 | M05 | 精英词缀；Boss 抗性下限 | D10 |
-| | ES-DIFF-01 / ES-MODE-01 | M12 | 灾变、**无尽模式（坚持越久道具奖励越多，D3）**、每日挑战、实验模式 | ES-CORE-01 |
-| **G 打磨** | ES-PERF-02～05 | M09 | 反应预算、远处降频、数字合并、真机性能监控 | — |
+| | ES-DIFF-01 / ES-MODE-01 | M12 | 灾变、**无尽模式（坚持越久道具奖励越多，D3）**、每日挑战、实验模式；**无尽模式已做（2026-12-15，REVIEW，`config/endless.js`）**，其余未做 | ES-CORE-01 |
+| **G 打磨** | ES-PERF-02～05 ✅ REVIEW（2026-12-15 提前做，负责人选「基础优先」） | M09 | 反应预算、远处降频、数字合并、真机性能监控 → `reactions.areaOk`、`enemy-manager` 镜头外、`combat.showNumber` 合并、`systems/perf.js`（测试版 HUD 面板） | — |
 | | ES-RUNE-01、ES-BASE-UI-01、ES-LORE-01 | M11/M07 | 符文、圣所主界面、世界观文本 | C |
 
 **进行中的旧项**（第二部分）：
