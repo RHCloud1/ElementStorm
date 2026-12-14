@@ -115,14 +115,14 @@ export class HudScene extends Phaser.Scene {
     // 图鉴新发现提示（ES-CODEX-01，功能占位）
     // 角色资源（ES-CHAR-01，功能占位）
     // 性能面板（ES-PERF-03，只在测试版、暂停菜单里打开）
-    this.perfText = this.add.text(GAME_WIDTH - 24, XP_BAR_H + 96, '', { fontFamily: FONT, fontSize: '17px', color: '#9fe8a8' }).setOrigin(1, 0).setStroke(CSS.void, 4).setVisible(false);
+    this.perfText = this.add.text(16, GAME_HEIGHT - 16, '', { fontFamily: FONT, fontSize: '17px', color: '#9fe8a8' }).setOrigin(0, 1).setStroke(CSS.void, 4).setVisible(false);
     this.perfT = 0;
-    this.charText = this.add.text(24, XP_BAR_H + 112, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
-    this.discoverText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 150, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
+    this.charText = this.add.text(24, SKILL_Y + 60, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
+    this.discoverText = this.add.text(GAME_WIDTH / 2, 290, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
     this.discoverQueue = [];
     this.discoverT = 0;
-    this.resText = this.add.text(24, XP_BAR_H + 86, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
+    this.resText = this.add.text(24, SKILL_Y + 34, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
 
     this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
     // 发光文字需要 padding（否则模糊阴影被裁成方块），x 相应右移
