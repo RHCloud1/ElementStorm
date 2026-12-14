@@ -1,0 +1,29 @@
+# 需要 Pillow 的美术脚本（本机没有 Pillow）：手动触发，产物上传为 artifact ElementStorm-art，下载回来检查后再提交。
+# 不打包、不改仓库。
+name: Art assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate logo assets
+        run: |
+          pip install -q pillow
+          python3 tools/art/logo_from_image.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ElementStorm-art
+          path: |
+            android/res/mipmap-*/ic_launcher*.png
+            www/assets/icon.png
+            www/assets/sprites/logo.png

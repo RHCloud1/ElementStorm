@@ -1,4 +1,6 @@
-"""生成 App 图标（徽标 sprites.logo）：
+"""【旧】用程序徽标 sprites.logo 生成 App 图标。2026-12-14 起 Logo 改用负责人提供的图片：tools/art/logo_from_image.py（art.yml 里跑）。
+本脚本保留不删，不要再运行（会覆盖新图标）。
+生成 App 图标（徽标 sprites.logo）：
   android/res/mipmap-*/ic_launcher.png      旧版图标（整张暗底，48～192）
   android/res/mipmap-xxxhdpi/ic_launcher_fg.png  自适应图标前景（432，徽标占中间 68%，背景色在 values/styles.xml ic_bg）
   www/assets/icon.png                       网页 favicon（192）

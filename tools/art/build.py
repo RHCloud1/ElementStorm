@@ -24,7 +24,7 @@ OUT_DIR = os.path.join(HERE, 'out')
 
 SPRITES = {
     'ground': sprites.ground_tile,
-    'logo': lambda: sprites.logo(256),
+    # 'logo': lambda: sprites.logo(256),  # 12-14：Logo 改用负责人提供的图（tools/art/logo_from_image.py），程序徽标保留不生成，免得覆盖
     'ground_marsh': sprites.ground_marsh,
     'ground_lava': sprites.ground_lava,
     'ground_ice': sprites.ground_ice,
