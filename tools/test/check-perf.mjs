@@ -59,16 +59,19 @@ try {
   });
 
   await page.waitForTimeout(1200); // 等上一项的伤害数字飘完（数字对象池有上限）
+  await page.evaluate(async () => { const { Settings } = await import('./src/systems/settings.js'); window.__numbersOn = Settings.numbers; });
   report.merge = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const p = gs.player;
     const c = gs.combat;
     const e = gs.enemies.spawn('slime', p.x + 100, p.y, 1e6); e.speed = 0;
     const count = () => { let k = 0; c.texts.forEachActive(() => k++); return k; };
+    const diag = { activeBefore: count(), numbers: c.texts.max, poolActive: c.texts.active ? c.texts.active.length : null };
+    c.texts.releaseAll(); // 和前面的测试隔开
     const m0 = c.mergedNumbers;
     const t0 = count();
     for (let i = 0; i < 5; i++) c.damage(e, 10, { color: '#ffffff' });
-    const r = { added: count() - t0, merged: c.mergedNumbers - m0, text: e.numText && e.numText.text };
+    const r = { added: count() - t0, merged: c.mergedNumbers - m0, text: e.numText && e.numText.text, diag, settingsNumbers: window.__numbersOn };
     c.showNumber(e.x, e.y, 99, '#ffffff', false, true, e); // 暴击：单独一个
     r.critAdded = count() - t0 - r.added;
     gs.enemies.releaseAll();
