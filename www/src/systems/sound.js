@@ -12,11 +12,11 @@ import { Save } from './save.js';
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
   levelup: 0.3, pick: 0.05, boss: 1, victory: 1, defeat: 1, hurt: 0.2, reaction: 0.12, open: 0.3,
-  zap: 0.09, arc: 0.07, thunder: 0.09, whoosh: 0.25, quake: 0.1, icequake: 0.1, hole: 0.3, implode: 0.3, rock: 0.12,
+  zap: 0.13, arc: 0.1, thunder: 0.12, sear: 0.19, whoosh: 0.25, quake: 0.1, icequake: 0.1, hole: 0.3, implode: 0.3, rock: 0.12,
 };
 // 密集时压低：最近 DUCK_WINDOW 秒内同名声音每多响一次，音量 ×1/(1 + k·n)
 const DUCK_WINDOW = 0.6;
-const DUCK = { zap: 0.35, arc: 0.5, thunder: 0.45, hit: 0.25, kill: 0.2, quake: 0.3, icequake: 0.3, whoosh: 0.4, rock: 0.4 };
+const DUCK = { zap: 0.35, arc: 0.5, thunder: 0.45, sear: 0.4, hit: 0.25, kill: 0.2, quake: 0.3, icequake: 0.3, whoosh: 0.4, rock: 0.4 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -169,7 +169,7 @@ class SoundFx {
   play(name, arg) {
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
-    if (now - (this.last[name] || -9) < (MIN_GAP[name] ?? 0.05)) return;
+    if (now - (this.last[name] ?? -9) < (MIN_GAP[name] ?? 0.05)) return;
     this.last[name] = now;
     // 密集压低：最近 DUCK_WINDOW 秒内同名响过几次
     const r = (this.recent[name] || (this.recent[name] = []));
@@ -181,6 +181,17 @@ class SoundFx {
     } catch (e) { /* 忽略 */ }
   }
 
+  /**
+   * @module M06
+   * @feature ES-AUDIO-03.a
+   * @owner Codex
+   * @status REVIEW
+   * @contract 电弧、落雷、持续火焰与灼烧命中只消费表现事件，共用音量、静音和限频。
+   * @depends combat.hit / combat.kill / Flame.update / Sound.hold
+   * @verify tools/test/check-claims.mjs，Chrome 实测连锁、烈焰、暂停和静音
+   * @evidence 本地 Web Audio 渲染与战斗回归
+   * @completed pending
+   */
   voice(name, arg, now) {
     switch (name) {
       case 'hit': this.tone(rnd(480, 620), 0.05, { type: 'triangle', vol: 0.045, to: 260 }); break;
@@ -199,29 +210,40 @@ class SoundFx {
       case 'defeat': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, { type: 'sine', vol: 0.14, delay: i * 0.16 })); break;
 
       // ---- 电 ----
-      // zap：连锁闪电出手（4 种变体：噼啪的密度 / 音高 / 嗡鸣不同），短促清脆，不带隆隆声
+      // 连锁：击穿、断续复燃、低中频冲击。避开下滑的单音。
       case 'zap': {
-        const v = (Math.random() * 4) | 0;
-        const hi = [5200, 4200, 6400, 3600][v];
-        this.noise(0.035, { vol: 0.16, filter: 'highpass', freq: hi, q: 0.8 });
-        this.crackle(4 + v, 0.09 + v * 0.02, { vol: 0.13, freq: [hi * 0.5, hi * 1.2], q: 3 });
-        this.tone(rnd(95, 150), 0.12 + v * 0.02, { type: 'sawtooth', vol: 0.05, to: rnd(50, 70), lp: 1400 });
+        const gap = rnd(0.018, 0.031);
+        this.noise(0.105, { vol: 0.31, freq: 5200, to: 850, rev: 0.12 });
+        // 断续电流拖尾：不扫音高，末端再跳一次火花。
+        const hz = rnd(127, 158);
+        this.tone(hz, 0.29, { type: 'sawtooth', vol: 0.093, lp: 3200, delay: 0.018, attack: 0.026 });
+        this.noise(0.21, { vol: 0.145, filter: 'bandpass', freq: 2900, q: 0.8, delay: gap * 4, attack: 0.012 });
+        this.noise(0.29, { vol: 0.48, freq: 760, to: 180, delay: 0.006, rev: 0.18 });
+        for (let i = 1; i <= 4; i++) {
+          this.noise(rnd(0.028, 0.065), { vol: 0.27 / Math.sqrt(i), filter: 'bandpass',
+            freq: rnd(1050, 3600), q: 0.85, delay: gap * i + rnd(0, 0.009) });
+        }
         break;
       }
       // arc：反应 / 感电的小电弧，很轻
-      case 'arc': this.crackle(2, 0.04, { vol: 0.06, freq: [3500, 7000], q: 4 }); break;
+      case 'arc': this.crackle(3, 0.045, { vol: 0.12, freq: [1500, 4200], q: 1, len: [0.025, 0.05] }); break;
+      case 'sear':
+        this.noise(0.34, { vol: 0.067, filter: 'bandpass', freq: 2150, q: 0.55, attack: 0.012 });
+        this.crackle(3, 0.18, { vol: 0.15, freq: [700, 2900], q: 0.8, len: [0.025, 0.07] });
+        break;
       // thunder：天雷 / 雷暴的落雷——一声脆响 + 隆隆的雷声（混响）；0.45 秒内只有第一道带隆隆声，后面的只有脆响（多了不吵）
       case 'thunder': {
         const v = (Math.random() * 3) | 0;
         const big = arg !== 'small';
-        this.noise(0.05, { vol: 0.26, filter: 'highpass', freq: 2600 + v * 500, q: 0.7, rev: 0.4 });
+        this.noise(0.15, { vol: 0.42, freq: 4900 + v * 350, to: 480, rev: 0.35 });
+        this.noise(0.37, { vol: 0.56, freq: 1050, to: 160, delay: 0.034, rev: 0.4 });
         this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });
-        if (big && now - (this.rumbleAt || -9) > 0.45) {
+        if (big && now - (this.rumbleAt ?? -9) > 0.45) {
           this.rumbleAt = now;
           const len = [1.0, 1.3, 0.85][v];
           this.noise(len, { vol: 0.34, filter: 'lowpass', freq: 900, to: 90, delay: 0.02, brown: true, rev: 0.6 });
           this.noise(len * 1.1, { vol: 0.2, filter: 'lowpass', freq: 260, attack: 0.18, delay: 0.1 + v * 0.05, brown: true, rev: 0.6 }); // 滚过去的余雷
-          this.tone(62 - v * 6, 0.45, { type: 'sine', vol: 0.2, to: 32 });
+          this.noise(0.72, { vol: 0.48, freq: 410, to: 105, attack: 0.065, delay: 0.085, rev: 0.5 });
         }
         break;
       }
@@ -312,7 +334,25 @@ class SoundFx {
       return f;
     };
     let vol;
-    if (name === 'rain') {
+    if (name === 'flame') {
+      // 同一条火流共用一个声床。随机爆炭预烘进循环，避免按敌人创建持续音源。
+      vol = 0.26;
+      const body = filt('lowpass', 620, 0.55);
+      lfo(1.17, 125, body.frequency);
+      lfo(3.71, 80, body.frequency);
+      loopNoise(this.noiseBuf).connect(body).connect(g);
+      const coal = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+      const a = coal.getChannelData(0);
+      for (let t = 0.02; t < 3.92; t += rnd(0.012, 0.135)) {
+        const start = Math.floor(t * c.sampleRate);
+        const len = Math.floor(rnd(0.006, 0.05) * c.sampleRate);
+        const amp = rnd(0.12, 0.85);
+        for (let j = 0; j < len; j++) a[start + j] += rnd(-amp, amp) * (1 - j / len) ** 4;
+      }
+      loopNoise(coal).connect(filt('lowpass', 4200, 0.5)).connect(g);
+      this.out(g, 0);
+      return { gain: g, vol, last: -9 };
+    } else if (name === 'rain') {
       // 雨：高频沙沙 + 低频雨幕
       vol = 0.16;
       loopNoise(this.noiseBuf).connect(filt('highpass', 1800, 0.5)).connect(filt('lowpass', 7500, 0.5)).connect(g);

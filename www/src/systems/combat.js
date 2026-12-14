@@ -77,8 +77,10 @@ export class Combat {
     this.hitSeq++;
     const prevSrc = this.hitSrc;
     this.hitSrc = skillLabel(opts.weapon); // 记账：这次命中引起的反应 / 连带伤害 / 挂上的持续伤害都算给这个技能
-    if (!opts.small) Sound.play('hit'); // 持续伤害的小数字（黑洞 / 领域每跳）不响，免得一直哒哒哒
     const w = opts.weapon;
+    // ES-AUDIO-03：连锁由 bolt 发声，火焰命中加短促的灼烧声。
+    if (w.id === 'flame') Sound.play('sear');
+    else if (!opts.small && w.id !== 'chain') Sound.play('hit');
     // 附带的元素：融合元素（暗 / 光这类主武器元素不算，用主体自己的元素）?? 技能自身元素
     const element = (w.fused && ELEMENTS[w.fused] ? w.fused : null) || w.def.element;
     const lv = w.fused ? 5 : w.level;
@@ -212,7 +214,9 @@ export class Combat {
     if (e.dead) return;
     this.run.kills++;
     this.ledger.kill(e);
-    Sound.play('kill');
+    if (e.lastElement === 'fire') Sound.play('sear');
+    else if (e.lastElement === 'thunder') Sound.play('arc');
+    else Sound.play('kill');
     if (e.poison > 0) this.status.contagion(e); // 毒的传染：死亡时毒传给周围
     this.deathFx.play(e); // 按最后受到的元素播放击杀特效
     for (const fn of this.killListeners) fn(e);

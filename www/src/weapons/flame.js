@@ -9,6 +9,7 @@ import { Pool } from '../core/pool.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
+import { Sound } from '../systems/sound.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const AIM_EVERY = 0.25;   // 多久重新挑一次方向
@@ -161,6 +162,7 @@ export class Flame extends WeaponBase {
       this.updatePuffs(dt);
       return;
     }
+    Sound.hold('flame', twin ? 0.9 : 0.72);
     this.aimT -= dt;
     if (this.aimT <= 0) {
       this.aimT = AIM_EVERY;
