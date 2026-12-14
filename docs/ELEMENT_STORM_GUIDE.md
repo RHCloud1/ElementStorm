@@ -448,7 +448,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | Combat / Damage · Hit · Status · Attribute | `systems/combat.js` `status.js` `traits.js` `buildup.js` `entities/player.js` | ✅ | — |
 | Combat / Projectile · Collision | 分散在各技能、`behaviors.js`；`core/spatial-grid.js` | 🟡 | 等投射物类技能多了再抽公共 `ProjectileSystem`（ES-SKILL-02） |
 | Element / Reaction | `systems/reactions.js` | ✅ | ES-REACT-03 / 04 |
-| Element / **Resonance** | — | ⬜ | ES-RES-01 |
+| Element / **Resonance** | `systems/resonance.js`（框架 + 试验值，2026-12-14，REVIEW） | 🟡 | ES-RES-01 各阶正式效果待设计 |
 | Element / Fusion | `config/fusions.js` + `weapon-manager.fuse` | ✅ | ES-TRI-01 |
 | Element / **Environment** | 关卡 `elementBias` | 🟡 | ES-ECO-01 |
 | Skill / SkillSystem · Executor | `weapons/weapon-base.js` + 每个技能一个类（行为写在代码里） | 🟡 | 蓝图要求的「数据驱动、组合式技能」见下 |
@@ -457,7 +457,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | Entity / Player · Enemy · Boss | `entities/player.js` `systems/enemy-manager.js` `systems/bosses.js` | ✅ | — |
 | Entity / **Summon** · Interactable | — | ⬜ | ES-SUMMON-01、ES-EVENT-01 |
 | Run / RunManager · SpawnDirector · Level · Reward | `GameScene` `spawner.js` `xp.js` `upgrades.js` | ✅ | — |
-| Run / **Relic** · Map · **Encounter** | — / `config/stages.js` / — | ⬜ | ES-RELIC-01、ES-EVENT-01 |
+| Run / **Relic** · Map · **Encounter** | `systems/relics.js`（6 个，2026-12-14，REVIEW）/ `config/stages.js` / — | 🟡 | ES-EVENT-01 |
 | Progression / 全部 | 只有 `systems/save.js` 的金币和解锁 | ⬜ | M11：ES-CODEX-01、ES-LAB-01、ES-TALENT-01、ES-CHAR-01/02、ES-RUNE-01 |
 | Presentation | Phaser 场景 + `combat.js` 特效工具 + `death-fx.js` + `sound.js` | ✅ | M06（Codex） |
 | Data | `config/*.js` | ✅ | 新系统一律先写 config |
@@ -573,10 +573,10 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | | ES-CORE-01 | M13 | 逻辑 / 表现随机源分离、种子 → `core/rng.js` | — |
 | | ES-SAVE-02 | M08 | 存档版本迁移链（v1 → v2：加 codex / research / talents / relics / characters 字段）→ `save.js MIGRATIONS` | — |
 | | ES-SET-01 | M07 | 设置：特效强度、震动、伤害数字 → `systems/settings.js`（界面是功能占位，交给 Codex） | — |
-| **B 局内构筑** | ES-RES-01 | M01/M03 | 元素共鸣框架（6 阶，HUD 显示） | A |
-| | ES-RELIC-01 | M12 | 遗物框架 + 第一批 6 个；精英宝箱改三选一 | ES-CORE-02 |
-| | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 | — |
-| | ES-REPORT-02 | M04/M07 | 构筑分析补全 | ES-CORE-02 |
+| **B 局内构筑** ✅ REVIEW | ES-RES-01 | M01/M03 | 元素共鸣框架（6 阶，HUD 显示）→ `config/resonance.js` `systems/resonance.js`；点数来源含觉醒 +1；各阶正式效果待设计（RES_TIERS） | A |
+| | ES-RELIC-01 | M12 | 遗物框架 + 第一批 6 个；精英宝箱改三选一 → `config/relics.js` `systems/relics.js`（数值试验值） | ES-CORE-02 |
+| | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 → `UpgradeSystem` + 升级界面工具栏（每局次数试验值 2 / 1 / 2，待天赋线） | — |
+| | ES-REPORT-02 | M04/M07 | 构筑分析补全 → 每分钟伤害、构筑路径、遗物贡献、共鸣、最高连锁（新发现 / 历史收藏待 C） | ES-CORE-02 |
 | **C 探索与长期** | ES-CODEX-01 | M11 | 元素图鉴与发现（含形态印记） | ES-CORE-02、ES-SAVE-02 |
 | | ES-LAB-01 | M11 | 元素研究院（研究等级解锁路线、融合、遗物） | ES-CODEX-01 |
 | | ES-TALENT-01 | M11 | 全局天赋六线（命运线给刷新 / 锁定 / 放逐次数） | ES-DRAFT-02 |
