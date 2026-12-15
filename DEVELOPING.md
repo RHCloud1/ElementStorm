@@ -21,7 +21,7 @@
   - 击败关底 Boss 通关，目前 7 个主题关卡，第 8 关起噩梦循环。
 - **进度**：
   - 战斗体系、关卡、存档、音效（合成）、Logo、APK 都已完成。
-  - 已发布到 **v0.1.4**（12-15）。之后的「本局屏蔽融合 / 天雷选目标 / 暗按等级牵引 / 光守截光 / 九元素普通专精」已推送、**还没构建**，下一版是 v0.1.5。最新状态和 CI 情况看 `PROJECT_GUIDE.md` §0 表格「下一步」一行。
+  - 已发布到 **v0.1.6**（12-15）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
 - **还没做**：风守 / 冰守主动、毒酸性 + 金属锈蚀、风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
@@ -188,6 +188,11 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 存档：快照里每个技能的 `spec` 字段（值是技能 id）；有内部状态的（土岩甲层数）放 `saveState`。
 - 新增 / 改一个专精：改 `config/specs.js` → 技能类里读 mod → `check-spec.mjs` 加机制用例。
 
+### 6.2c 移植 Codex 试映特效（fx-pen / fx-ports）
+- Codex 的演出常先做在独立试映页（`tools/evolution`、`tools/fusion-lab`，canvas 2D）。接入时**画面也要搬**，不能只接玩法（12-15 负责人指出过）。
+- 画笔 `systems/fx-pen.js`：和试映同名的 `line / ball / glow / poly / star / ribbon / arc` + `save / restore / translate / rotate / scale`，可以逐行对照搬；`glow` 用 'glow' 贴图代替径向渐变；三层：`add()` 人物上方 ADD、`normal()` 人物上方普通、`floor()` 地面 ADD。
+- 移植代码放 `systems/fx-ports.js`，`ElementArt.update` 只负责分派（ElementArt 是 Codex 的文件，尽量少改）。数量按 `art.q`（特效档位）缩减。
+
 ### 6.3 起始元素与觉醒
 - 在 `config/mains.js` 配置。觉醒 mods 由 `WeaponBase.awakenWith` 合并：`xxxMul` 相乘，`xxxAdd` 相加，其他键直接覆盖；伤害倍数相乘。
 - 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在。
@@ -287,7 +292,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | v0.1.2（12-14） | 土系反比例击退 + 冻土玄冰阵、黑洞视界、暴风雨（风+水）、音效重做；设计指导第一批（升级卡排版、觉醒攻守、火守 / 土攻 / 电守） |
 | v0.1.3（12-14） | 路线图 A 底座 / B 局内构筑 / C 图鉴研究院天赋 + Codex 音效 / 特效两版 |
 | v0.1.4（12-15） | 性能、无尽模式、精英词缀、3 星评价、第三轮实验开关（默认关） |
-| 下一版 v0.1.5（未构建） | 本局屏蔽融合、天雷选目标、暗按等级牵引、光守截光、九元素普通专精 |
+| v0.1.5（12-15） | 本局屏蔽融合、天雷选目标、暗按等级牵引、光守截光、九元素普通专精 |
+| v0.1.6（12-15） | 风守 / 冰守主动、毒酸性 + 金属锈蚀、Codex 试映特效移植（fx-pen / fx-ports）、水波去重 + 叠浪、暗冰极寒奇点、水毒蚀潮 |
 
 - 新的一批改动的流程：
   1. 改代码、写或更新 `check-<日期>.mjs`。
