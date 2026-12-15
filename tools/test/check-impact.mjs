@@ -124,7 +124,10 @@ try {
         if (acts) for (const f of acts) f();
         I.tick();
       }
-      return { step: I.step, ms: Math.round(gs().run.time * 1000) };
+      const r = { step: I.step, ms: Math.round(gs().run.time * 1000) };
+      // 截图：上一帧刚渲染完，同一个任务里直接读 canvas（帧循环停着时浏览器合成截图可能等不到新帧而超时）
+      if (render) r.png = game.canvas.toDataURL('image/png');
+      return r;
     };
 
     const still = (e, hp) => { e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = hp; return e; };
@@ -235,9 +238,9 @@ try {
       if (mode === 'base') {
         for (const [phase, st] of Object.entries(plan.shots)) {
           const at = await page.evaluate((s) => window.__imp.runTo(s, true), st);
-          await page.waitForTimeout(60);
           const file = `impact-${name}-${phase}-${at.ms}ms.png`;
-          await page.screenshot({ path: `${out}/${file}` });
+          fs.writeFileSync(`${out}/${file}`, Buffer.from(at.png.split(',')[1], 'base64'));
+          delete at.png;
           report.shots.push(file);
           shots[phase] = at;
         }
