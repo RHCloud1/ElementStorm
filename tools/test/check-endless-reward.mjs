@@ -105,7 +105,8 @@ try {
   report.at30 = await at(1800);
   report.at35 = await at(2100);
   report.at40 = await at(2400);
-  await page.waitForTimeout(300); // HUD 下一帧刷新
+  // HUD 在 CI 负载下可能要几百毫秒才刷新：等到文字变成 45:00 档（最多 3 秒）
+  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return h && h.endlessText && h.endlessText.text.startsWith('下一档 45:00'); }, null, { timeout: 3000 }).catch(() => {});
   // HUD 下一档（截图）
   report.hud = await page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { visible: h.endlessText.visible, text: h.endlessText.text }; });
   await page.waitForTimeout(300);
