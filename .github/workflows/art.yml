@@ -22,6 +22,8 @@ jobs:
           python3 tools/art/logo_from_image.py
       - name: Generate HUD assets (T-024A / T-031 fusions)
         run: python3 tools/art/hud_assets.py
+      - name: Generate world sprites (T-034)
+        run: python3 tools/art/world_assets.py
       - uses: actions/upload-artifact@v4
         with:
           name: ElementStorm-art
@@ -30,3 +32,4 @@ jobs:
             www/assets/icon.png
             www/assets/sprites/logo.png
             www/assets/hud/
+            www/assets/world/
