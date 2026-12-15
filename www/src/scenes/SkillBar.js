@@ -46,6 +46,11 @@ export function loadHudAssets(scene) {
   // 框按 2 倍显示尺寸栅格化（无尽副格 60 → 128；起始菱形 112 → 256），角标 64×44
   for (const k of SVG_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'frame-starter' ? { width: 256, height: 256 } : { width: 128, height: 128 });
   for (const k of BADGE_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'badge-level' ? { width: 64, height: 64 } : { width: 128, height: 88 });
+  // T-024B：v4 顶栏、清场胶囊、主动圆钮、摇杆（docs/art/hud-v4，按约 2 倍显示尺寸栅格化）
+  const V4 = { stats: [520, 112], kills: [72, 72], coin: [68, 68], pause: [120, 120], 'xp-track': [1376, 52], 'xp-fill': [1152, 24],
+    'active-ice': [252, 252], 'active-wind': [252, 252], 'active-cd': [252, 252], 'clear-ready': [300, 152], 'clear-off': [300, 152],
+    'stick-base': [328, 328], 'stick-cap': [128, 128] };
+  for (const [k, [w, h]] of Object.entries(V4)) L.svg('hud4-' + k, `assets/hud/${k}.svg`, { width: w, height: h });
   // 其他融合配方按源元素换色用的 SVG 原文
   L.text('hud-svg-frame-fusion', 'assets/hud/frame-fusion.svg');
   L.text('hud-svg-badge-fusion', 'assets/hud/badge-fusion.svg');
@@ -65,6 +70,18 @@ export const BAR_LAYOUT = {
     active: { x: 628, y: 822 }, clear: { x: 625, y: 938 },
   },
 };
+
+// T-024B 安全区：底部被挡超过预留时整组（底板 + 清场 / 主动）上移 dy
+export function barLayout(mode, dy = 0) {
+  const L = BAR_LAYOUT[mode];
+  if (!dy) return L;
+  const up = ([x, y]) => [x, y - dy];
+  return {
+    ...L,
+    plate: { ...L.plate, y: L.plate.y - dy }, starter: { ...L.starter, y: L.starter.y - dy }, slots: L.slots.map(up),
+    count: { ...L.count, y: L.count.y.map((y) => y - dy) }, active: { ...L.active, y: L.active.y - dy }, clear: { ...L.clear, y: L.clear.y - dy },
+  };
+}
 
 const LV_MAX_COLOR = '#ff9a2e';
 const LV_COLOR = '#fff8eb';
@@ -89,7 +106,7 @@ export class SkillBar {
     this.starterInfo = null;
   }
 
-  get layout() { return BAR_LAYOUT[this.mode || 'stage']; }
+  get layout() { return barLayout(this.mode || 'stage', this.dy || 0); }
 
   // 每帧调用：签名没变就什么都不做
   update(gs) {
@@ -103,10 +120,13 @@ export class SkillBar {
     let sig = `${mode}|${w.starter}:${main ? main.level + ':' + main.awaken : '-'}|${st.slots}|${st.elements}|${st.specs}|${st.blocked}|`;
     for (const i of list) sig += `${i.id}:${i.level}:${i.spec ? i.spec.key : ''}:${i.fusion ? i.fusion.key || i.fusion.name : ''},`;
     sig += Object.keys(this.fusionTex).filter((k) => this.fusionTex[k].ready).join(',');
+    const dy = this.shiftFor ? this.shiftFor(mode) : 0;
+    sig += `|dy${dy}`;
     if (sig === this.sig) return;
     this.sig = sig;
-    if (mode !== this.mode) {
+    if (mode !== this.mode || dy !== this.dy) {
       this.mode = mode;
+      this.dy = dy;
       this.slotState = [];
       this.build();
     }

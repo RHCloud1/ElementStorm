@@ -3,6 +3,7 @@
 //   每个用例都从独立新局开始（新局清场价格回到 50），初始 100 金币。
 //   反例（金币 / 清场次数 / 冷却都不变）：从区外划入、Codex 复现路径 (80,470)→(313,505)、按下后滑出再入、
 //     旧矩形角落 (340,533)、双指交叉（A 摇杆划到按钮上松开、B 在按钮上按着滑走）、touchcancel、按住时窗口失焦。
+//   T-024B：清场换成胶囊后热区跟胶囊（外扩 6），旧矩形角落 (340,533) 仍在热区外。
 //   正例：新局中心轻点只扣 50 一次、进冷却；冷却内再点不扣。
 //   暂停按钮：划入不打开，轻点打开。主动按钮：热区和摇杆排除同一个圆。
 //   主线（四格）和续战无尽（八格，按钮挪位）各测一遍。
@@ -255,19 +256,18 @@ try {
   // 主动按钮：热区 = 摇杆排除（同一个圆），圆外一点归摇杆
   const geo = await page.evaluate(() => {
     const h = window.__ES.scene.getScene('Hud');
+    // 每个按钮：右边缘和上边缘内外各 1 像素，hitButton（摇杆排除）和按钮自己的热区回调结论一致
     return h.tapButtons.map((t) => {
       const b = t.btn;
-      const inside = h.hitButton(b.x + t.r - 1, b.y);
-      const outside = h.hitButton(b.x + t.r + 1, b.y);
-      const hit = b.input && b.input.hitArea ? b.input.hitArea.radius : null;
-      return { x: b.x, y: b.y, r: t.r, hitArea: hit, inside, outside, visible: b.visible };
+      const ex = t.r || t.w / 2, ey = t.r || t.h / 2;
+      const own = (dx, dy) => !!b.input.hitAreaCallback(b.input.hitArea, dx + b.width / 2, dy + b.height / 2);
+      const pts = [[ex - 1, 0, true], [ex + 1, 0, false], [0, -(ey - 1), true], [0, -(ey + 1), false]];
+      const bad = pts.filter(([dx, dy, want]) => h.hitButton(b.x + dx, b.y + dy) !== (want && b.visible) || own(dx, dy) !== want);
+      return { x: b.x, y: b.y, r: t.r, w: t.w, h: t.h, visible: b.visible, bad };
     });
   });
   report.geometry = geo;
-  for (const g of geo) {
-    if (g.hitArea !== g.r) errs.push('button hit area differs from shared radius ' + JSON.stringify(g));
-    if (g.visible && (!g.inside || g.outside)) errs.push('hitButton disagrees with button circle ' + JSON.stringify(g));
-  }
+  for (const g of geo) if (g.bad.length) errs.push('hitButton / button hit area disagree ' + JSON.stringify(g));
 } catch (e) {
   errs.push(String(e.stack || e));
 }

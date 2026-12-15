@@ -12,9 +12,13 @@ export class InputController {
     this.stickX = 0; // 摇杆偏移，已限制在半径内
     this.stickY = 0;
 
-    this.base = scene.add.circle(0, 0, JOYSTICK.radius, 0xffffff, 0.08)
-      .setStrokeStyle(3, 0xffffff, 0.25).setScrollFactor(0).setDepth(DEPTH.joystick).setVisible(false);
-    this.knob = scene.add.circle(0, 0, JOYSTICK.knobRadius, 0xffffff, 0.35)
+    // T-024B：v4 摇杆皮（外 164、内 64，低对比蓝灰半透明）；只换外观，起点 / 死区 / 速度照旧。没加载到皮就用原来的圆
+    const skin = scene.textures.exists('hud4-stick-base') && scene.textures.exists('hud4-stick-cap');
+    this.base = (skin ? scene.add.image(0, 0, 'hud4-stick-base').setDisplaySize(164, 164)
+      : scene.add.circle(0, 0, JOYSTICK.radius, 0xffffff, 0.08).setStrokeStyle(3, 0xffffff, 0.25))
+      .setScrollFactor(0).setDepth(DEPTH.joystick).setVisible(false);
+    this.knob = (skin ? scene.add.image(0, 0, 'hud4-stick-cap').setDisplaySize(64, 64)
+      : scene.add.circle(0, 0, JOYSTICK.knobRadius, 0xffffff, 0.35))
       .setScrollFactor(0).setDepth(DEPTH.joystick + 1).setVisible(false);
 
     scene.input.on('pointerdown', this.onDown, this);

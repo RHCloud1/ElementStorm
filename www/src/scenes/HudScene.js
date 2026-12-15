@@ -1,6 +1,7 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL, SPEC_COLOR, ACTIVE_COLOR } from '../config/game.js';
-import { SkillBar, BAR_LAYOUT } from './SkillBar.js';
+import { SkillBar, barLayout, HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -41,23 +42,39 @@ function elementLine(def) {
 
 const XP_BAR_H = 10;
 const MAX_SKILL_ICONS = 10;
-const CLEAR_R = 60;          // 一键清场按钮半径
-const CLEAR_HIT = CLEAR_R + 10; // T-029：清场热区（按下、松开、摇杆排除共用这一个圆）
+const CLEAR_R = 60;          // 旧圆形清场按钮半径（T-024B 起换成 v4 胶囊）
+const CLEAR_W = 150;         // T-024B：清场胶囊 150×76（hud-v4）
+const CLEAR_H = 76;
+const CLEAR_PAD = 6;         // 热区比胶囊外扩一圈（T-029：按下、松开、摇杆排除共用这一个形状）
 const CLEAR_X = GAME_WIDTH - 96;
 const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
-const ACT_R = 52;            // 主动专精按钮（ES-ACT-01），在清场按钮上面
-const ACT_HIT = ACT_R + 10;
+const ACT_R = 63;            // 主动专精按钮（ES-ACT-01），在清场按钮上面；T-024B：v4 圆钮直径 126
+const ACT_HIT = ACT_R;
 const ACT_X = GAME_WIDTH - 96;
 const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
 const OLD_SKILL_ROW = false; // 左上旧技能排（T-019 角标版）：T-024A 换成底栏 SkillBar，代码保留不显示
-const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
-const PAUSE_Y = 172;
-const PAUSE_R = 24;
-const PAUSE_HIT = PAUSE_R + 12;
-const DEBUG_X = GAME_WIDTH - 104;  // 测试技能面板按钮（暂停按钮左边）
-const DEBUG_Y = 172;
+const PAUSE_X = 676;          // T-024B：暂停按钮在顶栏右端（hud-v4，显示 60，热区 72）
+const PAUSE_Y = 40;
+const PAUSE_R = 30;
+const PAUSE_HIT = 36;
+const DEBUG_X = 596;          // 测试技能面板按钮（暂停按钮左边）
+const DEBUG_Y = 40;
+const XP_X = 116;             // T-024B：经验槽 (360,94) 688×26，填充左端 116、宽 576、高 12；等级牌 (62,94)
+const XP_Y = 94;
+const XP_W = 576;
+// 长数字压成「万」（最多一位小数），暂停页保留精确值
+function shortNum(n) {
+  if (n < 10000) return String(n);
+  const w = n / 10000;
+  return (w >= 100 ? Math.floor(w) : Math.floor(w * 10) / 10) + '万';
+}
+// 文字超过 maxW 时等比缩小（不换字号，避免抖动）
+function fitText(t, maxW) {
+  t.setScale(1);
+  if (t.width > maxW) t.setScale(maxW / t.width);
+}
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
@@ -105,21 +122,33 @@ export class HudScene extends Phaser.Scene {
     // 暗角：最底层，压暗屏幕四周，把视线集中到中间
     this.add.image(0, 0, 'vignette').setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
 
-    // 经验条：细条 + 发光的前端
-    this.add.rectangle(0, 0, GAME_WIDTH, XP_BAR_H, HEX.uiPanel, 0.9).setOrigin(0, 0);
-    this.xpFill = this.add.rectangle(0, 0, GAME_WIDTH, XP_BAR_H, HEX.xp, 1).setOrigin(0, 0);
-    this.xpTip = this.add.image(0, XP_BAR_H / 2, 'glow').setTint(HEX.xp).setBlendMode(ADD)
-      .setScale(0.5, 0.25).setAlpha(0.9);
-
-    const label = { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim };
-    const value = { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText };
-
-    this.timeText = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 18, '', {
-      fontFamily: FONT, fontSize: '44px', fontStyle: 'bold', color: CSS.uiText,
-    }).setOrigin(0.5, 0).setStroke(CSS.void, 6);
-
-    this.add.text(24, XP_BAR_H + 18, '击杀', label);
-    this.killText = this.add.text(24, XP_BAR_H + 44, '', value).setStroke(CSS.void, 5);
+    // T-024B 顶栏（hud-v4）：左统计板（击杀 / 金币）、中间时钟 + 关名、右暂停；下面经验槽 + 等级牌。
+    // 安全区：顶部被挡超过预留时整条顶栏（含暂停热区）下移
+    this.safe = safeInsets(this.game);
+    this.topDy = safeShift(this.safe.top, SAFE_RESERVE.top);
+    const T = this.topDy;
+    this.topBar = this.add.container(0, T);
+    // 经验条上方深蓝 → 透明短渐变
+    const shade = this.add.graphics();
+    for (let i = 0; i < 8; i++) shade.fillStyle(0x060c1c, 0.5 * (1 - i / 8)).fillRect(0, -T + (i * (124 + T)) / 8, GAME_WIDTH, (124 + T) / 8 + 1);
+    const statsBg = this.add.image(142, 40, 'hud4-stats').setDisplaySize(260, 56);
+    const killIcon = this.add.image(38, 40, 'hud4-kills').setDisplaySize(36, 36);
+    this.goldIcon = this.add.image(159, 40, 'hud4-coin').setDisplaySize(34, 34);
+    const stat = { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#fff8eb' };
+    this.killText = this.add.text(60, 40, '', stat).setOrigin(0, 0.5).setStroke(CSS.void, 2);
+    this.goldText = this.add.text(180, 40, '', stat).setOrigin(0, 0.5).setStroke(CSS.void, 2);
+    this.timeText = this.add.text(GAME_WIDTH / 2, 30, '', {
+      fontFamily: FONT, fontSize: '42px', fontStyle: 'bold', color: '#fff8eb',
+    }).setOrigin(0.5).setStroke(CSS.void, 3);
+    const xpTrack = this.add.image(GAME_WIDTH / 2, XP_Y, 'hud4-xp-track').setDisplaySize(688, 26);
+    this.xpFill = this.add.image(XP_X, XP_Y, 'hud4-xp-fill').setOrigin(0, 0.5).setDisplaySize(XP_W, 12);
+    this.xpFillTexW = this.xpFill.frame.width;
+    this.xpTip = this.add.image(XP_X, XP_Y, 'glow').setTint(0xb4fffa).setBlendMode(ADD).setScale(0.32, 0.22).setAlpha(0.95);
+    this.levelText = this.add.text(55, XP_Y, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' })
+      .setOrigin(0.5).setStroke(CSS.void, 2);
+    this.topBar.add([shade, statsBg, killIcon, this.goldIcon, this.killText, this.goldText, this.timeText, xpTrack, this.xpFill, this.xpTip, this.levelText]);
+    this.shownKills = -1;
+    this.shownTime = '';
     // 元素共鸣阶数（ES-RES-01，功能占位，外观交给 Codex）
     this.resSig = null;
     // 图鉴新发现提示（ES-CODEX-01，功能占位）
@@ -127,17 +156,13 @@ export class HudScene extends Phaser.Scene {
     // 性能面板（ES-PERF-03，只在测试版、暂停菜单里打开）
     this.perfText = this.add.text(16, GAME_HEIGHT - 16, '', { fontFamily: FONT, fontSize: '17px', color: '#9fe8a8' }).setOrigin(0, 1).setStroke(CSS.void, 4).setVisible(false);
     this.perfT = 0;
-    this.charText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 60 : 16), '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
+    this.charText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 60 : 16) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
     this.discoverText = this.add.text(GAME_WIDTH / 2, 290, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
     this.discoverQueue = [];
     this.discoverT = 0;
-    this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10), '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
+    this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
 
-    this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
-    // 发光文字需要 padding（否则模糊阴影被裁成方块），x 相应右移
-    this.levelText = this.add.text(GAME_WIDTH - 24 + 16, XP_BAR_H + 44 - 16, '', { ...value, color: CSS.uiAccent })
-      .setOrigin(1, 0).setPadding(16).setShadow(0, 0, CSS.uiAccent, 10, false, true);
 
     // 玩家脚下血条
     this.hpBg = this.add.rectangle(0, 0, HP_BAR_W + 4, HP_BAR_H + 4, HEX.void, 0.85).setOrigin(0.5);
@@ -185,29 +210,27 @@ export class HudScene extends Phaser.Scene {
     this.skillSig = '';
     // 战斗底栏（T-024A）：主线四格 / 无尽八格，模式变化时清场 / 主动按钮一起挪位
     this.skillBar = new SkillBar(this);
+    this.skillBar.shiftFor = (mode) => this.bottomShift(mode);
     this.barMode = null;
-
-    // 金币（右上，技能栏同一行）
-    this.goldText = this.add.text(GAME_WIDTH - 24, SKILL_Y, '', {
-      fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold,
-    }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
-    this.goldIcon = this.add.image(0, SKILL_Y, 'coin').setScale(0.95);
+    this.barDy = 0;
     this.shownGold = -1;
 
-    // 一键清场按钮（右下）：花金币清掉屏幕内的怪；冷却中显示秒数，金币不够变灰
+    // 一键清场按钮（右下，T-024B v4 胶囊）：就绪金边；金币不够灰边红价；冷却只显示秒数
     const cb = this.add.container(CLEAR_X, CLEAR_Y);
-    this.clearGlow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale((CLEAR_R * 2.6) / 128).setAlpha(0.25);
-    this.clearBg = this.add.circle(0, 0, CLEAR_R, HEX.uiPanel2, 0.92).setStrokeStyle(3, HEX.gold, 1);
-    this.clearLabel = this.add.text(0, -14, '清场', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
-    this.clearCostText = this.add.text(8, 20, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
-    this.clearCoin = this.add.image(-22, 20, 'coin').setScale(0.6);
-    this.clearCdText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: CSS.uiText })
-      .setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
+    this.clearGlow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(2.0, 1.1).setAlpha(0.18);
+    this.clearBg = this.add.image(0, 0, 'hud4-clear-ready').setDisplaySize(CLEAR_W, CLEAR_H);
+    this.clearBgState = 'ready';
+    this.clearLabel = this.add.text(0, -13, '清场', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(0.5).setStroke(CSS.void, 2);
+    this.clearCoin = this.add.image(-16, 17, 'hud4-coin').setDisplaySize(22, 22);
+    this.clearCostText = this.add.text(-2, 17, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0, 0.5).setStroke(CSS.void, 2);
+    this.clearCdText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#fff8eb' })
+      .setOrigin(0.5).setStroke(CSS.void, 2).setVisible(false);
     const cface = this.add.container(0, 0, [this.clearGlow, this.clearBg, this.clearLabel, this.clearCoin, this.clearCostText, this.clearCdText]);
     cb.add(cface);
     this.tapButtons = [];
-    // T-029：只有同一根手指在清场圈内按下、没取消、在圈内松开才扣钱（以前只看松开，拖摇杆滑过来也会成交）
-    this.bindTap(cb, CLEAR_HIT, () => {
+    // T-029：只有同一根手指在清场热区内按下、没取消、在热区内松开才扣钱（以前只看松开，拖摇杆滑过来也会成交）
+    // T-024B：热区跟着胶囊轮廓（外扩 CLEAR_PAD）
+    this.bindTap(cb, { w: CLEAR_W + CLEAR_PAD * 2, h: CLEAR_H + CLEAR_PAD * 2 }, () => {
       const gs = this.gs;
       if (gs && gs.clearScreen && this.gameRunning()) gs.clearScreen();
     }, cface);
@@ -218,17 +241,14 @@ export class HudScene extends Phaser.Scene {
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
 
     // 暂停按钮（右上，金币下面）：继续 / 保存并退出 / 放弃本局
-    const pb = this.add.container(PAUSE_X, PAUSE_Y);
-    const pbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.uiBorder, 1);
-    const bar1 = this.add.rectangle(-6, 0, 6, 20, HEX.uiText, 0.9);
-    const bar2 = this.add.rectangle(6, 0, 6, 20, HEX.uiText, 0.9);
-    pb.add([pbg, bar1, bar2]);
+    const pb = this.add.container(PAUSE_X, PAUSE_Y + this.topDy);
+    pb.add(this.add.image(0, 0, 'hud4-pause').setDisplaySize(PAUSE_R * 2, PAUSE_R * 2));
     this.bindTap(pb, PAUSE_HIT, () => this.openPause());
     this.pauseBtn = pb;
     // 测试用技能面板按钮
     if (DEBUG_PANEL) {
-      const db = this.add.container(DEBUG_X, DEBUG_Y);
-      const dbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.gold, 0.9);
+      const db = this.add.container(DEBUG_X, DEBUG_Y + this.topDy);
+      const dbg = this.add.circle(0, 0, 24, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.gold, 0.9);
       const dt = this.add.text(0, 0, '技', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
       db.add([dbg, dt]);
       this.bindTap(db, PAUSE_HIT, () => this.openDebug());
@@ -258,9 +278,11 @@ export class HudScene extends Phaser.Scene {
     const names = {};
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
     for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
-    this.add.text(GAME_WIDTH / 2, XP_BAR_H + 70, `第 ${st.n} 关 · ${st.title}`, {
-      fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
-    }).setOrigin(0.5, 0).setStroke(CSS.void, 4);
+    // T-024B：关名在时钟下面 (360,65)
+    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.solo ? '无尽挑战' : `第 ${st.n} 关 · ${st.title}`, {
+      fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd',
+    }).setOrigin(0.5).setStroke(CSS.void, 2);
+    fitText(this.stageName, 260);
     if (this.gs.run.time > 3) return; // 继续上一局时不再弹横幅
     const y = GAME_HEIGHT * 0.3;
     const accent = '#' + st.accent.toString(16).padStart(6, '0');
@@ -322,11 +344,26 @@ export class HudScene extends Phaser.Scene {
 
   // T-029：圆形热区（和 hitButton 摇杆排除同一个圆）；同一指针、同一次按下（downTime）、没被 touchcancel、
   // 中途没滑出、在圈内松开才算一次点击。face 是按下缩小的那层（缩外层会把热区一起缩掉）
-  bindTap(btn, r, onTap, face) {
-    btn.setSize(r * 2, r * 2).setInteractive({
-      hitArea: new Phaser.Geom.Circle(r, r, r), hitAreaCallback: Phaser.Geom.Circle.Contains, useHandCursor: true,
+  // shape：数字 = 圆半径；{ w, h } = 横向胶囊（两端半圆，半径 h/2）
+  bindTap(btn, shape, onTap, face) {
+    const tap = { btn, face, armed: null };
+    if (typeof shape === 'number') {
+      tap.r = shape;
+      tap.contains = (dx, dy) => dx * dx + dy * dy <= shape * shape;
+      btn.setSize(shape * 2, shape * 2);
+    } else {
+      const { w, h } = shape;
+      const rr = h / 2, half = w / 2 - rr;
+      tap.w = w; tap.h = h;
+      tap.contains = (dx, dy) => { const ex = Math.max(0, Math.abs(dx) - half); return ex * ex + dy * dy <= rr * rr; };
+      btn.setSize(w, h);
+    }
+    // 容器热区坐标从左上角算（displayOrigin = 一半宽高）
+    btn.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(0, 0, btn.width, btn.height),
+      hitAreaCallback: (area, x, y) => tap.contains(x - btn.width / 2, y - btn.height / 2),
+      useHandCursor: true,
     });
-    const tap = { btn, r, face, armed: null };
     btn.tap = tap;
     btn.on('pointerdown', (p) => {
       tap.armed = { id: p.id, at: p.downTime };
@@ -355,7 +392,7 @@ export class HudScene extends Phaser.Scene {
 
   inTap(tap, x, y) {
     const b = tap.btn;
-    return b.visible && (x - b.x) ** 2 + (y - b.y) ** 2 <= tap.r * tap.r;
+    return b.visible && tap.contains(x - b.x, y - b.y);
   }
 
   // 战斗在跑（没暂停、没弹选卡 / 暂停页）
@@ -376,7 +413,7 @@ export class HudScene extends Phaser.Scene {
   showWarnings() {
     const list = this.gs && this.gs.restoreWarnings;
     if (!list || !list.length) return;
-    const t = this.add.text(GAME_WIDTH / 2, XP_BAR_H + 110, list.join('\n'), {
+    const t = this.add.text(GAME_WIDTH / 2, 170 + (this.topDy || 0), list.join('\n'), {
       fontFamily: FONT, fontSize: '22px', color: '#ffd166', align: 'center',
       wordWrap: { width: GAME_WIDTH - 60, useAdvancedWrap: true }, backgroundColor: '#000000cc', padding: { x: 16, y: 10 },
     }).setOrigin(0.5, 0);
@@ -398,12 +435,15 @@ export class HudScene extends Phaser.Scene {
     const run = gs.run;
     const p = gs.player;
 
-    const k = Math.min(1, run.xp / run.xpNext);
-    this.xpFill.scaleX = k;
-    this.xpTip.x = GAME_WIDTH * k;
-    this.levelText.setText(String(run.level));
-    this.timeText.setText(formatTime(run.time));
-    this.killText.setText(String(run.kills));
+    // 经验：按比例裁填充纹理（满级不溢出），末端高光同步，0 时隐藏
+    const k = Math.max(0, Math.min(1, run.xp / run.xpNext));
+    this.xpFill.setCrop(0, 0, this.xpFillTexW * k, this.xpFill.frame.height).setVisible(k > 0);
+    this.xpTip.setX(XP_X + XP_W * k).setVisible(k > 0.01);
+    this.levelText.setText('Lv.' + run.level);
+    fitText(this.levelText, 70);
+    const tt = formatTime(run.time);
+    if (tt !== this.shownTime) { this.shownTime = tt; this.timeText.setText(tt); fitText(this.timeText, 168); }
+    if (run.kills !== this.shownKills) { this.shownKills = run.kills; this.killText.setText(shortNum(run.kills)); fitText(this.killText, 76); }
     if (DEBUG_PANEL && gs.perf) {
       const on = !!Save.data.perfHud;
       if (this.perfText.visible !== on) this.perfText.setVisible(on);
@@ -470,10 +510,16 @@ export class HudScene extends Phaser.Scene {
   // 底栏模式变化（开局 / 通关续打无尽）：清场、主动按钮挪到 hud-v2 §01 的位置，热区同一份坐标；性能文字放到底板上面
   placeControls(mode) {
     this.barMode = mode;
-    const L = BAR_LAYOUT[mode || 'stage'];
+    this.barDy = this.bottomShift(mode);
+    const L = barLayout(mode || 'stage', this.barDy);
     this.clearBtn.setPosition(L.clear.x, L.clear.y);
     this.actBtn.setPosition(L.active.x, L.active.y);
     this.perfText.setY(L.plate.y - 8);
+  }
+
+  // 底部被挡超过本模式预留（主线 42 / 无尽 46）时，底板与右侧两键一起上移「超出值 + 8」
+  bottomShift(mode) {
+    return safeShift(this.safe ? this.safe.bottom : 0, SAFE_RESERVE[mode || 'stage']);
   }
 
   // 技能栏：只有技能 / 等级 / 融合变化时才重画（旧的左上技能排，OLD_SKILL_ROW 关掉时不画）
@@ -514,13 +560,16 @@ export class HudScene extends Phaser.Scene {
   // 金币数与清场按钮状态
   // 主动专精按钮（ES-ACT-01）：有主动时才显示；按下即施放（冷却中无效，不会连发）；冷却中显示剩余秒数
   makeActiveButton() {
+    // T-024B v4：圆钮直径 126（active-ice / active-wind，冷却 active-cd），中央九元素图集冰 / 风，显示 100；
+    // 冷却时图标 58% 不透明，秒数在中心下方 31，剩余弧 12 点起顺时针、半径 60、线宽 5
     const c = this.add.container(ACT_X, ACT_Y).setVisible(false);
-    this.actGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale((ACT_R * 2.6) / 128).setAlpha(0.25);
-    this.actBg = this.add.circle(0, 0, ACT_R, HEX.uiPanel2, 0.92).setStrokeStyle(3, HEX.uiBorder, 1);
+    this.actGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale((ACT_R * 2.4) / 128).setAlpha(0.25);
+    this.actBg = this.add.image(0, 0, 'hud4-active-ice').setDisplaySize(ACT_R * 2, ACT_R * 2);
+    this.actIcon = this.add.image(0, 0, 'hud-elements', HUD_ELEMENT_FRAME.ice).setDisplaySize(100, 100);
     this.actArc = this.add.graphics();
-    this.actLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
-    this.actCd = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
-    const face = this.add.container(0, 0, [this.actGlow, this.actBg, this.actArc, this.actLabel, this.actCd]);
+    this.actLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5).setVisible(false);
+    this.actCd = this.add.text(0, 31, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0.5).setStroke(CSS.void, 3).setVisible(false);
+    const face = this.add.container(0, 0, [this.actGlow, this.actBg, this.actIcon, this.actArc, this.actLabel, this.actCd]);
     c.add(face);
     // 主动按下即放（ES-ACT-01 手感不变），热区和摇杆排除同一个圆；松开只复原
     this.bindTap(c, ACT_HIT, () => {}, face);
@@ -538,45 +587,54 @@ export class HudScene extends Phaser.Scene {
     const cfg = a && a.cfg;
     this.actBtn.setVisible(!!cfg);
     if (!cfg) return;
-    const color = cfg.active === 'gale' ? HEX.wind : HEX.ice;
-    const css = '#' + color.toString(16).padStart(6, '0');
+    const wind = cfg.active === 'gale';
+    const color = wind ? HEX.wind : HEX.ice;
     const cd = a.cd > 0;
-    this.actLabel.setText(cfg.short).setVisible(!cd).setColor(css);
+    const bg = cd ? 'hud4-active-cd' : wind ? 'hud4-active-wind' : 'hud4-active-ice';
+    if (this.actBg.texture.key !== bg) this.actBg.setTexture(bg).setDisplaySize(ACT_R * 2, ACT_R * 2);
+    const fr = HUD_ELEMENT_FRAME[wind ? 'wind' : 'ice'];
+    if (this.actIcon.frame.name !== fr) this.actIcon.setFrame(fr).setDisplaySize(100, 100);
+    this.actIcon.setAlpha(cd ? 0.58 : 1);
+    this.actLabel.setText(cfg.short); // 文字名留给测试 / 读屏，v4 用图标
     this.actCd.setVisible(cd).setText(cd ? String(Math.ceil(a.cd)) : '');
-    this.actBg.setStrokeStyle(3, cd ? HEX.uiBorder : color, 1);
-    this.actGlow.setTint(color).setAlpha(cd ? 0.04 : 0.2 + 0.08 * Math.sin(this.time.now / 300) + this.actFlash * 0.4);
-    this.actFlash = Math.max(0, this.actFlash - 0.05);
-    // 冷却进度弧：从满圈收到 0
+    // 就绪只亮一次（冷却结束那一下 + 施放闪光），平时不呼吸
+    if (this.actWasCd && !cd) this.actFlash = 1;
+    this.actWasCd = cd;
+    this.actGlow.setTint(color).setAlpha(cd ? 0 : this.actFlash * 0.5);
+    this.actFlash = Math.max(0, this.actFlash - 0.04);
+    // 剩余弧：12 点起顺时针，随冷却缩短
     const g = this.actArc;
     g.clear();
     if (cd) {
-      g.lineStyle(5, color, 0.8);
+      g.lineStyle(5, color, 0.9);
       g.beginPath();
-      g.arc(0, 0, ACT_R - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (a.cd / cfg.act.cd), false);
+      g.arc(0, 0, 60, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, a.cd / cfg.act.cd), false);
       g.strokePath();
     }
-    this.actBtn.setAlpha(cd ? 0.75 : 1);
   }
 
   updateEconomy(run) {
     const g = Save.gold;
     if (g !== this.shownGold) {
       this.shownGold = g;
-      this.goldText.setText(String(g));
-      this.goldIcon.setX(GAME_WIDTH - 24 - this.goldText.width - 18);
+      this.goldText.setText(shortNum(g));
+      fitText(this.goldText, 74);
     }
     const gs = this.gs;
     const cost = gs.clearCost;
     const cd = run.clearCd > 0;
-    const can = !cd && g >= cost;
-    this.clearCostText.setText(String(cost));
+    const poor = !cd && g < cost && !gs.trial;
+    const can = !cd && !poor;
+    const state = cd ? 'cd' : poor ? 'poor' : 'ready';
+    if (state !== this.clearBgState) {
+      this.clearBgState = state;
+      this.clearBg.setTexture(can ? 'hud4-clear-ready' : 'hud4-clear-off').setDisplaySize(CLEAR_W, CLEAR_H);
+    }
+    this.clearCostText.setText(String(cost)).setColor(poor ? '#ff7a7a' : '#fff8eb');
     this.clearCdText.setVisible(cd).setText(cd ? String(Math.ceil(run.clearCd)) : '');
-    this.clearLabel.setVisible(!cd);
+    this.clearLabel.setVisible(!cd).setColor(can ? '#ffd98a' : '#b7c4dd');
     this.clearCostText.setVisible(!cd);
     this.clearCoin.setVisible(!cd);
-    this.clearBg.setStrokeStyle(3, can ? HEX.gold : HEX.uiBorder, 1);
-    this.clearLabel.setColor(can ? CSS.gold : CSS.uiDim);
-    this.clearGlow.setAlpha(can ? 0.22 + 0.08 * Math.sin(this.time.now / 300) : 0.04);
-    this.clearBtn.setAlpha(cd ? 0.75 : 1);
+    this.clearGlow.setAlpha(can ? 0.14 + 0.05 * Math.sin(this.time.now / 300) : 0);
   }
 }
