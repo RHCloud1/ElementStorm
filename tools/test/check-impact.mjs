@@ -154,8 +154,8 @@ try {
         const ps = g.player.stats;
         let c0;
         return plan({
-          // 朝左（负 scaleX）：静止的怪不会自己转向，手动设 facing，验证尸体保留朝向
-          2: [() => { e = still(g.enemies.spawn('slime', -130, 90, 1), 200); e.facing = -1; I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
+          // 朝左（负 scaleX）：从主角右边慢慢走过来，自己转成朝左，验证尸体保留朝向
+          2: [() => { e = still(g.enemies.spawn('slime', 130, 90, 1), 200); e.speed = 20; I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
           5: [() => laser(g).hit(e, 30, 0, 0, 0)],
           9: [() => { laser(g).hit(e, 200, 0, 0, 0); ps.critChance = c0; }],
         }, 9, 30);
