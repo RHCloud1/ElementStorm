@@ -37,7 +37,7 @@ const report = { log: [] };
 // 游戏坐标（720×1280）→ 页面 CSS 坐标
 let rect;
 const css = (gx, gy) => ({ x: rect.x + (gx * rect.w) / 720, y: rect.y + (gy * rect.h) / 1280 });
-// 触点：{id, x, y}（CSS）
+// 触点：{id, x, y}（CSS）。CDP 语义：touchStart / touchMove 列出当前所有按着的点；touchEnd 列出这次抬起的点（空 = 全部抬起）
 const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 4, radiusY: 4, force: 1 })) });
 const frame = () => page.waitForTimeout(40);
 async function drag(id, from, to, steps = 8, others = []) {
@@ -120,8 +120,10 @@ const legacy = () => page.evaluate(() => {
   const h = window.__ES.scene.getScene('Hud');
   const cb = h.clearBtn;
   cb.removeAllListeners('pointerdown'); cb.removeAllListeners('pointerup'); cb.removeAllListeners('pointerout');
-  cb.removeInteractive();
-  cb.setSize(120, 120).setInteractive({ useHandCursor: true });
+  // 不能 removeInteractive 再 setInteractive（Phaser 下一帧才真正移除，会把新热区一起清掉）：直接换回 120×120 矩形
+  cb.setSize(120, 120);
+  cb.input.hitArea = new Phaser.Geom.Rectangle(0, 0, 120, 120);
+  cb.input.hitAreaCallback = Phaser.Geom.Rectangle.Contains;
   cb.on('pointerup', () => { const gs = h.gs; if (gs && gs.clearScreen) gs.clearScreen(); });
   h.tapButtons = h.tapButtons.filter((t) => t.btn !== cb);
   // 旧摇杆排除：圆半径 70
@@ -165,7 +167,7 @@ const CASES = {
     await touch('touchStart', [{ id: 1, ...a }]); await frame();
     await touch('touchStart', [{ id: 1, ...a }, { id: 2, ...c }]); await frame();
     await drag(1, a, c, 8, [{ id: 2, ...c }]);
-    await touch('touchEnd', [{ id: 2, ...c }]); await frame(); // A 在按钮上抬起
+    await touch('touchEnd', [{ id: 1, ...c }]); await frame(); // A 在按钮上抬起（B 还按着）
     await drag(2, c, o);
     await touch('touchEnd', []); await frame();
   },
