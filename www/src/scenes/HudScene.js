@@ -1,5 +1,5 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
-import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL, SPEC_COLOR, ACTIVE_COLOR } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -402,7 +402,8 @@ export class HudScene extends Phaser.Scene {
   updateSkills(w) {
     if (!w) return;
     let sig = '';
-    for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.awaken}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''},`;
+    // T-019：专精也进签名（Lv5 → 专精时角标立即变）
+    for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.awaken}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''}:${inst.spec ? inst.spec.key : ''},`;
     if (sig === this.skillSig) return;
     this.skillSig = sig;
     const list = [...w.owned.values()];
@@ -415,10 +416,14 @@ export class HudScene extends Phaser.Scene {
       if (!on) return;
       const el = inst.fused ? (ELEMENTS[inst.fused] || MAIN_ELEMENTS[inst.fused]) : inst.def.element ? ELEMENTS[inst.def.element] : MAIN_ELEMENTS[inst.def.mainElement];
       const fused = !!(inst.fused || inst.fusion); // 融合 / 合成出来的技能都算（红色）
-      o.ring.setFillStyle(levelColor(inst.level, fused), 1).setStrokeStyle(2, el ? el.color : HEX.uiBorder, 1);
+      // T-019：普通 Lv5（橙）/ 自动专精（金「精」）/ 主动专精（青「主」）/ 融合（红「融」）/ 起始觉醒（「觉N」）分开标
+      const spec = !fused && inst.spec;
+      const fill = fused ? levelColor(inst.level, true) : spec ? (spec.active ? ACTIVE_COLOR : SPEC_COLOR) : levelColor(inst.level, false);
+      o.ring.setFillStyle(fill, 1).setStrokeStyle(spec ? 3 : 2, el ? el.color : HEX.uiBorder, 1);
       // 图标统一用元素字（用户）：普通技能一个字；融合 / 合成显示两个元素字（如"电冰"）
       o.icon.setText(fused ? fusedChars(inst) : inst.def.icon).setFontSize(fused ? 14 : 20);
-      o.lv.setText(fused ? '融' : inst.awaken ? '觉' + inst.awaken : String(inst.level));
+      o.lv.setText(fused ? '融' : spec ? (spec.active ? '主' : '精') : inst.awaken ? '觉' + inst.awaken : String(inst.level));
+      o.kind = fused ? 'fusion' : spec ? (spec.active ? 'active' : 'spec') : inst.awaken ? 'awaken' : 'lv' + inst.level; // 测试脚本读取
     });
   }
 

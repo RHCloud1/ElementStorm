@@ -10,7 +10,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends M02/upgrades.specChoices applySpec, M07/LevelUpScene.openSpec, M08/run-save, M03/各技能专精
+ * @depends M07/HudScene.updateSkills（T-019 角标）, M02/upgrades.specChoices applySpec, M07/LevelUpScene.openSpec, M08/run-save, M03/各技能专精
  * @verify 本文件
  * @evidence pending
  * @completed pending
@@ -168,6 +168,63 @@ try {
     return r;
   });
 
+  // T-019：技能栏角标 —— 普通 Lv5 → 自动专精 / 主动专精 / 融合各不相同，续局一致，暂停页显示专精名
+  report.hud = await page.evaluate(async () => {
+    const gs = window.__ES.scene.getScene('Game');
+    const hud = window.__ES.scene.getScene('Hud');
+    const w = gs.weapons;
+    for (const inst of w.owned.values()) { inst.spec = null; inst.specMods = null; }
+    if (!w.owned.has('tornado')) w.add('tornado');
+    const t = w.owned.get('tornado');
+    t.level = 5;
+    const slot = () => { const ww = gs.weapons; hud.updateSkills(ww); const i = [...ww.owned.keys()].indexOf('tornado'); const o = hud.skillIcons[i]; return { kind: o.kind, lv: o.lv.text, fill: o.ring.fillColor }; };
+    return { lv5: slot() };
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${out}/hud-lv5.png` });
+  Object.assign(report.hud, await page.evaluate(async () => {
+    const { SPECS, ACTIVE_SPECS } = await import('./src/config/specs.js');
+    const { snapshot, restore } = await import('./src/systems/run-save.js');
+    const gs = window.__ES.scene.getScene('Game');
+    const hud = window.__ES.scene.getScene('Hud');
+    const w = gs.weapons;
+    const t = w.owned.get('tornado');
+    const slot = () => { const ww = gs.weapons; hud.updateSkills(ww); const i = [...ww.owned.keys()].indexOf('tornado'); const o = hud.skillIcons[i]; return { kind: o.kind, lv: o.lv.text, fill: o.ring.fillColor }; };
+    const r = {};
+    t.specWith(SPECS.tornado);
+    r.spec = slot();
+    const snap = snapshot(gs);
+    t.spec = null; t.specMods = null;
+    r.cleared = slot();
+    restore(gs, snap);
+    r.restored = slot();
+    const t2 = w.owned.get('tornado');
+    t2.spec = null; t2.specMods = null;
+    t2.specWith(ACTIVE_SPECS.tornado);
+    r.active = slot();
+    t2.spec = null; t2.specMods = null;
+    t2.specWith(SPECS.tornado); // 截图用：自动专精
+    return r;
+  }));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${out}/hud-spec.png` });
+  report.hud.pause = await page.evaluate(async () => {
+    const gs = window.__ES.scene.getScene('Game');
+    gs.scene.pause();
+    gs.scene.launch('Pause');
+    await new Promise((res) => setTimeout(res, 400));
+    const ps = window.__ES.scene.getScene('Pause');
+    const texts = ps.children.list.filter((o) => o.type === 'Text').map((o) => o.text);
+    return texts.some((x) => x.includes('精·长风'));
+  });
+  await page.screenshot({ path: `${out}/pause-spec.png` });
+  await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    window.__ES.scene.getScene('Pause').scene.stop();
+    gs.scene.resume();
+    const t = gs.weapons.owned.get('tornado'); t.spec = null; t.specMods = null;
+  });
+
   // 界面：专精确认页
   await page.evaluate(async () => {
     const gs = window.__ES.scene.getScene('Game');
@@ -230,6 +287,11 @@ A(M.guard && M.guard.mul.join() === '0.92,0.8464,0.7787,0.7787' && M.guard.plate
 A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.trail.s3 === 2 && Math.abs(M.trail.time - 5) < 1e-6, 'trail: 新毒斑额外叠层、间隔 0.5 秒、中毒多 1 秒');
 A(M.nova && M.nova.echoes >= 1, 'nova: 最后一道波后补近浪');
 A(M.laser && M.laser.rate === 1.429 && M.laser.full === 1.25 && M.laser.gems === 3, 'laser: 专注更快、满专注 ×1.25、三枚金菱');
+const H = report.hud || {};
+A(H.lv5 && H.lv5.lv === '5' && H.spec && H.spec.lv === '精' && H.spec.kind === 'spec' && H.spec.fill !== H.lv5.fill, 'T-019: Lv5 转自动专精后角标立即变「精」、底色不同');
+A(H.cleared && H.cleared.lv === '5' && H.restored && H.restored.lv === '精', 'T-019: 续局（快照恢复）后角标一致');
+A(H.active && H.active.lv === '主' && H.active.kind === 'active' && H.active.fill !== H.spec.fill, 'T-019: 主动专精单独标「主」');
+A(H.pause === true, 'T-019: 暂停页显示专精名');
 const U = report.ui || {};
 A(U.subtitle && U.subtitle.includes('确认专精') && U.cards && U.cards.join() === 'spec', 'ui: 专精确认页');
 A(U.confirm && U.confirm.spec, 'ui: 确认后专精生效');
