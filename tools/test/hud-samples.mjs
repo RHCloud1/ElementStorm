@@ -62,7 +62,12 @@ for (const view of VIEWS) {
         gs.inputCtl.getDirection = () => ({ x: 0, y: 0 });
         const p = gs.player;
         p.stats.maxHp = p.hp = 1e7;
-        gs.run.endless = sc.endless;
+        if (sc.endless) { // 和正式入口一样把无尽计时 / 首领时间表都设好（只改 run.endless 会让每分钟奖励算出 NaN）
+          Object.assign(gs.run, { endless: true, endlessMode: 'continue', endlessAt: gs.run.time, endlessGold: 0, endlessChests: 0 });
+          gs.endlessT = 60;
+          gs.setupEndlessBosses();
+          gs.bosses.bossIndex = 0;
+        }
         const w = gs.weapons;
         w.owned.get(w.starter).level = sc.starterLv;
         for (const [id, lv, spec] of sc.skills) {

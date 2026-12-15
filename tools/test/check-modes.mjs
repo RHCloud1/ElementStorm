@@ -140,7 +140,11 @@ try {
     return r;
   };
   report.capUi = { stage: await capShots('') };
-  await page.evaluate(() => { window.__ES.scene.getScene('Game').run.endless = true; }); // 通关续打无尽
+  await page.evaluate(() => { // 通关续打无尽：和 startEndless 一样设好计时（只改 run.endless 会让每分钟奖励算出 NaN）
+    const gs = window.__ES.scene.getScene('Game');
+    Object.assign(gs.run, { endless: true, endlessMode: 'continue', endlessAt: gs.run.time, endlessGold: 0, endlessChests: 0 });
+    gs.endlessT = 60;
+  });
   report.capUi.endless = await capShots('-endless');
   await page.evaluate(() => { const sm = window.__ES.scene; sm.stop('Pause'); sm.stop('Hud'); sm.getScene('Game').scene.start('SpecPref'); });
   await page.waitForFunction(() => window.__ES.scene.getScene('SpecPref')?.sys.isActive(), null, { timeout: 10000 });
