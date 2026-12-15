@@ -57,15 +57,17 @@ try {
     const gs = () => game.scene.getScene('Game');
     const r2 = (v) => Math.round(v * 100) / 100;
 
+    // 每帧和真实循环一样「先逻辑后渲染」：镜头可视范围在渲染时更新，敌人的镜头外隐藏 / 降频要用它，只在截图帧渲染会误判
+    I.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     I.tick = () => {
       I.t += DT;
       game.scene.update(I.t, DT);
+      I.render();
       I.step++;
       const g = gs();
       const ms = Math.round(g.run.time * 1000);
       for (const x of I.log) if (x.k === undefined) { x.k = I.step; x.ms = ms; }
     };
-    I.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
 
     // 一个用例的开局：同种子重开、停掉干扰、挂记录
     I.setup = (name, mode) => {
@@ -75,7 +77,7 @@ try {
       game.scene.stop('Hud');
       g0.scene.restart({ stage: 1, main: 'laser', seed: SEED });
       I.t = 1e6;
-      for (let i = 0; i < 2; i++) { I.t += DT; game.scene.update(I.t, DT); }
+      for (let i = 0; i < 2; i++) { I.t += DT; game.scene.update(I.t, DT); I.render(); }
       const g = gs();
       g.spawner.update = () => {};
       g.bosses.update = () => {};
@@ -102,7 +104,7 @@ try {
       const sid = (e) => { if (I.base === null) I.base = e.serial; return e.serial - I.base; };
       I.sid = sid;
       g.bus.on('damage', (ev) => I.log.push({ ev: 'damage', s: sid(ev.e), amt: r2(ev.amount), eff: r2(ev.eff), crit: ev.crit, el: ev.element, direct: ev.direct }));
-      g.bus.on('kill', (ev) => I.log.push({ ev: 'kill', s: sid(ev.e), type: ev.e.typeId, elite: !!ev.e.elite, key: ev.e.texture.key, sx: r2(ev.e.scaleX * 1000) / 1000, sy: r2(ev.e.scaleY * 1000) / 1000 }));
+      g.bus.on('kill', (ev) => I.log.push({ ev: 'kill', s: sid(ev.e), type: ev.e.typeId, elite: !!ev.e.elite, vis: ev.e.visible, key: ev.e.texture.key, sx: r2(ev.e.scaleX * 1000) / 1000, sy: r2(ev.e.scaleY * 1000) / 1000 }));
       const dfx = g.combat.deathFx;
       const corpse = dfx.corpse.bind(dfx);
       dfx.corpse = (e, kind) => {
@@ -122,7 +124,6 @@ try {
         if (acts) for (const f of acts) f();
         I.tick();
       }
-      if (render) I.render();
       return { step: I.step, ms: Math.round(gs().run.time * 1000) };
     };
 
@@ -134,7 +135,7 @@ try {
       normal(g) {
         let e;
         return plan({
-          2: [() => { e = still(g.enemies.spawn('slime', 130, -60, 1), 100); I.sid(e); }],
+          2: [() => { e = still(g.enemies.spawn('slime', 130, 90, 1), 100); I.sid(e); }],
           5: [() => laser(g).hit(e, 40, 0, 0, 0)],
           9: [() => laser(g).hit(e, 70, 0, 0, 0)],
         }, 9, 30);
@@ -142,7 +143,7 @@ try {
       metal(g) {
         let e;
         return plan({
-          2: [() => { e = still(g.enemies.spawn('riveter', 130, -60, 1), 200); I.sid(e); }],
+          2: [() => { e = still(g.enemies.spawn('riveter', 130, 90, 1), 200); I.sid(e); }],
           5: [() => laser(g).hit(e, 60, 0, 0, 0)],
           7: [() => laser(g).hit(e, 60, 0, 0, 0)],
           11: [() => laser(g).hit(e, 200, 0, 0, 0)],
@@ -154,7 +155,7 @@ try {
         let c0;
         return plan({
           // 朝左（负 scaleX）：静止的怪不会自己转向，手动设 facing，验证尸体保留朝向
-          2: [() => { e = still(g.enemies.spawn('slime', -130, -60, 1), 200); e.facing = -1; I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
+          2: [() => { e = still(g.enemies.spawn('slime', -130, 90, 1), 200); e.facing = -1; I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
           5: [() => laser(g).hit(e, 30, 0, 0, 0)],
           9: [() => { laser(g).hit(e, 200, 0, 0, 0); ps.critChance = c0; }],
         }, 9, 30);
@@ -163,7 +164,7 @@ try {
         let e;
         return plan({
           // 命中 40 → 灼烧每层 dps = 40 × 0.25 = 10，持续 3 秒；剩 22 血约 2.2 秒烧死
-          2: [() => { e = still(g.enemies.spawn('slime', 130, -60, 1), 62); I.sid(e); g.weapons.add('flame'); const f = g.weapons.owned.get('flame'); f.update = () => {}; }],
+          2: [() => { e = still(g.enemies.spawn('slime', 130, 90, 1), 62); I.sid(e); g.weapons.add('flame'); const f = g.weapons.owned.get('flame'); f.update = () => {}; }],
           5: [() => g.weapons.owned.get('flame').hit(e, 40, 0, 0, 0)],
         }, 5, 150);
       },
@@ -173,7 +174,7 @@ try {
           2: [() => {
             g.bosses.spawnElite();
             e = g.enemies.pool.active.find((x) => x.elite);
-            e.setPosition(140, -40);
+            e.setPosition(140, 90);
             still(e, 120);
             I.sid(e);
           }],
@@ -186,7 +187,7 @@ try {
           const list = [];
           for (let i = 0; i < 12; i++) {
             const a = (i / 12) * Math.PI * 2;
-            const e = still(g.enemies.spawn(i % 3 === 2 ? 'bat' : 'slime', Math.cos(a) * 170, -40 + Math.sin(a) * 170, 1), 30);
+            const e = still(g.enemies.spawn(i % 3 === 2 ? 'bat' : 'slime', Math.cos(a) * 160, 170 + Math.sin(a) * 160, 1), 30);
             I.sid(e);
             list.push(e);
           }
@@ -273,6 +274,7 @@ for (const name of CASES) {
   const kills = base.log.filter((x) => x.ev === 'kill');
   const corpses = base.log.filter((x) => x.ev === 'corpse');
   A(kills.length > 0, `${name}: 有击杀`);
+  A(kills.every((x) => x.vis), `${name}: 被打死的怪死前在屏幕内可见（镜头每帧更新）`);
   for (const k of corpses) {
     A(k.key === k.ekey && k.key && k.key.startsWith('w-'), `${name}: 尸体用敌人当前的新图（${k.key} / ${k.ekey}）`);
     A(Math.abs(k.sx - k.esx) < 1e-3 && Math.abs(k.sy - k.esy) < 1e-3, `${name}: 尸体缩放和朝向延续（${k.sx},${k.sy} / ${k.esx},${k.esy}）`);
