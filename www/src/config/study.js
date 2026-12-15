@@ -1,18 +1,78 @@
 // 元素研修（Codex D16 docs/design-review-modes.md §4，首测值）：花现有金币，九种元素分别强化，最高 5 阶，每阶该元素技能基础伤害 +2%（封顶 +10%）。
 // 成本逐阶 100 / 200 / 350 / 550 / 800（单元素 2000，九元素 18000）。不花研究经验；不另设九种货币。
 // 伤害口径：在单个伤害来源上应用一次；融合技能取两个元素研修百分比的平均（例如火 +10%、风 +4% → 火焰旋风 +7%）。
-// D18 的突破（Lv6～15、精华 / 结晶 / 风暴之心）还没接。
+// T-015（Codex D18 §5 docs/design-review-endless.md，首测值）突破：每元素独立进度，三种材料全元素通用（只从无尽时长产出，T-014）。
+//   Lv5 突破 精华 30 → 开 Lv6～10：每级 250 金币 + 精华 10，伤害每级再 +1%（累计封顶 +15%）
+//   Lv10 突破 结晶 3 → 开一项元素特性 + Lv11～15：每级 300 金币 + 结晶 1，只强化这项特性，不再加通用伤害。首测只开火（灼烧持续每级 +2%），
+//     其余元素特性没验证 → 突破按钮禁用，不扣材料
+//   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
+// 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 export const STUDY = { maxTier: 5, perTier: 0.02, costs: [100, 200, 350, 550, 800] };
 export const STUDY_ELEMENTS = ['fire', 'water', 'ice', 'thunder', 'wind', 'earth', 'poison', 'light', 'void'];
+export const STUDY_MAX = 15;
+export const BREAKS = [
+  { at: 5, cost: { essence: 30 }, name: '第一次突破', opens: '开放 Lv6～10（伤害每级再 +1%）' },
+  { at: 10, cost: { crystal: 3 }, name: '第二次突破', opens: '开放元素特性和 Lv11～15', trait: true },
+  { at: 15, cost: { heart: 3 }, name: '最终突破', opens: '解锁该元素专属演出', final: true, ready: false }, // 演出做好后 ready: true
+];
+export const TIER2 = { from: 6, to: 10, gold: 250, essence: 10, per: 0.01, cap: 0.15 };
+export const TIER3 = { from: 11, to: 15, gold: 300, crystal: 1 };
+// Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用
+export const STUDY_TRAITS = {
+  fire: { name: '灼烧持续', per: 0.02, desc: (n) => `灼烧持续时间 +${Math.round(n * 2)}%` },
+};
 
-export function studyTier(save, el) {
+export function studyLevel(save, el) {
   const s = save && save.data && save.data.study;
-  return Math.max(0, Math.min(STUDY.maxTier, (s && s[el]) || 0));
+  return Math.max(0, Math.min(STUDY_MAX, (s && s[el]) || 0));
+}
+export function studyBreaks(save, el) {
+  const b = save && save.data && save.data.studyBreak;
+  return Math.max(0, Math.min(BREAKS.length, (b && b[el]) || 0));
+}
+// 旧名：基础五阶（0～5）
+export function studyTier(save, el) {
+  return Math.min(STUDY.maxTier, studyLevel(save, el));
+}
+
+// 单元素伤害加成：Lv1～5 每级 2%，Lv6～10 每级 1%，封顶 15%；Lv11 起不再加伤害
+export function studyElBonus(lv) {
+  const base = Math.min(STUDY.maxTier, lv) * STUDY.perTier;
+  const extra = Math.max(0, Math.min(TIER2.to, lv) - STUDY.maxTier) * TIER2.per;
+  return Math.min(TIER2.cap, base + extra);
 }
 
 export function studyBonus(save, els) {
   if (!els || !els.length) return 0;
   let sum = 0;
-  for (const el of els) sum += studyTier(save, el) * STUDY.perTier;
+  for (const el of els) sum += studyElBonus(studyLevel(save, el));
   return sum / els.length;
+}
+
+// 特性倍数（Lv11～15）：例如火 Lv13 → 灼烧持续 ×1.06
+export function studyTraitMul(save, el) {
+  const t = STUDY_TRAITS[el];
+  if (!t) return 1;
+  return 1 + Math.max(0, studyLevel(save, el) - TIER2.to) * t.per;
+}
+
+/**
+ * 下一步做什么：{ kind: 'tier' | 'break' | 'max', level, cost: { gold?, essence?, crystal?, heart? }, enabled, reason, label, effect }
+ * enabled = false 时不能花（未开放 / 演出未就绪）；够不够钱另算（canAfford）。
+ */
+export function studyNext(save, el) {
+  const lv = studyLevel(save, el);
+  const br = studyBreaks(save, el);
+  const trait = STUDY_TRAITS[el];
+  if (lv < STUDY.maxTier) return { kind: 'tier', level: lv + 1, cost: { gold: STUDY.costs[lv] }, enabled: true, label: `Lv${lv + 1}`, effect: `伤害 +${Math.round(studyElBonus(lv + 1) * 100)}%` };
+  const b = BREAKS.find((x) => x.at === lv);
+  if (b && br < BREAKS.indexOf(b) + 1) {
+    let enabled = true, reason = null;
+    if (b.trait && !trait) { enabled = false; reason = '这个元素的特性还在验证，暂未开放'; }
+    if (b.final && !b.ready) { enabled = false; reason = '专属演出还没做好，暂不开放'; }
+    return { kind: 'break', level: lv, cost: { ...b.cost }, enabled, reason, label: b.name, effect: b.opens + (b.trait && trait ? `：${trait.name}` : '') };
+  }
+  if (lv < TIER2.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER2.gold, essence: TIER2.essence }, enabled: true, label: `Lv${lv + 1}`, effect: `伤害 +${Math.round(studyElBonus(lv + 1) * 100)}%` };
+  if (lv < TIER3.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER3.gold, crystal: TIER3.crystal }, enabled: !!trait, reason: trait ? null : '特性未开放', label: `Lv${lv + 1}`, effect: trait ? trait.desc(lv + 1 - TIER2.to) : '' };
+  return { kind: 'max', level: lv, cost: {}, enabled: false, label: '已满', effect: '' };
 }

@@ -4,9 +4,17 @@
 //   风 扩散：强击退（扩散反应在 reactions.js）
 // 击退加强在 combat.hit() 里扣血前处理（knockbackMul），这里处理扣血之后的部分。
 import { TRAITS, ELEMENTS, WET_PRIORITY } from '../config/elements.js';
+import { Save } from './save.js';
+import { studyTraitMul } from '../config/study.js';
+
+// 研修 Lv11～15 的火特性（T-015）：灼烧持续 × (1 + 每级 2%)；局外成长，开局后不变，每局第一次用时算一次
+let burnMul = null;
+export function resetStudyTraits() { burnMul = null; }
+const burnTime = (t) => t.burnTime * (burnMul === null ? (burnMul = studyTraitMul(Save, 'fire')) : burnMul);
 
 export class ElementTraits {
   constructor(combat) {
+    resetStudyTraits(); // 每局（Combat 新建）重读研修
     this.combat = combat;
     this.status = combat.status;
     this.grid = combat.enemies.grid;
@@ -23,7 +31,7 @@ export class ElementTraits {
     if (e.dead) return;
     const st = this.status;
     const t = TRAITS[element];
-    if (element === 'fire') st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), t.burnTime, t.maxStacks);
+    if (element === 'fire') st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), burnTime(t), t.maxStacks);
     else if (element === 'ice') st.chill(e, t.stacks);
     else if (element === 'water') st.wet(e);
     else if (element === 'thunder') st.shock(e);
@@ -42,7 +50,7 @@ export class ElementTraits {
     const t = TRAITS[element];
     switch (element) {
       case 'fire':
-        if (!e.dead) st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), t.burnTime, t.maxStacks);
+        if (!e.dead) st.burnStack(e, amount * (t.burnRatio + t.burnPerLevel * (lv - 1)), burnTime(t), t.maxStacks);
         break;
       case 'ice':
         if (!e.dead) st.chill(e, t.stacks);

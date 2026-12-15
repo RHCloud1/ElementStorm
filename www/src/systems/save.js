@@ -3,6 +3,7 @@
 // 用法：Save.gold、Save.addGold(n)、Save.spendGold(n) → 是否成功、Save.flush() 立即写盘（加减金币会自动延迟写盘）；
 //       Save.unlocked、Save.clearStage(n, record) → 是否首通、Save.best(n)、Save.run / Save.setRun(snap)。
 import { GOLD, CORES, firstClearCores } from '../config/economy.js';
+import { studyNext } from '../config/study.js';
 
 const KEY = 'es.save';
 const BACKUP_KEY = 'es.save.bak'; // 迁移前的原始存档（迁移出错 / 版本回退时能找回）
@@ -27,6 +28,7 @@ function fresh() {
     materials: { essence: 0, crystal: 0, heart: 0 }, // 研究院库存：元素精华 / 共鸣结晶 / 风暴之心（钱包只显示金币和晶核）
     endlessFirsts: {},    // 无尽首次达成 { 分钟: 达成时间 }（全档一次，独立 / 续战共享；外观类只存标记）
     endlessPending: null, // 无尽本局待领记录（最终死亡 / 确认退出时入账后清空）
+    studyBreak: {},       // 研修突破（T-015）：元素 → 已完成的突破数 0～3（study[元素] 是等级 0～15）
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }
@@ -53,6 +55,7 @@ export const MIGRATIONS = {
     d.materials = { essence: m.essence | 0, crystal: m.crystal | 0, heart: m.heart | 0 };
     d.endlessFirsts = d.endlessFirsts && typeof d.endlessFirsts === 'object' ? d.endlessFirsts : {};
     d.endlessPending = d.endlessPending && typeof d.endlessPending === 'object' ? d.endlessPending : null;
+    d.studyBreak = d.studyBreak && typeof d.studyBreak === 'object' ? d.studyBreak : {}; // T-015（同一版 v4，还没发布过）
     return d;
   },
   // v2 → v3（D17）：晶核钱包；按历史通关条件已经解锁的角色写进已拥有（保留当前装备）；按前七关已有通关记录一次性补发首通晶核；金币不动
@@ -195,6 +198,28 @@ class SaveStore {
     s[el] = tier + 1;
     this.flush();
     return true;
+  }
+
+  // T-015 研修下一步（config/study.js studyNext）：普通升级或突破。未开放 / 演出未就绪 / 金币或材料不够 → 什么都不扣。
+  // 返回 { ok, step, reason }
+  studyStep(el) {
+    const step = studyNext(this, el);
+    if (!step.enabled) return { ok: false, step, reason: step.reason || '未开放' };
+    const mat = this.data.materials || (this.data.materials = { essence: 0, crystal: 0, heart: 0 });
+    const c = step.cost;
+    if ((c.gold || 0) > this.data.gold) return { ok: false, step, reason: '金币不够' };
+    for (const m of ['essence', 'crystal', 'heart']) if ((c[m] || 0) > (mat[m] || 0)) return { ok: false, step, reason: '材料不够' };
+    this.data.gold -= c.gold || 0;
+    for (const m of ['essence', 'crystal', 'heart']) mat[m] = (mat[m] || 0) - (c[m] || 0);
+    if (step.kind === 'break') {
+      const b = this.data.studyBreak || (this.data.studyBreak = {});
+      b[el] = (b[el] || 0) + 1;
+    } else {
+      const s = this.data.study || (this.data.study = {});
+      s[el] = step.level;
+    }
+    this.flush();
+    return { ok: true, step };
   }
 
   ownsChar(id) {
