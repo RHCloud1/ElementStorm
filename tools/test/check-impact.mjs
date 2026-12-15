@@ -102,7 +102,7 @@ try {
       const sid = (e) => { if (I.base === null) I.base = e.serial; return e.serial - I.base; };
       I.sid = sid;
       g.bus.on('damage', (ev) => I.log.push({ ev: 'damage', s: sid(ev.e), amt: r2(ev.amount), eff: r2(ev.eff), crit: ev.crit, el: ev.element, direct: ev.direct }));
-      g.bus.on('kill', (ev) => I.log.push({ ev: 'kill', s: sid(ev.e), type: ev.e.def.id, elite: !!ev.e.elite, key: ev.e.texture.key, sx: r2(ev.e.scaleX * 1000) / 1000, sy: r2(ev.e.scaleY * 1000) / 1000 }));
+      g.bus.on('kill', (ev) => I.log.push({ ev: 'kill', s: sid(ev.e), type: ev.e.typeId, elite: !!ev.e.elite, key: ev.e.texture.key, sx: r2(ev.e.scaleX * 1000) / 1000, sy: r2(ev.e.scaleY * 1000) / 1000 }));
       const dfx = g.combat.deathFx;
       const corpse = dfx.corpse.bind(dfx);
       dfx.corpse = (e, kind) => {
@@ -153,7 +153,8 @@ try {
         const ps = g.player.stats;
         let c0;
         return plan({
-          2: [() => { e = still(g.enemies.spawn('slime', -130, -60, 1), 200); I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
+          // 朝左（负 scaleX）：静止的怪不会自己转向，手动设 facing，验证尸体保留朝向
+          2: [() => { e = still(g.enemies.spawn('slime', -130, -60, 1), 200); e.facing = -1; I.sid(e); c0 = ps.critChance; ps.critChance = 1; }],
           5: [() => laser(g).hit(e, 30, 0, 0, 0)],
           9: [() => { laser(g).hit(e, 200, 0, 0, 0); ps.critChance = c0; }],
         }, 9, 30);
@@ -219,7 +220,7 @@ try {
       const last = g.enemies.serialSeq;
       g.spawner.update = Spawner.prototype.update.bind(g.spawner);
       for (let i = 0; i < 90; i++) I.tick();
-      const wave = g.enemies.pool.active.filter((e) => e.serial > last).map((e) => [e.def.id, Math.round(e.x), Math.round(e.y)]);
+      const wave = g.enemies.pool.active.filter((e) => e.serial > last).map((e) => [e.typeId, Math.round(e.x), Math.round(e.y)]);
       Sound.clock = null;
       return { log: I.log, drops, pools, logicCalls, wave, rngState: Rng.state(), endMs: Math.round(g.run.time * 1000) };
     };
@@ -293,6 +294,8 @@ const S = (n) => (report.cases[n] || {}).base;
 if (S('crit')) {
   const crits = S('crit').log.filter((x) => x.ev === 'damage' && x.crit);
   A(crits.length === 2, 'crit: 两次直接命中都暴击');
+  const c = S('crit').log.find((x) => x.ev === 'corpse');
+  A(c && c.esx < 0 && c.sx < 0, `crit: 朝左的怪死后尸体仍朝左（${c && c.sx}）`);
 }
 if (S('dot')) {
   const log = S('dot').log;
