@@ -24,7 +24,8 @@
   - 已发布到 **v0.1.6**（12-15）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
-- **还没做**：风守 / 冰守主动、毒酸性 + 金属锈蚀、风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
+- **12-15 之后（未构建）**：D16 / D17、App 图标、封测前整改 T-016～T-023 都已推送。T-021 / T-022 的测量数据在 `docs/balance-t021-t022.md`。下一项按 Codex 顺序是 T-012（独立无尽），D18 体力等负责人拍板。
+- **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
 ## 2. 硬规则（违反过就会出事，或用户明确要求过）
 
@@ -281,6 +282,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 升级卡的融合组 `pairs` 里现在混有专精卡（没有 `fusion` 字段）。测试或界面代码遍历 `pairs` 时先判断 `kind === 'fusion'`（12-15 check-ban 就是这样挂的）。
 - 技能实例上的字段名别和 `WeaponManager` 撞：`w.absorbed` 是「被吸收后继续生效的技能」列表（会被遍历），12-15 极寒奇点用它当吸弹计数，一跑就报错。计数器加后缀（`absorbedShots`）。
 - 测试里刚 `enemies.spawn` 的怪下一帧才进网格（`grid.queryCircle` 查不到），先 `gs.update(0, 33)` 一帧；`enemies.releaseAll()` 不会把怪标成 `dead`。
+- **整局可复现**（`tools/test/balance-pace.mjs`）：开局前把 Game 实例的 `update` 换成空函数，Phaser 在 create 时读 `scene.update`，实时循环就不推进逻辑；再把 `create` 包一层，先设种子再调原型上的 create。之后用 `Object.getPrototypeOf(gs).update.call(gs, 0, ms)` 逐帧推进。只在开局后 `scene.pause()` 不够，因为暂停前已经跑了几帧没设种子的逻辑。
+- 平衡 / 节奏测量都走 `balance.yml`（手动触发，不影响 main）：
+  - `groups=pace`：首关节奏，T-021。
+  - `groups=t022`：路线对照。
+  - `groups=r3` / `all`：觉醒路线。
+  - 结果在 artifact 的 `*.md` / `*.json`，整理后写进 `docs/balance-*.md`。
+- 测试里取 HUD 技能栏角标：`hud.updateSkills(gs.weapons)` 之后读 `hud.skillIcons[i].kind / lv.text`（T-019）。容量说明文字用 `upgrades.capText()`，选卡页和暂停页共用（T-020）。
 - 合并协作者分支：先在临时 `ci/*` 分支上合并、`gh workflow run check.yml --ref ci/...` 跑绿，再推 main，最后删临时分支（协作者自己的分支不删）。直接 `git merge` 进 main 可能被本机权限拦下，需要用户明确同意。
 
 ## 8. 版本与文档
