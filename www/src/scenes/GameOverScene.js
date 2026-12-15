@@ -74,11 +74,12 @@ export class GameOverScene extends Phaser.Scene {
     if (en && !data.trial && !data.victory) {
       const mat = en.mat || {};
       const got = [`金币 +${en.pendGold ?? 0}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
-      // 两行：收获 + 入账时机；首次奖励只写项数（名字在战报里）
-      if (en.firsts && en.firsts.length) got.push(`首次奖励 ${en.firsts.length} 项`);
-      this.endlessLine = this.add.text(cx, panelY + 178, `无尽收获　${got.join(' · ')}\n离开本页时入账，复活则继续累计`, {
-        fontFamily: FONT, fontSize: '21px', color: CSS.gold, align: 'center', lineSpacing: 4, wordWrap: { width: 660, useAdvancedWrap: true },
+      // 固定两行：收获 / 首次奖励项数（名字在战报里）+ 入账时机
+      const firsts = en.firsts && en.firsts.length ? `首次奖励 ${en.firsts.length} 项 · ` : '';
+      this.endlessLine = this.add.text(cx, panelY + 178, `无尽收获　${got.join(' · ')}\n${firsts}离开本页时入账，复活则继续累计`, {
+        fontFamily: FONT, fontSize: '20px', color: CSS.gold, align: 'center', lineSpacing: 4,
       }).setOrigin(0.5, 0);
+      if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width); // 数字很大时整行缩小，不折行
     } else this.endlessLine = null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰

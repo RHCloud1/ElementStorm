@@ -96,8 +96,7 @@ try {
     const l = go.endlessLine;
     if (!l) return null;
     const b = l.getBounds();
-    const r = go.reviveBtn ? go.reviveBtn.getBounds() : null;
-    return { text: l.text, bottom: Math.round(b.bottom), reviveTop: r ? Math.round(r.top) : null };
+    return { text: l.text, bottom: Math.round(b.bottom), reviveTop: go.reviveBtn ? Math.round(go.reviveBtn.y - 55) : null }; // 按钮本体 440×110（外圈发光不算）
   });
   report.revive = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return gs.revive(); });
   await gameUp();
