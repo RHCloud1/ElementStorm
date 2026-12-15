@@ -391,7 +391,7 @@ export class VoidOrb extends WeaponBase {
           s.glow.setVisible(false);
           s.core.setVisible(false);
           if (trails.length < 40) trails.push({ x: s.x, y: s.y, cx: b.x, cy: b.y, at: this.time, tint: s.core.tintTopLeft ?? 0xffffff });
-          this.absorbed = (this.absorbed || 0) + 1; // 测试脚本读取
+          this.absorbedShots = (this.absorbedShots || 0) + 1; // 测试脚本读取（别用 absorbed：WeaponManager 用它存被吸收的技能）
           scene.shotsBlocked = (scene.shotsBlocked || 0) + 1;
         }
       }

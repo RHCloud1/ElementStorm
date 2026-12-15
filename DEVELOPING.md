@@ -274,6 +274,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - `gh secret set` 会被本机的自动权限拦截，要让用户自己在终端用 `! 命令` 执行。
 - `tools/test/ci.sh` 是 `set -e`：**第一个失败的测试就停**，后面的测试那次都没跑。修完一个失败要重跑整轮再看下一个。
 - 升级卡的融合组 `pairs` 里现在混有专精卡（没有 `fusion` 字段）。测试或界面代码遍历 `pairs` 时先判断 `kind === 'fusion'`（12-15 check-ban 就是这样挂的）。
+- 技能实例上的字段名别和 `WeaponManager` 撞：`w.absorbed` 是「被吸收后继续生效的技能」列表（会被遍历），12-15 极寒奇点用它当吸弹计数，一跑就报错。计数器加后缀（`absorbedShots`）。
 - 测试里刚 `enemies.spawn` 的怪下一帧才进网格（`grid.queryCircle` 查不到），先 `gs.update(0, 33)` 一帧；`enemies.releaseAll()` 不会把怪标成 `dead`。
 - 合并协作者分支：先在临时 `ci/*` 分支上合并、`gh workflow run check.yml --ref ci/...` 跑绿，再推 main，最后删临时分支（协作者自己的分支不删）。直接 `git merge` 进 main 可能被本机权限拦下，需要用户明确同意。
 

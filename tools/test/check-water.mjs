@@ -66,7 +66,7 @@ try {
     // Lv1 单浪：连续三轮
     nova.level = 1;
     const single = [];
-    for (let i = 0; i < 3; i++) single.push(...round(nova, e, 30, nova.stats.cooldown + 0.05));
+    for (let i = 0; i < 3; i++) single.push(...round(nova, e, 30, nova.stats.cooldown - 0.05)); // 少于一轮冷却：每次只跑一轮
     r.single = single;
     nova.level = 5;
     r.mark = e.surgeMark > 0;
@@ -117,10 +117,10 @@ try {
     if (!open) return { noHole: true };
     const free = () => gs.behaviors.shots.find((q) => !(q.life > 0));
     const mk = (dx, dy) => { const q = free(); q.x = open.x + dx; q.y = open.y + dy; q.vx = 0; q.vy = 0; q.life = 3; q.damage = 1; q.radius = 8; q.glow.setVisible(true); q.core.setVisible(true); return q; };
-    const a0 = vo.absorbed || 0;
+    const a0 = vo.absorbedShots || 0;
     const inside = mk(300, 0), outside = mk(0, 460);
     vo.update(1 / 30);
-    const r = { name: vo.fusion.name, insideGone: !(inside.life > 0), outsideAlive: outside.life > 0, absorbed: (vo.absorbed || 0) - a0, horizon: Math.round(open.r * vo.def.horizon) };
+    const r = { name: vo.fusion.name, insideGone: !(inside.life > 0), outsideAlive: outside.life > 0, absorbed: (vo.absorbedShots || 0) - a0, horizon: Math.round(open.r * vo.def.horizon) };
     outside.life = 0; outside.glow.setVisible(false); outside.core.setVisible(false);
     // 冻结：把敌人放进视界，推进 1.25 秒
     e.x = open.x + 20; e.y = open.y;
