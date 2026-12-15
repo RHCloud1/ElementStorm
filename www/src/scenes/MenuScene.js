@@ -152,7 +152,7 @@ export class MenuScene extends Phaser.Scene {
     };
     const close = () => { layer.destroy(); this.energyDialog = null; };
     const solo = this.soloOpen();
-    this.energyCancelBtn = mk(solo ? cx + 145 : cx, '取消', HEX.uiBorder, () => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); });
+    this.energyCancelBtn = mk(solo ? cx + 145 : cx, '取消', 0xc9d4ee, () => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); });
     this.energyEndlessBtn = solo ? mk(cx - 145, '免费挑战无尽', HEX.uiAccent, () => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); }) : null;
   }
 
