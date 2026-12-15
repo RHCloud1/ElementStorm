@@ -214,6 +214,7 @@ try {
     gs.scene.launch('Pause');
     await new Promise((res) => setTimeout(res, 400));
     const ps = window.__ES.scene.getScene('Pause');
+    ps.select('tornado'); // T-032：点开旋风那一格
     const texts = ps.children.list.filter((o) => o.type === 'Text').map((o) => o.text);
     return texts.some((x) => x.includes('精·长风'));
   });

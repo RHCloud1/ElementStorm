@@ -282,18 +282,21 @@ export class SkillBar {
   }
 
   fillStarter(main) {
+    this.starterInfo = this.drawStarter(this.starterBox, main, this.layout.starter.s);
+  }
+
+  // 起始技能图标画进 box（边长 S）；暂停页也用（T-032）
+  drawStarter(box, main, S) {
     const sc = this.scene;
-    const box = this.starterBox;
-    const S = this.layout.starter.s;
     box.removeAll(true);
-    if (!main) { this.starterInfo = null; return; }
+    if (!main) return null;
     // 圆形暗底代替方形 base
     const parts = [sc.add.circle(0, 0, S * 0.4, 0x070e21, 0.95)];
     parts.push(this.elementImage(elKey(main.def), S * 0.73));
     parts.push(sc.add.image(0, 0, 'hud-frame-starter').setDisplaySize(S, S));
     if (main.awaken > 0) parts.push(sc.add.image(0, S * 0.38, main.awaken >= 2 ? 'hud-badge-awaken-2' : 'hud-badge-awaken-1').setDisplaySize(S * 0.61, S * 0.42));
     box.add(parts);
-    this.starterInfo = { id: main.id, awaken: main.awaken || 0, el: elKey(main.def) };
+    return { id: main.id, awaken: main.awaken || 0, el: elKey(main.def) };
   }
 
   fill(main, list, st) {

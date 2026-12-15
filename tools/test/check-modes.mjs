@@ -131,7 +131,7 @@ try {
       gs.scene.pause();
       gs.scene.launch('Pause');
       await new Promise((res) => setTimeout(res, 400));
-      r.pause = sm.getScene('Pause').capLabel && sm.getScene('Pause').capLabel.text;
+      r.pause = (() => { const c = sm.getScene('Pause').capInfo; return c ? `${c.line}\n${c.why}` : null; })(); // T-032：暂停页用同一份 capText（三栏计数 + 原因）
       return r;
     });
     await page.screenshot({ path: `${out}/pause-caps${tag}.png` });
