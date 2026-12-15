@@ -1,6 +1,6 @@
 """用负责人提供的 Logo 原图（tools/art/src/logo-source.jpg，1024 方形应用图标，金色圆角边框）生成：
   android/res/mipmap-*/ic_launcher.png            旧版图标（48～192，圆角外透明）
-  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，完整 logo 缩到中间 65%，四周透明；系统按自己的形状裁）
+  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，完整 logo 缩到中间 50%，四周透明；系统按自己的形状裁）
   www/assets/icon.png                             网页 favicon（192）
   www/assets/sprites/logo.png                     主菜单标题背后的徽标（256）
 需要 Pillow（本机没有 → 在 GitHub Actions 的 art.yml 里跑，产物下载回来提交）。
@@ -77,7 +77,9 @@ def main():
     # 旧做法把金框里面的画面铺满 432 → 外圈被裁掉（负责人 2026-12-15 在红米上看到 logo 只剩中间）。
     # 现在：完整 logo（带金框）缩到 FG_LOGO 放在正中，四周透明，背景色 ic_bg 补底。
     FG = 432
-    FG_LOGO = 280  # ≈ 65%，落在 72dp 可见区和 66dp 安全圆之内
+    # 65% 时金框圆角正好压在 72dp 可见区边上，红米的方圆 / 圆形遮罩还会切掉四角（负责人 12-16 仍看到不完整）→ 缩到 50%：
+    # 边长 54dp，圆角（约 15%）最远点离中心 ≈ 0.645 × 54 ≈ 35dp，在最严的圆形遮罩（半径 36dp）里也完整
+    FG_LOGO = 216
     fg = Image.new('RGBA', (FG, FG), (0, 0, 0, 0))
     logo = sq.resize((FG_LOGO, FG_LOGO), Image.LANCZOS)
     fg.paste(logo, ((FG - FG_LOGO) // 2, (FG - FG_LOGO) // 2), logo)
