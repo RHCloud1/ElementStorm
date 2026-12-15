@@ -243,7 +243,8 @@ try {
     await touch('touchEnd', []); await frame();
     const p1 = (await state()).pause;
     await tap(b.pause[0], b.pause[1]);
-    await page.waitForTimeout(100);
+    // 暂停页在下一帧才启动（CI 无头帧率低时要等几百毫秒）
+    await page.waitForFunction(() => window.__ES.scene.isActive('Pause'), null, { timeout: 3000 }).catch(() => {});
     const p2 = (await state()).pause;
     r.pauseBtn = { swipeIn: p1, tap: p2 };
     if (p1) errs.push(`${mode} pause opened by swipe-in`);
