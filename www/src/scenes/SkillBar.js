@@ -7,19 +7,42 @@
 // 只在签名变化时重画（模式、起始、容量、累计、专精类型、融合配方、觉醒、等级都在签名里），静态底板预先画好、对象复用。
 import { FONT } from '../config/game.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { FUSION_ATLAS, FUSION_SOLO_ART, FUSION_ART_FRAME } from '../config/fusion-art.js';
 
 // 图集格序（tools/art/hud_assets.py）：0 火 1 水 2 冰 / 3 电 4 风 5 土 / 6 毒 7 光 8 暗
 export const HUD_ELEMENT_FRAME = { fire: 0, water: 1, ice: 2, thunder: 3, wind: 4, earth: 5, poison: 6, light: 7, void: 8 };
-// 有独立原画的融合（配方键 = 元素按字母排序用 + 连接，和 fusions.js 的 key 一样）；其他配方用两个元素图对半拼（占位）
-export const HUD_FUSION_ART = { 'fire+wind': 'hud-fusion-fire-wind' };
+// 有独立原画的融合（配方键 = 元素按字母排序用 + 连接，和 fusions.js 的 key 一样）：火焰旋风独立图优先，
+// 其余 35 种查 T-031 融合图集；都没有才用两个元素图对半拼（占位）
+export const HUD_FUSION_ART = FUSION_SOLO_ART;
 
 const SVG_KEYS = ['base', 'frame-normal', 'frame-max', 'frame-fusion', 'frame-special', 'frame-active', 'frame-starter', 'slot-empty', 'slot-locked'];
 const BADGE_KEYS = ['badge-level', 'badge-gold', 'badge-cyan', 'badge-fusion', 'badge-awaken-1', 'badge-awaken-2'];
+
+// T-031：融合图标统一入口（配方 key → 图）：火焰旋风独立原画 → 融合图集对应帧 → 两个元素图各取一半（只回退这一个配方）。
+// 返回要放进同一格的图片数组（中心在 0,0，边长 d）
+export function fusionIcon(scene, key, els, d) {
+  const art = FUSION_SOLO_ART[key];
+  if (art && scene.textures.exists(art)) return [scene.add.image(0, 0, art).setDisplaySize(d, d)];
+  const f = FUSION_ART_FRAME[key];
+  const atlas = scene.textures.exists(FUSION_ATLAS.key) && scene.textures.get(FUSION_ATLAS.key);
+  if (f !== undefined && atlas && atlas.has(f)) return [scene.add.image(0, 0, FUSION_ATLAS.key, f).setDisplaySize(d, d)];
+  const [a, b] = els;
+  const half = (k, x) => scene.add.image(0, 0, 'hud-elements', HUD_ELEMENT_FRAME[k] ?? 0).setDisplaySize(d, d).setCrop(x, 0, 96, 192);
+  return [half(a, 0), half(b, 96)];
+}
+
+// 这一配方现在用的是哪种图（测试读取）：solo / atlas / split
+export function fusionIconKind(scene, key) {
+  if (FUSION_SOLO_ART[key] && scene.textures.exists(FUSION_SOLO_ART[key])) return 'solo';
+  const f = FUSION_ART_FRAME[key];
+  return f !== undefined && scene.textures.exists(FUSION_ATLAS.key) && scene.textures.get(FUSION_ATLAS.key).has(f) ? 'atlas' : 'split';
+}
 
 export function loadHudAssets(scene) {
   const L = scene.load;
   L.spritesheet('hud-elements', 'assets/hud/elements.png', { frameWidth: 192, frameHeight: 192 });
   L.image('hud-fusion-fire-wind', 'assets/hud/fusion-fire-wind.png');
+  L.spritesheet(FUSION_ATLAS.key, 'assets/hud/fusions.png', { frameWidth: FUSION_ATLAS.cell, frameHeight: FUSION_ATLAS.cell });
   // 框按 2 倍显示尺寸栅格化（无尽副格 60 → 128；起始菱形 112 → 256），角标 64×44
   for (const k of SVG_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'frame-starter' ? { width: 256, height: 256 } : { width: 128, height: 128 });
   for (const k of BADGE_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'badge-level' ? { width: 64, height: 64 } : { width: 128, height: 88 });
@@ -147,16 +170,9 @@ export class SkillBar {
     return img;
   }
 
-  // 融合的元素图：有原画用原画；没有就主体 / 材料两个元素图各取一半（占位）
+  // 融合的元素图（战斗栏；暂停 / 选卡以后也用 fusionIcon）
   fusionImage(inst, d) {
-    const sc = this.scene;
-    const key = inst.fusion.key;
-    const art = HUD_FUSION_ART[key];
-    if (art && sc.textures.exists(art)) return [sc.add.image(0, 0, art).setDisplaySize(d, d)];
-    const [a, b] = inst.fusion.els;
-    const left = this.elementImage(a, d).setCrop(0, 0, 96, 192);
-    const right = this.elementImage(b, d).setCrop(96, 0, 96, 192);
-    return [left, right];
+    return fusionIcon(this.scene, inst.fusion.key, inst.fusion.els, d);
   }
 
   // 融合框 / 角标按两个源元素换色（v3：红青绿只代表火风；其他配方取对应源色）。异步生成，生成前先用原色版
@@ -215,7 +231,7 @@ export class SkillBar {
       parts.push(...this.fusionImage(inst, d));
       const k = this.fusionKeys(inst);
       frame = k.frame; badge = k.badge;
-      info.kind = 'fusion'; info.fusion = inst.fusion.key;
+      info.kind = 'fusion'; info.fusion = inst.fusion.key; info.icon = fusionIconKind(sc, inst.fusion.key);
     } else {
       parts.push(this.elementImage(info.el, d));
       if (inst.spec) {

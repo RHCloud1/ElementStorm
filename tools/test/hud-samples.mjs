@@ -108,7 +108,7 @@ for (const view of VIEWS) {
       const barOf = () => page.evaluate(() => {
         const h = window.__ES.scene.getScene('Hud');
         const b = h.skillBar;
-        return { mode: b.mode, starter: b.starterInfo, slots: b.slots.map((x) => x && { id: x.id, kind: x.kind, badge: x.badge, level: x.level, fusion: x.fusion }), count: [b.countEl.text, b.countSp.text], clear: [h.clearBtn.x, h.clearBtn.y], act: [h.actBtn.x, h.actBtn.y, h.actBtn.visible], oldRow: h.skillIcons.length };
+        return { mode: b.mode, starter: b.starterInfo, slots: b.slots.map((x) => x && { id: x.id, kind: x.kind, badge: x.badge, level: x.level, fusion: x.fusion, icon: x.icon }), count: [b.countEl.text, b.countSp.text], clear: [h.clearBtn.x, h.clearBtn.y], act: [h.actBtn.x, h.actBtn.y, h.actBtn.visible], oldRow: h.skillIcons.length };
       });
       meta.bar = await barOf();
       if (sc.switchToEndless) {
@@ -152,6 +152,9 @@ A(F7 && kinds(F7).split(',').filter((k) => k === 'fusion').length === 1 && kinds
 A(LK && LK.mode === 'stage' && LK.starter.awaken === 2 && kinds(LK) === 'fusion,fusion,lv2,lv1' && LK.count[0] === '元素 6/6', `T-024A 主线二觉 + 两组融合：${kinds(LK)} ${LK && LK.count}`);
 A(CT.barBefore && CT.barBefore.mode === 'stage' && CT.bar && CT.bar.mode === 'endless' && kinds(CT.bar) === 'max,lv3,active,lv2,empty,empty,empty,empty', `T-024A 续战：四格立即换八格：${kinds(CT.bar)}`);
 A(CT.barBefore && CT.barBefore.clear.join() === '625,1010' && CT.barBefore.act.slice(0, 2).join() === '628,890' && CT.bar.clear.join() === '625,938' && CT.bar.act.slice(0, 2).join() === '628,822' && CT.bar.act[2] === true, 'T-024A 清场 / 主动按钮随模式挪到 hud-v2 坐标');
+// T-031：融合格用新图集（火焰旋风仍是独立原画）
+A(F7 && F7.slots.find((x) => x && x.kind === 'fusion').icon === 'solo', 'T-031 火焰旋风仍用 v3 独立原画');
+A(LK && LK.slots.filter((x) => x && x.kind === 'fusion').map((x) => `${x.fusion}:${x.icon}`).join() === 'ice+thunder:atlas,earth+poison:atlas', `T-031 冰链 / 腐蚀岩盾用融合图集：${LK && LK.slots.map((x) => x && x.icon).join()}`);
 fs.writeFileSync(`${out}/hud-samples.json`, JSON.stringify({ samples, errors: errs }, null, 1));
 console.log(JSON.stringify({ samples, errors: errs }, null, 1));
 await browser.close();
