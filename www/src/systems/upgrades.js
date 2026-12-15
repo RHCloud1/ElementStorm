@@ -158,6 +158,32 @@ export class UpgradeSystem {
     return n;
   }
 
+  /**
+   * T-020：容量说明（选卡页 / 暂停页共用）。起始技能单列，不算在场格和累计元素。
+   * blocked：为什么不再出新元素 —— 'elements'（累计已满，融合腾格也不会再出）/ 'slots'（在场已满，融合两个满级技能可腾一格）/ null
+   */
+  capStatus() {
+    const caps = this.caps();
+    const st = {
+      endless: !!(this.run && this.run.endless),
+      slots: [this.activeSlots(), caps.slots], elements: [this.usedSlots(), caps.elements],
+      specs: [this.specCount(), caps.specs], fusions: [this.fusionCount(), caps.fusions],
+    };
+    st.blocked = st.elements[0] >= st.elements[1] ? 'elements' : st.slots[0] >= st.slots[1] ? 'slots' : null;
+    return st;
+  }
+
+  capText() {
+    const st = this.capStatus();
+    const w = this.weapons;
+    const main = w.owned.get(w.starter);
+    const line = `${st.endless ? '无尽' : '闯关'} · 在场 ${st.slots.join('/')} · 累计元素 ${st.elements.join('/')} · 专精 ${st.specs.join('/')} · 融合 ${st.fusions.join('/')}`;
+    const why = st.blocked === 'elements' ? `累计元素已满：融合腾出格子也不再出新元素${main ? '（起始技能另算）' : ''}`
+      : st.blocked === 'slots' ? '在场已满：两个满级技能融合可腾出一格，再学新元素'
+        : `起始 ${main ? main.def.name : '技能'}另算，不占在场格和累计元素`;
+    return { line, why, st };
+  }
+
   // 已占用的元素技能名额（不含起始技能）：被消耗的元素 + 手上的非合成技能（融合主体算 1，它吸收的材料在 consumed 里）
   usedSlots() {
     const w = this.weapons;

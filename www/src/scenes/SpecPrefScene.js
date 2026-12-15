@@ -23,7 +23,7 @@ export class SpecPrefScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.text(cx, 90, '专 精 预 选', { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
-    this.add.text(cx, 146, '闯关只能专精一项（无尽两项）。预选的方向在选卡页排在最前面，\n不影响出现概率；局内满级并确认后才算数。', {
+    this.add.text(cx, 146, '预选只改变排序：这个方向在选卡页排最前面，不影响出现概率、不占名额。\n闯关只能专精一项（无尽两项），局内满级并确认后才算数。', {
       fontFamily: FONT, fontSize: '21px', color: CSS.uiDim, align: 'center', lineSpacing: 6,
     }).setOrigin(0.5);
     const back = this.add.text(20, 52, '‹ 返回', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim, padding: { x: 14, y: 10 } })

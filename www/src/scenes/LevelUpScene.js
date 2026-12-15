@@ -25,7 +25,7 @@ const TEXT_X = 160;              // 标题 / 正文 / 提示的左边（卡片�
 const TEXT_W = CARD_W - TEXT_X - 26;
 const DESC_MAX_LINES = 3;
 const HINT_H = 34;
-const AREA_TOP = 350;            // 卡片区域（标题下面）
+const AREA_TOP = 398;            // 卡片区域（标题 + 容量说明下面；T-020 前是 350）
 const AREA_BOTTOM = GAME_HEIGHT - 40;
 const TOOLS_H = 64;              // 工具栏高度
 const TOOLS_Y = GAME_HEIGHT - 26 - TOOLS_H / 2;
@@ -89,6 +89,16 @@ export class LevelUpScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '26px', color: CSS.uiDim,
     }).setOrigin(0.5);
     this.subtitleText = this.subtitle.text;
+    // T-020：容量说明（在场格 / 累计元素 / 专精 / 融合，起始单列；新元素学不了时说明原因）
+    const gs = this.scene.get('Game');
+    const cap = gs && gs.upgrades && gs.upgrades.capText ? gs.upgrades.capText() : null;
+    this.capInfo = cap;
+    if (cap) {
+      this.capLabel = this.add.text(cx, 342, `${cap.line}\n${cap.why}`, {
+        fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim, align: 'center', lineSpacing: 4,
+      }).setOrigin(0.5, 0);
+      if (this.capLabel.width > GAME_WIDTH - 40) this.capLabel.setScale((GAME_WIDTH - 40) / this.capLabel.width);
+    }
     // 屏蔽融合后的「点这里撤销」（ES-DRAFT-03）
     this.undo = null;
     this.subtitle.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (this.undo && !this.picked) this.undoBan(); });

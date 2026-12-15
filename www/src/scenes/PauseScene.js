@@ -23,12 +23,18 @@ export class PauseScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 20, false, true);
     if (gs && gs.stage) {
-      this.add.text(cx, 480, `第 ${gs.stage.n} 关 · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+      this.add.text(cx, 472, `第 ${gs.stage.n} 关 · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+    }
+    // T-020：容量说明（和选卡页同一份文字）
+    const cap = gs && gs.upgrades && gs.upgrades.capText ? gs.upgrades.capText() : null;
+    if (cap) {
+      this.capLabel = this.add.text(cx, 494, `${cap.line}\n${cap.why}`, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0);
+      if (this.capLabel.width > GAME_WIDTH - 40) this.capLabel.setScale((GAME_WIDTH - 40) / this.capLabel.width);
     }
     // 主动专精教学重看（ES-ACT-01）
     const act = gs && gs.actives && gs.actives.cfg;
     if (act) {
-      this.add.text(cx, 556, `重看主动技能说明：${act.name} ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent, padding: { x: 20, y: 10 } })
+      this.add.text(cx, 568, `重看主动技能说明：${act.name} ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent, padding: { x: 20, y: 10 } })
         .setOrigin(0.5).setInteractive({ useHandCursor: true })
         .on('pointerup', () => gs.openActiveTip(act, true));
     }

@@ -3,6 +3,7 @@
 //   无尽：8 / 8 / 专精 2 项 / 融合 4 组
 //   预选：Save.data.specPref 对应的专精在融合 / 专精组里排第一；专精卡带名额提示和确认页预告
 //   界面：专精预选页能选、能清空
+//   T-020：容量说明（在场 / 累计元素 / 专精 / 融合，起始单列；在场满 → 融合可腾格，累计满 → 腾格也不出新元素），选卡页 = 暂停页
 // 用法（CI：tools/test/ci.sh）：node check-modes.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M02
@@ -34,6 +35,7 @@ try {
     const { Save } = await import('./src/systems/save.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.spawner.update = () => {};
+    window.__open = gs.openLevelUp.bind(gs);
     gs.openLevelUp = () => {};
     const w = gs.weapons, u = gs.upgrades;
     const newOffers = () => u.candidates().filter((c) => c.kind === 'weapon' && c.isNew).length;
@@ -45,10 +47,11 @@ try {
     w.add('tornado');
     r.four = newOffers();
     r.caps = u.caps();
+    r.capFour = { st: u.capStatus(), why: u.capText().why, line: u.capText().line }; // T-020
     // 融合让出一个位置
     for (const id of ['chain', 'nova']) w.owned.get(id).level = 5;
     w.fuse('chain', 'nova', PAIRS.find((p) => p.key === 'thunder+water'));
-    r.afterFuse = { slots: u.activeSlots(), used: u.usedSlots(), offers: newOffers() };
+    r.afterFuse = { slots: u.activeSlots(), used: u.usedSlots(), offers: newOffers(), st: u.capStatus() };
     // 专精：闯关一项
     for (const id of ['orbit', 'tornado']) w.owned.get(id).level = 5;
     r.specsBefore = specs();
@@ -71,6 +74,11 @@ try {
     fuse('guard', 'trail', 'earth+poison');
     fuse('laser', 'voidorb', 'light+void');
     r.fusions = u.fusionCount();
+    // T-020：累计 6/6（在场只有 3/4）→ 腾了格也不出新元素；转无尽放宽到 8 / 8 / 2
+    r.sixSix = { st: u.capStatus(), offers: newOffers(), why: u.capText().why };
+    gs.run.endless = true;
+    r.sixEndless = { st: u.capStatus(), offers: newOffers(), line: u.capText().line };
+    gs.run.endless = false;
     for (const id of ['nova', 'tornado']) { w.add(id); w.owned.get(id).level = 5; }
     const fc = []; u.fusionChoices(fc);
     r.fourthStage = fc.length;
@@ -93,7 +101,25 @@ try {
     Save.data.study = {}; Save.data.gold = 300;
     return r;
   });
-  await page.evaluate(() => { const sm = window.__ES.scene; sm.stop('Hud'); sm.getScene('Game').scene.start('SpecPref'); });
+  // T-020：选卡页和暂停页显示同一份容量说明
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.xp.pending = 1; window.__open(); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/levelup-caps.png` });
+  report.capUi = await page.evaluate(async () => {
+    const sm = window.__ES.scene;
+    const lu = sm.getScene('LevelUp');
+    const r = { levelUp: lu.capLabel && lu.capLabel.text };
+    sm.stop('LevelUp');
+    const gs = sm.getScene('Game');
+    gs.scene.pause();
+    gs.scene.launch('Pause');
+    await new Promise((res) => setTimeout(res, 400));
+    r.pause = sm.getScene('Pause').capLabel && sm.getScene('Pause').capLabel.text;
+    return r;
+  });
+  await page.screenshot({ path: `${out}/pause-caps.png` });
+  await page.evaluate(() => { const sm = window.__ES.scene; sm.stop('Pause'); sm.stop('Hud'); sm.getScene('Game').scene.start('SpecPref'); });
   await page.waitForFunction(() => window.__ES.scene.getScene('SpecPref')?.sys.isActive(), null, { timeout: 10000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/spec-pref.png` });
@@ -122,6 +148,13 @@ A(L.capsEndless && L.capsEndless.slots === 8 && L.capsEndless.specs === 2 && L.c
 A(L.fusions === 3 && L.fourthStage === 0 && L.fourthEndless >= 1, 'fusions: 闯关 3 组封顶，无尽第 4 组');
 A(L.dur && L.dur.join() === '300,360,360,420,420,450,450' && L.xpMul === 1.15 && L.mid2 === 180, 'time: 关底 5 / 6 / 6 / 7 / 7 / 7.5 / 7.5 分，中途首领同比前移，经验 ×1.15');
 A(L.study && L.study.join() === 'true,true,700' && L.flameMul === 1.04, 'study: 两阶 100 + 200 金币，火技能基础伤害 ×1.04');
+const c4 = L.capFour || {}, cf = (L.afterFuse || {}).st || {}, c6 = L.sixSix || {}, ce = L.sixEndless || {};
+A(c4.st && c4.st.slots.join() === '4,4' && c4.st.elements.join() === '4,6' && c4.st.blocked === 'slots' && c4.why.includes('融合可腾出') && c4.line.includes('专精 0/1'), 'T-020: 主线 4/4、累计 4/6 → 提示融合可腾格');
+A(cf.slots && cf.slots.join() === '3,4' && cf.elements.join() === '4,6' && cf.blocked === null && L.afterFuse.offers > 0, 'T-020: 融合后 3/4、4/6，能再学');
+A(c6.st && c6.st.slots.join() === '3,4' && c6.st.elements.join() === '6,6' && c6.st.blocked === 'elements' && c6.offers === 0 && c6.why.includes('累计元素已满'), 'T-020: 累计 6/6 时腾格也不发新元素，并写明原因');
+A(ce.st && ce.st.elements.join() === '6,8' && ce.st.slots.join() === '3,8' && ce.st.specs[1] === 2 && ce.offers > 0 && ce.line.startsWith('无尽'), 'T-020: 转无尽上限同步到 8 / 8 / 2，能再学');
+const CU = report.capUi || {};
+A(CU.levelUp && CU.levelUp.includes('在场') && CU.levelUp.includes('累计元素') && CU.levelUp.includes('专精') && CU.levelUp === CU.pause, 'T-020: 选卡页和暂停页显示同一份容量说明');
 const U = report.ui || {};
 A(U.rows >= 12 && U.picked === 'chain', 'ui: 专精预选页 12 项（含不预选），选择写存档');
 report.errors = errs;
