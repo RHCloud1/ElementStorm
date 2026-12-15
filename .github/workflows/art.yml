@@ -20,7 +20,7 @@ jobs:
         run: |
           pip install -q pillow
           python3 tools/art/logo_from_image.py
-      - name: Generate HUD assets (T-024A)
+      - name: Generate HUD assets (T-024A / T-031 fusions)
         run: python3 tools/art/hud_assets.py
       - uses: actions/upload-artifact@v4
         with:

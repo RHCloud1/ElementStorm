@@ -2,8 +2,13 @@
   www/assets/hud/elements.png       九元素图集 3×3，每格 192（原 418）；格序：0 火 1 水 2 冰 / 3 电 4 风 5 土 / 6 毒 7 光 8 暗
   www/assets/hud/fusion-fire-wind.png  火焰旋风原画 192
 显示最大约 82 逻辑像素（无尽主技 112 × 0.73），192 ≥ 两倍。SVG 框 / 角标不缩，直接复制（tools/art/hud_assets.py 也顺手复制）。
+  www/assets/hud/fusions.png        T-031 融合图集 6×6，每格 128（Codex docs/art/fusion-01 四张 3×3、每格 418），
+                                   格序 = index.json entries 里 frame 不为空的顺序（火焰旋风 frame 为空，继续用上面的独立图），
+                                   和 www/src/config/fusion-art.js 的 FUSION_ART_FRAME 一一对应（测试核对）。
+                                   融合只出现在副格（最大约 52 逻辑像素），128 够用；逐格按 418 裁，不跨格采样。
 需要 Pillow（本机没有 → GitHub Actions art.yml 里跑，产物下载回来提交）。用法（仓库根目录）：python3 tools/art/hud_assets.py
 """
+import json
 import os
 import shutil
 
@@ -13,6 +18,29 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'www', 'assets', 'hud')
 CELL = 192
+FCELL = 128
+FCOLS = 6
+
+
+def fusions():
+    """融合图集：按 index.json entries 顺序（跳过 frame 为空的火焰旋风）逐格裁 418 → 128"""
+    base = os.path.join(ROOT, 'docs', 'art', 'fusion-01')
+    idx = json.load(open(os.path.join(base, 'index.json'), encoding='utf-8'))
+    n = idx['frameSize']
+    gx = idx['grid'][0]
+    sheets = {}
+    entries = [e for e in idx['entries'] if e['frame'] is not None]
+    rows = (len(entries) + FCOLS - 1) // FCOLS
+    atlas = Image.new('RGBA', (FCELL * FCOLS, FCELL * rows), (0, 0, 0, 0))
+    for i, e in enumerate(entries):
+        if e['source'] not in sheets:
+            sheets[e['source']] = Image.open(os.path.join(base, e['source'])).convert('RGBA')
+        sh = sheets[e['source']]
+        cx, cy = e['frame'] % gx, e['frame'] // gx
+        cell = sh.crop((cx * n, cy * n, cx * n + n, cy * n + n)).resize((FCELL, FCELL), Image.LANCZOS)
+        atlas.paste(cell, ((i % FCOLS) * FCELL, (i // FCOLS) * FCELL))
+    atlas.save(os.path.join(OUT, 'fusions.png'), optimize=True)
+    print('fusions', len(entries), [e['key'] for e in entries])
 
 
 def main():
@@ -33,6 +61,7 @@ def main():
     for f in os.listdir(os.path.join(ROOT, 'docs', 'art', 'hud-v3')):
         if f.endswith('.svg'):
             shutil.copy(os.path.join(ROOT, 'docs', 'art', 'hud-v3', f), os.path.join(OUT, f))
+    fusions()
     print('ok', sorted(os.listdir(OUT)))
 
 
