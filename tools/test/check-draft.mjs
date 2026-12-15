@@ -62,14 +62,33 @@ try {
   });
   // Claude：按游戏时间等过 ACCEPT_DELAY 和入场动画（特效多了以后 CI 里游戏时间比真实时间慢，固定等 600 毫秒会偶尔点空）
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
-  await page.mouse.click(202, (rect.y+rect.h/2)*405/720);
+  // Claude：分步点击（移动 → 按下 → 抬起，每步之间等游戏走过两帧）。CI 约 20 帧 / 秒，一次 click 的三个事件可能挤在同一帧里，
+  // 偶发界面没选中卡（DIAG 里 armed=false、picked=false）。第一次没进游戏就记一笔再点一次，两次都不行才算失败。
+  const frames = (n) => page.evaluate((n) => new Promise((ok) => { const g = window.__ES; const f0 = g.loop.frame; const t = () => (g.loop.frame - f0 >= n ? ok() : requestAnimationFrame(t)); t(); }), n);
+  const press = async () => {
+    const y = (rect.y + rect.h / 2) * 405 / 720;
+    await page.mouse.move(202, y);
+    await frames(2);
+    await page.mouse.down();
+    await frames(2);
+    await page.mouse.up();
+  };
+  await press();
   // Claude：偶发卡在这里，失败时记下当时的状态
   try {
-    await page.waitForFunction(() => window.__ES.scene.isActive('Game'), null, { timeout: 20000 });
+    try {
+      await page.waitForFunction(() => window.__ES.scene.isActive('Game'), null, { timeout: 8000 });
+    } catch {
+      const s1 = await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); return { picked: s.picked, armed: !!s.armed, detail: !!s.detailOpen, mode: s.mode }; });
+      console.error('check-draft: first press missed ' + JSON.stringify(s1));
+      await press();
+      await page.waitForFunction(() => window.__ES.scene.isActive('Game'), null, { timeout: 20000 });
+    }
   } catch (e) {
     const diag = await page.evaluate(() => {
       const sm = window.__ES.scene; const s = sm.getScene('LevelUp'); const gs = sm.getScene('Game');
-      return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), picked: s.picked, fusionPage: s.fusionPage, armed: !!s.armed, sinceOpen: s.time.now - s.openedAt,
+      return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), picked: s.picked, fusionPage: s.fusionPage, armed: !!s.armed, sinceOpen: s.time.now - s.openedAt, detailOpen: !!s.detailOpen, mode: s.mode,
+        pointer: { x: s.input.activePointer.x, y: s.input.activePointer.y, down: s.input.activePointer.isDown }, over: s.input.hitTestPointer(s.input.activePointer).length,
         layout: s.layout, pending: gs.xp.pending, relicPending: gs.relicPending, gamePaused: gs.sys.isPaused() };
     });
     errors.push('DIAG ' + JSON.stringify(diag));
