@@ -80,6 +80,7 @@ export class LevelUpScene extends Phaser.Scene {
     drawLoadout(this, this.scene.get('Game'), 16);
     this.fusionPage = null;
     this.routeCard = null;
+    this.specCard = null;
     this.add.image(cx, 250, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.2, 1.2).setAlpha(0.18);
     this.add.text(cx, 250, data.title || '升 级', {
       fontFamily: FONT, fontSize: '50px', fontStyle: 'bold', color: CSS.uiAccent,
@@ -139,8 +140,11 @@ export class LevelUpScene extends Phaser.Scene {
     this.fusionPage = page;
     this.openedAt = this.time.now;
     const pages = Math.ceil(group.pairs.length / 2);
-    this.subtitle.setText('选择融合 · 消耗两项满级副技 · ' + (page + 1) + '/' + pages);
-    this.showCards(group.pairs.slice(page * 2, page * 2 + 2), c => this.confirm(c), true);
+    const specs = group.pairs.some(c => c.kind === 'spec');
+    const fus = group.pairs.some(c => c.kind === 'fusion');
+    const head = !fus ? '选择专精 · 每个技能一次' : specs ? '融合 / 专精 · 选一项' : '选择融合 · 消耗两项满级副技';
+    this.subtitle.setText(head + ' · ' + (page + 1) + '/' + pages);
+    this.showCards(group.pairs.slice(page * 2, page * 2 + 2), c => (c.kind === 'spec' ? this.openSpec(c) : this.confirm(c)), true);
     if (pages === 1) return;
     for (const step of [-1, 1]) {
       const t = this.add.text(GAME_WIDTH / 2 + step * 215, this.backButton.y, step < 0 ? '‹ 上一页' : '下一页 ›', {
@@ -151,6 +155,21 @@ export class LevelUpScene extends Phaser.Scene {
       });
       this.cardLayer.push(t);
     }
+  }
+
+  // 专精确认（ES-SPEC-01）：列出本局因此放弃的融合配方，再点一次才确认；返回不消耗
+  openSpec(c) {
+    this.fusionPage = null;
+    this.specCard = c;
+    this.subtitle.setText('确认专精 · 返回不消耗升级');
+    const names = c.forfeits || [];
+    const list = names.length ? names.join('、') : '无';
+    const card = {
+      ...c, kind: 'spec',
+      hint: names.length ? `再点一次确认 · 放弃 ${list}` : '再点一次确认 · 不放弃任何融合',
+      detail: `${c.desc}\n\n专精后这个技能不再参与融合，元素反应照常。\n本局放弃的融合配方：${list}`,
+    };
+    this.showCards([card], () => this.confirm(c), true);
   }
 
   // ---- 本局屏蔽融合（ES-DRAFT-03）----
@@ -264,6 +283,7 @@ export class LevelUpScene extends Phaser.Scene {
   closeRoutes() {
     this.fusionPage = null;
     this.routeCard = null;
+    this.specCard = null;
     this.subtitle.setText(this.subtitleText);
     this.showCards(this.choices, (c) => this.choose(c));
   }
@@ -359,7 +379,7 @@ export class LevelUpScene extends Phaser.Scene {
 
     // 卡片底色 = 这张卡升到的等级色（用户：整个卡片方块的底色，Lv1～5 白 绿 蓝 紫 橙，融合红色）；
     // 和暗色面板按比例混合，保证白字看得清
-    const tier = c.kind === 'heal' || c.kind === 'upgrade' ? null : (c.kind === 'awaken' || c.kind === 'route') ? 0xffd166 : c.kind === 'relic' ? 0xc792ff : levelColor(c.level || 1, c.kind === 'fusion');
+    const tier = c.kind === 'heal' || c.kind === 'upgrade' ? null : (c.kind === 'awaken' || c.kind === 'route' || c.kind === 'spec') ? 0xffd166 : c.kind === 'relic' ? 0xc792ff : levelColor(c.level || 1, c.kind === 'fusion');
     const fill = tier === null ? HEX.uiPanel : mixHex(HEX.uiPanel, tier, TIER_MIX);
     const border = tier ?? HEX.uiBorder;
     const bg = this.add.rectangle(0, 0, CARD_W, m.h, fill, 0.96).setStrokeStyle(3, border, 0.9);
@@ -380,7 +400,7 @@ export class LevelUpScene extends Phaser.Scene {
     const items = [bg, sheen, stripe, iconRing, iconText, title];
     let tag = null;
     if (c.kind !== 'heal' && c.kind !== 'route' && c.kind !== 'upgrade') {
-      const tagText = c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
+      const tagText = c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
       tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
         fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
         color: cssOf(tier),

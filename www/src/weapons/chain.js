@@ -332,5 +332,24 @@ export class ChainLightning extends WeaponBase {
       dmg *= this.def.falloff;
       t = this.nextTarget(tx, ty);
     }
+    // 电专精「余震」（ES-SPEC-01）：主链末端分成 Y 形双叉，各打一个这一轮没被打过的目标（forkMul），不递归、不再分叉
+    const forks = this.mod('forkCount', 0);
+    if (forks > 0 && fromX !== x) this.fork(fromX, fromY, dmg / this.def.falloff, forks);
+  }
+
+  fork(x, y, dmg, n) {
+    const { combat } = this.ctx;
+    const pal = this.palette;
+    const bc = this.mod('boltColor', pal.color);
+    for (let k = 0; k < n; k++) {
+      const t = this.nextTarget(x, y);
+      if (!t) break;
+      this._hit.add(t);
+      combat.bolt(x, y, t.x, t.y, bc, this.mod('boltCore', pal.core), 0.7); // 分支更细
+      combat.burst(t.x, t.y, pal.core, 2, 'spark', { speed: 240, life: 180, scale: 0.55 });
+      this.hit(t, dmg * this.mod('forkMul', 0.6), x, y, 20, { small: true, noTrait: !this.fused });
+      if (!t.dead && !this.fused) combat.status.shock(t);
+      this.forkHits = (this.forkHits || 0) + 1; // 测试脚本读取
+    }
   }
 }

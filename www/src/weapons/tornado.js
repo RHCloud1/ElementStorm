@@ -165,6 +165,10 @@ export class Tornado extends WeaponBase {
     t.trailT = 0;
     t.life = s.life * this.mod('lifeMul', 1);
     t.maxLife = t.life;
+    t.baseR = t.radius;            // 风专精「长风」：按卷入的新敌人逐渐变大
+    t.extended = 0;
+    t.caught = t.caught || new Set();
+    t.caught.clear();
     // 漩涡（spawnAhead）：生成在前方一段距离，吸力中心不要在玩家身上（用户：吸过来的怪让角色扣血，负收益）
     const ahead = this.mod('spawnAhead', 0);
     t.cx = player.x + Math.cos(t.heading) * ahead;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
@@ -311,6 +315,7 @@ export class Tornado extends WeaponBase {
       for (const e of grid.queryCircle(t.x, t.y, t.radius, near)) {
         if (e.dead || this.time < e.tornadoNext) continue;
         e.tornadoNext = this.time + d.hitInterval;
+        this.gust(t, e);
         this.hit(e, t.dmg, t.x, t.y, push);
         if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul, skillLabel(this));
       }
@@ -323,6 +328,23 @@ export class Tornado extends WeaponBase {
       }
     });
     if (this.fires) this.updateFires(dt);
+  }
+
+  // 风专精「长风」（ES-SPEC-01）：每卷入一个新敌人延时 gustExtend 秒（合计最多 gustExtendMax），半径按延时比例最多 +gustGrowMax；
+  // 同一敌人不重复续时，不重置控制抗性。life / maxLife 同时加，出场 / 消散动画不受影响。
+  gust(t, e) {
+    const ext = this.mod('gustExtend', 0);
+    if (ext <= 0 || t.child || t.caught === undefined) return;
+    if (t.caught.has(e.serial)) return;
+    t.caught.add(e.serial);
+    const max = this.mod('gustExtendMax', 1);
+    if (t.extended >= max - 1e-6) return;
+    const add = Math.min(ext, max - t.extended);
+    t.extended += add;
+    t.life += add;
+    t.maxLife += add;
+    t.radius = t.baseR * (1 + this.mod('gustGrowMax', 0.25) * (t.extended / max));
+    this.gustTime = (this.gustTime || 0) + add; // 测试脚本读取
   }
 
   // ---- 火焰地面（火焰旋风专属） ----

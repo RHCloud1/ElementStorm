@@ -215,8 +215,42 @@ export class Flame extends WeaponBase {
       if (dist > L + e.radius * 0.5) continue;
       const slack = Math.atan2(e.radius, Math.max(dist, 1)); // 体型大的敌人擦边也算
       if (Math.abs(angDiff(Math.atan2(e.y - oy, e.x - ox), angle)) > half + slack) continue;
-      this.hit(e, dmg, ox, oy, 0, { small: true });
+      this.hit(e, dmg * this.heat(e), ox, oy, 0, { small: true });
     }
+  }
+
+  /**
+   * 火专精「焚潮」（ES-SPEC-01）：同一目标连续受火 heatStart 秒后，每 heatStep 秒本技能伤害 +heatAdd，最多 heatMax 层；
+   * 断火逐层降温（每 heatStep 秒掉一层）。每个敌人分别计时（按 serial），没有全屏共享满温。返回这一击的伤害倍数。
+   * 表现：升温到 2 层以上的目标冒金白火星，刚到满温闪一下。
+   */
+  heat(e) {
+    const add = this.mod('heatAdd', 0);
+    if (add <= 0) return 1;
+    const step = this.mod('heatStep', 0.5);
+    const start = this.mod('heatStart', 1);
+    const max = this.mod('heatMax', 4);
+    const now = this.time;
+    if (e.heatSer !== e.serial) { e.heatSer = e.serial; e.heatT = 0; e.heatLast = now; }
+    const gap = now - e.heatLast;
+    e.heatLast = now;
+    if (gap > step * 0.8) { // 断火：按断开的时长逐层降温，连续时间回到剩余层数对应的位置
+      const left = Math.max(0, this.heatStacks(e.heatT, start, step, max) - Math.floor(gap / step + 1e-6));
+      e.heatT = left > 0 ? start + (left - 1) * step : 0;
+    } else e.heatT += gap;
+    const n = this.heatStacks(e.heatT, start, step, max);
+    if (n >= 2) this.ctx.combat.burst(e.x, e.y - 4, 0xfff0c0, 1, 'ember', { speed: 60, life: 260, scale: 0.5, gravityY: -120 });
+    if (n >= max && e.heatMaxed !== e.serial) {
+      e.heatMaxed = e.serial;
+      this.heatMaxed = (this.heatMaxed || 0) + 1; // 测试脚本读取
+      this.ctx.combat.flash(e.x, e.y, 46, 0xfff2c0, 0.8, 140);
+    }
+    if (n < max && e.heatMaxed === e.serial) e.heatMaxed = -1;
+    return 1 + add * n;
+  }
+
+  heatStacks(t, start, step, max) {
+    return t < start - 1e-6 ? 0 : Math.min(max, 1 + Math.floor((t - start) / step + 1e-6));
   }
 
   drawCone(ox, oy, L, half) {

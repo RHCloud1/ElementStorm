@@ -117,6 +117,7 @@ export class Laser extends WeaponBase {
     this.updateSpikes(dt);
     this.updatePools(dt);
     this.updateIntercept(dt);
+    if (this.focusGems) for (const g of this.focusGems) g.setVisible(false);
 
     for (let i = 0; i < MAX_BEAMS; i++) {
       const b = this.beams[i];
@@ -158,7 +159,10 @@ export class Laser extends WeaponBase {
 
       // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
       b.focusT = (b.focusT || 0) + dt;
-      const ramp = s.ramp ? Math.min(this.def.rampMax * this.mod('rampMaxMul', 1), 1 + this.def.rampRate * this.mod('rampRateMul', 1) * b.focusT) : 1;
+      const rampMax = this.def.rampMax * this.mod('rampMaxMul', 1);
+      const ramp = s.ramp ? Math.min(rampMax, 1 + this.def.rampRate * this.mod('rampRateMul', 1) * b.focusT) : 1;
+      // 光专精「灼星」（ES-SPEC-01）：满专注后这一束直伤 ×focusFullMul
+      const fullMul = s.ramp && ramp >= rampMax - 1e-6 ? this.mod('focusFullMul', 1) : 1;
 
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
       b.tickT -= dt;
@@ -166,7 +170,8 @@ export class Laser extends WeaponBase {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.interceptHold > 0 && i === 0 ? [] : this.collectHits(b, t, px, py, ux, uy, len, pierce, w); // 截光占用主光束这一下
         const gm = b.guarding ? this.mod('guardMul', 1) : 1; // 折返：转火打近敌加伤
-        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp : 1), px, py, ux, uy, tick);
+        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp * fullMul : 1), px, py, ux, uy, tick);
+        if (fullMul > 1 && hits.length) this.focusFullHits = (this.focusFullHits || 0) + 1; // 测试脚本读取
         this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
         this.bladeRing(b, t, dmg, tick);
@@ -217,6 +222,7 @@ export class Laser extends WeaponBase {
         }
       }
       if (fxRand() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
+      if (i === 0 && this.spec && s.ramp) this.drawFocusGems(px, py, ux, uy, dist, (ramp - 1) / Math.max(0.001, rampMax - 1), fullMul > 1);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
       if (this.mod('frostRing', false)) this.drawFrost(b, t, dt);
@@ -632,6 +638,26 @@ export class Laser extends WeaponBase {
     if (b.target !== t) b.focusT = (b.focusT || 0) * this.mod('focusKeep', 0); // 换目标：专注清零（觉醒"余辉"保留一部分）
     b.target = t;
     if (t) t._laserLock = true;
+  }
+
+  /**
+   * 光专精「灼星」的三枚金菱（Codex 单系进化第一稿 01）：沿光柱依次对焦，专注约 30% / 60% / 满值各点亮一枚；
+   * 满值时贴住白芯脉冲。距离短时收在出射口，不盖住敌人。只是表现，不影响判定。
+   */
+  drawFocusGems(px, py, ux, uy, dist, frac, full) {
+    if (!this.focusGems) {
+      this.focusGems = [0, 1, 2].map(() => this.ctx.scene.add.image(0, 0, 'gem').setDepth(DEPTH.effect + 1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd166).setVisible(false));
+    }
+    const room = Math.max(0, dist - 34);
+    const t = this.time || 0;
+    [0.3, 0.6, 1].forEach((need, k) => {
+      const g = this.focusGems[k];
+      if (frac < need - 1e-6) return;
+      const d = room > 120 ? room * (0.25 + 0.25 * k) : 14 + k * 10; // 短距离：三片收在出射口
+      const pulse = full ? 1 + 0.18 * Math.sin(t * 14 + k) : 1;
+      g.setVisible(true).setPosition(px + ux * d, py + uy * d).setRotation(Math.atan2(uy, ux) + Math.PI / 2)
+        .setScale((full ? 0.44 : 0.32) * pulse).setAlpha(full ? 1 : 0.75);
+    });
   }
 
   hide(b) {

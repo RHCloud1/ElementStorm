@@ -5,6 +5,7 @@
 import { PAIRS, pairByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
+import { specDef } from '../config/specs.js';
 import { Rng } from '../core/rng.js';
 
 export const RUN_SAVE_VERSION = 1;
@@ -25,6 +26,7 @@ export function snapshot(gs) {
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
       route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
+      spec: inst.spec ? inst.id : undefined,     // 普通专精（ES-SPEC-01）；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
     });
@@ -133,6 +135,9 @@ export function restore(gs, snap) {
     inst.level = Math.min(s.level, w.maxLevel(s.id));
     if (s.fused && pair) inst.fuse(s.fused, pair);
     replayAwaken(inst, s, warn); // 起始技能的觉醒
+    if (s.spec) {
+      if (!specDef(s.spec) || !inst.specWith(specDef(s.spec))) warn.push(`${inst.def.name} 的专精在这个版本里不存在，按未专精恢复`);
+    }
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);

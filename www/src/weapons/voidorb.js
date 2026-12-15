@@ -196,6 +196,7 @@ export class VoidOrb extends WeaponBase {
     b.life = s.life * this.mod('lifeMul', 1);
     b.maxLife = b.life;
     b.age = 0;
+    b.tightened = false;
     b.hits.clear();
     // 黑洞外观（用户 12-12：暗做成黑洞，和真空射线一样的吸积盘感）：黑色球心 + 倾斜旋转的白黄吸积盘 + 外层淡黑紫光；
     // 融合后内圈用材料元素色（看得出融合了什么）
@@ -307,7 +308,9 @@ export class VoidOrb extends WeaponBase {
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;
         const cc = e.ccMul ?? 1;
-        const step = Math.min(dist, pull * cc * dt);
+        // 暗专精「坍缩」（ES-SPEC-01）：内圈（视界一半以内）吸力 ×innerPullMul
+        const inner = dist < h * 0.5 ? this.mod('innerPullMul', 1) : 1;
+        const step = Math.min(dist, pull * inner * cc * dt);
         e.x += (dx / dist) * step;
         e.y += (dy / dist) * step;
         if (dist > r * 0.3) { // 绕着转（离心越近转得越快，看起来是被卷进去）
@@ -337,11 +340,42 @@ export class VoidOrb extends WeaponBase {
         this.hit(e, b.dmg + e.maxHp * d.pct, b.x, b.y, 0, { small: true });
       }
 
+      // 暗专精「坍缩」：消失前 tightenAt 秒把视界里的敌人再收拢一次（不额外叠生命比例伤害，Boss 除外，× 韧性）
+      const at = this.mod('tightenAt', 0);
+      if (at > 0 && !b.tightened && b.life <= at) {
+        b.tightened = true;
+        this.tighten(b, h);
+      }
       if (b.life <= 0) {
         if (this.stats.collapse) this.collapse(b);
         this.release(b);
       }
     });
+  }
+
+  tighten(b, h) {
+    const { grid, combat } = this.ctx;
+    const k0 = this.mod('tightenK', 0.45);
+    let n = 0;
+    for (const e of grid.queryCircle(b.x, b.y, h, this._near)) {
+      if (e.dead || e.boss || e.airborne > 0) continue;
+      const k = k0 * (e.ccMul ?? 1);
+      e.x += (b.x - e.x) * k;
+      e.y += (b.y - e.y) * k;
+      e.kbX = 0;
+      e.kbY = 0;
+      n++;
+    }
+    this.tightens = (this.tightens || 0) + 1; // 测试脚本读取
+    this.tightenPulled = (this.tightenPulled || 0) + n;
+    // 亮边缩成细环 + 短紫闪（沿用坍缩环，从视界外缘往里收）
+    combat.flash(b.x, b.y, h * 0.8, 0xb48cff, 0.55, 140);
+    const ring = this.implosions.obtain();
+    if (ring) {
+      ring.setPosition(b.x, b.y).setTint(0xd6b8ff).setAlpha(0.9);
+      ring.t = 0;
+      ring.from = (h * 2) / RING_TEX_D;
+    }
   }
 
   // 坍缩：视界附近的敌人被吸到中心并受到 3 倍伤害（+ 最大生命百分比）

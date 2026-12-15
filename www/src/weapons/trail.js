@@ -5,6 +5,7 @@ import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
+import { TRAITS } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_PATCHES = 160;
@@ -92,6 +93,7 @@ export class Trail extends WeaponBase {
     f.tickT = 0;
     f.dmg = s.damage * player.stats.damageMul;
     f.seed = fxRand() * 10;
+    f.uid = this.patchSeq = (this.patchSeq || 0) + 1; // 毒专精「深蚀」：区分新毒斑
     f.setPosition(x, y).setTint(pal.color).setScale((f.r * 2.4) / 128);
     f.base.setPosition(x, y).setTint(pal.dark ?? pal.scorch ?? 0x000000).setScale((f.r * 2.6) / 128, (f.r * 2.0) / 128).setVisible(true);
     f.core.setPosition(x, y).setTint(pal.core).setScale((f.r * 0.9) / 128).setVisible(true);
@@ -112,6 +114,8 @@ export class Trail extends WeaponBase {
   updatePatches(dt) {
     const near = this._near;
     const tick = this.def.tick;
+    const deep = this.mod('patchStack', 0) > 0;
+    this.time = (this.time || 0) + dt;
     this.pool.forEachActive((f) => {
       f.life -= dt;
       f.tickT -= dt;
@@ -125,11 +129,32 @@ export class Trail extends WeaponBase {
       if (f.tickT <= 0) {
         f.tickT = tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {
-          if (!e.dead) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
+          if (e.dead) continue;
+          this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
+          if (!e.dead && deep) this.deepen(e, f);
         }
       }
       if (f.life <= 0) this.release(f);
     });
+  }
+
+  /**
+   * 毒专精「深蚀」（ES-SPEC-01）：敌人被一团新的毒沼结算时额外叠 patchStack 层中毒（单敌间隔 ≥ patchGap 秒），
+   * 中毒持续时间 +patchLinger 秒（离开毒沼后多留一会儿）。按毒沼结算间隔触发，不会每帧刷新；上限沿用 10 层。
+   * 表现：叠层时脚底一圈亮绿酸纹。
+   */
+  deepen(e, f) {
+    if (e.deepSer !== e.serial) { e.deepSer = e.serial; e.deepPatch = 0; e.deepNext = 0; }
+    if (e.deepPatch === f.uid || this.time < e.deepNext) return;
+    e.deepPatch = f.uid;
+    e.deepNext = this.time + this.mod('patchGap', 0.5);
+    const t = TRAITS.poison;
+    const combat = this.ctx.combat;
+    const status = combat.status;
+    const per = e.poisonPer || f.dmg * t.ratio;
+    for (let k = 0; k < this.mod('patchStack', 1); k++) status.poisonStack(e, per, t.time + this.mod('patchLinger', 1), t.maxStacks);
+    this.deepStacks = (this.deepStacks || 0) + 1; // 测试脚本读取
+    combat.burst(e.x, e.y + (e.radius || 10) * 0.6, 0xb8ff5a, 2, 'spark', { speed: 70, life: 240, scale: 0.5, gravityY: -80 });
   }
 
   // 被融合消耗时清理画面上的火焰

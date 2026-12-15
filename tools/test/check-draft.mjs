@@ -28,7 +28,8 @@ try {
     for (const id of ['nova','orbit','trail','tornado']) w.add(id);
     for (const id of ['guard','chain','nova','flame']) w.owned.get(id).level = 5;
     const cards = u.choices(3);
-    if (cards.find(c=>c.pairs)?.pairs.length !== 3 || !cards.some(c=>c.kind==='awaken') ||
+    // Claude：融合组里现在也有专精卡（ES-SPEC-01），只数融合
+    if (cards.find(c=>c.pairs)?.pairs.filter(p=>p.kind==='fusion').length !== 3 || !cards.some(c=>c.kind==='awaken') ||
         u.choices(100).some(c=>c.kind==='weapon' && c.isNew)) throw Error('milestones');
     gs.run.level = 24;
     gs.xp.pending = 1;
@@ -56,7 +57,7 @@ try {
   await page.mouse.click(...next.map(n=>n*405/720));
   const rect = await page.evaluate(() => {
     const s = window.__ES.scene.getScene('LevelUp');
-    if (s.fusionPage !== 1 || s.layout.length !== 1) throw Error('pagination');
+    if (s.fusionPage !== 1 || s.layout.length < 1 || s.layout[0].kind !== 'fusion') throw Error('pagination');
     return s.layout[0].card;
   });
   // Claude：按游戏时间等过 ACCEPT_DELAY 和入场动画（特效多了以后 CI 里游戏时间比真实时间慢，固定等 600 毫秒会偶尔点空）

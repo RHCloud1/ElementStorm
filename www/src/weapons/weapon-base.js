@@ -21,6 +21,8 @@ export class WeaponBase {
     this.route = null;        // 觉醒路线 ID（例如 fire.defense；config/mains.js routesOf），第一次觉醒时确定
     this.awakenMods = null;   // 觉醒合并后的 mods
     this.awakenDmg = 1;       // 觉醒伤害倍数
+    this.spec = null;         // 普通专精配置（config/specs.js，非起始技能满级后一次；和融合互斥）
+    this.specMods = null;
   }
 
   // 技能是否带某元素（自身元素 / 融合进来的元素 / 合成技能的两个元素）——元素特殊效果用（冰挡子弹、土打断突进…）
@@ -49,17 +51,27 @@ export class WeaponBase {
     this._pal = null;
   }
 
+  // 普通专精（ES-SPEC-01）：只能一次，融合 / 合成技能 / 起始技能不能专精（条件由 upgrades.js 判断）
+  specWith(cfg) {
+    if (this.spec || this.fused || this.fusion || !cfg) return false;
+    this.spec = cfg;
+    this.specMods = cfg.mods || {};
+    return true;
+  }
+
   // 被当作融合材料消耗时调用：清理画面上的残留对象（各技能按需覆盖）
   destroy() {}
 
   // 读取融合的数值调整，没有融合或没配置时返回默认值
   // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
-  // 第三层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
+  // 第三层：普通专精（config/specs.js，和融合 / 觉醒互斥）；第四层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
   mod(key, fallback) {
     const m = this.fusion && this.fusion.mods;
     if (m && m[key] !== undefined) return m[key];
     const a = this.awakenMods;
     if (a && a[key] !== undefined) return a[key];
+    const sp = this.specMods;
+    if (sp && sp[key] !== undefined) return sp[key];
     const r = this.resMods;
     return r && r[key] !== undefined ? r[key] : fallback;
   }

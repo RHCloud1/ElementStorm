@@ -43,13 +43,19 @@ export class Nova extends WeaponBase {
           this.emit();
           this.queue--;
           this.gapTimer = this.def.waveGap;
+          // 水专精「叠浪」（ES-SPEC-01）：这一轮最后一道波发出后 echoDelay 秒追加一道近浪（近浪本身不再触发补浪）
+          if (this.queue === 0 && this.mod('echoDelay', 0) > 0) this.echoT = this.mod('echoDelay', 0.45);
         }
+      }
+      if (this.echoT > 0) {
+        this.echoT -= dt;
+        if (this.echoT <= 0) this.emit(true);
       }
     }
     this.updateWaves(dt);
   }
 
-  emit() {
+  emit(echo = false) {
     const w = this.pool.obtain();
     if (!w) return;
     const { player } = this.ctx;
@@ -60,16 +66,22 @@ export class Nova extends WeaponBase {
     w.dmg = s.damage * player.stats.damageMul;
     w.kb = s.knockback * this.mod('knockMul', 1);
     w.drops = this.ctx.combat.emitter('ember', this.palette.accent, { speed: 90, life: 360, scale: 0.6 });
+    w.echo = echo;
+    if (echo) { // 近浪：更紧、更亮，半径 / 伤害打折，击退不减
+      w.maxR *= this.mod('echoRadius', 0.65);
+      w.dmg *= this.mod('echoMul', 0.5);
+      this.echoes = (this.echoes || 0) + 1; // 测试脚本读取
+    }
     // 水攻（聚流）：除了每轮第一道，水波收成扇形，冲向潮湿敌人最多的方向，更远更痛
     w.cone = null;
-    if (this.mod('surgeHalf', 0) > 0 && !this.castFirst) {
+    if (this.mod('surgeHalf', 0) > 0 && !this.castFirst && !echo) {
       w.cone = { a: this.surgeDir(w.maxR * this.mod('surgeRange', 1.35)), half: this.mod('surgeHalf', 0.6) };
       w.maxR *= this.mod('surgeRange', 1.35);
       w.dmg *= this.mod('surgeMul', 1.6);
       this.surges = (this.surges || 0) + 1;
     }
     this.castFirst = false;
-    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setTint(this.palette.color);
+    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setTint(echo ? this.palette.core : this.palette.color);
     if (this.mod('boilFx', false)) {
       const { combat } = this.ctx;
       if (!this.flames) {

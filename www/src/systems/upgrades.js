@@ -10,6 +10,7 @@ import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
+import { SPECS } from '../config/specs.js';
 import { weightedSample } from '../core/math.js';
 import { rand } from '../core/rng.js';
 
@@ -205,12 +206,12 @@ export class UpgradeSystem {
     const maxedByEl = new Map(); // 元素 -> 满级且未融合的技能实例
     for (const inst of w.owned.values()) {
       if (inst.id === w.starter) continue; // 起始技能不能融合
-      if (!inst.fused && !inst.locked && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst);
+      if (!inst.fused && !inst.locked && !inst.spec && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst); // 专精过的退出融合候选
     }
     for (const pair of PAIRS) {
       if (pair.reserved || this.blockedPairs.has(pair.key)) continue; // 本局屏蔽（ES-DRAFT-03）
       const host = w.owned.get(pair.host);
-      if (!host || host.fused || host.locked || host.id === w.starter) continue;
+      if (!host || host.fused || host.locked || host.spec || host.id === w.starter) continue;
       // 主体也要满级（光不再是"万能主体"，用户 12-12：光变普通元素）
       if (host.level < w.maxLevel(host.id)) continue;
       const matEl = pair.els.find((el) => el !== elementOfSkill(host.def));
@@ -223,6 +224,69 @@ export class UpgradeSystem {
         weight: FUSION_WEIGHT,
       });
     }
+  }
+
+  /**
+   * 普通专精候选（Codex 单系进化第一稿 docs/art/single-evolution-v1.md）：非起始技能满级、未融合、不是合成技能、没专精过 → 一张专精卡。
+   * 和融合共用一个候选位（draft 里和融合卡合成一组，点开后分页挑），确认前列出本局因此放弃的融合配方（forfeits）。
+   * @module M02
+   * @feature ES-SPEC-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 每个技能只能专精一次、消耗一次升级；专精后不再出现在任何融合候选里（主体 / 材料都不行）；起始技能不出专精卡；
+   *           apply 时重查资格，不符就不生效；专精状态和融合、觉醒、共鸣分开存进快照，旧快照默认未专精
+   * @depends M01/config/specs.js, M02/fusionChoices draft groupFusion, M07/LevelUpScene openSpec, M08/run-save
+   * @verify tools/test/check-spec.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  specChoices(out) {
+    const w = this.weapons;
+    for (const inst of w.owned.values()) {
+      if (inst.id === w.starter || inst.fused || inst.fusion || inst.locked || inst.spec) continue;
+      const cfg = SPECS[inst.id];
+      if (!cfg || inst.level < w.maxLevel(inst.id)) continue;
+      const elc = ELEMENTS[cfg.el] || MAIN_ELEMENTS[cfg.el];
+      const forfeits = this.forfeits(inst);
+      out.push({
+        kind: 'spec', id: inst.id, spec: cfg, level: 0, isNew: false,
+        name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc, color: elc.color, icon: elc.name,
+        forfeits,
+        hint: forfeits.length ? `专精后本局放弃 ${forfeits.length} 种融合` : '专精 · 每个技能一次',
+        weight: FUSION_WEIGHT,
+      });
+    }
+  }
+
+  // 专精这个技能后本局再也拿不到的融合配方名（没被屏蔽、另一种元素还能学或已在手上且没融合 / 专精）
+  forfeits(inst) {
+    const w = this.weapons;
+    const el = elementOfSkill(inst.def);
+    const starterEl = w.starter && w.owned.get(w.starter) ? elementOfSkill(w.owned.get(w.starter).def) : null;
+    const names = [];
+    for (const pair of PAIRS) {
+      if (pair.reserved || !pair.els.includes(el) || this.blockedPairs.has(pair.key)) continue;
+      const other = pair.els.find((x) => x !== el);
+      if (!other || other === starterEl || w.consumed.has(other)) continue;
+      let blocked = false;
+      for (const o of w.owned.values()) {
+        if (o === inst || elementOfSkill(o.def) !== other) continue;
+        if (o.fused || o.fusion || o.locked || o.spec) blocked = true;
+      }
+      if (!blocked) names.push(pair.name);
+    }
+    return names;
+  }
+
+  // 确认专精：重查资格后才写入（返回是否生效）
+  applySpec(choice) {
+    const valid = [];
+    this.specChoices(valid);
+    const match = valid.find((c) => c.id === choice.id);
+    const inst = match && this.weapons.owned.get(choice.id);
+    if (!inst || !inst.specWith(match.spec)) return false;
+    this.note('spec', `专精 ${match.name}`);
+    return true;
   }
 
   // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, material?, fusion?, level, isNew, name, desc, color, icon, weight, hint? }
@@ -254,6 +318,7 @@ export class UpgradeSystem {
     const out = [];
     const w = this.weapons;
     this.fusionChoices(out);
+    this.specChoices(out);
     this.awakenChoice(out);
     const learning = this.learningCount();
     const newScale = learning >= 4 ? 0.25 : learning === 3 ? 0.55 : learning === 0 ? 1.2 : 1;
@@ -294,9 +359,9 @@ export class UpgradeSystem {
    */
   draft(out, learning) {
     const picked = [];
-    const pairs = out.filter(c => c.kind === 'fusion');
+    const pairs = out.filter(c => c.kind === 'fusion' || c.kind === 'spec'); // 融合和专精共用一个候选位（ES-SPEC-01）
     const awake = out.find(c => c.kind === 'awaken');
-    const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'awaken');
+    const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'spec' && c.kind !== 'awaken');
     const take = (filter) => {
       const [card] = weightedSample(pool.filter(filter), 1);
       if (card) picked.push(...pool.splice(pool.indexOf(card), 1));
@@ -314,12 +379,16 @@ export class UpgradeSystem {
     return picked;
   }
 
-  // 融合候选合成一张卡（点开后分页挑一组）
+  // 融合 / 专精候选合成一张卡（点开后分页挑一组）
   groupFusion(pairs) {
     const [first] = pairs;
-    return { ...first, pairs, icon: pairs.length > 1 ? '融' : first.icon, name: pairs.length === 1 ? first.name : '选择融合',
-      desc: pairs.length === 1 ? first.desc : pairs.map(p => p.name).join(' · '),
-      hint: pairs.length === 1 ? '查看材料并确认' : '共 ' + pairs.length + ' 种搭配 · 自选一组' };
+    const specs = pairs.filter(p => p.kind === 'spec').length;
+    const fus = pairs.length - specs;
+    const title = !fus ? '选择专精' : specs ? '融合 / 专精' : '选择融合';
+    const tail = !fus ? specs + ' 个技能可专精' : specs ? fus + ' 种融合 · ' + specs + ' 个专精' : pairs.length + ' 种搭配';
+    return { ...first, pairs, icon: pairs.length > 1 ? (fus ? '融' : '专') : first.icon, name: pairs.length === 1 ? first.name : title,
+      desc: pairs.length === 1 ? first.desc : pairs.map(p => p.kind === 'spec' ? p.spec.name : p.name).join(' · '),
+      hint: pairs.length === 1 ? (first.kind === 'spec' ? '查看放弃的配方并确认' : '查看材料并确认') : '共 ' + tail + ' · 自选一组' };
   }
 
   /**
@@ -374,7 +443,7 @@ export class UpgradeSystem {
   apply(choice) {
     // 这一轮结束：锁定的卡已经出现过 → 清掉（这一轮刚锁的留到下一轮）
     if (this.lockShown) { this.lockKey = null; this.lockShown = false; }
-    if (choice.kind !== 'awaken') this.note(choice.kind, choice.kind === 'fusion' ? choice.fusion.name : choice.kind === 'weapon' || choice.kind === 'passive' ? `${choice.name}${choice.isNew ? '' : ' Lv' + choice.level}` : choice.name);
+    if (choice.kind !== 'awaken' && choice.kind !== 'spec') this.note(choice.kind, choice.kind === 'fusion' ? choice.fusion.name : choice.kind === 'weapon' || choice.kind === 'passive' ? `${choice.name}${choice.isNew ? '' : ' Lv' + choice.level}` : choice.name);
     if (choice.kind === 'skip') {
       const g = DRAFT_TOOLS.skipGold;
       if (this.run) this.run.gold += g;
@@ -393,6 +462,8 @@ export class UpgradeSystem {
       if (this.extraMods) this.recalcPlayer();
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
+    } else if (choice.kind === 'spec') {
+      return this.applySpec(choice);
     } else if (choice.kind === 'passive') {
       this.passives.set(choice.id, (this.passives.get(choice.id) || 0) + 1);
       this.recalcPlayer();

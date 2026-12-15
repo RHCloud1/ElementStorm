@@ -19,6 +19,9 @@ import { fxRand } from '../core/rng.js';
 const ADD = Phaser.BlendModes.ADD;
 const MAX_STONES = 4;
 const STONES_BY_LEVEL = [2, 2, 3, 3, 4];
+// 第四轮评审（docs/art/element-review-04.md ES-VFX-04）：土普通 / 专精都删除常驻绕身小球及光晕；代码保留，改 true 恢复
+const ORBIT_STONES = false;
+const PLATES = 6; // 专精「磐心」受击显形的岩甲片数（每层 2 片）
 const SPIKE_LIFE = 0.5;
 
 export class Guard extends WeaponBase {
@@ -81,7 +84,7 @@ export class Guard extends WeaponBase {
     }
 
     // 环绕的石块（数量表示减伤档位）
-    const n = player.alive ? STONES_BY_LEVEL[Math.min(STONES_BY_LEVEL.length, this.level) - 1] : 0;
+    const n = player.alive && ORBIT_STONES ? STONES_BY_LEVEL[Math.min(STONES_BY_LEVEL.length, this.level) - 1] : 0;
     this.angle += 1.8 * dt;
     for (let i = 0; i < MAX_STONES; i++) {
       const p = this.stones[i];
@@ -99,6 +102,57 @@ export class Guard extends WeaponBase {
 
     this.updateFrostAura(dt);
     this.updateSpikes(dt);
+    if (this.mod('plateMax', 0) > 0) this.updatePlates(dt);
+  }
+
+  /**
+   * 土专精「磐心」（ES-SPEC-01）：每次被撞（碰撞伤害结算之后）叠一层岩甲，最多 plateMax 层；
+   * 每层让之后的碰撞伤害在原减伤基础上再 ×plateMul（满 3 层剩约 77.9%）；plateHold 秒没被撞后每 plateDecay 秒掉一层。
+   * 只管碰撞，不挡远程弹。player.contactMul 由 enemy-manager 的接触伤害读取。
+   * 表现：受击时六片岩甲显形（每层两片），约 1 秒淡出；第三层闭合时亮一道金光。
+   */
+  updatePlates(dt) {
+    const { player, scene, combat } = this.ctx;
+    if (!this.plates) {
+      this.plates = Array.from({ length: PLATES }, () => scene.add.image(0, 0, 'boulder').setDepth(DEPTH.player + 1).setVisible(false));
+      this.plateN = this.plateN || 0;
+      this.plateIdle = 0;
+      this.plateShow = 0;
+      this.lastContact = player.taken ? player.taken.contact : 0;
+    }
+    const max = this.mod('plateMax', 3);
+    const took = player.taken ? player.taken.contact : 0;
+    if (took > this.lastContact + 1e-9) {
+      this.plateIdle = 0;
+      this.plateShow = 1;
+      if (this.plateN < max) {
+        this.plateN++;
+        this.plateGained = (this.plateGained || 0) + 1; // 测试脚本读取
+        if (this.plateN === max) combat.flash(player.x, player.y, 60, 0xffd166, 0.55, 160);
+      }
+    } else if (this.plateN > 0) {
+      this.plateIdle += dt;
+      const hold = this.mod('plateHold', 3);
+      if (this.plateIdle >= hold + this.mod('plateDecay', 1)) {
+        this.plateIdle = hold;
+        this.plateN--;
+        this.plateShow = Math.max(this.plateShow, 0.6); // 甲层消退：短暂显形
+      }
+    }
+    this.lastContact = took;
+    player.contactMul = this.mod('plateMul', 0.92) ** this.plateN;
+    this.plateShow = Math.max(0, this.plateShow - dt);
+    const on = player.alive && this.plateShow > 0;
+    const color = this.mainColor;
+    for (let i = 0; i < PLATES; i++) {
+      const p = this.plates[i];
+      const vis = on && i < this.plateN * 2;
+      p.setVisible(vis);
+      if (!vis) continue;
+      const a = -Math.PI / 2 + (i - (PLATES - 1) / 2) * 0.75 + Math.PI; // 贴身短弧，让出角色正面
+      p.setPosition(player.x + Math.cos(a) * 24, player.y + 4 + Math.sin(a) * 15).setRotation(a + Math.PI / 2)
+        .setScale(0.42).setTint(color).setAlpha(Math.min(1, this.plateShow) * 0.85);
+    }
   }
 
   // 冻土（冰土融合）：身边一圈冻土，范围内敌人持续减速
@@ -368,11 +422,12 @@ export class Guard extends WeaponBase {
   }
 
   saveState() {
-    return { pulseT: this.pulseT };
+    return { pulseT: this.pulseT, plateN: this.plateN || undefined }; // plateN：专精「磐心」岩甲层数
   }
 
   loadState(st) {
     if (st && st.pulseT !== undefined) this.pulseT = st.pulseT;
+    if (st && st.plateN) this.plateN = st.plateN;
   }
 
   spawnSpike(x, y, delay) {
@@ -415,6 +470,7 @@ export class Guard extends WeaponBase {
     }
     this.spikes.forEachActive((k) => this.spikes.release(k));
     this.crack.setVisible(false);
+    if (this.plates) for (const p of this.plates) p.setVisible(false);
     if (this.iceSpikes) this.iceSpikes.releaseAll();
     if (this.array) {
       this.array.setVisible(false);

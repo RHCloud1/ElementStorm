@@ -40,7 +40,7 @@ export function drawLoadout(scene, gs, y, expanded = false) {
     const fusion = inst.fusion;
     const src = fusion ? fusion.els.map(elName).join('') : '';
     label(scene, x + 9, cy, fusion?.name || inst.def.name, 23, colorOf(inst.palette.core || col), 116, true);
-    label(scene, x + 133, cy, fusion ? src : inst.level >= w.maxLevel(inst.id) ? '满级' : 'Lv.' + inst.level, 20, fusion ? '#ffd788' : '#d6e1ff', 60);
+    label(scene, x + 133, cy, fusion ? src : inst.spec ? inst.spec.name : inst.level >= w.maxLevel(inst.id) ? '满级' : 'Lv.' + inst.level, 20, fusion || inst.spec ? '#ffd788' : '#d6e1ff', 60); // inst.spec：普通专精名（ES-SPEC-01）
   });
   if (!expanded) return;
   const top = y + h - 110;

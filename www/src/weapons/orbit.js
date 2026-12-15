@@ -118,8 +118,22 @@ export class Orbit extends WeaponBase {
         this.hit(e, dmg, player.x, player.y, this.mod('knockback', 60));
         // 满级：被冰锥打中短暂冻结（带冻结特效）
         if (!e.dead && this.level >= this.def.levels.length) this.ctx.combat.status.freeze(e, this.def.maxFreeze);
+        if (!e.dead && this.mod('frostEvery', 0) > 0) this.frostBranch(e);
       }
     }
+  }
+
+  // 冰专精「凝霜」（ES-SPEC-01）：同一敌人每被冰锥命中 frostEvery 次额外叠 1 层寒冷，单敌冷却 frostGap 秒；
+  // 生效时敌人身上一枝霜枝折亮（短促冰晶）。计数按敌人对象记，回收重生时用 serial 判断重置。
+  frostBranch(e) {
+    if (e.frostSer !== e.serial) { e.frostSer = e.serial; e.frostHits = 0; e.frostNext = 0; }
+    e.frostHits++;
+    if (e.frostHits < this.mod('frostEvery', 3) || this.time < e.frostNext) return;
+    e.frostHits = 0;
+    e.frostNext = this.time + this.mod('frostGap', 1);
+    this.ctx.combat.status.chill(e, 1);
+    this.frostExtra = (this.frostExtra || 0) + 1; // 测试脚本读取
+    this.ctx.combat.burst(e.x, e.y - 6, ELEMENTS.ice.core, 3, 'shard', { speed: 120, life: 260, scale: 0.22 });
   }
 
   // 挡飞行道具（冰的特殊效果，systems/shotblock.js）：碰到冰锥的敌方子弹直接碎掉
