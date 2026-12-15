@@ -187,7 +187,7 @@ try {
           const list = [];
           for (let i = 0; i < 12; i++) {
             const a = (i / 12) * Math.PI * 2;
-            const e = still(g.enemies.spawn(i % 3 === 2 ? 'bat' : 'slime', Math.cos(a) * 160, 170 + Math.sin(a) * 160, 1), 30);
+            const e = still(g.enemies.spawn(i % 3 === 2 ? 'bat' : 'slime', Math.cos(a) * 150, 250 + Math.sin(a) * 150, 1), 30);
             I.sid(e);
             list.push(e);
           }
