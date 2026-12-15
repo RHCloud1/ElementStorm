@@ -75,9 +75,11 @@ try {
       for (let t = 0; t < 1.75; t += 1 / 30) {
         nova.update(1 / 30);
         if (moved) continue;
-        let normal = 0, echoR = -1;
-        nova.pool.forEachActive((w) => { if (w.echo) { const k = Math.min(1, w.t / nova.def.expandTime); echoR = w.maxR * (1 - (1 - k) * (1 - k)); } else normal++; });
-        if (normal === 0 && echoR >= 0 && echoR < 70) { e.x = p.x + 130; e.y = p.y; gs.enemies.update(0); moved = true; }
+        let normal = 0, echoR = -1, echoMax = 0;
+        nova.pool.forEachActive((w) => { if (w.echo) { const k = Math.min(1, w.t / nova.def.expandTime); echoR = w.maxR * (1 - (1 - k) * (1 - k)); echoMax = w.maxR; } else normal++; });
+        // 放到近浪外缘内侧（0.9 × 近浪半径）：普通浪都消失了、近浪还没扩到那里
+        const D = echoMax * 0.9;
+        if (normal === 0 && echoR >= 0 && echoR < D - 40) { e.x = p.x + D; e.y = p.y; gs.enemies.update(0); moved = true; }
       }
       nova.hit = orig;
       e.x = p.x + 100; e.y = p.y; gs.enemies.update(0);
