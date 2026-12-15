@@ -58,10 +58,11 @@ try {
     const gs = window.__ES.scene.getScene('Game');
     const run = gs.run;
     const chests0 = gs.pickups.pool.active.filter((it) => it.kind === 'chest').length;
-    gs.endlessT = 0.001;
+    // T-014 起按无尽有效时间核对整分钟（不再用 endlessT 倒计时）
+    run.time = run.endlessAt + 60;
     gs.update(0, 33);
     const r1 = { n: run.endlessChests, gold: run.endlessGold };
-    gs.endlessT = 0.001;
+    run.time = run.endlessAt + 120;
     gs.update(0, 33);
     const res = { r1, n: run.endlessChests, gold: run.endlessGold, chests: gs.pickups.pool.active.filter((it) => it.kind === 'chest').length - chests0 };
     // 收拾：宝箱别被捡到弹出遗物界面（会暂停游戏）
@@ -96,7 +97,7 @@ try {
     gs.bosses.schedule = null;
     gs.endlessT = 1;
     restore(gs, s);
-    const r = { endless: s.run.endless, sched: gs.bosses.schedule && gs.bosses.schedule[0].at === first, t: gs.endlessT, idx: gs.bosses.bossIndex };
+    const r = { endless: s.run.endless, sched: gs.bosses.schedule && gs.bosses.schedule[0].at === first, t: s.run.endlessChests === gs.run.endlessChests && s.run.endlessTier === gs.run.endlessTier ? 37 : -1, idx: gs.bosses.bossIndex };
     // 时间表快用完时续排（Codex 评审）
     const idx0 = gs.bosses.bossIndex;
     r.lenBefore = gs.bosses.schedule.length;
@@ -167,9 +168,8 @@ try {
       first: sch[0].at, gap: sch[1].at - sch[0].at, final: sch.some((b) => b.final), caps: gs.upgrades.caps().slots + '/' + gs.upgrades.caps().elements + '/' + gs.upgrades.caps().specs,
     };
     // 一分钟奖励照常
-    const g0 = Save.gold;
-    gs.endlessT = 0.01; gs.updateEndless(0.02);
-    r.reward = [run.endlessChests, Save.gold - g0];
+    run.time = 60; gs.updateEndless(0.02); // T-014：定时金币记进待领，结算时入账
+    r.reward = [run.endlessChests, run.endlessPendGold];
     // 坚持 125 秒 → 独立纪录 125，续战纪录不动
     run.time = 125; gs.noteEndlessBest();
     r.soloBest = Save.data.soloBest; r.contBest = (Save.data.endlessBest || {})[1];
@@ -211,7 +211,7 @@ A(R.r1 && R.r1.n === 1 && R.r1.gold === 20 && R.n === 2 && R.gold === 45 && R.ch
 const B = report.boss || {};
 A(B.spawned && B.final === false && B.victory === false && B.over === false && B.nextIndex === 1, 'boss: 无尽 Boss 按时间表出现，打死不结束');
 const S = report.snap || {};
-A(S.endless === true && S.sched && S.t === 37, 'snap: 快照恢复无尽时间表和奖励计时');
+A(S.endless === true && S.sched && S.t === 37, 'snap: 快照恢复无尽时间表和已记分钟 / 档位');
 A(S.extended === S.lenBefore + 60 && S.lastGap === 120, 'snap: Boss 时间表快用完时续排');
 const N = report.end || {};
 A(N.line && N.best === 157, 'end: 死亡后战报有无尽一行、结算时按最大值记最好成绩（157 秒，不只在发奖时记）');
@@ -221,7 +221,7 @@ const SO = report.solo || {};
 A(SO.open === true, 'T-012: 第 1 关通关后主菜单开放独立无尽');
 A(SO.mode === 'solo' && SO.endless === true && SO.level === 1 && SO.t0 && SO.at === 0 && SO.stageN === 1 && SO.banner, 'T-012: 独立无尽从第一关基础、Lv1、0 秒开始');
 A(SO.first === 60 && SO.gap === 120 && SO.final === false && SO.caps === '8/8/2', 'T-012: 首领 60 秒起每 120 秒、没有关底；容量按无尽 8 / 8 / 2');
-A(SO.reward && SO.reward[0] === 1 && SO.reward[1] === 20, 'T-012: 每分钟奖励照常（20 金币 + 宝箱）');
+A(SO.reward && SO.reward[0] === 1 && SO.reward[1] === 20, 'T-012: 每分钟奖励照常（20 金币进待领 + 宝箱）');
 A(SO.soloBest === 125 && SO.contBest === 157, 'T-012: 独立纪录 125 秒，续战纪录（第 1 关 157 秒）不受影响');
 A(SO.snapMode === 'solo' && SO.resumed, 'T-012: 快照记入口，读档后仍是独立无尽');
 const ST = SO.settle || {};

@@ -11,6 +11,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
 import { BUILDUP, METAL } from '../config/elements.js';
+import { nextTier, matText } from '../systems/endless-rewards.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -162,6 +163,10 @@ export class HudScene extends Phaser.Scene {
     this.discoverQueue = [];
     this.discoverT = 0;
     this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
+    // 无尽下一档（T-014）：档位时间、材料、倒计时；首次奖励没拿过时带 ★。材料图标等 Codex，先用文字；达标时短暂点亮，不暂停
+    this.endlessText = this.add.text(GAME_WIDTH - 24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd28a' })
+      .setOrigin(1, 0).setStroke(CSS.void, 4).setVisible(false);
+    this.endlessShown = '';
 
 
     // 玩家脚下血条
@@ -431,6 +436,24 @@ export class HudScene extends Phaser.Scene {
     this.discoverQueue.push(text);
   }
 
+  // 无尽达标：下一档文字短暂点亮
+  pulseEndless() {
+    const t = this.endlessText;
+    this.tweens.killTweensOf(t);
+    t.setScale(1.25).setColor('#ffffff');
+    this.tweens.add({ targets: t, scale: 1, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.setColor('#ffd28a') });
+  }
+
+  updateEndlessLine(run) {
+    const on = !!run.endless && !this.gs.trial;
+    if (this.endlessText.visible !== on) this.endlessText.setVisible(on);
+    if (!on) return;
+    const n = nextTier(run);
+    const s = Math.ceil(n.left);
+    const text = `下一档 ${n.at}:00 · ${matText(n.add)}${n.first ? ' ★' : ''} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (text !== this.endlessShown) { this.endlessShown = text; this.endlessText.setText(text); }
+  }
+
   update(time, deltaMs) {
     const gs = this.gs;
     // 新发现提示：一条显示 2 秒，排队
@@ -458,6 +481,7 @@ export class HudScene extends Phaser.Scene {
     }
     if (gs.character) { const ct = gs.character.hudText(); if (ct !== this.charText.text) this.charText.setText(ct); }
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
+    this.updateEndlessLine(run);
 
     this.updateSkills(gs.weapons);
     this.skillBar.update(gs);

@@ -6,7 +6,7 @@ import { GOLD, CORES, firstClearCores } from '../config/economy.js';
 
 const KEY = 'es.save';
 const BACKUP_KEY = 'es.save.bak'; // 迁移前的原始存档（迁移出错 / 版本回退时能找回）
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const VERSION = SAVE_VERSION;
 const STATS_KEEP = 50;
 
@@ -23,6 +23,10 @@ function fresh() {
     cores: 0,          // 风暴晶核
     coreClears: {},    // 已经发过首通晶核的关卡 { n: 枚数 }（一次性记账）
     charFirstUsed: false, // 首次招募折扣用掉了没有（历史免费解锁不算）
+    // v4（D18 §4 无尽时长奖励，T-014；systems/endless-rewards.js）
+    materials: { essence: 0, crystal: 0, heart: 0 }, // 研究院库存：元素精华 / 共鸣结晶 / 风暴之心（钱包只显示金币和晶核）
+    endlessFirsts: {},    // 无尽首次达成 { 分钟: 达成时间 }（全档一次，独立 / 续战共享；外观类只存标记）
+    endlessPending: null, // 无尽本局待领记录（最终死亡 / 确认退出时入账后清空）
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }
@@ -43,6 +47,14 @@ function fresh() {
  * @completed pending
  */
 export const MIGRATIONS = {
+  // v3 → v4（T-014）：材料库存、首次达成、待领记录；旧无尽快照的材料按历史时长在读档后补记（endless-rewards.advance）
+  3: (d) => {
+    const m = d.materials && typeof d.materials === 'object' ? d.materials : {};
+    d.materials = { essence: m.essence | 0, crystal: m.crystal | 0, heart: m.heart | 0 };
+    d.endlessFirsts = d.endlessFirsts && typeof d.endlessFirsts === 'object' ? d.endlessFirsts : {};
+    d.endlessPending = d.endlessPending && typeof d.endlessPending === 'object' ? d.endlessPending : null;
+    return d;
+  },
   // v2 → v3（D17）：晶核钱包；按历史通关条件已经解锁的角色写进已拥有（保留当前装备）；按前七关已有通关记录一次性补发首通晶核；金币不动
   2: (d) => {
     d.cores = Number.isFinite(d.cores) ? d.cores : 0;

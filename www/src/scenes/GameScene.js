@@ -29,7 +29,8 @@ import { Talents } from '../systems/talents.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
-import { ENDLESS } from '../config/endless.js';
+import { ENDLESS, FIRSTS } from '../config/endless.js';
+import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EliteAffixes } from '../systems/affixes.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { RELIC_SLOTS } from '../config/relics.js';
@@ -62,6 +63,7 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
+    this.endlessSettled = null; // T-014 无尽待领入账结果
     this.reward = null;
     // 逻辑随机源的种子（core/rng.js）：继续游戏用快照里的；否则用指定的或新取一个。要在各系统构造前设好
     const seed = this.resumeSnap?.run?.seed ?? this.seedArg ?? newSeed();
@@ -162,13 +164,16 @@ export class GameScene extends Phaser.Scene {
 
     // 独立无尽：开局就是无尽（从 0 计时、首领 60 秒起每 120 秒轮换、每分钟奖励；容量按无尽 8 / 8 / 2 / 4）
     if (this.solo && !this.resumeSnap) {
-      Object.assign(this.run, { endless: true, endlessMode: 'solo', endlessAt: 0, endlessGold: 0, endlessChests: 0 });
+      Object.assign(this.run, { endless: true, endlessMode: 'solo', endlessAt: 0, endlessGold: 0, endlessChests: 0, endlessTier: 0, endlessPendGold: 0, endlessMat: {} });
       this.endlessT = ENDLESS.rewardEvery;
       this.setupEndlessBosses();
       this.bosses.bossIndex = 0;
     }
     // 继续上一局：恢复构筑和进度
     if (this.resumeSnap) restore(this, this.resumeSnap);
+    // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
+    if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
+    if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
     Save.setLast(this.stageN, this.mainWeapon);
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
@@ -236,6 +241,8 @@ export class GameScene extends Phaser.Scene {
     this.fog.tilePositionX = this.ground.tilePositionX;
     this.fog.tilePositionY = this.ground.tilePositionY;
 
+    // 无尽奖励在死亡判断之前核对（D18 §4：20:00 同帧死亡也拿到这一档）
+    if (run.endless) this.updateEndless(dt);
     if (!this.player.alive) {
       this.endRun(false);
       return;
@@ -250,7 +257,6 @@ export class GameScene extends Phaser.Scene {
       this.snapT = SNAP_EVERY;
       Save.setRun(snapshot(this));
     }
-    if (run.endless) this.updateEndless(dt);
     if (this.relicPending > 0) this.openRelic();
     else if (this.xp.pending > 0) this.openLevelUp();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
@@ -291,9 +297,14 @@ export class GameScene extends Phaser.Scene {
     run.endlessAt = run.time;
     run.endlessGold = 0;
     run.endlessChests = 0;
+    run.endlessTier = 0;
+    run.endlessPendGold = 0;
+    run.endlessMat = {};
     this.endlessT = ENDLESS.rewardEvery;
     this.setupEndlessBosses();
     this.bosses.bossIndex = 0;
+    EndlessRewards.recordFor(run); // T-014：无尽单独的结算记录（主线这时已经结算过）
+    Save.flush();
     this.scene.stop('GameOver');
     this.scene.resume();
     this.player.invuln = 2;
@@ -324,24 +335,44 @@ export class GameScene extends Phaser.Scene {
     Save.markDirty();
   }
 
+  // 每帧（死亡判断之前）：按无尽有效时间补齐跨过的整分钟（定时金币 + 宝箱）和 5 分钟材料档（T-014，systems/endless-rewards.js）。
+  // 金币和材料记进本局待领，最终死亡 / 确认退出时入账（settle）；宝箱照旧当场掉。
   updateEndless(dt) {
     const run = this.run;
     // Boss 时间表快用完时续排（每 60 个一批，按同一规则接着算）
     const sch = this.bosses.schedule;
     if (sch && this.bosses.bossIndex >= sch.length - 2) this.setupEndlessBosses(sch.length + 60);
-    this.endlessT -= dt;
-    if (this.endlessT > 0) return;
-    this.endlessT += ENDLESS.rewardEvery;
-    const k = ++run.endlessChests;
-    const gold = Math.min(ENDLESS.goldCap ?? Infinity, ENDLESS.goldBase + ENDLESS.goldGrow * (k - 1));
-    Save.addGold(gold);
-    run.gold += gold;
-    run.endlessGold += gold;
-    const p = this.player;
-    if (ENDLESS.chest) this.pickups.dropChest(p.x + 70, p.y, !this.relics.full);
-    this.noteEndlessBest();
+    this.endlessT = ENDLESS.rewardEvery - ((run.time - run.endlessAt) % ENDLESS.rewardEvery); // 旧字段，只给快照 / 调试看
+    if (this.trial) return;
     const hud = this.scene.get('Hud');
-    if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${k} 分钟：宝箱 + ${gold} 金币`);
+    const got = EndlessRewards.advance(run, (k, gold) => {
+      const p = this.player;
+      if (ENDLESS.chest) this.pickups.dropChest(p.x + 70, p.y, !this.relics.full);
+      if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${k} 分钟：宝箱 + ${gold} 金币（结束时入账）`);
+    });
+    if (!got) return;
+    for (const t of got.tiers) {
+      const extra = t.firsts.map((at) => `首次：${FIRSTS[at].name}`).join(' · ');
+      if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${t.at}:00：${EndlessRewards.matText(t.add)}${extra ? ' · ' + extra : ''}（结束时入账）`);
+      if (hud && hud.pulseEndless) hud.pulseEndless();
+    }
+    this.noteEndlessBest();
+    if (this.player.alive) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this), true); } // 达标即时保存（同帧死亡由 endRun 清快照）
+  }
+
+  // 本局达成、还没入账的首次奖励（结算页显示）
+  endlessFirstNames() {
+    const rec = Save.data.endlessPending;
+    return rec && rec.runId === this.run.id ? rec.firsts.map((at) => `${at} 分钟 ${FIRSTS[at].name}`) : [];
+  }
+
+  // T-014：无尽待领入账（只一次）。最终死亡不再复活 / 确认退出时由 settle 调；结算页显示 this.endlessSettled
+  settleEndless() {
+    const run = this.run;
+    if (!run.endless || this.trial || this.endlessSettled) return;
+    const rec = Save.data.endlessPending;
+    if (!rec || rec.runId !== run.id) return;
+    this.endlessSettled = EndlessRewards.settleRecord(rec) || null;
   }
 
   // 精英宝箱：遗物三选一 + 「改为免费升级」；遗物满了 / 没得选 → 直接给一次升级
@@ -414,7 +445,7 @@ export class GameScene extends Phaser.Scene {
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
       perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
-      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold } : null,
+      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames() } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }
@@ -535,6 +566,7 @@ export class GameScene extends Phaser.Scene {
 
   // 结算（真正结束这一局时才发，复活继续的不发）：存活分钟奖励 + 通关奖励（首通 ×2）；记录最好成绩、通关解锁下一关
   settle() {
+    this.settleEndless(); // 通关续战：主线在通关时已经结算过，无尽另记一份，这里单独入账
     if (this.settled) return;
     this.settled = true;
     if (this.trial) { // 训练场试用：不发奖励、不记成绩、不解锁

@@ -17,6 +17,7 @@ import { formatTime } from '../core/math.js';
 import { drawSettingsRow } from './SettingsRow.js';
 import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../config/characters.js';
 import { specDef } from '../config/specs.js';
+import { settleOrphan } from '../systems/endless-rewards.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
@@ -35,6 +36,8 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.settingsLayer = null; // 场景重开会复用实例
+    // T-014：上一局无尽死在结算页时关了应用（快照已清）→ 待领的定时金币 / 材料在这里入账（快照还在 = 还能继续，不动）
+    this.orphanEndless = settleOrphan();
     const cx = GAME_WIDTH / 2;
     this.names = {};
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;

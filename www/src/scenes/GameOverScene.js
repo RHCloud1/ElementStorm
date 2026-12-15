@@ -6,6 +6,7 @@ import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { STAR_RULES, starText } from '../config/stages.js';
+import { MATERIALS } from '../config/endless.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -68,6 +69,15 @@ export class GameOverScene extends Phaser.Scene {
         fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
       }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true);
     }
+    // T-014 无尽待领（定时金币 / 材料 / 首次奖励）：离开本页（不再复活）时入账，复活则接着累计
+    const en = data.report && data.report.endless;
+    if (en && !data.trial && !data.victory) {
+      const mat = en.mat || {};
+      const got = [`金币 +${en.pendGold ?? 0}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
+      this.endlessLine = this.add.text(cx, panelY + 186, `无尽收获　${got.join(' · ')}${en.firsts && en.firsts.length ? `\n首次：${en.firsts.join('、')}` : ''}\n离开本页时入账，复活则继续累计`, {
+        fontFamily: FONT, fontSize: '22px', color: CSS.gold, align: 'center', lineSpacing: 4, wordWrap: { width: 640, useAdvancedWrap: true },
+      }).setOrigin(0.5, 0);
+    } else this.endlessLine = null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰
     let y0 = 880;
@@ -213,7 +223,14 @@ export class GameOverScene extends Phaser.Scene {
       const un = r.research.flatMap((x) => x.unlocks);
       if (un.length) lines.push([`研究解锁　${un.join(' · ')}`, 'head']);
     }
-    if (r.endless) lines.push([`无尽模式　坚持 ${Math.floor(r.endless.time / 60)}:${String(r.endless.time % 60).padStart(2, '0')} · 宝箱 ${r.endless.chests} · 金币 +${r.endless.gold}`, 'head']);
+    if (r.endless) {
+      const e = r.endless;
+      lines.push([`无尽模式　坚持 ${Math.floor(e.time / 60)}:${String(e.time % 60).padStart(2, '0')} · 宝箱 ${e.chests}`, 'head']);
+      // T-014：定时金币 / 材料 / 首次奖励在离开本页（不再复活）时入账
+      const mat = e.mat || {};
+      const got = [`定时金币 +${e.pendGold ?? e.gold}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].name} +${mat[m]}`)];
+      lines.push([`无尽收获　${got.join(' · ')}${e.firsts && e.firsts.length ? ` · 首次：${e.firsts.join('、')}` : ''}（离开本页时入账）`, 'row']);
+    }
     if (r.perf) {
       const p = r.perf;
       lines.push([`性能（测试版）　帧 P95 ${p.frameP95}ms · 逻辑 P95 ${p.logicP95}ms（最大 ${p.logicMax}）· 卡顿 ${p.spikes} 次 · 同屏最多 ${p.peakEnemies} 只 · 反应预算截断 ${p.reactionSkipped} · 对象池丢弃 ${p.drops}`, 'dim']);
