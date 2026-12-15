@@ -15,7 +15,7 @@
 - **是什么**：竖屏安卓割草（幸存者类）游戏。Phaser 3.90 + 原生 ES Modules（`www/`），手写 Java WebView 外壳（`android/`）离线加载。单机、本地存档、关卡制。
 - **玩法骨架**：
   - 开局选 1 个**起始元素**（9 选 1，不能融合，满级后有两档觉醒）。
-  - 局内升级三选一，学其他元素技能，最多 6 个。
+  - 局内升级三选一，学其他元素技能。容量 D16：闯关在场 4 / 累计元素 6 / 专精 1 / 融合 3，无尽 8 / 8 / 2 / 4（`RUN_CAPS`，`upgrades.capStatus()`）。
   - 两个满级技能可以**融合**成组合技：9 元素两两组合共 36 组，材料被消耗。
   - 元素之间有反应、特性、累积条。
   - 击败关底 Boss 通关，目前 7 个主题关卡，第 8 关起噩梦循环。
@@ -24,7 +24,8 @@
   - 已发布到 **v0.1.7**（12-16）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
-- **12-15 之后（未构建）**：D16 / D17、App 图标、封测前整改 T-016～T-023 都已推送。T-021 / T-022 的测量数据在 `docs/balance-t021-t022.md`。下一项按 Codex 顺序是 T-012（独立无尽），D18 体力等负责人拍板。
+- **v0.1.7 之后（未构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字。下一项按 Codex 顺序：T-035 第一关地面 → T-037 → T-014 → T-032 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
+- **分工（12-16 负责人确认）**：Claude 独占 `www/`、`tools/`、CI 的修改（正式逻辑、资源转换、接入、自动测试）；Codex 负责玩法、数值、视听设计、母版（`docs/art/`）和验收。只在 PROJECT_REPORT 任务板交接。
 - **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
 ## 2. 硬规则（违反过就会出事，或用户明确要求过）
@@ -117,10 +118,19 @@ www/
     systems/            各管一件事（下面详述）
     weapons/            每个技能一个类，继承 WeaponBase
     scenes/             Boot / Menu / WeaponSelect / Game / Hud / LevelUp / Pause / GameOver / Debug
+      HudScene.js       顶栏（v4）、清场 / 主动 / 暂停按钮；bindTap = 按下松开同一热区才成交（T-029），hitButton 给摇杆排除用同一形状；
+                        松开事件转给摇杆（T-036）；安全区挪位 topDy / bottomShift
+      SkillBar.js       战斗底栏（主线四格 / 无尽八格，BAR_LAYOUT / barLayout(mode, dy)）、loadHudAssets、fusionIcon(scene, key, els, d)
+    config/fusion-art.js  融合配方 key → www/assets/hud/fusions.png 帧号（火焰旋风单独原画）
+    config/world-art.js   主角 / 小怪新贴图键 + 显示高度，artFor() 给出贴图和基础缩放（texScale）
+    systems/safe-area.js  env(safe-area-inset-*) 按 canvas 投影换算成逻辑像素；测试用 window.__ES_SAFE 模拟
+  assets/hud/           v3 底栏 SVG、v4 控件 SVG、elements.png（九元素 3×3×192）、fusions.png（35 融合 6×6×128）——由 tools/art/hud_assets.py 生成 / 复制
+  assets/world/         T-034 角色贴图（2 倍显示高度）——由 tools/art/world_assets.py 生成
 android/                WebView 外壳 + build.sh（aapt2 + javac + d8 + apksigner，不用 Gradle）
-tools/art/              sprites.py（自写光栅 Canvas，无 PIL）、build.py、palette.py、icons.py
+tools/art/              sprites.py（自写光栅 Canvas，无 PIL）、build.py、palette.py、icons.py；
+                        需要 Pillow 的 hud_assets.py / world_assets.py / logo_from_image.py 只在 art.yml 里跑（手动触发，下载 artifact 再提交）
 tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
-.github/workflows/      check.yml（推送即测）、android.yml（手动打包 + Release）
+.github/workflows/      check.yml（推送即测；手动触发可填 only="check-tap hud-samples" 只跑部分）、android.yml（手动打包 + Release）、art.yml、balance.yml
 ```
 
 **GameScene 是唯一的编排者**。所有系统在 `create()` 里构造，靠构造参数互相拿引用，不用全局变量。每帧更新顺序：
@@ -233,6 +243,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 生成：`python3 -I tools/art/build.py <名字…>`，会同时重写 `palette.js`。
 - 本机没有 PIL。要看效果，用脚本里的 Canvas 把贴图合成到一张 PNG（放 scratchpad），再用 Read 看；或者直接看 CI 截图。
 - 颜色只用 `palette.py` 里的元素色。三层亮度：地面暗 → 怪物近黑剪影 + 发光眼 → 主角和技能最亮。
+- **Codex 母图接入**（12-15 起）：母图放 `docs/art/…`，不进 APK。按 README 的切帧表写进 `tools/art/hud_assets.py` / `world_assets.py`，`gh workflow run art.yml` → 下载 artifact `ElementStorm-art` → 看一眼 → 复制进 `www/assets/` 提交。
+  - 贴图按显示尺寸 2 倍打包，运行时缩放 = 显示尺寸 ÷ 贴图尺寸（敌人的 `e.texScale` 要和呼吸 / 朝向 / 精英倍数相乘，`death-fx` 直接复制 scale）。
+  - SVG 用 `load.svg(key, path, {width, height})` 按 2 倍显示尺寸栅格化。
+  - 图集按 key 查帧（`fusion-art.js`），不要按名字或排序位置；缺图只回退那一项。
 
 ### 6.7 敌人 / Boss / 关卡
 - 怪物数值和元素抗性（`elementMul`）在 `config/enemies.js`。行为写在怪物的 `behavior: { type: ranged | exploder | charger | blink, … }` 字段里，执行在 `behaviors.js`；没有这个字段就是普通追击。
@@ -255,6 +269,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 6. 用 `gs.update(0, 33)` 手动推进逻辑（每步约 33 ms），然后测距离、状态、计数，**只返回纯 JSON**。
 7. 末尾写断言，失败时 `errs.push('ASSERT: …')`；最后输出 `{…report, errors: errs}`。
 8. 截图用 `page.screenshot`，文件名带前缀，例如 `1214-*.png`。
+9. **触控测试**（`check-tap.mjs` / `check-hud-v4.mjs`）：`browser.newContext({ hasTouch: true, isMobile: true })`，`ctx.newCDPSession(page)` 发 `Input.dispatchTouchEvent`。
+   - touchStart / touchMove 列出当前所有按着的点；**touchEnd 列出这次抬起的点**（空 = 全抬起）。
+   - 逻辑坐标换 CSS 坐标按 `canvas.getBoundingClientRect()` 比例算。
+   - 每个用例从新局开始（清场价格会递增）。
 
 ### 6.10 随机数与战斗事件（路线图 A 底座）
 - **随机**：不要写 `Math.random`（CI 会拦）。会影响结算的（伤害、暴击、目标、位置、掉落、选卡、怪的行为）用 `rand()`，只影响画面和声音的用 `fxRand()`，都从 `core/rng.js` 引。拿不准就用 `rand()`。表现随机用多少次都不会改变逻辑结果，这是「低特效结算不变」和种子复现的前提。
@@ -289,6 +307,11 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - `groups=r3` / `all`：觉醒路线。
   - 结果在 artifact 的 `*.md` / `*.json`，整理后写进 `docs/balance-*.md`。
 - 测试里取 HUD 技能栏角标：`hud.updateSkills(gs.weapons)` 之后读 `hud.skillIcons[i].kind / lv.text`（T-019）。容量说明文字用 `upgrades.capText()`，选卡页和暂停页共用（T-020）。
+- **HUD 在 Game 上层**：手指在 HUD 按钮上松开时，Phaser 只把 pointerup 交给 HUD，Game 的摇杆收不到（T-036）。HUD 的 pointerup / pointerupoutside 已转给 `inputCtl.onUp`，摇杆每帧也会确认手指还按着。以后新加 HUD 按钮不用另外处理，但别去掉这段转发。
+- Phaser 的 `removeInteractive()` 要到下一帧才真正移除，紧接着 `setInteractive()` 会被一起清掉。要换热区就直接改 `obj.input.hitArea` / `hitAreaCallback`。
+- Phaser 对 touchcancel 也发 pointerup（`pointer.wasCanceled = true`）。按钮成交前要检查它。
+- `waitForFunction` 的条件要能区分新旧状态：12-16 check-build 等共鸣文字时写成「包含'电'」，旧文字本来就有，等于没等。
+- CI 帧率低时暂停页、HUD 文字要下一帧甚至几百毫秒后才出现：断言前用 `waitForFunction(…, { timeout: 3000 })` 等，不要固定等 100～400 ms。
 - 合并协作者分支：先在临时 `ci/*` 分支上合并、`gh workflow run check.yml --ref ci/...` 跑绿，再推 main，最后删临时分支（协作者自己的分支不删）。直接 `git merge` 进 main 可能被本机权限拦下，需要用户明确同意。
 
 ## 8. 版本与文档
