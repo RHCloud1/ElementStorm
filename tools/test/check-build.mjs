@@ -249,14 +249,14 @@ try {
     return out;
   });
   // HUD 下一帧才刷共鸣文字（CI 无头帧率低时 400ms 不一定够）：最多等 3 秒
-  await page.waitForFunction(() => window.__ES.scene.getScene('Hud').resText.text.includes('电'), null, { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => window.__ES.scene.getScene('Hud').resText.text.includes('电4'), null, { timeout: 3000 }).catch(() => {});
   report.resonance.hud = await page.evaluate(() => window.__ES.scene.getScene('Hud').resText.text);
   if (!report.resonance.hud.includes('电4')) {
     // 诊断：HUD 场景状态、签名，手动跑一帧 update 看是否抛错
     report.resonance.diag = await page.evaluate(() => {
       const h = window.__ES.scene.getScene('Hud');
       const gs = window.__ES.scene.getScene('Game');
-      const d = { active: h.sys.isActive(), paused: h.sys.isPaused(), sleeping: h.sys.isSleeping(), status: h.sys.settings.status, resSig: String(h.resSig), sig: String(gs.resonance && gs.resonance.sig), gameActive: gs.sys.isActive(), scenes: window.__ES.scene.scenes.map((x) => `${x.sys.settings.key}:${x.sys.settings.status}`).join(' ') };
+      const d = { frame: window.__ES.loop.frame, now: Math.round(performance.now()), active: h.sys.isActive(), paused: h.sys.isPaused(), sleeping: h.sys.isSleeping(), status: h.sys.settings.status, resSig: String(h.resSig), sig: String(gs.resonance && gs.resonance.sig), gameActive: gs.sys.isActive(), scenes: window.__ES.scene.scenes.map((x) => `${x.sys.settings.key}:${x.sys.settings.status}`).join(' ') };
       try { h.update(window.performance.now(), 16); d.manual = 'ok'; } catch (e) { d.manual = String(e.stack || e).slice(0, 600); }
       d.after = h.resText.text;
       return d;
