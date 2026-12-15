@@ -248,7 +248,8 @@ try {
     out.text = R.tiersText();
     return out;
   });
-  await page.waitForTimeout(400);
+  // HUD 下一帧才刷共鸣文字（CI 无头帧率低时 400ms 不一定够）：最多等 3 秒
+  await page.waitForFunction(() => window.__ES.scene.getScene('Hud').resText.text.includes('电'), null, { timeout: 3000 }).catch(() => {});
   report.resonance.hud = await page.evaluate(() => window.__ES.scene.getScene('Hud').resText.text);
 
   // ---------------- report ----------------
