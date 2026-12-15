@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>潮汐环 · 叠浪对照</title><link rel=icon href="../../../www/assets/icon.png">
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 70% 0,#113145,transparent 62%),#080e1b;color:#eaf5ff;margin:0;font:14px system-ui,"Microsoft Yahei"}main{max-width:1520px;margin:auto;padding:clamp(10px,2vw,30px)}
+header,nav,aside,footer,.row,.flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}small{font:11px monospace;letter-spacing:2px;color:#90c9e6}h1{font-size:26px;margin:5px 0}h1 span{color:#6febef}nav{border-top:1px solid #244055;padding:14px 0;margin-top:10px}
+button,select{font:inherit;border:1px solid #32465e;border-radius:8px;padding:8px 12px;background:#101e30;color:#b8cfe5;cursor:pointer}button.on,button:hover{color:#caffff;background:#124456;border-color:#4897aa}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}article{border:1px solid #303d53;border-radius:14px;background:#111c2f;overflow:hidden;cursor:zoom-in;min-width:0}article:nth-child(even){background:linear-gradient(130deg,#103b46,#0e2032);border-color:#337184}article:nth-child(even) b{color:#67f9e3}
+.row{padding:12px;font-size:13px;color:#a7c3dc}strong{font-size:17px;color:white}canvas{width:100%;display:block;background:#080e1c}p{margin:0;padding:0 12px 12px;color:#a8c1d9;font-size:13px;line-height:1.6}.hits{font:bold 14px monospace;color:#defaff;min-height:18px}
+aside{margin:15px 0;color:#87d5e9;font:13px monospace}input{flex:1;accent-color:#56ddd8}footer{font-size:13px;color:#99b6cf;line-height:1.6}#lab{position:fixed;top:0;left:-1200px;opacity:0;pointer-events:none}iframe{position:absolute;width:720px;height:1280px;border:none}
+section.focus{max-width:min(100%,60vh);grid-template-columns:1fr;margin:auto}section.focus article:not(.open){display:none}section.focus article{cursor:zoom-out}
+@media(max-width:1070px){section{grid-template-columns:repeat(2,1fr);max-width:min(100%,88vh);margin:auto;gap:7px}.row{padding:7px}p{font-size:12px;padding:0 7px 8px}main{padding:10px}button,select{font-size:12px;padding:6px 8px}nav{padding:8px 0}h1{font-size:20px}}
+@media(max-width:570px){.row,.hits{font-size:11px}strong{font-size:13px}.flex{gap:4px}small{display:none}button,select{padding:6px}.row{gap:3px}section:not(.focus) p{font-size:11px}}
+</style>
+<main><header><div><small>ELEMENT STORM　 /　 WATER STUDY 01</small><h1>潮汐环　<span>叠浪对照</span></h1></div><div class=flex><button id=pause>暂停</button><select id=speed><option value=1>正常播放</option><option value=.5>0.5× 慢放</option><option value=.25>0.25× 细看</option></select><button id=replay>重播</button></div></header>
+<nav><div class=flex id=levels>普通水</div><div class=flex><button class=on id=fixed>固定靶</button><button id=move>追击怪</button><button id=raw>复现原版判定</button><button id=zoom>放大专精</button></div></nav>
+<section></section><aside><span id=clock>加载中</span><input type=range min=0 max=800 step=1 value=0 aria-label="回放进度"><span>8.00 s</span></aside>
+<footer><span id=note></span><span>上方金标为固定靶 · 数字为该靶本轮基础伤害百分比 · 点击画面放大</span></footer><p id=msg style="margin-top:12px;color:#82bcd3;padding:0"></p></main><div id=lab></div><script type=module src="view.js"></script></html>

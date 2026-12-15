@@ -1,0 +1,86 @@
+<!doctype html><meta charset=utf-8><base href="../../../www/"><style>*{margin:0}</style><div id="game"></div><script src="lib/phaser.min.js"></script><script type=module>
+import {Save} from './src/systems/save.js'
+import {Sound} from './src/systems/sound.js'
+import {Rng} from './src/core/rng.js'
+import {PAIRS} from './src/config/fusions.js'
+Save.setLast=Save.setRun=Save.flush=Save.markDirty=()=>{}
+Save.data.run=null; Save.data.settings.numbers=false; Save.data.settings.shake=false
+Sound.play=Sound.hold=()=>{}
+await import('./src/main.js')
+const i=Number(location.search.slice(1)),game=window.__ES,sm=game.scene,tick=()=>new Promise(r=>requestAnimationFrame(r))
+while(!sm.isActive('Menu'))await tick()
+sm.getScene('Menu').startStage(1,true,'nova')
+while(!sm.isActive('Game'))await tick()
+const g=sm.getScene('Game'),wm=g.weapons
+game.loop.callback=()=>{}
+sm.getScene('Hud').scene.setVisible(false)
+g.spawner.update=g.bosses.update=g.openLevelUp=g.enemies.drawBars=()=>{}
+g.inputCtl.getDirection=()=>({x:0,y:0})
+g.snapT=1e8;g.player.hp=g.player.stats.maxHp=1e8
+wm.starter=null
+for(let obj of wm.owned.values())obj.destroy()
+wm.owned.clear();wm.consumed.clear()
+import {SPECS} from './src/config/specs.js'
+wm.add('nova')
+const nova=wm.owned.get('nova'),modern=i%2===1,spec=i>=2
+if(spec)nova.specWith(SPECS.nova)
+let time=0,clock=game.loop.time,round=0,seq=0,targets=[],events=[],history=[],last=null,duplicates=0
+function reset(lv,mobile){
+ time=round=seq=duplicates=0;events=[];history=[];last=null
+ nova.destroy();nova.level=spec?5:lv;nova.timer=.5;nova.queue=nova.echoT=nova.gapTimer=0
+ g.enemies.releaseAll();Rng.seed(42)
+ targets=Array.from({length:12},(_,k)=>{
+  let a=-Math.PI/2+k*2.4,r=[113,165,205,255,129,212,189,244,161,228,154,209][k]
+  let e=g.enemies.spawn('slime',Math.cos(a)*r,Math.sin(a)*r)
+  e.hp=e.maxHp=1e7;e.kbResist=k&&mobile?0:1;e.speed=k&&mobile?26+k%4*6:0
+  e.memory=null;e.mark=0
+  if(!k)e.setScale(e.scaleX*1.35)
+  return e
+ })
+}
+// M06 · Codex · 仅在试映实例上记录每道浪的命中。正式 Nova 不变。
+const emit=nova.emit.bind(nova),hit=nova.hit.bind(nova)
+nova.emit=echo=>{
+ const first=nova.castFirst,id=nova.nextId
+ emit(echo)
+ const w=nova.pool.active.find(o=>o.id===id)
+ if(!w)return
+ if(!w.echo&&first){round++;seq=0;history=[]}
+ w.seq=w.echo?4:++seq;w.round=round;w.seen=new Set();w.start=time
+ last={seq:w.seq,echo:w.echo,start:time}
+}
+const each=nova.pool.forEachActive.bind(nova.pool)
+nova.pool.forEachActive=fn=>each(w=>{
+ nova.hit=(e,dmg,x,y)=>previewHit(w,e,x,y)
+ try{fn(w)}finally{nova.hit=hit}
+})
+function previewHit(w,e,x,y){
+ if(w.seen.has(e)){duplicates++;if(modern||!parent.raw)return; hit(e,w.dmg,x,y,w.kb);if(e===targets[0])history.push(w.echo?50:100);return}
+ w.seen.add(e)
+ let single=nova.stats.waves===1,m=e.memory,n=1,mul=1,k=1
+ if(modern){
+  if(w.echo){
+   n=m?.round===w.round&&m.n===3?4:0;mul=n===4?2:1;e.mark=0
+  }else{
+   if(single)n=m?.n===1&&m.round===w.round-1?2:1
+   else n=m?.round===w.round?Math.min(3,m.n+1):1
+   e.memory={n,round:w.round}
+   mul=[0,1,1.3,1.7][n]
+   k=single?(n===1?.55:1):w.seq===nova.stats.waves?1:.22
+   e.mark=single&&n===1?time+nova.stats.cooldown+.45:(!single&&(w.seq<nova.stats.waves||(spec&&n===3&&Math.hypot(e.x,e.y)<=nova.stats.radius*.65)))?time+.65:0
+  }
+ }
+ const ratio=(w.echo?.5:1)*mul
+ if(e===targets[0])history.push(Math.round(ratio*100))
+ events.push({x:e.x,y:e.y,e,at:time,n,ratio,hero:e===targets[0],echo:w.echo})
+ hit(e,w.dmg*mul,x,y,w.kb*k)
+}
+game.events.on('postrender',()=>{
+ events=events.filter(e=>time-e.at<.72)
+ if(modern)for(let w of nova.pool.active)w.setVisible(false)
+ parent.paint(i,game.canvas,{time,last,targets,history,events,waves:nova.pool.active,duplicates})
+})
+const update=nova.update.bind(nova)
+nova.update=dt=>{update(dt);if(modern)for(let w of nova.pool.active)w.setVisible(false)}
+parent.join(i,{reset,advance(t,d){time=t;clock+=d;game.step(clock,d)}})
+</script>

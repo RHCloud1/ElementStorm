@@ -1,0 +1,83 @@
+<!doctype html><meta charset=utf-8><base href="../../../www/"><style>*{margin:0}</style><div id="game"></div><script src="lib/phaser.min.js"></script><script type=module>
+import {Save} from './src/systems/save.js'
+import {Sound} from './src/systems/sound.js'
+import {Rng} from './src/core/rng.js'
+import {PAIRS} from './src/config/fusions.js'
+Save.setLast=Save.setRun=Save.flush=Save.markDirty=()=>{}
+Save.data.run=null; Save.data.settings.numbers=false; Save.data.settings.shake=false
+Sound.play=Sound.hold=()=>{}
+await import('./src/main.js')
+const i=Number(location.search.slice(1)),game=window.__ES,sm=game.scene,tick=()=>new Promise(r=>requestAnimationFrame(r))
+while(!sm.isActive('Menu'))await tick()
+sm.getScene('Menu').startStage(1,true,'nova')
+while(!sm.isActive('Game'))await tick()
+const g=sm.getScene('Game'),wm=g.weapons
+game.loop.callback=()=>{}
+sm.getScene('Hud').scene.setVisible(false)
+g.spawner.update=g.bosses.update=g.openLevelUp=g.enemies.drawBars=()=>{}
+g.inputCtl.getDirection=()=>({x:0,y:0})
+g.snapT=1e8;g.player.hp=g.player.stats.maxHp=1e8
+wm.starter=null
+for(let obj of wm.owned.values())obj.destroy()
+wm.owned.clear();wm.consumed.clear()
+if(i!==2){
+ for(const id of ['trail','nova']){wm.add(id);wm.owned.get(id).level=5}
+ if(i===1)wm.fuse('trail','nova',PAIRS.find(p=>p.key==='poison+water'))
+}
+const trail=wm.owned.get('trail'),nova=wm.owned.get('nova')
+if(i===1&&!trail.fused)throw Error('missing fusion')
+let clock=game.loop.time,targets=[],time=0,poisoned=new Set(),pools=[],waves=[],jets=[],next=0,count=0
+function reset(seed,moving){
+ g.enemies.releaseAll();poisoned.clear();time=count=0;next=.25;pools=[];waves=[];jets=[]
+ g.player.sprite.setPosition(0,0)
+ g.inputCtl.getDirection=()=>moving?{x:.65*Math.cos(time*1.65),y:.65*Math.sin(time*1.65)}:{x:0,y:0}
+ Rng.seed(1337)
+ targets=seed.map(([x,y,s])=>{let e=g.enemies.spawn('slime',x,y);e.speed=s;e.cool=0;e.hp=e.maxHp=1e7;return e})
+ if(trail){trail.destroy();trail.lastX=trail.lastY=trail.moved=0}
+ if(nova){nova.destroy();nova.timer=.6;nova.queue=nova.gapTimer=0}
+}
+function hit(e){
+ if(time<e.cool)return
+ e.cool=time+.5;g.combat.status.wet(e);g.combat.status.poisonStack(e,5,3,10)
+}
+function tide(){
+ if(time>=next){waves.push({x:g.player.x,y:g.player.y,start:time,laid:0,pushed:new Set(),id:++count});next+=2.25}
+ pools=pools.filter(p=>time-p.start<3.85&&(!p.spent||time-p.spent<.28))
+ waves=waves.filter(w=>time-w.start<1.55)
+ jets=jets.filter(j=>time-j.start<.98)
+ const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
+ for(let w of waves){
+  w.u=(time-w.start)/1.55;w.r=24+224*(1-(1-w.u)**1.6)
+  for(let e of targets)if(Math.abs(dist(e,w)-w.r)<23){
+   hit(e)
+   if(e.speed>0&&!w.pushed.has(e)){
+    w.pushed.add(e)
+    if(w.laid<4&&w.r>65&&!pools.some(p=>!p.spent&&dist(p,e)<94)){
+     const a=Math.atan2(e.y-w.y,e.x-w.x)
+     pools.push({x:e.x,y:e.y,a,start:time,id:w.id,r:34+16*(.5+.5*Math.sin(a*7+w.id))})
+     w.laid++
+    }
+    let k=290/Math.max(1,dist(e,w));e.kbX=k*(e.x-w.x);e.kbY=k*(e.y-w.y)
+   }
+  }
+  for(let p of pools)if(parent.spread&&p.id<w.id&&!p.spent&&Math.abs(dist(p,w)-w.r)<25){
+   p.spent=time
+   jets.push({ox:p.x,oy:p.y,a:Math.atan2(p.y-w.y,p.x-w.x),start:time})
+  }
+ }
+ for(let j of jets){
+  j.u=(time-j.start)/.98
+  let v=Math.max(0,(j.u-.12)/.88),d=205*(1-(1-v)**1.45)
+  j.x=j.ox+Math.cos(j.a)*d;j.y=j.oy+Math.sin(j.a)*d;j.width=28+v*67
+  for(let e of targets){
+   let x=e.x-j.x,y=e.y-j.y,side=y*Math.cos(j.a)-x*Math.sin(j.a),along=x*Math.cos(j.a)+y*Math.sin(j.a)
+   if(Math.abs(side)<j.width&&Math.abs(along+side*side*.005)<33)hit(e)
+  }
+ }
+ for(let p of pools)if(!p.spent)for(let e of targets)if(dist(p,e)<p.r)hit(e)
+}
+const step=g.step.bind(g)
+g.step=(t,d)=>{step(t,d);if(i===2)tide();for(let e of targets)if(e.poison>0)poisoned.add(e)}
+game.events.on('postrender',()=>parent.paint(i,game.canvas,{x:g.player.x,y:g.player.y,poisoned:poisoned.size,pools,waves,jets}))
+parent.join(i,{reset,advance(t,dt){time=t;clock+=dt;game.step(clock,dt)}})
+</script>

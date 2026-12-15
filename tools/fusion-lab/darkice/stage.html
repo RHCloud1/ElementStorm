@@ -1,0 +1,97 @@
+<!doctype html><meta charset=utf-8><base href="../../../www/"><style>*{margin:0}</style><div id="game"></div><script src="lib/phaser.min.js"></script><script type=module>
+import {Save} from './src/systems/save.js'
+import {Sound} from './src/systems/sound.js'
+import {Rng} from './src/core/rng.js'
+import {ENEMIES} from './src/config/enemies.js'
+import {PAIRS} from './src/config/fusions.js'
+Save.setLast=Save.setRun=Save.flush=Save.markDirty=()=>{}
+Save.data.run=null; Save.data.settings.numbers=false; Save.data.settings.shake=false
+Sound.play=Sound.hold=()=>{}
+await import('./src/main.js')
+const i=Number(location.search.slice(1)),game=window.__ES,sm=game.scene,tick=()=>new Promise(r=>requestAnimationFrame(r))
+while(!sm.isActive('Menu'))await tick()
+sm.getScene('Menu').startStage(1,true,'orbit')
+while(!sm.isActive('Game'))await tick()
+const g=sm.getScene('Game'),wm=g.weapons
+game.loop.callback=()=>{}
+sm.getScene('Hud').scene.setVisible(false)
+g.spawner.update=g.bosses.update=g.openLevelUp=g.enemies.drawBars=()=>{}
+g.inputCtl.getDirection=()=>({x:0,y:0})
+g.snapT=1e8;g.player.hp=g.player.stats.maxHp=1e8
+wm.starter=null
+for(let obj of wm.owned.values())obj.destroy()
+wm.owned.clear();wm.consumed.clear()
+if(i!==2){
+ for(const id of ['orbit','voidorb']){wm.add(id);wm.owned.get(id).level=5}
+ if(i===1)wm.fuse('orbit','voidorb',PAIRS.find(p=>p.key==='ice+void'))
+}
+const ice=wm.owned.get('orbit'),dark=wm.owned.get('voidorb')
+if(i===1&&!ice.fused)throw Error('fusion missing')
+let clock=game.loop.time,targets=[],time=0,near=new Set(),frost=new Set(),center=null,shards=[],shattered=false
+let shots=[],captures=[],breaches=[],cycle=-1,enabled=true,rt=0
+function reset(seed,salvo){
+ cycle=-1;captures=[];breaches=[]
+ for(const s of g.behaviors.shots){s.life=0;s.glow.setVisible(false);s.core.setVisible(false)}
+ shots=salvo.map((q,j)=>({...q,def:j%2?ENEMIES.imp:ENEMIES.toad}))
+ g.enemies.releaseAll();near.clear();frost.clear();shattered=false;center=null;shards=[]
+ Rng.seed(1337)
+ targets=seed.map(([x,y,s])=>{let e=g.enemies.spawn('slime',x,y);e.speed=s;e.exposure=0;e.hp=e.maxHp=1e7;return e})
+ if(ice){ice.angle=0;ice.time=0}
+ if(dark){dark.destroy();dark.timer=.4;dark.time=0}
+}
+function singularity(dt){
+ let turn=Math.floor((time+.00001)/3.45)
+ rt=time-turn*3.45
+ if(turn!==cycle){cycle=turn;shattered=false;shards=[];for(let e of targets)e.exposure=0}
+ if(!center)center={x:0,y:-248}
+ let u=rt
+ if(u<0)return
+ for(let e of targets){
+  let x=e.x-center.x,y=e.y-center.y,d=Math.max(.1,Math.hypot(x,y))
+  if(u<3.2&&d<180*Math.min(1,u/.38)){
+   let pull=Math.min(Math.max(0,d-(u<2.8?53:53*(3.2-u)/.4)),dt*(88+u*32)),ang=dt*(1.26+u*.33)
+   e.x=center.x+(x*Math.cos(ang)-y*Math.sin(ang))*(1-pull/d)
+   e.y=center.y+(y*Math.cos(ang)+x*Math.sin(ang))*(1-pull/d)
+   e.exposure=(e.exposure||0)+dt
+   if(e.exposure>=1.1){e.frozen=.18;e.setTintFill(0x3865a3);frost.add(e)}
+  }
+  if(u>=3.2&&!shattered&&e.frozen>0&&d<183){
+   e.frozen=0;e.clearTint()
+   shards.push([e.x,e.y])
+   e.kbX=240*x/d;e.kbY=240*y/d
+  }
+ }
+ if(u>=3.2)shattered=true
+}
+const step=g.step.bind(g)
+g.step=(t,d)=>{for(let b of shots){
+ if(time<b.start||b.state)continue
+ const dist=320-(time-b.start)*b.speed
+ b.x=Math.cos(b.a)*dist;b.y=Math.sin(b.a)*dist
+ if(!b.sprite){
+  const def=b.def
+  b.sprite=g.behaviors.shots.find(s=>s.life<=0)
+  g.behaviors.shoot({x:b.x,y:b.y,damage:def.damage,def},def.behavior,-Math.cos(b.a),-Math.sin(b.a))
+  b.tint='#'+def.behavior.color.toString(16).padStart(6,'0')
+ }
+ const s=b.sprite;s.x=b.x;s.y=b.y;s.glow.setPosition(s.x,s.y);s.core.setPosition(s.x,s.y)
+}
+const update=g.behaviors.update;g.behaviors.update=()=>{}
+step(t,d)
+g.behaviors.update=update
+if(i===2)singularity(d/1000)
+enabled=i===2&&rt<3.2&&parent.suction
+for(let b of shots){
+ if(time<b.start||b.state)continue
+ const capture=enabled&&Math.hypot(b.x-center.x,b.y-center.y)<=parent.field
+ if(!b.sprite.life||capture){
+ b.sprite.life=0;b.sprite.glow.setVisible(false);b.sprite.core.setVisible(false);b.state='caught';b.stamp=time;captures.push(b)
+ }else if(Math.hypot(b.x,b.y)<29){
+ b.sprite.life=0;b.sprite.glow.setVisible(false);b.sprite.core.setVisible(false);b.state='miss';b.stamp=time;breaches.push(b)
+ }
+}
+ for(const e of targets){if(e.frozen>0)frost.add(e);if(Math.hypot(e.x,e.y)<42)near.add(e)}
+}
+game.events.on('postrender',()=>parent.paint(i,game.canvas,{rt,enabled,shots,captures,breaches,center,shards,targets,near:near.size,frost:frost.size,open:dark?.pool.active.some(b=>!b.flying)}))
+parent.join(i,{reset,advance(t,dt){time=t;clock+=dt;game.step(clock,dt)}})
+</script>
