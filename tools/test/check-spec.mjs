@@ -37,6 +37,7 @@ try {
     window.__open = gs.openLevelUp.bind(gs);
     gs.openLevelUp = () => {};
     const w = gs.weapons, u = gs.upgrades;
+    gs.run.endless = true; // D16：无尽两项专精，才能测「一个专精后另一个还出」；闯关一项的上限在 check-modes
     w.owned.get('flame').level = 5; // 起始技能满级：只出觉醒，不出专精
     for (const id of ['chain', 'nova']) { w.add(id); w.owned.get(id).level = 5; }
     const cands = () => u.candidates();
@@ -172,6 +173,7 @@ try {
     const gs = window.__ES.scene.getScene('Game');
     const w = gs.weapons;
     for (const id of ['guard']) { if (!w.owned.has(id)) w.add(id); }
+    for (const inst of w.owned.values()) { inst.spec = null; inst.specMods = null; } // D16 专精名额：先清掉机制测试挂上的专精
     const g = w.owned.get('guard'); g.spec = null; g.specMods = null; g.level = 5;
     gs.xp.pending = 1;
     window.__open();

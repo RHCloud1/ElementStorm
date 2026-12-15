@@ -8,6 +8,8 @@ import { PauseScene } from './scenes/PauseScene.js';
 import { DebugScene } from './scenes/DebugScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { ActiveTipScene } from './scenes/ActiveTipScene.js';
+import { SpecPrefScene } from './scenes/SpecPrefScene.js';
+import { StudyScene } from './scenes/StudyScene.js';
 import { LevelUpScene } from './scenes/LevelUpScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
 import { CodexScene } from './scenes/CodexScene.js';
@@ -30,7 +32,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例

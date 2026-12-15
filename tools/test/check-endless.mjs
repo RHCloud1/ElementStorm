@@ -143,7 +143,7 @@ const E = report.enter || {};
 A(E.ok === true && E.again === false && E.endless && !E.over && !E.victory, 'enter: 通关后能进无尽、只能进一次');
 A(E.sched >= 20 && E.first === 60 && E.gap === 120 && !E.final, 'enter: Boss 时间表 60 秒后开始、每 120 秒一个、都不是关底');
 const R = report.reward || {};
-A(R.r1 && R.r1.n === 1 && R.r1.gold === 20 && R.n === 2 && R.gold === 50 && R.chests === 2, 'reward: 每分钟金币递增（20、30）+ 宝箱');
+A(R.r1 && R.r1.n === 1 && R.r1.gold === 20 && R.n === 2 && R.gold === 45 && R.chests === 2, 'reward: 每分钟金币递增（20、25，D17）+ 宝箱');
 const B = report.boss || {};
 A(B.spawned && B.final === false && B.victory === false && B.over === false && B.nextIndex === 1, 'boss: 无尽 Boss 按时间表出现，打死不结束');
 const S = report.snap || {};

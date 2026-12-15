@@ -105,7 +105,7 @@ export class RelicSystem {
         });
       } else if (id === 'crown') {
         out.push((s) => {
-          const empty = Math.max(0, MAX_SKILLS - this.upgrades.usedSlots());
+          const empty = Math.max(0, (this.upgrades.caps ? this.upgrades.caps().elements : MAX_SKILLS) - this.upgrades.usedSlots());
           s.damageMul += d.per * empty;
           this.stats.crown.bonus = +(d.per * empty).toFixed(3);
         });

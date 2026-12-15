@@ -16,6 +16,7 @@ import { MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
 import { drawSettingsRow } from './SettingsRow.js';
 import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../config/characters.js';
+import { specDef } from '../config/specs.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
@@ -69,6 +70,10 @@ export class MenuScene extends Phaser.Scene {
     const tb = this.add.text(cb.x + cb.width + 12, 52, '天赋', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
     tb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Talent'); });
+    // 元素研修（D16）：花金币强化元素基础伤害
+    const sb = this.add.text(tb.x + tb.width + 12, 52, '研修', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+    sb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Study'); });
 
     this.makeMainRow(cx, 236);
     this.makeCharRow(cx, 304); // 角色（ES-CHAR-01）
@@ -109,17 +114,28 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // 当前角色（点击更换，ES-CHAR-01）
+  // 角色（左半）+ 专精预选（右半，D16）
   makeCharRow(x, y) {
     const id = equippedChar(Save);
     const ch = CHARACTERS[id];
-    const c = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, CARD_W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, ch.color, 0.7);
-    const t1 = this.add.text(-CARD_W / 2 + 24, 0, '角色', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
-    const t2 = this.add.text(-CARD_W / 2 + 136, 0, ch.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: cssOf(ch.color) }).setOrigin(0, 0.5);
+    const W = CARD_W / 2 - 6;
+    const c = this.add.container(x - CARD_W / 4 - 3, y);
+    const bg = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, ch.color, 0.7);
+    const t1 = this.add.text(-W / 2 + 18, 0, '角色', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
+    const t2 = this.add.text(-W / 2 + 80, 0, ch.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: cssOf(ch.color) }).setOrigin(0, 0.5);
     const open = CHARACTER_IDS.filter((k) => isCharUnlocked(k, Save)).length;
-    const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${CHARACTER_IDS.length}) ›`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
-    c.add([bg, t1, t2, t3]).setSize(CARD_W, 54).setInteractive({ useHandCursor: true });
+    const t3 = this.add.text(W / 2 - 16, 0, `${open}/${CHARACTER_IDS.length} ›`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
+    c.add([bg, t1, t2, t3]).setSize(W, 54).setInteractive({ useHandCursor: true });
     this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('CharacterSelect'); } });
+    // 专精预选（D16）：只决定局内选卡页排序，空着也能开局
+    const pref = specDef(Save.data.specPref);
+    const s2 = this.add.container(x + CARD_W / 4 + 3, y);
+    const bg2 = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, pref ? HEX.uiAccent : HEX.uiBorder, 0.7);
+    const u1 = this.add.text(-W / 2 + 18, 0, '专精', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
+    const u2 = this.add.text(-W / 2 + 80, 0, pref ? pref.name : '未预选', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: pref ? CSS.uiAccent : CSS.uiDim }).setOrigin(0, 0.5);
+    const u3 = this.add.text(W / 2 - 16, 0, '›', { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
+    s2.add([bg2, u1, u2, u3]).setSize(W, 54).setInteractive({ useHandCursor: true });
+    this.tapper(s2, () => { if (!this.picked) { this.picked = true; this.scene.start('SpecPref'); } });
   }
 
   makeContinue(x, y, snap) {

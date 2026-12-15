@@ -167,7 +167,7 @@ export class LevelUpScene extends Phaser.Scene {
     const card = {
       ...c, kind: 'spec',
       hint: names.length ? `再点一次确认 · 放弃 ${list}` : '再点一次确认 · 不放弃任何融合',
-      detail: `${c.desc}\n\n专精后这个技能不再参与融合，元素反应照常。\n本局放弃的融合配方：${list}`,
+      detail: `${c.desc}\n\n专精后这个技能不再参与融合，元素反应照常。\n本局放弃的融合配方：${list}${c.capNote ? `\n\n${c.capNote}` : ''}`,
     };
     this.showCards([card], () => this.confirm(c), true);
   }

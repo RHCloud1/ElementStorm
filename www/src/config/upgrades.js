@@ -68,4 +68,13 @@ export const HEAL_FALLBACK = 0.3; // 全部满级时的选项：回复 30% 生�
 //   banish  放逐：选一张卡，本局不再出现（只能放逐技能 / 被动；当场补一张新的）
 //   skip    跳过：不选，拿 skipGold 金币（不限次数）
 // D17：跳过给 2 金币，每局前 skipPaidMax 次发钱，之后仍可跳过（旧 5，不限）
+// 单局容量（Codex D16 docs/design-review-modes.md，负责人 2026-12-15：一起做；首测值）：
+//   stage   闯关：同时在场的小技能 4 个（融合后让出一个位置）、起始之外累计 6 种元素、普通专精 1 项（主动算在里面、最多 1 个）、融合最多 3 组
+//   endless 通关后续打无尽：放宽到 8 / 8 / 2 项专精（主动仍最多 1 个）/ 4 组融合
+// 起始技能单列（两档觉醒），不占这些名额。旧存档里已经超出的技能不删，只是不再给新的。
+export const RUN_CAPS = {
+  stage: { slots: 4, elements: 6, specs: 1, actives: 1, fusions: 3 },
+  endless: { slots: 8, elements: 8, specs: 2, actives: 1, fusions: 4 },
+};
+
 export const DRAFT_TOOLS = { refresh: 2, lock: 1, banish: 2, skipGold: 2, skipPaidMax: 10 };

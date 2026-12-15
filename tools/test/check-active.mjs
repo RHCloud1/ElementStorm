@@ -38,6 +38,7 @@ try {
     gs.openLevelUp = () => {};
     Save.data.seenActiveTips = {};
     const w = gs.weapons, u = gs.upgrades, A = gs.actives, p = gs.player;
+    gs.run.endless = true; // D16：无尽两项专精（闯关只有一项，主动学了以后就没有第二个专精了）
     p.stats.maxHp = p.hp = 1e6;
     gs.enemies.releaseAll();
     for (const id of ['tornado', 'orbit']) { w.add(id); w.owned.get(id).level = 5; w.owned.get(id).update = () => {}; } // 技能本身不出手，免得推动测试怪

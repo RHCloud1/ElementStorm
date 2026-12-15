@@ -133,7 +133,7 @@ export class GameScene extends Phaser.Scene {
     this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
     this.lastResearch = [];
     this.perf = new PerfMonitor(this);      // 性能监控（ES-PERF-03，测试版 HUD / 战报显示）
-    this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue));
+    this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue * (this.stage.xpMul || 1))); // D16 缩时补经验
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
       scene: this, enemies: this.enemies, spawner: this.spawner, combat: this.combat,

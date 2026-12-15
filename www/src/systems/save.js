@@ -172,6 +172,19 @@ class SaveStore {
     return k;
   }
 
+  // 元素研修（D16，config/study.js）：买下一阶，金币不够 / 满阶返回 false
+  buyStudy(el, costs, maxTier) {
+    const s = this.data.study || (this.data.study = {});
+    const tier = s[el] || 0;
+    if (tier >= maxTier) return false;
+    const cost = costs[tier];
+    if (this.data.gold < cost) return false;
+    this.data.gold -= cost;
+    s[el] = tier + 1;
+    this.flush();
+    return true;
+  }
+
   ownsChar(id) {
     return (this.data.characters || []).includes(id);
   }

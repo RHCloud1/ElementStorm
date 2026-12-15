@@ -6,6 +6,8 @@
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
+import { studyBonus } from '../config/study.js';
+import { Save } from '../systems/save.js';
 
 const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
@@ -108,7 +110,17 @@ export class WeaponBase {
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
-    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1), o); // resDmg：元素共鸣（ES-RES-01）
+    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
+  }
+
+  // 元素研修（D16）：这个技能的元素（融合 / 合成取两个元素的平均）基础伤害加成；训练场也生效（局外成长）。每秒查一次缓存
+  studyMul() {
+    const t = this.ctx.scene && this.ctx.scene.time ? this.ctx.scene.time.now : 0;
+    if (this._studyAt !== undefined && t - this._studyAt < 1000) return this._studyMul;
+    const els = this.fusion && this.fusion.els ? this.fusion.els : [this.def.element || this.def.mainElement || 'light'];
+    this._studyAt = t;
+    this._studyMul = 1 + studyBonus(Save, els);
+    return this._studyMul;
   }
 
   // 新的一次施放：之后的命中都带这个施放 ID（战斗记账的事件日志用，systems/ledger.js）

@@ -156,9 +156,26 @@ export function starText(n, total = STAR_RULES.length) {
   return '★'.repeat(n) + '☆'.repeat(Math.max(0, total - n));
 }
 
+// 关卡缩时（Codex D16 docs/design-review-modes.md §2，首测）：关底首领登场时间压到 target 秒，刷怪分段和中途首领按同一比例前移，
+// 刷怪速率不变（不靠加密度补时间）；经验掉落 ×xpMul 补回少掉的升级次数（首关约 46 → 45 次）。on = false 回到原时间表。
+// 第 1 关 6 → 5 分、第 2～3 关 8 → 6、第 4～5 关 10 → 7、第 6～7 关约 10 → 7.5
+export const STAGE_TIME = { on: true, target: [300, 360, 360, 420, 420, 450, 450], xpMul: 1.15 };
+
+function compress(theme, idx) {
+  if (!STAGE_TIME.on) return { spawn: theme.spawn, bosses: theme.bosses, xpMul: 1 };
+  const end = theme.bosses[theme.bosses.length - 1].at;
+  const f = Math.min(1, STAGE_TIME.target[idx] / end);
+  return {
+    spawn: theme.spawn.map((s) => ({ ...s, time: Math.round(s.time * f) })),
+    bosses: theme.bosses.map((b) => ({ ...b, at: Math.round(b.at * f) })),
+    xpMul: f < 1 ? STAGE_TIME.xpMul : 1,
+  };
+}
+
 export function stageAt(n) {
   const i = Math.max(0, n - 1);
   const theme = THEMES[i % THEMES.length];
+  const timed = compress(theme, i % THEMES.length);
   const loop = Math.floor(i / THEMES.length);
   const m = STAGE_MUL[i % THEMES.length];
   const k = (key) => m[key] * LOOP[key] ** loop;
@@ -171,7 +188,10 @@ export function stageAt(n) {
     spawnMul: k('spawn'),
     reward: Math.min(STAGE_REWARD.cap, STAGE_REWARD.clear + STAGE_REWARD.perStage * i),
     firstClearMul: n <= STAGE_REWARD.firstClearStages ? STAGE_REWARD.firstClearMul : 1,
-    duration: theme.bosses[theme.bosses.length - 1].at,
+    spawn: timed.spawn,
+    bosses: timed.bosses,
+    xpMul: timed.xpMul,
+    duration: timed.bosses[timed.bosses.length - 1].at,
   };
 }
 

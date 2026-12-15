@@ -2,7 +2,7 @@
 // 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
 // 属性被动不限数量；元素技能（用户 12-12）：起始技能 + 最多 6 个其他元素（两两融合成 3 个组合技，一局最多学 7 个）。
 // 起始技能（weapons.starter）不能融合（既不当主体也不当材料），满级后出两档"觉醒"卡（config/mains.js awaken）。
-import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS } from '../config/upgrades.js';
+import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS } from '../config/upgrades.js';
 import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
@@ -121,6 +121,43 @@ export class UpgradeSystem {
     return parts.length ? parts.join(' · ') : null;
   }
 
+  /**
+   * 单局容量（Codex D16，config/upgrades.js RUN_CAPS）：闯关 / 无尽两套上限；专精局外预选（Save.data.specPref）只决定选卡页里的排序。
+   * @module M02
+   * @feature ES-MODE-02
+   * @owner Claude（主要开发者，直接推 main；设计 Codex）
+   * @status REVIEW
+   * @contract 新元素：累计元素和在场位都没满才给；专精：已专精数 < 上限才给，主动另限 1 个；融合：已融合组数 < 上限才给；
+   *           无尽（run.endless）用放宽的上限；超限的旧存档不删技能
+   * @depends M01/RUN_CAPS, M02/candidates specChoices fusionChoices, M12/GameScene.startEndless
+   * @verify tools/test/check-modes.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  caps() {
+    return this.run && this.run.endless ? RUN_CAPS.endless : RUN_CAPS.stage;
+  }
+
+  // 在场的小技能数（不含起始技能；融合主体 / 合成技能各算 1）
+  activeSlots() {
+    const w = this.weapons;
+    let n = 0;
+    for (const inst of w.owned.values()) if (inst.id !== w.starter) n++;
+    return n;
+  }
+
+  specCount() {
+    let n = 0;
+    for (const inst of this.weapons.owned.values()) if (inst.spec) n++;
+    return n;
+  }
+
+  fusionCount() {
+    let n = 0;
+    for (const inst of this.weapons.owned.values()) if (inst.fusion) n++;
+    return n;
+  }
+
   // 已占用的元素技能名额（不含起始技能）：被消耗的元素 + 手上的非合成技能（融合主体算 1，它吸收的材料在 consumed 里）
   usedSlots() {
     const w = this.weapons;
@@ -203,6 +240,7 @@ export class UpgradeSystem {
   // 融合候选：PAIRS 里每组（非预留）——主体技能满级未融合 + 另一元素的技能满级未融合 → 一张卡（主体升级、材料被消耗）
   fusionChoices(out) {
     const w = this.weapons;
+    if (this.fusionCount() >= this.caps().fusions) return; // D16：融合组数上限
     const maxedByEl = new Map(); // 元素 -> 满级且未融合的技能实例
     for (const inst of w.owned.values()) {
       if (inst.id === w.starter) continue; // 起始技能不能融合
@@ -242,27 +280,32 @@ export class UpgradeSystem {
    */
   specChoices(out) {
     const w = this.weapons;
+    const caps = this.caps();
+    if (this.specCount() >= caps.specs) return; // D16：专精名额（闯关 1 / 无尽 2，主动算在里面）
     for (const inst of w.owned.values()) {
       if (inst.id === w.starter || inst.fused || inst.fusion || inst.locked || inst.spec) continue;
       const cfg = SPECS[inst.id];
       if (!cfg || inst.level < w.maxLevel(inst.id)) continue;
       const elc = ELEMENTS[cfg.el] || MAIN_ELEMENTS[cfg.el];
       const forfeits = this.forfeits(inst);
+      // D16：确认页预告名额影响（闯关一项专精 → 其余元素最多还能做几组融合）
+      const left = caps.elements - 1, fus = Math.min(caps.fusions, Math.floor(left / 2));
+      const capNote = `本局专精名额 ${caps.specs} 项（已用 ${this.specCount()}）。专精后其余 ${left} 种元素最多还能做 ${fus} 组融合${left % 2 ? `，会剩 1 种停在 Lv5` : ''}。`;
       out.push({
         kind: 'spec', id: inst.id, spec: cfg, level: 0, isNew: false,
         name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc, color: elc.color, icon: elc.name,
-        forfeits,
-        hint: forfeits.length ? `专精后本局放弃 ${forfeits.length} 种融合` : '专精 · 每个技能一次',
+        forfeits, capNote,
+        hint: (Save.data.specPref === cfg.key ? '预选方向 · ' : '') + `专精名额 ${this.specCount()}/${caps.specs}` + (forfeits.length ? ` · 放弃 ${forfeits.length} 种融合` : ''),
         weight: FUSION_WEIGHT,
       });
       // 主动专精（ES-ACT-01）：和上面的自动专精二选一，每局最多一个主动
       const act = ACTIVE_SPECS[inst.id];
-      if (act && !this.hasActive()) {
+      if (act && !this.hasActive() && caps.actives > 0) {
         out.push({
           kind: 'spec', id: inst.id, spec: act, level: 0, isNew: false,
           name: `${inst.def.name} · ${act.name}`, desc: act.desc, color: elc.color, icon: elc.name,
-          forfeits,
-          hint: `主动技能 · 与「${cfg.name}」二选一 · 每局一个`,
+          forfeits, capNote,
+          hint: (Save.data.specPref === act.key ? '预选方向 · ' : '') + `主动 · 与「${cfg.name}」二选一 · 占 1 个专精名额`,
           weight: FUSION_WEIGHT,
         });
       }
@@ -340,7 +383,8 @@ export class UpgradeSystem {
     this.awakenChoice(out);
     const learning = this.learningCount();
     const newScale = learning >= 4 ? 0.25 : learning === 3 ? 0.55 : learning === 0 ? 1.2 : 1;
-    const full = this.usedSlots() >= MAX_SKILLS;
+    const caps = this.caps();
+    const full = this.usedSlots() >= caps.elements || this.activeSlots() >= caps.slots; // D16：累计元素 / 在场位（旧 MAX_SKILLS 6）
 
     for (const id of w.availableIds()) {
       const def = WEAPONS[id];
@@ -378,6 +422,8 @@ export class UpgradeSystem {
   draft(out, learning) {
     const picked = [];
     const pairs = out.filter(c => c.kind === 'fusion' || c.kind === 'spec'); // 融合和专精共用一个候选位（ES-SPEC-01）
+    const pref = Save.data.specPref;
+    if (pref) pairs.sort((a, b) => (b.kind === 'spec' && b.spec.key === pref ? 1 : 0) - (a.kind === 'spec' && a.spec.key === pref ? 1 : 0)); // D16 预选置顶（稳定排序）
     const awake = out.find(c => c.kind === 'awaken');
     const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'spec' && c.kind !== 'awaken');
     const take = (filter) => {
