@@ -1,6 +1,7 @@
 // 首批融合试映接入回归（Codex docs/art/fusion-review-01.md T-007～T-010）+ 试映特效移植不报错：
 //   T-007：每道浪每只敌人只结算一次 → 满级近靶每轮普通 3 次、专精 4 次（30 / 60 帧一致）
 //   T-008：倍率 100 / 130 / 170（专精近浪 100）；Lv1 单浪 100 → 下一轮 130 → 再下一轮 100
+//   T-016：没被三道普通水波叠满的敌人，近浪只打 50%
 //   T-010 蚀潮：生成毒潭（每轮 ≤ 4）、旧潭炸成毒浪、敌人中毒 + 潮湿、同一目标 0.5 秒内最多一次
 //   T-009 极寒奇点：黑洞展开时吸走 390 内的敌方子弹、外面的不吸；视界里待够 1.1 秒冻住
 //   画面：九个技能（含专精）+ 两个新融合跑几帧，ElementArt / fx-ports 不报错
@@ -62,6 +63,26 @@ try {
     nova.specWith(SPECS.nova);
     r.spec30 = round(nova, e, 30, 1.75);
     r.spec60 = round(nova, e, 60, 1.75);
+    // T-016：未叠满 → 近浪 50。目标先站在所有水波外，等三道普通水波都消失、近浪还没扩到它时再走进近浪范围
+    r.unstacked = (() => {
+      const base = nova.stats.damage * p.stats.damageMul;
+      const seq = [];
+      const orig = nova.hit.bind(nova);
+      nova.hit = (t, amount, ...rest) => { if (t === e) seq.push(Math.round((amount / base) * 100)); return orig(t, amount, ...rest); };
+      e.x = p.x + 600; e.y = p.y; gs.enemies.update(0);
+      nova.timer = 0; nova.queue = 0; nova.echoT = 0;
+      let moved = false;
+      for (let t = 0; t < 1.75; t += 1 / 30) {
+        nova.update(1 / 30);
+        if (moved) continue;
+        let normal = 0, echoR = -1;
+        nova.pool.forEachActive((w) => { if (w.echo) { const k = Math.min(1, w.t / nova.def.expandTime); echoR = w.maxR * (1 - (1 - k) * (1 - k)); } else normal++; });
+        if (normal === 0 && echoR >= 0 && echoR < 70) { e.x = p.x + 130; e.y = p.y; gs.enemies.update(0); moved = true; }
+      }
+      nova.hit = orig;
+      e.x = p.x + 100; e.y = p.y; gs.enemies.update(0);
+      return { seq, moved };
+    })();
     nova.spec = null; nova.specMods = null;
     // Lv1 单浪：连续三轮
     nova.level = 1;
@@ -154,6 +175,7 @@ const j = (a) => (a || []).join(',');
 A(j(S.l5_30) === '100,130,170' && j(S.l5_60) === '100,130,170', 'T-007/T-008: 满级近靶每轮 3 次，100 / 130 / 170（30 / 60 帧）');
 A(j(S.spec30) === '100,130,170,100' && j(S.spec60) === '100,130,170,100', 'T-007/T-008: 专精每轮 4 次，近浪 100');
 A(j(S.single) === '100,130,100', 'T-008: Lv1 单浪 100 → 130 → 100');
+A(S.unstacked && S.unstacked.moved && j(S.unstacked.seq) === '50', 'T-016: 未被三道水波叠满时近浪只打 50%');
 const T = report.tide || {};
 A(T.name === '蚀潮' && T.pools >= 1 && T.maxPools <= 4 && T.jets >= 1, 'T-010: 蚀潮生成毒潭（≤ 4）并炸成毒浪');
 A(T.poisoned >= 3 && T.wet >= 3 && T.tooFast === 0, 'T-010: 中毒 + 潮湿，同一目标 0.5 秒内最多一次');
