@@ -7,6 +7,7 @@ import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { STATUS } from '../config/elements.js';
 import { rand, fxRand } from '../core/rng.js';
+import { artFor } from '../config/world-art.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
@@ -59,8 +60,11 @@ export class EnemyManager {
     const def = ENEMIES[typeId];
     const e = this.pool.obtain();
     if (!e) return null;
-    e.setTexture(def.texture).setPosition(x, y).setAlpha(1).setScale(1).clearTint();
-    if (def.tint) e.setTint(def.tint); // 借用贴图的怪（金属）用色调区分
+    // T-034：有新贴图（config/world-art.js）的怪用新图 + 基础缩放；texScale 和呼吸 / 朝向 / 精英倍数相乘，不累积
+    const art = artFor(this.scene, def.art || def.texture, def.texture);
+    e.texScale = art.scale;
+    e.setTexture(art.key).setPosition(x, y).setAlpha(1).setScale(art.scale).clearTint();
+    if (def.tint && !art.art) e.setTint(def.tint); // 借用贴图的怪（金属）用色调区分（新图到位后不再 tint）
     e.typeId = typeId;
     e.def = def;
     this.serialSeq = (this.serialSeq || 0) + 1;
@@ -169,7 +173,7 @@ export class EnemyManager {
     if (e.flash > 0) return;
     if (e.frozen > 0) e.setTintFill(HEX.frozen);
     else if (e.rustT > 0) e.setTint(RUST_TINT); // 锈蚀：铜褐色
-    else if (e.def && e.def.tint) e.setTint(e.def.tint); // 借用贴图的怪（金属）用色调区分
+    else if (e.def && e.def.tint && e.texScale === 1) e.setTint(e.def.tint); // 借用贴图的怪（金属）用色调区分
     else e.clearTint();
   }
 
@@ -249,13 +253,14 @@ export class EnemyManager {
         // 冻结 / 浮空：保持当前姿势
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
-        const m = e.sizeMul;
+        const m = e.sizeMul * (e.texScale || 1);
         if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing * m, (1 + w * 0.15) * m);
         else e.setScale((1 - w * 0.6) * e.facing * m, (1 + w) * m);
       } else {
         // 没有待机动画（Boss）：轻微呼吸
         const br = 1 + Math.sin(t * 2 + e.phase) * 0.02;
-        e.setScale(e.facing * e.sizeMul, br * e.sizeMul);
+        const m = e.sizeMul * (e.texScale || 1);
+        e.setScale(e.facing * m, br * m);
       }
 
       if (e.harmlessT > 0) e.harmlessT -= dt;
@@ -311,6 +316,7 @@ export class EnemyManager {
     for (const e of this.pool.active) {
       if (e.elite) e.rim.setPosition(e.x, e.y).setScale((e.radius * 3.8) / 128).setAlpha(0.8 + Math.sin(this.time * 4 + e.phase) * 0.15);
     }
+    this.drawCrowns();
     const g = this.bars;
     g.clear();
     if (!this.showBars) return;
@@ -338,6 +344,33 @@ export class EnemyManager {
       g.fillStyle(HEX.ice, 1);
       g.fillRect(e.x - w / 2, e.y - e.radius - 4, w * Math.min(1, e.frost / e.frostMax), 3);
     }
+  }
+
+  // T-034 精英皇冠：一小池图片每帧分给屏内精英（Boss 不戴），不给普通怪常驻对象；离屏 / 死亡 / 回收自然不再分到。
+  // 中心 (x − 0.85r − 20, y − r − 6)，约 33×22，贴血条左端，不随翻转 / 呼吸；跟 e.elite 走，不看词缀、血条开关和材质
+  drawCrowns() {
+    const sc = this.scene;
+    if (!this.crowns) {
+      this.crowns = [];
+      this.crownArt = artFor(sc, 'crown', null);
+      this.crownSerial = []; // 测试读取：每顶皇冠这一帧戴在哪只怪（serial）
+    }
+    if (!this.crownArt.art) return;
+    const view = sc.cameras.main.worldView;
+    let n = 0;
+    for (const e of this.pool.active) {
+      if (!e.elite || e.boss || !e.visible || !view.contains(e.x, e.y)) continue;
+      let c = this.crowns[n];
+      if (!c) {
+        c = sc.add.image(0, 0, this.crownArt.key).setScale(this.crownArt.scale).setDepth(DEPTH.hpBar + 1);
+        this.crowns.push(c);
+      }
+      c.setPosition(e.x - 0.85 * e.radius - 20, e.y - e.radius - 6).setVisible(true);
+      this.crownSerial[n] = e.serial;
+      n++;
+    }
+    for (let i = n; i < this.crowns.length; i++) this.crowns[i].setVisible(false);
+    this.crownSerial.length = n;
   }
 
   releaseAll() {

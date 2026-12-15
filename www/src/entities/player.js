@@ -4,9 +4,11 @@ import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX } from '../config/palette.js';
 import { LIGHT } from '../config/elements.js';
+import { artFor, PLAYER_CORE_OFFSET } from '../config/world-art.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const CORE_OFFSET_Y = 8;   // 胸口核心相对精灵中心的位置
+// 胸口核心相对精灵中心的位置（T-034 新图落在菱形扣上：+14；旧图 +8）
+let CORE_OFFSET_Y = 8;
 const SHADOW_OFFSET_Y = 34;
 
 export class Player {
@@ -16,7 +18,10 @@ export class Player {
     this.light = scene.add.image(x, y, 'light').setDepth(DEPTH.light).setBlendMode(ADD)
       .setScale((ATMOSPHERE.lightRadius * 2) / 256).setAlpha(ATMOSPHERE.lightAlpha);
     this.shadow = scene.add.image(x, y + SHADOW_OFFSET_Y, 'shadow').setDepth(DEPTH.shadow).setAlpha(0.9);
-    this.sprite = scene.add.image(x, y, 'player').setDepth(DEPTH.player);
+    // T-034：新主角贴图（Codex world-01，显示高 86，贴图 2 倍分辨率）；没加载到就用旧图
+    const art = artFor(scene, 'player', 'player');
+    this.sprite = scene.add.image(x, y, art.key).setDepth(DEPTH.player).setScale(art.scale);
+    CORE_OFFSET_Y = art.art ? PLAYER_CORE_OFFSET : 8;
     this.core = scene.add.image(x, y + CORE_OFFSET_Y, 'player_core').setDepth(DEPTH.player + 1).setBlendMode(ADD);
     this.setPalette(LIGHT);
     this.time = 0;

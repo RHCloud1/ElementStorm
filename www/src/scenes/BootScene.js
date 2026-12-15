@@ -16,6 +16,7 @@ export const SPRITE_KEYS = [
 ];
 
 import { loadHudAssets } from './SkillBar.js';
+import { loadWorldArt } from '../config/world-art.js';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -43,6 +44,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('venom-splash', 'assets/fx/venom-splash.png', { frameWidth: 128, frameHeight: 128 });
     // 战斗栏 v3（T-024A，Codex docs/art/hud-v3）：九元素图集 3×3（每格 192）、火焰旋风原画、框 / 角标 SVG（按 2 倍显示尺寸栅格化）
     loadHudAssets(this);
+    // T-034：主角 / 史莱姆 / 蝙蝠 / 三种甲虫 / 精英皇冠新贴图（Codex world-01 / 02）
+    loadWorldArt(this);
   }
 
   create() {

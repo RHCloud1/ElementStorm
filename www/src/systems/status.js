@@ -310,7 +310,7 @@ export class StatusSystem {
         e.airborne -= dt;
         const k = 1 - Math.max(0, e.airborne) / e.airTime;  // 0 → 1
         const lift = Math.sin(Math.PI * k) * AIR_HEIGHT;
-        e.setOrigin(0.5, 0.5 + lift / e.height);
+        e.setOrigin(0.5, 0.5 + lift / (e.height * (e.texScale || 1))); // T-034：新贴图按 2 倍分辨率打包，按显示高度换算
         e.rotation += AIR_SPIN * dt * e.facing;
         if (e.airborne <= 0) {
           e.setOrigin(0.5, 0.5);
