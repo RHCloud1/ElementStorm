@@ -44,6 +44,9 @@ const CLEAR_R = 60;          // 一键清场按钮半径
 const CLEAR_X = GAME_WIDTH - 96;
 const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
+const ACT_R = 52;            // 主动专精按钮（ES-ACT-01），在清场按钮上面
+const ACT_X = GAME_WIDTH - 96;
+const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
 const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
 const PAUSE_Y = 172;
@@ -200,6 +203,7 @@ export class HudScene extends Phaser.Scene {
       if (gs && gs.clearScreen) gs.clearScreen();
     });
     this.clearBtn = cb;
+    this.makeActiveButton();
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -342,6 +346,7 @@ export class HudScene extends Phaser.Scene {
 
     this.updateSkills(gs.weapons);
     this.updateEconomy(run);
+    this.updateActive();
 
     // 镜头紧跟玩家，玩家始终在屏幕中央（读 camera.scrollX 会慢一帧导致血条抖动）
     const sx = GAME_WIDTH / 2;
@@ -423,6 +428,53 @@ export class HudScene extends Phaser.Scene {
   }
 
   // 金币数与清场按钮状态
+  // 主动专精按钮（ES-ACT-01）：有主动时才显示；按下即施放（冷却中无效，不会连发）；冷却中显示剩余秒数
+  makeActiveButton() {
+    const c = this.add.container(ACT_X, ACT_Y).setVisible(false);
+    this.actGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale((ACT_R * 2.6) / 128).setAlpha(0.25);
+    this.actBg = this.add.circle(0, 0, ACT_R, HEX.uiPanel2, 0.92).setStrokeStyle(3, HEX.uiBorder, 1);
+    this.actArc = this.add.graphics();
+    this.actLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
+    this.actCd = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
+    c.add([this.actGlow, this.actBg, this.actArc, this.actLabel, this.actCd]);
+    c.setSize(ACT_R * 2, ACT_R * 2).setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => {
+      c.setScale(0.94);
+      const gs = this.gs;
+      if (gs && gs.actives && gs.actives.trigger()) this.actFlash = 1;
+    });
+    c.on('pointerout', () => c.setScale(1));
+    c.on('pointerup', () => c.setScale(1));
+    this.actBtn = c;
+    this.actFlash = 0;
+  }
+
+  updateActive() {
+    const gs = this.gs;
+    const a = gs && gs.actives;
+    const cfg = a && a.cfg;
+    this.actBtn.setVisible(!!cfg);
+    if (!cfg) return;
+    const color = cfg.active === 'gale' ? HEX.wind : HEX.ice;
+    const css = '#' + color.toString(16).padStart(6, '0');
+    const cd = a.cd > 0;
+    this.actLabel.setText(cfg.short).setVisible(!cd).setColor(css);
+    this.actCd.setVisible(cd).setText(cd ? String(Math.ceil(a.cd)) : '');
+    this.actBg.setStrokeStyle(3, cd ? HEX.uiBorder : color, 1);
+    this.actGlow.setTint(color).setAlpha(cd ? 0.04 : 0.2 + 0.08 * Math.sin(this.time.now / 300) + this.actFlash * 0.4);
+    this.actFlash = Math.max(0, this.actFlash - 0.05);
+    // 冷却进度弧：从满圈收到 0
+    const g = this.actArc;
+    g.clear();
+    if (cd) {
+      g.lineStyle(5, color, 0.8);
+      g.beginPath();
+      g.arc(0, 0, ACT_R - 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (a.cd / cfg.act.cd), false);
+      g.strokePath();
+    }
+    this.actBtn.setAlpha(cd ? 0.75 : 1);
+  }
+
   updateEconomy(run) {
     const g = Save.gold;
     if (g !== this.shownGold) {

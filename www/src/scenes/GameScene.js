@@ -1,4 +1,5 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
+import { ActiveSkills } from '../systems/actives.js';
 import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
 import { stageAt, starsOf } from '../config/stages.js';
 import { stageMods } from '../config/enemies.js';
@@ -118,6 +119,9 @@ export class GameScene extends Phaser.Scene {
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
+    this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
+    this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
+    this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
@@ -197,6 +201,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance.update(dt);
     this.codex.update(dt);
     this.character.update(dt);
+    this.actives.update(dt);
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
@@ -232,6 +237,19 @@ export class GameScene extends Phaser.Scene {
     if (run.endless) this.updateEndless(dt);
     if (this.relicPending > 0) this.openRelic();
     else if (this.xp.pending > 0) this.openLevelUp();
+    else if (this.activeTip) this.openActiveTip(this.activeTip);
+  }
+
+  // 主动专精教学（ES-ACT-01）：首次学会时暂停播放，可跳过；暂停菜单里可以重看（rewatch = true 时不记已看）
+  openActiveTip(cfg, rewatch = false) {
+    this.activeTip = null;
+    if (!rewatch) {
+      const seen = Save.data.seenActiveTips || (Save.data.seenActiveTips = {});
+      seen[cfg.key] = true;
+      Save.markDirty();
+    }
+    if (!this.scene.isPaused()) this.scene.pause();
+    this.scene.launch('ActiveTip', { cfg, onClose: () => { this.scene.stop('ActiveTip'); if (!rewatch) this.scene.resume(); } });
   }
 
   /**
@@ -357,6 +375,8 @@ export class GameScene extends Phaser.Scene {
       const f = inst.formStats ? inst.formStats() : null;
       if (f) forms.push(`${inst.def.name}：${f}`);
     }
+    const act = this.actives.formStats();
+    if (act) forms.push(`主动：${act}`);
     const t = this.player.taken || {};
     return {
       ...sum,

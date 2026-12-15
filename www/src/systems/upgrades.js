@@ -10,7 +10,7 @@ import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
-import { SPECS } from '../config/specs.js';
+import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 import { weightedSample } from '../core/math.js';
 import { rand } from '../core/rng.js';
 
@@ -255,7 +255,24 @@ export class UpgradeSystem {
         hint: forfeits.length ? `专精后本局放弃 ${forfeits.length} 种融合` : '专精 · 每个技能一次',
         weight: FUSION_WEIGHT,
       });
+      // 主动专精（ES-ACT-01）：和上面的自动专精二选一，每局最多一个主动
+      const act = ACTIVE_SPECS[inst.id];
+      if (act && !this.hasActive()) {
+        out.push({
+          kind: 'spec', id: inst.id, spec: act, level: 0, isNew: false,
+          name: `${inst.def.name} · ${act.name}`, desc: act.desc, color: elc.color, icon: elc.name,
+          forfeits,
+          hint: `主动技能 · 与「${cfg.name}」二选一 · 每局一个`,
+          weight: FUSION_WEIGHT,
+        });
+      }
     }
+  }
+
+  // 本局是否已经有主动专精（每局最多一个主动位）
+  hasActive() {
+    for (const inst of this.weapons.owned.values()) if (inst.spec && inst.spec.active) return true;
+    return false;
   }
 
   // 专精这个技能后本局再也拿不到的融合配方名（没被屏蔽、另一种元素还能学或已在手上且没融合 / 专精）
@@ -282,10 +299,11 @@ export class UpgradeSystem {
   applySpec(choice) {
     const valid = [];
     this.specChoices(valid);
-    const match = valid.find((c) => c.id === choice.id);
+    const match = valid.find((c) => c.id === choice.id && (!choice.spec || c.spec === choice.spec));
     const inst = match && this.weapons.owned.get(choice.id);
     if (!inst || !inst.specWith(match.spec)) return false;
     this.note('spec', `专精 ${match.name}`);
+    if (match.spec.active && this.onActive) this.onActive(match.spec); // GameScene：首次学会主动 → 教学
     return true;
   }
 

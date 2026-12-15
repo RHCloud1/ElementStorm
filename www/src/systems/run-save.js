@@ -26,7 +26,7 @@ export function snapshot(gs) {
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
       route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
-      spec: inst.spec ? inst.id : undefined,     // 普通专精（ES-SPEC-01）；旧档没有 = 未专精
+      spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
     });
@@ -50,6 +50,7 @@ export function snapshot(gs) {
     passives: [...gs.upgrades.passives],
     relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
     relicPending: gs.relicPending || 0,
+    active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
     draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice(), blockedPairs: [...gs.upgrades.blockedPairs] }, // 升级卡工具（ES-DRAFT-02）
@@ -155,6 +156,7 @@ export function restore(gs, snap) {
     u.history = Array.isArray(snap.draft.history) ? snap.draft.history.slice() : [];
     u.blockedPairs = new Set(snap.draft.blockedPairs || []); // 本局屏蔽的融合（ES-DRAFT-03），旧快照没有 = 空
   }
+  if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
   gs.upgrades.recalcPlayer();
   const p = gs.player;
   p.hp = Math.min(p.stats.maxHp, Math.max(1, snap.hp));

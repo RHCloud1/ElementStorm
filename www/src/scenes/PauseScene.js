@@ -25,6 +25,13 @@ export class PauseScene extends Phaser.Scene {
     if (gs && gs.stage) {
       this.add.text(cx, 480, `第 ${gs.stage.n} 关 · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
     }
+    // 主动专精教学重看（ES-ACT-01）
+    const act = gs && gs.actives && gs.actives.cfg;
+    if (act) {
+      this.add.text(cx, 556, `重看主动技能说明：${act.name} ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent, padding: { x: 20, y: 10 } })
+        .setOrigin(0.5).setInteractive({ useHandCursor: true })
+        .on('pointerup', () => gs.openActiveTip(act, true));
+    }
     this.button(cx, 640, '继续游戏', true, () => {
       this.scene.stop();
       gs.scene.resume();

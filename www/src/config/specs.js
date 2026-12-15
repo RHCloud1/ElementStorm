@@ -62,6 +62,33 @@ export const SPECS = {
   },
 };
 
-export function specDef(id) {
-  return SPECS[id] || null;
+// 主动专精（Codex 第四轮评审 docs/art/element-review-04.md ES-ACT-01，首测值）：和该元素的自动专精二选一（占用这个技能的专精机会），
+// 每局最多一个主动位；按 HUD 按钮施放，按下即进入冷却，暂停时冻结，续局保留剩余时间。自动路线（上面的 SPECS）保留。
+// 假设（待 Codex 确认）：主动只走普通专精入口；风 / 冰作为起始技能时仍是两档觉醒，不出主动。
+export const ACTIVE_SPECS = {
+  // 风守 · 破阵风暴：持续 1.65 秒，冷却 5.5 秒，半径 138，随身强推；移动时向两侧分流；同一次每只怪只推一次；
+  // 直推初速 1360、侧推 875；精英减半，首领不位移。替代旧的全局触发和常驻备选。
+  tornado: {
+    name: '破阵风暴', el: 'wind', active: 'gale', short: '破阵',
+    desc: '主动：按下后 1.65 秒内身边狂风把靠近的敌人强行推开（移动时往两侧分开），冷却 5.5 秒',
+    tip: '按右下的「破阵」按钮：身边刮起 1.65 秒的狂风，碰到的怪被推开（每只一次）。移动中施放会把前方的怪往两边分开，适合冲出包围。精英只推一半，首领推不动。冷却 5.5 秒。',
+    act: { dur: 1.65, cd: 5.5, radius: 138, push: 1360, side: 875, eliteMul: 0.5 },
+  },
+  // 冰守 · 寒潮封界：冷却 32 秒；按下瞬间冻住战场上所有活着的敌人（含屏外已生成的）：普通 3 秒、精英 1.5 秒；
+  // 首领只减速 20% 1 秒；只结算一次，之后出生的不补冻。冻结期间敌人不动、不攻击，已经飞出的子弹照常飞。
+  orbit: {
+    name: '寒潮封界', el: 'ice', active: 'frost', short: '寒潮',
+    desc: '主动：按下瞬间冻住全场敌人（普通 3 秒、精英 1.5 秒，首领只减速），冷却 32 秒',
+    tip: '按右下的「寒潮」按钮：全场已经出现的敌人立刻冻住，普通怪 3 秒、精英 1.5 秒，首领只减速 1 秒。之后才出生的怪不受影响，已经飞出的子弹照常飞。冷却 32 秒，留到被围或首领召唤时用。',
+    act: { cd: 32, freeze: 3, eliteFreeze: 1.5, bossSlow: 0.2, bossSlowT: 1 },
+  },
+};
+for (const [id, c] of Object.entries(SPECS)) c.key = id;
+for (const [id, c] of Object.entries(ACTIVE_SPECS)) { c.key = id + '.active'; c.mods = c.mods || {}; c.skill = id; }
+
+// 存档里的专精键：普通专精 = 技能 id，主动 = 技能 id + '.active'
+export function specDef(key) {
+  if (!key) return null;
+  if (key.endsWith('.active')) return ACTIVE_SPECS[key.slice(0, -7)] || null;
+  return SPECS[key] || null;
 }
