@@ -2,7 +2,7 @@
 // 自动绕圈（半径 120、速度 60%，和 balance-forms 一样）、升级 / 遗物都选第一项（融合 / 专精组选第一项，觉醒二选一选第一条路线），
 // 逻辑循环由脚本按 1/30 秒推进（不依赖 CI 帧率）。每个起始元素 × 每个种子一局，记录：
 //   每 30 秒的等级与击杀；Lv5 / 18 / 28 / 47 的到达时间（未达成记「未达成」，和 0 秒分开）；
-//   最长连续弹卡（同一帧里积压的升级数 / 间隔 < 1 秒的连续升级串）；单帧最大经验拾取（占当时升级所需的倍数）；
+//   最长连续弹卡（同一帧里积压的升级数 / 间隔 < 1 秒的连续升级串）；地上没捡的经验（球数、总经验 ÷ 当时升级所需，每 30 秒）；
 //   首次融合 / 专精 / 觉醒时间；关底首领出现时间、存活时间；死亡时间；通关率。
 // 存档是 CI 的空白档（没有天赋、研修、角色加成），起始角色为默认角色。
 // 种子：Rng.seed(种子) 在开局后、第一帧前设置，表现随机 Math.random 也固定；同一种子同一代码可复现。
@@ -74,7 +74,7 @@ for (const id of IDS) {
       const st = gs.stage;
       window.__pace = {
         ox: gs.player.x, oy: gs.player.y, limit: (st.duration || 300) + extra, duration: st.duration || 300,
-        levels: [], kills: [], reach: {}, maxPending: 0, burst: 0, burstNow: 0, lastLevelAt: -9, frameXp: 0, frameNeed: 0, xpBurst: 0,
+        levels: [], kills: [], gems: [], ground: [], reach: {}, maxPending: 0, burst: 0, burstNow: 0, lastLevelAt: -9, frameXp: 0, frameNeed: 0, xpBurst: 0,
         firstFusion: null, firstSpec: null, firstAwaken: null, finalAt: null, bossKill: null, death: null, end: null, nextMark: 30, picks: 0,
       };
     }, { seed, extra: EXTRA });
@@ -131,7 +131,12 @@ for (const id of IDS) {
           const main = w.owned.get(w.starter);
           if (P.firstAwaken === null && main && main.awaken > 0) P.firstAwaken = +run.time.toFixed(1);
           if (P.finalAt === null && gs.bosses.boss && gs.bosses.bossFinal) P.finalAt = +run.time.toFixed(1);
-          if (run.time >= P.nextMark) { P.levels.push(run.level); P.kills.push(run.kills); P.nextMark += 30; }
+          if (run.time >= P.nextMark) {
+            P.levels.push(run.level); P.kills.push(run.kills);
+            let n = 0, v = 0; gs.xp.pool.forEachActive((g) => { n++; v += g.value || 0; });
+            P.gems.push(n); P.ground.push(+(v * p.stats.xpMul / run.xpNext).toFixed(1));
+            P.nextMark += 30;
+          }
           if (P.end) {
             if (P.end.victory) P.bossKill = +run.time.toFixed(1); else P.death = +run.time.toFixed(1);
             return true;
@@ -146,7 +151,7 @@ for (const id of IDS) {
       const P = window.__pace;
       Math.random = window.__realRandom;
       return {
-        levels: P.levels, kills: P.kills, reach: P.reach, maxPending: P.maxPending, burst: P.burst, xpBurst: +P.xpBurst.toFixed(2),
+        levels: P.levels, kills: P.kills, gems: P.gems, ground: P.ground, reach: P.reach, maxPending: P.maxPending, burst: P.burst, xpBurst: +P.xpBurst.toFixed(2),
         firstFusion: P.firstFusion, firstSpec: P.firstSpec, firstAwaken: P.firstAwaken, finalAt: P.finalAt, bossKill: P.bossKill,
         bossSurvive: P.finalAt !== null && P.bossKill !== null ? +(P.bossKill - P.finalAt).toFixed(1) : null,
         death: P.death, cleared: !!(P.end && P.end.victory), timeout: !P.end, endTime: +gs.run.time.toFixed(1), endLevel: gs.run.level, endKills: gs.run.kills,
@@ -165,12 +170,12 @@ const span = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined)
 const fmt = (xs) => { const m = med(xs); const miss = xs.filter((x) => x === null || x === undefined).length; return (m === null ? '—' : `${m}（${span(xs)}）`) + (miss ? ` · 未达成 ${miss}/${xs.length}` : ''); };
 let md = `# 首关升级节奏基线（T-021，${new Date().toISOString().slice(0, 16)}，第 ${STAGE} 关，每个起始元素 ${SEEDS} 局；中位数（最小～最大））\n\n`;
 md += '> 自动绕圈、升级 / 遗物选第一项、逻辑按 1/30 秒推进；CI 空白存档（无天赋 / 研修）。只是基线，不能据此宣称平衡。\n\n';
-md += '## 关键节点\n\n| 起始 | 通关 | 死亡(s) | Lv5(s) | Lv18(s) | Lv28(s) | Lv47(s) | 最长连续弹卡（同帧 / 1 秒内串） | 单帧经验 ÷ 升级所需 | 首次觉醒(s) | 首次融合(s) | 首次专精(s) | 关底首领出现(s) | 首领存活(s) | 结束等级 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n';
+md += '## 关键节点\n\n| 起始 | 通关 | 死亡(s) | Lv5(s) | Lv18(s) | Lv28(s) | Lv47(s) | 最长连续弹卡（同帧 / 1 秒内串） | 首次觉醒(s) | 首次融合(s) | 首次专精(s) | 关底首领出现(s) | 首领存活(s) | 结束等级 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n';
 for (const id of IDS) {
   const L = samples.filter((s) => s.id === id);
   const n = L.length;
   const col = (f) => fmt(L.map((s) => s[f]));
-  md += `| ${id} | ${L.filter((s) => s.cleared).length}/${n} | ${col('death')} | ${MARKS.map((k) => fmt(L.map((s) => s.reach[k]))).join(' | ')} | ${col('maxPending')} / ${col('burst')} | ${col('xpBurst')} | ${col('firstAwaken')} | ${col('firstFusion')} | ${col('firstSpec')} | ${col('finalAt')} | ${col('bossSurvive')} | ${col('endLevel')} |\n`;
+  md += `| ${id} | ${L.filter((s) => s.cleared).length}/${n} | ${col('death')} | ${MARKS.map((k) => fmt(L.map((s) => s.reach[k]))).join(' | ')} | ${col('maxPending')} / ${col('burst')} | ${col('firstAwaken')} | ${col('firstFusion')} | ${col('firstSpec')} | ${col('finalAt')} | ${col('bossSurvive')} | ${col('endLevel')} |\n`;
 }
 md += '\n## 每 30 秒等级 / 击杀（中位数）\n\n';
 const maxMarks = Math.max(0, ...samples.map((s) => s.levels.length));
@@ -178,6 +183,12 @@ md += `| 起始 | ${Array.from({ length: maxMarks }, (_, i) => `${(i + 1) * 30}s
 for (const id of IDS) {
   const L = samples.filter((s) => s.id === id);
   md += `| ${id} | ${Array.from({ length: maxMarks }, (_, i) => `${med(L.map((s) => s.levels[i])) ?? '—'} / ${med(L.map((s) => s.kills[i])) ?? '—'}`).join(' | ')} |\n`;
+}
+md += '\n## 地上没捡的经验（中位数：球数 / 总经验 ÷ 当时升级所需；经验球满 400 个后新经验并进已有的球）\n\n';
+md += `| 起始 | ${Array.from({ length: maxMarks }, (_, i) => `${(i + 1) * 30}s`).join(' | ')} |\n|---|${'---|'.repeat(maxMarks)}\n`;
+for (const id of IDS) {
+  const L = samples.filter((s) => s.id === id);
+  md += `| ${id} | ${Array.from({ length: maxMarks }, (_, i) => `${med(L.map((s) => s.gems[i])) ?? '—'} / ${med(L.map((s) => s.ground[i])) ?? '—'}`).join(' | ')} |\n`;
 }
 md += '\n## 每局\n\n| 起始 | 种子 | 结果 | 结束(s) | 等级 | 击杀 | 首领剩血 | 构筑 |\n|---|---|---|---|---|---|---|---|\n';
 for (const s of samples) md += `| ${s.id} | ${s.seed} | ${s.cleared ? '通关' : s.death !== null ? '死亡' : '超时'} | ${s.endTime} | ${s.endLevel} | ${s.endKills} | ${s.bossHpLeft ?? '—'} | ${s.build} |\n`;
