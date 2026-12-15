@@ -307,10 +307,10 @@ export const WEAPONS = {
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
       { damage: 10, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 13, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +4，范围扩大' },
+      { damage: 13, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
       { damage: 15, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 19, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +6，范围扩大，冷却缩短' },
-      { damage: 24, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +8' },
+      { damage: 19, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
     ],
   },
 
