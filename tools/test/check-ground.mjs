@@ -95,9 +95,9 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     await open(page, { stage: 1, main: 'laser', seed: 20261215 });
     const info = await page.evaluate(() => {
       const gs = window.__ES.scene.getScene('Game');
-      const tex = gs.ground.texture;
+      const tex = gs.ground.displayTexture; // Phaser 3.60+ TileSprite：原贴图在 displayTexture，texture 是它自己的画布
       const src = tex.getSourceImage();
-      return { key: tex.key, w: src.width, h: src.height, fog: gs.fog.visible && gs.fog.texture.key, light: gs.player.light.visible, tileScale: [gs.ground.tileScaleX, gs.ground.tileScaleY] };
+      return { key: tex.key, w: src.width, h: src.height, fog: gs.fog.visible && gs.fog.displayTexture.key, light: gs.player.light.visible, tileScale: [gs.ground.tileScaleX, gs.ground.tileScaleY] };
     });
     report[tag] = { info, seams: {} };
     const T = info.w;
@@ -136,7 +136,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, recordVideo: { dir: `${out}/video`, size: { width: 390, height: 844 } } });
   const page = await ctx.newPage();
   await open(page, { stage: 1, main: 'laser', seed: 20261215 });
-  const T = await page.evaluate(() => window.__ES.scene.getScene('Game').ground.texture.getSourceImage().width);
+  const T = await page.evaluate(() => window.__ES.scene.getScene('Game').ground.displayTexture.getSourceImage().width);
   for (const [, [dx, dy]] of Object.entries(DIRS)) {
     for (const k of [1, 2]) await props(page, dx * k * T + (dx ? 0 : 200), dy * k * T + (dy ? 0 : 200));
   }
@@ -179,13 +179,13 @@ try {
     const census = () => page.evaluate(() => {
       const gs = window.__ES.scene.getScene('Game');
       const pools = {};
-      const add = (name, pool) => { if (pool) pools[name] = { size: pool.size, active: pool.active.length }; };
+      const add = (name, pool) => { if (pool) pools[name] = { active: pool.active.length, free: pool.free.length }; };
       add('enemies', gs.enemies.pool);
       add('gems', gs.xp.pool);
       add('coins', gs.coins.pool);
       add('pickups', gs.pickups && gs.pickups.pool);
       for (const k of ['texts', 'flashes', 'rings', 'streaks', 'bolts', 'reactionTexts']) add(k, gs.combat[k]);
-      return { ground: gs.ground.texture.key, children: gs.children.list.length, textures: window.__ES.textures.getTextureKeys().length, pools };
+      return { ground: gs.ground.displayTexture.key, children: gs.children.list.length, textures: window.__ES.textures.getTextureKeys().length, pools };
     });
     report.census = { first: await census() };
     report.frame = {};
@@ -209,7 +209,7 @@ try {
         const s = await page.evaluate(() => {
           const gs = window.__ES.scene.getScene('Game');
           const s = gs.perf.summary();
-          return { frames: gs.perf.n, fps: s.fps, frameP50: s.frameP50, frameP95: s.frameP95, logicP50: s.logicP50, enemies: s.enemies };
+          return { ground: gs.ground.displayTexture.key, frames: gs.perf.n, fps: s.fps, frameP50: s.frameP50, frameP95: s.frameP95, logicP50: s.logicP50, enemies: s.enemies };
         });
         const slot = key === 'ground' ? 'old' : 'new';
         (report.frame[n][slot] = report.frame[n][slot] || []).push(s);
@@ -226,7 +226,7 @@ try {
       report.stages[d.endless ? 'solo' : d.stage] = await page.evaluate(async () => {
         const { stageAt } = await import('./src/config/stages.js');
         const gs = window.__ES.scene.getScene('Game');
-        return { key: gs.ground.texture.key, theme: gs.stage.key, configured: stageAt(gs.stageN).ground };
+        return { key: gs.ground.displayTexture.key, theme: gs.stage.key, configured: stageAt(gs.stageN).ground };
       });
     }
   } catch (e) {
@@ -250,10 +250,10 @@ A(S[8] && S[8].theme === 'meadow' && S[8].key === 'w-ground-meadow', '第 8 关�
 A(S.solo && S.solo.key === 'w-ground-meadow', '独立无尽（第一关主题）用新地面');
 const C = report.census || {};
 A(C.first && C.restart && C.first.children === C.restart.children && C.first.textures === C.restart.textures, `重开后显示对象 / 纹理数和第一次一致（${C.first && C.first.children}/${C.restart && C.restart.children}，${C.first && C.first.textures}/${C.restart && C.restart.textures}）`);
-A(C.restart && Object.values(C.restart.pools).every((p) => p.active === 0), '重开后各池没有残留占用');
+A(C.restart && Object.values(C.restart.pools).every((p) => p.active === 0 && p.free === 0), '重开后各池是新建的、没有残留占用');
 for (const n of [60, 150, 260]) {
   const f = (report.frame || {})[n] || {};
-  A(f.new && f.old && f.new.every((s) => s.frames > 10 && s.enemies === n), `帧耗 ${n} 怪：新旧各量两次`);
+  A(f.new && f.old && f.new.every((s) => s.frames > 10 && s.enemies === n && s.ground === 'w-ground-meadow') && f.old.every((s) => s.ground === 'ground'), `帧耗 ${n} 怪：新旧各量两次`);
 }
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
