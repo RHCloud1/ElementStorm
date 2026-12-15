@@ -91,7 +91,14 @@ try {
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/endless-reward-gameover.png` });
-  report.gameOver = await page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return go.endlessLine ? go.endlessLine.text : null; });
+  report.gameOver = await page.evaluate(() => {
+    const go = window.__ES.scene.getScene('GameOver');
+    const l = go.endlessLine;
+    if (!l) return null;
+    const b = l.getBounds();
+    const r = go.reviveBtn ? go.reviveBtn.getBounds() : null;
+    return { text: l.text, bottom: Math.round(b.bottom), reviveTop: r ? Math.round(r.top) : null };
+  });
   report.revive = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return gs.revive(); });
   await gameUp();
   await calm();
@@ -230,7 +237,9 @@ A(M['19:59'] && !M['19:59'].mat.heart && M['19:59'].mat.crystal === 3, '19:59 �
 A(report.w0 && report.wDuring && report.wDuring.gold === report.w0.gold && report.wDuring.mat.essence === report.w0.mat.essence && report.wDuring.cores === report.w0.cores, '局内达标不进钱包 / 库存（待领）');
 const D = report.death20 || {};
 A(D.over && D.heart === 1 && D.tier === 4, `20:00 同帧死亡也拿到风暴之心（${JSON.stringify({ over: D.over, heart: D.heart, tier: D.tier })}）`);
-A(report.gameOver && report.gameOver.includes('无尽收获') && report.gameOver.includes('风暴之心 +1') && report.gameOver.includes('离开本页时入账'), `结算页显示无尽收获和入账时机（${report.gameOver}）`);
+const GO = report.gameOver || {};
+A(GO.text && GO.text.includes('无尽收获') && GO.text.includes('风暴之心 +1') && GO.text.includes('首次奖励 4 项') && GO.text.includes('离开本页时入账'), `结算页显示无尽收获和入账时机（${GO.text}）`);
+A(GO.reviveTop !== null && GO.bottom < GO.reviveTop, `结算页无尽收获不压复活按钮（${GO.bottom} / ${GO.reviveTop}）`);
 A(report.revive === true, '复活成功');
 A(report.after20 && report.after20.mat.heart === 1 && report.after20.tier === 4, '复活后不重发 20 分钟的心');
 const T30 = report.at30 || {};

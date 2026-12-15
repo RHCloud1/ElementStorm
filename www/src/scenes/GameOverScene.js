@@ -74,13 +74,15 @@ export class GameOverScene extends Phaser.Scene {
     if (en && !data.trial && !data.victory) {
       const mat = en.mat || {};
       const got = [`金币 +${en.pendGold ?? 0}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
-      this.endlessLine = this.add.text(cx, panelY + 186, `无尽收获　${got.join(' · ')}${en.firsts && en.firsts.length ? `\n首次：${en.firsts.join('、')}` : ''}\n离开本页时入账，复活则继续累计`, {
-        fontFamily: FONT, fontSize: '22px', color: CSS.gold, align: 'center', lineSpacing: 4, wordWrap: { width: 640, useAdvancedWrap: true },
+      // 两行：收获 + 入账时机；首次奖励只写项数（名字在战报里）
+      if (en.firsts && en.firsts.length) got.push(`首次奖励 ${en.firsts.length} 项`);
+      this.endlessLine = this.add.text(cx, panelY + 178, `无尽收获　${got.join(' · ')}\n离开本页时入账，复活则继续累计`, {
+        fontFamily: FONT, fontSize: '21px', color: CSS.gold, align: 'center', lineSpacing: 4, wordWrap: { width: 660, useAdvancedWrap: true },
       }).setOrigin(0.5, 0);
     } else this.endlessLine = null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰
-    let y0 = 880;
+    let y0 = this.endlessLine ? 924 : 880; // 无尽收获两行：按钮整体下移
     if (data.reviveCost !== null && data.reviveCost !== undefined && data.onRevive) {
       const can = (data.wallet ?? 0) >= data.reviveCost;
       const rb = this.add.container(cx, y0);
@@ -229,7 +231,8 @@ export class GameOverScene extends Phaser.Scene {
       // T-014：定时金币 / 材料 / 首次奖励在离开本页（不再复活）时入账
       const mat = e.mat || {};
       const got = [`定时金币 +${e.pendGold ?? e.gold}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].name} +${mat[m]}`)];
-      lines.push([`无尽收获　${got.join(' · ')}${e.firsts && e.firsts.length ? ` · 首次：${e.firsts.join('、')}` : ''}（离开本页时入账）`, 'row']);
+      lines.push([`无尽收获　${got.join(' · ')}（离开结算页时入账）`, 'row']);
+      if (e.firsts && e.firsts.length) lines.push([`首次达成　${e.firsts.join('、')}`, 'row']);
     }
     if (r.perf) {
       const p = r.perf;
