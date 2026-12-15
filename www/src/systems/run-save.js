@@ -40,7 +40,7 @@ export function snapshot(gs) {
       time: run.time, kills: run.kills, level: run.level, xp: run.xp, xpNext: run.xpNext,
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
       id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
-      endless: run.endless || undefined, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
+      endless: run.endless || undefined, endlessMode: run.endlessMode, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
     },
     endlessT: gs.endlessT,

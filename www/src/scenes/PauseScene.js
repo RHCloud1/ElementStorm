@@ -23,7 +23,7 @@ export class PauseScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.uiAccent,
     }).setOrigin(0.5).setPadding(28).setShadow(0, 0, CSS.uiAccent, 20, false, true);
     if (gs && gs.stage) {
-      this.add.text(cx, 472, `第 ${gs.stage.n} 关 · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
+      this.add.text(cx, 472, `${gs.stage.solo ? '无尽挑战' : `第 ${gs.stage.n} 关`} · ${gs.stage.title || gs.stage.name}`, { fontFamily: FONT, fontSize: '26px', color: CSS.uiDim }).setOrigin(0.5);
     }
     // T-020：容量说明（和选卡页同一份文字）
     const cap = gs && gs.upgrades && gs.upgrades.capText ? gs.upgrades.capText() : null;

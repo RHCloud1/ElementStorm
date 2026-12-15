@@ -83,7 +83,9 @@ export class MenuScene extends Phaser.Scene {
       this.makeContinue(cx, top + 56, snap);
       top += 128;
     }
-    this.add.text(cx, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
+    // 标题靠左，右边放独立无尽入口（T-012），两者不重叠
+    this.add.text(cx - CARD_W / 2 + 8, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5);
+    this.makeSoloEntry(cx + CARD_W / 2, top + 16);
     this.listTop = top + 46;
     this.cards = [];
     const unlocked = Save.unlocked;
@@ -146,7 +148,8 @@ export class MenuScene extends Phaser.Scene {
     const t1 = this.add.text(-CARD_W / 2 + 32, -22, '继续上一局', {
       fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(0, 0.5).setPadding(12).setShadow(0, 0, CSS.gold, 10, false, true);
-    const t2 = this.add.text(-CARD_W / 2 + 32, 26, `第 ${st.n} 关 ${st.title} · ${formatTime(snap.run.time)} · Lv${snap.run.level}`, {
+    const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : `第 ${st.n} 关 ${st.title}${snap.run.endless ? ' · 无尽' : ''}`;
+    const t2 = this.add.text(-CARD_W / 2 + 32, 26, `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}`, {
       fontFamily: FONT, fontSize: '24px', color: CSS.uiText,
     }).setOrigin(0, 0.5);
     const arrow = this.add.text(CARD_W / 2 - 36, 0, '▶', { fontFamily: FONT, fontSize: '40px', color: CSS.gold }).setOrigin(0.5);
@@ -243,6 +246,35 @@ export class MenuScene extends Phaser.Scene {
     Sound.play('pick');
     this.picked = true;
     this.scene.start('Game', { resume: snap });
+  }
+
+  // 独立无尽入口（D18 / T-012）：第 1 关首通后永久开放（旧档按已通关直接开放），不耗体力；没开放时灰字说明条件
+  soloOpen() {
+    return !!(Save.best(1) && Save.best(1).cleared);
+  }
+
+  makeSoloEntry(right, y) {
+    const open = this.soloOpen();
+    const best = Save.data.soloBest || 0;
+    const label = open ? `无尽挑战${best ? `（最佳 ${formatTime(best)}）` : ''} ›` : '无尽挑战 · 通关第 1 关开放';
+    const t = this.add.text(right, y, label, { fontFamily: FONT, fontSize: open ? '23px' : '20px', fontStyle: open ? 'bold' : 'normal', color: open ? CSS.uiAccent : CSS.uiDim, padding: { x: 8, y: 10 } })
+      .setOrigin(1, 0.5);
+    if (open) t.setInteractive({ useHandCursor: true }).on('pointerup', () => this.startSolo());
+    this.soloEntry = { open, text: label }; // 测试脚本读取
+  }
+
+  // 开独立无尽：用装备的起始元素和角色，从第一关基础倍率、Lv1 开始；有进行中的一局时先确认放弃
+  startSolo(force = false) {
+    if (this.picked || !this.soloOpen()) return false;
+    if (Save.run && !force) {
+      this.confirm('开始无尽挑战会放弃进行中的一局，确定吗？', () => { Save.setRun(null, true); this.startSolo(true); });
+      return false;
+    }
+    if (force && Save.run) Save.setRun(null, true);
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { stage: 1, main: equippedMain(Save), endless: 'solo' });
+    return true;
   }
 
   // 选关 → 用装备的主武器直接开局。有进行中的一局时先确认放弃。main：测试用，指定主武器（跳过解锁检查）

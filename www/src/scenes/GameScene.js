@@ -54,6 +54,9 @@ export class GameScene extends Phaser.Scene {
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
     this.trial = !this.resumeSnap && !!(data && data.trial); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
+    // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
+    this.solo = this.resumeSnap ? this.resumeSnap.run?.endlessMode === 'solo' : !this.trial && !!(data && data.endless === 'solo');
+    if (this.solo) this.stageN = 1;
   }
 
   create() {
@@ -64,6 +67,7 @@ export class GameScene extends Phaser.Scene {
     Rng.seed(seed);
     // 关卡（config/stages.js）：地面、氛围、刷怪表、倍率、Boss 时间表、元素环境
     this.stage = stageAt(this.stageN);
+    if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     this.snapT = SNAP_EVERY;
@@ -155,6 +159,13 @@ export class GameScene extends Phaser.Scene {
       return !!(hud && hud.hitButton && hud.hitButton(x, y));
     };
 
+    // 独立无尽：开局就是无尽（从 0 计时、首领 60 秒起每 120 秒轮换、每分钟奖励；容量按无尽 8 / 8 / 2 / 4）
+    if (this.solo && !this.resumeSnap) {
+      Object.assign(this.run, { endless: true, endlessMode: 'solo', endlessAt: 0, endlessGold: 0, endlessChests: 0 });
+      this.endlessT = ENDLESS.rewardEvery;
+      this.setupEndlessBosses();
+      this.bosses.bossIndex = 0;
+    }
     // 继续上一局：恢复构筑和进度
     if (this.resumeSnap) restore(this, this.resumeSnap);
     Save.setLast(this.stageN, this.mainWeapon);
@@ -275,6 +286,7 @@ export class GameScene extends Phaser.Scene {
     run.victory = false;
     run.over = false;
     run.endless = true;
+    run.endlessMode = 'continue'; // 通关续战（和独立无尽分开记纪录，T-012）
     run.endlessAt = run.time;
     run.endlessGold = 0;
     run.endlessChests = 0;
@@ -296,10 +308,16 @@ export class GameScene extends Phaser.Scene {
     this.bosses.schedule = Array.from({ length: count }, (_, k) => ({ at: at0 + k * ENDLESS.bossEvery, id: ids[k % ids.length] }));
   }
 
-  // 无尽最好成绩（每关坚持的秒数）：发奖励时和结束时都按最大值记（Codex 评审：只在发奖励时记会丢掉最后不满一分钟的部分）
+  // 无尽最好成绩（坚持的秒数，从进入无尽算）：发奖励时和结束时都按最大值记（Codex 评审：只在发奖励时记会丢掉最后不满一分钟的部分）
+  // T-012：独立无尽记 Save.data.soloBest，通关续战仍按关记 Save.data.endlessBest[关]，两者分开
   noteEndlessBest() {
     const run = this.run;
     if (!run.endless) return;
+    if (this.solo) {
+      Save.data.soloBest = Math.max(Save.data.soloBest || 0, Math.floor(run.time - (run.endlessAt || 0)));
+      Save.markDirty();
+      return;
+    }
     const best = Save.data.endlessBest || (Save.data.endlessBest = {});
     best[this.stageN] = Math.max(best[this.stageN] || 0, Math.floor(run.time - run.endlessAt));
     Save.markDirty();
@@ -484,7 +502,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) {
       this.grantResearch();
       this.noteEndlessBest();
-      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
+      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : undefined });
       Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     }
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
@@ -509,6 +527,7 @@ export class GameScene extends Phaser.Scene {
         onMenu: () => this.toMenu(),
         onEndless: victory && !this.trial ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
         trial: this.trial,
+        soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
       });
     });
   }
@@ -522,6 +541,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
+    if (this.solo) { // 独立无尽：不写主线成绩 / 首通 / 星级 / 解锁，不发主线存活和通关奖励（无尽每分钟奖励已经即时到账）
+      this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, cores: 0, solo: true, best: Save.data.soloBest || 0 };
+      Save.setRun(null);
+      Save.flush();
+      return;
+    }
     const run = this.run;
     const cleared = !!run.victory;
     const mainsBefore = unlockedMains(Save);
@@ -560,7 +585,7 @@ export class GameScene extends Phaser.Scene {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined });
   }
 
   // 结算后回到主菜单（选关、换主武器）

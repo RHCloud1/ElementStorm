@@ -29,7 +29,7 @@ export class GameOverScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
     }

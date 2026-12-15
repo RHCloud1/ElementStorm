@@ -1,6 +1,8 @@
 // 无尽模式回归（设计指导 v2 D3，ES-MODE-01）：
 //   通关 → 结算页有「无尽模式」→ 进入后这一局继续；本关 Boss 按时间表轮流出现、打死不结束；
 //   每分钟奖励（金币递增 + 宝箱）；快照恢复时间表和计时；死亡后战报有无尽一行、记录最好成绩。
+//   T-012 独立无尽：第 1 关首通后主菜单开放（新档不开放）；起始 Lv1、0 秒、第一关基础；首领 60 秒起每 120 秒、无关底；无尽容量；
+//   独立纪录 soloBest 和续战纪录 endlessBest[关] 分开；快照 / 读档保持入口；结算不写主线成绩 / 首通 / 解锁；再来一局仍是独立无尽。
 // 用法（CI：tools/test/ci.sh）：node check-endless.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M12
@@ -26,6 +28,8 @@ const report = {};
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+  // T-012：新档（CI 空白存档）第 1 关没通关 → 独立无尽没开放、点了也开不了
+  report.lock = await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { open: m.soloEntry && m.soloEntry.open, text: m.soloEntry && m.soloEntry.text, start: m.startSolo(true) }; });
   await page.evaluate(() => { window.__ES.scene.getScene('Menu').startStage(1, true, 'chain'); });
   await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
   // 快进到关底 Boss 并打死它
@@ -134,6 +138,66 @@ try {
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/endless-report.png` });
+
+  // ---- T-012 独立无尽：第 1 关通关后主菜单开放；Lv1、从 0 计时、无尽容量；不写主线成绩 / 首通；和续战分开记纪录 ----
+  await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu());
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+  report.solo = await page.evaluate(async () => {
+    const { Save } = await import('./src/systems/save.js');
+    const m = window.__ES.scene.getScene('Menu');
+    window.__before = { best1: JSON.stringify(Save.best(1)), cores: JSON.stringify(Save.data.coreClears || {}), unlocked: Save.unlocked, contBest: (Save.data.endlessBest || {})[1], gold: Save.gold };
+    return { open: m.soloEntry.open, text: m.soloEntry.text };
+  });
+  await page.screenshot({ path: `${out}/endless-solo-menu.png` });
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').startSolo(true));
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.solo; }, null, { timeout: 20000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/endless-solo-start.png` });
+  Object.assign(report.solo, await page.evaluate(async () => {
+    const { snapshot } = await import('./src/systems/run-save.js');
+    const { Save } = await import('./src/systems/save.js');
+    const gs = window.__ES.scene.getScene('Game');
+    gs.spawner.update = () => {};
+    gs.openLevelUp = () => {};
+    gs.openRelic = () => {};
+    gs.player.stats.maxHp = gs.player.hp = 1e7;
+    const run = gs.run, sch = gs.bosses.schedule;
+    const r = {
+      mode: run.endlessMode, endless: run.endless, level: run.level, t0: run.time < 3, at: run.endlessAt, stageN: gs.stageN, banner: gs.stage.solo === true,
+      first: sch[0].at, gap: sch[1].at - sch[0].at, final: sch.some((b) => b.final), caps: gs.upgrades.caps().slots + '/' + gs.upgrades.caps().elements + '/' + gs.upgrades.caps().specs,
+    };
+    // 一分钟奖励照常
+    const g0 = Save.gold;
+    gs.endlessT = 0.01; gs.updateEndless(0.02);
+    r.reward = [run.endlessChests, Save.gold - g0];
+    // 坚持 125 秒 → 独立纪录 125，续战纪录不动
+    run.time = 125; gs.noteEndlessBest();
+    r.soloBest = Save.data.soloBest; r.contBest = (Save.data.endlessBest || {})[1];
+    const snap = snapshot(gs);
+    r.snapMode = snap.run.endlessMode;
+    window.__soloSnap = snap;
+    window.__runId = run.id;
+    return r;
+  }));
+  // 读档：快照恢复后仍是独立无尽
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); window.__ES.scene.stop('Hud'); gs.scene.restart({ resume: window.__soloSnap }); });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time >= 125; }, null, { timeout: 20000 });
+  Object.assign(report.solo, await page.evaluate(async () => {
+    const { Save } = await import('./src/systems/save.js');
+    const gs = window.__ES.scene.getScene('Game');
+    gs.spawner.update = () => {};
+    gs.openLevelUp = () => {};
+    const r = { resumed: gs.solo && gs.run.endlessMode === 'solo' && gs.stage.solo === true && !gs.bosses.schedule.some((b) => b.final) };
+    // 结算：不写主线成绩 / 首通晶核 / 解锁，不发主线奖励
+    gs.settle();
+    const b = window.__before;
+    r.settle = { solo: gs.reward && gs.reward.solo, total: gs.reward && gs.reward.total, best1Same: JSON.stringify(Save.best(1)) === b.best1, coresSame: JSON.stringify(Save.data.coreClears || {}) === b.cores, unlockedSame: Save.unlocked === b.unlocked, contSame: (Save.data.endlessBest || {})[1] === b.contBest, run: Save.run };
+    window.__runId = gs.run.id;
+    gs.restartRun(); // 再来一局：仍是独立无尽
+    return r;
+  }));
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.id !== window.__runId; }, null, { timeout: 20000 });
+  report.solo.restart = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { solo: gs.solo, mode: gs.run.endlessMode, level: gs.run.level, t0: gs.run.time < 3 }; });
 } catch (e) {
   errs.push('TEST: ' + String(e.stack || e));
 }
@@ -151,6 +215,18 @@ A(S.endless === true && S.sched && S.t === 37, 'snap: 快照恢复无尽时间�
 A(S.extended === S.lenBefore + 60 && S.lastGap === 120, 'snap: Boss 时间表快用完时续排');
 const N = report.end || {};
 A(N.line && N.best === 157, 'end: 死亡后战报有无尽一行、结算时按最大值记最好成绩（157 秒，不只在发奖时记）');
+const LK = report.lock || {};
+A(LK.open === false && LK.start === false && LK.text.includes('通关第 1 关'), 'T-012: 新档第 1 关没通关时独立无尽不开放');
+const SO = report.solo || {};
+A(SO.open === true, 'T-012: 第 1 关通关后主菜单开放独立无尽');
+A(SO.mode === 'solo' && SO.endless === true && SO.level === 1 && SO.t0 && SO.at === 0 && SO.stageN === 1 && SO.banner, 'T-012: 独立无尽从第一关基础、Lv1、0 秒开始');
+A(SO.first === 60 && SO.gap === 120 && SO.final === false && SO.caps === '8/8/2', 'T-012: 首领 60 秒起每 120 秒、没有关底；容量按无尽 8 / 8 / 2');
+A(SO.reward && SO.reward[0] === 1 && SO.reward[1] === 20, 'T-012: 每分钟奖励照常（20 金币 + 宝箱）');
+A(SO.soloBest === 125 && SO.contBest === 157, 'T-012: 独立纪录 125 秒，续战纪录（第 1 关 157 秒）不受影响');
+A(SO.snapMode === 'solo' && SO.resumed, 'T-012: 快照记入口，读档后仍是独立无尽');
+const ST = SO.settle || {};
+A(ST.solo && ST.total === 0 && ST.best1Same && ST.coresSame && ST.unlockedSame && ST.contSame && ST.run === null, 'T-012: 结算不写主线成绩 / 首通晶核 / 解锁、不发主线奖励');
+A(SO.restart && SO.restart.solo && SO.restart.mode === 'solo' && SO.restart.level === 1 && SO.restart.t0, 'T-012: 再来一局仍是独立无尽');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();
