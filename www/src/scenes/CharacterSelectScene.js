@@ -101,10 +101,14 @@ export class CharacterSelectScene extends Phaser.Scene {
     const gold = need * CORES.perCore;
     layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
     layer.push(this.add.rectangle(cx, cy, 640, 520, HEX.uiPanel, 1).setStrokeStyle(2, c.color, 1).setDepth(40));
+    // T-017：金币也不够时不预告余额（以前会算出负数），只写还差多少金币；按钮禁用
+    const canBuy = need === 0 || Save.gold >= gold;
     const lines = [
       `招募 ${c.name}`,
-      `价格 ${price} 晶核${price === CORES.charFirstPrice ? '（首次招募价）' : ''}`,
-      need === 0 ? `招募后剩余 ${Save.cores - price} 晶核` : `还差 ${need} 枚。用 ${gold} 金币凝炼并招募，完成后剩余 ${Save.gold - gold} 金币、0 晶核`,
+      `价格 ${price} 晶核${price === CORES.charFirstPrice ? '（首次招募价）' : ''}　现有 ${Save.cores} 晶核、${Save.gold} 金币`,
+      need === 0 ? `招募后剩余 ${Save.cores - price} 晶核、${Save.gold} 金币`
+        : canBuy ? `还差 ${need} 枚。用 ${gold} 金币凝炼并招募，完成后剩余 ${Save.gold - gold} 金币、0 晶核`
+          : `还差 ${gold - Save.gold} 金币（缺 ${need} 枚晶核，需 ${gold} 金币凝炼）`,
     ];
     layer.push(this.add.text(cx, cy - 170, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(41));
     const btn = (y, text, on, fn) => {
@@ -113,11 +117,10 @@ export class CharacterSelectScene extends Phaser.Scene {
       if (on) b.setInteractive({ useHandCursor: true }).on('pointerup', fn);
       layer.push(b);
     };
-    const canBuy = need === 0 || Save.gold >= gold;
     btn(cy + 60, need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, canBuy, () => this.buy(id));
     btn(cy + 140, '训练场试用', true, () => this.trial(id));
     btn(cy + 215, '取消', true, () => this.closeBuy());
-    this.panel = { id, layer };
+    this.panel = { id, layer, kind: 'buy', lines, canBuy }; // lines / canBuy：测试脚本读取
   }
 
   closeBuy() {

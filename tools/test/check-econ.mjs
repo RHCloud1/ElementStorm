@@ -2,6 +2,7 @@
 //   迁移：v2 旧档按历史通关补发首通晶核、补成已拥有角色、金币不动、重复迁移不重复发
 //   凝炼：50 金币 1 枚，49 / 50 临界、余额不足不扣
 //   招募：首次 30、之后 60；晶核不够且不凝炼 → 失败不扣；按差额凝炼 → 一次扣清；已拥有不能再买
+//   T-017：金币也不够时面板写「还差 N 金币」、按钮禁用；部分晶核 / 刚好够 / 后续 60 只扣实际缺额
 //   首通晶核：第 1 关 10、第 2～7 关 5，只发一次，第 8 关起没有
 //   金币首测表：通关基础 60 + 15 ×（n-1）封顶 150，噩梦首通 ×1；无尽每分钟 20 起每次 +5 封顶 40；跳过 2 金币、每局前 10 次
 //   训练场：试用未拥有的角色，不存快照、不发奖励
@@ -55,6 +56,13 @@ try {
     Save.data.gold = 100; Save.data.cores = 0;
     r.poor = Save.buyChar('frostknight', true);
     r.poorWallet = [Save.gold, Save.cores];
+    // T-017：部分晶核、刚好够、后续 60 —— 只扣实际缺额对应的金币和应付晶核
+    Save.data.characters = []; Save.data.charFirstUsed = false; Save.data.cores = 10; Save.data.gold = 1000;
+    r.partial = [Save.buyChar('thunderwalker', true).ok, Save.gold, Save.cores];
+    Save.data.characters = []; Save.data.charFirstUsed = false; Save.data.cores = 30; Save.data.gold = 7;
+    r.exact = [Save.buyChar('thunderwalker', true).ok, Save.gold, Save.cores];
+    Save.data.cores = 45; Save.data.gold = 800;
+    r.later = [Save.charPrice(), Save.buyChar('frostknight', true).ok, Save.gold, Save.cores];
     // 首通晶核
     Save.data.coreClears = {}; Save.data.cores = 0;
     r.fc = [Save.grantFirstClear(1), Save.grantFirstClear(1), Save.grantFirstClear(2), Save.grantFirstClear(8), Save.cores];
@@ -71,7 +79,8 @@ try {
   report.ui = await page.evaluate(() => {
     const s = window.__ES.scene.getScene('CharacterSelect');
     s.pick('abyssal');
-    return { panel: !!s.panel, wallet: s.wallet.text };
+    // T-017：300 金币、0 晶核、首招 30 → 还差 1200 金币，按钮禁用，不出现负余额
+    return { panel: !!s.panel, wallet: s.wallet.text, lines: s.panel && s.panel.lines, canBuy: s.panel && s.panel.canBuy };
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/econ-buy.png` });
@@ -104,6 +113,10 @@ A(L.reward && L.reward.join() === '60,75,150,150,2,1', 'reward: 60 + 15 ×（n-1
 A(L.endless && L.endless.join() === '20,25,30,35,40,40', 'endless: 20 起每次 +5 封顶 40');
 const U = report.ui || {};
 A(U.panel && U.wallet && U.wallet.includes('晶核'), 'ui: 未拥有的角色打开招募面板，显示钱包');
+A(U.lines && U.lines[2].includes('还差 1200 金币') && !U.lines.join().includes('-') && U.canBuy === false, 'T-017: 300 金币 0 晶核 → 还差 1200 金币、按钮禁用、没有负余额');
+A(L.partial && L.partial.join() === 'true,0,0', 'T-017: 已有 10 晶核 → 只凝炼缺的 20 枚（1000 金币）');
+A(L.exact && L.exact.join() === 'true,7,0', 'T-017: 刚好 30 晶核 → 不动金币');
+A(L.later && L.later.join() === '60,true,50,0', 'T-017: 后续 60 晶核，已有 45 → 凝炼 15 枚（750 金币）');
 const T = report.trial || {};
 A(T.trial && T.char === 'abyssal' && T.run === null && T.gold === 0 && T.reward && !T.stage1, 'trial: 训练场试用未拥有角色，不存快照、不发金币、不记通关');
 report.errors = errs;
