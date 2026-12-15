@@ -302,7 +302,7 @@ const T = R.settings || {};
 A(T.n && T.n.high === 200 && T.n.mid > 90 && T.n.mid < 150 && T.n.low > 30 && T.n.low < 90, 'settings: 特效强度按 1 / 0.6 / 0.3 缩粒子数量');
 A(T.shakeOff === false && T.shakeOn === true, 'settings: 震动开关');
 A(T.numOff === 0 && T.numOn === 1, 'settings: 伤害数字开关');
-A(R.pause && R.pause.keys.length === 3 && R.pause.after === 'mid' && R.pause.back === 'high', 'settings: 暂停菜单设置行（高 → 中，转一圈回到高）');
+A(R.pause && ['fx', 'shake', 'numbers'].every((k) => R.pause.keys.includes(k)) && R.pause.after === 'mid' && R.pause.back === 'high', 'settings: 暂停菜单设置行（高 → 中，转一圈回到高）');
 A(R.menu && R.menu.keys.length === 3 && R.menu.closed, 'settings: 主菜单设置面板');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
