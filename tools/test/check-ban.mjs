@@ -41,12 +41,12 @@ try {
     const g = list.find((c) => c.pairs);
     const fus = (x) => (x ? x.pairs.filter((p) => p.kind === 'fusion').length : 0); // 组里也有专精卡（ES-SPEC-01），只数融合
     r.groupSize = fus(g);
-    const target = g.pairs[0];
+    const target = g.pairs.find((p) => p.kind === 'fusion');
     list = u.blockPair(target.fusion, list);
     const g2 = list.find((c) => c.pairs);
     r.afterOne = { size: fus(g2), has: !!(g2 && g2.pairs.some((p) => p.fusion === target.fusion)), len: list.length };
     let seen = 0;
-    for (let i = 0; i < 80; i++) if (u.choices(3).some((c) => c.pairs && c.pairs.some((p) => p.fusion.key === target.fusion.key))) seen++;
+    for (let i = 0; i < 80; i++) if (u.choices(3).some((c) => c.pairs && c.pairs.some((p) => p.fusion && p.fusion.key === target.fusion.key))) seen++;
     r.seenAfter = seen;
     r.applyBlocked = u.apply(target); // 旧卡提交：被拒
     // 全部屏蔽 → 这一格换成普通卡
