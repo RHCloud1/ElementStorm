@@ -24,7 +24,7 @@
   - 已发布到 **v0.1.7**（12-16）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
-- **v0.1.7 之后（未构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字、T-035 第一关无缝草地。下一项按 Codex 顺序：T-037 → T-014 → T-032 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
+- **v0.1.7 之后（未构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字、T-035 第一关无缝草地、T-037 战斗反馈回放（`check-impact.mjs`）。下一项按 Codex 顺序：T-014 → T-032 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
 - **分工（12-16 负责人确认）**：Claude 独占 `www/`、`tools/`、CI 的修改（正式逻辑、资源转换、接入、自动测试）；Codex 负责玩法、数值、视听设计、母版（`docs/art/`）和验收。只在 PROJECT_REPORT 任务板交接。
 - **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
@@ -154,7 +154,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `enemy-manager.js` | 敌人池、移动、互相推开、击退衰减（`kbX/kbY` 每秒衰减 e^-8）、`hitReact`。 |
 | `behaviors.js` / `bosses.js` | 怪物行为（远程、自爆、冲刺、瞬移）、敌方子弹、预警圈 / Boss 技能循环、狂暴。 |
 | `shotblock.js` | 冰挡飞行道具。 |
-| `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。 |
+| `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。测试用 `Sound.trace`（记录每次 play：播放 / 限流 / 静音）和 `Sound.clock`（限流按游戏时间），正式运行为 null；用法见 `check-impact.mjs`。 |
 | `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 2，迁移链 `MIGRATIONS`（加字段见 §6.11）/ 进行中一局的快照（继续游戏，含逻辑随机状态）。 |
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件；刷新 / 锁定 / 放逐 / 跳过（`tools` `banned` `lockKey`）；构筑路径 `history`（`note()`）。 |
 | `weapon-manager.js` | `REGISTRY`（id → 类）、`add` / `levelUp` / `fuse(host, material, pair)`，以及 `owned` 和 `consumed`。 |
@@ -309,6 +309,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - 结果在 artifact 的 `*.md` / `*.json`，整理后写进 `docs/balance-*.md`。
 - 测试里取 HUD 技能栏角标：`hud.updateSkills(gs.weapons)` 之后读 `hud.skillIcons[i].kind / lv.text`（T-019）。容量说明文字用 `upgrades.capText()`，选卡页和暂停页共用（T-020）。
 - **HUD 在 Game 上层**：手指在 HUD 按钮上松开时，Phaser 只把 pointerup 交给 HUD，Game 的摇杆收不到（T-036）。HUD 的 pointerup / pointerupoutside 已转给 `inputCtl.onUp`，摇杆每帧也会确认手指还按着。以后新加 HUD 按钮不用另外处理，但别去掉这段转发。
+- **手动逐帧推进时每帧都要渲染**（`renderer.preRender(); game.scene.render(renderer); renderer.postRender()`）：镜头的可视范围在渲染时才更新，只在截图帧渲染，敌人会被当成镜头外隐藏、降频（影响逻辑）。`check-impact.mjs` 的 `I.tick` 是样板。
 - Phaser 3.60+ 的 TileSprite：`tileSprite.texture` 是它自己生成的画布（键是 UUID），原贴图在 `displayTexture`。测试里读地面 / 雾用的贴图要读 `displayTexture.key`；`setTexture()` 照常可用。
 - Phaser 的 `removeInteractive()` 要到下一帧才真正移除，紧接着 `setInteractive()` 会被一起清掉。要换热区就直接改 `obj.input.hitArea` / `hitAreaCallback`。
 - Phaser 对 touchcancel 也发 pointerup（`pointer.wasCanceled = true`）。按钮成交前要检查它。
