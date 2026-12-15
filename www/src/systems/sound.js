@@ -29,6 +29,11 @@ class SoundFx {
     this.holds = {};
     this.v = 1;
     this.noiseBuf = null;
+    // 测试用（T-037 战斗反馈回放，tools/test/check-impact.mjs）：正式运行两个都是 null，不影响发声。
+    //   trace：数组时每次 play 记一条 { name, r: 'play' | 'gap'（同名最短间隔内被限流）| 'off'（静音 / 未解锁）, t, v }
+    //   clock：函数时限流和压低按它给的时间（秒）算，回放手动推进逻辑时用游戏时间；换时钟前清空 last / recent
+    this.trace = null;
+    this.clock = null;
     try {
       const unlock = () => this.unlock();
       window.addEventListener('pointerdown', unlock, { passive: true });
@@ -168,15 +173,24 @@ class SoundFx {
   }
 
   play(name, arg) {
-    if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
+    const tr = this.trace;
+    if (!this.on || !this.ctx || this.ctx.state !== 'running') {
+      if (tr) tr.push({ name, r: 'off' });
+      return;
+    }
     const now = this.ctx.currentTime;
-    if (now - (this.last[name] ?? -9) < (MIN_GAP[name] ?? 0.05)) return;
-    this.last[name] = now;
+    const t = this.clock ? this.clock() : now; // 限流用的时间（平时就是音频时钟）
+    if (t - (this.last[name] ?? -9) < (MIN_GAP[name] ?? 0.05)) {
+      if (tr) tr.push({ name, r: 'gap', t });
+      return;
+    }
+    this.last[name] = t;
     // 密集压低：最近 DUCK_WINDOW 秒内同名响过几次
     const r = (this.recent[name] || (this.recent[name] = []));
-    while (r.length && now - r[0] > DUCK_WINDOW) r.shift();
+    while (r.length && t - r[0] > DUCK_WINDOW) r.shift();
     this.v = 1 / (1 + (DUCK[name] ?? 0) * r.length);
-    r.push(now);
+    r.push(t);
+    if (tr) tr.push({ name, r: 'play', t, v: +this.v.toFixed(3) });
     try {
       this.voice(name, arg, now);
     } catch (e) { /* 忽略 */ }
