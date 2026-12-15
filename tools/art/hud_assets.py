@@ -61,6 +61,9 @@ def main():
     for f in os.listdir(os.path.join(ROOT, 'docs', 'art', 'hud-v3')):
         if f.endswith('.svg'):
             shutil.copy(os.path.join(ROOT, 'docs', 'art', 'hud-v3', f), os.path.join(OUT, f))
+    # T-033 被动图标（hud-v5，原样复制）
+    for f in ('life', 'power', 'area', 'haste'):
+        shutil.copy(os.path.join(ROOT, 'docs', 'art', 'hud-v5', f + '.svg'), os.path.join(OUT, 'passive-' + f + '.svg'))
     fusions()
     print('ok', sorted(os.listdir(OUT)))
 

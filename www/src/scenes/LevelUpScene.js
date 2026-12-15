@@ -12,8 +12,31 @@ import { drawLoadout } from './Loadout.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { ROUTE_NAMES } from '../config/mains.js';
-import { DRAFT_TOOLS } from '../config/upgrades.js';
+import { DRAFT_TOOLS, PASSIVES } from '../config/upgrades.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { WEAPONS } from '../config/weapons.js';
+import { SkillBar, PASSIVE_ICON } from './SkillBar.js';
+
+// T-033：普通升级卡的「选前 → 选后」基础值（config/weapons.js 相邻两档，不乘研修 / 天赋 / 融合）。按这个顺序最多列 4 项
+const STATS = [
+  ['damage', '伤害'], ['dps', '每秒伤害'], ['seedDamage', '种子伤害'], ['linkDamage', '连线伤害'], ['raiseDamage', '隆起伤害'], ['zapDamage', '电击伤害'], ['ground', '地面伤害'],
+  ['radius', '范围'], ['range', '射程'], ['count', '数量'], ['waves', '水波'], ['chains', '弹跳'], ['targets', '目标'], ['pierce', '穿透'], ['spikes', '地刺'], ['lines', '道数'],
+  ['cooldown', '冷却', '秒'], ['interval', '间隔', '秒'], ['duration', '持续', '秒'], ['life', '持续', '秒'],
+  ['slow', '减速', '%'], ['dr', '减伤', '%'], ['pull', '吸力'], ['push', '推力'], ['knockback', '击退'], ['width', '宽度'], ['length', '长度'],
+];
+const fmtStat = (v, unit) => (unit === '%' ? `${Math.round(v * 100)}%` : `${+(+v).toFixed(2)}${unit ? ' ' + unit : ''}`);
+export function statDiff(id, level) {
+  const def = WEAPONS[id];
+  const a = def && def.levels[level - 2], b = def && def.levels[level - 1];
+  if (!a || !b) return [];
+  const out = [];
+  for (const [k, label, unit] of STATS) {
+    if (typeof a[k] !== 'number' || typeof b[k] !== 'number' || a[k] === b[k]) continue;
+    out.push(unit === '秒' ? `${label} ${+a[k].toFixed(2)} → ${+b[k].toFixed(2)} 秒` : `${label} ${fmtStat(a[k], unit)} → ${fmtStat(b[k], unit)}`);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
 
 const CARD_W = 640;
 const CARD_MIN_H = 150;
@@ -73,6 +96,8 @@ export class LevelUpScene extends Phaser.Scene {
     this.openedAt = this.time.now;
     this.picked = false;
     this.armed = null; // 必须在同一张卡片上按下再抬起
+    this.bar = new SkillBar(this); // T-033：卡面图标和战斗栏同一套
+    this.views = new WeakMap();    // 选项 → 卡面文字（不往选项对象上写字段）
 
     const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 160 });
@@ -326,9 +351,42 @@ export class LevelUpScene extends Phaser.Scene {
   }
 
   // 量出一张卡的内容高度，返回 { h, descText, overflow }
+  /**
+   * T-033（Codex hud-v5 三选一）：卡面显示用的文字，不改选项本身（onPick 仍拿原对象）。
+   *   普通升级：标签「Lv.3 → 4」，正文 = 基础值「选前 → 选后」（满级档另附原说明）；新技能：提示「占 1 个在场格」；
+   *   被动：标签「新被动」/「Lv.1 → 2」，提示「不占技能格」；融合：提示加「腾出 1 格（在场 4/4 → 3/4）」；
+   *   多配方分组入口不预设结果（图标仍是「融 / 专」字，正文列可选配方）。
+   */
+  viewOf(c) {
+    if (this.views.has(c)) return this.views.get(c);
+    const v = { desc: c.desc, tag: null, hint: c.hint || null };
+    const gs = this.scene.get('Game');
+    const st = gs && gs.upgrades && gs.upgrades.capStatus ? gs.upgrades.capStatus() : null;
+    const join = (...xs) => xs.filter(Boolean).join(' · ');
+    if (c.kind === 'weapon' && !c.isNew && !c.pairs) {
+      const diff = statDiff(c.id, c.level);
+      v.tag = `Lv.${c.level - 1} → ${c.level}`;
+      if (diff.length) v.desc = diff.join('　') + (c.level >= 5 && c.desc ? `\n${c.desc}` : '');
+    } else if (c.kind === 'weapon' && c.isNew) {
+      v.hint = join(c.hint, '占 1 个在场格');
+    } else if (c.kind === 'passive') {
+      v.tag = c.isNew ? '新被动' : `Lv.${c.level - 1} → ${c.level}`;
+      if (!c.isNew && PASSIVES[c.id]) v.desc = `${PASSIVES[c.id].levelDesc(c.level - 1)} → ${c.desc}`;
+      v.hint = '不占技能格';
+    } else if (c.kind === 'fusion' && c.fusion && !(c.pairs && c.pairs.length > 1)) {
+      const els = c.fusion.els.map((k) => (ELEMENTS[k] || MAIN_ELEMENTS[k] || {}).name).join(' + ');
+      const slot = st ? `腾出 1 格（在场 ${st.slots[0]}/${st.slots[1]} → ${st.slots[0] - 1}/${st.slots[1]}）` : '腾出 1 格';
+      v.hint = join(els, slot);
+      v.detail = c.hint;
+    }
+    this.views.set(c, v);
+    return v;
+  }
+
   measure(c) {
     const probe = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '25px', lineSpacing: 6 }).setVisible(false);
-    let lines = this.wrapLines(probe, c.desc, TEXT_W);
+    const view = this.viewOf(c);
+    let lines = this.wrapLines(probe, view.desc, TEXT_W);
     let overflow = false;
     if (lines.length > DESC_MAX_LINES) {
       overflow = true;
@@ -340,7 +398,7 @@ export class LevelUpScene extends Phaser.Scene {
     probe.setText(lines.join('\n'));
     const descH = probe.height;
     probe.destroy();
-    const hintRow = !!(c.hint || c.lockedCard || overflow || c.detail);
+    const hintRow = !!(view.hint || c.lockedCard || overflow || c.detail);
     const h = Math.max(CARD_MIN_H, PAD_TOP + TITLE_H + 6 + descH + (hintRow ? 8 + HINT_H : 0) + PAD_BOTTOM);
     return { h, descText: lines.join('\n'), overflow: overflow || !!c.detail, hintRow };
   }
@@ -396,9 +454,12 @@ export class LevelUpScene extends Phaser.Scene {
     const stripe = this.add.rectangle(left + 3, 0, 6, m.h - 2, color, 1);
     const sheen = this.add.image(left + 90, 0, 'glow').setTint(color).setBlendMode(ADD).setScale(1.6).setAlpha(0.22);
 
-    // 图标：暗色圆底 + 元素色发光字（元素 / 融合都用单个元素字）
-    const iconRing = this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
-    const iconText = this.add.text(left + 90, 0, c.icon, {
+    // 图标（T-033）：技能 / 单个融合用战斗栏同款图标框（目标等级角标），有图的被动用被动图标；
+    // 其他（多配方分组、专精、觉醒、遗物…）仍是暗色圆底 + 元素色发光字
+    const view = this.viewOf(c);
+    const icon = this.cardIcon(c, left + 90);
+    const iconRing = icon ? null : this.add.circle(left + 90, 0, 44, HEX.void, 1).setStrokeStyle(3, color, 1);
+    const iconText = icon ? icon : this.add.text(left + 90, 0, c.icon, {
       fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: cssOf(color),
     }).setOrigin(0.5).setPadding(20).setShadow(0, 0, cssOf(color), 14, false, true);
 
@@ -407,10 +468,10 @@ export class LevelUpScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
     }).setOrigin(0, 0.5);
 
-    const items = [bg, sheen, stripe, iconRing, iconText, title];
+    const items = [bg, sheen, stripe, ...(iconRing ? [iconRing] : []), iconText, title];
     let tag = null;
     if (c.kind !== 'heal' && c.kind !== 'route' && c.kind !== 'upgrade') {
-      const tagText = c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`;
+      const tagText = view.tag || (c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`);
       tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
         fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
         color: cssOf(tier),
@@ -446,7 +507,7 @@ export class LevelUpScene extends Phaser.Scene {
       }).setOrigin(1, 0.5);
       items.push(chip);
     }
-    const hintText = c.lockedCard ? '已锁定' + (c.hint ? ' · ' + c.hint : '') : c.hint;
+    const hintText = c.lockedCard ? '已锁定' + (view.hint ? ' · ' + view.hint : '') : view.hint;
     if (hintText) {
       hint = this.add.text(left + TEXT_X, rowY, hintText, {
         fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiAccent,
@@ -505,7 +566,7 @@ export class LevelUpScene extends Phaser.Scene {
     // 布局数据（世界坐标，按最终位置）：测试脚本检查文字有没有越界 / 重叠
     const abs = (o, ox, oy) => ({ x: cx + o.x - o.width * o.scaleX * ox, y: y + o.y - o.height * o.scaleY * oy, w: o.width * o.scaleX, h: o.height * o.scaleY });
     this.layout.push({
-      name: c.name, kind: c.kind,
+      name: c.name, kind: c.kind, tagText: tag ? tag.text : null, descText: m.descText, hintText: hint ? hint.text : null, icon: icon ? icon.iconKind : 'glyph',
       card: { x: cx - CARD_W / 2, y: y - m.h / 2, w: CARD_W, h: m.h },
       title: abs(title, 0, 0.5), tag: tag && abs(tag, 0, 0.5), desc: abs(desc, 0, 0), hint: hint && abs(hint, 0, 0.5), chip: chip && abs(chip, 1, 0.5),
     });
@@ -516,13 +577,39 @@ export class LevelUpScene extends Phaser.Scene {
     return card;
   }
 
+  // 卡面图标（容器，局部坐标 (x, 0)）；没有合适的图返回 null
+  cardIcon(c, x) {
+    const S = 100;
+    if ((c.kind === 'weapon' && WEAPONS[c.id]) || (c.kind === 'fusion' && c.fusion && !(c.pairs && c.pairs.length > 1) && WEAPONS[c.id])) {
+      const box = this.add.container(x, 0);
+      const fusion = c.kind === 'fusion' ? c.fusion : null;
+      if (fusion) {
+        const k = fusion.key;
+        if (this.textures.exists(`hud-frame-fusion@${k}`) && this.textures.exists(`hud-badge-fusion@${k}`)) this.bar.fusionTex[k] = { frame: `hud-frame-fusion@${k}`, badge: `hud-badge-fusion@${k}`, ready: true };
+      }
+      this.bar.fillSlot(box, { id: c.id, def: WEAPONS[c.id], level: fusion ? 5 : c.level, spec: null, fusion }, S, 'empty');
+      box.iconKind = fusion ? 'fusion' : 'skill';
+      return box;
+    }
+    if (c.kind === 'passive' && PASSIVE_ICON[c.id] && this.textures.exists('hud-passive-' + PASSIVE_ICON[c.id])) {
+      const box = this.add.container(x, 0);
+      box.add(this.add.image(0, 0, 'hud-passive-' + PASSIVE_ICON[c.id]).setDisplaySize(S - 8, S - 8));
+      box.iconKind = 'passive';
+      return box;
+    }
+    return null;
+  }
+
   // 详情：完整说明，点任意处关闭
   openDetail(c) {
     this.detailOpen = true;
     const cx = GAME_WIDTH / 2;
     const layer = [];
     const shade = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive();
-    const body = this.add.text(cx, GAME_HEIGHT / 2, `${c.name}\n\n${c.detail || c.desc}${c.hint ? `\n\n${c.hint}` : ''}`, {
+    const v = this.viewOf(c);
+    const extra = v.desc !== c.desc ? `\n\n${c.desc}` : '';
+    const hints = [v.hint, v.detail].filter(Boolean).join('\n');
+    const body = this.add.text(cx, GAME_HEIGHT / 2, `${c.name}\n\n${c.detail || v.desc}${extra}${hints ? `\n\n${hints}` : ''}`, {
       fontFamily: FONT, fontSize: '28px', color: CSS.uiText, lineSpacing: 10, align: 'left',
       wordWrap: { width: CARD_W - 40, useAdvancedWrap: true },
       backgroundColor: cssOf(HEX.uiPanel), padding: { x: 28, y: 24 },

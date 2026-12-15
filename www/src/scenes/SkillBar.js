@@ -17,6 +17,8 @@ export const HUD_FUSION_ART = FUSION_SOLO_ART;
 
 const SVG_KEYS = ['base', 'frame-normal', 'frame-max', 'frame-fusion', 'frame-special', 'frame-active', 'frame-starter', 'slot-empty', 'slot-locked'];
 const BADGE_KEYS = ['badge-level', 'badge-gold', 'badge-cyan', 'badge-fusion', 'badge-awaken-1', 'badge-awaken-2'];
+// 被动图标（Codex hud-v5，四张；其余被动先用文字）：被动 id → 文件名
+export const PASSIVE_ICON = { vitality: 'life', power: 'power', area: 'area', haste: 'haste' };
 
 // T-031：融合图标统一入口（配方 key → 图）：火焰旋风独立原画 → 融合图集对应帧 → 两个元素图各取一半（只回退这一个配方）。
 // 返回要放进同一格的图片数组（中心在 0,0，边长 d）
@@ -51,6 +53,7 @@ export function loadHudAssets(scene) {
     'active-ice': [252, 252], 'active-wind': [252, 252], 'active-cd': [252, 252], 'clear-ready': [300, 152], 'clear-off': [300, 152],
     'stick-base': [328, 328], 'stick-cap': [128, 128] };
   for (const [k, [w, h]] of Object.entries(V4)) L.svg('hud4-' + k, `assets/hud/${k}.svg`, { width: w, height: h });
+  for (const f of Object.values(PASSIVE_ICON)) L.svg('hud-passive-' + f, `assets/hud/passive-${f}.svg`, { width: 192, height: 192 });
   // 其他融合配方按源元素换色用的 SVG 原文
   L.text('hud-svg-frame-fusion', 'assets/hud/frame-fusion.svg');
   L.text('hud-svg-badge-fusion', 'assets/hud/badge-fusion.svg');

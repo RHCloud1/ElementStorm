@@ -39,7 +39,7 @@ json_ok() {
 }
 
 cd tools/test
-ALL="check-core check-build check-meta check-chars check-perf check-endless check-endless-reward check-exp check-elite check-ban check-spec check-active check-metal check-water check-econ check-modes hud-samples check-tap check-pause check-hud-v4 check-fusion-icons check-world-art check-ground check-impact check-numbers check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke"
+ALL="check-core check-build check-meta check-chars check-perf check-endless check-endless-reward check-exp check-elite check-ban check-spec check-active check-metal check-water check-econ check-modes hud-samples check-tap check-pause check-draft-diff check-hud-v4 check-fusion-icons check-world-art check-ground check-impact check-numbers check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke"
 for t in ${ONLY:-$ALL}; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
