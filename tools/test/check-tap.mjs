@@ -30,7 +30,8 @@ const page = await ctx.newPage();
 const cdp = await ctx.newCDPSession(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
-page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+// touchcancel 不可取消时 Chrome 的提示（Phaser 对 touchcancel 调 preventDefault），不是游戏错误
+page.on('console', (m) => { if (m.type() === 'error' && !/Ignored attempt to cancel a touchcancel/.test(m.text())) errs.push('console: ' + m.text()); });
 const report = { log: [] };
 
 // 游戏坐标（720×1280）→ 页面 CSS 坐标
@@ -53,6 +54,8 @@ async function fresh(mode) {
     Save.data.perfHud = false;
     Save.data.gold = 100;
     const sm = window.__ES.scene;
+    const h0 = sm.getScene('Hud');
+    if (h0 && Object.prototype.hasOwnProperty.call(h0, 'hitButton')) delete h0.hitButton; // legacy 段的替换不带到下一局
     for (const k of ['LevelUp', 'Pause', 'ActiveTip', 'GameOver', 'Hud', 'Game']) { const s = sm.getScene(k); if (s && (s.sys.isActive() || s.sys.isPaused())) sm.stop(k); }
     sm.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', seed: 20261215 });
     window.__tapMode = mode;
@@ -73,6 +76,29 @@ async function fresh(mode) {
       gs.bosses.bossIndex = 0;
     }
   });
+  // 事件日志：DOM 触摸（标识 / CSS 坐标）+ Phaser 指针（HUD 场景、清场按钮、摇杆）
+  await page.evaluate(() => {
+    const log = (window.__tapLog = []);
+    const cv = window.__ES.canvas;
+    const t0 = performance.now();
+    const ms = () => Math.round(performance.now() - t0);
+    if (!window.__tapDom) {
+      window.__tapDom = true;
+      for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+        cv.addEventListener(type, (e) => window.__tapLog && window.__tapLog.push(`${ms()} dom ${type} ${[...e.changedTouches].map((t) => `#${t.identifier}@${Math.round(t.clientX)},${Math.round(t.clientY)}`).join(' ')} cancelable=${e.cancelable}`), { capture: true });
+      }
+    }
+    const h = window.__ES.scene.getScene('Hud');
+    const g = window.__ES.scene.getScene('Game');
+    for (const type of ['pointerdown', 'pointerup', 'pointerupoutside']) {
+      h.input.on(type, (p) => log.push(`${ms()} hud ${type} id=${p.id} @${Math.round(p.x)},${Math.round(p.y)} down=${Math.round(p.downTime)} cancel=${p.wasCanceled}`));
+      g.input.on(type, (p) => log.push(`${ms()} game ${type} id=${p.id} @${Math.round(p.x)},${Math.round(p.y)} joy=${g.inputCtl.pointerId}`));
+    }
+    for (const type of ['pointerdown', 'pointerup', 'pointerout']) h.clearBtn.on(type, (p) => log.push(`${ms()} clearBtn ${type} id=${p.id} @${Math.round(p.x)},${Math.round(p.y)} armed=${JSON.stringify(h.clearBtn.tap && h.clearBtn.tap.armed)}`));
+    const cs = g.clearScreen.bind(g);
+    g.clearScreen = () => { log.push(`${ms()} clearScreen`); return cs(); };
+    log.push(`order ${window.__ES.scene.scenes.filter((x) => x.sys.isActive()).map((x) => x.sys.settings.key).join('>')}`);
+  });
   // 等底栏按模式摆好按钮
   await page.waitForFunction((m) => window.__ES.scene.getScene('Hud').barMode === m, mode, { timeout: 5000 });
   rect = await page.evaluate(() => { const r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
@@ -82,6 +108,7 @@ async function fresh(mode) {
   });
 }
 
+const tapLog = () => page.evaluate(() => window.__tapLog || []);
 const state = () => page.evaluate(async () => {
   const { Save } = await import('./src/systems/save.js');
   const g = window.__ES.scene.getScene('Game');
@@ -176,8 +203,10 @@ try {
     await legacy();
     await CASES[name](b);
     report.legacy[name] = await state();
+    report.legacy[name].log = await tapLog();
   }
   delete report.cornerJoy;
+  // 旧绑定的事件日志另存一份，下面 same() 只看数值
   const legacyHits = Object.values(report.legacy).filter((s) => !same(s)).length;
   report.log.push(`legacy: ${legacyHits}/4 gestures charged gold`);
   if (legacyHits < 3) errs.push('legacy binding did not reproduce the misfire (test not sensitive): ' + JSON.stringify(report.legacy));
@@ -191,6 +220,7 @@ try {
       await fn(b);
       const s = await state();
       r.neg[name] = s;
+      if (!same(s) || name === 'twoFinger' || name === 'swipeIn') s.log = await tapLog();
       if (!same(s)) errs.push(`${mode} ${name}: gold/clears/cd changed ${JSON.stringify(s)}`);
       if (s.pause) errs.push(`${mode} ${name}: pause opened`);
     }

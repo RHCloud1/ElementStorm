@@ -4,6 +4,7 @@
 #   2) 起静态服务，无头浏览器跑 check-1213 / check-1214 / check-cards / check-forms / check-fusions / smoke，页面报错或断言失败就失败
 # 需要：node、playwright（工作流里装）。截图输出到 $1（默认 ci-shots/）。
 set -eu
+# ONLY="check-tap hud-samples" 只跑列出的浏览器检查（check.yml 手动触发的 only 输入）
 out=$(mkdir -p "${1:-ci-shots}" && cd "${1:-ci-shots}" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"; [ -n "${srv:-}" ] && kill "$srv" 2>/dev/null || true' EXIT
@@ -38,12 +39,14 @@ json_ok() {
 }
 
 cd tools/test
-for t in check-core check-build check-meta check-chars check-perf check-endless check-exp check-elite check-ban check-spec check-active check-metal check-water check-econ check-modes hud-samples check-tap check-fusion-icons check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke; do
+ALL="check-core check-build check-meta check-chars check-perf check-endless check-exp check-elite check-ban check-spec check-active check-metal check-water check-econ check-modes hud-samples check-tap check-fusion-icons check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke"
+for t in ${ONLY:-$ALL}; do
 	echo "== $t"
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"
 	json_ok "$out/$t.json"
 done
+[ -n "${ONLY:-}" ] && { echo "ONLY=$ONLY PASSED"; exit 0; }
 echo "== check-fusions"
 node check-fusions.mjs "$url" "$out" > "$out/check-fusions.txt"
 cat "$out/check-fusions.txt"

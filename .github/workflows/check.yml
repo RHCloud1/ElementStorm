@@ -17,6 +17,11 @@ on:
       - 'tools/test/**'
       - '.github/workflows/check.yml'
   workflow_dispatch:
+    inputs:
+      only:
+        description: '只跑这些浏览器检查（空格分隔，如 check-tap hud-samples）；空 = 全部'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -36,6 +41,8 @@ jobs:
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Game checks
+        env:
+          ONLY: ${{ github.event.inputs.only || '' }}
         run: ./tools/test/ci.sh check-shots
       - uses: actions/upload-artifact@v4
         if: always()
