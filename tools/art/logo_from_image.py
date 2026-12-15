@@ -1,6 +1,6 @@
 """用负责人提供的 Logo 原图（tools/art/src/logo-source.jpg，1024 方形应用图标，金色圆角边框）生成：
   android/res/mipmap-*/ic_launcher.png            旧版图标（48～192，圆角外透明）
-  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，取金框里面的画面铺满；系统按自己的形状裁）
+  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，完整 logo 缩到中间 65%，四周透明；系统按自己的形状裁）
   www/assets/icon.png                             网页 favicon（192）
   www/assets/sprites/logo.png                     主菜单标题背后的徽标（256）
 需要 Pillow（本机没有 → 在 GitHub Actions 的 art.yml 里跑，产物下载回来提交）。
@@ -73,10 +73,17 @@ def main():
     save(sq, os.path.join(ROOT, 'www', 'assets', 'icon.png'), 192)
     save(sq, os.path.join(ROOT, 'www', 'assets', 'sprites', 'logo.png'), 256)
 
-    # 自适应图标：金框里面的画面（去掉外框约 11.5%，圆角处也不留金边），铺满 432 前景，系统再按圆形 / 方圆裁切
-    m = int(side * 0.115)
-    inner = sq.crop((m, m, side - m, side - m)).convert('RGB')
-    save(inner, os.path.join(RES, 'mipmap-xxxhdpi', 'ic_launcher_fg.png'), 432)
+    # 自适应图标（Android 8+）：前景画布 108dp，桌面只显示中间约 72dp（66%），小米等再套方圆 / 圆形遮罩。
+    # 旧做法把金框里面的画面铺满 432 → 外圈被裁掉（负责人 2026-12-15 在红米上看到 logo 只剩中间）。
+    # 现在：完整 logo（带金框）缩到 FG_LOGO 放在正中，四周透明，背景色 ic_bg 补底。
+    FG = 432
+    FG_LOGO = 280  # ≈ 65%，落在 72dp 可见区和 66dp 安全圆之内
+    fg = Image.new('RGBA', (FG, FG), (0, 0, 0, 0))
+    logo = sq.resize((FG_LOGO, FG_LOGO), Image.LANCZOS)
+    fg.paste(logo, ((FG - FG_LOGO) // 2, (FG - FG_LOGO) // 2), logo)
+    path = os.path.join(RES, 'mipmap-xxxhdpi', 'ic_launcher_fg.png')
+    fg.save(path, optimize=True)
+    print(os.path.relpath(path, ROOT), FG)
 
 
 if __name__ == '__main__':
