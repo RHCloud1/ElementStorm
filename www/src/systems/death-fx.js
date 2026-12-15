@@ -107,7 +107,8 @@ export class DeathFx {
   corpse(e, kind) {
     const k = this.pool.obtain();
     if (!k) return null;
-    k.setTexture(e.def.texture).setPosition(e.x, e.y).setOrigin(e.originX, e.originY)
+    // 用敌人当前显示的贴图（T-034 新图键 w-*），缩放里已含 texScale 和朝向（负 scaleX），直接复制
+    k.setTexture(e.texture.key, e.frame.name).setPosition(e.x, e.y).setOrigin(e.originX, e.originY)
       .setScale(e.scaleX, e.scaleY).setRotation(e.rotation).setAlpha(1).clearTint();
     k.kind = kind;
     k.t = 0;
