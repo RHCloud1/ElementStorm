@@ -24,7 +24,7 @@
   - 已发布到 **v0.1.7**（12-16）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
-- **v0.1.7 之后（未构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字。下一项按 Codex 顺序：T-035 第一关地面 → T-037 → T-014 → T-032 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
+- **v0.1.7 之后（未构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字、T-035 第一关无缝草地。下一项按 Codex 顺序：T-037 → T-014 → T-032 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
 - **分工（12-16 负责人确认）**：Claude 独占 `www/`、`tools/`、CI 的修改（正式逻辑、资源转换、接入、自动测试）；Codex 负责玩法、数值、视听设计、母版（`docs/art/`）和验收。只在 PROJECT_REPORT 任务板交接。
 - **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
@@ -122,13 +122,13 @@ www/
                         松开事件转给摇杆（T-036）；安全区挪位 topDy / bottomShift
       SkillBar.js       战斗底栏（主线四格 / 无尽八格，BAR_LAYOUT / barLayout(mode, dy)）、loadHudAssets、fusionIcon(scene, key, els, d)
     config/fusion-art.js  融合配方 key → www/assets/hud/fusions.png 帧号（火焰旋风单独原画）
-    config/world-art.js   主角 / 小怪新贴图键 + 显示高度，artFor() 给出贴图和基础缩放（texScale）
+    config/world-art.js   主角 / 小怪新贴图键 + 显示高度，artFor() 给出贴图和基础缩放（texScale）；WORLD_GROUNDS / groundFor() 按主题换地面（T-035）
     systems/safe-area.js  env(safe-area-inset-*) 按 canvas 投影换算成逻辑像素；测试用 window.__ES_SAFE 模拟
   assets/hud/           v3 底栏 SVG、v4 控件 SVG、elements.png（九元素 3×3×192）、fusions.png（35 融合 6×6×128）——由 tools/art/hud_assets.py 生成 / 复制
-  assets/world/         T-034 角色贴图（2 倍显示高度）——由 tools/art/world_assets.py 生成
+  assets/world/         T-034 角色贴图（2 倍显示高度）——由 tools/art/world_assets.py 生成；ground_meadow.jpg 第一关无缝草地（1120，1:1）——由 tools/art/meadow_tile.py 生成
 android/                WebView 外壳 + build.sh（aapt2 + javac + d8 + apksigner，不用 Gradle）
 tools/art/              sprites.py（自写光栅 Canvas，无 PIL）、build.py、palette.py、icons.py；
-                        需要 Pillow 的 hud_assets.py / world_assets.py / logo_from_image.py 只在 art.yml 里跑（手动触发，下载 artifact 再提交）
+                        需要 Pillow 的 hud_assets.py / world_assets.py / meadow_tile.py（还要 numpy）/ logo_from_image.py 只在 art.yml 里跑（手动触发，下载 artifact 再提交）
 tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 .github/workflows/      check.yml（推送即测；手动触发可填 only="check-tap hud-samples" 只跑部分）、android.yml（手动打包 + Release）、art.yml、balance.yml
 ```
@@ -247,6 +247,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - 贴图按显示尺寸 2 倍打包，运行时缩放 = 显示尺寸 ÷ 贴图尺寸（敌人的 `e.texScale` 要和呼吸 / 朝向 / 精英倍数相乘，`death-fx` 直接复制 scale）。
   - SVG 用 `load.svg(key, path, {width, height})` 按 2 倍显示尺寸栅格化。
   - 图集按 key 查帧（`fusion-art.js`），不要按名字或排序位置；缺图只回退那一项。
+  - **平铺地面**（T-035）：Codex 的地面母图是单屏取景，不能直接平铺。`meadow_tile.py` 用「首尾重叠 + 最小色差接缝」做无缝（不镜像、不错位复制，否则同一张图里会出现重复草簇），art.yml 的 artifact 里 `tools/art/out/meadow_corner.png`（四张交汇点居中）用来肉眼看接缝。不透明大图用 JPEG（4:4:4）。新关卡照这个脚本改母图路径即可，再在 `WORLD_GROUNDS` 加一项。
 
 ### 6.7 敌人 / Boss / 关卡
 - 怪物数值和元素抗性（`elementMul`）在 `config/enemies.js`。行为写在怪物的 `behavior: { type: ranged | exploder | charger | blink, … }` 字段里，执行在 `behaviors.js`；没有这个字段就是普通追击。
@@ -308,6 +309,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - 结果在 artifact 的 `*.md` / `*.json`，整理后写进 `docs/balance-*.md`。
 - 测试里取 HUD 技能栏角标：`hud.updateSkills(gs.weapons)` 之后读 `hud.skillIcons[i].kind / lv.text`（T-019）。容量说明文字用 `upgrades.capText()`，选卡页和暂停页共用（T-020）。
 - **HUD 在 Game 上层**：手指在 HUD 按钮上松开时，Phaser 只把 pointerup 交给 HUD，Game 的摇杆收不到（T-036）。HUD 的 pointerup / pointerupoutside 已转给 `inputCtl.onUp`，摇杆每帧也会确认手指还按着。以后新加 HUD 按钮不用另外处理，但别去掉这段转发。
+- Phaser 3.60+ 的 TileSprite：`tileSprite.texture` 是它自己生成的画布（键是 UUID），原贴图在 `displayTexture`。测试里读地面 / 雾用的贴图要读 `displayTexture.key`；`setTexture()` 照常可用。
 - Phaser 的 `removeInteractive()` 要到下一帧才真正移除，紧接着 `setInteractive()` 会被一起清掉。要换热区就直接改 `obj.input.hitArea` / `hitAreaCallback`。
 - Phaser 对 touchcancel 也发 pointerup（`pointer.wasCanceled = true`）。按钮成交前要检查它。
 - `waitForFunction` 的条件要能区分新旧状态：12-16 check-build 等共鸣文字时写成「包含'电'」，旧文字本来就有，等于没等。
