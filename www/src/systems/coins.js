@@ -63,7 +63,7 @@ export class CoinSystem {
       if (p.alive && d < COLLECT_R) {
         this.run.gold += c.value;
         Sound.play('coin');
-        Save.addGold(c.value);
+        if (!this.run.trial) Save.addGold(c.value); // 训练场不产资源（D17）
         c.glow.setVisible(false);
         this.pool.release(c);
       }

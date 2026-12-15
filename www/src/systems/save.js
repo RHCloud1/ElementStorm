@@ -2,11 +2,11 @@
 // 存：金币、关卡进度（unlocked 已解锁到第几关、best 每关最好成绩）、上次选的关卡 / 主武器、进行中的一局（run，见 systems/run-save.js）。
 // 用法：Save.gold、Save.addGold(n)、Save.spendGold(n) → 是否成功、Save.flush() 立即写盘（加减金币会自动延迟写盘）；
 //       Save.unlocked、Save.clearStage(n, record) → 是否首通、Save.best(n)、Save.run / Save.setRun(snap)。
-import { GOLD } from '../config/economy.js';
+import { GOLD, CORES, firstClearCores } from '../config/economy.js';
 
 const KEY = 'es.save';
 const BACKUP_KEY = 'es.save.bak'; // 迁移前的原始存档（迁移出错 / 版本回退时能找回）
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const VERSION = SAVE_VERSION;
 const STATS_KEEP = 50;
 
@@ -19,6 +19,11 @@ function fresh() {
     talents: {},    // 全局天赋（ES-TALENT-01）
     relics: {},     // 遗物解锁（ES-RELIC-01）
     settings: { fx: 'high', shake: true, numbers: true }, // 设置（ES-SET-01，systems/settings.js）
+    // v3（D17 金币与风暴晶核，ES-ECON-01）
+    cores: 0,          // 风暴晶核
+    coreClears: {},    // 已经发过首通晶核的关卡 { n: 枚数 }（一次性记账）
+    charFirstUsed: false, // 首次招募折扣用掉了没有（历史免费解锁不算）
+    // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }
 
@@ -38,6 +43,23 @@ function fresh() {
  * @completed pending
  */
 export const MIGRATIONS = {
+  // v2 → v3（D17）：晶核钱包；按历史通关条件已经解锁的角色写进已拥有（保留当前装备）；按前七关已有通关记录一次性补发首通晶核；金币不动
+  2: (d) => {
+    d.cores = Number.isFinite(d.cores) ? d.cores : 0;
+    d.coreClears = d.coreClears && typeof d.coreClears === 'object' ? d.coreClears : {};
+    d.charFirstUsed = !!d.charFirstUsed;
+    d.characters = Array.isArray(d.characters) ? d.characters : [];
+    const best = d.best || {};
+    const legacy = { thunderwalker: 1, frostknight: 2, abyssal: 3 }; // 旧规则：通关第 n 关解锁
+    for (const [id, n] of Object.entries(legacy)) if (best[n] && best[n].cleared && !d.characters.includes(id)) d.characters.push(id);
+    for (let n = 1; n <= CORES.firstClear.length; n++) {
+      if (best[n] && best[n].cleared && d.coreClears[n] === undefined) {
+        d.coreClears[n] = firstClearCores(n);
+        d.cores += firstClearCores(n);
+      }
+    }
+    return d;
+  },
   // v1 → v2：长期养成字段 + 设置
   1: (d) => {
     d.characters = Array.isArray(d.characters) ? d.characters : [];
@@ -102,6 +124,76 @@ class SaveStore {
     this.data.gold -= n;
     this.flush(); // 花钱立即写盘
     return true;
+  }
+
+  /**
+   * 风暴晶核（D17，Codex docs/design-review-currency.md）：凝炼、首通发放、角色招募。
+   * @module M08
+   * @feature ES-ECON-01
+   * @owner Claude（主要开发者，直接推 main；设计 Codex）
+   * @status REVIEW
+   * @contract 50 金币单向凝炼 1 晶核（整数、无随机）；余额不足不扣款；招募一次确认最多扣一次（含按差额凝炼），失败不改钱包；
+   *           首通晶核前七关各发一次（coreClears 记账），旧档迁移按历史通关补发一次；历史免费解锁不消耗首次折扣
+   * @depends M01/config/economy.js CORES, M11/config/characters.js
+   * @verify tools/test/check-econ.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  get cores() {
+    return Math.floor(this.data.cores || 0);
+  }
+
+  addCores(n) {
+    if (!(n > 0)) return;
+    this.data.cores = (this.data.cores || 0) + n;
+    this.markDirty();
+  }
+
+  // 凝炼 n 枚：金币够才扣，返回是否成功
+  convert(n) {
+    n = Math.floor(n);
+    const cost = n * CORES.perCore;
+    if (!(n > 0) || this.data.gold < cost) return false;
+    this.data.gold -= cost;
+    this.data.cores = (this.data.cores || 0) + n;
+    this.flush();
+    return true;
+  }
+
+  // 首通晶核（前七关一次性）：返回发了多少
+  grantFirstClear(n) {
+    const c = this.data.coreClears || (this.data.coreClears = {});
+    if (c[n] !== undefined) return 0;
+    const k = firstClearCores(n);
+    if (!k) return 0;
+    c[n] = k;
+    this.data.cores = (this.data.cores || 0) + k;
+    this.flush();
+    return k;
+  }
+
+  ownsChar(id) {
+    return (this.data.characters || []).includes(id);
+  }
+
+  // 招募价格（没折扣用过 = 首次价）
+  charPrice() {
+    return this.data.charFirstUsed ? CORES.charPrice : CORES.charFirstPrice;
+  }
+
+  // 招募：晶核不够时 convert = true 按差额凝炼（同一次确认，两种余额都写清楚）。返回 { ok, price, gold, cores, need }
+  buyChar(id, convert = false) {
+    if (this.ownsChar(id)) return { ok: false, owned: true };
+    const price = this.charPrice();
+    const need = Math.max(0, price - this.cores);
+    const gold = need * CORES.perCore;
+    if (need > 0 && (!convert || this.data.gold < gold)) return { ok: false, price, need, gold };
+    this.data.gold -= gold;
+    this.data.cores = (this.data.cores || 0) + need - price;
+    (this.data.characters || (this.data.characters = [])).push(id);
+    this.data.charFirstUsed = true;
+    this.flush();
+    return { ok: true, price, gold, cores: price };
   }
 
   // ---- 关卡进度 ----

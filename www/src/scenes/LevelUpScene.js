@@ -209,7 +209,7 @@ export class LevelUpScene extends Phaser.Scene {
       { key: 'refresh', label: () => `刷新 ${d.tools.refresh}` },
       { key: 'lock', label: () => `锁定 ${d.tools.lock}` },
       { key: 'banish', label: () => `放逐 ${d.tools.banish}` },
-      { key: 'skip', label: () => `跳过 +${DRAFT_TOOLS.skipGold}金` },
+      { key: 'skip', label: () => ((d.run?.skipPaid || 0) < (DRAFT_TOOLS.skipPaidMax ?? Infinity) ? `跳过 +${DRAFT_TOOLS.skipGold}金` : '跳过') },
     ];
     const gap = 12;
     const w = (CARD_W - gap * (defs.length - 1)) / defs.length;

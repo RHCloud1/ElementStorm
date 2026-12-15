@@ -50,8 +50,8 @@ export class GameOverScene extends Phaser.Scene {
       ['存活时间', formatTime(data.time)],
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
-      ['本局金币', rw && rw.clear
-        ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}）`
+      data.trial ? ['训练场', '试用不计奖励'] : ['本局金币', rw && rw.clear
+        ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
         : `+${data.gold || 0}（持有 ${data.wallet ?? 0}）`],
     ];
     stats.forEach(([k, v], i) => {

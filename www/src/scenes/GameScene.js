@@ -53,6 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.stageN = this.resumeSnap?.stage || (data && data.stage) || 1;
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
+    this.trial = !this.resumeSnap && !!(data && data.trial); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
   }
 
   create() {
@@ -69,6 +70,7 @@ export class GameScene extends Phaser.Scene {
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
       id: Date.now(),   // 本局 ID（统计用，继续游戏时从快照恢复）
+      trial: this.trial || undefined, // 训练场试用（D17）
       seed,             // 逻辑随机种子（快照里存的是当前状态 Rng.state()）
       awakenAt: null,   // 第一次刷出觉醒卡的局内秒数
       time: 0,
@@ -201,7 +203,7 @@ export class GameScene extends Phaser.Scene {
     this.relics.update(dt);
     this.bosses.affixes.update(dt);
     this.resonance.update(dt);
-    this.codex.update(dt);
+    if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);
     this.actives.update(dt);
     this.weapons.update(dt);
@@ -232,7 +234,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 进行中一局的快照（继续游戏）
     this.snapT -= dt;
-    if (this.snapT <= 0) {
+    if (this.snapT <= 0 && !this.trial) {
       this.snapT = SNAP_EVERY;
       Save.setRun(snapshot(this));
     }
@@ -312,7 +314,7 @@ export class GameScene extends Phaser.Scene {
     if (this.endlessT > 0) return;
     this.endlessT += ENDLESS.rewardEvery;
     const k = ++run.endlessChests;
-    const gold = ENDLESS.goldBase + ENDLESS.goldGrow * (k - 1);
+    const gold = Math.min(ENDLESS.goldCap ?? Infinity, ENDLESS.goldBase + ENDLESS.goldGrow * (k - 1));
     Save.addGold(gold);
     run.gold += gold;
     run.endlessGold += gold;
@@ -424,7 +426,7 @@ export class GameScene extends Phaser.Scene {
   clearScreen() {
     const run = this.run;
     if (run.over || run.clearCd > 0 || !this.player.alive) return false;
-    if (!Save.spendGold(this.clearCost)) return false;
+    if (!this.trial && !Save.spendGold(this.clearCost)) return false; // 训练场清场不花钱
     run.clears++;
     run.clearCd = CLEAR.cooldown;
     this.blast(Infinity, true);
@@ -454,6 +456,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   get reviveCost() {
+    if (this.trial) return null; // 训练场不提供复活（不消耗）
     return REVIVE.costs[this.run.revives] ?? null; // null = 本局复活次数用完
   }
 
@@ -478,10 +481,12 @@ export class GameScene extends Phaser.Scene {
   endRun(victory) {
     const run = this.run;
     run.over = true;
-    this.grantResearch();
-    this.noteEndlessBest();
-    Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
-    Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
+    if (!this.trial) {
+      this.grantResearch();
+      this.noteEndlessBest();
+      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null });
+      Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
+    }
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
     if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
     this.time.delayedCall(victory ? 0 : GAME_OVER_DELAY, () => {
@@ -502,7 +507,8 @@ export class GameScene extends Phaser.Scene {
         onRestart: () => this.restartRun(),
         onNext: () => this.restartRun(this.stageN + 1),
         onMenu: () => this.toMenu(),
-        onEndless: victory ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）
+        onEndless: victory && !this.trial ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
+        trial: this.trial,
       });
     });
   }
@@ -511,6 +517,10 @@ export class GameScene extends Phaser.Scene {
   settle() {
     if (this.settled) return;
     this.settled = true;
+    if (this.trial) { // 训练场试用：不发奖励、不记成绩、不解锁
+      this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, trial: true, cores: 0 };
+      return;
+    }
     this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
     const run = this.run;
     const cleared = !!run.victory;
@@ -521,8 +531,9 @@ export class GameScene extends Phaser.Scene {
     // 通关解锁的新主武器（结算界面提示）
     const unlocks = unlockedMains(Save).filter((id) => !mainsBefore.includes(id)).map((id) => WEAPONS[id].name);
     const survive = Math.floor(run.time / 60) * GOLD.perMinute;
-    const clear = cleared ? this.stage.reward * (first ? 2 : 1) : 0;
-    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore };
+    const clear = cleared ? this.stage.reward * (first ? (this.stage.firstClearMul ?? 2) : 1) : 0;
+    const cores = cleared ? Save.grantFirstClear(this.stageN) : 0; // 首通风暴晶核（D17，前七关一次性）
+    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();
@@ -549,7 +560,7 @@ export class GameScene extends Phaser.Scene {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    this.scene.restart({ main: this.mainWeapon, stage: stageN });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined });
   }
 
   // 结算后回到主菜单（选关、换主武器）
@@ -563,7 +574,7 @@ export class GameScene extends Phaser.Scene {
   // 局内暂停菜单的"保存并退出"：保留快照，回主菜单，下次可以继续
   saveAndQuit() {
     if (this.run.over) return;
-    Save.setRun(snapshot(this), true);
+    if (!this.trial) Save.setRun(snapshot(this), true); // 训练场不存快照
     this.scene.stop('LevelUp');
     this.scene.stop('Hud');
     this.scene.start('Menu');

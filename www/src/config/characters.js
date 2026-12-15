@@ -11,19 +11,19 @@ export const CHARACTERS = {
     resource: null,
   },
   thunderwalker: {
-    name: '雷行者', color: HEX.thunder, icon: '雷', unlock: { stage: 1 },
+    name: '雷行者', color: HEX.thunder, icon: '雷', forSale: true, // D17：晶核招募（旧：unlock { stage: 1 }，旧档迁移时按它补成已拥有）
     desc: '移动积累电能，满了进入超载：技能冷却 -25%，每 0.5 秒向附近敌人劈一道闪电，持续 5 秒。移速 +8%',
     resource: { name: '电能', max: 100 },
     perPx: 1 / 12, overload: 5, cdMul: 0.75, boltEvery: 0.5, boltRange: 320, boltDmg: 14, boltPerLevel: 0.15, speedMul: 1.08,
   },
   frostknight: {
-    name: '寒霜骑士', color: HEX.ice, icon: '霜', unlock: { stage: 2 },
+    name: '寒霜骑士', color: HEX.ice, icon: '霜', forSale: true, // 旧：unlock { stage: 2 }
     desc: '冻住敌人时获得一层霜甲（最多 4 层），受到伤害时消耗一层完全抵挡，并震出寒潮让周围敌人叠两层寒冷。技能命中有 10% 几率叠一层寒冷。最大生命 +20',
     resource: { name: '霜甲', max: 4 },
     gap: 0.3, novaR: 170, novaChill: 2, chillChance: 0.1, hpAdd: 20,
   },
   abyssal: {
-    name: '深渊使徒', color: HEX.voidEl, icon: '渊', unlock: { stage: 3 },
+    name: '深渊使徒', color: HEX.voidEl, icon: '渊', forSale: true, // 旧：unlock { stage: 3 }
     desc: '生命越低伤害越高：每损失 10% 生命，伤害 +7%（最多 +70%）。最大生命 -15%',
     resource: { name: '深渊' },
     perMissing: 0.7, hpMul: 0.85, step: 0.05,
@@ -32,17 +32,18 @@ export const CHARACTERS = {
 
 export const CHARACTER_IDS = Object.keys(CHARACTERS);
 
+// D17：出售的角色要用晶核招募（Save.buyChar），其余（漫游者）免费；所有角色都能在训练场免费试用
 export function isCharUnlocked(id, save) {
   const c = CHARACTERS[id];
   if (!c) return false;
-  if (!c.unlock) return true;
-  if (c.unlock.stage) return !!(save.best(c.unlock.stage) && save.best(c.unlock.stage).cleared);
-  return false;
+  if (!c.forSale) return true;
+  return !!(save.ownsChar && save.ownsChar(id));
 }
 
-export function charUnlockText(id) {
+export function charUnlockText(id, save) {
   const c = CHARACTERS[id];
-  return c && c.unlock && c.unlock.stage ? `通关第 ${c.unlock.stage} 关解锁` : '';
+  if (!c || !c.forSale) return '';
+  return save ? `招募 ${save.charPrice()} 晶核` : '晶核招募';
 }
 
 // 当前选择的角色（没解锁 / 不存在时退回漫游者）

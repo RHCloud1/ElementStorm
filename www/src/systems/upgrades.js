@@ -463,8 +463,11 @@ export class UpgradeSystem {
     if (this.lockShown) { this.lockKey = null; this.lockShown = false; }
     if (choice.kind !== 'awaken' && choice.kind !== 'spec') this.note(choice.kind, choice.kind === 'fusion' ? choice.fusion.name : choice.kind === 'weapon' || choice.kind === 'passive' ? `${choice.name}${choice.isNew ? '' : ' Lv' + choice.level}` : choice.name);
     if (choice.kind === 'skip') {
+      // D17：每局前 skipPaidMax 次给金币，之后仍可跳过（不给钱）
+      const paid = this.run ? (this.run.skipPaid || 0) : 0;
+      if (paid >= (DRAFT_TOOLS.skipPaidMax ?? Infinity) || (this.run && this.run.trial)) return;
       const g = DRAFT_TOOLS.skipGold;
-      if (this.run) this.run.gold += g;
+      if (this.run) { this.run.gold += g; this.run.skipPaid = paid + 1; }
       Save.addGold(g);
       return;
     }

@@ -1,0 +1,111 @@
+// 金币与风暴晶核（D17，Codex docs/design-review-currency.md，ES-ECON-01）回归：
+//   迁移：v2 旧档按历史通关补发首通晶核、补成已拥有角色、金币不动、重复迁移不重复发
+//   凝炼：50 金币 1 枚，49 / 50 临界、余额不足不扣
+//   招募：首次 30、之后 60；晶核不够且不凝炼 → 失败不扣；按差额凝炼 → 一次扣清；已拥有不能再买
+//   首通晶核：第 1 关 10、第 2～7 关 5，只发一次，第 8 关起没有
+//   金币首测表：通关基础 60 + 15 ×（n-1）封顶 150，噩梦首通 ×1；无尽每分钟 20 起每次 +5 封顶 40；跳过 2 金币、每局前 10 次
+//   训练场：试用未拥有的角色，不存快照、不发奖励
+// 用法（CI：tools/test/ci.sh）：node check-econ.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
+/**
+ * @module M08
+ * @feature ES-ECON-01.t
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 见文件头
+ * @depends M08/Save cores convert buyChar grantFirstClear migrate, M12/GameScene trial
+ * @verify 本文件
+ * @evidence pending
+ * @completed pending
+ */
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+const report = {};
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+  report.logic = await page.evaluate(async () => {
+    const { Save, migrate } = await import('./src/systems/save.js');
+    const { stageAt } = await import('./src/config/stages.js');
+    const { ENDLESS } = await import('./src/config/endless.js');
+    const r = {};
+    const cleared = { cleared: true, time: 1, kills: 1 };
+    const old = { v: 2, gold: 500, characters: [], unlocked: 4, best: { 1: cleared, 2: cleared, 3: cleared }, lastChar: 'frostknight' };
+    const m = migrate(JSON.parse(JSON.stringify(old)));
+    r.mig = { cores: m.cores, chars: [...m.characters].sort().join(), gold: m.gold, first: m.charFirstUsed, clears: Object.keys(m.coreClears).join() };
+    const again = migrate(JSON.parse(JSON.stringify(m)));
+    r.again = again.cores;
+    // 凝炼
+    Save.data.gold = 49; Save.data.cores = 0;
+    r.conv49 = Save.convert(1);
+    Save.data.gold = 50;
+    r.conv50 = [Save.convert(1), Save.gold, Save.cores];
+    // 招募
+    Save.data.characters = []; Save.data.charFirstUsed = false; Save.data.cores = 20; Save.data.gold = 650;
+    r.noConv = Save.buyChar('thunderwalker', false);
+    r.noConvWallet = [Save.gold, Save.cores];
+    r.buy = Save.buyChar('thunderwalker', true);
+    r.after = [Save.gold, Save.cores, Save.ownsChar('thunderwalker'), Save.charPrice()];
+    r.again2 = Save.buyChar('thunderwalker', true).ok;
+    Save.data.gold = 100; Save.data.cores = 0;
+    r.poor = Save.buyChar('frostknight', true);
+    r.poorWallet = [Save.gold, Save.cores];
+    // 首通晶核
+    Save.data.coreClears = {}; Save.data.cores = 0;
+    r.fc = [Save.grantFirstClear(1), Save.grantFirstClear(1), Save.grantFirstClear(2), Save.grantFirstClear(8), Save.cores];
+    // 金币表
+    r.reward = [stageAt(1).reward, stageAt(2).reward, stageAt(7).reward, stageAt(9).reward, stageAt(7).firstClearMul, stageAt(8).firstClearMul];
+    r.endless = Array.from({ length: 6 }, (_, i) => Math.min(ENDLESS.goldCap, ENDLESS.goldBase + ENDLESS.goldGrow * i));
+    Save.data.characters = []; Save.data.charFirstUsed = false; Save.data.cores = 0; Save.data.gold = 300;
+    Save.setRun(null, true);
+    return r;
+  });
+  // 训练场：试用未拥有的深渊使徒
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('CharacterSelect'));
+  await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000 });
+  report.ui = await page.evaluate(() => {
+    const s = window.__ES.scene.getScene('CharacterSelect');
+    s.pick('abyssal');
+    return { panel: !!s.panel, wallet: s.wallet.text };
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/econ-buy.png` });
+  await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').trial('abyssal'));
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
+  report.trial = await page.evaluate(async () => {
+    const { Save } = await import('./src/systems/save.js');
+    const gs = window.__ES.scene.getScene('Game');
+    gs.spawner.update = () => {};
+    const g0 = Save.gold;
+    gs.snapT = 0;
+    gs.update(0, 33);
+    gs.upgrades.apply({ kind: 'skip', id: 'skip' });
+    gs.run.victory = true;
+    gs.settle();
+    return { trial: gs.trial, char: gs.character && gs.character.id, run: Save.run, gold: Save.gold - g0, reward: gs.reward && gs.reward.trial, stage1: !!(Save.best(1) && Save.best(1).cleared) };
+  });
+} catch (e) {
+  errs.push('TEST: ' + String(e.stack || e));
+}
+const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
+const L = report.logic || {};
+A(L.mig && L.mig.cores === 20 && L.mig.chars === 'abyssal,frostknight,thunderwalker' && L.mig.gold === 500 && L.mig.first === false && L.again === 20, 'migrate: 补发 20 晶核、补成已拥有、金币不动、折扣保留、不重复发');
+A(L.conv49 === false && L.conv50 && L.conv50.join() === 'true,0,1', 'convert: 49 不够、50 凝炼 1 枚');
+A(L.noConv && !L.noConv.ok && L.noConv.need === 10 && L.noConvWallet.join() === '650,20', 'buy: 晶核不够且不凝炼 → 失败不扣');
+A(L.buy && L.buy.ok && L.after.join() === '150,0,true,60' && L.again2 === false, 'buy: 首次 30（凝炼 500 金币补差）、之后 60、不能重复买');
+A(L.poor && !L.poor.ok && L.poorWallet.join() === '100,0', 'buy: 金币也不够 → 失败不扣');
+A(L.fc && L.fc.join() === '10,0,5,0,15', 'firstClear: 第 1 关 10、第 2 关 5、只发一次、第 8 关没有');
+A(L.reward && L.reward.join() === '60,75,150,150,2,1', 'reward: 60 + 15 ×（n-1）封顶 150，噩梦首通 ×1');
+A(L.endless && L.endless.join() === '20,25,30,35,40,40', 'endless: 20 起每次 +5 封顶 40');
+const U = report.ui || {};
+A(U.panel && U.wallet && U.wallet.includes('晶核'), 'ui: 未拥有的角色打开招募面板，显示钱包');
+const T = report.trial || {};
+A(T.trial && T.char === 'abyssal' && T.run === null && T.gold === 0 && T.reward && !T.stage1, 'trial: 训练场试用未拥有角色，不存快照、不发金币、不记通关');
+report.errors = errs;
+console.log(JSON.stringify(report, null, 1));
+await browser.close();

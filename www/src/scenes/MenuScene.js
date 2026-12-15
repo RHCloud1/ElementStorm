@@ -50,6 +50,10 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
     this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
+    // 风暴晶核（D17）：蓝紫色，和金币分开显示（图标交给 Codex，先用菱形占位）
+    this.coresText = this.add.text(GAME_WIDTH - 28, 92, `◆ ${Save.cores}`, {
+      fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#b9a4ff',
+    }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
     // 音效开关（左上）
     const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });

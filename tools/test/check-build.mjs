@@ -283,7 +283,7 @@ A(D.banishGone && D.banishSeen === 0, 'draft: 放逐的卡当场换掉、之后 
 A(D.lockOk && D.lockedShown && D.lockedAfterRefresh && D.lockCleared, 'draft: 锁定的卡下一轮出现（刷新也保留），出现那轮选完后解除');
 A(D.refreshAtZero, 'draft: 刷新次数用完返回 null');
 A(D.noLockHeal, 'draft: 药水 / 觉醒卡不能锁定 / 放逐');
-A(D.skipGold && D.skipGold[0] === 5 && D.skipGold[1] === 5, 'draft: 跳过给 5 金币');
+A(D.skipGold && D.skipGold[0] === 2 && D.skipGold[1] === 2, 'draft: 跳过给 2 金币（D17）');
 A(D.restored, 'draft: 次数 / 放逐名单 / 锁定 / 构筑路径进快照');
 const U = report.ui || {};
 A(U.tools && U.tools.join() === 'refresh,lock,banish,skip', 'ui: 工具栏四个按钮');

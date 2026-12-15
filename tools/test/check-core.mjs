@@ -267,15 +267,15 @@ try {
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = report;
 const S = R.save || {};
-A(S.v === 2 && S.version === 2, 'save: v1 存档升到 v2');
+A(S.v === 3 && S.version === 3, 'save: v1 存档升到当前版本（v3）');
 A(S.gold === 4321 && S.unlocked === 4 && S.best1 && S.best1.cleared && S.lastMain === 'chain', 'save: 金币 / 关卡 / 最好成绩 / 上次选择保留');
 A(S.runKept && S.stats === 1 && S.sfx && S.sfx.on === false, 'save: 进行中一局 / 统计 / 音效设置保留');
 A(S.fields && S.fields.length === 5, 'save: 新字段 codex / research / talents / relics / settings 有默认值');
 A(S.settings && S.settings.fx === 'high' && S.settings.shake === true && S.settings.numbers === true, 'save: 设置默认 高 / 开 / 开');
 A(S.migratedFrom === 1 && S.backupV === 1, 'save: 迁移前原档备份');
-A(S.none && S.none.v === 2 && S.none.gold === 7, 'save: 没有版本号按 v1 迁移');
+A(S.none && S.none.v === 3 && S.none.gold === 7, 'save: 没有版本号按 v1 迁移');
 A(S.newer && S.newer.gold === 9 && S.newer.future === 1, 'save: 比当前新的存档不丢字段');
-A(S.junkV === 2, 'save: 坏数据给新存档');
+A(S.junkV === 3, 'save: 坏数据给新存档');
 A(S.partial && S.partial.fx === 'low' && S.partial.shake === true, 'save: 设置的嵌套默认值补齐');
 const G = R.rng || {};
 const same = (x, y) => x && y && JSON.stringify(x) === JSON.stringify(y);

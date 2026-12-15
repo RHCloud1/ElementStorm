@@ -41,6 +41,7 @@ export function snapshot(gs) {
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
       id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
       endless: run.endless || undefined, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
+      skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
     },
     endlessT: gs.endlessT,
     rng: Rng.state(), // 逻辑随机源的当前状态（继续游戏接着走，读档不能重抽升级卡）

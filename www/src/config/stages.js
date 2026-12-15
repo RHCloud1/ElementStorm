@@ -121,7 +121,9 @@ const STAGE_MUL = [
 ];
 const LOOP = { hp: 2.2, dmg: 1.5, spawn: 1.1 };
 
-export const STAGE_REWARD = { clear: 120, perStage: 40, firstClearMul: 2 }; // 通关金币 = (clear + perStage × (n-1))，首通 ×2
+// 通关金币 = min(cap, clear + perStage × (n-1))；首通 ×firstClearMul，只限前 firstClearStages 关（噩梦循环首通 ×1）
+// D17 首测值（旧：120 + 40 ×（n-1），不封顶，所有关首通 ×2）
+export const STAGE_REWARD = { clear: 60, perStage: 15, cap: 150, firstClearMul: 2, firstClearStages: 7 };
 
 // 第 n 关（从 1 开始）
 /**
@@ -167,7 +169,8 @@ export function stageAt(n) {
     hpMul: k('hp'),
     dmgMul: k('dmg'),
     spawnMul: k('spawn'),
-    reward: STAGE_REWARD.clear + STAGE_REWARD.perStage * i,
+    reward: Math.min(STAGE_REWARD.cap, STAGE_REWARD.clear + STAGE_REWARD.perStage * i),
+    firstClearMul: n <= STAGE_REWARD.firstClearStages ? STAGE_REWARD.firstClearMul : 1,
     duration: theme.bosses[theme.bosses.length - 1].at,
   };
 }

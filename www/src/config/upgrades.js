@@ -67,4 +67,5 @@ export const HEAL_FALLBACK = 0.3; // 全部满级时的选项：回复 30% 生�
 //   lock    锁定：选一张卡，下次升级它还会出现（只能锁技能 / 被动）
 //   banish  放逐：选一张卡，本局不再出现（只能放逐技能 / 被动；当场补一张新的）
 //   skip    跳过：不选，拿 skipGold 金币（不限次数）
-export const DRAFT_TOOLS = { refresh: 2, lock: 1, banish: 2, skipGold: 5 };
+// D17：跳过给 2 金币，每局前 skipPaidMax 次发钱，之后仍可跳过（旧 5，不限）
+export const DRAFT_TOOLS = { refresh: 2, lock: 1, banish: 2, skipGold: 2, skipPaidMax: 10 };

@@ -51,7 +51,8 @@ try {
     const { Save } = await import('./src/systems/save.js');
     const { isCharUnlocked, equippedChar } = await import('./src/config/characters.js');
     const r = { def: equippedChar(Save), tw0: isCharUnlocked('thunderwalker', Save) };
-    Save.data.best = { 1: { cleared: true, time: 1, kills: 1 }, 2: { cleared: true, time: 1, kills: 1 }, 3: { cleared: true, time: 1, kills: 1 } };
+    // D17：角色改为晶核招募（旧档迁移时按通关补成已拥有，见 check-econ）；这里直接写已拥有
+    Save.data.characters = ['thunderwalker', 'frostknight', 'abyssal'];
     r.all = ['thunderwalker', 'frostknight', 'abyssal'].every((id) => isCharUnlocked(id, Save));
     return r;
   });
@@ -165,7 +166,7 @@ try {
 
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const U = report.unlock || {};
-A(U.def === 'wanderer' && U.tw0 === false && U.all, 'unlock: 默认漫游者，通关解锁其他角色');
+A(U.def === 'wanderer' && U.tw0 === false && U.all, 'unlock: 默认漫游者，拥有后可用其他角色');
 const B = report.base || {};
 const T = report.thunder || {};
 A(T.speed && Math.abs(T.speed / B.speed - 1.08) < 0.001, 'thunder: 移速 ×1.08');
