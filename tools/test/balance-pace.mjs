@@ -5,7 +5,7 @@
 //   最长连续弹卡（同一帧里积压的升级数 / 间隔 < 1 秒的连续升级串）；地上没捡的经验（球数、总经验 ÷ 当时升级所需，每 30 秒）；
 //   首次融合 / 专精 / 觉醒时间；关底首领出现时间、存活时间；死亡时间；通关率。
 // 存档是 CI 的空白档（没有天赋、研修、角色加成），起始角色为默认角色。
-// 种子：Rng.seed(种子) 在开局后、第一帧前设置，表现随机 Math.random 也固定；同一种子同一代码可复现。
+// 种子：Rng.seed(种子) 在 GameScene.create 之前设置，实时循环不推进逻辑（只由脚本推进），表现随机 Math.random 也固定；同一种子同一代码可复现。
 // 用法（GitHub Actions balance.yml，groups=pace）：node balance-pace.mjs [url] [outDir] [seeds=5] [ids=flame,chain,laser] [stage=1]
 //   → outDir/pace.json（全部样本）+ outDir/pace.md（中位数（最小～最大））
 /**
@@ -48,18 +48,29 @@ for (const id of IDS) {
     });
     await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
     await page.waitForTimeout(100);
-    await page.evaluate(({ id, stage }) => window.__ES.scene.getScene('Menu').startStage(stage, true, id), { id, stage: STAGE });
-    await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
-    await page.evaluate(async ({ seed, extra }) => {
+    // 可复现：Game 实例的 update 换成空函数（Phaser 在 create 时取 scene.update，实时循环就不推进逻辑），
+    // create 前设种子（开局生成也固定）；脚本用原型上的 update 逐帧推进
+    await page.evaluate(async ({ id, stage, seed }) => {
       const { Rng } = await import('./src/core/rng.js');
+      const sm = window.__ES.scene;
+      const G = sm.getScene('Game');
+      const proto = Object.getPrototypeOf(G);
+      window.__gameUpdate = proto.update;
+      window.__realRandom = window.__realRandom || Math.random;
+      G.update = function () {};
+      G.create = function (data) {
+        let a = seed * 0x9e3779b9;
+        Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        Rng.seed(seed * 0x9e3779b9);
+        return proto.create.call(this, data);
+      };
+      sm.getScene('Menu').startStage(stage, true, id);
+    }, { id, stage: STAGE, seed });
+    await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
+    await page.evaluate(async ({ extra }) => {
       const gs = window.__ES.scene.getScene('Game');
       gs.scene.pause(); // 实时循环停掉，全部由脚本推进
       window.__ES.scene.getScene('Hud')?.scene.pause();
-      let a = seed * 0x9e3779b9;
-      const rnd = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-      window.__realRandom = window.__realRandom || Math.random;
-      Math.random = rnd;
-      Rng.seed(seed * 0x9e3779b9);
       gs.openLevelUp = () => {};
       gs.openRelic = () => {};
       gs.openActiveTip = () => { gs.activeTip = null; };
@@ -77,7 +88,7 @@ for (const id of IDS) {
         levels: [], kills: [], gems: [], ground: [], reach: {}, maxPending: 0, burst: 0, burstNow: 0, lastLevelAt: -9, frameXp: 0, frameNeed: 0, xpBurst: 0,
         firstFusion: null, firstSpec: null, firstAwaken: null, finalAt: null, bossKill: null, death: null, end: null, nextMark: 30, picks: 0,
       };
-    }, { seed, extra: EXTRA });
+    }, { extra: EXTRA });
 
     // 分段推进（每段 30 秒游戏时间，避免单次 evaluate 太久）
     let done = false;
@@ -100,7 +111,7 @@ for (const id of IDS) {
           window.__dir = { x: (mx / m) * 0.6, y: (my / m) * 0.6 };
           P.frameXp = 0; P.frameNeed = 0;
           gs.snapT = 1e9; // 不写进行中快照
-          gs.update(0, dt * 1000);
+          window.__gameUpdate.call(gs, 0, dt * 1000);
           if (P.frameXp > 0 && P.frameNeed > 0) P.xpBurst = Math.max(P.xpBurst, P.frameXp / P.frameNeed);
           // 遗物：选第一件
           while (gs.relicPending > 0) {

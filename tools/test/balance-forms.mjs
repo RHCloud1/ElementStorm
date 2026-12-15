@@ -11,7 +11,7 @@
 //   → outDir/balance.json（全部样本）+ outDir/balance.md（按配置 × 场景取中位数，括号里是最小～最大）。
 //   groups=t022：路线对照（Codex T-022，D16）——固定起始 guard（土，Lv5 不觉醒）、六种副元素（电 光 暗 冰 火 风）、研修清空、同一批种子：
 //     A 三融合：闪电束（电光）+ 极寒奇点（暗冰）+ 火焰旋风（火风）；B 两融合 + 火专精「焚潮」+ 普通风 Lv5。
-//     场景 swarm / chasers / elite（4 波各 2 个精英 + 10 只小怪，精英按 4 分钟强度）/ boss，都缓慢绕圈；只测成型后强度，自然成型时间见 balance-pace（T-021）。
+//     场景 swarm / chasers / elite（4 波各 2 个精英 + 10 只小怪，精英按 4 分钟强度）/ boss，都缓慢绕圈；血量 × 6 / 6 / 3 / 12（原场景成型构筑秒清）；只测成型后强度，自然成型时间见 balance-pace（T-021）。
 // 样本数和阈值只是排查起点（设计指导：先 10 对排查机制，再 30 对以上看中位数和离散），不能据此宣称平衡。
 /**
  * @module M10
@@ -150,7 +150,9 @@ for (const cfg of configs) {
           const drops0 = Pool.drops;
           // 脚本波次
           const ranged = new Set(['toad', 'imp']);
-          const spawnAt = (type, ang, d, hp) => gs.enemies.spawn(type, p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, hp);
+          // T-022：成型构筑把原场景秒清（第一次跑：两条路线击杀、首领 5.18 秒完全一样），按场景加血才分得出差别
+          const HPK = cfg.build ? ({ swarm: 6, chasers: 6, elite: 3, boss: 12 }[sc.name] || 1) : 1;
+          const spawnAt = (type, ang, d, hp) => gs.enemies.spawn(type, p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, hp * HPK);
           const waves = [];
           // 第一次实验（3 种子）所有配置都能清光 swarm / chasers，数字一样比不出差别 → 加量加血，让场景"打不完"
           if (sc.name === 'swarm') for (let i = 0; i < 6; i++) waves.push({ t: i * 3, fn: () => { for (let k = 0; k < 40; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 160, 4); } });
@@ -160,12 +162,12 @@ for (const cfg of configs) {
           const elites = [];
           const spawnElites = (n) => {
             const t0 = gs.run.time; gs.run.time = 240;
-            for (let k = 0; k < n; k++) { const before = new Set(gs.enemies.list); gs.bosses.spawnElite(); for (const e of gs.enemies.list) if (!before.has(e) && e.elite) elites.push({ e, serial: e.serial }); }
+            for (let k = 0; k < n; k++) { const before = new Set(gs.enemies.list); gs.bosses.spawnElite(); for (const e of gs.enemies.list) if (!before.has(e) && e.elite) { e.maxHp *= HPK; e.hp = e.maxHp; elites.push({ e, serial: e.serial }); } }
             gs.run.time = t0;
           };
           if (sc.name === 'elite') for (let i = 0; i < 4; i++) waves.push({ t: i * 5, fn: () => { spawnElites(2); for (let k = 0; k < 10; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 140, 2); } });
           let boss = null;
-          if (sc.name === 'boss' || sc.name === 'boss-neutral') waves.push({ t: 0, fn: () => { gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss; if (sc.name === 'boss-neutral' && boss) boss.def = { ...boss.def, elementMul: undefined }; } });
+          if (sc.name === 'boss' || sc.name === 'boss-neutral') waves.push({ t: 0, fn: () => { gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss; if (boss && HPK !== 1) { boss.maxHp *= HPK; boss.hp = boss.maxHp; } if (sc.name === 'boss-neutral' && boss) boss.def = { ...boss.def, elementMul: undefined }; } });
           const res = { breachAt: null, firstRangedHit: null, deathAt: null, bossKillAt: null };
           const ts = [];
           const dt = 0.033;
@@ -229,7 +231,7 @@ for (const s of samples) {
   groups.get(k).push(s);
 }
 let md = GROUPS === 't022'
-  ? `# 路线对照 T-022（${new Date().toISOString().slice(0, 16)}，起始 guard Lv5、研修清空，每格 ${SEEDS} 对种子、每局 ${SECONDS} 秒（首领至少 40 秒）；中位数（P25～P75））\n\n只测成型后强度；自然选卡的成型时间见 balance-pace（T-021）。暂不改技能倍率。\n\n`
+  ? `# 路线对照 T-022（${new Date().toISOString().slice(0, 16)}，起始 guard Lv5、研修清空，每格 ${SEEDS} 对种子、每局 ${SECONDS} 秒（首领至少 40 秒），血量 群怪 / 追兵 ×6、精英 ×3、首领 ×12；中位数（P25～P75））\n\n只测成型后强度；自然选卡的成型时间见 balance-pace（T-021）。暂不改技能倍率。\n\n`
   : GROUPS === 'r3'
   ? `# 第三轮对照（${new Date().toISOString().slice(0, 16)}，${IDS.join(' / ')}，每格 ${SEEDS} 对种子、每局 ${SECONDS} 秒；中位数（P25～P75））\n\n`
   : `# 平衡对照（${new Date().toISOString().slice(0, 16)}，每格 ${SEEDS} 个种子、每局 ${SECONDS} 秒；中位数（最小～最大））\n\n`;
