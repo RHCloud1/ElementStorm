@@ -149,7 +149,7 @@ export class ChainLightning extends WeaponBase {
   // 天雷（电的第二档觉醒）：
   //   12-12 用户：电的大招没看出效果 → 全图随机召唤闪电劈向地面
   //   12-13 用户：终极形态应该保留普通闪电，并随即召唤天雷 → 普通连锁闪电照常打；每放一次连锁闪电，
-  //   紧接着从天上劈下 skyPerCast 道天雷（间隔 0.09 秒），各自劈向屏幕内随机一个敌人；
+  //   紧接着从天上劈下 skyPerCast 道天雷（间隔 0.09 秒），各自重新选目标（屏幕内首领优先，其次精英，再随机普通怪，见 skyBolt）；
   //   另外每 skyStrike 秒还有一道背景天雷（没在放闪电时也有雷）。每道：半径 skyRadius 范围伤害 + 感电
   queueSky() {
     const n = this.mod('skyPerCast', 0);

@@ -51,7 +51,7 @@ export const MAIN_WEAPONS = [
     awaken: [
       { name: '雷网', desc: '弹跳 +2，伤害 ×1.3', mods: { targetsAdd: 2 }, dmgMul: 1.3 },
       // 用户 12-12：电的大招没看出效果；12-13：终极形态保留普通闪电，并随即召唤天雷
-      { name: '天雷', desc: '连锁闪电照常释放，每放一次随即从天上劈下 3 道天雷，劈向屏幕内随机的敌人（范围伤害 + 感电）；另外每 0.6 秒还有一道天雷，伤害 ×1.2', mods: { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 },
+      { name: '天雷', desc: '连锁闪电照常释放，每放一次随即从天上劈下 3 道天雷，每道都重新选目标：屏幕内有首领先劈首领，其次精英，再随机普通怪（范围伤害 + 感电）；另外每 0.6 秒还有一道天雷，伤害 ×1.2', mods: { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 },
     ],
     // 设计指导 §3 电守（试验值）
     alt: { route: 'defense', offer: true, awaken: [
