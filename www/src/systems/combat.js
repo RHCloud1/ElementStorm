@@ -277,8 +277,9 @@ export class Combat {
   showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
     if (!Settings.numbers) return; // 设置：伤害数字关
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
+    // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
     const m = e && !crit ? e.numText : null;
-    const alive = m && m.owner === e.serial && m.life > 0.1 && m._poolIndex >= 0;
+    const alive = m && !m.crit && m.owner === e.serial && m.life > 0.1 && m._poolIndex >= 0;
     const crowded = !crit && this.texts.size >= this.texts.max - NUMBER_RESERVE;
     if (alive && (m.life > NUMBER_LIFE - NUMBER_MERGE || crowded)) {
       m.total += amount;
@@ -293,7 +294,8 @@ export class Combat {
     t.total = amount;
     t.owner = e ? e.serial : -1;
     t.color0 = color;
-    if (e) e.numText = t;
+    t.crit = crit;
+    if (e && !crit) e.numText = t; // 暴击不覆盖这只怪的普通合并引用
     t.setText(String(Math.max(1, Math.round(amount))) + (crit ? '!' : ''))
       .setPosition(x + (fxRand() - 0.5) * 20, y)
       .setColor(color)
