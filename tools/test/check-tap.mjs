@@ -225,6 +225,9 @@ try {
       r.neg[name] = s;
       if (!same(s) || name === 'twoFinger' || name === 'swipeIn') s.log = await tapLog();
       if (!same(s)) errs.push(`${mode} ${name}: gold/clears/cd changed ${JSON.stringify(s)}`);
+      // 手指松开后摇杆一定复位（松开在按钮上时 Game 收不到 pointerup，靠 InputController 每帧检查）
+      const joyGone = await page.waitForFunction(() => window.__ES.scene.getScene('Game').inputCtl.pointerId === null, null, { timeout: 3000 }).then(() => true, () => false);
+      if (!joyGone) errs.push(`${mode} ${name}: joystick still held after all fingers lifted`);
       if (s.pause) errs.push(`${mode} ${name}: pause opened`);
     }
     // 正例：新局中心轻点 → 只扣 50 一次，进冷却；冷却内再点不扣

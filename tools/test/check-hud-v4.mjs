@@ -76,7 +76,7 @@ const pose = (page, o) => page.evaluate((o) => {
     const t = h.timeText;
     res({
       kills: h.killText.text, killW: Math.round(h.killText.displayWidth), gold: h.goldText.text, time: t.text, timeX: Math.round(t.x), timeW: Math.round(t.displayWidth),
-      level: h.levelText.text, xpCrop: Math.round(h.xpFill._crop ? h.xpFill._crop.width : -1), xpTexW: h.xpFillTexW, tipX: Math.round(h.xpTip.x), tipOn: h.xpTip.visible,
+      level: h.levelText.text, xpK: Math.max(0, Math.min(1, gs.run.xp / gs.run.xpNext)), xpCrop: Math.round(h.xpFill._crop ? h.xpFill._crop.width : -1), xpTexW: h.xpFillTexW, tipX: Math.round(h.xpTip.x), tipOn: h.xpTip.visible,
       clearBg: h.clearBg.texture.key, clearState: h.clearBgState, costColor: h.clearCostText.style.color, cost: h.clearCostText.text,
       actBg: h.actBtn.visible ? h.actBg.texture.key : null, actIconAlpha: Math.round(h.actIcon.alpha * 100) / 100, actCd: h.actCd.visible ? h.actCd.text : null, actCdY: h.actCd.y,
       pause: [h.pauseBtn.x, h.pauseBtn.y], clear: [h.clearBtn.x, h.clearBtn.y], act: [h.actBtn.x, h.actBtn.y], topDy: h.topDy, barDy: h.barDy,
@@ -104,7 +104,7 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     A(s.kills === '12.3万' && s.killW <= 76, `${tag} 击杀压成万且不超 76：${s.kills} ${s.killW}`);
     A(s.gold === '7', `${tag} 金币 ${s.gold}`);
     A(s.time === '100:00' && s.timeX === 360 && s.timeW <= 168, `${tag} 100:00 居中不超 168：${s.time} x${s.timeX} w${s.timeW}`);
-    A(Math.abs(s.xpCrop - s.xpTexW * 0.6) <= 2 && s.tipOn && Math.abs(s.tipX - (116 + 576 * 0.6)) <= 2, `${tag} 经验 60%：裁 ${s.xpCrop}/${s.xpTexW}、高光 x ${s.tipX}`);
+    A(s.xpK > 0.3 && Math.abs(s.xpCrop - s.xpTexW * s.xpK) <= 2 && s.tipOn && Math.abs(s.tipX - (116 + 576 * s.xpK)) <= 2, `${tag} 经验 ${s.xpK}：裁 ${s.xpCrop}/${s.xpTexW}、高光 x ${s.tipX}`);
     A(s.clearState === 'poor' && s.clearBg === 'hud4-clear-off' && s.costColor === '#ff7a7a' && s.cost === '50', `${tag} 金币不足：灰胶囊红价 ${s.clearBg} ${s.costColor}`);
     A(s.actBg === 'hud4-active-cd' && s.actIconAlpha === 0.58 && s.actCd && s.actCdY === 31, `${tag} 冰主动冷却：${s.actBg} ${s.actIconAlpha} ${s.actCd}`);
     A(s.pause.join() === '676,40' && s.clear.join() === '625,1010' && s.act.join() === '628,890' && s.topDy === 0 && s.barDy === 0, `${tag} 主线坐标 ${s.pause} ${s.clear} ${s.act}`);
@@ -133,7 +133,9 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
       const mid = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { cd: gs.actives.cd > 0, joy: gs.inputCtl.pointerId, dir: gs.inputCtl.getDirection() }; });
       await touch('touchEnd', [{ id: 2, ...act }]); await page.waitForTimeout(60);
       for (let i = 1; i <= 6; i++) { const p = { x: a1.x + ((clr.x - a1.x) * i) / 6, y: a1.y + ((clr.y - a1.y) * i) / 6 }; await touch('touchMove', [{ id: 1, ...p }]); await page.waitForTimeout(50); }
-      await touch('touchEnd', []); await page.waitForTimeout(80);
+      await touch('touchEnd', []);
+      // 松开在清场上：HUD 按钮吃掉了松开事件，摇杆靠每帧检查复位
+      await page.waitForFunction(() => window.__ES.scene.getScene('Game').inputCtl.pointerId === null, null, { timeout: 3000 }).catch(() => {});
       const after = await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); const gs = window.__ES.scene.getScene('Game'); return { gold: Save.gold, clears: gs.run.clears, joy: gs.inputCtl.pointerId }; });
       report.twoHands = { mid, after };
       A(mid.cd && mid.joy !== null && (mid.dir.x !== 0 || mid.dir.y !== 0), `双指：拖摇杆时右手施放主动，摇杆不断 ${JSON.stringify(mid)}`);

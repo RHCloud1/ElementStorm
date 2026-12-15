@@ -92,6 +92,11 @@ export class InputController {
       }
     }
 
+    // 松开事件可能被上层 HUD 按钮吃掉（手指拖到清场 / 暂停上松开）：每帧确认这根手指还按着，没按着就复位
+    if (this.pointerId !== null) {
+      const ptr = this.scene.input.manager.pointers.find((q) => q.id === this.pointerId);
+      if (!ptr || !ptr.isDown) this.reset();
+    }
     if (this.pointerId !== null) {
       const len = Math.hypot(this.stickX, this.stickY);
       if (len > JOYSTICK.deadZone) {
