@@ -1,6 +1,6 @@
 """战斗栏 v3 素材（Codex docs/art/hud-v3/README.md、docs/art/hud-elements-v1.png）缩成游戏用尺寸，原图留在 docs、不打进 APK：
   www/assets/hud/elements.png       九元素图集 3×3，每格 192（原 418）；格序：0 火 1 水 2 冰 / 3 电 4 风 5 土 / 6 毒 7 光 8 暗
-  www/assets/hud/fusion-fire+wind.png  火焰旋风原画 192
+  www/assets/hud/fusion-fire-wind.png  火焰旋风原画 192
 显示最大约 82 逻辑像素（无尽主技 112 × 0.73），192 ≥ 两倍。SVG 框 / 角标不缩，直接复制（tools/art/hud_assets.py 也顺手复制）。
 需要 Pillow（本机没有 → GitHub Actions art.yml 里跑，产物下载回来提交）。用法（仓库根目录）：python3 tools/art/hud_assets.py
 """
@@ -29,7 +29,7 @@ def main():
     fw = Image.open(os.path.join(ROOT, 'docs', 'art', 'hud-v3', 'fire-wind.png')).convert('RGBA')
     side = min(fw.size)
     fw = fw.crop(((fw.width - side) // 2, (fw.height - side) // 2, (fw.width + side) // 2, (fw.height + side) // 2)).resize((CELL, CELL), Image.LANCZOS)
-    fw.save(os.path.join(OUT, 'fusion-fire+wind.png'), optimize=True)
+    fw.save(os.path.join(OUT, 'fusion-fire-wind.png'), optimize=True)
     for f in os.listdir(os.path.join(ROOT, 'docs', 'art', 'hud-v3')):
         if f.endswith('.svg'):
             shutil.copy(os.path.join(ROOT, 'docs', 'art', 'hud-v3', f), os.path.join(OUT, f))

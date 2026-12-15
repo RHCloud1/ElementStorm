@@ -177,7 +177,7 @@ try {
     if (!w.owned.has('tornado')) w.add('tornado');
     const t = w.owned.get('tornado');
     t.level = 5;
-    const slot = () => { const ww = gs.weapons; hud.updateSkills(ww); const i = [...ww.owned.keys()].indexOf('tornado'); const o = hud.skillIcons[i]; return { kind: o.kind, lv: o.lv.text, fill: o.ring.fillColor }; };
+    const slot = () => { hud.skillBar.update(gs); const o = hud.skillBar.slotOf('tornado') || {}; return { kind: o.kind, badge: o.badge, level: o.level }; }; // T-024A：底栏 SkillBar
     return { lv5: slot() };
   });
   await page.waitForTimeout(150);
@@ -189,7 +189,7 @@ try {
     const hud = window.__ES.scene.getScene('Hud');
     const w = gs.weapons;
     const t = w.owned.get('tornado');
-    const slot = () => { const ww = gs.weapons; hud.updateSkills(ww); const i = [...ww.owned.keys()].indexOf('tornado'); const o = hud.skillIcons[i]; return { kind: o.kind, lv: o.lv.text, fill: o.ring.fillColor }; };
+    const slot = () => { hud.skillBar.update(gs); const o = hud.skillBar.slotOf('tornado') || {}; return { kind: o.kind, badge: o.badge, level: o.level }; }; // T-024A：底栏 SkillBar
     const r = {};
     t.specWith(SPECS.tornado);
     r.spec = slot();
@@ -288,9 +288,9 @@ A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.t
 A(M.nova && M.nova.echoes >= 1, 'nova: 最后一道波后补近浪');
 A(M.laser && M.laser.rate === 1.429 && M.laser.full === 1.25 && M.laser.gems === 3, 'laser: 专注更快、满专注 ×1.25、三枚金菱');
 const H = report.hud || {};
-A(H.lv5 && H.lv5.lv === '5' && H.spec && H.spec.lv === '精' && H.spec.kind === 'spec' && H.spec.fill !== H.lv5.fill, 'T-019: Lv5 转自动专精后角标立即变「精」、底色不同');
-A(H.cleared && H.cleared.lv === '5' && H.restored && H.restored.lv === '精', 'T-019: 续局（快照恢复）后角标一致');
-A(H.active && H.active.lv === '主' && H.active.kind === 'active' && H.active.fill !== H.spec.fill, 'T-019: 主动专精单独标「主」');
+A(H.lv5 && H.lv5.kind === 'max' && H.lv5.badge === 'level' && H.lv5.level === 5 && H.spec && H.spec.kind === 'spec' && H.spec.badge === 'gold', 'T-019 / T-024A: Lv5（满级框 + 等级 5）转自动专精后底栏立即变金冠');
+A(H.cleared && H.cleared.kind === 'max' && H.restored && H.restored.kind === 'spec', 'T-019: 续局（快照恢复）后底栏一致');
+A(H.active && H.active.kind === 'active' && H.active.badge === 'cyan', 'T-019 / T-024A: 主动专精是青冠');
 A(H.pause === true, 'T-019: 暂停页显示专精名');
 const U = report.ui || {};
 A(U.subtitle && U.subtitle.includes('确认专精') && U.cards && U.cards.join() === 'spec', 'ui: 专精确认页');

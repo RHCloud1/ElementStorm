@@ -1,5 +1,6 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL, SPEC_COLOR, ACTIVE_COLOR } from '../config/game.js';
+import { SkillBar, BAR_LAYOUT } from './SkillBar.js';
 import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -48,6 +49,7 @@ const ACT_R = 52;            // 主动专精按钮（ES-ACT-01），在清场按
 const ACT_X = GAME_WIDTH - 96;
 const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
+const OLD_SKILL_ROW = false; // 左上旧技能排（T-019 角标版）：T-024A 换成底栏 SkillBar，代码保留不显示
 const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
 const PAUSE_Y = 172;
 const PAUSE_R = 24;
@@ -122,12 +124,12 @@ export class HudScene extends Phaser.Scene {
     // 性能面板（ES-PERF-03，只在测试版、暂停菜单里打开）
     this.perfText = this.add.text(16, GAME_HEIGHT - 16, '', { fontFamily: FONT, fontSize: '17px', color: '#9fe8a8' }).setOrigin(0, 1).setStroke(CSS.void, 4).setVisible(false);
     this.perfT = 0;
-    this.charText = this.add.text(24, SKILL_Y + 60, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
+    this.charText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 60 : 16), '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffe48a' }).setStroke(CSS.void, 4);
     this.discoverText = this.add.text(GAME_WIDTH / 2, 290, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#d4b8ff' })
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
     this.discoverQueue = [];
     this.discoverT = 0;
-    this.resText = this.add.text(24, SKILL_Y + 34, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
+    this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10), '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
 
     this.add.text(GAME_WIDTH - 24, XP_BAR_H + 18, '等级', label).setOrigin(1, 0);
     // 发光文字需要 padding（否则模糊阴影被裁成方块），x 相应右移
@@ -168,7 +170,7 @@ export class HudScene extends Phaser.Scene {
     }).setOrigin(1, 0.5).setStroke(CSS.void, 4).setVisible(false));
     // 技能栏：击杀/时间下面一排小圆图标，底色 = 等级色（白 绿 蓝 紫 橙，融合红色），右下角小字等级
     this.skillIcons = [];
-    for (let i = 0; i < MAX_SKILL_ICONS; i++) {
+    for (let i = 0; i < (OLD_SKILL_ROW ? MAX_SKILL_ICONS : 0); i++) {
       const x = 24 + SKILL_R + i * (SKILL_R * 2 + 8);
       const ring = this.add.circle(x, SKILL_Y, SKILL_R, HEX.void, 1).setVisible(false);
       const icon = this.add.text(x, SKILL_Y, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.void }).setOrigin(0.5).setVisible(false);
@@ -178,6 +180,9 @@ export class HudScene extends Phaser.Scene {
       this.skillIcons.push({ ring, icon, lv });
     }
     this.skillSig = '';
+    // 战斗底栏（T-024A）：主线四格 / 无尽八格，模式变化时清场 / 主动按钮一起挪位
+    this.skillBar = new SkillBar(this);
+    this.barMode = null;
 
     // 金币（右上，技能栏同一行）
     this.goldText = this.add.text(GAME_WIDTH - 24, SKILL_Y, '', {
@@ -347,6 +352,8 @@ export class HudScene extends Phaser.Scene {
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
 
     this.updateSkills(gs.weapons);
+    this.skillBar.update(gs);
+    if (this.skillBar.mode !== this.barMode) this.placeControls(this.skillBar.mode);
     this.updateEconomy(run);
     this.updateActive();
 
@@ -398,9 +405,20 @@ export class HudScene extends Phaser.Scene {
     if (this.hurt.alpha > 0) this.hurt.setAlpha(Math.max(0, this.hurt.alpha - (deltaMs / 1000) * 1.8));
   }
 
-  // 技能栏：只有技能 / 等级 / 融合变化时才重画
+  // 底栏模式变化（开局 / 通关续打无尽）：清场、主动按钮挪到 hud-v2 §01 的位置，热区同一份坐标；性能文字放到底板上面
+  placeControls(mode) {
+    this.barMode = mode;
+    const L = BAR_LAYOUT[mode || 'stage'];
+    this.clearPos = { x: L.clear.x, y: L.clear.y };
+    this.actPos = { x: L.active.x, y: L.active.y };
+    this.clearBtn.setPosition(L.clear.x, L.clear.y);
+    this.actBtn.setPosition(L.active.x, L.active.y);
+    this.perfText.setY(L.plate.y - 8);
+  }
+
+  // 技能栏：只有技能 / 等级 / 融合变化时才重画（旧的左上技能排，OLD_SKILL_ROW 关掉时不画）
   updateSkills(w) {
-    if (!w) return;
+    if (!w || !OLD_SKILL_ROW) return;
     let sig = '';
     // T-019：专精也进签名（Lv5 → 专精时角标立即变）
     for (const inst of w.owned.values()) sig += `${inst.id}:${inst.level}:${inst.awaken}:${inst.fused || ''}:${inst.fusion ? inst.fusion.name : ''}:${inst.spec ? inst.spec.key : ''},`;
@@ -431,7 +449,9 @@ export class HudScene extends Phaser.Scene {
   hitButton(x, y) {
     if ((x - PAUSE_X) ** 2 + (y - PAUSE_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
     if (DEBUG_PANEL && (x - DEBUG_X) ** 2 + (y - DEBUG_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
-    return (x - CLEAR_X) ** 2 + (y - CLEAR_Y) ** 2 <= (CLEAR_R + 10) ** 2;
+    const cp = this.clearPos || { x: CLEAR_X, y: CLEAR_Y };
+    if (this.actBtn && this.actBtn.visible) { const ap = this.actPos || { x: ACT_X, y: ACT_Y }; if ((x - ap.x) ** 2 + (y - ap.y) ** 2 <= (ACT_R + 10) ** 2) return true; }
+    return (x - cp.x) ** 2 + (y - cp.y) ** 2 <= (CLEAR_R + 10) ** 2;
   }
 
   // 金币数与清场按钮状态

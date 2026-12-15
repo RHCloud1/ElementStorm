@@ -15,6 +15,8 @@ export const SPRITE_KEYS = [
   'vortex', 'icearray', 'rain',
 ];
 
+import { loadHudAssets } from './SkillBar.js';
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -39,6 +41,8 @@ export class BootScene extends Phaser.Scene {
     }
     this.load.spritesheet('fire-stream', 'assets/fx/fire-stream.png', { frameWidth: 256, frameHeight: 256 });
     this.load.spritesheet('venom-splash', 'assets/fx/venom-splash.png', { frameWidth: 128, frameHeight: 128 });
+    // 战斗栏 v3（T-024A，Codex docs/art/hud-v3）：九元素图集 3×3（每格 192）、火焰旋风原画、框 / 角标 SVG（按 2 倍显示尺寸栅格化）
+    loadHudAssets(this);
   }
 
   create() {
