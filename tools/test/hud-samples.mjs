@@ -10,7 +10,7 @@
 // 用法（CI：tools/test/ci.sh）：node hud-samples.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M07
- * @feature ES-HUD-SAMPLE-01.t
+ * @feature ES-HUDSAMPLE-01.t
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 只读 / 摆场景，不改游戏代码；同一代码同一视口截图内容可复现（世界层动画除外）
