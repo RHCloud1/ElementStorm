@@ -1,0 +1,369 @@
+{
+  "grid": [
+    3,
+    3
+  ],
+  "frameSize": 418,
+  "entries": [
+    {
+      "name": "冰链",
+      "key": "ice+thunder",
+      "source": "a.png",
+      "frame": 0,
+      "els": [
+        "thunder",
+        "ice"
+      ]
+    },
+    {
+      "name": "腐蚀岩盾",
+      "key": "earth+poison",
+      "source": "a.png",
+      "frame": 1,
+      "els": [
+        "poison",
+        "earth"
+      ]
+    },
+    {
+      "name": "极寒奇点",
+      "key": "ice+void",
+      "source": "a.png",
+      "frame": 2,
+      "els": [
+        "void",
+        "ice"
+      ]
+    },
+    {
+      "name": "蚀潮",
+      "key": "poison+water",
+      "source": "a.png",
+      "frame": 3,
+      "els": [
+        "water",
+        "poison"
+      ]
+    },
+    {
+      "name": "闪电束",
+      "key": "light+thunder",
+      "source": "a.png",
+      "frame": 4,
+      "els": [
+        "thunder",
+        "light"
+      ]
+    },
+    {
+      "name": "冻土",
+      "key": "earth+ice",
+      "source": "a.png",
+      "frame": 5,
+      "els": [
+        "ice",
+        "earth"
+      ]
+    },
+    {
+      "name": "陨火",
+      "key": "earth+fire",
+      "source": "a.png",
+      "frame": 6,
+      "els": [
+        "fire",
+        "earth"
+      ]
+    },
+    {
+      "name": "雷岩柱",
+      "key": "earth+thunder",
+      "source": "a.png",
+      "frame": 7,
+      "els": [
+        "thunder",
+        "earth"
+      ]
+    },
+    {
+      "name": "毒冰棱",
+      "key": "ice+poison",
+      "source": "a.png",
+      "frame": 8,
+      "els": [
+        "ice",
+        "poison"
+      ]
+    },
+    {
+      "name": "雷暴旋风",
+      "key": "thunder+wind",
+      "source": "b.png",
+      "frame": 0,
+      "els": [
+        "wind",
+        "thunder"
+      ]
+    },
+    {
+      "name": "暴风雨",
+      "key": "water+wind",
+      "source": "b.png",
+      "frame": 1,
+      "els": [
+        "wind",
+        "water"
+      ]
+    },
+    {
+      "name": "暴雪旋风",
+      "key": "ice+wind",
+      "source": "b.png",
+      "frame": 2,
+      "els": [
+        "wind",
+        "ice"
+      ]
+    },
+    {
+      "name": "疾风射线",
+      "key": "light+wind",
+      "source": "b.png",
+      "frame": 3,
+      "els": [
+        "wind",
+        "light"
+      ]
+    },
+    {
+      "name": "真空射线",
+      "key": "light+void",
+      "source": "b.png",
+      "frame": 4,
+      "els": [
+        "light",
+        "void"
+      ]
+    },
+    {
+      "name": "雷霆风暴",
+      "key": "thunder+water",
+      "source": "b.png",
+      "frame": 5,
+      "els": [
+        "thunder",
+        "water"
+      ]
+    },
+    {
+      "name": "炎链",
+      "key": "fire+thunder",
+      "source": "b.png",
+      "frame": 6,
+      "els": [
+        "thunder",
+        "fire"
+      ]
+    },
+    {
+      "name": "冥焰喷射",
+      "key": "fire+void",
+      "source": "b.png",
+      "frame": 7,
+      "els": [
+        "void",
+        "fire"
+      ]
+    },
+    {
+      "name": "虚空雷链",
+      "key": "thunder+void",
+      "source": "b.png",
+      "frame": 8,
+      "els": [
+        "void",
+        "thunder"
+      ]
+    },
+    {
+      "name": "深渊潮汐",
+      "key": "void+water",
+      "source": "c.png",
+      "frame": 0,
+      "els": [
+        "void",
+        "water"
+      ]
+    },
+    {
+      "name": "虚空龙卷",
+      "key": "void+wind",
+      "source": "c.png",
+      "frame": 1,
+      "els": [
+        "void",
+        "wind"
+      ]
+    },
+    {
+      "name": "泥石流",
+      "key": "earth+water",
+      "source": "c.png",
+      "frame": 2,
+      "els": [
+        "water",
+        "earth"
+      ]
+    },
+    {
+      "name": "腐炎喷射",
+      "key": "fire+poison",
+      "source": "c.png",
+      "frame": 3,
+      "els": [
+        "fire",
+        "poison"
+      ]
+    },
+    {
+      "name": "冰潮环",
+      "key": "ice+water",
+      "source": "c.png",
+      "frame": 4,
+      "els": [
+        "ice",
+        "water"
+      ]
+    },
+    {
+      "name": "冰火两重天",
+      "key": "fire+ice",
+      "source": "c.png",
+      "frame": 5,
+      "els": [
+        "ice",
+        "fire"
+      ]
+    },
+    {
+      "name": "冷冻光束",
+      "key": "ice+light",
+      "source": "c.png",
+      "frame": 6,
+      "els": [
+        "ice",
+        "light"
+      ]
+    },
+    {
+      "name": "沸腾潮汐",
+      "key": "fire+water",
+      "source": "c.png",
+      "frame": 7,
+      "els": [
+        "water",
+        "fire"
+      ]
+    },
+    {
+      "name": "高压水炮",
+      "key": "light+water",
+      "source": "c.png",
+      "frame": 8,
+      "els": [
+        "water",
+        "light"
+      ]
+    },
+    {
+      "name": "灼热射线",
+      "key": "fire+light",
+      "source": "d.png",
+      "frame": 0,
+      "els": [
+        "fire",
+        "light"
+      ]
+    },
+    {
+      "name": "瘴气旋风",
+      "key": "poison+wind",
+      "source": "d.png",
+      "frame": 1,
+      "els": [
+        "wind",
+        "poison"
+      ]
+    },
+    {
+      "name": "毒雷网",
+      "key": "poison+thunder",
+      "source": "d.png",
+      "frame": 2,
+      "els": [
+        "thunder",
+        "poison"
+      ]
+    },
+    {
+      "name": "蚀骨射线",
+      "key": "light+poison",
+      "source": "d.png",
+      "frame": 3,
+      "els": [
+        "poison",
+        "light"
+      ]
+    },
+    {
+      "name": "蚀魂毒沼",
+      "key": "poison+void",
+      "source": "d.png",
+      "frame": 4,
+      "els": [
+        "void",
+        "poison"
+      ]
+    },
+    {
+      "name": "沙尘暴",
+      "key": "earth+wind",
+      "source": "d.png",
+      "frame": 5,
+      "els": [
+        "wind",
+        "earth"
+      ]
+    },
+    {
+      "name": "磐石射线",
+      "key": "earth+light",
+      "source": "d.png",
+      "frame": 6,
+      "els": [
+        "earth",
+        "light"
+      ]
+    },
+    {
+      "name": "重力震地",
+      "key": "earth+void",
+      "source": "d.png",
+      "frame": 7,
+      "els": [
+        "void",
+        "earth"
+      ]
+    },
+    {
+      "name": "火焰旋风",
+      "key": "fire+wind",
+      "source": "../hud-v3/fire-wind.png",
+      "frame": null,
+      "els": [
+        "wind",
+        "fire"
+      ]
+    }
+  ]
+}
