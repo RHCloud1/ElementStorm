@@ -366,7 +366,7 @@ export class LevelUpScene extends Phaser.Scene {
     if (c.kind === 'weapon' && !c.isNew && !c.pairs) {
       const diff = statDiff(c.id, c.level);
       v.tag = `Lv.${c.level - 1} → ${c.level}`;
-      if (diff.length) v.desc = diff.join('　') + (c.level >= 5 && c.desc ? `\n${c.desc}` : '');
+      if (diff.length) v.desc = this.packItems(diff) + (c.level >= 5 && c.desc ? `\n${c.desc}` : '');
     } else if (c.kind === 'weapon' && c.isNew) {
       v.hint = join(c.hint, '占 1 个在场格');
     } else if (c.kind === 'passive') {
@@ -381,6 +381,22 @@ export class LevelUpScene extends Phaser.Scene {
     }
     this.views.set(c, v);
     return v;
+  }
+
+  // 「选前 → 选后」按整项排行：一行放得下几项放几项，不把一项从中间折断
+  packItems(items) {
+    const probe = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '25px' }).setVisible(false);
+    const lines = [];
+    let cur = '';
+    for (const it of items) {
+      const t = cur ? cur + '　' + it : it;
+      probe.setText(t);
+      if (!cur || probe.width <= TEXT_W) cur = t;
+      else { lines.push(cur); cur = it; }
+    }
+    if (cur) lines.push(cur);
+    probe.destroy();
+    return lines.join('\n');
   }
 
   measure(c) {

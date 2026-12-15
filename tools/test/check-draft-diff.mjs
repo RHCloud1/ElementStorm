@@ -106,7 +106,8 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
 for (const tag of ['360x640', '390x844']) {
   const r = report[tag] || {};
   const a = (r.a && r.a.cards) || [];
-  A(a[0] && a[0].tag === 'Lv.3 → 4' && a[0].desc === '伤害 15 → 19　范围 230 → 250　冷却 2.2 → 2 秒　击退 220 → 240' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值（${a[0] && a[0].desc}）`);
+  const items = (d) => (d || '').split(/\n|　/);
+  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc).join('|') === '伤害 15 → 19|范围 230 → 250|冷却 2.2 → 2 秒|击退 220 → 240' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值、整项排行（${a[0] && a[0].desc}）`);
   A(a[1] && a[1].icon === 'glyph' && a[1].hint && a[1].hint.includes('自选一组'), `${tag} 多配方分组入口不预设结果（${a[1] && a[1].icon} / ${a[1] && a[1].hint}）`);
   A(a[2] && a[2].tag === '新被动' && a[2].hint === '不占技能格' && a[2].icon === 'passive', `${tag} 新被动：不占技能格、被动图标`);
   A(r.a && r.a.cap && r.a.cap.includes('在场已满'), `${tag} 满格原因单独说明（${r.a && r.a.cap}）`);
