@@ -44,7 +44,7 @@ const die = async () => {
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
   return page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return { line: go.energyLine ? go.energyLine.text : null }; });
 };
-const toMenu = async () => { await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu()); await menuUp(); };
+const toMenu = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Game').toMenu(); }); await menuUp(); };
 
 try {
   await page.goto(url);
@@ -59,7 +59,7 @@ try {
   report.s1.menu = await val();
 
   // 第一关首通 → 第一关重玩 10、第二关首战免费
-  await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').scene.restart(); });
+  await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.restart(); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/energy-menu.png` });
@@ -83,14 +83,13 @@ try {
   // 续局不再扣
   const v1 = await val();
   await play(2);
-  await page.evaluate(() => window.__ES.scene.getScene('Game').saveAndQuit());
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Game').saveAndQuit(); });
   await menuUp();
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.enemies.__old = true; window.__ES.scene.getScene('Menu').continueRun(); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && g.run.time > 0.2; }, null, { timeout: 20000 });
   report.resume = { spent: v1 - (await val()) };
   // 主动放弃（暂停页）不返
-  await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu());
-  await menuUp();
+  await toMenu();
   report.resume.afterAbandon = v1 - (await val());
 
   // 胜利不返；通关后转无尽死亡不返
@@ -125,7 +124,7 @@ try {
   });
 
   // 不够 10 点：说明 + 免费挑战无尽；新关首战免费照样能进
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').scene.restart(); });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.restart(); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   report.short = await page.evaluate(() => {
     const m = window.__ES.scene.getScene('Menu');
@@ -150,7 +149,7 @@ try {
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.enemies.__old = true; window.__ES.scene.stop('Hud'); g.scene.restart({ stage: 2, main: 'laser' }); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && !g.trial && g.run.time > 0.2; }, null, { timeout: 20000 });
   await die();
-  await page.evaluate(() => window.__ES.scene.getScene('Game').restartRun());
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Game').restartRun(); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive() && window.__ES.scene.getScene('Menu').energyDialog, null, { timeout: 10000 }).catch(() => {});
   report.short.retryDialog = await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return !!(m.sys.isActive() && m.energyDialog && m.energyShortInfo.n === 2); });
   // 次日回访

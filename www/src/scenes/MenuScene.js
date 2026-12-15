@@ -270,19 +270,22 @@ export class MenuScene extends Phaser.Scene {
       parts.push(this.add.text(left + 120, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
         fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
       }).setOrigin(0, 0.5));
-      // 主线能量（T-013）：这次开战扣多少
+      const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
+      let right = CARD_W / 2 - 20;
+      if (tag) {
+        const tt = this.add.text(right, -38, tag, {
+          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: best.cleared ? CSS.gold : CSS.uiDim,
+        }).setOrigin(1, 0.5);
+        parts.push(tt);
+        right -= tt.width + 16;
+      }
+      // 主线能量（T-013）：这次开战扣多少，放在标题行星级左边（不和元素环境那行抢位置）
       if (ENERGY.enabled) {
         const cost = Energy.costFor(st.n);
         const enough = cost <= Energy.value;
         const label = cost > 0 ? `能量 ${cost}` : st.n === 1 && !(Save.best(1) && Save.best(1).cleared) ? '免费重试' : '首战免费';
-        parts.push(this.add.text(CARD_W / 2 - 20, 2, label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' }).setOrigin(1, 0.5));
+        parts.push(this.add.text(right, -38, label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' }).setOrigin(1, 0.5));
         c.energyCost = cost; // 测试读取
-      }
-      const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
-      if (tag) {
-        parts.push(this.add.text(CARD_W / 2 - 20, -38, tag, {
-          fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: best.cleared ? CSS.gold : CSS.uiDim,
-        }).setOrigin(1, 0.5));
       }
     } else {
       parts.push(this.add.text(left + 120, 20, `通关第 ${st.n - 1} 关解锁`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5));
