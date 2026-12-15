@@ -1,0 +1,225 @@
+<!doctype html><meta charset="utf-8" /><base href="../../www/" /><style>
+  * {
+    margin: 0;
+  }
+</style>
+<div id="game"></div>
+<script src="lib/phaser.min.js"></script>
+<script type="module">
+  import { Save } from './src/systems/save.js';
+  import { Rng } from './src/core/rng.js';
+  import { Sound } from './src/systems/sound.js';
+  Save.setLast = Save.setRun = Save.flush = Save.markDirty = () => {};
+  Save.data.run = null;
+  Save.data.settings.numbers = false;
+  Save.data.settings.shake = false;
+  Sound.play = Sound.hold = () => {};
+  await import('./src/main.js');
+  const app = window.__ES,
+    sm = app.scene,
+    [id, side, opt] = location.search.slice(1).split('-'),
+    right = side === 'R',
+    tick = () => new Promise((r) => requestAnimationFrame(r));
+  while (!sm.isActive('Menu')) await tick();
+  sm.getScene('Menu').startStage(1, true, id);
+  while (!sm.isActive('Game')) await tick();
+  const g = sm.getScene('Game');
+  g.spawner.update = g.bosses.update = g.openLevelUp = () => {};
+  g.snapT = 1e8;
+  g.player.hp = g.player.stats.maxHp = 1e8;
+  let w = g.weapons.owned.get(id);
+  w.level = 5;
+  sm.getScene('Hud').scene.setVisible(false);
+  if (id === 'orbit') {
+    g.elementArt.ice = () => {};
+    let hit = w.hit.bind(w);
+    w.hit = (...args) => {
+      if (t - (w.lastImpact ?? -5) > 1.6) w.lastImpact = t;
+      return hit(...args);
+    };
+  }
+  if (id === 'laser' && Number(opt) > 0) {
+    w.update = () => {};
+    g.elementArt.sun = () => {};
+  }
+  if (id === 'voidorb' && !right) {
+    w.level = parent.darkLevel;
+    g.elementArt.eclipse = () => {};
+    // M06 / Codex: scale radial and tangential pull together. Lv5 uses holePull.
+    w.def = { ...w.def, levels: w.def.levels.map((l, i) => ({ ...l, pull: parent.pullSteps[i] })) };
+  }
+  if (right) {
+    if (id === 'chain') {
+      w.awakenMods = { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 };
+      w.skyBolt = () => {
+        const combat = w.ctx.combat,
+          visible = targets.filter((o) => !o.e.dead && g.cameras.main.worldView.contains(o.e.x, o.e.y));
+        const priority = Number(opt) === 0 ? [5, 9, 12] : Number(opt) === 1 ? [9, 12] : [];
+        const pool = priority.filter(
+          (i) => visible.includes(targets[i]) && (i === 5 || !priority.includes(5)),
+        );
+        const n = w.skyCount || 0,
+          obj = pool.length ? targets[pool[n % pool.length]] : visible[(n * 7) % visible.length];
+        if (!obj) return;
+        const { x, y } = obj.e;
+        combat.bolt(x + Math.sin(n * 17) * 36, y - 420, x, y, 0x9424ff, 0xe3b4ff, 1.55);
+        combat.flash(x, y, 145, 0xac40ff, 0.94, 190);
+        combat.shockwave(x, y, 75, 0xc279ff);
+        combat.burst(x, y, 0xd4abff, 9, 'spark', { speed: 220, life: 245, scale: 0.75 });
+        for (const o of visible)
+          if (Math.hypot(x - o.e.x, y - o.e.y) <= 75) {
+            w.hit(o.e, w.stats.damage * w.ctx.player.stats.damageMul * (obj === o ? 1.65 : 1.1), x, y, 0, {
+              small: true,
+              noTrait: true,
+            });
+            if (!o.e.dead) combat.status.shock(o.e);
+          }
+        w.skyCount = n + 1;
+        w.lastSky = targets.indexOf(obj);
+      };
+    }
+    if (id === 'flame' && opt === '1') {
+      w.update = () => {};
+      g.elementArt.jet = () => {};
+    }
+    if (id === 'voidorb') {
+      g.elementArt.eclipse = () => {};
+      w.awakenMods = { radiusMul: 1.74, pullMul: 1.6 };
+      w.def = { ...w.def, holeSpeed: 0.02 };
+    }
+  }
+  if (id === 'guard') {
+    const art = g.elementArt.earth.bind(g.elementArt);
+    g.elementArt.earth = (w) => {
+      for (let s of w.stones) s.visible = false;
+      art(w);
+    };
+  }
+  let t = 0;
+  Rng.seed(31);
+  const targets = [];
+  g.inputCtl.getDirection = () =>
+    id === 'trail' ? { x: Math.cos(t * 1.9) * 0.72, y: -0.62 } : { x: 0, y: 0 };
+  for (
+    let i = 0;
+    i < { laser: 1, voidorb: 7, trail: 0, chain: 18, guard: 9, orbit: 9, flame: 6, nova: 10, tornado: 9 }[id];
+    i++
+  ) {
+    let a = (i * 6.283) / 9,
+      d = 146,
+      x = d * Math.cos(a),
+      y = d * Math.sin(a);
+    if (id === 'laser') {
+      x = 209;
+      y = -215;
+    }
+    if (['flame', 'tornado', 'voidorb'].includes(id)) {
+      x = 96 + (i % 3) * 42 - Math.floor(i / 3) * 49;
+      y = -56 - Math.floor(i / 3) * 49 - (i % 3) * 33;
+    }
+    if (id === 'voidorb') {
+      x += 64;
+      y -= 65;
+    }
+    if (id === 'chain') {
+      a = i * 2.4;
+      d = 65 + 10 * i;
+      x = d * Math.cos(a);
+      y = d * Math.sin(a);
+    }
+    if (id === 'nova') {
+      x = 225 * Math.cos(i * 0.628);
+      y = 225 * Math.sin(i * 0.628);
+    }
+    const e = g.enemies.spawn('slime', x, y);
+    e.hp = e.maxHp = 1e8;
+    e.speed = 0;
+    targets.push({ e, x, y });
+  }
+  if (id === 'voidorb') {
+    // Local training dummies refresh each wave. Keep the visual scene running.
+    const tier = right ? Number(opt) : 0;
+    for (const { e } of targets) e.ccMul = [1, 0.5, 0.15][tier];
+    w.hit = (e) => {
+      e.hp = Math.max(0, e.hp - e.maxHp * [0.02, 0.01, 0.002][tier]);
+    };
+  }
+  g.enemies.drawBars = () => {};
+  let prev = -1,
+    step = g.step.bind(g);
+  g.step = (now, dt) => {
+    t += Math.min(dt, 45) / 1000;
+    let phase = Math.floor(t / 3.7);
+    if (id === 'orbit' && opt === '2') {
+      const age = t - (parent.iceStart ?? -99);
+      w.clock = t;
+      for (let j = 0; j < targets.length; j++) {
+        const o = targets[j],
+          duration = j === 0 ? 1 : j < 3 ? 1.5 : 3;
+        const stopped = right && age >= 0 && age < duration;
+        o.clock = (o.clock || 0) + ((stopped ? (j === 0 ? 0.8 : 0) : 1) * dt) / 1000;
+        const a = (j * 6.283) / 9 + o.clock * 0.48,
+          r = 178 + 33 * Math.cos(o.clock * 1.55 + j);
+        o.e.setPosition(r * Math.cos(a), r * Math.sin(a));
+        o.e.kbX = o.e.kbY = 0;
+      }
+    } else if (phase !== prev) {
+      prev = phase;
+      for (const { e, x, y } of targets) {
+        if (id === 'voidorb') e.hp = e.maxHp;
+        e.setPosition(x, y);
+        e.kbX = e.kbY = 0;
+      }
+    }
+    if (right && id === 'voidorb')
+      w.pool.forEachActive((s) => {
+        if (!s.flying && s.life < 0.31) {
+          s.life = s.maxLife + 0.3;
+          s.turns = (s.turns || 0) + 1;
+          s.vx = s.vy = 0;
+        }
+      });
+    if (id === 'flame' && right && opt === '1') {
+      targets.forEach(({ e }, j) => {
+        let a = j * 1.047,
+          d = 177 - 143 * Math.pow(Math.max(0, Math.cos(((t / 1.82 - j) * Math.PI) / 3)), 26);
+        e.setPosition(d * Math.cos(a), d * Math.sin(a));
+      });
+    }
+    step(now, dt);
+    if (id === 'guard')
+      for (let s of w.stones) {
+        s.visible = false;
+        s.glow.visible = false;
+      }
+    if (id === 'voidorb')
+      w.pool.forEachActive((s) => {
+        if (!s.flying) {
+          s.ring2.visible = false;
+          if (!right) {
+            s.swirl.alpha = [0, 0, 0.24, 0.48, 0.68, 0.88][w.level];
+            s.swirl2.alpha = w.level >= 4 ? 0.54 : 0;
+            s.halo.alpha = 0.07 * w.level;
+            if (w.level < 4) s.motes.visible = false;
+          }
+        }
+      });
+
+    if (id === 'flame' && parent.hasBurst?.()) {
+      const phase = (t + 1) % 2.6,
+        dead = Math.floor((t + 1) / 2.6) % targets.length;
+      targets.forEach(({ e }, j) => {
+        e.visible = j !== dead || phase > 0.88;
+      });
+    }
+  };
+  let stepper = app.step.bind(app),
+    clock = app.loop.time;
+  app.loop.callback = (now, dt) => {
+    if (parent.frozen) return;
+    dt = Math.min(dt, 45) * parent.rate;
+    clock += dt;
+    stepper(clock, dt);
+  };
+  app.events.on('postrender', () => parent.paint?.(id, app.canvas, g, w, t, targets, side));
+</script>
