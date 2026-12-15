@@ -24,6 +24,10 @@ jobs:
         run: python3 tools/art/hud_assets.py
       - name: Generate world sprites (T-034)
         run: python3 tools/art/world_assets.py
+      - name: Tile the stage-1 ground (T-035)
+        run: |
+          pip install -q numpy
+          python3 tools/art/meadow_tile.py
       - uses: actions/upload-artifact@v4
         with:
           name: ElementStorm-art
@@ -33,3 +37,4 @@ jobs:
             www/assets/sprites/logo.png
             www/assets/hud/
             www/assets/world/
+            tools/art/out/
