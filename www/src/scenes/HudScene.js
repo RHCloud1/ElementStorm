@@ -42,10 +42,12 @@ function elementLine(def) {
 const XP_BAR_H = 10;
 const MAX_SKILL_ICONS = 10;
 const CLEAR_R = 60;          // 一键清场按钮半径
+const CLEAR_HIT = CLEAR_R + 10; // T-029：清场热区（按下、松开、摇杆排除共用这一个圆）
 const CLEAR_X = GAME_WIDTH - 96;
 const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
 const ACT_R = 52;            // 主动专精按钮（ES-ACT-01），在清场按钮上面
+const ACT_HIT = ACT_R + 10;
 const ACT_X = GAME_WIDTH - 96;
 const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
@@ -53,6 +55,7 @@ const OLD_SKILL_ROW = false; // 左上旧技能排（T-019 角标版）：T-024A
 const PAUSE_X = GAME_WIDTH - 44;   // 暂停按钮（金币下面）
 const PAUSE_Y = 172;
 const PAUSE_R = 24;
+const PAUSE_HIT = PAUSE_R + 12;
 const DEBUG_X = GAME_WIDTH - 104;  // 测试技能面板按钮（暂停按钮左边）
 const DEBUG_Y = 172;
 const HP_BAR_W = 64;
@@ -200,15 +203,14 @@ export class HudScene extends Phaser.Scene {
     this.clearCoin = this.add.image(-22, 20, 'coin').setScale(0.6);
     this.clearCdText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '40px', fontStyle: 'bold', color: CSS.uiText })
       .setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
-    cb.add([this.clearGlow, this.clearBg, this.clearLabel, this.clearCoin, this.clearCostText, this.clearCdText]);
-    cb.setSize(CLEAR_R * 2, CLEAR_R * 2).setInteractive({ useHandCursor: true });
-    cb.on('pointerdown', () => cb.setScale(0.94));
-    cb.on('pointerout', () => cb.setScale(1));
-    cb.on('pointerup', () => {
-      cb.setScale(1);
+    const cface = this.add.container(0, 0, [this.clearGlow, this.clearBg, this.clearLabel, this.clearCoin, this.clearCostText, this.clearCdText]);
+    cb.add(cface);
+    this.tapButtons = [];
+    // T-029：只有同一根手指在清场圈内按下、没取消、在圈内松开才扣钱（以前只看松开，拖摇杆滑过来也会成交）
+    this.bindTap(cb, CLEAR_HIT, () => {
       const gs = this.gs;
-      if (gs && gs.clearScreen) gs.clearScreen();
-    });
+      if (gs && gs.clearScreen && this.gameRunning()) gs.clearScreen();
+    }, cface);
     this.clearBtn = cb;
     this.makeActiveButton();
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
@@ -220,16 +222,31 @@ export class HudScene extends Phaser.Scene {
     const pbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.uiBorder, 1);
     const bar1 = this.add.rectangle(-6, 0, 6, 20, HEX.uiText, 0.9);
     const bar2 = this.add.rectangle(6, 0, 6, 20, HEX.uiText, 0.9);
-    pb.add([pbg, bar1, bar2]).setSize(PAUSE_R * 2, PAUSE_R * 2).setInteractive({ useHandCursor: true });
-    pb.on('pointerup', () => this.openPause());
+    pb.add([pbg, bar1, bar2]);
+    this.bindTap(pb, PAUSE_HIT, () => this.openPause());
+    this.pauseBtn = pb;
     // 测试用技能面板按钮
     if (DEBUG_PANEL) {
       const db = this.add.container(DEBUG_X, DEBUG_Y);
       const dbg = this.add.circle(0, 0, PAUSE_R, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.gold, 0.9);
       const dt = this.add.text(0, 0, '技', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
-      db.add([dbg, dt]).setSize(PAUSE_R * 2, PAUSE_R * 2).setInteractive({ useHandCursor: true });
-      db.on('pointerup', () => this.openDebug());
+      db.add([dbg, dt]);
+      this.bindTap(db, PAUSE_HIT, () => this.openDebug());
+      this.debugBtn = db;
     }
+    // 按住按钮时切后台 / 失焦 / 场景切走：资格作废
+    const disarmAll = () => this.disarmTaps();
+    this.game.events.on('blur', disarmAll);
+    this.game.events.on('hidden', disarmAll);
+    this.input.on('gameout', disarmAll);
+    this.input.on('pointerup', (p) => this.disarmTaps(p));
+    this.input.on('pointerupoutside', (p) => this.disarmTaps(p));
+    this.events.on('pause', disarmAll);
+    this.events.on('sleep', disarmAll);
+    this.events.once('shutdown', () => {
+      this.game.events.off('blur', disarmAll);
+      this.game.events.off('hidden', disarmAll);
+    });
 
     this.makeStageInfo();
   }
@@ -303,9 +320,54 @@ export class HudScene extends Phaser.Scene {
     this.scene.launch('Debug');
   }
 
+  // T-029：圆形热区（和 hitButton 摇杆排除同一个圆）；同一指针、同一次按下（downTime）、没被 touchcancel、
+  // 中途没滑出、在圈内松开才算一次点击。face 是按下缩小的那层（缩外层会把热区一起缩掉）
+  bindTap(btn, r, onTap, face) {
+    btn.setSize(r * 2, r * 2).setInteractive({
+      hitArea: new Phaser.Geom.Circle(r, r, r), hitAreaCallback: Phaser.Geom.Circle.Contains, useHandCursor: true,
+    });
+    const tap = { btn, r, face, armed: null };
+    btn.tap = tap;
+    btn.on('pointerdown', (p) => {
+      tap.armed = { id: p.id, at: p.downTime };
+      if (face) face.setScale(0.94);
+    });
+    btn.on('pointerout', (p) => { if (tap.armed && tap.armed.id === p.id) this.disarm(tap); });
+    btn.on('pointerup', (p) => {
+      const a = tap.armed;
+      const ok = !!a && a.id === p.id && a.at === p.downTime && !p.wasCanceled && this.inTap(tap, p.x, p.y);
+      this.disarm(tap);
+      if (ok) onTap();
+    });
+    this.tapButtons.push(tap);
+    return tap;
+  }
+
+  disarm(tap) {
+    tap.armed = null;
+    if (tap.face) tap.face.setScale(1);
+  }
+
+  // p 给了只清这根手指的资格；不给全部作废
+  disarmTaps(p) {
+    for (const t of this.tapButtons || []) if (t.armed && (!p || t.armed.id === p.id)) this.disarm(t);
+  }
+
+  inTap(tap, x, y) {
+    const b = tap.btn;
+    return b.visible && (x - b.x) ** 2 + (y - b.y) ** 2 <= tap.r * tap.r;
+  }
+
+  // 战斗在跑（没暂停、没弹选卡 / 暂停页）
+  gameRunning() {
+    const gs = this.gs;
+    return !!gs && gs.sys.isActive() && !this.scene.isActive('Pause') && !this.scene.isActive('LevelUp');
+  }
+
   openPause() {
     const gs = this.gs;
     if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp')) return;
+    this.disarmTaps();
     gs.scene.pause();
     this.scene.launch('Pause');
   }
@@ -409,8 +471,6 @@ export class HudScene extends Phaser.Scene {
   placeControls(mode) {
     this.barMode = mode;
     const L = BAR_LAYOUT[mode || 'stage'];
-    this.clearPos = { x: L.clear.x, y: L.clear.y };
-    this.actPos = { x: L.active.x, y: L.active.y };
     this.clearBtn.setPosition(L.clear.x, L.clear.y);
     this.actBtn.setPosition(L.active.x, L.active.y);
     this.perfText.setY(L.plate.y - 8);
@@ -446,12 +506,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   // 点在 HUD 按钮上（GameScene 的摇杆据此忽略这次按下）
+  // T-029：和按钮自己的热区同一套圆（按钮当前位置 + 半径），换位置 / 隐藏自动跟着变
   hitButton(x, y) {
-    if ((x - PAUSE_X) ** 2 + (y - PAUSE_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
-    if (DEBUG_PANEL && (x - DEBUG_X) ** 2 + (y - DEBUG_Y) ** 2 <= (PAUSE_R + 12) ** 2) return true;
-    const cp = this.clearPos || { x: CLEAR_X, y: CLEAR_Y };
-    if (this.actBtn && this.actBtn.visible) { const ap = this.actPos || { x: ACT_X, y: ACT_Y }; if ((x - ap.x) ** 2 + (y - ap.y) ** 2 <= (ACT_R + 10) ** 2) return true; }
-    return (x - cp.x) ** 2 + (y - cp.y) ** 2 <= (CLEAR_R + 10) ** 2;
+    return (this.tapButtons || []).some((t) => this.inTap(t, x, y));
   }
 
   // 金币数与清场按钮状态
@@ -463,15 +520,14 @@ export class HudScene extends Phaser.Scene {
     this.actArc = this.add.graphics();
     this.actLabel = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5);
     this.actCd = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0.5).setStroke(CSS.void, 6).setVisible(false);
-    c.add([this.actGlow, this.actBg, this.actArc, this.actLabel, this.actCd]);
-    c.setSize(ACT_R * 2, ACT_R * 2).setInteractive({ useHandCursor: true });
+    const face = this.add.container(0, 0, [this.actGlow, this.actBg, this.actArc, this.actLabel, this.actCd]);
+    c.add(face);
+    // 主动按下即放（ES-ACT-01 手感不变），热区和摇杆排除同一个圆；松开只复原
+    this.bindTap(c, ACT_HIT, () => {}, face);
     c.on('pointerdown', () => {
-      c.setScale(0.94);
       const gs = this.gs;
-      if (gs && gs.actives && gs.actives.trigger()) this.actFlash = 1;
+      if (gs && gs.actives && this.gameRunning() && gs.actives.trigger()) this.actFlash = 1;
     });
-    c.on('pointerout', () => c.setScale(1));
-    c.on('pointerup', () => c.setScale(1));
     this.actBtn = c;
     this.actFlash = 0;
   }
