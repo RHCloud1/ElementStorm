@@ -31,6 +31,8 @@ import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
 import { ENDLESS, FIRSTS } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
+import { Energy } from '../systems/energy.js';
+import { ENERGY } from '../config/energy.js';
 import { EliteAffixes } from '../systems/affixes.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { RELIC_SLOTS } from '../config/relics.js';
@@ -64,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
     this.endlessSettled = null; // T-014 无尽待领入账结果
+    this.energyRefunded = 0;    // T-013 本局返还的能量
     this.reward = null;
     // 逻辑随机源的种子（core/rng.js）：继续游戏用快照里的；否则用指定的或新取一个。要在各系统构造前设好
     const seed = this.resumeSnap?.run?.seed ?? this.seedArg ?? newSeed();
@@ -208,6 +211,8 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, LIMITS.maxDt);
     const run = this.run;
     if (run.over) return;
+    // T-013：场景就绪、第一次可操作时扣主线能量或登记首战免费（同一局只记一次；续局 / 训练场 / 无尽不扣）
+    if (!run.energyDone) Energy.charge(this);
 
     run.time += dt;
     this.bus.update(dt);
@@ -559,6 +564,7 @@ export class GameScene extends Phaser.Scene {
         onMenu: () => this.toMenu(),
         onEndless: victory && !this.trial ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
         trial: this.trial,
+        energyRefund: !victory && Energy.refundable(this) ? ENERGY.refund : 0, // T-013：离开结算页（不再复活）时返还
         soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
       });
     });
@@ -567,6 +573,7 @@ export class GameScene extends Phaser.Scene {
   // 结算（真正结束这一局时才发，复活继续的不发）：存活分钟奖励 + 通关奖励（首通 ×2）；记录最好成绩、通关解锁下一关
   settle() {
     this.settleEndless(); // 通关续战：主线在通关时已经结算过，无尽另记一份，这里单独入账
+    if (!this.trial) this.energyRefunded = Energy.refund(this) || this.energyRefunded || 0; // T-013：扣过费的主线局最终战败返 5（只一次）
     if (this.settled) return;
     this.settled = true;
     if (this.trial) { // 训练场试用：不发奖励、不记成绩、不解锁
@@ -618,6 +625,11 @@ export class GameScene extends Phaser.Scene {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
+    // T-013：主线重试 / 下一关能量不够 → 回主菜单弹「能量不足」（独立无尽、训练场不耗）
+    if (!this.trial && !this.solo && !Energy.canStart(stageN)) {
+      this.scene.start('Menu', { energyShort: stageN });
+      return;
+    }
     this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined });
   }
 

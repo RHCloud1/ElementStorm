@@ -81,6 +81,10 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(0.5, 0);
       if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width); // 数字很大时整行缩小，不折行
     } else this.endlessLine = null;
+    // T-013：扣过能量的主线局战败，离开本页（不再复活）时返还
+    this.energyLine = !this.endlessLine && data.energyRefund > 0
+      ? this.add.text(cx, panelY + 196, `离开本页时返还元素能量 +${data.energyRefund}（复活则不返）`, { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff' }).setOrigin(0.5)
+      : null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰
     let y0 = this.endlessLine ? 924 : 880; // 无尽收获两行：按钮整体下移

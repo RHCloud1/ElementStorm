@@ -18,6 +18,11 @@ import { drawSettingsRow } from './SettingsRow.js';
 import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../config/characters.js';
 import { specDef } from '../config/specs.js';
 import { settleOrphan } from '../systems/endless-rewards.js';
+import { Energy } from '../systems/energy.js';
+import { ENERGY } from '../config/energy.js';
+
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 const ADD = Phaser.BlendModes.ADD;
 const CARD_W = 660;
@@ -34,8 +39,9 @@ export class MenuScene extends Phaser.Scene {
     super('Menu');
   }
 
-  create() {
+  create(data) {
     this.settingsLayer = null; // 场景重开会复用实例
+    this.energyDialog = null;
     // T-014：上一局无尽死在结算页时关了应用（快照已清）→ 待领的定时金币 / 材料在这里入账（快照还在 = 还能继续，不动）
     this.orphanEndless = settleOrphan();
     const cx = GAME_WIDTH / 2;
@@ -58,6 +64,7 @@ export class MenuScene extends Phaser.Scene {
     this.coresText = this.add.text(GAME_WIDTH - 28, 92, `◆ ${Save.cores}`, {
       fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#b9a4ff',
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
+
     // 音效开关（左上）
     const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
@@ -87,7 +94,15 @@ export class MenuScene extends Phaser.Scene {
       top += 128;
     }
     // 标题靠左，右边放独立无尽入口（T-012），两者不重叠
-    this.add.text(cx - CARD_W / 2 + 8, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5);
+    const pick = this.add.text(cx - CARD_W / 2 + 8, top + 16, '选 择 关 卡', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5);
+    // 主线元素能量（T-013）：放在「选择关卡」右边，数值 + 下一点倒计时（满了不显示），每秒刷新
+    if (ENERGY.enabled) {
+      this.energyText = this.add.text(pick.x + pick.width + 24, top + 17, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#8fe6ff' }).setOrigin(0, 0.5);
+      const tick = () => { const v = Energy.value; const t = Energy.nextIn(); this.energyText.setText(`能量 ${v}/${ENERGY.max}${t > 0 ? ` · ${mmss(t)}` : ''}`); };
+      tick();
+      this.time.addEvent({ delay: 1000, loop: true, callback: tick });
+      this.noteRevisit();
+    }
     this.makeSoloEntry(cx + CARD_W / 2, top + 16);
     this.listTop = top + 46;
     this.cards = [];
@@ -96,6 +111,49 @@ export class MenuScene extends Phaser.Scene {
     this.page = Math.min(this.maxPage, Math.floor((Math.min(Save.data.lastStage || 1, unlocked) - 1) / PER_PAGE));
     this.drawPage();
     this.picked = false;
+    // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
+    if (data && data.energyShort) this.showEnergyShort(data.energyShort);
+  }
+
+  // T-013 首测观察：耗尽后第二天又打开游戏记一次回访
+  noteRevisit() {
+    const s = Save.data.energyStats || (Save.data.energyStats = {});
+    const d = today();
+    if (s.lastExhaustDay && s.lastExhaustDay !== d && s.lastRevisitDay !== d) { s.revisits = (s.revisits || 0) + 1; s.lastRevisitDay = d; Save.markDirty(); }
+  }
+
+  // 能量不够开这一关：说明还差多少、多久恢复；默认给「免费挑战无尽」（已开放时）
+  showEnergyShort(n) {
+    if (this.energyDialog) return;
+    const s = Save.data.energyStats || (Save.data.energyStats = {});
+    s.exhausted = (s.exhausted || 0) + 1;
+    s.lastExhaustDay = today();
+    Save.markDirty();
+    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
+    const cost = Energy.costFor(n);
+    const v = Energy.value;
+    const wait = Energy.timeFor(cost);
+    const layer = (this.energyDialog = this.add.container(0, 0).setDepth(100));
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.82).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(cx, cy, 620, 400, HEX.uiPanel, 1).setStrokeStyle(2, 0x4f8fb0, 1);
+    const t1 = this.add.text(cx, cy - 140, '元素能量不足', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: '#8fe6ff' }).setOrigin(0.5);
+    const t2 = this.add.text(cx, cy - 60, `第 ${n} 关需要 ${cost} 点，现在 ${v}/${ENERGY.max}\n每 6 分钟恢复 1 点，约 ${mmss(wait)} 后可以开战\n独立无尽、训练场和没打过的新关卡不耗能量`, {
+      fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8,
+    }).setOrigin(0.5);
+    layer.add([dim, box, t1, t2]);
+    this.energyShortInfo = { n, cost, value: v, wait: Math.round(wait / 1000) }; // 测试读取
+    const mk = (x, label, color, fn) => {
+      const b = this.add.container(x, cy + 100);
+      const bg = this.add.rectangle(0, 0, 260, 84, HEX.uiPanel2, 1).setStrokeStyle(2, color, 1);
+      b.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5)]).setSize(260, 84).setInteractive({ useHandCursor: true });
+      this.tapper(b, fn, bg, color);
+      layer.add(b);
+      return b;
+    };
+    const close = () => { layer.destroy(); this.energyDialog = null; };
+    const solo = this.soloOpen();
+    this.energyCancelBtn = mk(solo ? cx + 145 : cx, '取消', HEX.uiBorder, () => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); });
+    this.energyEndlessBtn = solo ? mk(cx - 145, '免费挑战无尽', HEX.uiAccent, () => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); }) : null;
   }
 
   // 当前主武器（点击更换）；有新解锁但还没看过的主武器时显示"新"
@@ -212,6 +270,14 @@ export class MenuScene extends Phaser.Scene {
       parts.push(this.add.text(left + 120, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
         fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
       }).setOrigin(0, 0.5));
+      // 主线能量（T-013）：这次开战扣多少
+      if (ENERGY.enabled) {
+        const cost = Energy.costFor(st.n);
+        const enough = cost <= Energy.value;
+        const label = cost > 0 ? `能量 ${cost}` : st.n === 1 && !(Save.best(1) && Save.best(1).cleared) ? '免费重试' : '首战免费';
+        parts.push(this.add.text(CARD_W / 2 - 20, 2, label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' }).setOrigin(1, 0.5));
+        c.energyCost = cost; // 测试读取
+      }
       const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
       if (tag) {
         parts.push(this.add.text(CARD_W / 2 - 20, -38, tag, {
@@ -283,6 +349,11 @@ export class MenuScene extends Phaser.Scene {
   // 选关 → 用装备的主武器直接开局。有进行中的一局时先确认放弃。main：测试用，指定主武器（跳过解锁检查）
   startStage(n, force = false, main = null) {
     if (this.picked) return;
+    // T-013：能量不够 → 说明 + 免费挑战无尽（先查，免得放弃了进行中的一局却开不了；真正扣款在开局第一帧，取消选关不扣）
+    if (!Energy.canStart(n)) {
+      this.showEnergyShort(n);
+      return;
+    }
     if (Save.run && !force) {
       this.confirm(`开始新的一局会放弃进行中的一局（第 ${Save.run.stage} 关），确定吗？`, () => {
         Save.setRun(null, true);

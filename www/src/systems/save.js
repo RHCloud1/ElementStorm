@@ -29,6 +29,8 @@ function fresh() {
     endlessFirsts: {},    // 无尽首次达成 { 分钟: 达成时间 }（全档一次，独立 / 续战共享；外观类只存标记）
     endlessPending: null, // 无尽本局待领记录（最终死亡 / 确认退出时入账后清空）
     studyBreak: {},       // 研修突破（T-015）：元素 → 已完成的突破数 0～3（study[元素] 是等级 0～15）
+    energy: { value: 100, at: Date.now(), free: {}, charge: null }, // 主线元素能量（T-013，systems/energy.js）
+    energyStats: {},      // 能量耗尽后的去向统计（T-013 首测观察：耗尽次数、转无尽、取消、次日回访）
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }
@@ -56,6 +58,8 @@ export const MIGRATIONS = {
     d.endlessFirsts = d.endlessFirsts && typeof d.endlessFirsts === 'object' ? d.endlessFirsts : {};
     d.endlessPending = d.endlessPending && typeof d.endlessPending === 'object' ? d.endlessPending : null;
     d.studyBreak = d.studyBreak && typeof d.studyBreak === 'object' ? d.studyBreak : {}; // T-015（同一版 v4，还没发布过）
+    if (!d.energy || typeof d.energy !== 'object') d.energy = { value: 100, at: Date.now(), free: {}, charge: null }; // T-013：老玩家 100 / 100，历史通关关卡按已用首战免费算（systems/energy.js 动态判断）
+    d.energyStats = d.energyStats && typeof d.energyStats === 'object' ? d.energyStats : {};
     return d;
   },
   // v2 → v3（D17）：晶核钱包；按历史通关条件已经解锁的角色写进已拥有（保留当前装备）；按前七关已有通关记录一次性补发首通晶核；金币不动

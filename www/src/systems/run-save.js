@@ -43,6 +43,7 @@ export function snapshot(gs) {
       endless: run.endless || undefined, endlessMode: run.endlessMode, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
       endlessTier: run.endlessTier, endlessPendGold: run.endlessPendGold, endlessMat: run.endlessMat, // T-014 已记档位 / 待领（旧快照没有 = 材料按时长补记）
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
+      energyDone: run.energyDone || undefined, energyCost: run.energyCost || undefined, // T-013：本局已扣 / 已登记过能量（续局不再扣）
     },
     endlessT: gs.endlessT,
     rng: Rng.state(), // 逻辑随机源的当前状态（继续游戏接着走，读档不能重抽升级卡）
