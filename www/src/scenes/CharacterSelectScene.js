@@ -77,28 +77,51 @@ export class CharacterSelectScene extends Phaser.Scene {
   // T-018：单独凝炼先确认（消耗、获得、兑换后双币余额、单向提示）；金币不够时按钮禁用。招募补差仍是招募面板的一次确认
   openConvert(n) {
     if (this.panel) return;
-    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
     const cost = n * CORES.perCore;
     const ok = Save.gold >= cost;
-    const layer = [];
-    layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
-    layer.push(this.add.rectangle(cx, cy, 640, 460, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1).setDepth(40));
     const lines = [
       `凝炼 ${n} 枚风暴晶核`,
       `消耗 ${cost} 金币　获得 ${n} 晶核`,
       ok ? `兑换后：金币 ${Save.gold - cost}　晶核 ${Save.cores + n}` : `金币不够：现有 ${Save.gold}，还差 ${cost - Save.gold}`,
       '凝炼是单向的，晶核不能换回金币',
     ];
-    layer.push(this.add.text(cx, cy - 170, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(41));
-    const btn = (y, text, on, fn) => {
-      const b = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
-        .setOrigin(0.5).setDepth(41);
-      if (on) b.setInteractive({ useHandCursor: true }).on('pointerup', fn);
+    const { layer, bounds } = this.dialog(HEX.uiBorder, lines, [
+      { text: ok ? `确认凝炼（-${cost} 金币）` : '金币不够', on: ok, fn: () => this.convert(n) },
+      { text: '取消', on: true, fn: () => this.closeBuy() },
+    ]);
+    this.panel = { kind: 'convert', n, layer, lines, canConvert: ok, bounds }; // lines / canConvert / bounds：测试脚本读取
+  }
+
+  /**
+   * T-025：确认面板统一排版 —— 先排正文（自动换行），按换行后的实际下边界往下依次放按钮（间距 GAP），
+   * 面板高度按内容算、整体在屏幕中间。返回 { layer, bounds }，bounds 是面板 / 正文 / 各按钮的实际边界（测试脚本读取）。
+   */
+  dialog(color, lines, buttons) {
+    const cx = GAME_WIDTH / 2, W = 640, PAD = 34, GAP = 18, TEXT_GAP = 28;
+    const layer = [];
+    layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
+    const text = this.add.text(cx, 0, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', lineSpacing: 4, wordWrap: { width: W - 2 * PAD - 20, useAdvancedWrap: true } })
+      .setOrigin(0.5, 0).setDepth(41);
+    layer.push(text);
+    const btns = buttons.map((d) => {
+      const b = this.add.text(cx, 0, d.text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: d.on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
+        .setOrigin(0.5, 0).setDepth(41);
+      if (b.width > W - 2 * PAD) b.setScale((W - 2 * PAD) / b.width);
+      if (d.on) b.setInteractive({ useHandCursor: true }).on('pointerup', d.fn);
       layer.push(b);
-    };
-    btn(cy + 90, ok ? `确认凝炼（-${cost} 金币）` : '金币不够', ok, () => this.convert(n));
-    btn(cy + 170, '取消', true, () => this.closeBuy());
-    this.panel = { kind: 'convert', n, layer, lines, canConvert: ok }; // lines / canConvert：测试脚本读取
+      return b;
+    });
+    const bh = btns.reduce((h, b) => h + b.displayHeight, 0) + GAP * (btns.length - 1);
+    const H = PAD + text.height + TEXT_GAP + bh + PAD;
+    const top = Math.max(20, (GAME_HEIGHT - H) / 2);
+    // 面板底板量完内容再建（Rectangle.setSize 不可靠，见 DEVELOPING 踩坑），depth 40 在正文 / 按钮（41）下面
+    layer.push(this.add.rectangle(cx, top + H / 2, W, H, HEX.uiPanel, 1).setStrokeStyle(2, color, 1).setDepth(40));
+    text.setY(top + PAD);
+    let y = top + PAD + text.height + TEXT_GAP;
+    for (const b of btns) { b.setY(y); y += b.displayHeight + GAP; }
+    const box = (o) => { const r = o.getBounds(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
+    const bounds = { panel: { top: Math.round(top), bottom: Math.round(top + H), left: cx - W / 2, right: cx + W / 2 }, text: box(text), buttons: btns.map(box) };
+    return { layer, bounds };
   }
 
   // 凝炼 n 枚晶核（50 金币 1 枚，单向）：只在确认面板里成交，连点只成交一次
@@ -123,13 +146,9 @@ export class CharacterSelectScene extends Phaser.Scene {
   openBuy(id) {
     if (this.panel) return;
     const c = CHARACTERS[id];
-    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    const layer = [];
     const price = Save.charPrice();
     const need = Math.max(0, price - Save.cores);
     const gold = need * CORES.perCore;
-    layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
-    layer.push(this.add.rectangle(cx, cy, 640, 520, HEX.uiPanel, 1).setStrokeStyle(2, c.color, 1).setDepth(40));
     // T-017：金币也不够时不预告余额（以前会算出负数），只写还差多少金币；按钮禁用
     const canBuy = need === 0 || Save.gold >= gold;
     const lines = [
@@ -139,17 +158,12 @@ export class CharacterSelectScene extends Phaser.Scene {
         : canBuy ? `还差 ${need} 枚。用 ${gold} 金币凝炼并招募，完成后剩余 ${Save.gold - gold} 金币、0 晶核`
           : `还差 ${gold - Save.gold} 金币（缺 ${need} 枚晶核，需 ${gold} 金币凝炼）`,
     ];
-    layer.push(this.add.text(cx, cy - 170, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(41));
-    const btn = (y, text, on, fn) => {
-      const b = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
-        .setOrigin(0.5).setDepth(41);
-      if (on) b.setInteractive({ useHandCursor: true }).on('pointerup', fn);
-      layer.push(b);
-    };
-    btn(cy + 60, need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, canBuy, () => this.buy(id));
-    btn(cy + 140, '训练场试用', true, () => this.trial(id));
-    btn(cy + 215, '取消', true, () => this.closeBuy());
-    this.panel = { id, layer, kind: 'buy', lines, canBuy }; // lines / canBuy：测试脚本读取
+    const { layer, bounds } = this.dialog(c.color, lines, [
+      { text: need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, on: canBuy, fn: () => this.buy(id) },
+      { text: '训练场试用', on: true, fn: () => this.trial(id) },
+      { text: '取消', on: true, fn: () => this.closeBuy() },
+    ]);
+    this.panel = { id, layer, kind: 'buy', lines, canBuy, bounds }; // lines / canBuy / bounds：测试脚本读取
   }
 
   closeBuy() {
