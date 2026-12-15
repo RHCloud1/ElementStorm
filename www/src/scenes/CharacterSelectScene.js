@@ -47,7 +47,7 @@ export class CharacterSelectScene extends Phaser.Scene {
     for (const [i, n] of [[0, 1], [1, 10]].values()) {
       const b = this.add.text(GAME_WIDTH - 30 - i * 150, 196, `凝炼 ${n}`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent, backgroundColor: '#1a1f33', padding: { x: 12, y: 6 } })
         .setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-      b.on('pointerup', () => this.convert(n));
+      b.on('pointerup', () => this.openConvert(n));
     }
     this.refreshWallet();
     const cur = equippedChar(Save);
@@ -74,9 +74,38 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.wallet.setText(`金币 ${Save.gold}　晶核 ${Save.cores}`).setX(30).setOrigin(0, 0.5);
   }
 
-  // 凝炼 n 枚晶核（50 金币 1 枚，单向）
+  // T-018：单独凝炼先确认（消耗、获得、兑换后双币余额、单向提示）；金币不够时按钮禁用。招募补差仍是招募面板的一次确认
+  openConvert(n) {
+    if (this.panel) return;
+    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
+    const cost = n * CORES.perCore;
+    const ok = Save.gold >= cost;
+    const layer = [];
+    layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
+    layer.push(this.add.rectangle(cx, cy, 640, 460, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1).setDepth(40));
+    const lines = [
+      `凝炼 ${n} 枚风暴晶核`,
+      `消耗 ${cost} 金币　获得 ${n} 晶核`,
+      ok ? `兑换后：金币 ${Save.gold - cost}　晶核 ${Save.cores + n}` : `金币不够：现有 ${Save.gold}，还差 ${cost - Save.gold}`,
+      '凝炼是单向的，晶核不能换回金币',
+    ];
+    layer.push(this.add.text(cx, cy - 170, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(41));
+    const btn = (y, text, on, fn) => {
+      const b = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
+        .setOrigin(0.5).setDepth(41);
+      if (on) b.setInteractive({ useHandCursor: true }).on('pointerup', fn);
+      layer.push(b);
+    };
+    btn(cy + 90, ok ? `确认凝炼（-${cost} 金币）` : '金币不够', ok, () => this.convert(n));
+    btn(cy + 170, '取消', true, () => this.closeBuy());
+    this.panel = { kind: 'convert', n, layer, lines, canConvert: ok }; // lines / canConvert：测试脚本读取
+  }
+
+  // 凝炼 n 枚晶核（50 金币 1 枚，单向）：只在确认面板里成交，连点只成交一次
   convert(n) {
-    if (this.panel) return false;
+    if (!this.panel || this.panel.kind !== 'convert' || this.panel.n !== n || this.panel.done) return false;
+    this.panel.done = true;
+    this.closeBuy();
     const ok = Save.convert(n);
     this.toast(ok ? `凝炼 ${n} 枚晶核（-${n * CORES.perCore} 金币）` : `金币不够：凝炼 ${n} 枚需要 ${n * CORES.perCore}`);
     if (ok) Sound.play('coin');

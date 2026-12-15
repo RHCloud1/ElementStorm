@@ -2,6 +2,7 @@
 //   迁移：v2 旧档按历史通关补发首通晶核、补成已拥有角色、金币不动、重复迁移不重复发
 //   凝炼：50 金币 1 枚，49 / 50 临界、余额不足不扣
 //   招募：首次 30、之后 60；晶核不够且不凝炼 → 失败不扣；按差额凝炼 → 一次扣清；已拥有不能再买
+//   T-018：单独凝炼先确认（取消不扣、连点只成交一次、余额不足不成交、写进存档）
 //   T-017：金币也不够时面板写「还差 N 金币」、按钮禁用；部分晶核 / 刚好够 / 后续 60 只扣实际缺额
 //   首通晶核：第 1 关 10、第 2～7 关 5，只发一次，第 8 关起没有
 //   金币首测表：通关基础 60 + 15 ×（n-1）封顶 150，噩梦首通 ×1；无尽每分钟 20 起每次 +5 封顶 40；跳过 2 金币、每局前 10 次
@@ -84,6 +85,33 @@ try {
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/econ-buy.png` });
+  // T-018：单独凝炼先确认；取消不扣、连点只成交一次、余额不足不成交、写进存档
+  report.conv = await page.evaluate(async () => {
+    const { Save } = await import('./src/systems/save.js');
+    const s = window.__ES.scene.getScene('CharacterSelect');
+    s.closeBuy();
+    Save.data.gold = 120; Save.data.cores = 0;
+    const r = {};
+    r.direct = s.convert(1); // 没开确认面板 → 不成交
+    s.openConvert(1);
+    r.lines = s.panel.lines; r.can = s.panel.canConvert;
+    s.closeBuy();
+    r.cancel = [Save.gold, Save.cores];
+    s.openConvert(1);
+    r.twice = [s.convert(1), s.convert(1)];
+    r.after = [Save.gold, Save.cores];
+    s.openConvert(10);
+    r.poorCan = s.panel.canConvert; r.poorLine = s.panel.lines[2];
+    s.convert(10);
+    r.poor = [Save.gold, Save.cores, !!s.panel];
+    const disk = JSON.parse(localStorage.getItem('es.save'));
+    r.disk = [disk.gold, disk.cores];
+    s.openConvert(1);
+    return r;
+  });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}/econ-convert.png` });
+  await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').closeBuy());
   await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').trial('abyssal'));
   await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
   report.trial = await page.evaluate(async () => {
@@ -117,6 +145,12 @@ A(U.lines && U.lines[2].includes('还差 1200 金币') && !U.lines.join().includ
 A(L.partial && L.partial.join() === 'true,0,0', 'T-017: 已有 10 晶核 → 只凝炼缺的 20 枚（1000 金币）');
 A(L.exact && L.exact.join() === 'true,7,0', 'T-017: 刚好 30 晶核 → 不动金币');
 A(L.later && L.later.join() === '60,true,50,0', 'T-017: 后续 60 晶核，已有 45 → 凝炼 15 枚（750 金币）');
+const C = report.conv || {};
+A(C.direct === false && C.lines && C.lines.join('|').includes('消耗 50 金币') && C.lines.join('|').includes('金币 70　晶核 1') && C.lines.join('|').includes('单向') && C.can === true, 'T-018: 凝炼确认页写明消耗、获得、兑换后余额和单向');
+A(C.cancel && C.cancel.join() === '120,0', 'T-018: 取消不扣款');
+A(C.twice && C.twice.join() === 'true,false' && C.after.join() === '70,1', 'T-018: 连点确认只成交一次');
+A(C.poorCan === false && C.poorLine.includes('还差 430') && C.poor.join() === '70,1,false', 'T-018: 余额不足不成交');
+A(C.disk && C.disk.join() === '70,1', 'T-018: 成交后立即写进存档（重启余额正确）');
 const T = report.trial || {};
 A(T.trial && T.char === 'abyssal' && T.run === null && T.gold === 0 && T.reward && !T.stage1, 'trial: 训练场试用未拥有角色，不存快照、不发金币、不记通关');
 report.errors = errs;
