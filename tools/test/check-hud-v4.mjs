@@ -70,7 +70,7 @@ const pose = (page, o) => page.evaluate((o) => {
   const h = window.__ES.scene.getScene('Hud');
   gs.run.kills = o.kills;
   gs.run.time = o.time;
-  gs.run.xp = Math.round(gs.run.xpNext * o.xp);
+  if (o.xp) { gs.run.xpNext = o.xp[1]; gs.run.xp = o.xp[0]; } else gs.run.xp = 0; // 固定 6/10、2/4，不改升级曲线（只摆这一帧）
   if (o.cd) gs.actives.cd = gs.actives.cfg.act.cd * 0.5;
   return new Promise((res) => setTimeout(() => {
     const t = h.timeText;
@@ -97,14 +97,16 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     // 主线：冰主动冷却、金币不足（7）
     await start(page, { gold: 7, active: 'ice' });
     await page.waitForTimeout(4600); // 等开局横幅消失
-    const s = await pose(page, { kills: 123456, time: 6000, xp: 0.6, cd: true });
+    const s = await pose(page, { kills: 123456, time: 6000, xp: [6, 10], cd: true });
     await page.screenshot({ path: `${out}/hudv4-stage-${tag}.png` });
     report.shots.push(`hudv4-stage-${tag}.png`);
     report[`stage-${tag}`] = s;
     A(s.kills === '12.3万' && s.killW <= 76, `${tag} 击杀压成万且不超 76：${s.kills} ${s.killW}`);
     A(s.gold === '7', `${tag} 金币 ${s.gold}`);
     A(s.time === '100:00' && s.timeX === 360 && s.timeW <= 168, `${tag} 100:00 居中不超 168：${s.time} x${s.timeX} w${s.timeW}`);
-    A(s.xpK > 0.3 && Math.abs(s.xpCrop - s.xpTexW * s.xpK) <= 2 && s.tipOn && Math.abs(s.tipX - (116 + 576 * s.xpK)) <= 2, `${tag} 经验 ${s.xpK}：裁 ${s.xpCrop}/${s.xpTexW}、高光 x ${s.tipX}`);
+    A(s.xpK === 0.6 && Math.abs(s.xpCrop - s.xpTexW * 0.6) <= 2 && s.tipOn && Math.abs(s.tipX - (116 + 576 * 0.6)) <= 2, `${tag} 经验 6/10：裁 ${s.xpCrop}/${s.xpTexW}、高光 x ${s.tipX}`);
+    const s2 = await pose(page, { kills: 123456, time: 6000, xp: [2, 4], cd: true });
+    A(s2.xpK === 0.5 && Math.abs(s2.xpCrop - s2.xpTexW * 0.5) <= 2 && Math.abs(s2.tipX - (116 + 288)) <= 2, `${tag} 经验 2/4：裁 ${s2.xpCrop}/${s2.xpTexW}、高光 x ${s2.tipX}`);
     A(s.clearState === 'poor' && s.clearBg === 'hud4-clear-off' && s.costColor === '#ff7a7a' && s.cost === '50', `${tag} 金币不足：灰胶囊红价 ${s.clearBg} ${s.costColor}`);
     A(s.actBg === 'hud4-active-cd' && s.actIconAlpha === 0.58 && s.actCd && s.actCdY === 31, `${tag} 冰主动冷却：${s.actBg} ${s.actIconAlpha} ${s.actCd}`);
     A(s.pause.join() === '676,40' && s.clear.join() === '625,1010' && s.act.join() === '628,890' && s.topDy === 0 && s.barDy === 0, `${tag} 主线坐标 ${s.pause} ${s.clear} ${s.act}`);
@@ -112,7 +114,7 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     // 无尽：风主动就绪、金币够
     await start(page, { gold: 500, active: 'wind', endless: true });
     await page.waitForTimeout(4600);
-    const e = await pose(page, { kills: 9999, time: 754, xp: 0, cd: false });
+    const e = await pose(page, { kills: 9999, time: 754, xp: null, cd: false });
     await page.screenshot({ path: `${out}/hudv4-endless-${tag}.png` });
     report.shots.push(`hudv4-endless-${tag}.png`);
     report[`endless-${tag}`] = e;
@@ -133,13 +135,29 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
       const mid = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { cd: gs.actives.cd > 0, joy: gs.inputCtl.pointerId, dir: gs.inputCtl.getDirection() }; });
       await touch('touchEnd', [{ id: 2, ...act }]); await page.waitForTimeout(60);
       for (let i = 1; i <= 6; i++) { const p = { x: a1.x + ((clr.x - a1.x) * i) / 6, y: a1.y + ((clr.y - a1.y) * i) / 6 }; await touch('touchMove', [{ id: 1, ...p }]); await page.waitForTimeout(50); }
-      await touch('touchEnd', []);
-      // 松开在清场上：HUD 按钮吃掉了松开事件，摇杆靠每帧检查复位
-      await page.waitForFunction(() => window.__ES.scene.getScene('Game').inputCtl.pointerId === null, null, { timeout: 3000 }).catch(() => {});
+      await touch('touchEnd', []); await page.waitForTimeout(30);
       const after = await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); const gs = window.__ES.scene.getScene('Game'); return { gold: Save.gold, clears: gs.run.clears, joy: gs.inputCtl.pointerId }; });
       report.twoHands = { mid, after };
       A(mid.cd && mid.joy !== null && (mid.dir.x !== 0 || mid.dir.y !== 0), `双指：拖摇杆时右手施放主动，摇杆不断 ${JSON.stringify(mid)}`);
-      A(after.gold === 500 && after.clears === 0 && after.joy === null, `双指：摇杆手指拖到清场松开不扣钱 ${JSON.stringify(after)}`);
+      A(after.gold === 500 && after.clears === 0 && after.joy === null, `双指：摇杆手指拖到清场松开不扣钱、摇杆立即释放 ${JSON.stringify(after)}`);
+      // T-036：单指拖到暂停 / 主动 / 清场上松开、拖动中取消 → 摇杆立即释放、隐藏、方向归零；之后正常按下仍能拖
+      const stick = () => page.evaluate(() => { const c = window.__ES.scene.getScene('Game').inputCtl; const d = c.getDirection(); return { id: c.pointerId, shown: c.base.visible, dir: [d.x, d.y] }; });
+      const rel = {};
+      for (const [name, tgt, end] of [['pause', [676, 40], 'touchEnd'], ['active', e.act, 'touchEnd'], ['clear', e.clear, 'touchEnd'], ['cancel', [300, 700], 'touchCancel'], ['edge', [719, 700], 'touchEnd']]) {
+        const t = css(tgt[0], tgt[1]);
+        await touch('touchStart', [{ id: 1, ...a0 }]); await page.waitForTimeout(50);
+        for (let i = 1; i <= 5; i++) { await touch('touchMove', [{ id: 1, x: a0.x + ((t.x - a0.x) * i) / 5, y: a0.y + ((t.y - a0.y) * i) / 5 }]); await page.waitForTimeout(40); }
+        await touch(end, []); await page.waitForTimeout(30);
+        rel[name] = await stick();
+        A(rel[name].id === null && !rel[name].shown && rel[name].dir.join() === '0,0', `T-036 ${name} 松手后摇杆释放 ${JSON.stringify(rel[name])}`);
+        if (await page.evaluate(() => window.__ES.scene.isActive('Pause'))) await page.evaluate(() => { window.__ES.scene.stop('Pause'); window.__ES.scene.getScene('Game').scene.resume(); });
+      }
+      await touch('touchStart', [{ id: 1, ...a0 }]); await page.waitForTimeout(50);
+      await touch('touchMove', [{ id: 1, ...a1 }]); await page.waitForTimeout(60);
+      rel.next = await stick();
+      await touch('touchEnd', []); await page.waitForTimeout(30);
+      A(rel.next.id !== null && rel.next.shown && (rel.next.dir[0] !== 0 || rel.next.dir[1] !== 0), `T-036 之后正常按下仍能拖 ${JSON.stringify(rel.next)}`);
+      report.release = rel;
       // 正例：轻点清场仍是 50、冷却 20
       await touch('touchStart', [{ id: 1, ...clr }]); await page.waitForTimeout(50);
       await touch('touchEnd', []); await page.waitForTimeout(80);
@@ -150,7 +168,7 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     // 安全区：顶 40 / 底 70
     await start(page, { gold: 500, safe: { top: 40, bottom: 70 } });
     await page.waitForTimeout(4600);
-    const sa = await pose(page, { kills: 5, time: 30, xp: 0.3, cd: false });
+    const sa = await pose(page, { kills: 5, time: 30, xp: [1, 4], cd: false });
     await page.screenshot({ path: `${out}/hudv4-safe-${tag}.png` });
     report.shots.push(`hudv4-safe-${tag}.png`);
     report[`safe-${tag}`] = sa;

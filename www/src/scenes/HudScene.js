@@ -259,8 +259,14 @@ export class HudScene extends Phaser.Scene {
     this.game.events.on('blur', disarmAll);
     this.game.events.on('hidden', disarmAll);
     this.input.on('gameout', disarmAll);
-    this.input.on('pointerup', (p) => this.disarmTaps(p));
-    this.input.on('pointerupoutside', (p) => this.disarmTaps(p));
+    // T-036：HUD 在上层，手指在按钮上松开时 Game 收不到 pointerup → 这里把结束事件转给摇杆（只认摇杆自己的那根手指）
+    const release = (p) => {
+      this.disarmTaps(p);
+      const ctl = this.gs && this.gs.inputCtl;
+      if (ctl && ctl.pointerId === p.id) ctl.onUp(p);
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
     this.events.on('pause', disarmAll);
     this.events.on('sleep', disarmAll);
     this.events.once('shutdown', () => {
