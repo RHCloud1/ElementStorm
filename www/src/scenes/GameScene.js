@@ -2,6 +2,7 @@
 import { ActiveSkills } from '../systems/actives.js';
 import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
 import { stageAt, starsOf } from '../config/stages.js';
+import { groundFor } from '../config/world-art.js';
 import { stageMods } from '../config/enemies.js';
 import { Behaviors } from '../systems/behaviors.js';
 import { snapshot, restore } from '../systems/run-save.js';
@@ -91,10 +92,10 @@ export class GameScene extends Phaser.Scene {
       victory: false,   // 击败关底 Boss 时由 bosses.js 置 true
     };
 
-    // 无限地面：固定在屏幕上，纹理偏移跟随玩家
-    this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, this.stage.ground)
+    // 无限地面：固定在屏幕上，纹理偏移跟随玩家（第一关用 T-035 新草地，见 config/world-art.js groundFor）
+    this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, groundFor(this, this.stage))
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground);
-    // 暗雾层：尺寸和地面不同（384 vs 512），叠加后打破平铺的重复感
+    // 暗雾层：尺寸和地面不同（384 vs 512 / 1120），叠加后打破平铺的重复感
     this.fog = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'fog')
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH.ground + 1);
 

@@ -14,8 +14,21 @@ export const WORLD_ART = {
 // 胸口核心相对主角中心的偏移（新图落在菱形扣上）
 export const PLAYER_CORE_OFFSET = 14;
 
+// T-035 关卡地面（Codex world-01 meadow.png → tools/art/meadow_tile.py 做成 1120 无缝平铺，1:1 显示）。
+// 按主题 key 找；没有新图的主题、或新图没加载到时用 stages.js 里原来的 ground。
+export const WORLD_GROUNDS = {
+  meadow: { key: 'w-ground-meadow', file: 'ground_meadow.jpg' },
+};
+
 export function loadWorldArt(scene) {
   for (const k of Object.keys(WORLD_ART)) scene.load.image(WORLD_ART[k].key, `assets/world/${k}.png`);
+  for (const g of Object.values(WORLD_GROUNDS)) scene.load.image(g.key, `assets/world/${g.file}`);
+}
+
+// 关卡用哪张地面贴图
+export function groundFor(scene, stage) {
+  const g = WORLD_GROUNDS[stage.key];
+  return g && scene.textures.exists(g.key) ? g.key : stage.ground;
 }
 
 // 某个敌人类型 / 主角用哪张图、基础缩放多少
