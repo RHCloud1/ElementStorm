@@ -2,6 +2,7 @@
 # 每个起始技能一个并行任务（第三轮 20 对种子时单个任务跑不完）。不打包、不影响 main。样本少时只用来排查机制，不能据此宣称平衡。
 #   groups=all：原来的全路线对照（基础 / 一觉 / 二觉 × 两条路线）
 #   groups=r3：第三轮对照（Codex 设计复核 docs/design-review-v2.md），试验组 + 基准 + 攻守原路线，多一个中性 Boss 场景
+#   groups=t022：三融合 vs 两融合 + 火专精 + 风 Lv5（Codex T-022，ids=guard）
 #   groups=pace：首关升级节奏基线（Codex T-021）：tools/test/balance-pace.mjs，真实首关、自动绕圈、选第一项，结果 pace.md / pace.json（seconds 不用）
 name: Balance experiments
 
@@ -18,7 +19,7 @@ on:
         description: '起始技能（逗号分隔）'
         default: 'flame,guard,chain,laser'
       groups:
-        description: 'all = 全路线对照；r3 = 第三轮试验组；pace = 首关升级节奏基线（T-021）'
+        description: 'all = 全路线对照；r3 = 第三轮试验组；pace = 首关升级节奏基线（T-021）；t022 = 三融合 vs 专精路线（ids 填 guard）'
         default: 'all'
 
 permissions:

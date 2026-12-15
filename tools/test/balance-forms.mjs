@@ -9,6 +9,9 @@
 //   以及对应的攻 / 守原路线放在一起；只启用一个改动（技能类里 exp* 开关 / 参数覆盖，默认关闭，正式游戏不受影响）；
 //   多一个场景 boss-neutral（同一个石巨人，但元素倍率全部 1，对照石巨人的元素克制）；表格是 中位数（P25～P75），另列超时比例和触发次数。
 //   → outDir/balance.json（全部样本）+ outDir/balance.md（按配置 × 场景取中位数，括号里是最小～最大）。
+//   groups=t022：路线对照（Codex T-022，D16）——固定起始 guard（土，Lv5 不觉醒）、六种副元素（电 光 暗 冰 火 风）、研修清空、同一批种子：
+//     A 三融合：闪电束（电光）+ 极寒奇点（暗冰）+ 火焰旋风（火风）；B 两融合 + 火专精「焚潮」+ 普通风 Lv5。
+//     场景 swarm / chasers / elite（4 波各 2 个精英 + 10 只小怪，精英按 4 分钟强度）/ boss，都缓慢绕圈；只测成型后强度，自然成型时间见 balance-pace（T-021）。
 // 样本数和阈值只是排查起点（设计指导：先 10 对排查机制，再 30 对以上看中位数和离散），不能据此宣称平衡。
 /**
  * @module M10
@@ -72,6 +75,12 @@ const configs = await page.evaluate(async ({ ids, r3 }) => {
   }
   return list;
 }, { ids: IDS, r3: GROUPS === 'r3' });
+if (GROUPS === 't022') {
+  configs.length = 0;
+  const fuse2 = [['laser', 'chain', 'light+thunder'], ['voidorb', 'orbit', 'ice+void']];
+  configs.push({ id: 'guard', label: 'A 三融合（闪电束 / 极寒奇点 / 火焰旋风）', route: null, tiers: 0, build: { fuse: [...fuse2, ['tornado', 'flame', 'fire+wind']] } });
+  configs.push({ id: 'guard', label: 'B 两融合 + 火专精焚潮 + 风 Lv5', route: null, tiers: 0, build: { fuse: fuse2, spec: 'flame', plain: ['tornado'] } });
+}
 
 const SCENES = [
   { name: 'swarm', move: 'stand' }, { name: 'swarm', move: 'circle' },
@@ -80,6 +89,7 @@ const SCENES = [
   { name: 'boss', move: 'circle' },
 ];
 if (GROUPS === 'r3') SCENES.push({ name: 'boss-neutral', move: 'circle' });
+if (GROUPS === 't022') SCENES.splice(0, SCENES.length, { name: 'swarm', move: 'circle' }, { name: 'chasers', move: 'circle' }, { name: 'elite', move: 'circle' }, { name: 'boss', move: 'circle' });
 const TRIG = ['emberDrops', 'emberHits', 'emberBlasts', 'emberThreatAims', 'ridgeCount', 'ridgeHits', 'peakHits', 'peakEliteKills', 'ridgeLocks',
   'chargeStored', 'chargeUsed', 'chargeGuardHits', 'chargeLoops', 'chargeStuns', 'guardSwitches', 'guardReturns'];
 
@@ -116,6 +126,18 @@ for (const cfg of configs) {
           inst.level = 5;
           for (let i = 0; i < cfg.tiers; i++) { inst.route = cfg.route; inst.awakenWith(awakenDef(cfg.id, cfg.route, i)); }
           if (cfg.exp) inst.awakenMods = { ...(inst.awakenMods || {}), ...cfg.exp }; // 第三轮试验组：只改这一处
+          // T-022：成型构筑（融合 / 专精 / 普通满级副技能），研修清空
+          if (cfg.build) {
+            const { PAIRS } = await import('./src/config/fusions.js');
+            const { SPECS } = await import('./src/config/specs.js');
+            const { Save } = await import('./src/systems/save.js');
+            Save.data.study = {};
+            for (const sk of w.owned.values()) sk._studyAt = undefined;
+            for (const [host, mat, key] of cfg.build.fuse) { for (const id of [host, mat]) { w.add(id); w.owned.get(id).level = 5; } w.fuse(host, mat, PAIRS.find((q) => q.key === key)); }
+            for (const id of cfg.build.plain || []) { w.add(id); w.owned.get(id).level = 5; }
+            if (cfg.build.spec) { w.add(cfg.build.spec); const sp = w.owned.get(cfg.build.spec); sp.level = 5; sp.specWith(SPECS[cfg.build.spec]); }
+            for (const sk of w.owned.values()) sk._studyAt = undefined;
+          }
           gs.run.time = 0;
           gs.run.kills = 0;
           gs.combat.ledger = new Ledger(gs.run);
@@ -134,6 +156,14 @@ for (const cfg of configs) {
           if (sc.name === 'swarm') for (let i = 0; i < 6; i++) waves.push({ t: i * 3, fn: () => { for (let k = 0; k < 40; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 160, 4); } });
           if (sc.name === 'chasers') for (let i = 0; i < 10; i++) waves.push({ t: i * 1.8, fn: () => { const side = i % 2 ? 0 : Math.PI; for (let k = 0; k < 10; k++) spawnAt('bat', side + (rnd() - 0.5) * 0.6, 380 + rnd() * 60, 5); } });
           if (sc.name === 'mixed') for (let i = 0; i < 4; i++) waves.push({ t: i * 4.5, fn: () => { for (let k = 0; k < 4; k++) spawnAt(k % 2 ? 'toad' : 'imp', rnd() * 6.283, 320 + rnd() * 80, 2); for (let k = 0; k < 14; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 140, 1.5); } });
+          // T-022 精英：按 4 分钟强度生成（spawnElite 用 run.time 算血量 / 伤害），记 serial 判断是否被打死
+          const elites = [];
+          const spawnElites = (n) => {
+            const t0 = gs.run.time; gs.run.time = 240;
+            for (let k = 0; k < n; k++) { const before = new Set(gs.enemies.list); gs.bosses.spawnElite(); for (const e of gs.enemies.list) if (!before.has(e) && e.elite) elites.push({ e, serial: e.serial }); }
+            gs.run.time = t0;
+          };
+          if (sc.name === 'elite') for (let i = 0; i < 4; i++) waves.push({ t: i * 5, fn: () => { spawnElites(2); for (let k = 0; k < 10; k++) spawnAt('slime', rnd() * 6.283, 300 + rnd() * 140, 2); } });
           let boss = null;
           if (sc.name === 'boss' || sc.name === 'boss-neutral') waves.push({ t: 0, fn: () => { gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss; if (sc.name === 'boss-neutral' && boss) boss.def = { ...boss.def, elementMul: undefined }; } });
           const res = { breachAt: null, firstRangedHit: null, deathAt: null, bossKillAt: null };
@@ -167,6 +197,8 @@ for (const cfg of configs) {
           return {
             ...res, eff: Math.round(sum.total), over: Math.round(sum.overkill), kills: sum.kills,
             contact: Math.round(tk.contact || 0), shot: Math.round(tk.shot || 0), skill: Math.round(tk.skill || 0),
+            taken: Math.round((tk.contact || 0) + (tk.shot || 0) + (tk.skill || 0) + (tk.other || 0)),
+            eliteKills: elites.length ? elites.filter((x) => x.e.serial !== x.serial || x.e.dead).length : null, elites: elites.length || null,
             p95: +ts[Math.floor(ts.length * 0.95)].toFixed(2), drops: Pool.drops - drops0,
             bossFailed: sc.name.startsWith('boss') ? res.bossKillAt === null : null,
             bossHpLeft: boss && !boss.dead ? Math.round((boss.hp / boss.maxHp) * 100) : null,
@@ -196,7 +228,9 @@ for (const s of samples) {
   if (!groups.has(k)) groups.set(k, []);
   groups.get(k).push(s);
 }
-let md = GROUPS === 'r3'
+let md = GROUPS === 't022'
+  ? `# 路线对照 T-022（${new Date().toISOString().slice(0, 16)}，起始 guard Lv5、研修清空，每格 ${SEEDS} 对种子、每局 ${SECONDS} 秒（首领至少 40 秒）；中位数（P25～P75））\n\n只测成型后强度；自然选卡的成型时间见 balance-pace（T-021）。暂不改技能倍率。\n\n`
+  : GROUPS === 'r3'
   ? `# 第三轮对照（${new Date().toISOString().slice(0, 16)}，${IDS.join(' / ')}，每格 ${SEEDS} 对种子、每局 ${SECONDS} 秒；中位数（P25～P75））\n\n`
   : `# 平衡对照（${new Date().toISOString().slice(0, 16)}，每格 ${SEEDS} 个种子、每局 ${SECONDS} 秒；中位数（最小～最大））\n\n`;
 md += '> 只是排查起点：样本少、CI 无头环境，不能据此宣称平衡（设计指导 §6）。死亡 / 没打死 Boss 的样本保留。\n\n';
@@ -206,7 +240,9 @@ for (const k of order) {
   const list = groups.get(k);
   const [scene, cfg] = k.split('\u0000');
   if (scene !== lastScene) {
-    if (GROUPS === 'r3') {
+    if (GROUPS === 't022') {
+      md += `\n## ${scene}\n\n| 配置 | 有效伤害 | 击杀 | 承伤合计 | 碰撞伤 | 弹伤 | 首领技能伤 | 精英击杀 | 首领击杀(s) / 超时 / 剩血 |\n|---|---|---|---|---|---|---|---|---|\n`;
+    } else if (GROUPS === 'r3') {
       md += `\n## ${scene}\n\n| 配置 | 有效伤害 | 击杀 | 碰撞伤 | 弹伤 | 首次突破(s) | Boss 击杀(s) / 超时 / 剩血 | 触发（中位数） |\n|---|---|---|---|---|---|---|---|\n`;
       lastScene = scene;
     } else
@@ -215,6 +251,12 @@ for (const k of order) {
   }
   const col = (f) => fmt(list.map((s) => s[f]));
   const fails = list.filter((s) => s.bossFailed).length;
+  if (GROUPS === 't022') {
+    const q = (f) => fmtQ(list.map((s) => s[f]));
+    const isBoss = scene.startsWith('boss');
+    md += `| ${cfg} | ${q('eff')} | ${q('kills')} | ${q('taken')} | ${q('contact')} | ${q('shot')} | ${q('skill')} | ${scene.startsWith('elite') ? `${q('eliteKills')} / ${med(list.map((s) => s.elites))}` : '—'} | ${isBoss ? `${q('bossKillAt')} / 超时 ${Math.round((fails / list.length) * 100)}% / 剩血 ${q('bossHpLeft')}%` : '—'} |\n`;
+    continue;
+  }
   if (GROUPS === 'r3') {
     const q = (f) => fmtQ(list.map((s) => s[f]));
     const trigKeys = [...new Set(list.flatMap((s) => Object.keys(s.trig || {})))];
