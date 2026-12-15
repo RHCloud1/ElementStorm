@@ -8,7 +8,7 @@ import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
-import { BUILDUP } from '../config/elements.js';
+import { BUILDUP, METAL } from '../config/elements.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -72,6 +72,8 @@ const ADD = Phaser.BlendModes.ADD;
  */
 export function stageTips(st, names) {
   const tips = [];
+  // 金属怪（ES-ACID-01）：开了金属混入的关卡先提示「怕酸、抗电」
+  if (st.n >= METAL.fromStage && METAL.share > 0) tips.push(`${ENEMIES[METAL.unit].name}${ENEMIES[METAL.unit].tip}`);
   for (const id of st.enemies) {
     const d = ENEMIES[id];
     if (d && d.alwaysWet) tips.push(`${d.name}常湿，适合导电`);

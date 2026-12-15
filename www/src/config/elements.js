@@ -112,3 +112,14 @@ export const REACTIONS = {
   swirl:     { name: '扩散', css: CSS.windCore,    radius: 200, mul: 0.5, max: 8 },   // 风 → 任意状态：把状态扩散给周围（中间改名过"传染"，用户要求改回扩散，传染给毒）
   contagion: { name: '传染', css: CSS.poisonCore },                                   // 毒：中毒的敌人死亡时毒传给周围
 };
+
+// 材质（设计指导 D13 + Codex 评审 docs/design-review-d12-d14.md，负责人 2026-12-15 同意试做；ES-ACID-01）：
+// 元素仍叫「毒」（内部 poison 不变），伤害性质叫「酸性」，可叠状态叫「腐蚀」（原中毒层数，每层易伤 2% 照旧）。
+// 怪物配置 material: 'metal' → 按下表取材质默认倍率；怪物自己的 elementMul 有同元素的值时优先用自己的（不重复相乘）；Boss 仍有 0.5 下限。
+// 锈蚀：金属怪腐蚀叠到 rustStacks 层进入锈蚀 rustTime 秒，期间只去掉材质自带的抗电（电倍率回到 1），持续命中只刷新，不额外增伤。
+// 首测值（Codex）：酸 ×1.30、电 ×0.75，3 层、3 秒。
+export const MATERIALS = {
+  metal: { name: '金属', mul: { poison: 1.3, thunder: 0.75 }, rustStacks: 3, rustTime: 3 },
+};
+// 金属怪混入波次（首测值，等 Codex 按 0% / 20% / 40% 对照调）：fromStage 起每次刷普通怪有 share 的概率换成铆甲爬虫；精英有 eliteChance 换成铁甲重卫
+export const METAL = { fromStage: 2, share: 0.15, unit: 'riveter', elite: 'ironclad', eliteChance: 0.3 };

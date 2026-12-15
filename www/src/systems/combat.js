@@ -6,7 +6,7 @@ import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
 import { forkBolt } from './element-art.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS } from '../config/elements.js';
+import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS, MATERIALS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -193,8 +193,14 @@ export class Combat {
     // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）
     const fxEl = opts.element || opts.fx;
     let elMul = 1;
-    if (fxEl && e.def.elementMul && e.def.elementMul[fxEl] !== undefined) {
-      elMul = e.def.elementMul[fxEl];
+    // 材质默认倍率（ES-ACID-01）：怪自己的 elementMul 有这个元素时优先用自己的；锈蚀期间去掉材质自带的抗性（< 1 的项）
+    let mul = fxEl && e.def.elementMul ? e.def.elementMul[fxEl] : undefined;
+    if (mul === undefined && fxEl && e.def.material) {
+      const mm = MATERIALS[e.def.material] && MATERIALS[e.def.material].mul[fxEl];
+      if (mm !== undefined && !(mm < 1 && e.rustT > 0)) mul = mm;
+    }
+    if (mul !== undefined) {
+      elMul = mul;
       if (e.boss && elMul < BOSS_RESIST_FLOOR) elMul = BOSS_RESIST_FLOOR; // 设计指导 v2 D10：Boss 不接近免疫任何元素
       amount *= elMul;
       this.noteElementMul(e, elMul);

@@ -19,6 +19,8 @@ const ANIM = {
 
 const OFFSCREEN_MARGIN = 100; // 镜头外多少像素以外算「屏幕外」（ES-PERF-04）
 
+const RUST_TINT = 0xc98a5a; // 金属锈蚀的色调（ES-ACID-01，正式表现交给 Codex）
+
 export class EnemyManager {
   constructor(scene, player, grid) {
     this.scene = scene;
@@ -58,6 +60,7 @@ export class EnemyManager {
     const e = this.pool.obtain();
     if (!e) return null;
     e.setTexture(def.texture).setPosition(x, y).setAlpha(1).setScale(1).clearTint();
+    if (def.tint) e.setTint(def.tint); // 借用贴图的怪（金属）用色调区分
     e.typeId = typeId;
     e.def = def;
     this.serialSeq = (this.serialSeq || 0) + 1;
@@ -100,6 +103,7 @@ export class EnemyManager {
     e.affixes = null;   // 精英词缀（systems/affixes.js），对象池复用要清掉
     e.wardEl = null;
     e.frenzied = false;
+    e.rustT = 0;        // 锈蚀（金属 × 酸，ES-ACID-01）
     e.boss = !!def.boss;
     e.sizeMul = 1;
     e.kbResist = def.knockbackResist || 0;
@@ -164,6 +168,8 @@ export class EnemyManager {
   refreshTint(e) {
     if (e.flash > 0) return;
     if (e.frozen > 0) e.setTintFill(HEX.frozen);
+    else if (e.rustT > 0) e.setTint(RUST_TINT); // 锈蚀：铜褐色
+    else if (e.def && e.def.tint) e.setTint(e.def.tint); // 借用贴图的怪（金属）用色调区分
     else e.clearTint();
   }
 

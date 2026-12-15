@@ -3,6 +3,7 @@ import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN_MARGIN, RECYCLE_FA
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
+import { METAL } from '../config/elements.js';
 
 export class Spawner {
   constructor(scene, enemies, player) {
@@ -69,7 +70,9 @@ export class Spawner {
   }
 
   spawnFrom(seg, hpMul) {
-    const typeId = this.pickType(seg);
+    let typeId = this.pickType(seg);
+    // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）
+    if (this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
     const def = ENEMIES[typeId];
     const pt = this.ringPoint();
     const n = def.group || 1;

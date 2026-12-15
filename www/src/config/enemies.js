@@ -27,6 +27,21 @@ export const ENEMIES = {
     ccMul: 0.7, slowResist: 0.2,   // 韧性：控制时长 / 吸力 / 击退 ×0.7
     elementMul: { earth: 0.7, poison: 0.8, fire: 1.25 },
   },
+  // 金属（ES-ACID-01，Codex D13 评审）：铆甲爬虫——混入第 2 关起的波次（config/elements.js METAL）。怕酸、抗电（材质默认倍率），
+  // 不把普通甲壳虫算成金属。贴图先借甲壳虫 + 钢灰色调（tint），铆钉 / 反光硬边的正式美术交给 Codex。
+  riveter: {
+    name: '铆甲爬虫', texture: 'beetle', tint: 0xa9b6c8, material: 'metal',
+    hp: 260, speed: 58, damage: 11, radius: 22, xp: 18,
+    knockbackResist: 0.5, eye: HEX.eyeEmber, anim: 'squash', ccMul: 0.8,
+    tip: '怕酸、抗电',
+  },
+  // 金属重装精英的底子（只作为精英出现，bosses.js spawnElite 按 METAL.eliteChance 选它）
+  ironclad: {
+    name: '铁甲重卫', texture: 'beetle', tint: 0x8796ab, material: 'metal',
+    hp: 520, speed: 44, damage: 16, radius: 28, xp: 30,
+    knockbackResist: 0.7, eye: HEX.eyeEmber, anim: 'squash', ccMul: 0.7, slowResist: 0.2,
+    tip: '怕酸、抗电',
+  },
   // 沼泽：水蛭——成群、快、一直潮湿（电系的好靶子）
   leech: {
     name: '水蛭', texture: 'leech',

@@ -36,6 +36,7 @@ import { Save } from '../systems/save.js';
 import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
 import { HEX } from '../config/palette.js';
 import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
+import { METAL } from '../config/elements.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -101,6 +102,7 @@ export class GameScene extends Phaser.Scene {
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
     this.spawner.table = this.stage.spawn;
     this.spawner.rateMul = this.stage.spawnMul;
+    this.spawner.metalShare = this.stageN >= METAL.fromStage ? METAL.share : 0; // 金属怪混入（ES-ACID-01）
     this.behaviors = new Behaviors(this, this.player, this.combat);
     this.enemies.behaviors = this.behaviors;
     this.enemies.buildup = this.combat.buildup;

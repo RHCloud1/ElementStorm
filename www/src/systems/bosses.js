@@ -10,6 +10,7 @@ import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand, fxRand } from '../core/rng.js';
+import { METAL } from '../config/elements.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64; // 12-13：螺旋弹幕一次最多 36 发
@@ -95,7 +96,9 @@ export class BossDirector {
   spawnElite() {
     const { spawner, enemies, run } = this.ctx;
     const { seg } = spawner.segmentAt(run.time);
-    const type = spawner.pickType(seg);
+    let type = spawner.pickType(seg);
+    // 金属重装精英（ES-ACID-01）：开了金属混入的关卡里，精英有 METAL.eliteChance 换成铁甲重卫
+    if (spawner.metalShare > 0 && rand() < METAL.eliteChance) type = METAL.elite;
     const p = spawner.ringPoint();
     const e = enemies.spawn(type, p.x, p.y, enemyHpMul(run.time) * ELITE.hpMul, enemyDmgMul(run.time) * ELITE.dmgMul);
     if (!e) return;
