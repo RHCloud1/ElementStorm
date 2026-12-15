@@ -25,7 +25,11 @@ const KEEP_DEBUFF = new Set(['water', 'fire', 'poison']); // 融合后一定保�
 const RESIST_COLOR = '#8b88a8';
 const WARD_MUL = 0.4;      // 精英词缀「元素护盾」的减伤（config/affixes.js warded.mul 同值）
 const NUMBER_LIFE = 0.65;  // 伤害数字存在时间（秒）
-const NUMBER_MERGE = 0.2;  // 同一只怪这段时间内的同类数字合并
+const NUMBER_MERGE = 0.3;  // 同一只怪这段时间内的数字合并（T-023：0.2 → 0.3，且不再要求同色同大小；暴击仍单独显示）
+const NUMBER_RESERVE = 4;  // T-023：数字池快满时留给暴击的位置；普通数字到这里改为并进这只怪还在飘的数字，并不进就不显示（numbersThrottled）
+const FLASH_SMALL = 200;   // T-023：小于这个尺寸的光斑算「命中白闪」，限量；首领 / 拾取 / 大爆炸等大光斑不限
+const FLASHES_PER_FRAME = 6; // T-023：每帧最多新开几个小光斑（重叠的白闪不再盖住敌方弹道和预警）
+const FLASH_RESERVE = 8;   // T-023：光斑池留给大光斑的位置
 const REACTION_TEXT_GAP = 0.35;
 const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
@@ -73,6 +77,8 @@ export class Combat {
     this.reactionShownAt = {};      // 反应名 -> 上次飘字时间（全屏限频）
     this.frame = 0;         // 帧计数（反应预算按帧清零）
     this.mergedNumbers = 0; // 合并掉的伤害数字（测试读取）
+    this.numbersThrottled = 0; // T-023：池快满、并不进去而没显示的普通数字（测试读取；和池丢弃分开计）
+    this.flashesThrottled = 0; // T-023：超过每帧限量没开的小光斑（测试读取）
     this.reactionMul = 1;   // 增伤反应的额外倍数（全局天赋「元素」线，systems/talents.js）
     this.hitSeq = 0;        // 每次 hit() 自增，电弧用来避免重复选中
     this._opts = {};
@@ -270,16 +276,18 @@ export class Combat {
   // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
   showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
     if (!Settings.numbers) return; // 设置：伤害数字关
-    if (e && !crit) {
-      const m = e.numText;
-      if (m && m.life > NUMBER_LIFE - NUMBER_MERGE && m.owner === e.serial && m.color0 === color && m.small === small) {
-        m.total += amount;
-        m.setText(String(Math.max(1, Math.round(m.total))));
-        if (!small) m.setScale(1.25);
-        this.mergedNumbers++;
-        return;
-      }
+    // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
+    const m = e && !crit ? e.numText : null;
+    const alive = m && m.owner === e.serial && m.life > 0.1 && m._poolIndex >= 0;
+    const crowded = !crit && this.texts.size >= this.texts.max - NUMBER_RESERVE;
+    if (alive && (m.life > NUMBER_LIFE - NUMBER_MERGE || crowded)) {
+      m.total += amount;
+      m.setText(String(Math.max(1, Math.round(m.total))));
+      if (!m.small) m.setScale(1.25);
+      this.mergedNumbers++;
+      return;
     }
+    if (crowded) { this.numbersThrottled++; return; }
     const t = this.texts.obtain();
     if (!t) return;
     t.total = amount;
@@ -401,6 +409,12 @@ export class Combat {
 
   // 一次性光斑（爆炸闪光、死亡闪光）
   flash(x, y, size, color, alpha = 0.9, duration = 220) {
+    // T-023：小光斑（命中白闪）每帧限量、给大光斑留位置；大光斑（首领、拾取、大爆炸）照常
+    if (size < FLASH_SMALL) {
+      if (this.flashFrame !== this.frame) { this.flashFrame = this.frame; this.flashBudget = FLASHES_PER_FRAME; }
+      if (this.flashBudget <= 0 || this.flashes.size >= this.flashes.max - FLASH_RESERVE) { this.flashesThrottled++; return; }
+      this.flashBudget--;
+    }
     const f = this.flashes.obtain();
     if (!f) return;
     const s = size / 128;

@@ -22,8 +22,9 @@ export class Behaviors {
     this.mv = { x: 0, y: 0, s: 1 };
     this.shots = [];
     for (let i = 0; i < MAX_SHOTS; i++) {
-      const glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile).setBlendMode(ADD).setVisible(false);
-      const core = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile + 1).setBlendMode(ADD).setVisible(false);
+      // T-023：敌方子弹画在技能特效之上（effect 50 → 51 / 52，仍在伤害数字 60 之下），满屏特效时也看得见
+      const glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setVisible(false);
+      const core = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setBlendMode(ADD).setVisible(false);
       this.shots.push({ glow, core, life: 0 });
     }
     this.tele = scene.add.graphics().setDepth(DEPTH.shadow);
@@ -141,7 +142,7 @@ export class Behaviors {
     const scale = e.damage / e.def.damage; // 随时间 / 关卡变强
     for (let k = 0; k < n; k++) {
       const s = this.shots.find((q) => q.life <= 0);
-      if (!s) return;
+      if (!s) { this.stats.shotsDropped = (this.stats.shotsDropped || 0) + 1; return; } // T-023：敌方子弹满 64 发没打出去（测试读取）
       const a = base + (n > 1 ? (k / (n - 1) - 0.5) * (b.spread || 0.4) : 0);
       s.x = e.x;
       s.y = e.y;
