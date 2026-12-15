@@ -57,7 +57,11 @@ export const PAIRS = [
   // 暗系融合第二版（用户 12-12：暗的攻击形态不算特别好，融合时以其他元素的形态为主；除了光暗其他暗相关技能都不太好）→
   // 主体换成另一个元素的技能，暗加上最大生命百分比伤害（pctHp，每次命中；精英一半 / Boss 四分之一）+ 一个暗的特点；颜色主体色 + 暗紫点缀
   { els: ['void', 'fire'],    host: 'flame', name: '冥焰喷射', desc: '黑紫色的冥焰：喷射每次命中额外造成最大生命 0.4% 伤害（越厚的怪越疼），火焰更长，伤害 ×2.2', mods: { pctHp: 0.004, lengthMul: 1.1 }, dmgMul: 2.2 },
-  { els: ['void', 'ice'],     host: 'orbit', name: '虚空冰棱', desc: '冰锥带着虚空：每次命中额外造成最大生命 1.5% 伤害，冰锥 +1，伤害 ×2.2', mods: { pctHp: 0.015, countAdd: 1 }, dmgMul: 2.2 },
+  // 旧版暗冰（保留）：{ els: ['void', 'ice'], host: 'orbit', name: '虚空冰棱', desc: '冰锥带着虚空：每次命中额外造成最大生命 1.5% 伤害，冰锥 +1，伤害 ×2.2', mods: { pctHp: 0.015, countAdd: 1 }, dmgMul: 2.2 },
+  // 暗冰 · 极寒奇点（Codex 首批融合试映 docs/art/fusion-review-01.md T-009，首测值）：保留黑洞聚怪；每轮存在 3.2 秒、间隙 0.25 秒，视界半径 180；
+  // 在视界里累计停留 1.1 秒冻结（精英 / 首领走冻结条），坍缩时碎冰把冻住的怪弹开；黑洞存在期间吸走半径 390 内敌方可拦截的飞行道具（不画范围圈）。配方键不变。
+  { els: ['void', 'ice'],     host: 'voidorb', name: '极寒奇点', desc: '黑洞带着极寒：聚怪的同时把附近敌人的飞行道具吸走，敌人在里面待久了会冻住，坍缩时碎冰弹开，伤害 ×2.2',
+    mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, freezeStay: 1.1, absorbR: 390, shatterKnock: 240 }, dual: true, dmgMul: 2.2 },
   { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 ×2.2', mods: { pctHp: 0.02, targetsAdd: 1 }, dmgMul: 2.2 },
   { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 ×2.2', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
   { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 ×2.4', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.15 }, dmgMul: 2.4 },
@@ -105,8 +109,12 @@ export const PAIRS = [
   // 毒
   { els: ['wind', 'poison'], host: 'tornado', name: '瘴气旋风', desc: '裹着毒雾的龙卷风：卷到的敌人叠中毒（易伤、死亡传染），数量 +1、范围 ×1.2，伤害 ×3',
     mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 3 },
-  { els: ['water', 'poison'], host: 'trail', name: '腐沼', desc: '毒沼范围 ×1.5、持续 ×1.4，踩到的敌人中毒 + 潮湿（配合电），伤害 ×2',
-    mods: { radiusMul: 1.5, lifeMul: 1.4 }, dmgMul: 2 },
+  // 旧版水毒（保留）：{ els: ['water', 'poison'], host: 'trail', name: '腐沼', desc: '毒沼范围 ×1.5、持续 ×1.4，踩到的敌人中毒 + 潮湿（配合电），伤害 ×2', mods: { radiusMul: 1.5, lifeMul: 1.4 }, dmgMul: 2 },
+  // 水毒 · 蚀潮（Codex 首批融合试映 T-010）：水波每 2.25 秒一轮，约 1.55 秒扩到半径 248，轻推并施加潮湿、中毒；命中处留下毒潭（间距 ≥ 94，每轮最多 4 处，
+  // 半径 34–50，留存 3.85 秒）；后面的浪扫过旧潭时把它炸开，卷成扇形毒浪（约 0.98 秒推进 205，半宽 28 → 95），毒浪不再生成毒潭；每个目标共用 0.5 秒施毒间隔。
+  // 伤害倍数（浪 1 / 潭 0.5 / 毒浪 0.8）是 Claude 先定的，等 Codex 调。配方键不变。
+  { els: ['water', 'poison'], host: 'nova', name: '蚀潮', desc: '水波带毒：冲到的敌人潮湿 + 中毒，命中处留下毒潭；下一道浪冲过毒潭时把它炸成扇形毒浪，伤害 ×2',
+    mods: { tide: true }, dual: true, dmgMul: 2 },
   // 电毒：原第一版"雷毒沼"（带电毒沼，用户：太弱）→ 合成新技能 毒雷网（中毒的敌人连成电网）
   { els: ['thunder', 'poison'], host: 'chain', result: 'toxnet', name: '毒雷网', desc: '毒电针让敌人中毒，中毒的敌人之间连成电网：持续电击（层数越多越痛）、毒沿电网蔓延，你和最近的中毒敌人之间也连着电', mods: {} },
   // 毒冰棱（用户 12-12：毒直接没了，视觉很重要）→ 冰锥裹黑绿毒雾、拖毒雾尾巴、冒毒泡；冰锥扫过的一圈持续叠中毒（mod toxMist）

@@ -58,10 +58,11 @@ export class VoidOrb extends WeaponBase {
     // 用户 12-12：暗三个太多了，给一个就行 → 场上同时只有一个黑洞，消失后再等冷却放下一个
     if (this.pool.size === 0) this.timer -= dt;
     if (this.timer <= 0 && player.alive && this.pool.size === 0) {
-      if (this.fire()) this.timer = this.stats.cooldown * player.stats.cooldownMul;
+      if (this.fire()) this.timer = (this.mod('cdOverride', 0) || this.stats.cooldown) * player.stats.cooldownMul; // 极寒奇点：间隙 0.25 秒
       else this.timer = 0.15;
     }
     this.updateOrbs(dt);
+    if (this.mod('frostHole', false)) this.updateFrostHole(dt);
     this.updateDeflect();
     this.updateImplosions(dt);
   }
@@ -191,9 +192,11 @@ export class VoidOrb extends WeaponBase {
     b.vx = b.dirX * sp * 0.4;
     b.vy = b.dirY * sp * 0.4;
     b.r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
+    if (this.mod('horizonR', 0) > 0) b.r = (this.mod('horizonR', 0) * player.stats.areaMul) / this.def.horizon; // 极寒奇点：视界半径 180
     b.pull = s.pull * this.mod('pullMul', 1);
     b.dmg = s.damage * player.stats.damageMul;
-    b.life = s.life * this.mod('lifeMul', 1);
+    b.life = this.mod('lifeOverride', 0) || s.life * this.mod('lifeMul', 1);
+    (b.stay || (b.stay = new Map())).clear(); // 极寒奇点：敌人在视界里累计停留
     b.maxLife = b.life;
     b.age = 0;
     b.tightened = false;
@@ -230,6 +233,7 @@ export class VoidOrb extends WeaponBase {
     b.swirl2.setVisible(true);
     b.shade.setVisible(true);
     b.ring.setVisible(false);
+    if (this.mod('frostHole', false)) for (const o of b.parts) o.setVisible(false); // 极寒奇点由 ElementArt（fx-ports darkIce）整体绘制
     const h = b.r * this.def.horizon;
     combat.flash(b.x, b.y, h * 2.4, 0x7a3cff, 0.7, 240);
     combat.shockwave(b.x, b.y, h * 1.25, this.fused ? this.palette.color : 0xb57aff);
@@ -330,7 +334,7 @@ export class VoidOrb extends WeaponBase {
         }
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
       }
-      if (this.hasElement('ice')) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹
+      if (this.hasElement('ice') && !this.mod('frostHole', false)) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹（极寒奇点改为大范围吸弹）
       // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比
       for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead) continue;
@@ -347,10 +351,81 @@ export class VoidOrb extends WeaponBase {
         this.tighten(b, h);
       }
       if (b.life <= 0) {
+        if (this.mod('frostHole', false)) this.shatter(b, h);
         if (this.stats.collapse) this.collapse(b);
         this.release(b);
       }
     });
+  }
+
+  /**
+   * 暗冰 · 极寒奇点（Codex 首批融合试映 docs/art/fusion-review-01.md T-009，首测值在 config/fusions.js）：
+   *   - 黑洞存在期间（展开后、坍缩前）吸走半径 absorbR 内敌方可拦截的飞行道具：立刻取消碰撞并回收，记一条弯曲冰蓝拖尾（frostTrails，ElementArt 画）
+   *   - 敌人在视界里累计停留 freezeStay 秒冻结到这一轮结束（普通怪；精英 / 首领走冻结条，沿用暗系首领抗性，不会永久冻结）
+   *   - 坍缩时碎冰：冻住的怪解冻并向外弹开 shatterKnock，记碎冰位置（frostShards）
+   * @module M03
+   * @feature ES-FUSE-09
+   * @owner Claude（主要开发者，直接推 main；设计 Codex）
+   * @status REVIEW
+   * @contract 只在黑洞展开期间吸弹（飞行中 / 间隙不吸）；每发子弹只被吸一次；多个黑洞不会重复计数；没有全屏免伤
+   * @depends M05/behaviors.shots bosses.shots, M04/status.freeze
+   * @verify tools/test/check-water.mjs（darkIce）
+   * @evidence pending
+   * @completed pending
+   */
+  updateFrostHole(dt) {
+    const scene = this.ctx.scene;
+    const R = this.mod('absorbR', 390) * this.ctx.player.stats.areaMul;
+    const stay = this.mod('freezeStay', 1.1);
+    const trails = this.frostTrails || (this.frostTrails = []);
+    for (let i = trails.length - 1; i >= 0; i--) if (this.time - trails[i].at > 0.5) trails.splice(i, 1);
+    if (this.frostShards) this.frostShards = this.frostShards.filter((s) => this.time - s.at < 1.6);
+    this.pool.forEachActive((b) => {
+      if (b.flying || b.life <= 0) return;
+      // 吸弹
+      for (const list of [scene.behaviors?.shots, scene.bosses?.shots]) {
+        if (!list) continue;
+        for (const s of list) {
+          if (!(s.life > 0) || (s.x - b.x) ** 2 + (s.y - b.y) ** 2 > R * R) continue;
+          s.life = 0;
+          s.glow.setVisible(false);
+          s.core.setVisible(false);
+          if (trails.length < 40) trails.push({ x: s.x, y: s.y, cx: b.x, cy: b.y, at: this.time, tint: s.core.tintTopLeft ?? 0xffffff });
+          this.absorbed = (this.absorbed || 0) + 1; // 测试脚本读取
+          scene.shotsBlocked = (scene.shotsBlocked || 0) + 1;
+        }
+      }
+      // 累计停留冻结
+      const h = b.r * this.def.horizon;
+      for (const e of this.ctx.grid.queryCircle(b.x, b.y, h, this._near)) {
+        if (e.dead) continue;
+        const t = (b.stay.get(e.serial) || 0) + dt;
+        b.stay.set(e.serial, t);
+        if (t >= stay && t - dt < stay) {
+          this.ctx.combat.status.freeze(e, Math.max(0.2, b.life + 0.05));
+          this.frostFrozen = (this.frostFrozen || 0) + 1;
+        }
+      }
+    });
+  }
+
+  // 坍缩碎冰：这一轮冻住的怪解冻、向外弹开
+  shatter(b, h) {
+    const { grid, combat, enemies } = this.ctx;
+    const shards = this.frostShards || (this.frostShards = []);
+    const kb = this.mod('shatterKnock', 240);
+    for (const e of grid.queryCircle(b.x, b.y, h * 1.02, this._near)) {
+      if (e.dead || !(e.frozen > 0) || !b.stay.has(e.serial)) continue;
+      e.frozen = 0;
+      enemies.refreshTint(e);
+      const d = Math.hypot(e.x - b.x, e.y - b.y) || 1;
+      if (!e.boss) { e.kbX = (kb * (e.x - b.x)) / d; e.kbY = (kb * (e.y - b.y)) / d; }
+      if (shards.length < 40) shards.push({ x: e.x, y: e.y, at: this.time });
+    }
+    this.frostBursts = this.frostBursts || [];
+    this.frostBursts.push({ x: b.x, y: b.y, at: this.time });
+    if (this.frostBursts.length > 4) this.frostBursts.shift();
+    combat.burst(b.x, b.y, 0x9fe6ff, 14, 'shard', { speed: 260, life: 420, scale: 0.22 });
   }
 
   tighten(b, h) {

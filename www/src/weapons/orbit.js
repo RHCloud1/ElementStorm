@@ -115,6 +115,7 @@ export class Orbit extends WeaponBase {
       for (const e of near) {
         if (e.dead || this.time < e.orbitNext) continue;
         e.orbitNext = this.time + this.def.hitInterval;
+        if (this.time - (this.lastImpact ?? -9) > 1.6) this.lastImpact = this.time; // 冰阵命中短亮（第六轮：每 1.6 秒最多亮一次）
         this.hit(e, dmg, player.x, player.y, this.mod('knockback', 60));
         // 满级：被冰锥打中短暂冻结（带冻结特效）
         if (!e.dead && this.level >= this.def.levels.length) this.ctx.combat.status.freeze(e, this.def.maxFreeze);

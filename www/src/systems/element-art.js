@@ -11,6 +11,7 @@
  */
 import { DEPTH } from '../config/game.js';
 import { Settings } from './settings.js';
+import { FxPorts } from './fx-ports.js';
 
 const { cos, sin, PI, min, max } = Math;
 const TAU = PI * 2;
@@ -67,17 +68,20 @@ export class ElementArt {
     this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
     this.body = scene.add.graphics().setDepth(DEPTH.projectile + 1.5);
     this.rim = scene.add.graphics().setDepth(DEPTH.projectile + 2).setBlendMode(Phaser.BlendModes.ADD);
+    this.floorAdd = scene.add.graphics().setDepth(DEPTH.shadow + .55).setBlendMode(Phaser.BlendModes.ADD); // Claude：试映移植的地面 ADD 层（冰阵）
     this.scene = scene;
     this.layers = new Map();
     this.patches = [];
+    this.ports = new FxPorts(this); // Claude：Codex 试映特效移植（systems/fx-ports.js）
   }
 
   // 每种纹理只创建可见峰值所需的显示对象。分层固定，避免逐帧触发深度排序。
-  image(key, x, y, depth, additive = false) {
-    let layer = this.layers.get(key);
+  // layer：同一贴图要放在不同深度时用不同的层名（fx-pen 的光晕按深度分层）
+  image(key, x, y, depth, additive = false, layerName = key) {
+    let layer = this.layers.get(layerName);
     if (!layer) {
       layer = { sprites: [], used: 0 };
-      this.layers.set(key, layer);
+      this.layers.set(layerName, layer);
     }
     const i = layer.used++;
     if (!layer.sprites[i]) {
@@ -92,11 +96,15 @@ export class ElementArt {
     this.floor.clear();
     this.body.clear();
     this.rim.clear();
+    this.floorAdd.clear();
     const p = game.player;
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
     this.q = Settings.fxMul;
     for (const w of game.weapons.owned.values()) {
+      // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
+      if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }
+      if (p.alive && w.fusion && w.mod('tide', false)) { this.ports.tide(w); continue; }
       if (!p.alive || w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
       this.detail = this.q > .8 && w.level >= 3;
       switch (w.id) {
@@ -105,12 +113,13 @@ export class ElementArt {
           this.jet(w, p, w.angle, 0);
           if (w.mod('twinCone', false)) this.jet(w, p, w.angle + PI, 11);
           break;
-        case 'orbit': this.ice(w, p); break;
-        case 'nova': w.pool.forEachActive(s => this.wave(s)); break;
-        case 'voidorb': w.pool.forEachActive(s => this.eclipse(s)); break;
-        case 'tornado': w.pool.forEachActive(s => this.wind(s)); break;
-        case 'guard': this.earth(w); break;
-        case 'trail': this.poison(w); break;
+        // Claude 12-15：冰 / 水 / 暗换成试映第六版和首批融合试映的画法（systems/fx-ports.js）；原 ice / wave / eclipse 保留不调用
+        case 'orbit': this.ports.ice(w, p); break;
+        case 'nova': this.ports.water(w, game); break;
+        case 'voidorb': this.ports.dark(w); break;
+        case 'tornado': w.pool.forEachActive(s => this.wind(s)); this.ports.windSpec(w); break;
+        case 'guard': this.earth(w); this.ports.earthSpec(w, p); break;
+        case 'trail': this.poison(w); this.ports.poisonSpec(w, game); break;
       }
     }
     for (const { sprites, used } of this.layers.values()) {

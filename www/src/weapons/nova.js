@@ -10,6 +10,9 @@ import { fxRand } from '../core/rng.js';
 const ADD = Phaser.BlendModes.ADD;
 const WAVE_TEX_RADIUS = 118; // wave 贴图里亮边的半径（256 贴图）
 const DROPS_PER_FRAME = 3;
+// 水毒 · 蚀潮（T-010）：节奏和范围是 Codex 首测值；mul 是浪 / 潭 / 毒浪对基础伤害的倍数（Claude 先定，等 Codex 调；融合 dmgMul 另乘）
+const TIDE = { every: 2.25, expand: 1.55, r0: 24, r1: 248, band: 23, push: 290, poolMax: 4, poolMinR: 65, poolGap: 94, poolLife: 3.85,
+  jetTime: 0.98, jetLen: 205, jetW0: 28, jetW1: 95, gap: 0.5, mul: { wave: 1, pool: 0.5, jet: 0.8 } };
 
 export class Nova extends WeaponBase {
   constructor(ctx) {
@@ -29,6 +32,9 @@ export class Nova extends WeaponBase {
 
   update(dt) {
     const { player } = this.ctx;
+    this.time = (this.time || 0) + dt;
+    if (this.surgeFx) this.surgeFx = this.surgeFx.filter((h) => this.time - h.at < 0.72);
+    if (this.mod('tide', false)) { this.updateTide(dt); return; } // 水毒 · 蚀潮：独立的一套水波
     if (player.alive) {
       this.timer -= dt;
       if (this.timer <= 0) {
@@ -36,6 +42,9 @@ export class Nova extends WeaponBase {
         this.queue = this.stats.waves + player.stats.projectileBonus + this.mod('wavesAdd', 0);
         this.gapTimer = 0;
         this.castFirst = true; // 水攻：每轮第一道照常整圈
+        this.round = (this.round || 0) + 1; // 叠浪（T-008）：轮次 / 本轮第几道 / 本轮总道数
+        this.seq = 0;
+        this.roundWaves = this.queue;
       }
       if (this.queue > 0) {
         this.gapTimer -= dt;
@@ -67,6 +76,10 @@ export class Nova extends WeaponBase {
     w.kb = s.knockback * this.mod('knockMul', 1);
     w.drops = this.ctx.combat.emitter('ember', this.palette.accent, { speed: 90, life: 360, scale: 0.6 });
     w.echo = echo;
+    w.round = this.round || 0;
+    w.seq = echo ? 4 : (this.seq = (this.seq || 0) + 1);
+    w.total = this.roundWaves || 1;
+    (w.seen || (w.seen = new Set())).clear(); // T-007：每道浪自己记已经结算过的敌人（按 serial，对象池复用也不串）
     if (echo) { // 近浪：更紧、更亮，半径 / 伤害打折，击退不减
       w.maxR *= this.mod('echoRadius', 0.65);
       w.dmg *= this.mod('echoMul', 0.5);
@@ -81,7 +94,7 @@ export class Nova extends WeaponBase {
       this.surges = (this.surges || 0) + 1;
     }
     this.castFirst = false;
-    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setTint(echo ? this.palette.core : this.palette.color);
+    w.setPosition(player.x, player.y).setScale(0.05).setAlpha(1).setVisible(true).setTint(echo ? this.palette.core : this.palette.color);
     if (this.mod('boilFx', false)) {
       const { combat } = this.ctx;
       if (!this.flames) {
@@ -129,15 +142,15 @@ export class Nova extends WeaponBase {
       // 冲击波扫到的敌人（每道波对每个敌人只命中一次）
       grid.queryCircle(px, py, r, near);
       for (const e of near) {
-        if (e.dead || e.novaHit === w.id) continue;
+        if (e.dead || w.seen.has(e.serial)) continue;
         if (w.cone) {
           let d = Math.atan2(e.y - py, e.x - px) - w.cone.a;
           while (d > Math.PI) d -= Math.PI * 2;
           while (d < -Math.PI) d += Math.PI * 2;
           if (Math.abs(d) > w.cone.half + Math.atan2(e.radius, Math.max(r, 1))) continue;
         }
-        e.novaHit = w.id;
-        this.hit(e, w.dmg, px, py, w.kb);
+        w.seen.add(e.serial);
+        this.surgeHit(w, e, px, py);
         // 深渊潮汐（暗水）：被冲到的敌人陷入深渊减速
         const ns = this.mod('novaSlow', 0);
         if (ns > 0 && !e.dead) {
@@ -152,6 +165,148 @@ export class Nova extends WeaponBase {
         this.pool.release(w);
       }
     });
+  }
+
+  /**
+   * 水毒 · 蚀潮（Codex 首批融合试映 docs/art/fusion-review-01.md T-010，节奏 / 范围是 Codex 首测值，伤害倍数 TIDE.mul 是 Claude 先定的）：
+   *   水波每 2.25 秒一轮（× 冷却），约 1.55 秒从 24 扩到 248（× 范围），浪头 ±23 像素内的敌人受伤、潮湿、中毒（融合双元素），每道浪第一次碰到时轻推 290；
+   *   浪头碰到的敌人处留下毒潭（浪半径 > 65 时，和未用过的毒潭间距 ≥ 94，每轮最多 4 处，半径 34–50，留存 3.85 秒），潭里的敌人持续受伤；
+   *   后面的浪扫过更早的毒潭时把它炸开（消耗一次），向外卷成扇形毒浪（0.98 秒推进 205，半宽 28 → 95），毒浪不再生成毒潭；
+   *   浪 / 潭 / 毒浪对同一个目标共用 0.5 秒间隔。
+   * 表现数据：tideWaves / tidePools / tideJets（ElementArt → fx-ports tide 绘制）。
+   * @module M03
+   * @feature ES-FUSE-10
+   * @owner Claude（主要开发者，直接推 main；设计 Codex）
+   * @status REVIEW
+   * @contract 每轮最多 4 个毒潭；每个毒潭最多炸一次；毒浪不生成毒潭；同一目标 0.5 秒内最多受一次蚀潮伤害；原地不动也能生成毒潭
+   * @depends M04/hit（融合双元素：潮湿 + 中毒）
+   * @verify tools/test/check-water.mjs（tide）
+   * @evidence pending
+   * @completed pending
+   */
+  updateTide(dt) {
+    const { player, grid, enemies } = this.ctx;
+    const C = TIDE;
+    const t = this.time;
+    const area = player.stats.areaMul;
+    const waves = this.tideWaves || (this.tideWaves = []);
+    let pools = this.tidePools || (this.tidePools = []);
+    let jets = this.tideJets || (this.tideJets = []);
+    if (player.alive) {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this.timer = C.every * player.stats.cooldownMul;
+        this.tideSeq = (this.tideSeq || 0) + 1;
+        waves.push({ x: player.x, y: player.y, start: t, laid: 0, pushed: new Set(), id: this.tideSeq, u: 0, r: C.r0 * area });
+        this.newCast();
+      }
+    }
+    pools = this.tidePools = pools.filter((p) => t - p.start < C.poolLife && (!p.spent || t - p.spent < 0.28));
+    for (let i = waves.length - 1; i >= 0; i--) if (t - waves[i].start >= C.expand) waves.splice(i, 1);
+    jets = this.tideJets = jets.filter((j) => t - j.start < C.jetTime);
+    const base = this.stats.damage * player.stats.damageMul;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    for (const w of waves) {
+      w.u = (t - w.start) / C.expand;
+      w.r = (C.r0 + (C.r1 - C.r0) * (1 - (1 - w.u) ** 1.6)) * area;
+      for (const e of grid.queryCircle(w.x, w.y, w.r + C.band, this._near)) {
+        if (e.dead || Math.abs(dist(e, w) - w.r) >= C.band) continue;
+        this.tideHit(e, base * C.mul.wave, w.x, w.y);
+        if (e.dead || w.pushed.has(e.serial)) continue;
+        w.pushed.add(e.serial);
+        if (w.laid < C.poolMax && w.r > C.poolMinR * area && !pools.some((p) => !p.spent && dist(p, e) < C.poolGap)) {
+          const a = Math.atan2(e.y - w.y, e.x - w.x);
+          pools.push({ x: e.x, y: e.y, a, start: t, id: w.id, r: (34 + 16 * (0.5 + 0.5 * Math.sin(a * 7 + w.id))) * Math.sqrt(area), spent: 0 });
+          w.laid++;
+          this.tidePoolCount = (this.tidePoolCount || 0) + 1; // 测试脚本读取
+        }
+        if (!e.boss) {
+          const d = dist(e, w) || 1, k = C.push * (e.elite ? 0.5 : 1);
+          e.kbX = (k * (e.x - w.x)) / d;
+          e.kbY = (k * (e.y - w.y)) / d;
+        }
+      }
+      for (const p of pools) {
+        if (p.id >= w.id || p.spent || Math.abs(dist(p, w) - w.r) >= C.band + 2) continue;
+        p.spent = t;
+        jets.push({ ox: p.x, oy: p.y, a: Math.atan2(p.y - w.y, p.x - w.x), start: t, u: 0, x: p.x, y: p.y, width: C.jetW0 });
+        this.tideJetCount = (this.tideJetCount || 0) + 1;
+      }
+    }
+    for (const j of jets) {
+      j.u = (t - j.start) / C.jetTime;
+      const v = Math.max(0, (j.u - 0.12) / 0.88), d = C.jetLen * area * (1 - (1 - v) ** 1.45);
+      j.x = j.ox + Math.cos(j.a) * d;
+      j.y = j.oy + Math.sin(j.a) * d;
+      j.width = (C.jetW0 + v * (C.jetW1 - C.jetW0)) * area;
+      const ca = Math.cos(j.a), sa = Math.sin(j.a);
+      for (const e of grid.queryCircle(j.x, j.y, j.width + 40, this._near)) {
+        if (e.dead) continue;
+        const x = e.x - j.x, y = e.y - j.y, side = y * ca - x * sa, along = x * ca + y * sa;
+        if (Math.abs(side) < j.width && Math.abs(along + side * side * 0.005) < 33) this.tideHit(e, base * C.mul.jet, j.ox, j.oy);
+      }
+    }
+    for (const p of pools) {
+      if (p.spent) continue;
+      for (const e of grid.queryCircle(p.x, p.y, p.r, this._near)) if (!e.dead) this.tideHit(e, base * C.mul.pool, p.x, p.y);
+    }
+  }
+
+  // 蚀潮伤害：同一目标 0.5 秒一次（按 serial 区分新一代敌人）
+  tideHit(e, dmg, x, y) {
+    if (e.tideSer !== e.serial) { e.tideSer = e.serial; e.tideNext = 0; }
+    if (this.time < e.tideNext) return;
+    e.tideNext = this.time + TIDE.gap;
+    this.hit(e, dmg, x, y, 0, { small: true });
+  }
+
+  /**
+   * 潮汐环叠浪（Codex 首批试映 docs/art/fusion-review-01.md T-007 / T-008）：
+   *   T-007：每道浪对每只敌人只结算一次（以前用敌人身上单个 novaHit 记最近浪号，相邻浪交替覆盖，30 帧下一轮能打 19 次）。
+   *   T-008（只对未融合的潮汐环；融合配方单独调平）：按敌人独立计数，和潮湿分开存
+   *     单浪（本轮只发 1 道）：首中 100%（击退 55%、头顶留水滴），紧接下一轮再中 130%（完整击退、破滴），随后清空；漏一轮重来
+   *     多浪：同轮第 1 / 2 / 3+ 道 100% / 130% / 170%，非末浪击退 22%，末浪完整击退
+   *     专精近浪：同轮已中三道主浪的敌人，近浪由 50% 提到 100%（引爆水滴），完整击退
+   * 表现数据：w.seq（第几道，近浪 = 4）、e.surgeMark（水滴留到什么时候）、this.surgeFx（命中水花事件）由 ElementArt 画。
+   * @module M03
+   * @feature ES-WATER-02
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 每道浪每只敌人最多一次；叠浪计数按 serial 区分新一代敌人；融合后的潮汐环不吃叠浪倍率；近浪不再触发近浪
+   * @depends M04/hit, M06/ElementArt.wave
+   * @verify tools/test/check-water.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  surgeHit(w, e, px, py) {
+    const time = this.time || 0;
+    let mul = 1;
+    let k = 1;
+    let n = 1;
+    if (!this.fused && !this.fusion) {
+      if (e.surgeSer !== e.serial) { e.surgeSer = e.serial; e.surgeN = 0; e.surgeRound = -9; e.surgeMark = 0; }
+      const single = w.total === 1;
+      if (w.echo) {
+        n = e.surgeRound === w.round && e.surgeN >= 3 ? 4 : 0;
+        mul = n === 4 ? 2 : 1; // × echoMul 0.5 → 100%
+        e.surgeMark = 0;
+      } else {
+        if (single) n = e.surgeN === 1 && e.surgeRound === w.round - 1 ? 2 : 1;
+        else n = e.surgeRound === w.round ? Math.min(3, e.surgeN + 1) : 1;
+        e.surgeN = single && n === 2 ? 0 : n; // 单浪破滴后清空
+        e.surgeRound = w.round;
+        mul = [0, 1, 1.3, 1.7][n];
+        k = single ? (n === 1 ? 0.55 : 1) : (w.seq >= w.total ? 1 : 0.22);
+        const R = this.stats.radius * this.ctx.player.stats.areaMul;
+        e.surgeMark = single && n === 1 ? time + this.stats.cooldown + 0.45
+          : !single && (w.seq < w.total || (this.spec && n === 3 && Math.hypot(e.x - px, e.y - py) <= R * this.mod('echoRadius', 0.65))) ? time + 0.65 : 0;
+      }
+      const fx = this.surgeFx || (this.surgeFx = []);
+      if (n >= 2 && fx.length < 24) fx.push({ x: e.x, y: e.y, at: time, n, boom: n === 4 || (single && n === 2 && !w.echo) });
+    }
+    this.surgeStats = this.surgeStats || { hits: 0 };
+    this.surgeStats.hits++;
+    this.hit(e, w.dmg * mul, px, py, w.kb * k);
   }
 
   /**
@@ -227,6 +382,9 @@ export class Nova extends WeaponBase {
   // 被融合消耗时清理画面上的残留对象
   destroy() {
     if (this.surgeG) this.surgeG.clear();
+    this.tideWaves = [];
+    this.tidePools = [];
+    this.tideJets = [];
     this.pool.forEachActive((w) => w.fire.setVisible(false));
     this.pool.releaseAll();
   }

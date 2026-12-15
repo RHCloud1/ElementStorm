@@ -22,6 +22,7 @@ const STONES_BY_LEVEL = [2, 2, 3, 3, 4];
 // 第四轮评审（docs/art/element-review-04.md ES-VFX-04）：土普通 / 专精都删除常驻绕身小球及光晕；代码保留，改 true 恢复
 const ORBIT_STONES = false;
 const PLATES = 6; // 专精「磐心」受击显形的岩甲片数（每层 2 片）
+const PLATE_SPRITES = false; // 岩甲改由 systems/fx-ports.js 按 Codex 试映绘制；贴图版保留不显示
 const SPIKE_LIFE = 0.5;
 
 export class Guard extends WeaponBase {
@@ -146,7 +147,7 @@ export class Guard extends WeaponBase {
     const color = this.mainColor;
     for (let i = 0; i < PLATES; i++) {
       const p = this.plates[i];
-      const vis = on && i < this.plateN * 2;
+      const vis = PLATE_SPRITES && on && i < this.plateN * 2;
       p.setVisible(vis);
       if (!vis) continue;
       const a = -Math.PI / 2 + (i - (PLATES - 1) / 2) * 0.75 + Math.PI; // 贴身短弧，让出角色正面
