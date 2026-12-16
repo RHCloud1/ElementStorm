@@ -321,6 +321,7 @@ export class GameScene extends Phaser.Scene {
     EndlessRewards.recordFor(run); // T-014：无尽单独的结算记录（主线这时已经结算过）
     Save.flush();
     this.scene.stop('GameOver');
+    this.hudResult(false);
     this.scene.resume();
     this.player.invuln = 2;
     const hud = this.scene.get('Hud');
@@ -543,6 +544,7 @@ export class GameScene extends Phaser.Scene {
     p.sprite.clearTint().setAlpha(1);
     Energy.clearDefeat(this); // T-041：复活了就不再待返
     this.scene.stop('GameOver');
+    this.hudResult(false);
     this.scene.resume();
     this.blast(REVIVE.clearRadius, false);
     return true;
@@ -562,6 +564,7 @@ export class GameScene extends Phaser.Scene {
     if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
     this.time.delayedCall(victory ? 0 : GAME_OVER_DELAY, () => {
       this.scene.pause();
+      this.hudResult(true); // T-056：结算页下面不露战斗 HUD
       this.scene.launch('GameOver', {
         victory,
         time: run.time,
@@ -647,6 +650,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined });
+  }
+
+  // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）
+  hudResult(on) {
+    const hud = this.scene.get('Hud');
+    if (hud && hud.setResultMode && (hud.sys.isActive() || hud.sys.isPaused())) hud.setResultMode(on);
   }
 
   // 结算后回到主菜单（选关、换主武器）

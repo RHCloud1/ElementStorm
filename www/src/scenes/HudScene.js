@@ -118,6 +118,8 @@ export class HudScene extends Phaser.Scene {
 
   create() {
     this.gs = this.scene.get('Game');
+    this.resultMode = false; // T-056：结算页开着时 HUD 藏起来、不收输入（场景实例复用，开局先复位）
+    this.input.enabled = true;
     this.time.delayedCall(400, () => this.showWarnings());
 
     // 暗角：最底层，压暗屏幕四周，把视线集中到中间
@@ -434,6 +436,18 @@ export class HudScene extends Phaser.Scene {
     }).setOrigin(0.5, 0);
     this.warningText = t;
     this.tweens.add({ targets: t, alpha: 0, duration: 800, delay: 7000, onComplete: () => t.destroy() });
+  }
+
+  // T-056：结算页打开时藏起整个战斗 HUD 并停掉它的输入（结算页自己有战报 / 复活 / 菜单入口）；复活 / 续战时恢复。
+  // 开场横幅直接收掉（恢复时不重播），按住的按钮作废
+  setResultMode(on) {
+    if (on) {
+      this.disarmTaps();
+      if (this.banner) { this.tweens.killTweensOf(this.banner); this.banner.destroy(); this.banner = null; }
+    }
+    this.sys.setVisible(!on);
+    this.input.enabled = !on;
+    this.resultMode = on;
   }
 
   showDiscovery(text) {
