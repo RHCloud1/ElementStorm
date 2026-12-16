@@ -32,6 +32,9 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
 
+const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+// HUD 自己每帧刷新按钮：等几帧真实循环再读
+const hudBtn = async () => { await frames(3); return page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { visible: !!h.actBtn.visible, label: h.actLabel ? h.actLabel.text : null }; }); };
 const start = async (data) => {
   await page.evaluate((data) => { const sm = window.__ES.scene; for (const k of ['GameOver', 'Hud', 'Game', 'Menu', 'ActiveTip']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); const g = sm.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; sm.start('Game', data); }, data);
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && window.__ES.scene.getScene('Hud')?.sys.isActive(); }, null, { timeout: 20000, polling: 100 });
@@ -65,7 +68,6 @@ try {
     r.sideEvery = t.mod('sideEvery', 0);
     for (let i = 0; i < 6; i++) { const e = gs.enemies.spawn('slime', gs.player.x + Math.cos(i) * 100, gs.player.y + Math.sin(i) * 100, 1); e.speed = 0; e.hp = e.maxHp = 1e9; }
     window.__step(3);
-    r.btn = !!window.__ES.scene.getScene('Hud').actBtn.visible;
     r.trig = A.trigger();
     r.galeT = +A.galeT.toFixed(2); r.cd = +A.cd.toFixed(2);
     window.__step(20);
@@ -81,7 +83,7 @@ try {
     window.__step(4);
     return r;
   });
-  await page.waitForTimeout(200);
+  R.wind.btn = await hudBtn();
   await page.screenshot({ path: `${out}/active-awaken-wind.png` });
 
   // ---- B 主冰 ----
@@ -102,11 +104,10 @@ try {
     r.lances = o.lances || 0;
     r.applied2 = window.__awaken('ice.offense');
     r.cd2 = A.cfg && A.cfg.act.cd;
-    r.btn = !!window.__ES.scene.getScene('Hud').actBtn.visible;
     window.__step(3);
     return r;
   });
-  await page.waitForTimeout(200);
+  R.ice.btn = await hudBtn();
   await page.screenshot({ path: `${out}/active-awaken-ice.png` });
 
   // ---- C 副冰先占主动，主风觉醒 ----
@@ -173,7 +174,8 @@ try {
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.openActiveTip = (cfg) => { g.__tip2 = cfg.key; }; window.__ES.scene.getScene('Menu').continueRun(); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old; }, null, { timeout: 20000, polling: 100 });
-  R.resume.after = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.update(0, 1000 / 30); return { cfg: gs.actives.cfg && gs.actives.cfg.name, cd: +gs.actives.cd.toFixed(2), tip: gs.__tip2 || (gs.activeTip && gs.activeTip.key) || null, btn: !!window.__ES.scene.getScene('Hud').actBtn.visible }; });
+  R.resume.after = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.update(0, 1000 / 30); return { cfg: gs.actives.cfg && gs.actives.cfg.name, cd: +gs.actives.cd.toFixed(2), tip: gs.__tip2 || (gs.activeTip && gs.activeTip.key) || null }; });
+  R.resume.after.btn = (await hudBtn()).visible;
 
   // ---- H 更新前开的局（快照没有 formVer）----
   R.legacy = await page.evaluate(async () => {
@@ -196,13 +198,13 @@ try {
 const W = R.wind || {}, I = R.ice || {}, C = R.occupied || {}, D = R.starterFirst || {}, E = R.stageSpec || {}, F = R.endless || {}, G = R.resume || {}, H = R.legacy || {};
 A(W.routes && W.routes.join() === 'wind.offense:风暴群,wind.defense:破阵风暴', `主风：觉醒二选一 风暴群 / 破阵风暴（${W.routes}）`);
 A(W.applied && W.cfg && W.cfg.name === '破阵风暴' && W.cfg.cd === 5.5 && W.cfg.dur === 1.65 && W.tip === 'tornado.active', `主风一觉：破阵风暴、冷却 5.5、持续 1.65、教学排上（${JSON.stringify(W.cfg)} / ${W.tip}）`);
-A(W.btn && W.trig && W.galeT > 0 && W.cd === 5.5 && W.pushed > 0, `主风：按钮显示、能放、推开怪（${JSON.stringify({ btn: W.btn, trig: W.trig, galeT: W.galeT, cd: W.cd, pushed: W.pushed })}）`);
+A(W.btn && W.btn.visible && W.trig && W.galeT > 0 && W.cd === 5.5 && W.pushed > 0, `主风：按钮显示、能放、推开怪（${JSON.stringify({ btn: W.btn, trig: W.trig, galeT: W.galeT, cd: W.cd, pushed: W.pushed })}）`);
 A(W.sideEvery === 0 && W.sideGusts === 0, '主风新局：没有自动侧风');
 A(W.applied2 && W.cfg2 && W.cfg2.dur === 2 && W.cfg2.cd === 5.5 && W.cdKept && W.trig2 && W.galeT2 === 2, `主风二觉：持续 2 秒、冷却不变、不刷新剩余冷却（${JSON.stringify(W.cfg2)}）`);
 A(W.specCardForStarter === false, '起始技能不出专精卡');
 A(I.routes && I.routes.join() === 'ice.defense:冰锥环阵,ice.offense:寒潮封界', `主冰：觉醒二选一 冰锥环阵 / 寒潮封界（${I.routes}）`);
 A(I.applied && I.cfg && I.cfg.name === '寒潮封界' && I.cfg.cd === 32 && I.trig && I.frozen === 4 && I.lanceEvery === 0 && I.lances === 0, `主冰一觉：寒潮封界冷却 32、冻住、没有裂晶（${JSON.stringify(I)}）`);
-A(I.applied2 && I.cd2 === 28 && I.btn, `主冰二觉：冷却 28、按钮在（${I.cd2}）`);
+A(I.applied2 && I.cd2 === 28 && I.btn && I.btn.visible, `主冰二觉：冷却 28、按钮在（${I.cd2}）`);
 A(C.okSpec && (!C.cardRoutes || !C.cardRoutes.includes('wind.defense')) && C.hint && C.hint.includes('主动位已被「寒潮封界」占用'), `副冰占主动：风守不出现、写明被占用（${JSON.stringify(C)}）`);
 A(C.forced === false && C.def === true && C.holder === '寒潮封界', '副冰占主动：硬选风守不生效，默认风暴群照常能选');
 A(D.specs && D.specs.some((s) => s.id === 'tornado' && !s.active && s.hint.includes('主动位已被「寒潮封界」占用')) && !D.specs.some((s) => s.active), `主冰有寒潮：副风只出自动专精、写明主动位被占（${JSON.stringify(D.specs)}）`);
