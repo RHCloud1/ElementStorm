@@ -76,6 +76,29 @@ export class PickupSystem {
   dropChest(x, y, relic = false) {
     const it = this.place('chest', PICKUPS.chest, x, y, 60);
     if (it) it.relic = relic;
+    this.chestEvent = true;
+  }
+
+  // T-040 场上还没捡的宝箱（继续游戏用）：相对主角的位置、剩余寿命、遗物标记。其他道具不存
+  saveChests() {
+    const p = this.player;
+    const out = [];
+    this.pool.forEachActive((it) => {
+      if (it.kind === 'chest' && it.life > 0) out.push({ dx: Math.round(it.bx - p.x), dy: Math.round(it.by - p.y), life: Math.round(it.life * 100) / 100, relic: !!it.relic });
+    });
+    return out;
+  }
+
+  // 按快照放回（旧快照没有这个字段 = 不放，不猜数量）；剩余寿命照存档，不重置
+  loadChests(list) {
+    if (!Array.isArray(list)) return;
+    const p = this.player;
+    for (const c of list) {
+      if (!(c.life > 0)) continue;
+      const it = this.place('chest', PICKUPS.chest, p.x + (c.dx || 0), p.y + (c.dy || 0), c.life);
+      if (it) it.relic = !!c.relic;
+    }
+    this.chestEvent = false;
   }
 
   place(kind, def, x, y, life) {
@@ -111,6 +134,7 @@ export class PickupSystem {
       p.heal(p.stats.maxHp * def.ratio);
     } else if (kind === 'chest') {
       // 精英宝箱：遗物三选一（ES-RELIC-01，GameScene 下一帧打开；遗物满了改成免费升级）；Boss 宝箱：一次免费升级
+      this.chestEvent = true; // T-040：GameScene 这一帧立刻拍快照（捡过的箱子不会在续局时重生）
       if (it && it.relic && this.scene.relics && !this.scene.relics.full) this.scene.relicPending = (this.scene.relicPending || 0) + 1;
       else this.xp.pending++;
     } else if (kind === 'bomb') {

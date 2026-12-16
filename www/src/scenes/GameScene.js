@@ -258,11 +258,16 @@ export class GameScene extends Phaser.Scene {
       this.endRun(true); // 关底 Boss 被击败
       return;
     }
-    // 进行中一局的快照（继续游戏）
+    // 进行中一局的快照（继续游戏）；宝箱掉落 / 被捡的那一帧立刻写盘（T-040）
+    let now = false;
+    if (this.pickups.chestEvent) {
+      this.pickups.chestEvent = false;
+      if (!this.trial) { this.snapT = 0; now = true; }
+    }
     this.snapT -= dt;
     if (this.snapT <= 0 && !this.trial) {
       this.snapT = SNAP_EVERY;
-      Save.setRun(snapshot(this));
+      Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
     else if (this.xp.pending > 0) this.openLevelUp();
@@ -360,7 +365,7 @@ export class GameScene extends Phaser.Scene {
     });
     if (!got) return;
     // T-039：记录和快照同一次写盘（活着：拍快照一起写；同帧死亡：endRun 清快照时一起写）
-    if (this.player.alive) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this)); }
+    if (this.player.alive) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this)); this.pickups.chestEvent = false; }
     for (const t of got.tiers) {
       const extra = t.firsts.map((at) => `首次：${FIRSTS[at].name}`).join(' · ');
       if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${t.at}:00：${EndlessRewards.matText(t.add)}${extra ? ' · ' + extra : ''}（结束时入账）`);

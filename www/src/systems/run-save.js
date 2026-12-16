@@ -1,7 +1,8 @@
 // 进行中一局的存档（用户：每次进去可以接着上次的玩）：GameScene 每几秒拍一次快照写进 Save.run，
 // 下次打开游戏在主菜单点"继续"就用 restore() 把这一局的构筑和进度恢复出来。
 // 存：关卡、主武器、时间 / 击杀 / 等级 / 经验 / 待选升级、本局金币 / 复活 / 清场次数、技能（等级、融合）、被消耗的元素、
-//     属性被动、生命、碰撞减伤、Boss 进度。不存场上的怪和掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
+//     属性被动、生命、碰撞减伤、Boss 进度、场上没捡的宝箱（T-040：相对位置 + 剩余寿命 + 遗物标记）。
+//     不存场上的怪和其他掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
 import { PAIRS, pairByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
@@ -53,6 +54,7 @@ export function snapshot(gs) {
     passives: [...gs.upgrades.passives],
     relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
     relicPending: gs.relicPending || 0,
+    chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
@@ -160,6 +162,7 @@ export function restore(gs, snap) {
     u.blockedPairs = new Set(snap.draft.blockedPairs || []); // 本局屏蔽的融合（ES-DRAFT-03），旧快照没有 = 空
   }
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
+  if (gs.pickups) gs.pickups.loadChests(snap.chests);
   gs.upgrades.recalcPlayer();
   const p = gs.player;
   p.hp = Math.min(p.stats.maxHp, Math.max(1, snap.hp));
