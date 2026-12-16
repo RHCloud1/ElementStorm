@@ -139,7 +139,8 @@ const F = report.forty || {};
 A(F.endless && F.endless.includes('心 +'), `40 分钟有风暴之心（${F.endless}）`);
 A(F.gold && F.gold.startsWith('+234567') && F.goldLeft >= F.labelRight + 20, `六位数金币缩小不挤标签（${F.gold}，数字左 ${F.goldLeft} / 标签右 ${F.labelRight}）`);
 const FI = report.firsts || {};
-A(FI.has && FI.open && FI.open.includes('风暴晶核') && FI.closed, `首次奖励点开有名字、再点收起（${FI.open}）`);
+// 10 分钟晶核在第一局已经领过（首次奖励全档一次），40 分钟这局剩 15 / 20 / 30 分钟三项
+A(FI.has && FI.open && FI.open.includes('30 分钟') && !FI.open.includes('风暴晶核') && FI.closed, `首次奖励点开有名字（已领过的不再列）、再点收起（${FI.open}）`);
 
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report }, null, 1));
