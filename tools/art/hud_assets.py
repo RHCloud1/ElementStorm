@@ -6,6 +6,9 @@
                                    格序 = index.json entries 里 frame 不为空的顺序（火焰旋风 frame 为空，继续用上面的独立图），
                                    和 www/src/config/fusion-art.js 的 FUSION_ART_FRAME 一一对应（测试核对）。
                                    融合只出现在副格（最大约 52 逻辑像素），128 够用；逐格按 418 裁，不跨格采样。
+  www/assets/hud/resources.png      T-047 / T-050 资源图标 4×1，每格 128（Codex docs/art/resources-01/resources.png 母图 1254，
+                                   按 README 的矩形裁，等比居中放进方形、保留透明边）：格序 0 精华 1 结晶 2 风暴之心 3 风暴晶核。
+                                   详情最大 64 逻辑像素，128 够用；母图和示意图不进 APK。
 需要 Pillow（本机没有 → GitHub Actions art.yml 里跑，产物下载回来提交）。用法（仓库根目录）：python3 tools/art/hud_assets.py
 """
 import json
@@ -43,6 +46,23 @@ def fusions():
     print('fusions', len(entries), [e['key'] for e in entries])
 
 
+RCELL = 128
+# docs/art/resources-01/README.md：左上原点矩形（x, y, 宽, 高）
+RESOURCES = [('essence', 140, 39, 361, 564), ('crystal', 680, 52, 473, 538), ('heart', 55, 661, 545, 536), ('cores', 652, 649, 540, 555)]
+
+
+def resources():
+    """资源图标：每个矩形等比缩进 RCELL 方格居中（不拉伸、不裁边）"""
+    src = Image.open(os.path.join(ROOT, 'docs', 'art', 'resources-01', 'resources.png')).convert('RGBA')
+    atlas = Image.new('RGBA', (RCELL * len(RESOURCES), RCELL), (0, 0, 0, 0))
+    for i, (name, x, y, w, h) in enumerate(RESOURCES):
+        k = RCELL / max(w, h)
+        cell = src.crop((x, y, x + w, y + h)).resize((max(1, round(w * k)), max(1, round(h * k))), Image.LANCZOS)
+        atlas.paste(cell, (i * RCELL + (RCELL - cell.width) // 2, (RCELL - cell.height) // 2), cell)
+    atlas.save(os.path.join(OUT, 'resources.png'), optimize=True)
+    print('resources', [r[0] for r in RESOURCES])
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     src = Image.open(os.path.join(ROOT, 'docs', 'art', 'hud-elements-v1.png')).convert('RGBA')
@@ -65,6 +85,7 @@ def main():
     for f in ('life', 'power', 'area', 'haste'):
         shutil.copy(os.path.join(ROOT, 'docs', 'art', 'hud-v5', f + '.svg'), os.path.join(OUT, 'passive-' + f + '.svg'))
     fusions()
+    resources()
     print('ok', sorted(os.listdir(OUT)))
 
 
