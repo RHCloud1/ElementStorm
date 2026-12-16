@@ -216,8 +216,15 @@ export class UpgradeSystem {
     const base = {
       kind: 'awaken', id: inst.id, tier: tier + 1, level: 0, isNew: false, color: elc.color, icon: elc.name, weight: FUSION_WEIGHT,
     };
+    let blockedNote = '';
     if (tier === 0 && !inst.route) {
-      const routes = offeredRoutes(inst.id);
+      // D25：给主动的路线（冰攻 / 风守）在主动位被副技能占了时不能选，标明原因；另一条非主动路线照常给（不会死选）
+      const holder = this.activeHolder();
+      // 更新前开的局（legacyForm）：卡上照旧给旧的自动路线
+      const all = offeredRoutes(inst.id).map((r) => (inst.legacyForm && r.legacy ? { ...r, tiers: r.legacy } : r));
+      const routes = all.filter((r) => !(r.tiers[0].active && holder));
+      const blocked = all.filter((r) => r.tiers[0].active && holder);
+      if (blocked.length) blockedNote = blocked.map((r) => `${ROUTE_NAMES[r.dir]}「${r.tiers[0].name}」不可选：主动位已被「${holder}」占用`).join('；');
       if (routes.length > 1) {
         out.push({
           ...base,
@@ -228,14 +235,20 @@ export class UpgradeSystem {
         });
         return;
       }
+      if (routes.length === 1 && !routes[0].star) { // 只剩一条非默认路线（理论上不会：默认路线都不给主动）
+        const r = routes[0];
+        out.push({ ...base, route: r.id, awaken: r.tiers[0], name: `${inst.def.name} · ${r.tiers[0].name}`, desc: r.tiers[0].desc, hint: `起始技能专属觉醒 1/${m.awaken.length}${blockedNote ? ' · ' + blockedNote : ''}`, blockedNote });
+        return;
+      }
     }
     const route = inst.route || defaultRoute(inst.id);
-    const cfg = awakenDef(inst.id, route, tier);
+    const cfg = awakenDef(inst.id, route, tier, !!inst.legacyForm);
     if (!cfg) return; // 未知路线（旧档兼容问题）：不再出卡
     out.push({
       ...base, route, awaken: cfg,
       name: `${inst.def.name} · ${cfg.name}`, desc: cfg.desc,
-      hint: `起始技能专属觉醒 ${tier + 1}/${m.awaken.length}`,
+      hint: `起始技能专属觉醒 ${tier + 1}/${m.awaken.length}${blockedNote ? ' · ' + blockedNote : ''}`,
+      blockedNote: blockedNote || undefined,
     });
   }
 
@@ -247,11 +260,13 @@ export class UpgradeSystem {
     if (inst.awaken !== choice.tier - 1) return false;
     const route = choice.route || inst.route || defaultRoute(inst.id);
     if (inst.route && inst.route !== route) return false;
-    const cfg = awakenDef(inst.id, route, inst.awaken);
+    const cfg = awakenDef(inst.id, route, inst.awaken, !!inst.legacyForm);
     if (!cfg) return false;
+    if (cfg.active && this.activeHolder()) return false; // 主动位已被占用：不生效（选卡前已标明）
     inst.route = route;
     inst.awakenWith(cfg);
     this.note('awaken', `觉醒 ${cfg.name}`);
+    if (cfg.active && inst.activeCfg && this.onActive) this.onActive(inst.activeCfg); // 首次获得主动 → 教学（第二档不再播）
     return true;
   }
 
@@ -324,9 +339,11 @@ export class UpgradeSystem {
         hint: (Save.data.specPref === cfg.key ? '预选方向 · ' : '') + `专精名额 ${this.specCount()}/${caps.specs}` + (forfeits.length ? ` · 放弃 ${forfeits.length} 种融合` : ''),
         weight: FUSION_WEIGHT,
       });
-      // 主动专精（ES-ACT-01）：和上面的自动专精二选一，每局最多一个主动
+      // 主动专精（ES-ACT-01）：和上面的自动专精二选一，每局最多一个主动（D25：起始技能觉醒给的主动也占这个位）
       const act = ACTIVE_SPECS[inst.id];
-      if (act && !this.hasActive() && caps.actives > 0) {
+      const holder = this.activeHolder();
+      if (act && holder) out[out.length - 1].hint += ` · 主动「${act.name}」不可选：主动位已被「${holder}」占用`;
+      if (act && !holder && caps.actives > 0) {
         out.push({
           kind: 'spec', id: inst.id, spec: act, level: 0, isNew: false,
           name: `${inst.def.name} · ${act.name}`, desc: act.desc, color: elc.color, icon: elc.name,
@@ -338,10 +355,18 @@ export class UpgradeSystem {
     }
   }
 
-  // 本局是否已经有主动专精（每局最多一个主动位）
+  // 本局是否已经有主动（每局最多一个主动位：副技能主动专精，或 D25 起始技能觉醒给的主动）
   hasActive() {
-    for (const inst of this.weapons.owned.values()) if (inst.spec && inst.spec.active) return true;
-    return false;
+    return !!this.activeHolder();
+  }
+
+  // 占着主动位的那个主动的名字（没有返回 null）
+  activeHolder() {
+    for (const inst of this.weapons.owned.values()) {
+      if (inst.spec && inst.spec.active) return inst.spec.name;
+      if (inst.activeCfg) return inst.activeCfg.name;
+    }
+    return null;
   }
 
   // 专精这个技能后本局再也拿不到的融合配方名（没被屏蔽、另一种元素还能学或已在手上且没融合 / 专精）

@@ -35,7 +35,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
   panel.fillStyle(0x0c1325, 0.98).fillRoundedRect(40, y, 640, h, 18);
   panel.lineStyle(2, 0x35415b).strokeRoundedRect(40, y, 640, h, 18);
   label(scene, 62, y + 36, '主技', 22, '#e4bb71', 60, true);
-  const form = main?.awaken ? awakenDef(main.id, main.route, main.awaken - 1)?.name : '';
+  const form = main?.awaken ? awakenDef(main.id, main.route, main.awaken - 1, !!main.legacyForm)?.name : '';
   const name = main ? main.def.name + '  Lv.' + main.level + (form ? ' · ' + form : '') : '未装备';
   label(scene, 130, y + 36, name, 26, '#fff0c7', 360, true);
   if (pages > 1) {

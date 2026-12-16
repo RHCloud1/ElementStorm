@@ -8,6 +8,7 @@ import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
 import { studyBonus } from '../config/study.js';
 import { Save } from '../systems/save.js';
+import { specDef } from '../config/specs.js';
 
 const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
@@ -42,6 +43,12 @@ export class WeaponBase {
       else m[k] = v;
     }
     this.awakenDmg *= cfg.dmgMul ?? 1;
+    // D25：觉醒给主动（冰攻寒潮封界 / 风守破阵风暴）——和副技能主动专精同一份配置，第二档只改同一个按钮的参数
+    if (cfg.active) {
+      const base = specDef(cfg.active);
+      if (base) this.activeCfg = { ...base, act: { ...base.act }, fromAwaken: true };
+    }
+    if (cfg.activeMods && this.activeCfg) this.activeCfg = { ...this.activeCfg, act: { ...this.activeCfg.act, ...cfg.activeMods } };
     this.awaken++;
   }
 

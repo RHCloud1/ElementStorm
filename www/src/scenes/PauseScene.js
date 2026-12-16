@@ -330,7 +330,7 @@ export class PauseScene extends Phaser.Scene {
     const el = def.element || def.mainElement;
     let title = def.name, tag, desc, note = null;
     if (key === 'starter') {
-      const a = inst.awaken ? awakenDef(inst.id, inst.route, inst.awaken - 1) : null;
+      const a = inst.awaken ? awakenDef(inst.id, inst.route, inst.awaken - 1, !!inst.legacyForm) : null;
       tag = `起始 · ${elName(el)}${a ? ' · ' + a.name : ''} · Lv.${inst.level}`;
       desc = def.desc + (a ? `\n觉醒「${a.name}」：${a.desc}` : '');
     } else if (inst.fusion) {

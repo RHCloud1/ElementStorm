@@ -9,9 +9,9 @@ export const RESEARCH_XP = [20000, 60000, 150000, 320000, 600000, 1000000, 16000
 
 // 元素 -> [{ lv, route?, text }]
 export const RESEARCH_UNLOCKS = {
-  ice: [{ lv: 3, route: 'ice.offense', text: '觉醒形态 冰 · 攻势' }],
+  ice: [{ lv: 3, route: 'ice.offense', text: '觉醒形态 冰 · 攻势（主动「寒潮封界」）' }],
   water: [{ lv: 3, route: 'water.offense', text: '觉醒形态 水 · 攻势' }],
-  wind: [{ lv: 3, route: 'wind.defense', text: '觉醒形态 风 · 守势' }],
+  wind: [{ lv: 3, route: 'wind.defense', text: '觉醒形态 风 · 守势（主动「破阵风暴」）' }],
   poison: [{ lv: 3, route: 'poison.defense', text: '觉醒形态 毒 · 守势' }],
   void: [{ lv: 3, route: 'void.defense', text: '觉醒形态 暗 · 守势' }],
 };

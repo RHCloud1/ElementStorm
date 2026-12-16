@@ -39,7 +39,10 @@ export class ActiveSkills {
 
   // 当前的主动专精配置（没有返回 null）
   get cfg() {
-    for (const inst of this.gs.weapons.owned.values()) if (inst.spec && inst.spec.active) return inst.spec;
+    for (const inst of this.gs.weapons.owned.values()) {
+      if (inst.spec && inst.spec.active) return inst.spec;
+      if (inst.activeCfg) return inst.activeCfg; // D25：起始技能觉醒给的主动
+    }
     return null;
   }
 

@@ -63,8 +63,12 @@ export const MAIN_WEAPONS = [
       { name: '风暴群', desc: '龙卷风 +1、变大 ×1.2，伤害 ×1.3', mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 1.3 },
       { name: '风暴眼', desc: '龙卷风更大（×1.35）、吹得更远，结束时分裂成两个小龙卷风继续推进，伤害 ×1.4', mods: { radiusMul: 1.35, pushMul: 1.3, split: true }, dmgMul: 1.4 }, // 用户：风的和普通区别不大
     ],
-    // 设计指导 §2 风的守势（框架）：不吸怪
+    // 风的守势 · D25（负责人确认，T-076）：第一次觉醒就给主动「破阵风暴」（和副技能主动专精同一套按钮 / 冷却 / 教学），
+    // 第二次只强化同一个按钮（持续 1.65 → 2 秒，冷却不变）。旧的自动路线「侧风 → 开路」只留给更新前开的局续玩（legacy）。
     alt: { route: 'defense', offer: false, awaken: [
+      { name: '破阵风暴', desc: '获得主动按钮「破阵」：身边狂风 1.65 秒，把靠近的敌人推开（移动时往两侧分开），每只一次，冷却 5.5 秒', active: 'tornado.active', mods: {}, dmgMul: 1 },
+      { name: '破阵风暴 · 强化', desc: '同一个按钮：每次狂风持续 1.65 → 2 秒，同一只敌人仍只推一次，冷却不变', activeMods: { dur: 2 }, mods: {}, dmgMul: 1 },
+    ], legacy: [
       { name: '侧风', desc: '每 1.2 秒沿移动方向两侧各刮一道侧风，把两边的怪往外吹开（正后方护不到），伤害 ×1.2', mods: { sideEvery: 1.2, sideReach: 200, sideLen: 130, sidePush: 260, sideMul: 0.8 }, dmgMul: 1.2 },
       { name: '开路', desc: '侧风之后在前方缺口两边再推一次，把挡路的怪推出路线，伤害 ×1.2', mods: { openPath: 1, openPush: 240 }, dmgMul: 1.2 },
     ] } },
@@ -73,8 +77,12 @@ export const MAIN_WEAPONS = [
       { name: '冰锥环阵', desc: '冰锥 +2、变大，伤害 ×1.2', mods: { countAdd: 2, sizeMul: 1.2 }, dmgMul: 1.2 },
       { name: '极寒新星', desc: '每 3 秒爆出一圈寒潮，把周围的敌人冻住，伤害 ×1.3', mods: { frostNova: 3, novaRadius: 210 }, dmgMul: 1.3 },
     ],
-    // 设计指导 §2 冰的攻势（框架）：射出期间环上留下真实挡弹缺口，没有冻结目标时冰锥不射
+    // 冰的攻势 · D25（负责人确认，T-077）：第一次觉醒就给主动「寒潮封界」（同副技能主动专精），第二次只强化同一个按钮
+    // （冷却 32 → 28 秒，冻结时长不变）。基础冰锥挡弹照旧，不叠裂晶 / 棱枪 / 冰守新星。旧的「裂晶 → 棱枪」只留给更新前开的局续玩（legacy）。
     alt: { route: 'offense', offer: false, awaken: [
+      { name: '寒潮封界', desc: '获得主动按钮「寒潮」：冻住战场上已出现的普通敌人 3 秒、精英 1.5 秒，首领只减速，冷却 32 秒', active: 'orbit.active', mods: {}, dmgMul: 1 },
+      { name: '寒潮封界 · 强化', desc: '同一个按钮：冷却 32 → 28 秒，冻结时长不变', activeMods: { cd: 28 }, mods: {}, dmgMul: 1 },
+    ], legacy: [
       { name: '裂晶', desc: '每 2 秒取一枚外轨冰锥射向冻住的敌人，命中后碎裂、向前扇射碎晶，伤害 ×1.2', mods: { lanceEvery: 2, lanceRange: 320, lanceMul: 2.5, fanCount: 5, fanLen: 170, fanMul: 0.8 }, dmgMul: 1.2 },
       { name: '棱枪', desc: '冰锥变成棱枪，穿透路上的敌人，碎晶更多更远，伤害 ×1.3', mods: { lancePierce: 1, fanCount: 7, fanLen: 220 }, dmgMul: 1.3 },
     ] } },
@@ -124,7 +132,7 @@ export function routesOf(skillId) {
   const m = mainDef(skillId);
   if (!m || !m.awaken) return [];
   const out = [{ id: `${m.el}.${m.route}`, dir: m.route, star: true, offer: true, tiers: m.awaken }];
-  if (m.alt) out.push({ id: `${m.el}.${m.alt.route}`, dir: m.alt.route, star: false, offer: m.alt.offer !== false, tiers: m.alt.awaken });
+  if (m.alt) out.push({ id: `${m.el}.${m.alt.route}`, dir: m.alt.route, star: false, offer: m.alt.offer !== false, tiers: m.alt.awaken, legacy: m.alt.legacy || null });
   return out;
 }
 
@@ -134,10 +142,17 @@ export function defaultRoute(skillId) {
   return r ? r.id : null;
 }
 
-// 第 tier 档（0 起）觉醒定义；路线未知 / 档位越界返回 null
-export function awakenDef(skillId, routeId, tier) {
+// 第 tier 档（0 起）觉醒定义；路线未知 / 档位越界返回 null。legacy = 更新前开的局（D25 之前的自动路线，只用于续局）
+export function awakenDef(skillId, routeId, tier, legacy = false) {
   const r = routesOf(skillId).find((x) => x.id === routeId);
-  return (r && r.tiers[tier]) || null;
+  if (!r) return null;
+  return ((legacy && r.legacy ? r.legacy : r.tiers)[tier]) || null;
+}
+
+// 这条路线新局是否给主动（D25：冰攻 / 风守第一次觉醒就给主动按钮）
+export function routeActive(skillId, routeId) {
+  const c = awakenDef(skillId, routeId, 0);
+  return (c && c.active) || null;
 }
 
 // 第一次觉醒时可选的路线（offer 关掉的不出）

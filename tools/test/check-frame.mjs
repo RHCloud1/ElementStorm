@@ -35,7 +35,7 @@ await page.evaluate(() => {
   gs.bosses.update = () => {};
   gs.openLevelUp = () => {};
   gs.player.stats.maxHp = gs.player.hp = 1e7;
-  window.__only = async (id, route, tiers) => {
+  window.__only = async (id, route, tiers, legacy = false) => {
     const { awakenDef } = await import('./src/config/mains.js');
     gs.enemies.releaseAll();
     const w = gs.weapons;
@@ -45,7 +45,8 @@ await page.evaluate(() => {
     w.add(id);
     const inst = w.owned.get(id);
     inst.level = 5;
-    for (let i = 0; i < tiers; i++) { inst.route = route; inst.awakenWith(awakenDef(id, route, i)); }
+    for (let i = 0; i < tiers; i++) { inst.route = route; inst.awakenWith(awakenDef(id, route, i, legacy)); }
+    inst.legacyForm = legacy || undefined;
     return null;
   };
   window.__slime = (x, y) => { const e = gs.enemies.spawn('slime', x, y, 1e6); e.speed = 0; return e; };
@@ -60,7 +61,7 @@ report.routes = await page.evaluate(async () => {
 });
 report.ice = await page.evaluate(async () => {
   const gs = window.__ES.scene.getScene('Game');
-  await window.__only('orbit', 'ice.offense', 1);
+  await window.__only('orbit', 'ice.offense', 1, true); // D25 起新局冰攻走主动，裂晶只给更新前开的局续玩
   const o = gs.weapons.owned.get('orbit');
   const e = window.__slime(gs.player.x + 220, gs.player.y);
   gs.combat.status.freeze(e, 99);
@@ -82,7 +83,7 @@ report.water = await page.evaluate(async () => {
 });
 report.wind = await page.evaluate(async () => {
   const gs = window.__ES.scene.getScene('Game');
-  await window.__only('tornado', 'wind.defense', 1);
+  await window.__only('tornado', 'wind.defense', 1, true); // D25 起新局风守走主动，侧风只给更新前开的局续玩
   const t = gs.weapons.owned.get('tornado');
   t.timer = 99; // 不放龙卷风，只看侧风
   gs.player.facingX = 1; gs.player.facingY = 0;

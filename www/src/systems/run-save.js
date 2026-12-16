@@ -27,6 +27,8 @@ export function snapshot(gs) {
       result: !!(inst.fusion && inst.fusion.result === inst.id),
       awaken: inst.awaken || 0,
       route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
+      formVer: 2,                                // D25：2 = 冰攻 / 风守走主动；旧快照没有这个字段 = 按旧的自动路线续玩
+      legacy: inst.legacyForm || undefined,      // 更新前开的局：本局一直按旧路线
       spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
@@ -80,12 +82,15 @@ export function snapshot(gs) {
  * @completed pending
  */
 function replayAwaken(inst, s, warn) {
+  // D25：更新前开的局（快照没有 formVer）本局一直按旧规则：冰攻 / 风守用旧的自动路线（裂晶 / 棱枪、侧风 / 开路）
+  if (s.legacy || s.formVer === undefined) inst.legacyForm = true;
   if (s.awaken > 0) {
     const route = s.route || defaultRoute(s.id);
-    const ok = route && Array.from({ length: s.awaken }, (_, i) => awakenDef(s.id, route, i)).every(Boolean);
+    const legacy = !!inst.legacyForm;
+    const ok = route && Array.from({ length: s.awaken }, (_, i) => awakenDef(s.id, route, i, legacy)).every(Boolean);
     if (ok) {
       inst.route = route;
-      for (let i = 0; i < s.awaken; i++) inst.awakenWith(awakenDef(s.id, route, i));
+      for (let i = 0; i < s.awaken; i++) inst.awakenWith(awakenDef(s.id, route, i, legacy));
     } else {
       inst.route = s.route || null;
       inst.awaken = s.awaken;
