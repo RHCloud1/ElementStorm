@@ -213,8 +213,9 @@ export class Behaviors {
     const g = this.tele;
     g.clear();
     for (const e of this._tele) {
-      if (e.dead) continue;
       const b = e.def.behavior;
+      // 同一帧里死了又被对象池复用成别的怪（例如爆炸连带打死精英、分裂出的小怪接手这个对象）：没有行为就不画
+      if (e.dead || !b) continue;
       if (b.type === 'charger') {
         const L = b.dashSpeed * b.dashTime;
         const k = 1 - e.bT / b.windup;
