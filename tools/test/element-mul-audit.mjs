@@ -56,7 +56,7 @@ try {
     const base = t.def;
     const clean = (def) => {
       t.def = def; t.boss = !!def.boss; t.elite = false; t.dead = false; t.maxHp = t.hp = 1e9;
-      t.poison = 0; t.poisonTime = 0; t.blindT = 0; t.brittleT = 0; t.soakT = 0; t.wardEl = null; t.rustT = 0; t.wet = 0; t.burn = 0; t.chill = 0; t.frozen = 0; t.shock = 0;
+      t.poison = 0; t.poisonTime = 0; t.blindT = 0; t.brittleT = 0; t.soakT = 0; t.wardEl = null; t.rustT = 0; t.wet = 0; t.burnTime = 0; t.burnStacks = 0; t.burnTick = 0; t.chill = 0; t.frozen = 0; t.shock = 0; // 上一格留下的灼烧会让冰触发融化
     };
     const dmg = (def, el, bias, prep) => { clean(def); if (prep) prep(t); C.elementBias = bias; noted = null; C.damage(t, 100, { fx: el, small: true }); return +(1e9 - t.hp).toFixed(4); };
     // 现行规则（独立照配置算一遍，用来对实测）
