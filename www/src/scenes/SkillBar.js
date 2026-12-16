@@ -45,6 +45,7 @@ export function loadHudAssets(scene) {
   L.spritesheet('hud-elements', 'assets/hud/elements.png', { frameWidth: 192, frameHeight: 192 });
   L.image('hud-fusion-fire-wind', 'assets/hud/fusion-fire-wind.png');
   L.spritesheet(FUSION_ATLAS.key, 'assets/hud/fusions.png', { frameWidth: FUSION_ATLAS.cell, frameHeight: FUSION_ATLAS.cell });
+  L.spritesheet('hud-resources', 'assets/hud/resources.png', { frameWidth: 128, frameHeight: 128 }); // T-047 资源图标：精华 / 结晶 / 风暴之心 / 晶核（StudyScene RES_FRAME）
   // 框按 2 倍显示尺寸栅格化（无尽副格 60 → 128；起始菱形 112 → 256），角标 64×44
   for (const k of SVG_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'frame-starter' ? { width: 256, height: 256 } : { width: 128, height: 128 });
   for (const k of BADGE_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'badge-level' ? { width: 64, height: 64 } : { width: 128, height: 88 });

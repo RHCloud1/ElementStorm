@@ -36,6 +36,12 @@ export function tierReward(k) {
   return k <= TIERS.length ? TIERS[k - 1] : LOOP[(k - TIERS.length - 1) % LOOP.length];
 }
 
+// 某种材料最早在无尽第几分钟产出（研修页「首次产出」，T-047）；表里没有 = null
+export function firstTierMinute(m) {
+  for (let k = 1; k <= TIERS.length + LOOP.length; k++) if (tierReward(k)[m]) return k * TIER_EVERY;
+  return null;
+}
+
 // 首次达成的额外奖励（全档一次，独立无尽和通关续战共享）：cores = 风暴晶核；flag = 只存达成标记（外观 / 页面做好后补领）
 export const FIRSTS = {
   5: { flag: 'breakthroughInfo', name: '解锁研究院的突破说明' },
