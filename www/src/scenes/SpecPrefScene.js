@@ -8,7 +8,7 @@ import { Save } from '../systems/save.js';
 import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { equippedMain } from '../config/mains.js';
+import { equippedMain, routesOf } from '../config/mains.js';
 
 const ROW_W = 660;
 const ROW_H = 74;
@@ -42,7 +42,9 @@ export class SpecPrefScene extends Phaser.Scene {
       const on = o.key === cur;
       const bg = this.add.rectangle(0, 0, ROW_W, ROW_H, on ? HEX.uiPanel2 : HEX.uiPanel, 0.96).setStrokeStyle(on ? 3 : 2, o.color, on ? 1 : 0.6);
       const name = this.add.text(-ROW_W / 2 + 20, -14, o.name + (on ? '　· 已预选' : ''), { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: o.key ? cssOf(o.color) : CSS.uiText }).setOrigin(0, 0.5);
-      const tip = o.conflict ? '是当前起始元素：起始技能不出专精卡，本局不会出现' : o.desc;
+      // D25：冰 / 风的主动在起始技能上改由觉醒给（冰攻 / 风守），提示走觉醒
+      const viaAwaken = o.conflict && routesOf(starter).some((r) => r.tiers[0].active === o.key);
+      const tip = viaAwaken ? '是当前起始元素：不出专精卡，满级觉醒选这条主动路线即可获得' : o.conflict ? '是当前起始元素：起始技能不出专精卡，本局不会出现' : o.desc;
       const desc = this.add.text(-ROW_W / 2 + 20, 16, tip, { fontFamily: FONT, fontSize: '18px', color: o.conflict ? '#ffb3b3' : CSS.uiDim }).setOrigin(0, 0.5);
       if (desc.width > ROW_W - 40) desc.setScale((ROW_W - 40) / desc.width);
       box.add([bg, name, desc]).setSize(ROW_W, ROW_H).setInteractive({ useHandCursor: true });

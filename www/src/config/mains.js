@@ -149,12 +149,6 @@ export function awakenDef(skillId, routeId, tier, legacy = false) {
   return ((legacy && r.legacy ? r.legacy : r.tiers)[tier]) || null;
 }
 
-// 这条路线新局是否给主动（D25：冰攻 / 风守第一次觉醒就给主动按钮）
-export function routeActive(skillId, routeId) {
-  const c = awakenDef(skillId, routeId, 0);
-  return (c && c.active) || null;
-}
-
 // 第一次觉醒时可选的路线（offer 关掉的不出）
 // 局外解锁（元素研究院 ES-LAB-01，systems/research.js 启动时设置）：offer: false 的路线研究到等级后也会发卡
 let routeUnlocked = () => false;

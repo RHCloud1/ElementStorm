@@ -16,7 +16,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends config/mains（wind.defense / ice.offense、legacy、routeActive）, systems/upgrades（awakenChoice / applyAwaken / activeHolder）, systems/actives, systems/run-save
+ * @depends config/mains（wind.defense / ice.offense、legacy）, systems/upgrades（awakenChoice / applyAwaken / activeHolder）, systems/actives, systems/run-save
  * @verify 本文件
  * @evidence pending
  * @completed pending
