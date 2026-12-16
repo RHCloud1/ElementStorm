@@ -7,7 +7,7 @@
 //   - 死在结算页时关应用：下次进主菜单把孤儿记录入账
 //   - 通关续战：主线打 7 分钟通关转无尽，再坚持 3 分钟拿不到 5 / 10 分钟奖励；主线奖励只在通关时发一次，无尽另结算
 //   - 旧快照（没有档位字段、定时金币当时已到账）：不补发同一分钟，材料按历史时长补记一次
-//   - 暂停不计时；HUD 下一档文字；结算页无尽收获一行（截图 endless-reward-*.png）
+//   - 暂停不计时；HUD 下一档文字；结算页无尽待领一行（T-050 起叫「无尽待领」，截图 endless-reward-*.png）
 // 用法（CI：tools/test/ci.sh）：node check-endless-reward.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M12
@@ -238,8 +238,8 @@ A(report.w0 && report.wDuring && report.wDuring.gold === report.w0.gold && repor
 const D = report.death20 || {};
 A(D.over && D.heart === 1 && D.tier === 4, `20:00 同帧死亡也拿到风暴之心（${JSON.stringify({ over: D.over, heart: D.heart, tier: D.tier })}）`);
 const GO = report.gameOver || {};
-A(GO.text && GO.text.includes('无尽收获') && GO.text.includes('风暴之心 +1') && GO.text.includes('首次奖励 4 项') && GO.text.includes('离开本页时入账'), `结算页显示无尽收获和入账时机（${GO.text}）`);
-A(GO.reviveTop !== null && GO.bottom < GO.reviveTop, `结算页无尽收获不压复活按钮（${GO.bottom} / ${GO.reviveTop}）`);
+A(GO.text && GO.text.includes('无尽待领') && GO.text.includes('风暴之心 +1') && GO.text.includes('首次奖励 4 项') && GO.text.includes('离开本页时入账'), `结算页显示无尽待领和入账时机（T-050 改名）（${GO.text}）`);
+A(GO.reviveTop !== null && GO.bottom < GO.reviveTop, `结算页无尽待领不压复活按钮（${GO.bottom} / ${GO.reviveTop}）`);
 A(report.revive === true, '复活成功');
 A(report.after20 && report.after20.mat.heart === 1 && report.after20.tier === 4, '复活后不重发 20 分钟的心');
 const T30 = report.at30 || {};
