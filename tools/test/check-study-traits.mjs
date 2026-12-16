@@ -4,6 +4,12 @@
 //   局内（Lv10 / 11 / 15 各开一局，跑实际技能）：
 //     水：潮汐环命中的潮湿时长；蚀潮（水毒融合，保留潮湿）一次；冰潮环寒潮范围内 / 外；反例：浸透（显式 6 秒）不变、火焰命中不挂潮湿
 //     冰：霜棱环命中的寒冷保留时间；3 次命中冻结、冻结时长不变；毒冰棱（融合保留寒冷）一次；反例：潮汐环命中不挂寒冷
+//   T-044 电 相邻跳跃距离每级 +1.5%（Lv15 +7.5%）/ 风 主旋风半径每级 +1%（Lv15 +5%）
+//     电：连锁闪电下一跳（bounceRange）边界内外；首跳射程不变；冰链（融合，连锁宿主）同一倍率只乘一次；元素电弧（traits.arc）边界内外
+//     风：主旋风半径 ×1.05、光环画面跟判定同一个半径；暴雪旋风（融合）同样只乘一次；反例：子旋风半径、移动速度不变
+//   T-045 土 特性眩晕基础时长每级 +1%（0.5 → 0.525，再加技能等级段、乘韧性）/ 毒 基础中毒持续每级 +2%（4 → 4.4）
+//     土：岩盾命中眩晕；精英韧性照乘；磐石射线（光土融合）一次；免疫的首领照旧抵抗；反例：雷岩柱等自带眩晕不变（不测，代码不经过）
+//     毒：毒沼命中中毒时长；蚀潮（水毒）一次；深蚀额外延时另加（4×倍率 + 1）；层数上限 10 不变
 //   重开 / 续局：保存退出再继续，倍率照旧
 // 用法（CI：tools/test/ci.sh）：node check-study-traits.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -28,10 +34,11 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-6;
 const report = {};
-const GROUPS = ['water', 'ice'];
+const GROUPS = ['water', 'ice', 'thunder', 'wind', 'earth', 'poison'];
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
-const gameUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && !g.run.over && !g.__old; }, null, { timeout: 20000 });
+// 新一局：旧局的 weapons 对象做了标记（场景实例会复用，标记打在每局新建的对象上）
+const gameUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && !g.run.over; }, null, { timeout: 20000 });
 const calm = () => page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.spawner.update = () => {};
@@ -44,10 +51,11 @@ const calm = () => page.evaluate(() => {
 const startRun = async (lv) => {
   await page.evaluate((lv) => {
     const S = window.__S;
-    S.data.study = { water: lv, ice: lv };
-    S.data.studyBreak = { water: lv >= 10 ? 2 : 1, ice: lv >= 10 ? 2 : 1 };
+    S.data.study = { water: lv, ice: lv, thunder: lv, wind: lv, earth: lv, poison: lv };
+    S.data.studyBreak = { water: 2, ice: 2, thunder: 2, wind: 2, earth: 2, poison: 2 };
     S.flush();
-    const g = window.__ES.scene.getScene('Game'); if (g) g.__old = true;
+    const g = window.__ES.scene.getScene('Game');
+    if (g) { if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; }
     const scn = window.__ES.scene.getScenes(true)[0];
     scn.scene.start('Game', { stage: 1, main: 'laser' });
   }, lv);
@@ -61,7 +69,8 @@ const measure = () => page.evaluate(async () => {
   const { STATUS } = await import('./src/config/elements.js');
   const gs = window.__ES.scene.getScene('Game');
   const w = gs.weapons, p = gs.player, st = gs.combat.status;
-  const mk = (dx, dy = 0) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; return e; };
+  // 测试怪：半径 0（范围查询按中心距离比），立刻放进网格（平时下一帧才进）
+  const mk = (dx, dy = 0) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; gs.enemies.grid.insert(e); return e; };
   const fresh = (id) => { const old = w.owned.get(id); if (old) { old.destroy(); w.owned.delete(id); } w.add(id); const i = w.owned.get(id); i.level = 3; i.update = () => {}; return i; };
   const logW = [], logC = [];
   const W = st.wet, C = st.chill;
@@ -79,6 +88,7 @@ const measure = () => page.evaluate(async () => {
     const f = mk(-120); fl.hit(f, 10, p.x, p.y, 0); r.flameWet = wetOf(f);
     nova.fuse('poison', pairByKey('poison+water'));
     const b = mk(160); nova.hit(b, 10, p.x, p.y, 0); r.waterFusion = wetOf(b); r.waterFusionCalls = logW.filter((x) => x.s === b.serial).length;
+    r.poisonFusion = b.poisonTime; // 蚀潮同时挂中毒（T-045）
     const orbW = fresh('orbit');
     orbW.fuse('water', pairByKey('ice+water'));
     const R = orbW.mod('novaRadius', 220) * p.stats.areaMul;
@@ -94,6 +104,58 @@ const measure = () => page.evaluate(async () => {
     const nv = mk(-160, -40); nova.hit(nv, 10, p.x, p.y, 0); r.waterChill = chillOf(nv);
     orb.fuse('poison', pairByKey('ice+poison'));
     const d = mk(-180, 80); orb.hit(d, 10, p.x, p.y, 0); r.iceFusion = chillOf(d); r.iceFusionCalls = logC.filter((x) => x.s === d.serial).length;
+    // ---- 电：连锁闪电下一跳 / 首跳 / 元素电弧 ----
+    const { TRAITS } = await import('./src/config/elements.js');
+    r.arcMul = gs.combat.traits.arcMul;
+    const clear = () => { gs.enemies.pool.forEachActive((e) => { e.dead = true; gs.enemies.pool.release(e); }); gs.enemies.grid.clear(); };
+    const jump = (ch, k) => { clear(); ch._hit.clear(); const B = ch.def.bounceRange * p.stats.areaMul; const e = mk(B * k, 0); return !!ch.nextTarget(p.x, p.y) && ch.nextTarget(p.x, p.y) === e; };
+    let ch = fresh('chain');
+    r.jump = { in106: jump(ch, 1.06), out109: jump(ch, 1.09), in99: jump(ch, 0.99) };
+    clear(); ch._hit.clear();
+    const F = ch.def.range * p.stats.areaMul; const fe = mk(F * 1.03, 0);
+    r.firstOut = ch.firstTarget() === fe;
+    ch.fuse('ice', pairByKey('ice+thunder'));
+    r.jumpFusion = { in106: jump(ch, 1.06), out109: jump(ch, 1.09) };
+    const arc = (k) => { clear(); gs.combat.hitSeq++; const src = mk(0, 200); const o = mk(TRAITS.thunder.range * k, 200); const h0 = o.hp; gs.combat.traits.arc(src, 100, src.x, src.y, TRAITS.thunder); return o.hp < h0; };
+    r.arc = { in106: arc(1.06), out109: arc(1.09), in99: arc(0.99) };
+    // ---- 风：主旋风半径 ----
+    clear();
+    r.galeMul = gs.combat.traits.galeMul;
+    let tor = fresh('tornado');
+    const t1 = tor.spawn(0, 1);
+    tor.updateTornados(1 / 30);
+    r.tornado = { radius: t1.radius, raw: tor.stats.radius * p.stats.areaMul * tor.mod('radiusMul', 1), halo: t1.halo.scaleX, haloWant: (t1.radius * 2.2) / 128, speed: t1.speed };
+    tor.spawnChild(t1, 1);
+    let child = null; tor.pool.forEachActive((t) => { if (t.child) child = t; });
+    r.tornado.child = child && child.radius;
+    tor = fresh('tornado');
+    tor.fuse('ice', pairByKey('ice+wind'));
+    const t2 = tor.spawn(0, 1);
+    r.tornadoFusion = { radius: t2.radius, raw: tor.stats.radius * p.stats.areaMul * tor.mod('radiusMul', 1) };
+    // ---- 土：特性眩晕 ----
+    clear();
+    const { TRAITS: TR } = await import('./src/config/elements.js');
+    r.quakeMul = gs.combat.traits.quakeMul;
+    const gd = fresh('guard');
+    r.guardLevel = gd.level;
+    const s1 = mk(150); gd.hit(s1, 10, p.x, p.y, 0); r.stun = s1.stun;
+    const s2 = mk(-150); s2.ccMul = 0.6; gd.hit(s2, 10, p.x, p.y, 0); r.stunElite = s2.stun;
+    const boss = gs.enemies.spawn('golem', p.x, p.y + 220, 1); boss.hp = boss.maxHp = 1e9; boss.speed = 0;
+    gd.hit(boss, 10, p.x, p.y, 0); r.stunBoss = boss.stun || 0;
+    boss.dead = true; gs.enemies.pool.release(boss);
+    const lz = w.owned.get('laser');
+    const lzF = lz.fused, lzP = lz.fusion;
+    lz.fused = null; lz.fusion = null; lz.fuse('earth', pairByKey('earth+light'));
+    const s3 = mk(0, 150); lz.hit(s3, 10, p.x, p.y, 0); r.stunFusion = s3.stun;
+    lz.fused = lzF; lz.fusion = lzP;
+    r.stunWant = (TR.earth.time * r.quakeMul + TR.earth.perLevel * (gd.level - 1));
+    r.stunWantFusion = (TR.earth.time * r.quakeMul + TR.earth.perLevel * 4);
+    // ---- 毒：基础中毒持续 ----
+    r.poisonMul = st.poisonMul;
+    const tr = fresh('trail');
+    const q1 = mk(130, 130); tr.hit(q1, 10, p.x, p.y, 0); r.poison = q1.poisonTime;
+    const q2 = mk(-130, 130); tr.deepen(q2, { uid: 987654, dmg: 10 }); r.poisonDeep = q2.poisonTime; r.linger = tr.mod('patchLinger', 1);
+    const q3 = mk(-130, -130); for (let i = 0; i < 14; i++) tr.hit(q3, 10, p.x, p.y, 0); r.poisonStacks = q3.poison; r.poisonMax = TR.poison.maxStacks;
   } finally { st.wet = W; st.chill = C; }
   return r;
 });
@@ -143,9 +205,8 @@ try {
   // 续局：Lv15 保存退出再继续
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.saveAndQuit(); });
   await menuUp();
-  await page.evaluate(() => { window.__ES.scene.getScene('Game').__old = true; window.__ES.scene.getScene('Menu').continueRun(); });
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time > 0.5; }, null, { timeout: 20000 });
-  await page.evaluate(() => { window.__ES.scene.getScene('Game').__old = false; });
+  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.weapons.__old = true; window.__ES.scene.getScene('Menu').continueRun(); });
+  await gameUp();
   await calm();
   report.run.resume = await measure();
 } catch (e) {
@@ -180,6 +241,36 @@ for (const [lv, mul] of [[10, 1], [11, 1.02], [15, 1.1], ['resume', 1.1]]) {
   A(r.waterChill === null, `Lv${lv} 冰反例：潮汐环不挂寒冷（${r.waterChill}）`);
 }
 if (R[10] && R[15]) A(near(R[10].frozen, R[15].frozen), `冻结时长不随研修变（Lv10 ${R[10].frozen} / Lv15 ${R[15].frozen}）`);
+for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
+  const r = R[lv];
+  if (!r) continue;
+  const am = 1 + k * 0.015, gm = 1 + k * 0.01;
+  A(near(r.arcMul, am) && near(r.galeMul, gm), `Lv${lv}：电 / 风倍率 ${am} / ${gm}（${r.arcMul} / ${r.galeMul}）`);
+  const j = r.jump || {}, jf = r.jumpFusion || {}, a = r.arc || {};
+  A(j.in99 && j.in106 === (am > 1.06) && j.out109 === false, `Lv${lv} 电：下一跳 0.99 / 1.06 / 1.09 倍距离（${JSON.stringify(j)}）`);
+  A(r.firstOut === false, `Lv${lv} 电：首跳射程不变（1.03 倍外打不到）`);
+  A(jf.in106 === (am > 1.06) && jf.out109 === false, `Lv${lv} 电：冰链同一倍率只乘一次（${JSON.stringify(jf)}）`);
+  A(a.in99 && a.in106 === (am > 1.06) && a.out109 === false, `Lv${lv} 电：元素电弧 0.99 / 1.06 / 1.09 倍距离（${JSON.stringify(a)}）`);
+  const t = r.tornado || {}, tf = r.tornadoFusion || {};
+  A(near(t.radius, t.raw * gm) && near(t.halo, t.haloWant), `Lv${lv} 风：主旋风半径 ×${gm}、光环按同一半径（${t.radius} / ${t.raw}，光环 ${t.halo} / ${t.haloWant}）`);
+  A(near(t.child, t.raw * 0.6), `Lv${lv} 风反例：子旋风半径不变（${t.child} / ${t.raw * 0.6}）`);
+  A(near(tf.radius, tf.raw * gm), `Lv${lv} 风：暴雪旋风只乘一次（${tf.radius} / ${tf.raw}）`);
+}
+if (R[10] && R[15]) A(R[10].tornado && R[15].tornado && R[10].tornado.speed === R[15].tornado.speed, '风反例：旋风移动速度不变');
+for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
+  const r = R[lv];
+  if (!r) continue;
+  const em = 1 + k * 0.01, pm = 1 + k * 0.02;
+  A(near(r.quakeMul, em) && near(r.poisonMul, pm), `Lv${lv}：土 / 毒倍率 ${em} / ${pm}（${r.quakeMul} / ${r.poisonMul}）`);
+  A(near(r.stun, r.stunWant) && near(r.stunWant, 0.5 * em + 0.08 * (r.guardLevel - 1)), `Lv${lv} 土：岩盾眩晕 ${r.stunWant}（${r.stun}）`);
+  A(near(r.stunElite, r.stunWant * 0.6), `Lv${lv} 土：韧性照乘（${r.stunElite} / ${r.stunWant * 0.6}）`);
+  A(r.stunBoss === 0, `Lv${lv} 土：免疫眩晕的首领照旧抵抗（${r.stunBoss}）`);
+  A(near(r.stunFusion, r.stunWantFusion), `Lv${lv} 土：磐石射线只乘一次（${r.stunFusion} / ${r.stunWantFusion}）`);
+  A(near(r.poison, 4 * pm), `Lv${lv} 毒：毒沼命中中毒 ${4 * pm} 秒（${r.poison}）`);
+  A(near(r.poisonFusion, 4 * pm), `Lv${lv} 毒：蚀潮中毒 ${4 * pm} 秒（${r.poisonFusion}）`);
+  A(near(r.poisonDeep, 4 * pm + r.linger), `Lv${lv} 毒：深蚀额外延时另加（${r.poisonDeep} / ${4 * pm} + ${r.linger}）`);
+  A(r.poisonStacks === r.poisonMax && r.poisonMax === 10, `Lv${lv} 毒：层数上限 10 不变（${r.poisonStacks}）`);
+}
 
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report }, null, 1));

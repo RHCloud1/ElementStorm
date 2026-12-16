@@ -152,7 +152,7 @@ export class Trail extends WeaponBase {
     const combat = this.ctx.combat;
     const status = combat.status;
     const per = e.poisonPer || f.dmg * t.ratio;
-    for (let k = 0; k < this.mod('patchStack', 1); k++) status.poisonStack(e, per, t.time + this.mod('patchLinger', 1), t.maxStacks);
+    for (let k = 0; k < this.mod('patchStack', 1); k++) status.poisonStack(e, per, t.time * status.poisonMul + this.mod('patchLinger', 1), t.maxStacks); // 研修只放大基础段（T-045）
     this.deepStacks = (this.deepStacks || 0) + 1; // 测试脚本读取
     combat.burst(e.x, e.y + (e.radius || 10) * 0.6, 0xb8ff5a, 2, 'spark', { speed: 70, life: 240, scale: 0.5, gravityY: -80 });
   }

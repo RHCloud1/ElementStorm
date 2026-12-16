@@ -23,6 +23,7 @@ export class ElementTraits {
     // 研修 Lv11～15 特性（T-044，每局读一次）：电 = 相邻跳跃距离（元素电弧 range、连锁闪电 bounceRange 各乘一次），风 = 主旋风半径（weapons/tornado.js）
     this.arcMul = studyTraitMul(Save, 'thunder');
     this.galeMul = studyTraitMul(Save, 'wind');
+    this.quakeMul = studyTraitMul(Save, 'earth'); // T-045：土特性眩晕的基础时长（不含技能等级加成）
   }
 
   knockbackMul(element) {
@@ -39,12 +40,12 @@ export class ElementTraits {
     else if (element === 'water') st.wet(e);
     else if (element === 'thunder') st.shock(e);
     else if (element === 'poison') this.poison(e, amount, lv);
-    else if (element === 'earth') st.stun(e, (TRAITS.earth.time + TRAITS.earth.perLevel * (lv - 1)) * this.stunMul);
+    else if (element === 'earth') st.stun(e, (TRAITS.earth.time * this.quakeMul + TRAITS.earth.perLevel * (lv - 1)) * this.stunMul);
   }
 
   poison(e, amount, lv) {
     const t = TRAITS.poison;
-    this.status.poisonStack(e, amount * (t.ratio + t.perLevel * (lv - 1)), t.time, t.maxStacks);
+    this.status.poisonStack(e, amount * (t.ratio + t.perLevel * (lv - 1)), t.time * this.status.poisonMul, t.maxStacks);
   }
 
   // e 可能已经被这一击打死（电弧仍从它的位置 x, y 发出）
@@ -65,7 +66,7 @@ export class ElementTraits {
         if (!e.dead) this.poison(e, amount, lv);
         break;
       case 'earth':
-        if (!e.dead) st.stun(e, (t.time + t.perLevel * (lv - 1)) * this.stunMul);
+        if (!e.dead) st.stun(e, (t.time * this.quakeMul + t.perLevel * (lv - 1)) * this.stunMul);
         break;
       case 'thunder':
         if (!e.dead) st.shock(e);

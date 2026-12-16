@@ -136,7 +136,7 @@ export class Toxnet extends WeaponBase {
       const hi = (a.poison || 0) >= (b.poison || 0) ? a : b;
       const lo = hi === a ? b : a;
       if (!lo.dead && hi.poison > (lo.poison || 0) + 1) {
-        combat.status.poisonStack(lo, hi.poisonPer || dmg * tp.ratio, tp.time, (lo.poison || 0) + 1);
+        combat.status.poisonStack(lo, hi.poisonPer || dmg * tp.ratio, tp.time * combat.status.poisonMul, (lo.poison || 0) + 1);
       }
     }
     this.pulses++;

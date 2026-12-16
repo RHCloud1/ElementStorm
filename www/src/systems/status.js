@@ -36,6 +36,7 @@ export class StatusSystem {
     // 研修 Lv11～15 特性（T-043，局外成长，每局开局读一次）：水 = 基础潮湿时长（显式传时长的浸透等不变），冰 = 寒冷层保留时间（冻结门槛 / 时长不变）
     this.wetMul = studyTraitMul(Save, 'water');
     this.chillMul = studyTraitMul(Save, 'ice');
+    this.poisonMul = studyTraitMul(Save, 'poison'); // T-045：基础中毒持续（TRAITS.poison.time 的那一段；额外延时另加）
     // 灼烧火苗：往上飘、由大变小
     this.sand = combat.emitter('ember', 0xe0bf86, { speed: 40, life: 500, scale: 0.55 });
     this.flames = combat.emitter('ember', HEX.fire, { speed: 30, life: 520, scale: 1.1, gravityY: -240 });
@@ -135,7 +136,7 @@ export class StatusSystem {
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
-      for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time, t.maxStacks);
+      for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time * this.poisonMul, t.maxStacks);
       c.streak(e.x, e.y, o.x, o.y, HEX.poison);
       if (++n >= t.spreadMax) break;
     }
