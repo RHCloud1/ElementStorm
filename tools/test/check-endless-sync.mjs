@@ -29,7 +29,11 @@ const report = {};
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
 const bindSave = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__ES.__Save = Save; });
-const endlessUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.endless && !g.run.over && !g.__old; }, null, { timeout: 20000 });
+const endlessUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.endless && !g.run.over && !g.__old; }, null, { timeout: 20000 })
+  .catch(async (e) => {
+    report.stuck = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key), active: g?.sys.isActive(), paused: g?.sys.isPaused(), run: g?.run && { endless: g.run.endless, over: g.run.over, time: g.run.time }, old: g?.__old }; }).catch((x) => String(x));
+    throw e;
+  });
 const calm = () => page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.spawner.update = () => {};
