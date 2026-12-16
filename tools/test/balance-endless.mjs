@@ -1,0 +1,168 @@
+// 独立无尽存活基线（Codex D18 §3：新档目标 5～8 分钟；优先看首领和刷怪节奏、开局一分钟存活率）。
+// 和 balance-pace 同一套机器人：自动绕圈（半径 120、速度 60%），升级 / 遗物选第一项，逻辑由脚本按 1/30 秒推进，CI 空白存档（无研修 / 天赋）。
+// 每个起始元素 × 每个种子一局独立无尽，记录：死亡时间（无尽秒数）、到达的压力分段、每分钟等级 / 击杀 / 同屏敌人、
+// 每个首领的出现时间 / 血量 / 存活秒数（没打死记「未击杀」）、精英数、待领材料。最多打 limit 秒（默认 900）。
+// 用法（GitHub Actions balance.yml，groups=endless）：node balance-endless.mjs [url] [outDir] [seeds=5] [ids=flame,chain,laser] [limit=900]
+//   → outDir/endless.json + outDir/endless.md（中位数（最小～最大））
+/**
+ * @module M10
+ * @feature ES-BAL-05
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只读游戏状态、不改数值；死亡 / 超时样本都保留；只是基线，不能据此宣称平衡
+ * @depends M12/GameScene（独立无尽）, systems/endless-pressure.js
+ * @verify tools/test/balance-endless.mjs
+ * @evidence pending
+ * @completed pending
+ */
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const SEEDS = +(process.argv[4] || 5);
+const IDS = (process.argv[5] || 'flame,chain,laser').split(',').map((s) => s.trim()).filter(Boolean);
+const LIMIT = +(process.argv[6] || 900);
+fs.mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+await page.goto(url);
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+
+const samples = [];
+for (const id of IDS) {
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    await page.evaluate(() => {
+      const sm = window.__ES.scene;
+      for (const k of ['LevelUp', 'Pause', 'ActiveTip', 'GameOver', 'Hud', 'Game']) { const sc = sm.getScene(k); if (sc && (sc.sys.isActive() || sc.sys.isPaused())) sm.stop(k); }
+      if (!sm.getScene('Menu').sys.isActive()) sm.start('Menu');
+    });
+    await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+    await page.waitForTimeout(100);
+    // 可复现：同 balance-pace（create 前设种子，实时循环不推进逻辑）
+    await page.evaluate(async ({ id, seed }) => {
+      const { Rng } = await import('./src/core/rng.js');
+      const sm = window.__ES.scene;
+      const G = sm.getScene('Game');
+      const proto = Object.getPrototypeOf(G);
+      window.__gameUpdate = proto.update;
+      window.__realRandom = window.__realRandom || Math.random;
+      G.update = function () {};
+      G.create = function (data) {
+        let a = seed * 0x9e3779b9;
+        Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        Rng.seed(seed * 0x9e3779b9);
+        return proto.create.call(this, data);
+      };
+      sm.getScene('Menu').scene.start('Game', { stage: 1, main: id, endless: 'solo' });
+    }, { id, seed });
+    await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.pressure && g.run.time < 1; }, null, { timeout: 30000 });
+    await page.evaluate(({ limit }) => {
+      const gs = window.__ES.scene.getScene('Game');
+      gs.scene.pause();
+      window.__ES.scene.getScene('Hud')?.scene.pause();
+      gs.openLevelUp = () => {};
+      gs.openRelic = () => {};
+      gs.openActiveTip = () => { gs.activeTip = null; };
+      gs.endRun = (victory) => { window.__E.end = { victory, t: gs.run.time }; };
+      gs.settle = () => {};
+      window.__dir = { x: 0, y: 0 };
+      gs.inputCtl.getDirection = () => window.__dir;
+      const E = (window.__E = { ox: gs.player.x, oy: gs.player.y, limit, levels: [], kills: [], alive: [], bosses: [], elites: 0, eliteKills: 0, end: null, nextMark: 60 });
+      const sb0 = gs.bosses.spawnBoss.bind(gs.bosses);
+      gs.bosses.spawnBoss = (bid) => { sb0(bid); const b = gs.bosses.boss; if (b) E.bosses.push({ id: gs.bosses.bossId, at: +gs.run.time.toFixed(1), hp: Math.round(b.maxHp), serial: b.serial, killAt: null }); };
+      const se0 = gs.bosses.spawnElite.bind(gs.bosses);
+      gs.bosses.spawnElite = (ids) => { E.elites++; return se0(ids); };
+      gs.combat.onKill((e) => {
+        if (e.elite) E.eliteKills++;
+        if (e.boss) { const r = E.bosses.find((x) => x.serial === e.serial && x.killAt === null); if (r) r.killAt = +gs.run.time.toFixed(1); }
+      });
+    }, { limit: LIMIT });
+
+    let done = false;
+    while (!done) {
+      done = await page.evaluate(() => {
+        const gs = window.__ES.scene.getScene('Game');
+        const E = window.__E;
+        const p = gs.player, u = gs.upgrades, run = gs.run;
+        const dt = 1 / 30;
+        const pick = (c) => (c.pairs ? c.pairs[0] : c.routes && c.routes.length > 1 ? { ...c, routes: undefined, route: c.routes[0].id, awaken: c.routes[0].cfg } : c);
+        const stopAt = run.time + 30;
+        while (run.time < stopAt) {
+          const dx = p.x - E.ox, dy = p.y - E.oy;
+          const d = Math.hypot(dx, dy) || 1;
+          const radial = (120 - d) / 120;
+          let mx = -dy / d + (dx / d) * radial, my = dx / d + (dy / d) * radial;
+          if (d < 5) { mx = 1; my = 0; }
+          const m = Math.hypot(mx, my) || 1;
+          window.__dir = { x: (mx / m) * 0.6, y: (my / m) * 0.6 };
+          gs.snapT = 1e9;
+          window.__gameUpdate.call(gs, 0, dt * 1000);
+          while (gs.relicPending > 0) {
+            gs.relicPending--;
+            const cards = gs.relics.offer(3);
+            if (cards.length) gs.relics.add(cards[0].id); else gs.xp.pending++;
+          }
+          let guard = 0;
+          while (gs.xp.pending > 0 && guard++ < 20) {
+            const ch = u.choices(3);
+            if (!ch.length) { gs.xp.pending = 0; break; }
+            if (u.apply(pick(ch[0])) !== false) gs.xp.pending--;
+          }
+          gs.xp.pending = 0;
+          if (run.time >= E.nextMark) {
+            E.levels.push(run.level); E.kills.push(run.kills); E.alive.push(gs.enemies.count);
+            E.nextMark += 60;
+          }
+          if (E.end || run.time >= E.limit) return true;
+        }
+        return false;
+      });
+    }
+    const r = await page.evaluate(() => {
+      const gs = window.__ES.scene.getScene('Game');
+      const E = window.__E;
+      Math.random = window.__realRandom;
+      return {
+        death: E.end ? +E.end.t.toFixed(1) : null, endTime: +gs.run.time.toFixed(1), timeout: !E.end, phase: gs.pressure.phase,
+        endLevel: gs.run.level, endKills: gs.run.kills, levels: E.levels, kills: E.kills, alive: E.alive,
+        bosses: E.bosses.map((b) => ({ id: b.id, at: b.at, hp: b.hp, ttk: b.killAt !== null ? +(b.killAt - b.at).toFixed(1) : null })),
+        elites: E.elites, eliteKills: E.eliteKills,
+        mat: { ...(gs.run.endlessMat || {}) }, pendGold: gs.run.endlessPendGold || 0,
+        build: [...gs.weapons.owned.values()].map((i) => i.fusion ? i.fusion.name : i.spec ? `${i.def.name}·${i.spec.name}` : `${i.def.name}${i.level}`).join(' '),
+      };
+    });
+    samples.push({ id, seed, ...r });
+    console.log(JSON.stringify({ id, seed, death: r.death, phase: r.phase, endLevel: r.endLevel, bosses: r.bosses.map((b) => `${b.at}:${b.ttk ?? '×'}`).join(' ') }));
+  }
+}
+
+const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((p, q) => p - q); return v.length ? v[Math.floor(v.length / 2)] : null; };
+const span = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined); return v.length ? `${Math.min(...v)}～${Math.max(...v)}` : '—'; };
+const fmt = (xs) => { const m = med(xs); const miss = xs.filter((x) => x === null || x === undefined).length; return (m === null ? '—' : `${m}（${span(xs)}）`) + (miss ? ` · 无 ${miss}/${xs.length}` : ''); };
+let md = `# 独立无尽存活基线（D18 §3，${new Date().toISOString().slice(0, 16)}，每个起始元素 ${SEEDS} 局，最多 ${LIMIT} 秒；中位数（最小～最大））\n\n`;
+md += '> 自动绕圈、升级 / 遗物选第一项、逻辑按 1/30 秒推进；CI 空白存档（无天赋 / 研修）。机器人不躲技能，只是基线。D18 目标：新档 5～8 分钟。\n\n';
+md += '| 起始 | 死亡(s) | 活过 60 秒 | 活过 5 分钟 | 到达分段 | 结束等级 | 首个首领存活(s) | 第二个首领存活(s) | 精英 刷 / 杀 | 待领材料（精华 / 结晶 / 心） |\n|---|---|---|---|---|---|---|---|---|---|\n';
+for (const id of IDS) {
+  const L = samples.filter((s) => s.id === id);
+  const n = L.length;
+  const life = (s) => (s.death ?? s.endTime);
+  md += `| ${id} | ${fmt(L.map((s) => s.death))} | ${L.filter((s) => life(s) >= 60).length}/${n} | ${L.filter((s) => life(s) >= 300).length}/${n} | ${fmt(L.map((s) => s.phase))} | ${fmt(L.map((s) => s.endLevel))} | ${fmt(L.map((s) => s.bosses[0] && s.bosses[0].ttk))} | ${fmt(L.map((s) => s.bosses[1] && s.bosses[1].ttk))} | ${med(L.map((s) => s.elites))} / ${med(L.map((s) => s.eliteKills))} | ${med(L.map((s) => s.mat.essence || 0))} / ${med(L.map((s) => s.mat.crystal || 0))} / ${med(L.map((s) => s.mat.heart || 0))} |\n`;
+}
+md += '\n## 每分钟等级 / 击杀 / 同屏敌人（中位数）\n\n';
+const marks = Math.max(0, ...samples.map((s) => s.levels.length));
+md += `| 起始 | ${Array.from({ length: marks }, (_, i) => `${i + 1}:00`).join(' | ')} |\n|---|${'---|'.repeat(marks)}\n`;
+for (const id of IDS) {
+  const L = samples.filter((s) => s.id === id);
+  md += `| ${id} | ${Array.from({ length: marks }, (_, i) => `${med(L.map((s) => s.levels[i])) ?? '—'} / ${med(L.map((s) => s.kills[i])) ?? '—'} / ${med(L.map((s) => s.alive[i])) ?? '—'}`).join(' | ')} |\n`;
+}
+md += '\n## 每局\n\n| 起始 | 种子 | 结果 | 结束(s) | 等级 | 击杀 | 首领（出现秒 · 血量 · 存活秒，× = 没打死） | 构筑 |\n|---|---|---|---|---|---|---|---|\n';
+for (const s of samples) md += `| ${s.id} | ${s.seed} | ${s.timeout ? '超时' : '死亡'} | ${s.endTime} | ${s.endLevel} | ${s.endKills} | ${s.bosses.map((b) => `${b.at} · ${b.hp} · ${b.ttk ?? '×'}`).join('；') || '—'} | ${s.build} |\n`;
+fs.writeFileSync(`${out}/endless.json`, JSON.stringify({ seeds: SEEDS, limit: LIMIT, samples, errors: errs }, null, 1));
+fs.writeFileSync(`${out}/endless.md`, md);
+console.log(md);
+console.log(JSON.stringify({ samples: samples.length, errors: errs }));
+await browser.close();
+if (errs.length) process.exit(1);

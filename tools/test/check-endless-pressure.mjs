@@ -135,7 +135,7 @@ try {
 
   await jump(280);
   await page.evaluate(() => { window.__elites.length = 0; window.__said.length = 0; window.__maxRanged = 0; });
-  await advance(20, { killBoss: 1 });
+  await advance(19.5, { killBoss: 1 }); // 停在 5:00 之前（推进按整帧，20 秒会多走一帧跨进 5:00）
   a.pre5 = { elites: await page.evaluate(() => window.__elites.length), counts: await counts(280, 300), phase: await page.evaluate(() => window.__ES.scene.getScene('Game').pressure.phase) };
   await advance(60, { killBoss: 1, keep: true });
   a.p5 = await page.evaluate(() => ({ phase: window.__ES.scene.getScene('Game').pressure.phase, said: window.__said.map((s) => s.text), elites: window.__elites.map((e) => e.t), maxRanged: window.__maxRanged }));
@@ -173,6 +173,7 @@ try {
   }, sw0);
 
   await jump(1790);
+  await advance(0.05, {}); // 从 22:00 直接跳到 29:50 会先来一波 22:00 之后的怪群（跳时间才有，实际不会），先走掉这一帧
   await page.evaluate(() => { window.__said.length = 0; });
   const sw1 = await page.evaluate(() => window.__ES.scene.getScene('Game').pressure.stats.swarms);
   await advance(130, { killBoss: 1 });

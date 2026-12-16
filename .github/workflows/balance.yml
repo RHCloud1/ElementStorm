@@ -4,6 +4,7 @@
 #   groups=r3：第三轮对照（Codex 设计复核 docs/design-review-v2.md），试验组 + 基准 + 攻守原路线，多一个中性 Boss 场景
 #   groups=t022：三融合 vs 两融合 + 火专精 + 风 Lv5（Codex T-022，ids=guard）
 #   groups=pace：首关升级节奏基线（Codex T-021）：tools/test/balance-pace.mjs，真实首关、自动绕圈、选第一项，结果 pace.md / pace.json（seconds 不用）
+#   groups=endless：独立无尽存活基线（D18 §3）：tools/test/balance-endless.mjs，同一套机器人，seconds = 每局上限秒数（默认 20 太短时按 900），结果 endless.md / endless.json
 name: Balance experiments
 
 on:
@@ -19,7 +20,7 @@ on:
         description: '起始技能（逗号分隔）'
         default: 'flame,guard,chain,laser'
       groups:
-        description: 'all = 全路线对照；r3 = 第三轮试验组；pace = 首关升级节奏基线（T-021）；t022 = 三融合 vs 专精路线（ids 填 guard）'
+        description: 'all = 全路线对照；r3 = 第三轮试验组；pace = 首关升级节奏基线（T-021）；endless = 独立无尽存活基线（D18 §3，seconds = 每局上限）；t022 = 三融合 vs 专精路线（ids 填 guard）'
         default: 'all'
 
 permissions:
@@ -66,6 +67,9 @@ jobs:
           cd tools/test
           if [ "$GROUPS" = "pace" ]; then
             node balance-pace.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" 1
+          elif [ "$GROUPS" = "endless" ]; then
+            limit="$SECONDS_PER_RUN"; [ "$limit" -lt 120 ] && limit=900
+            node balance-endless.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" "$limit"
           else
             node balance-forms.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "$SECONDS_PER_RUN" "${{ matrix.id }}" "$GROUPS"
           fi
