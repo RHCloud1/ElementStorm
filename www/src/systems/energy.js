@@ -2,6 +2,12 @@
 //   - 存档 Save.data.energy = { value, at（恢复计时基准，毫秒）, free: { 关卡号: 1 }（首战免费已用）, charge: { runId, stage, cost, refunded } }
 //   - sync(now)：按整 6 分钟补点数，保留不足 6 分钟的余量；满了不存时间；时钟回拨不倒扣、不多发
 //     T-042：回拨时基准不动（回到原时点前不恢复，回去后余量照算，来回拨不多发）；回拨超过 rollbackCapMs → 基准拉回现在（防误设未来后长期锁死）
+//     T-066（Codex D21）：回拨超过上限时不再把「拉回的那段」当新流逝：基准跟着往回挪（余量保留、不锁），回拨量记进 e.gap = { to, owed }；
+//       之后时钟拨回去（越过 gap.to）时基准同样往前挪 min(欠的, 这次跳过的)，所以回拨→还原不多给，期间真实等待照常恢复。
+//       同一进程里另用单调时钟（performance.now）对比：墙上时间比真实时间多走 / 少走超过 2 秒 = 手动改时间，直接按差值挪基准
+//       （往前多走只在有回拨欠账时才抵，没有欠账时可能是手机休眠，照常算）。满额时回拨也记欠账（防满额回拨→扣费→还原）。
+//       限制：离线、重启时又改了时间，无法区分「拨回去」和「真等了这么久」，按 min(欠的, 离上次打开的时间) 抵，最多损失这一段。
+//       e.last = 上次同步的墙上时间（不单独写盘，跟着下次写盘走）。
 //   - costFor(n)：第 1 关首通前 0；某关第一次开战 0（历史已通关的关视为用过）；其余 10
 //   - charge(gs)：开局后第一帧（可操作时）扣款或登记免费；同一局只记一次（run.energyDone 跟快照走，续局 / 复活不再扣）
 //   - refund(gs)：扣过费的主线局最终战败（不再复活）返 5，最多补到上限；免费局、胜利、主动放弃、通关后无尽死亡都不返；同一局只返一次
@@ -21,6 +27,8 @@
 import { ENERGY } from '../config/energy.js';
 import { Save } from './save.js';
 
+const MONO_TOL = 2000; // 墙上时间和单调时间差超过 2 秒才算改了时间
+
 export const Energy = {
   clock: null, // 测试用：() => 毫秒；平时 Date.now
 
@@ -35,15 +43,66 @@ export const Energy = {
 
   get max() { return ENERGY.max; },
 
+  // 单调时钟（同一进程内的真实流逝）；测试只设了墙上时钟 clock 时不用（按跨进程的规则算），也可以单独设 monoClock
+  mono() {
+    if (this.monoClock) return this.monoClock();
+    if (this.clock) return null;
+    return typeof performance !== 'undefined' ? performance.now() : null;
+  },
+
+  // 记一次回拨：欠账 += back；已结算到的墙上时间记在 gap.to
+  rollback(e, now, back, settledTo) {
+    const g = e.gap || (e.gap = { to: settledTo, owed: 0 });
+    g.to = Math.max(g.to, settledTo);
+    g.owed += back;
+    this.stats.rollbacks++;
+    Save.markDirty();
+  },
+
+  // 拨回去：基准往前挪 shift（不超过欠账），欠账清完就去掉
+  restore(e, shift) {
+    const g = e.gap;
+    const s = Math.max(0, Math.min(g.owed, shift));
+    if (e.value < ENERGY.max) e.at += s;
+    g.owed -= s;
+    if (g.owed <= 0) e.gap = null;
+    this.stats.restored += s;
+    Save.markDirty();
+  },
+
+  stats: { rollbacks: 0, restored: 0 }, // 测试读取
+
   sync(now = this.now()) {
     const e = this.data();
     const max = ENERGY.max;
-    if (e.value >= max) { e.at = now; return e.value; } // 满了不存时间
-    if (!Number.isFinite(e.at)) { e.at = now; return e.value; }
-    if (now < e.at) { // 时钟回拨：不倒扣、不多发
-      if (e.at - now > ENERGY.rollbackCapMs) { e.at = now; Save.markDirty(); }
-      return e.value;
+    if (!Number.isFinite(e.at)) e.at = now;
+    if (!Number.isFinite(e.last)) e.last = e.at;
+    const last = e.last;
+    // 1) 同一进程：墙上时间和单调时间对不上 = 手动改了时间（T-066）
+    const mono = this.mono();
+    let handled = false;
+    if (mono !== null && this._wall !== undefined && this._wall !== null) {
+      const drift = (now - this._wall) - (mono - this._mono);
+      if (drift < -MONO_TOL) { this.rollback(e, now, -drift, last); if (e.value < max) e.at += drift; }
+      else if (drift > MONO_TOL && e.gap) this.restore(e, drift);
+      handled = true;
     }
+    this._wall = now;
+    this._mono = mono;
+    e.last = now;
+    // 2) 跨进程 / 只有墙上时钟：和上次同步的时间比
+    if (!handled) {
+      if (e.gap && now >= e.gap.to && now > last) this.restore(e, now - last); // 越过回拨前的时间 = 拨回去了
+      else if (now < last && (e.value >= max || last - now > ENERGY.rollbackCapMs)) {
+        this.rollback(e, now, last - now, last);
+        if (e.value < max) e.at -= last - now; // 基准跟着往回挪：余量保留、不锁
+      } else if (e.value < max && e.at - now > ENERGY.rollbackCapMs) { // 旧档 / 旧版本留下的基准在很远的将来：同样当回拨处理
+        this.rollback(e, now, e.at - now, e.at);
+        e.at = now;
+      }
+    }
+    if (e.value >= max) { e.at = now; return e.value; } // 满了不存时间
+    if (now < e.at) return e.value; // 上限内的回拨：基准不动，回到原时点前不恢复（T-042）
     const n = Math.floor((now - e.at) / ENERGY.regenMs);
     if (n > 0) {
       e.value = Math.min(max, e.value + n);
