@@ -48,20 +48,27 @@ export class GameOverScene extends Phaser.Scene {
     const panelY = 610;
     this.add.rectangle(cx, panelY, 560, 320, HEX.uiPanel, 0.92).setStrokeStyle(2, HEX.uiBorder, 1);
     const rw = data.reward;
+    // T-050：无尽待领的定时金币已经记在 run.gold 里但还没进钱包 → 「本局金币」只算已入钱包的那部分，待领单列一行，复活只能用钱包
+    const en = data.report && data.report.endless;
+    const pend = en && !data.trial && !data.victory ? en.pendGold || 0 : 0;
     const stats = [
       ['存活时间', formatTime(data.time)],
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
       data.trial ? ['训练场', '试用不计奖励'] : ['本局金币', rw && rw.clear
         ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
-        : `+${data.gold || 0}（持有 ${data.wallet ?? 0}）`],
+        : `+${(data.gold || 0) - pend}　钱包 ${data.wallet ?? 0}`],
     ];
+    this.statTexts = {};
     stats.forEach(([k, v], i) => {
       const y = panelY - 105 + i * 70;
-      this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
-      this.add.text(cx + 220, y, v, {
+      const kt = this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      const vt = this.add.text(cx + 220, y, v, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
       }).setOrigin(1, 0.5);
+      const maxW = 440 - kt.width - 28; // 标签和数字之间至少留 28（长数字整体缩小）
+      if (vt.width > maxW) vt.setScale(maxW / vt.width);
+      this.statTexts[k] = vt;
     });
 
     // 通关解锁了新主武器
@@ -71,16 +78,20 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true);
     }
     // T-014 无尽待领（定时金币 / 材料 / 首次奖励）：离开本页（不再复活）时入账，复活则接着累计
-    const en = data.report && data.report.endless;
+    // T-050：单独一行写清「待领」和入账时机、不能用于复活；首次奖励有名字时点这一行展开
+    this.endlessFirsts = null;
     if (en && !data.trial && !data.victory) {
       const mat = en.mat || {};
-      const got = [`金币 +${en.pendGold ?? 0}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
-      // 固定两行：收获 / 首次奖励项数（名字在战报里）+ 入账时机
-      const firsts = en.firsts && en.firsts.length ? `首次奖励 ${en.firsts.length} 项 · ` : '';
-      this.endlessLine = this.add.text(cx, panelY + 178, `无尽收获　${got.join(' · ')}\n${firsts}离开本页时入账，复活则继续累计`, {
-        fontFamily: FONT, fontSize: '20px', color: CSS.gold, align: 'center', lineSpacing: 4,
+      const got = [`金币 +${pend}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
+      const firsts = en.firsts && en.firsts.length ? `　·　首次奖励 ${en.firsts.length} 项（点开）` : '';
+      this.endlessLine = this.add.text(cx, panelY + 172, `无尽待领　${got.join(' · ')}\n离开本页时入账，不能用于本局复活${firsts}`, {
+        fontFamily: FONT, fontSize: '23px', color: CSS.gold, align: 'center', lineSpacing: 6,
       }).setOrigin(0.5, 0);
       if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width); // 数字很大时整行缩小，不折行
+      if (firsts) {
+        this.endlessLine.setInteractive({ useHandCursor: true });
+        this.endlessLine.on('pointerup', () => this.toggleFirsts(en.firsts));
+      }
     } else this.endlessLine = null;
     // T-013：扣过能量的主线局战败，离开本页（不再复活）时返还
     const er = data.energyRefund;
@@ -93,7 +104,7 @@ export class GameOverScene extends Phaser.Scene {
       : null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰
-    let y0 = this.endlessLine ? 924 : 880; // 无尽收获两行：按钮整体下移
+    let y0 = this.endlessLine ? 944 : 880; // 无尽待领两行：按钮整体下移
     if (data.reviveCost !== null && data.reviveCost !== undefined && data.onRevive) {
       const can = (data.wallet ?? 0) >= data.reviveCost;
       const rb = this.add.container(cx, y0);
@@ -105,7 +116,13 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(0.5).setPadding(16);
       if (can) rl.setShadow(0, 0, CSS.gold, 12, false, true);
       rb.add([rg, rbg, coin, rl]);
-      if (!can) rb.add(this.add.text(0, 72, '金币不足', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0.5));
+      // 钱包和复活花费分开写；钱包不够但加上待领够的，说明待领不能用
+      const wallet = data.wallet ?? 0;
+      const note = can ? `钱包 ${wallet} → 复活后 ${wallet - data.reviveCost}`
+        : pend > 0 && wallet + pend >= data.reviveCost ? `金币不足：钱包 ${wallet}（待领 ${pend} 离开本页才入账，不能用于复活）` : `金币不足：钱包 ${wallet}`;
+      this.reviveNote = this.add.text(0, 72, note, { fontFamily: FONT, fontSize: '21px', color: can ? CSS.uiDim : '#ffb38a' }).setOrigin(0.5);
+      if (this.reviveNote.width > 660) this.reviveNote.setScale(660 / this.reviveNote.width);
+      rb.add(this.reviveNote);
       rb.setSize(440, 110).setInteractive({ useHandCursor: can });
       let ra = false;
       rb.on('pointerdown', () => { if (can) { ra = true; rb.setScale(0.97); } });
@@ -117,7 +134,7 @@ export class GameOverScene extends Phaser.Scene {
         data.onRevive();
       });
       this.reviveBtn = rb;
-      y0 += 140;
+      y0 += 150;
     }
 
     // 按钮：描边胶囊 + 内发光
@@ -163,6 +180,19 @@ export class GameOverScene extends Phaser.Scene {
       y2 += 96;
     }
     if (data.onMenu) this.smallButton(cx, y2, '主菜单', () => data.onMenu(), openedAt);
+  }
+
+  // T-050：首次奖励名字（无尽待领那一行点开 / 再点收起）
+  toggleFirsts(names) {
+    if (this.endlessFirsts) { this.endlessFirsts.destroy(); this.endlessFirsts = null; return; }
+    const cx = GAME_WIDTH / 2;
+    const y = this.endlessLine.y - 16;
+    const c = this.add.container(0, 0).setDepth(20);
+    const t = this.add.text(cx, y, `首次奖励（离开本页时一起入账）\n${names.join('\n')}`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiText, align: 'center', lineSpacing: 6 }).setOrigin(0.5, 1);
+    const bg = this.add.rectangle(cx, y + 8, Math.min(680, t.width + 48), t.height + 32, HEX.uiPanel2, 0.98).setOrigin(0.5, 1).setStrokeStyle(2, HEX.gold, 0.8).setInteractive();
+    bg.on('pointerup', () => this.toggleFirsts(names));
+    c.add([bg, t]);
+    this.endlessFirsts = c;
   }
 
   /**

@@ -30,7 +30,7 @@ const TIERS = [
   { crystal: 3 },               // 25
   { heart: 2 },                 // 30
 ];
-// 35 分钟起「依次循环 10 精华和 2 结晶、1 颗风暴之心」：按两档交替理解（35 精华 + 结晶、40 心、45 精华 + 结晶……），待 Codex 确认
+// 35 分钟起两档交替：35 精华 10 + 结晶 2、40 风暴之心 1、45 精华 + 结晶……（Codex D19 T-050 已确认）
 const LOOP = [{ essence: 10, crystal: 2 }, { heart: 1 }];
 export function tierReward(k) {
   return k <= TIERS.length ? TIERS[k - 1] : LOOP[(k - TIERS.length - 1) % LOOP.length];
