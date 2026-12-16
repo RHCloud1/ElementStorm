@@ -197,7 +197,7 @@ const D = report.abyssal || {};
 A(D.hp === Math.round(B.hp * 0.85 * 100) / 100 || Math.abs(D.hp - B.hp * 0.85) < 0.01, 'abyssal: 生命 ×0.85');
 A(D.half === 0.35 && D.low === 0.7 && D.full === 0, 'abyssal: 半血 +35%、残血 +70%、满血 0（回血后降回 0）');
 A(D.p90 === 0.05 && D.p80 === 0.15, `abyssal: 剩 90% 生命 +5%、剩 80% +15%（按 5% 一档就近，${D.p90} / ${D.p80}）`);
-A(D.snapRes === 0.35, `abyssal: 快照里的加成 0.35（${D.snapRes}）`);
+A(Math.abs(D.snapRes - 0.35) < 1e-9, `abyssal: 快照里的加成 0.35（${D.snapRes}）`);
 A(D.report && D.report.text.includes('深渊'), 'abyssal: 战报有角色统计');
 const I = report.ui || {};
 A(I.rows && I.rows.length === 4 && I.picked === true && I.saved === 'frostknight', 'ui: 选择界面 4 个角色，选中写存档');
