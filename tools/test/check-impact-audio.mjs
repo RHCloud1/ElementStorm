@@ -78,7 +78,8 @@ try {
       Sound.trace = I.log;
       g.bus.on('kill', () => I.log.push({ ev: 'kill' }));
       const foes = [];
-      for (let i = 0; i < 6; i++) { const e = g.enemies.spawn('slime', 110 + i * 40, 90, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = scn === 'none' ? 1e9 : 50; foes.push(e); }
+      // 六只围成半径 400 的圈（相邻 400 像素，超出电弧 / 连锁跳跃范围），一次命中只算一只
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const e = g.enemies.spawn('slime', Math.cos(a) * 400, Math.sin(a) * 400, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = scn === 'none' ? 1e9 : 50; foes.push(e); }
       const hit = (e) => { if (!e.dead) w.hit(e, scn === 'none' ? 20 : 5000, 0, 0, 0); };
       I.plan = {};
       if (scn === 'none') I.plan[5] = () => foes.forEach(hit);

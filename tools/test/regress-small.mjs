@@ -46,11 +46,11 @@ async function runWidth(w, h) {
     return { n: B.length, overlaps, outside: B.filter((b) => b.x1 < -1 || b.x2 > 721 || b.y1 < -1 || b.y2 > 1281).map((b) => b.s) };
   }, key);
   const start = async (data) => {
-    await page.evaluate((data) => { window.__ES.scene.stop('GameOver'); const g = window.__ES.scene.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; window.__ES.scene.getScenes(true)[0].scene.start('Game', data); }, data);
+    await page.evaluate((data) => { const sm = window.__ES.scene; for (const k of ['GameOver', 'Hud', 'Study', 'CharacterSelect']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); const g = sm.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; if (sm.isActive('Game') || sm.isPaused('Game')) sm.stop('Game'); if (sm.isActive('Menu')) sm.stop('Menu'); sm.start('Game', data); }, data);
     await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && window.__ES.scene.getScene('Hud')?.sys.isActive(); }, null, { timeout: 20000, polling: 100 });
     await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.player.stats.maxHp = gs.player.hp = 1e7; });
   };
-  const menu = async () => { await page.evaluate(() => { window.__ES.scene.stop('GameOver'); window.__ES.scene.stop('Hud'); window.__ES.scene.getScenes(true)[0].scene.start('Menu'); }); await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 }); };
+  const menu = async () => { await page.evaluate(() => { const sm = window.__ES.scene; for (const k of ['GameOver', 'Hud', 'Game', 'Study', 'CharacterSelect']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.start('Menu'); }); await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 }); };
   try {
     await page.goto(url);
     await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
