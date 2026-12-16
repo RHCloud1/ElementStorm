@@ -90,7 +90,7 @@ try {
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); window.__ES.scene.getScene('Hud').showDiscovery('测试发现提示'); gs.firstTips.want('endless'); });
   await step(0.3);
   report.duringDiscovery = await tip();
-  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !(h.discoverT > 0) && !h.discoverQueue.length; }, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !(h.discoverT > 0) && !h.discoverQueue.length; }, null, { timeout: 30000, polling: 100 } // 发现提示按真实时间播完；CI 机器慢时 10 秒不够（偶发超时两次）);
   await step(0.6);
   report.afterDiscovery = await tip();
   await close();
