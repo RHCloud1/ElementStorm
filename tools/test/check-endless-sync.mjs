@@ -8,7 +8,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-endless-sync.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M12
- * @feature ES-ENDREW-01.t
+ * @feature ES-ENDREW-01.s
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
