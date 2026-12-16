@@ -127,7 +127,7 @@ export class StatusSystem {
     }
   }
 
-  // 传染（毒的特性）：中毒的敌人死亡时，毒传给周围最多 spreadMax 只（带一半层数），甩出绿色光痕
+  // 传染（毒的特性）：中毒的敌人死亡时，毒传给周围最多 spreadMax 只（带一半层数），抛出带高光的毒滴
   contagion(e) {
     const t = TRAITS.poison;
     const c = this.combat;
@@ -137,7 +137,7 @@ export class StatusSystem {
     for (const o of near) {
       if (o === e || o.dead) continue;
       for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time * this.poisonMul, t.maxStacks);
-      c.streak(e.x, e.y, o.x, o.y, HEX.poison);
+      c.spreadFx.emit(e, o, HEX.poison, true);
       if (++n >= t.spreadMax) break;
     }
     if (n > 0) c.showReaction(e, REACTIONS.contagion);
