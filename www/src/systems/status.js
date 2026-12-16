@@ -5,6 +5,8 @@ import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS, MATERIALS } from '../co
 import { Sound } from './sound.js';
 import { HEX } from '../config/palette.js';
 import { rand, fxRand } from '../core/rng.js';
+import { Save } from './save.js';
+import { studyTraitMul } from '../config/study.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
 const AURA_ALPHA = 0.55;
@@ -31,6 +33,9 @@ const AURA_COLOR = {
 export class StatusSystem {
   constructor(combat) {
     this.combat = combat;
+    // 研修 Lv11～15 特性（T-043，局外成长，每局开局读一次）：水 = 基础潮湿时长（显式传时长的浸透等不变），冰 = 寒冷层保留时间（冻结门槛 / 时长不变）
+    this.wetMul = studyTraitMul(Save, 'water');
+    this.chillMul = studyTraitMul(Save, 'ice');
     // 灼烧火苗：往上飘、由大变小
     this.sand = combat.emitter('ember', 0xe0bf86, { speed: 40, life: 500, scale: 0.55 });
     this.flames = combat.emitter('ember', HEX.fire, { speed: 30, life: 520, scale: 1.1, gravityY: -240 });
@@ -64,7 +69,7 @@ export class StatusSystem {
     e.burnTime = time;
   }
 
-  wet(e, time = STATUS.wetTime) {
+  wet(e, time = STATUS.wetTime * this.wetMul) {
     if (e.dead) return;
     if (!(e.wet > 0)) this.emit(e, 'wet');
     e.wet = Math.max(e.wet, time);
@@ -80,7 +85,7 @@ export class StatusSystem {
   chill(e, stacks = 1) {
     if (e.dead || e.frozen > 0) return;
     e.chill = Math.min(STATUS.chillMaxStacks, e.chill + stacks);
-    e.chillTime = STATUS.chillTime;
+    e.chillTime = STATUS.chillTime * this.chillMul;
     this.emit(e, 'chill');
     if (e.chill >= STATUS.chillMaxStacks) this.freeze(e, STATUS.freezeTime);
   }

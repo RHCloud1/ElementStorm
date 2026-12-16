@@ -5,6 +5,8 @@
 //   Lv5 突破 精华 30 → 开 Lv6～10：每级 250 金币 + 精华 10，伤害每级再 +1%（累计封顶 +15%）
 //   Lv10 突破 结晶 3 → 开一项元素特性 + Lv11～15：每级 300 金币 + 结晶 1，只强化这项特性，不再加通用伤害。首测只开火（灼烧持续每级 +2%），
 //     其余元素特性没验证 → 突破按钮禁用，不扣材料
+//   D19（Codex docs/design-review-d19.md §B，首测值）：每组验证后才加进 STUDY_TRAITS（没加的照旧禁用、不收费）
+//     T-043 水 基础潮湿维持 / 冰 寒冷层保留时间，每级 +2%（systems/status.js wet 默认时长、chill 的 chillTime）
 //   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
 // 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 export const STUDY = { maxTier: 5, perTier: 0.02, costs: [100, 200, 350, 550, 800] };
@@ -20,6 +22,8 @@ export const TIER3 = { from: 11, to: 15, gold: 300, crystal: 1 };
 // Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用
 export const STUDY_TRAITS = {
   fire: { name: '灼烧持续', per: 0.02, desc: (n) => `灼烧持续时间 +${Math.round(n * 2)}%` },
+  water: { name: '潮湿维持', per: 0.02, desc: (n) => `基础潮湿时间 +${Math.round(n * 2)}%` },
+  ice: { name: '寒冷保留', per: 0.02, desc: (n) => `寒冷层保留时间 +${Math.round(n * 2)}%` },
 };
 
 export function studyLevel(save, el) {

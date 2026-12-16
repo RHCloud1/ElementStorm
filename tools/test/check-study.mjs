@@ -2,7 +2,7 @@
 //   - 研修页先显示三种材料的库存和来源（新档全 0）；截图 study-fresh.png / study-fire.png
 //   - 火：五阶基础 → 第一次突破（精华 30）→ Lv6～10（每级 250 金 + 精华 10，伤害每级 +1%，Lv10 = +15%）→ 第二次突破（结晶 3）
 //     → Lv11～15（每级 300 金 + 结晶 1，只加灼烧持续，每级 +2%）→ 最终突破（演出没做 → 禁用，不扣风暴之心）
-//   - 材料 / 金币不够时不扣任何东西；水的第二次突破（特性未开放）禁用、不扣结晶
+//   - 材料 / 金币不够时不扣任何东西；特性未开放的元素第二次突破禁用、不扣结晶（D19 起水已开放 → 测试夹具临时去掉水的特性）
 //   - 局内：火 Lv15 → 烈焰喷射伤害 ×1.15、灼烧持续 3 → 3.3 秒；水 Lv10 → 潮汐环 ×1.15
 // 用法（CI：tools/test/ci.sh）：node check-study.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -67,16 +67,22 @@ try {
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${out}/study-fire.png` });
 
-  report.water = await page.evaluate(() => {
+  // 特性未开放的禁用检测：D19 起水已开放，用测试夹具临时去掉水的特性模拟「还没验证的元素」
+  report.water = await page.evaluate(async () => {
     const S = window.__S;
     const s = window.__ES.scene.getScene('Study');
-    S.data.materials.essence = 80;
-    S.data.materials.crystal = 5;
-    for (let i = 0; i < 11; i++) s.buy('water');       // 五阶 + 突破 + Lv6～10
-    const r = () => s.rows.find((x) => x.el === 'water');
-    const before = { lv: r().level, br: r().breaks, crystal: S.data.materials.crystal, gold: S.gold, next: r().next };
-    const ok = s.buy('water');
-    return { before, ok, after: { lv: r().level, br: r().breaks, crystal: S.data.materials.crystal, gold: S.gold } };
+    const { STUDY_TRAITS } = await import('./src/config/study.js');
+    const keep = STUDY_TRAITS.water;
+    delete STUDY_TRAITS.water;
+    try {
+      S.data.materials.essence = 80;
+      S.data.materials.crystal = 5;
+      for (let i = 0; i < 11; i++) s.buy('water');       // 五阶 + 突破 + Lv6～10
+      const r = () => s.rows.find((x) => x.el === 'water');
+      const before = { lv: r().level, br: r().breaks, crystal: S.data.materials.crystal, gold: S.gold, next: r().next };
+      const ok = s.buy('water');
+      return { before, ok, after: { lv: r().level, br: r().breaks, crystal: S.data.materials.crystal, gold: S.gold } };
+    } finally { if (keep) STUDY_TRAITS.water = keep; }
   });
 
   // 局内效果
