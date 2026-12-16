@@ -1,9 +1,12 @@
 // 主线元素能量（T-013，Codex D18 §2；数值在 config/energy.js）。
 //   - 存档 Save.data.energy = { value, at（恢复计时基准，毫秒）, free: { 关卡号: 1 }（首战免费已用）, charge: { runId, stage, cost, refunded } }
-//   - sync(now)：按整 6 分钟补点数，保留不足 6 分钟的余量；满了不存时间；时钟回拨不倒扣、不多发（基准拉回现在）
+//   - sync(now)：按整 6 分钟补点数，保留不足 6 分钟的余量；满了不存时间；时钟回拨不倒扣、不多发
+//     T-042：回拨时基准不动（回到原时点前不恢复，回去后余量照算，来回拨不多发）；回拨超过 rollbackCapMs → 基准拉回现在（防误设未来后长期锁死）
 //   - costFor(n)：第 1 关首通前 0；某关第一次开战 0（历史已通关的关视为用过）；其余 10
 //   - charge(gs)：开局后第一帧（可操作时）扣款或登记免费；同一局只记一次（run.energyDone 跟快照走，续局 / 复活不再扣）
 //   - refund(gs)：扣过费的主线局最终战败（不再复活）返 5，最多补到上限；免费局、胜利、主动放弃、通关后无尽死亡都不返；同一局只返一次
+//   - T-041 战败登记：死亡时（结算页还能复活）在 charge 上记 defeat（和清快照同一次写盘）；复活立刻取消；
+//     结算页被关掉（重启后这一局已没法复活）→ 下次进主菜单 settleDefeat 补返一次。没有登记的（普通中断、无快照）不推断战败
 /**
  * @module M08
  * @feature ES-ENERGY-01
@@ -36,7 +39,11 @@ export const Energy = {
     const e = this.data();
     const max = ENERGY.max;
     if (e.value >= max) { e.at = now; return e.value; } // 满了不存时间
-    if (!Number.isFinite(e.at) || now < e.at) { e.at = now; return e.value; } // 时钟回拨：不倒扣、不多发
+    if (!Number.isFinite(e.at)) { e.at = now; return e.value; }
+    if (now < e.at) { // 时钟回拨：不倒扣、不多发
+      if (e.at - now > ENERGY.rollbackCapMs) { e.at = now; Save.markDirty(); }
+      return e.value;
+    }
     const n = Math.floor((now - e.at) / ENERGY.regenMs);
     if (n > 0) {
       e.value = Math.min(max, e.value + n);
@@ -108,16 +115,48 @@ export const Energy = {
     return !!(c && c.runId === run.id && !c.refunded && run.over && !run.victory && !run.endless && !gs.trial && !gs.solo);
   },
 
+  // 结算页提示：现在离开能返多少（到上限为止；不能返 = null）
+  refundAmount(gs) {
+    if (!this.refundable(gs)) return null;
+    return Math.max(0, Math.min(ENERGY.refund, ENERGY.max - this.sync()));
+  },
+
   // 最终战败（离开结算页、不再复活）时调；返回返还的点数
   refund(gs) {
     if (!this.refundable(gs)) return 0;
+    return this.give(this.data().charge);
+  },
+
+  give(c) {
     const e = this.data();
     this.sync();
     const before = e.value;
     e.value = Math.min(ENERGY.max, e.value + ENERGY.refund);
     if (e.value >= ENERGY.max) e.at = this.now();
-    e.charge.refunded = true;
+    c.refunded = true;
+    c.defeat = false;
     Save.flush();
     return e.value - before;
+  },
+
+  // 死亡、结算页还能复活：登记待返（GameScene.endRun 清快照前调，同一次写盘）
+  markDefeat(gs) {
+    if (!this.refundable(gs)) return;
+    this.data().charge.defeat = true;
+  },
+
+  // 复活：取消待返（再死重新登记）
+  clearDefeat(gs) {
+    const c = this.data().charge;
+    if (!c || c.runId !== gs.run.id || !c.defeat) return;
+    c.defeat = false;
+    Save.flush();
+  },
+
+  // 主菜单：上一局死在结算页时关了应用 → 补返一次。返回返还的点数（没有 = 0）
+  settleDefeat() {
+    const c = this.data().charge;
+    if (!c || !c.defeat || c.refunded) return 0;
+    return this.give(c);
   },
 };

@@ -44,6 +44,8 @@ export class MenuScene extends Phaser.Scene {
     this.energyDialog = null;
     // T-014：上一局无尽死在结算页时关了应用（快照已清）→ 待领的定时金币 / 材料在这里入账（快照还在 = 还能继续，不动）
     this.orphanEndless = settleOrphan();
+    // T-041：上一局扣过能量、死在结算页时关了应用（已没法复活）→ 补返一次
+    this.defeatRefund = Energy.settleDefeat();
     const cx = GAME_WIDTH / 2;
     this.names = {};
     for (const k in ELEMENTS) this.names[k] = ELEMENTS[k].name;

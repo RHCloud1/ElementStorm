@@ -7,6 +7,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
+import { ENERGY } from '../config/energy.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -82,8 +83,13 @@ export class GameOverScene extends Phaser.Scene {
       if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width); // 数字很大时整行缩小，不折行
     } else this.endlessLine = null;
     // T-013：扣过能量的主线局战败，离开本页（不再复活）时返还
-    this.energyLine = !this.endlessLine && data.energyRefund > 0
-      ? this.add.text(cx, panelY + 196, `离开本页时返还元素能量 +${data.energyRefund}（复活则不返）`, { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff' }).setOrigin(0.5)
+    const er = data.energyRefund;
+    const erText = er == null ? null
+      : er >= ENERGY.refund ? `离开本页时返还元素能量 +${er}（复活则不返）`
+        : er > 0 ? `离开本页时返还元素能量 +${er}（上限 ${ENERGY.max}，复活则不返）`
+          : `元素能量已满（上限 ${ENERGY.max}），本局不再返还`;
+    this.energyLine = !this.endlessLine && erText
+      ? this.add.text(cx, panelY + 196, erText, { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff' }).setOrigin(0.5)
       : null;
     const openedAt = this.time.now;
     // 复活按钮（金色，最显眼）：金币不够时变灰

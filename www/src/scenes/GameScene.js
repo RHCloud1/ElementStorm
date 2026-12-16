@@ -537,6 +537,7 @@ export class GameScene extends Phaser.Scene {
     p.hp = p.stats.maxHp;
     p.invuln = REVIVE.invuln;
     p.sprite.clearTint().setAlpha(1);
+    Energy.clearDefeat(this); // T-041：复活了就不再待返
     this.scene.stop('GameOver');
     this.scene.resume();
     this.blast(REVIVE.clearRadius, false);
@@ -550,6 +551,7 @@ export class GameScene extends Phaser.Scene {
       this.grantResearch();
       this.noteEndlessBest();
       Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : undefined });
+      if (!victory) Energy.markDefeat(this); // T-041：登记待返（结算页被关掉时下次进主菜单补返）
       Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     }
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
@@ -574,7 +576,7 @@ export class GameScene extends Phaser.Scene {
         onMenu: () => this.toMenu(),
         onEndless: victory && !this.trial ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
         trial: this.trial,
-        energyRefund: !victory && Energy.refundable(this) ? ENERGY.refund : 0, // T-013：离开结算页（不再复活）时返还
+        energyRefund: victory ? null : Energy.refundAmount(this), // T-013：离开结算页（不再复活）时返还；T-041 按实际可返量
         soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
       });
     });
