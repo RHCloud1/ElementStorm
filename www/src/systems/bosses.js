@@ -21,6 +21,9 @@ export class BossDirector {
   constructor(ctx) {
     this.ctx = ctx; // { scene, enemies, spawner, combat, player, run, xp, pickups }
     this.eliteT = ELITE.firstAt;
+    this.eliteFrom = ELITE.firstAt; // 从第几秒开始刷精英（独立无尽由 endless-pressure 推到 5 分钟）
+    this.elitePair = false;         // 无尽 15 分钟起精英成对、词缀轮换
+    this.press = null;              // 无尽压力分段（独立无尽早期首领血量校准）
     this.bossIndex = 0;
     this.boss = null;
     this.schedule = null;     // 关卡制：[{ at, id, final }]（GameScene 设置）；null = 每 BOSS.every 秒按 BOSS.order 循环
@@ -68,11 +71,16 @@ export class BossDirector {
     const t = run.time;
 
     // 精英
-    if (t >= ELITE.firstAt) {
+    if (t >= this.eliteFrom) {
       this.eliteT -= dt;
       if (this.eliteT <= 0) {
         this.eliteT = randRange(ELITE.interval[0], ELITE.interval[1]);
-        this.spawnElite();
+        if (this.elitePair) {
+          const ids = this.affixes ? this.affixes.rotate(2) : [];
+          this.spawnElite(ids[0]);
+          this.spawnElite(ids[1]);
+          if (this.press) this.press.stats.pairs++;
+        } else this.spawnElite();
       }
     }
 
@@ -93,7 +101,8 @@ export class BossDirector {
     this.updateBlink(dt);
   }
 
-  spawnElite() {
+  // affixIds：指定词缀（成对精英轮换用）；不给 = 按关卡随机
+  spawnElite(affixIds) {
     const { spawner, enemies, run } = this.ctx;
     const { seg } = spawner.segmentAt(run.time);
     let type = spawner.pickType(seg);
@@ -113,7 +122,7 @@ export class BossDirector {
     e.frostMax = ten.frostMax;
     e.frostFreeze = ten.frostFreeze;
     e.rim.setVisible(true);
-    if (this.affixes) this.affixes.apply(e); // 精英词缀（ES-ELITE-01）
+    if (this.affixes) this.affixes.apply(e, affixIds); // 精英词缀（ES-ELITE-01）
   }
 
   spawnBoss(id = this.nextBossId) {
@@ -122,7 +131,8 @@ export class BossDirector {
     this.bossFinal = this.nextBossFinal;
     this.bossIndex++;
     const p = spawner.ringPoint();
-    const e = enemies.spawn(id, p.x, p.y, enemyHpMul(run.time), enemyDmgMul(run.time));
+    const hpMul = enemyHpMul(run.time) * (this.press ? this.press.bossHpMul(this.bossIndex - 1) : 1);
+    const e = enemies.spawn(id, p.x, p.y, hpMul, enemyDmgMul(run.time));
     if (!e) return;
     this.boss = e;
     this.bossId = id;

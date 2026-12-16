@@ -13,6 +13,8 @@ export class Spawner {
     this.acc = 0;
     this.table = SPAWN_TABLE; // 关卡制：GameScene 换成 stage.spawn
     this.rateMul = 1;         // 关卡刷怪倍率
+    this.waveMul = 1;         // 无尽高压波 / 喘息期（systems/endless-pressure.js）
+    this.press = null;        // 无尽压力分段：按份额把普通刷怪换成远程 / 金属 / 突进怪
     this.ringRadius = Math.hypot(GAME_WIDTH / 2, GAME_HEIGHT / 2) + SPAWN_MARGIN;
     enemies.recycleDist = this.ringRadius * RECYCLE_FACTOR;
     enemies.onRecycle = (e) => this.recycle(e);
@@ -35,7 +37,7 @@ export class Spawner {
     const { seg, next } = this.segmentAt(t);
     const span = next ? next.time - seg.time : 300;
     const k = Math.min(1, (t - seg.time) / span);
-    const rate = (seg.rate + (seg.rateEnd - seg.rate) * k) * this.rateMul;
+    const rate = (seg.rate + (seg.rateEnd - seg.rate) * k) * this.rateMul * this.waveMul;
 
     this.acc += rate * dt;
     const hpMul = enemyHpMul(t);
@@ -73,6 +75,7 @@ export class Spawner {
     let typeId = this.pickType(seg);
     // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）
     if (this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
+    else if (this.press) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
     const def = ENEMIES[typeId];
     const pt = this.ringPoint();
     const n = def.group || 1;

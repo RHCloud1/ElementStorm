@@ -31,6 +31,7 @@ import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
 import { ENDLESS, FIRSTS } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
+import { EndlessPressure } from '../systems/endless-pressure.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 import { EliteAffixes } from '../systems/affixes.js';
@@ -151,6 +152,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.bosses.schedule = this.stage.bosses;
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
+    this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
@@ -348,6 +350,7 @@ export class GameScene extends Phaser.Scene {
     const sch = this.bosses.schedule;
     if (sch && this.bosses.bossIndex >= sch.length - 2) this.setupEndlessBosses(sch.length + 60);
     this.endlessT = ENDLESS.rewardEvery - ((run.time - run.endlessAt) % ENDLESS.rewardEvery); // 旧字段，只给快照 / 调试看
+    this.pressure.update(dt); // D18 §3 压力分段（刷怪混入 / 成对精英 / 特殊怪群 / 高压波）
     if (this.trial) return;
     const hud = this.scene.get('Hud');
     const got = EndlessRewards.advance(run, (k, gold) => {

@@ -38,6 +38,19 @@ export class EliteAffixes {
     return out;
   }
 
+  // 轮换（无尽成对精英，D18 §3「轮换已有词缀」）：按 AFFIX_IDS 顺序依次取，返回 n 组、每组按关卡词缀数
+  rotate(n) {
+    const per = affixCount(this.ctx.stageN || 1);
+    const out = [];
+    this.rotIdx = this.rotIdx || 0;
+    for (let i = 0; i < n; i++) {
+      const ids = [];
+      for (let k = 0; k < per; k++) ids.push(AFFIX_IDS[this.rotIdx++ % AFFIX_IDS.length]);
+      out.push(ids);
+    }
+    return out;
+  }
+
   apply(e, ids = this.roll(affixCount(this.ctx.stageN || 1))) {
     e.affixes = ids;
     e.affixHurtT = 0;

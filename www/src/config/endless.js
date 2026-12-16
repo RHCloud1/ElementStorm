@@ -46,3 +46,27 @@ export const FIRSTS = {
   45: { flag: 'titleWindchaser', name: '称号「逐风者」' },
   60: { flag: 'badge60', name: '纪录徽记' },
 };
+
+// 无尽压力分段（Codex D18 §3，首测值，未经实战平衡）。时间按「无尽有效战斗秒数」（run.time - run.endlessAt），
+// 新怪强度仍按战斗总时间走 enemyHpMul / enemyDmgMul（续战不降档、不叠第二条曲线）。各段效果累加，systems/endless-pressure.js 执行。
+//   mix：把一部分普通刷怪换成该类怪（ranged 远程 / metal 金属 / dash 突进），按份额；alive 上限防止远程堆满（保留近身突破口）
+//   elites：独立无尽 5 分钟前不刷精英（续战沿用主线精英）；elitePair：精英成对出现，词缀按顺序轮换
+//   swarm：两次首领之间插一波特殊怪群（围成一圈、留一个缺口）；surge：高压波 + 喘息期循环（只改刷怪速率，同屏上限不变）
+export const PRESSURE = {
+  phases: [
+    { at: 0, name: '建立构筑' },
+    { at: 300, name: '远程怪和精英加入', mix: { ranged: 0.1 }, elites: true },
+    { at: 600, name: '金属怪和突进怪混入', mix: { ranged: 0.1, metal: 0.1, dash: 0.08 } },
+    { at: 900, name: '精英成对出现', elitePair: true },
+    { at: 1200, name: '首领与特殊怪群交替', swarm: true },
+    { at: 1800, name: '高压波与喘息期', swarm: false, surge: true },
+  ],
+  // 各类怪：续战优先用本关自己的同类怪（关卡 enemies 里有的），没有再用这里的默认
+  ranged: ['toad', 'imp'],
+  metal: ['riveter'],
+  dash: ['wolf'],
+  rangedAlive: 14,        // 同屏远程怪上限（到了就刷普通怪）
+  swarm: { count: 18, gap: 3, radius: 0.8, offset: 60 }, // 一圈 count 只、空 gap 个位置；半径 = 刷怪圈 × radius；首领之间（首领后 offset 秒）
+  surge: { period: 60, high: 40, highMul: 1.6, lowMul: 0.45 }, // 每 period 秒：前 high 秒刷怪 ×highMul，余下喘息 ×lowMul
+  soloBossHp: [0.6, 0.6, 0.8], // 独立无尽前几个首领的血量倍数（早期数值校准，不照搬主线关底血量）；之后 ×1
+};
