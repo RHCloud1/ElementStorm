@@ -187,10 +187,13 @@ try {
   A(r6.live.rec && r6.live.rec.gold === 190 && r6.live.rec.minutes === 6 && r6.live.pend === 190, `复活后 6 分钟待领 190（${brief(r6.live)}）`);
 
   // ---------- 通关续战 ----------
-  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.__old = true; g.toMenu(); });
+  await page.evaluate(() => { window.__ES.__Save.setRun(null, true); });
+  await page.reload();
   await menuUp();
+  await bindSave();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser' }));
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && !g.run.endless && g.run.time < 3; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && !g.run.endless && g.run.time < 3; }, null, { timeout: 20000 })
+    .catch(async (e) => { report.contStart = await page.evaluate(() => ({ scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key), time: window.__ES.scene.getScene('Game')?.run?.time })); throw e; });
   await calm();
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
