@@ -5,7 +5,7 @@
 //   截图（实际游戏时间写进文件名）：命中前（第 8 帧）、命中（第 9 帧）、约 150 ms（+5 帧）、约 230 ms（+7 帧）、消退（+15 帧）；
 //     low / nonum 只截命中和约 150 ms。文件 impact9-<元素>-<设置>-<阶段>-<ms>ms.png
 //   记录：击杀帧、活跃尸体峰值、光效池（combat.flashes）峰值和被限量的光斑数、伤害数字池峰值、声音播放 / 限流次数、敌方子弹数。
-//   断言：6 只都在第 9 帧死（同帧击杀）；三种设置的伤害 / 击杀一致；数字关时不出伤害数字；电击杀闪烁照旧（击杀时有电系尸体 / 闪光）。
+//   断言：6 只都在第 9 帧死（同帧击杀）；三种设置的伤害 / 击杀一致；数字关时不出伤害数字；电击杀闪烁照旧（击杀走电焦尸体）。
 // 用法（CI：tools/test/ci.sh）：node check-impact-elements.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），另写 impact9-summary.md
 /**
  * @module M04
@@ -185,7 +185,8 @@ for (const el of Object.keys(ELS)) {
   A(c.base.peak.shots >= 3, `${el}: 弹幕遮挡样片里有 3 发敌方子弹（${c.base.peak.shots}）`);
 }
 const th = report.cases.thunder && report.cases.thunder.base;
-if (th) A(th.peak.flashes > 0 && th.log.some((x) => x.ev === 'kill'), '电：击杀时仍有闪光（保留电击杀闪烁）');
+// 电击杀闪烁在尸体上（DeathFx thunder：白 / 蓝紫交替），不走光效池
+if (th) { const k = th.log.filter((x) => x.ev === 'kill'); A(k.length === 6 && k.every((x) => x.fx === 'thunder') && th.peak.corpses > 0, `电：击杀走电焦尸体（保留电击杀闪烁）（${k.map((x) => x.fx).join(',')}，尸体峰值 ${th.peak.corpses}）`); }
 fs.writeFileSync(`${out}/impact9-summary.md`, md.join('\n'));
 report.shots.push('impact9-summary.md');
 for (const el of Object.keys(report.cases)) for (const m of MODES) if (report.cases[el][m]) report.cases[el][m].log = report.cases[el][m].log.length;
