@@ -577,6 +577,9 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-17 · 构建 v0.1.9
+- 用户：「先构建一下吧」。android run 49781559315（12e1fc4），预发布，正式 + 测试两个包，含 D19 全部改动。
+
 ### 2026-12-16 · D19 T-039～T-055（详细见 PROJECT_REPORT.md，未构建）
 - 用户：「继续做下一个 拉取一下更新」。Codex 发了 D19（docs/design-review-d19.md）17 项，全部做完：存档结算 T-039～042、研修特性 T-043～046 + 研修页 T-047、能量弹窗 T-049、无尽钱包 T-050、首局教学 T-055；测量工具 T-048（闪避机器人）、T-051（成长审计）、T-052（掉落回放）、T-053（九元素击杀回放）、T-054（长局性能）。新测试：check-endless-sync / check-chest-resume / check-energy-sync / check-energy-dialog / check-study-traits / check-study-page / check-endless-wallet / check-first-tips / check-drops / check-impact-elements。
 

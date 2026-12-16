@@ -21,11 +21,11 @@
   - 击败关底 Boss 通关，目前 7 个主题关卡，第 8 关起噩梦循环。
 - **进度**：
   - 战斗体系、关卡、存档、音效（合成）、Logo、APK 都已完成。
-  - 已发布到 **v0.1.8**（12-16）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
+  - 已发布到 **v0.1.9**（12-17）。**每次开发的汇报、Codex 发的任务、Codex 代码的审核都在仓库根目录 `PROJECT_REPORT.md`，接手先读它。**
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
 - **v0.1.8 包含（12-16 已构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字、T-035 第一关无缝草地、T-037 战斗反馈回放（`check-impact.mjs`）、T-014 无尽时长奖励（`systems/endless-rewards.js`，存档 v4）、T-032 暂停页改版（`PauseScene.js`）、T-033 选卡前后对比（`LevelUpScene.viewOf / statDiff`）、T-015 研修突破（`config/study.js studyNext`、`Save.studyStep`）、T-013 主线元素能量（`systems/energy.js`，`ENERGY.enabled` 开关）。D18 §3 无尽压力分段（`systems/endless-pressure.js`，`config/endless.js PRESSURE`）。Codex 当前队列已做完 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
-- **v0.1.8 之后（未构建，Codex D19 `docs/design-review-d19.md`）**：T-039 无尽记录和快照同一次写盘（`endless-rewards.advance` 不再自己写盘）、T-040 未捡宝箱随快照（`pickups.saveChests / loadChests`）、T-041 战败登记补返能量（`Energy.markDefeat / settleDefeat`）、T-042 时钟回拨基准不动（`ENERGY.rollbackCapMs`）、T-043～046 八元素研修 Lv11～15 特性（`config/study.js STUDY_TRAITS`，倍率在 `status.js wetMul / chillMul / poisonMul`、`traits.js arcMul / galeMul / quakeMul / lumenMul / voidMul`）、T-047 研修页详情（`StudyScene.select / confirm`，资源图标 `assets/hud/resources.png`）、T-049 能量弹窗实时刷新、T-050 无尽结算钱包分列、T-055 首局条件教学（`systems/first-tips.js`）；测量工具 T-048 `balance-endless.mjs` 闪避机器人、T-051 `growth-audit.mjs`、T-052 `check-drops.mjs`、T-053 `check-impact-elements.mjs`、T-054 `perf-longrun.mjs`。
+- **v0.1.9 包含（12-17 已构建，Codex D19 `docs/design-review-d19.md`）**：T-039 无尽记录和快照同一次写盘（`endless-rewards.advance` 不再自己写盘）、T-040 未捡宝箱随快照（`pickups.saveChests / loadChests`）、T-041 战败登记补返能量（`Energy.markDefeat / settleDefeat`）、T-042 时钟回拨基准不动（`ENERGY.rollbackCapMs`）、T-043～046 八元素研修 Lv11～15 特性（`config/study.js STUDY_TRAITS`，倍率在 `status.js wetMul / chillMul / poisonMul`、`traits.js arcMul / galeMul / quakeMul / lumenMul / voidMul`）、T-047 研修页详情（`StudyScene.select / confirm`，资源图标 `assets/hud/resources.png`）、T-049 能量弹窗实时刷新、T-050 无尽结算钱包分列、T-055 首局条件教学（`systems/first-tips.js`）；测量工具 T-048 `balance-endless.mjs` 闪避机器人、T-051 `growth-audit.mjs`、T-052 `check-drops.mjs`、T-053 `check-impact-elements.mjs`、T-054 `perf-longrun.mjs`。
 - **分工（12-16 负责人确认）**：Claude 独占 `www/`、`tools/`、CI 的修改（正式逻辑、资源转换、接入、自动测试）；Codex 负责玩法、数值、视听设计、母版（`docs/art/`）和验收。只在 PROJECT_REPORT 任务板交接。
 - **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
@@ -335,6 +335,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | v0.1.6（12-15） | 风守 / 冰守主动、毒酸性 + 金属锈蚀、Codex 试映特效移植（fx-pen / fx-ports）、水波去重 + 叠浪、暗冰极寒奇点、水毒蚀潮 |
 | v0.1.7（12-16） | 封测前整改 T-016～T-028、独立无尽、战斗底栏（四格 / 八格）、v4 顶栏和控件 + 安全区、35 个融合图标、清场 / 暂停防误触、摇杆松手修复、天雷说明 |
 | v0.1.8（12-16） | 角色新贴图 + 精英皇冠、暴击飘字、第一关无缝草地、战斗反馈回放、无尽时长奖励（存档 v4）、暂停页两页签、选卡前后对比、研修突破、主线元素能量、App 图标前景 50%、无尽压力分段 |
+| v0.1.9（12-17） | D19：无尽写盘一致 / 宝箱续局 / 战败补返能量 / 时钟回拨、八元素研修特性 + 研修页详情、能量弹窗实时、无尽结算钱包分列、首局教学、资源图标、HUD 监听泄漏修复 |
 
 - 新的一批改动的流程：
   1. 改代码、写或更新 `check-<日期>.mjs`。
