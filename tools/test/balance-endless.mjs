@@ -6,7 +6,10 @@
 //   首领砸地 / 毒池 / 天雷的预警圈内 → 全速往圈外跑；冰狼蓄力画出的冲刺路线上 → 往路线两侧让开），同种子成对跑。
 //   额外记：致死一击的来源（碰撞 / 弹幕 / 砸地 / 其他技能）、死亡时同屏精英 / 远程 / 砸地预警数、295～315 秒受到的伤害（按来源）、
 //   这一段同屏精英 / 远程 / 砸地预警的最大值、是否拿到首份材料（5:00 精华）。
-// 用法（GitHub Actions balance.yml，groups=endless / endless-dodge）：node balance-endless.mjs [url] [outDir] [seeds=5] [ids=flame,chain,laser] [limit=900] [bots=circle]
+// T-061（Codex D20）：variants = base（现状，远程上限 14）/ cap10（只在测试页里把 PRESSURE.rangedAlive 改成 10）/
+//   stagger（5～10 分钟刷出的远程怪发射计时随机错开，不同时开火）；只改测试页里的配置，不改正式数值。
+//   额外记：同屏远程达到上限的时间占比、每秒敌方子弹峰值、死前最后 10 秒各来源伤害、5 / 8 / 10 分钟存活。
+// 用法（GitHub Actions balance.yml，groups=endless / endless-dodge / endless-ranged）：node balance-endless.mjs [url] [outDir] [seeds=5] [ids=flame,chain,laser] [limit=900] [bots=circle] [variants=base]
 //   → outDir/endless.json + outDir/endless.md（中位数（最小～最大））
 /**
  * @module M10
@@ -27,6 +30,7 @@ const SEEDS = +(process.argv[4] || 5);
 const IDS = (process.argv[5] || 'flame,chain,laser').split(',').map((s) => s.trim()).filter(Boolean);
 const LIMIT = +(process.argv[6] || 900);
 const BOTS = (process.argv[7] || 'circle').split(',').map((s) => s.trim()).filter(Boolean);
+const VARIANTS = (process.argv[8] || 'base').split(',').map((s) => s.trim()).filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -38,7 +42,7 @@ await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActi
 
 const samples = [];
 for (const id of IDS) {
-  for (let seed = 1; seed <= SEEDS; seed++) for (const bot of BOTS) {
+  for (let seed = 1; seed <= SEEDS; seed++) for (const bot of BOTS) for (const variant of VARIANTS) {
     await page.evaluate(() => {
       const sm = window.__ES.scene;
       for (const k of ['LevelUp', 'Pause', 'ActiveTip', 'GameOver', 'Hud', 'Game']) { const sc = sm.getScene(k); if (sc && (sc.sys.isActive() || sc.sys.isPaused())) sm.stop(k); }
@@ -64,7 +68,8 @@ for (const id of IDS) {
       sm.getScene('Menu').scene.start('Game', { stage: 1, main: id, endless: 'solo' });
     }, { id, seed });
     await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.pressure && g.run.time < 1; }, null, { timeout: 30000 });
-    await page.evaluate(({ limit }) => {
+    await page.evaluate(async () => { const { PRESSURE } = await import('./src/config/endless.js'); window.__PRESSURE = PRESSURE; });
+    await page.evaluate(({ limit, variant }) => {
       const gs = window.__ES.scene.getScene('Game');
       gs.scene.pause();
       window.__ES.scene.getScene('Hud')?.scene.pause();
@@ -107,7 +112,27 @@ for (const id of IDS) {
         if (!gs.player.alive && !E.fatal) E.fatal = { src, t: +t.toFixed(1), ...E.crowd() };
         return ok;
       };
-    }, { limit: LIMIT });
+      // T-061：变体（只改这个测试页里的配置 / 新刷出的远程怪计时）
+      E.variant = variant;
+      E.cap = gs.pressure && variant === 'cap10' ? 10 : 14;
+      if (window.__P0 === undefined) window.__P0 = window.__PRESSURE.rangedAlive;
+      window.__PRESSURE.rangedAlive = variant === 'cap10' ? 10 : window.__P0;
+      const sp0 = gs.enemies.spawn.bind(gs.enemies);
+      gs.enemies.spawn = (...a) => {
+        const e = sp0(...a);
+        const tw = gs.run.time - (gs.run.endlessAt || 0);
+        if (e && variant === 'stagger' && tw >= 300 && tw < 600 && ranged.has(e.typeId) && e.def.behavior) e.bT = Math.random() * e.def.behavior.every;
+        return e;
+      };
+      E.hits = []; E.capT = 0; E.sampleT = 0; E.shots0 = gs.behaviors.stats.shots; E.shotSec = 0; E.shotPeak = 0;
+      const td1 = gs.player.takeDamage;
+      gs.player.takeDamage = (amount, kind = 'other') => {
+        const hp0 = gs.player.hp;
+        const ok = td1(amount, kind);
+        if (ok) E.hits.push({ t: gs.run.time - (gs.run.endlessAt || 0), src: E.inSlam ? 'slam' : kind, v: Math.min(amount, hp0) });
+        return ok;
+      };
+    }, { limit: LIMIT, variant });
 
     let done = false;
     while (!done) {
@@ -165,6 +190,10 @@ for (const id of IDS) {
           gs.xp.pending = 0;
           const tw = run.time - (run.endlessAt || 0);
           if (tw >= 295 && tw <= 315) { const c = E.crowd(); for (const k of ['elites', 'ranged', 'slams']) E.peak[k] = Math.max(E.peak[k], c[k]); }
+          // T-061：远程到上限的时间占比（5 分钟后才有远程，按 5 分钟后算）、每秒子弹峰值
+          if (tw >= 300) { E.sampleT += dt; if (gs.pressure.rangedAlive >= E.cap) E.capT += dt; }
+          E.shotSec += dt;
+          if (E.shotSec >= 1) { const n = gs.behaviors.stats.shots - E.shots0; E.shotPeak = Math.max(E.shotPeak, n); E.shots0 = gs.behaviors.stats.shots; E.shotSec = 0; }
           if (run.time >= E.nextMark) {
             E.levels.push(run.level); E.kills.push(run.kills); E.alive.push(gs.enemies.count);
             E.nextMark += 60;
@@ -185,11 +214,13 @@ for (const id of IDS) {
         elites: E.elites, eliteKills: E.eliteKills,
         mat: { ...(gs.run.endlessMat || {}) }, pendGold: gs.run.endlessPendGold || 0,
         fatal: E.fatal || null, win: E.win, peak: E.peak, dodges: E.dodges || 0,
+        capShare: E.sampleT > 0 ? +(E.capT / E.sampleT).toFixed(3) : null, shotPeak: E.shotPeak,
+        last10: (() => { const end = (E.end ? E.end.t : gs.run.time) - (gs.run.endlessAt || 0); const o = {}; for (const h of E.hits) if (h.t >= end - 10) o[h.src] = Math.round((o[h.src] || 0) + h.v); return o; })(),
         build: [...gs.weapons.owned.values()].map((i) => i.fusion ? i.fusion.name : i.spec ? `${i.def.name}·${i.spec.name}` : `${i.def.name}${i.level}`).join(' '),
       };
     });
-    samples.push({ id, seed, bot, ...r });
-    console.log(JSON.stringify({ id, seed, bot, death: r.death, phase: r.phase, endLevel: r.endLevel, fatal: r.fatal && r.fatal.src, bosses: r.bosses.map((b) => `${b.at}:${b.ttk ?? '×'}`).join(' ') }));
+    samples.push({ id, seed, bot, variant, ...r });
+    console.log(JSON.stringify({ id, seed, bot, variant, death: r.death, phase: r.phase, endLevel: r.endLevel, fatal: r.fatal && r.fatal.src, bosses: r.bosses.map((b) => `${b.at}:${b.ttk ?? '×'}`).join(' ') }));
   }
 }
 
@@ -199,7 +230,7 @@ const fmt = (xs) => { const m = med(xs); const miss = xs.filter((x) => x === nul
 let md = `# 独立无尽存活基线（D18 §3，${new Date().toISOString().slice(0, 16)}，每个起始元素 ${SEEDS} 局，最多 ${LIMIT} 秒；中位数（最小～最大））\n\n`;
 md += `> 自动绕圈、升级 / 遗物选第一项、逻辑按 1/30 秒推进；CI 空白存档（无天赋 / 研修）。机器人：${BOTS.join(' / ')}（circle = 原机器人不躲；dodge = 只在已出现的预警圈 / 冲刺路线里短距离闪避，同种子成对）。自动实验不能代替真人结论。D18 目标：新档 5～8 分钟。\n\n`;
 md += '| 起始 | 机器人 | 死亡(s) | 活过 60 秒 | 活过 5 分钟 | 到达分段 | 结束等级 | 首个首领存活(s) | 第二个首领存活(s) | 精英 刷 / 杀 | 待领材料（精华 / 结晶 / 心） |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
-const GROUPS_ = IDS.flatMap((id) => BOTS.map((bot) => ({ id, bot, L: samples.filter((s) => s.id === id && s.bot === bot) })));
+const GROUPS_ = IDS.flatMap((id) => BOTS.flatMap((bot) => VARIANTS.map((v) => ({ id, bot: VARIANTS.length > 1 ? `${bot}/${v}` : bot, L: samples.filter((s) => s.id === id && s.bot === bot && s.variant === v) }))));
 for (const { id, bot, L } of GROUPS_) {
   const n = L.length;
   const life = (s) => (s.death ?? s.endTime);
@@ -221,6 +252,17 @@ for (const { id, bot, L } of GROUPS_) {
   const W = L.filter((s) => (s.death ?? s.endTime) >= 295);
   const m = (k) => med(W.map((s) => Math.round(s.win[k]))) ?? '—';
   md += `| ${id} | ${bot} | ${W.length}/${L.length} | ${m('contact')} | ${m('shot')} | ${m('slam')} | ${med(W.map((s) => Math.round(s.win.skill + s.win.other))) ?? '—'} | ${med(W.map((s) => s.peak.elites)) ?? '—'} / ${med(W.map((s) => s.peak.ranged)) ?? '—'} / ${med(W.map((s) => s.peak.slams)) ?? '—'} |\n`;
+}
+if (VARIANTS.length > 1 || VARIANTS[0] !== 'base') {
+  md += '\n## 远程压力归因（T-061）\n\n| 起始 | 机器人/变体 | 局数（超时） | 5 / 8 / 10 分钟存活 | 远程到上限时间占比（5 分钟后，中位） | 每秒敌方子弹峰值（中位 / 最大） | 死前 10 秒伤害（碰撞 / 弹幕 / 砸地 / 其他，中位） |\n|---|---|---|---|---|---|---|\n';
+  for (const { id, bot, L } of GROUPS_) {
+    const n = L.length, life = (s) => (s.death ?? s.endTime);
+    const D = L.filter((s) => s.death !== null);
+    const m = (k) => med(D.map((s) => s.last10[k] || 0)) ?? '—';
+    md += `| ${id} | ${bot} | ${n}（${L.filter((s) => s.timeout).length}） | ${[300, 480, 600].map((t) => L.filter((s) => life(s) >= t).length).join(' / ')} | ${med(L.map((s) => s.capShare)) ?? '—'} | ${med(L.map((s) => s.shotPeak)) ?? '—'} / ${Math.max(0, ...L.map((s) => s.shotPeak || 0))} | ${m('contact')} / ${m('shot')} / ${m('slam')} / ${m('skill')} |\n`;
+  }
+  const early = samples.filter((s) => s.death !== null && s.death < 60);
+  md += '\n### 60 秒内死亡的局（单查）\n\n' + (early.length ? '| 起始 | 种子 | 机器人/变体 | 死亡(s) | 致死 | 死时同屏（精英 / 远程 / 砸地 / 首领） | 最后 10 秒伤害 | 结束等级 | 构筑 |\n|---|---|---|---|---|---|---|---|---|\n' + early.map((s) => `| ${s.id} | ${s.seed} | ${s.bot}/${s.variant} | ${s.death} | ${s.fatal ? s.fatal.src : '—'} | ${s.fatal ? `${s.fatal.elites} / ${s.fatal.ranged} / ${s.fatal.slams} / ${s.fatal.boss ? '有' : '无'}` : '—'} | ${JSON.stringify(s.last10)} | ${s.endLevel} | ${s.build} |`).join('\n') + '\n' : '无\n');
 }
 md += '\n## 每分钟等级 / 击杀 / 同屏敌人（中位数）\n\n';
 const marks = Math.max(0, ...samples.map((s) => s.levels.length));

@@ -6,6 +6,7 @@
 #   groups=pace：首关升级节奏基线（Codex T-021）：tools/test/balance-pace.mjs，真实首关、自动绕圈、选第一项，结果 pace.md / pace.json（seconds 不用）
 #   groups=endless：独立无尽存活基线（D18 §3）：tools/test/balance-endless.mjs，同一套机器人，seconds = 每局上限秒数（默认 20 太短时按 900），结果 endless.md / endless.json
 #   groups=endless-dodge：T-048 原机器人 vs 只按预警闪避的机器人，同种子成对（ids 填 flame,chain,laser，seeds ≥ 10）
+#   groups=endless-ranged：T-061 闪避机器人 × 现状 / 远程上限 10 / 5～10 分钟错开发射，同种子（seconds 填 660 看 10 分钟）
 #   groups=perf：T-054 长局性能与重开回收（tools/test/perf-longrun.mjs，无头浏览器测量，不是真机；ids 填一个），结果 perf-longrun.md / .json
 #   groups=growth：T-051 成长节奏审计（tools/test/growth-audit.mjs，读正式配置的模型推算；ids 填一个就行），结果 growth.md / growth.json
 name: Balance experiments
@@ -74,10 +75,12 @@ jobs:
             node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5
           elif [ "$GROUPS" = "pace" ]; then
             node balance-pace.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" 1
-          elif [ "$GROUPS" = "endless" ] || [ "$GROUPS" = "endless-dodge" ]; then
+          elif [ "$GROUPS" = "endless" ] || [ "$GROUPS" = "endless-dodge" ] || [ "$GROUPS" = "endless-ranged" ]; then
             limit="$SECONDS_PER_RUN"; [ "$limit" -lt 120 ] && limit=900
-            bots=circle; [ "$GROUPS" = "endless-dodge" ] && bots=circle,dodge
-            node balance-endless.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" "$limit" "$bots"
+            bots=circle; variants=base
+            [ "$GROUPS" = "endless-dodge" ] && bots=circle,dodge
+            [ "$GROUPS" = "endless-ranged" ] && bots=dodge && variants=base,cap10,stagger
+            node balance-endless.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" "$limit" "$bots" "$variants"
           else
             node balance-forms.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "$SECONDS_PER_RUN" "${{ matrix.id }}" "$GROUPS"
           fi
