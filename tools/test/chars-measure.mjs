@@ -115,9 +115,10 @@ try {
       p.invuln = 0;
       const hp0 = p.hp;
       const took = p.takeDamage(10, 'contact');
-      res.hits.push({ took, hpLoss: +(hp0 - p.hp).toFixed(1), left: c.res });
+      res.hits.push({ took, hpLoss: +(hp0 - p.hp).toFixed(1), left: c.res, nearChill: near.chill, nearFrozen: near.frozen > 0 });
     }
     res.nearChill = near.chill;
+    res.nearFrozen = near.frozen > 0;
     res.hud = c.hudText();
     return res;
   });
@@ -177,7 +178,7 @@ for (const [k, v] of [['漫游者', W], ['雷行者', (R.thunder || {}).stats ||
 md += `\n## 雷行者\n\n- 一直走（移速 ${T.speed}，每像素 ${T.perPx} 电能）：${T.fullWalk} 秒攒满 → 超载。走 1 秒停 1 秒：${T.fullStopGo} 秒（停的时候不攒）。\n`;
 md += `- 超载首帧 ${T.overFirst} 秒、末帧 ${T.overLast} 秒，持续 ${T.overLen} 秒（配置 ${T.overload}）；期间冷却 ×${T.cdDuring}（结束后 ${T.cdAfter}），附近 6 只怪时劈了 ${T.bolts} 道（每 0.5 秒一道）。\n`;
 md += `\n## 寒霜骑士\n\n- 每帧冻住一只怪：霜甲到手时间 ${(F.layers || []).map((t) => `${t} 秒`).join('、')}（每层间隔至少 0.3 秒，4 层约 ${F.fullAt} 秒）。\n`;
-md += `- 受击 10 点：${(F.hits || []).map((h, i) => `第 ${i + 1} 次${h.took ? `掉血 ${h.hpLoss}` : '被挡'}（剩 ${h.left} 层）`).join('；')}。寒潮后旁边的怪寒冷 ${F.nearChill} 层。\n`;
+md += `- 受击 10 点：${(F.hits || []).map((h, i) => `第 ${i + 1} 次${h.took ? `掉血 ${h.hpLoss}` : '被挡'}（剩 ${h.left} 层）`).join('；')}。\n- 寒潮（每次挡伤 +2 层寒冷）：旁边的怪 ${(F.hits || []).map((h, i) => `第 ${i + 1} 次后 ${h.nearFrozen ? '冻结' : `寒冷 ${h.nearChill} 层`}`).join('、')}（叠满 3 层冻结，冻结时寒冷清零）。\n`;
 md += `\n## 深渊使徒（显示 vs 实际）\n\n| 生命 | 实际加成 | 旧描述「每损失 10% +7%」 | 连续公式（损失 × 70%） | HUD |\n|---|---|---|---|---|\n`;
 for (const r of D.rows || []) md += `| ${Math.round(r.hp * 100)}% | +${Math.round(r.actual * 100)}% | +${Math.round(r.oldDesc * 100)}% | +${(r.formula * 100).toFixed(1)}% | ${r.hud} |\n`;
 md += `\n- 回血：10% 生命时 +${Math.round((D.low || 0) * 100)}%，回 50% 后（${D.healed && Math.round(D.healed.hp * 100)}%）降到 +${D.healed && Math.round(D.healed.bonus * 100)}%。\n- 新描述（D20）：「${D.desc}」；详情：「${D.detail}」。旧描述在 90% / 80% 生命时写 +7% / +14%，实际 +5% / +15%。\n`;
