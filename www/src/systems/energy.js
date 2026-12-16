@@ -81,7 +81,7 @@ export const Energy = {
     // 1) 同一进程：墙上时间和单调时间对不上 = 手动改了时间（T-066）
     const mono = this.mono();
     let handled = false;
-    if (mono !== null && this._wall !== undefined && this._wall !== null) {
+    if (mono !== null && this._mono !== null && this._mono !== undefined && this._wall !== null && this._wall !== undefined) { // 上一次也有单调时钟才比（切换测试时钟时不会拿旧值乱比）
       const drift = (now - this._wall) - (mono - this._mono);
       if (drift < -MONO_TOL) { this.rollback(e, now, -drift, last); if (e.value < max) e.at += drift; }
       else if (drift > MONO_TOL && e.gap) this.restore(e, drift);
