@@ -577,6 +577,10 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
   - Boss：每 5 分钟一个（先只有石巨人 `golem`，贴图 `golem`），出现前 3 秒屏幕中央"BOSS 来袭"，HUD 顶部名字 + 长血条；技能：砸地（玩家脚下红色预警圈，1 秒后落下，圈内受伤 + 震屏）、召唤一圈史莱姆；免疫击飞/眩晕、冻结只有 30% 时长、高击退抗性；死亡大爆炸 + 24 颗经验水晶 + 宝箱。
   - 冒烟测试新增精英 + Boss 一步（Boss 出现、击杀后掉宝箱）。
 
+### 2026-12-16 · D18 §3 无尽压力分段（详细见 PROJECT_REPORT.md，未构建）
+- 用户：先做无尽压力分段。
+- `config/endless.js PRESSURE` + `systems/endless-pressure.js`：按无尽有效秒数分六段（0 建立构筑 / 5 分远程 + 精英 / 10 分金属 + 突进 / 15 分精英成对、词缀轮换 / 20～30 分首领之间插特殊怪群 / 30 分起高压波 ×1.6 与喘息期 ×0.45 循环），跨段弹提醒；独立无尽 5 分钟前不刷精英、前三个首领血量 ×0.6 / 0.6 / 0.8；续战远程 / 突进优先用本关的怪，第 2 关起不另加金属。Spawner `press` / `waveMul`，BossDirector `eliteFrom` / `elitePair` / `bossHpMul`，`EliteAffixes.rotate`。`check-endless-pressure.mjs`；存活基线 `balance-endless.mjs`（balance.yml groups=endless）。
+
 ### 2026-12-16 · T-013 主线元素能量 + 图标再缩小（详细见 PROJECT_REPORT.md，未构建）
 - 用户：先往后做，晚点再构建；logo 在手机上显示不完整，是不是要缩小 → 自适应前景 65% → 50%（`logo_from_image.py FG_LOGO = 216`，art.yml 重新生成）。
 - T-013：`config/energy.js` + `systems/energy.js`：100 上限，6 分钟 1 点（离线、余量、回拨保护），第一关首通前免费、新关首战免费、其余 10，开局第一帧扣一次，最终战败返 5；主菜单显示能量和每关花费，不够时弹说明 + 免费挑战无尽；耗尽统计。`check-energy.mjs`。
