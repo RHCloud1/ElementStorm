@@ -120,6 +120,7 @@ export class HudScene extends Phaser.Scene {
     this.gs = this.scene.get('Game');
     this.resultMode = false; // T-056：结算页开着时 HUD 藏起来、不收输入（场景实例复用，开局先复位）
     this.input.enabled = true;
+    this.banner = null;
     this.time.delayedCall(400, () => this.showWarnings());
 
     // 暗角：最底层，压暗屏幕四周，把视线集中到中间
@@ -325,7 +326,7 @@ export class HudScene extends Phaser.Scene {
     banner.setAlpha(0);
     this.banner = banner;
     this.tweens.add({ targets: banner, alpha: 1, duration: 400 });
-    this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => banner.destroy() });
+    this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => { banner.destroy(); if (this.banner === banner) this.banner = null; } });
   }
 
   drawBossBuildup(boss) {
@@ -458,7 +459,8 @@ export class HudScene extends Phaser.Scene {
   showFirstTip(text, onClose) {
     this.closeFirstTip();
     const cx = GAME_WIDTH / 2, y = 352 + (this.topDy || 0);
-    const t = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '23px', color: '#f2f5ff', align: 'center', lineSpacing: 6, wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0);
+    const t = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '23px', color: '#f2f5ff', align: 'center', lineSpacing: 6 }).setOrigin(0.5, 0);
+    if (t.width > 580) t.setScale(580 / t.width); // 文案自己分两行，放不下整体缩小（不再自动折出孤字）
     const hint = this.add.text(cx, y + t.height + 8, '点一下关闭', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5, 0);
     const h = t.height + hint.height + 28;
     const bg = this.add.rectangle(cx, y - 12, 620, h, HEX.uiPanel, 0.92).setOrigin(0.5, 0).setStrokeStyle(2, 0xffd166, 0.8).setInteractive();

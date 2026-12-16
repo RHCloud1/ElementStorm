@@ -1,9 +1,11 @@
-// T-055 首局条件教学（Codex D19 §C，docs/design-review-d19.md）：
+// T-055 首局条件教学（Codex D19 §C，docs/design-review-d19.md）+ T-057 排队与文案（D20）：
 //   - 新档：在场满 → 「融合腾格」提示一次（点一下关掉，条件还在也不再出）；截图 first-tip-slots.png（360 宽）
 //   - 选卡页出现专精卡 → 选卡开着时不出，游戏继续后才出；主动专精教学待播时让它先
 //   - 两条同时满足 → 一次一条，关掉一条才出下一条
 //   - 第一次进无尽 → 开场横幅之后出「无尽材料」提示
 //   - 训练场不出、不记；保存退出再继续 / 重开都不再出；老档（没有 seenTips 字段）照样各出一次
+//   T-057：开场横幅、发现提示、结算页（死亡）时都等；显示前再核容量（不成立丢掉、不记已看）；在场满 + 累计满只提示累计满；
+//          文案是 Codex 给的两行（逐字比对），N 读配置
 // 用法（CI：tools/test/ci.sh）：node check-first-tips.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
  * @module M07
@@ -41,6 +43,7 @@ const tip = () => page.evaluate(() => {
   const txt = t ? t.list.find((o) => o.type === 'Text').text : null;
   return { text: txt, visible: !!(t && t.visible), cur: gs.firstTips.cur, queue: gs.firstTips.queue.slice(), shown: gs.firstTips.shown || 0, seen: { ...(window.__S.data.seenTips || {}) } };
 });
+const bannerGone = () => page.waitForFunction(() => !window.__ES.scene.getScene('Hud').banner, null, { timeout: 10000, polling: 100 });
 const close = () => page.evaluate(() => { const hud = window.__ES.scene.getScene('Hud'); const bg = hud.firstTip && hud.firstTip.list[0]; if (bg) bg.emit('pointerup'); });
 const fill = (n) => page.evaluate((n) => { const w = window.__ES.scene.getScene('Game').weapons; for (const id of ['flame', 'nova', 'orbit', 'tornado', 'chain', 'guard', 'trail'].slice(0, n)) if (!w.owned.has(id)) { w.add(id); w.owned.get(id).update = () => {}; } }, n);
 
@@ -54,6 +57,9 @@ try {
   report.before = await tip();
   await fill(4);
   await step(1);
+  report.duringBanner = { ...(await tip()), banner: await page.evaluate(() => !!window.__ES.scene.getScene('Hud').banner) };
+  await bannerGone();
+  await step(0.6);
   report.slots = await tip();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/first-tip-slots.png` });
@@ -61,6 +67,44 @@ try {
   report.slotsClosed = await tip();
   await step(2);
   report.slotsAgain = await tip();
+
+  // ---------- 显示前复核：条件已不成立就丢掉、不记已看 ----------
+  report.stale = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game');
+    delete window.__S.data.seenTips.slots;
+    const w = gs.weapons; const inst = w.owned.get('tornado'); inst.destroy(); w.owned.delete('tornado'); // 在场不再满
+    gs.firstTips.queue.push('slots'); // 模拟之前排上的
+    return true;
+  });
+  await step(0.6);
+  report.stale = { ...(await tip()) };
+  // ---------- 在场满 + 累计满：只提示累计满 ----------
+  await fill(7);
+  await step(0.6);
+  report.both = await tip();
+  await close();
+  await step(0.6);
+  report.bothAfter = await tip();
+
+  // ---------- 发现提示在显示时等它 ----------
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); window.__ES.scene.getScene('Hud').showDiscovery('测试发现提示'); gs.firstTips.want('endless'); });
+  await step(0.3);
+  report.duringDiscovery = await tip();
+  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !(h.discoverT > 0) && !h.discoverQueue.length; }, null, { timeout: 10000, polling: 100 });
+  await step(0.6);
+  report.afterDiscovery = await tip();
+  await close();
+
+  // ---------- 死亡结算页时不出，复活后再出 ----------
+  await page.evaluate(() => { delete window.__S.data.seenTips.endless; window.__S.addGold(5000); const gs = window.__ES.scene.getScene('Game'); gs.firstTips.want('endless'); gs.player.alive = false; gs.update(0, 1000 / 30); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  report.onResult = await tip();
+  await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
+  await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000, polling: 100 });
+  await page.waitForTimeout(200);
+  await step(0.6);
+  report.afterRevive = await tip();
+  await close();
 
   // ---------- 专精卡：选卡开着不出，继续后才出；主动教学待播时让它先 ----------
   report.specHook = await page.evaluate(() => {
@@ -86,7 +130,7 @@ try {
 
   // ---------- 一次一条：累计元素满 + 无尽同时 ----------
   await close();
-  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.firstTips.want('elements'); gs.firstTips.want('endless'); });
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); delete window.__S.data.seenTips.elements; delete window.__S.data.seenTips.endless; gs.firstTips.want('elements'); gs.firstTips.want('endless'); });
   await step(0.5);
   report.oneA = await tip();
   await close();
@@ -99,6 +143,7 @@ try {
   await start({ stage: 1, main: 'laser', endless: 'solo' });
   await step(1);
   report.endlessEarly = await tip();
+  await bannerGone();
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.run.time = gs.run.endlessAt + 4.6; });
   await step(0.6);
   report.endless = await tip();
@@ -133,6 +178,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
   await start({ stage: 2, main: 'laser' });
   await fill(4);
+  await bannerGone();
   await step(1);
   report.old = await tip();
 } catch (e) {
@@ -141,22 +187,33 @@ try {
 
 const B = report.before || {};
 A(B.text === null && B.shown === 0, `新档开局没有提示（${JSON.stringify(B)}）`);
+const DB = report.duringBanner || {};
+A(DB.banner && DB.text === null && DB.queue.includes('slots'), `开场横幅还在时不出、排着队（${JSON.stringify(DB)}）`);
 const S = report.slots || {};
-A(S.text && S.text.includes('融合') && S.visible && S.seen.slots === 1, `在场满：融合腾格提示（${S.text}）`);
+A(S.text === '技能栏已满\n按配方融合满级技能，腾出一格' && S.visible && S.seen.slots === 1, `在场满：Codex 文案两行（${S.text}）`);
+const ST = report.stale || {};
+A(ST.text === null && !ST.seen.slots && ST.queue.length === 0, `显示前复核：条件不成立丢掉、不记已看（${JSON.stringify(ST)}）`);
+const BO = report.both || {};
+A(BO.text === '本局元素已达上限\n融合后也不会出现新元素' && !BO.seen.slots, `在场满 + 累计满只提示累计满（${BO.text}）`);
+A(report.bothAfter && report.bothAfter.text === null && !report.bothAfter.queue.includes('slots'), '累计满之后不再引导融合腾格');
+A(report.duringDiscovery && report.duringDiscovery.text === null, '发现提示显示时等它');
+A(report.afterDiscovery && report.afterDiscovery.text === '无尽每 5 分钟获得材料\n本局结束时入账', `发现提示过后才出（${report.afterDiscovery && report.afterDiscovery.text}）`);
+A(report.onResult && report.onResult.text === null, '死亡结算页时不出');
+A(report.afterRevive && report.afterRevive.text && report.afterRevive.text.startsWith('无尽每'), `复活后再出（${report.afterRevive && report.afterRevive.text}）`);
 A(report.slotsClosed && report.slotsClosed.text === null && report.slotsClosed.cur === null, '点一下关掉');
 A(report.slotsAgain && report.slotsAgain.text === null && report.slotsAgain.shown === 1, '条件还在也不再出');
 const H = report.specHook || {};
 A(H.queue && H.queue.includes('spec'), `出现专精卡 → 排队（${JSON.stringify(H)}）`); // scene.pause() 下一步才生效，暂停期间不出由下一条验证
 A(report.specWhilePaused && report.specWhilePaused.text === null, '选卡开着时不出');
 A(report.specWhileActiveTip && report.specWhileActiveTip.text === null && report.specWhileActiveTip.queue.includes('spec'), '主动教学待播时让它先');
-A(report.spec && report.spec.text && report.spec.text.includes('专精'), `游戏继续后出专精提示（${report.spec && report.spec.text}）`);
+A(report.spec && report.spec.text === '专精与融合共用选卡位\n本局最多选 1 项专精，选定后不可换', `游戏继续后出专精提示（${report.spec && report.spec.text}）`);
 A(report.oneA && report.oneA.text && report.oneA.queue.length === 1, `一次一条（${JSON.stringify(report.oneA && { text: report.oneA.text, queue: report.oneA.queue })}）`);
 A(report.oneB && report.oneB.text && report.oneB.text !== report.oneA.text && report.oneB.queue.length === 0, `关掉一条才出下一条（${report.oneB && report.oneB.text}）`);
 A(report.endlessEarly && report.endlessEarly.text === null, '无尽开场横幅期间不出');
 A(report.endless && report.endless.text && report.endless.text.includes('5 分钟'), `无尽材料提示（${report.endless && report.endless.text}）`);
 A(report.resumed && report.resumed.text === null && report.resumed.shown === 0, `续局不再出（${JSON.stringify(report.resumed)}）`);
 A(report.trial && report.trial.text === null && !report.trial.seen.slots, `训练场不出、不记（${JSON.stringify(report.trial)}）`);
-A(report.old && report.old.text && report.old.text.includes('融合'), `老档照样出一次（${report.old && report.old.text}）`);
+A(report.old && report.old.text && report.old.text.startsWith('技能栏已满'), `老档照样出一次（${report.old && report.old.text}）`);
 
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report }, null, 1));
