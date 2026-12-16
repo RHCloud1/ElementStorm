@@ -132,7 +132,7 @@ async function runWidth(w, h) {
               for (let i = 0; i < 5; i++) coin(g, -500 + i * 40, 420);
               g.pickups.dropChest(520, -380, true);
               g.pickups.dropChest(-520, -380, false);
-              D.before = { coins: g.coins.pool.active.map((c) => [Math.round(c.x), Math.round(c.y)]), chests: g.pickups.pool.active.filter((o) => o.kind === 'chest').map((o) => [Math.round(o.bx), Math.round(o.by)]) };
+              D.before = { coins: g.coins.pool.active.map((c) => [Math.round(c.bx), Math.round(c.by)]), chests: g.pickups.pool.active.filter((o) => o.kind === 'chest').map((o) => [Math.round(o.bx), Math.round(o.by)]) };
               bullets(g, 60);
             },
             4: () => { const { PICKUPS } = window.__PK; const it = g.pickups.place('magnet', PICKUPS.magnet, g.player.x, g.player.y, 10); D.magnetPlaced = !!it; },
@@ -163,7 +163,7 @@ async function runWidth(w, h) {
         log: D.log, placed: D.placed, xpMul: g.player.stats.xpMul, material: D.material || null, before: D.before || null, magnetPlaced: D.magnetPlaced,
         after: {
           gems: g.xp.pool.active.length,
-          coins: g.coins.pool.active.map((c) => [Math.round(c.x), Math.round(c.y)]),
+          coins: g.coins.pool.active.map((c) => [Math.round(c.bx), Math.round(c.by)]),
           chests: g.pickups.pool.active.filter((o) => o.kind === 'chest').map((o) => [Math.round(o.bx), Math.round(o.by)]),
           relicPending: g.relicPending || 0, xpPending: g.xp.pending, relics: g.relics.owned.length,
         },
