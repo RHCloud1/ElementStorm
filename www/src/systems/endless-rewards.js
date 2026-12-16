@@ -2,6 +2,8 @@
 //   - 进入无尽时建立独立的结算记录 Save.data.endlessPending（局编号、入口、起点、已记分钟 / 档位、待领数、首次达成），
 //     和主线结算分开（通关续战时主线已经结算过，不能拦住无尽）。
 //   - 每帧在死亡判断之前按有效时间补齐所有跨过的整分钟和 5 分钟档（同帧死亡也拿得到），达标立刻写盘 + 拍快照。
+//     T-039：advance 不自己写盘，由 GameScene.updateEndless 拍完快照后一次写（记录和快照同一次 setItem，同帧死亡由 endRun 清快照时一起写）。
+//     兼容旧版写盘中间态（记录比快照多记了几分钟 / 几档）：恢复后重新跨过这些分钟只补本局显示，不再往记录里加、不再掉箱 / 提示。
 //   - 复活不重发（已记分钟 / 档位在 run 上，跟快照走）；最终死亡不再复活或确认退出（GameScene.settle）才入账一次。
 //   - 关应用不算退出：快照还在就接着打；快照没了（死在结算页时关掉 / 放弃了快照）→ 下次进主菜单或开新局时把孤儿记录入账。
 //   - 旧快照（没有档位字段）：定时金币当时已经到账，不补发同一分钟；材料按历史有效时长补记一次。
@@ -51,13 +53,15 @@ export function advance(run, onMinute) {
   if (run.endlessTier === undefined) run.endlessTier = 0; // 旧快照：材料按历史时长补记一次
   if (mins <= run.endlessChests && tiers <= run.endlessTier) return null;
   const rec = recordFor(run);
-  const got = { minutes: [], tiers: [] };
+  const recMin = rec.minutes || 0, recTier = rec.tiers || 0; // 记录里已经记过的（旧版写盘中间态会比快照多）
+  const got = { minutes: [], tiers: [], restored: 0 };
   while (run.endlessChests < mins) {
     const k = ++run.endlessChests;
     const gold = minuteGold(k);
     run.endlessGold += gold;
     run.endlessPendGold = (run.endlessPendGold || 0) + gold;
     run.gold += gold;
+    if (k <= recMin) { got.restored++; continue; } // 记录里已有：只补本局显示
     rec.gold += gold;
     got.minutes.push(k);
     if (onMinute) onMinute(k, gold);
@@ -67,15 +71,17 @@ export function advance(run, onMinute) {
     const at = k * TIER_EVERY;
     const add = tierReward(k);
     const pend = run.endlessMat || (run.endlessMat = {});
-    for (const m of KINDS) if (add[m]) { rec[m] += add[m]; pend[m] = (pend[m] || 0) + add[m]; }
+    for (const m of KINDS) if (add[m]) pend[m] = (pend[m] || 0) + add[m];
+    if (k <= recTier) { got.restored++; continue; }
+    for (const m of KINDS) if (add[m]) rec[m] += add[m];
     const firsts = [];
     const done = Save.data.endlessFirsts || {};
     if (FIRSTS[at] && !done[at] && !rec.firsts.includes(at)) { rec.firsts.push(at); firsts.push(at); }
     got.tiers.push({ k, at, add, firsts });
   }
-  rec.minutes = run.endlessChests;
-  rec.tiers = run.endlessTier;
-  Save.flush(); // 达标即时保存
+  rec.minutes = Math.max(recMin, run.endlessChests);
+  rec.tiers = Math.max(recTier, run.endlessTier);
+  Save.markDirty(); // 调用方拍完快照后立刻 flush（同一次写盘）
   return got;
 }
 

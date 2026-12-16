@@ -359,13 +359,15 @@ export class GameScene extends Phaser.Scene {
       if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${k} 分钟：宝箱 + ${gold} 金币（结束时入账）`);
     });
     if (!got) return;
+    // T-039：记录和快照同一次写盘（活着：拍快照一起写；同帧死亡：endRun 清快照时一起写）
+    if (this.player.alive) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this)); }
     for (const t of got.tiers) {
       const extra = t.firsts.map((at) => `首次：${FIRSTS[at].name}`).join(' · ');
       if (hud && hud.showDiscovery) hud.showDiscovery(`无尽 ${t.at}:00：${EndlessRewards.matText(t.add)}${extra ? ' · ' + extra : ''}（结束时入账）`);
       if (hud && hud.pulseEndless) hud.pulseEndless();
     }
     this.noteEndlessBest();
-    if (this.player.alive) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this), true); } // 达标即时保存（同帧死亡由 endRun 清快照）
+    if (this.player.alive) Save.flush(); // 达标即时保存
   }
 
   // 本局达成、还没入账的首次奖励（结算页显示）
