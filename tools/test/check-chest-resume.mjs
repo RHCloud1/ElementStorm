@@ -25,14 +25,14 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
-const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
 const bindSave = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__ES.__Save = Save; });
 // 续局后游戏在跑，或者被遗物三选一暂停着
 const resumed = () => page.waitForFunction(() => {
   const g = window.__ES.scene.getScene('Game');
   const lv = window.__ES.scene.getScene('LevelUp');
   return g && g.run && g.run.endless && !g.run.over && !g.__old && (g.sys.isActive() || lv?.sys.isActive());
-}, null, { timeout: 20000 });
+}, null, { timeout: 20000, polling: 100 });
 // 开局 / 续局前先在场景实例上关掉升级弹窗（实例属性跨重开保留），免得等待期间被三选一暂停
 const preCalm = () => page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.openLevelUp = () => {}; g.openRelic = () => {}; });
 const calm = () => page.evaluate(() => {
@@ -80,7 +80,7 @@ const quitResume = async () => {
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.saveAndQuit(); });
   await menuUp();
   await page.evaluate(() => { window.__ES.scene.getScene('Game').__old = true; window.__ES.scene.getScene('Menu').continueRun(); });
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.endless && g.run.time > 1 && g.weapons; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.endless && g.run.time > 1 && g.weapons; }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => { window.__ES.scene.getScene('Game').__old = false; });
 };
 // 把某个宝箱挪到主角脚下，走一帧（捡起）
@@ -177,13 +177,13 @@ try {
   A(td2 && td2.chests.length === 1 && td2.relicPending === 1, `捡起当帧写盘：快照 1 个箱子、待选遗物 1（${JSON.stringify(td2)}）`);
   // 正在选遗物时关应用 → 续局重新给三选一，箱子不重生
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); delete gs.openRelic; gs.openRelic(); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
   await page.reload();
   await menuUp();
   await bindSave();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').continueRun());
   await resumed();
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000, polling: 100 }).catch(() => {});
   const relicOpen = await page.evaluate(() => {
     const lv = window.__ES.scene.getScene('LevelUp');
     const d = lv && lv.sys.isActive() ? lv.sys.settings.data : null;

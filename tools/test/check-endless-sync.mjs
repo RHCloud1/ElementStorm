@@ -27,7 +27,7 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
-const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
 const bindSave = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__ES.__Save = Save; });
 // 等到无尽局在跑（节点侧轮询，超时把各项状态记进报告）
 const endlessUp = async () => {
@@ -103,7 +103,7 @@ const wallet = () => page.evaluate(() => { const S = window.__ES.__Save; return 
 // 当前一局最终死亡 → 离开结算页入账；返回钱包差值和再结算是否不变
 const finalSettle = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
   const a = await wallet();
   await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu());
   await menuUp();
@@ -191,7 +191,7 @@ try {
   d5.writes.forEach((w, i) => A(consistent(sum(w)), `同帧死亡第 ${i + 1} 次写盘一致（${JSON.stringify(sum(w))}）`));
   const dl = d5.writes.length ? sum(d5.writes[d5.writes.length - 1]) : null;
   A(dl && !dl.snap && dl.recMin === 5 && dl.gold === 150 && dl.essence === 10, `同帧死亡：快照清掉、记录 5 分钟 150 / 10（${JSON.stringify(dl)}）`);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
   report.death.revive = await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
   await endlessUp();
   await calm();
@@ -207,8 +207,8 @@ try {
   await menuUp();
   await bindSave();
   await preCalm();
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser' }));
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && !g.run.endless && g.run.time < 3; }, null, { timeout: 20000 })
+  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); if (g.weapons) g.weapons.__old = true; window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser' }); });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && !g.run.endless; }, null, { timeout: 20000, polling: 100 })
     .catch(async (e) => { report.contStart = await page.evaluate(() => ({ scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key), time: window.__ES.scene.getScene('Game')?.run?.time })); throw e; });
   await calm();
   await page.evaluate(() => {
@@ -218,9 +218,9 @@ try {
     gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }];
     gs.bosses.bossIndex = 0;
   });
-  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000 });
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000, polling: 100 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000, polling: 100 });
   await page.evaluate(() => window.__ES.scene.getScene('Game').startEndless());
   await endlessUp();
   await calm();

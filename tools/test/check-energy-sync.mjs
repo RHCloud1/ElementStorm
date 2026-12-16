@@ -32,7 +32,7 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
-const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive() && window.__ES.scene.getScene('Menu').cards, null, { timeout: 20000 });
+const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive() && window.__ES.scene.getScene('Menu').cards, null, { timeout: 20000, polling: 100 });
 const bind = () => page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); const { Save } = await import('./src/systems/save.js'); window.__EN = Energy; window.__S = Save; });
 const val = () => page.evaluate(() => window.__EN.value);
 const disk = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem('es.save')); return { value: d.energy && d.energy.value, charge: d.energy && d.energy.charge, run: !!d.run }; });
@@ -40,18 +40,18 @@ const reload = async () => { await page.reload(); await menuUp(); await bind(); 
 async function play(n) {
   const started = await page.evaluate((n) => { const m = window.__ES.scene.getScene('Menu'); const g = window.__ES.scene.getScene('Game'); if (g && g.enemies) g.enemies.__old = true; m.startStage(n, true); return !m.energyDialog; }, n);
   if (!started) return false;
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && g.run && g.run.energyDone && g.run.time > 0.2; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && g.run && g.run.energyDone && g.run.time > 0.2; }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.openLevelUp = () => {}; gs.openRelic = () => {}; });
   return true;
 }
 const die = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
   return page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return go.energyLine ? go.energyLine.text : null; });
 };
 const revive = async () => {
   await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
-  await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000 });
+  await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000, polling: 100 });
 };
 const setEnergy = (v) => page.evaluate((v) => { const e = window.__EN.data(); e.value = v; e.at = Date.now(); window.__S.flush(); }, v);
 
@@ -138,7 +138,7 @@ try {
   await play(1);
   await die();
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.enemies.__old = true; g.restartRun(); });
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && g.run && g.run.energyDone && g.run.time > 0.2; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.enemies && !g.enemies.__old && g.run && g.run.energyDone && g.run.time > 0.2; }, null, { timeout: 20000, polling: 100 });
   e.after = await val();
   e.charge = await page.evaluate(() => ({ ...window.__EN.data().charge, same: window.__EN.data().charge.runId === window.__ES.scene.getScene('Game').run.id }));
   await page.evaluate(() => window.__S.flush());
