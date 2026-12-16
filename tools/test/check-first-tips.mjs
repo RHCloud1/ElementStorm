@@ -146,7 +146,7 @@ A(S.text && S.text.includes('融合') && S.visible && S.seen.slots === 1, `在�
 A(report.slotsClosed && report.slotsClosed.text === null && report.slotsClosed.cur === null, '点一下关掉');
 A(report.slotsAgain && report.slotsAgain.text === null && report.slotsAgain.shown === 1, '条件还在也不再出');
 const H = report.specHook || {};
-A(H.paused && H.queue.includes('spec'), `出现专精卡 → 排队（${JSON.stringify(H)}）`);
+A(H.queue && H.queue.includes('spec'), `出现专精卡 → 排队（${JSON.stringify(H)}）`); // scene.pause() 下一步才生效，暂停期间不出由下一条验证
 A(report.specWhilePaused && report.specWhilePaused.text === null, '选卡开着时不出');
 A(report.specWhileActiveTip && report.specWhileActiveTip.text === null && report.specWhileActiveTip.queue.includes('spec'), '主动教学待播时让它先');
 A(report.spec && report.spec.text && report.spec.text.includes('专精'), `游戏继续后出专精提示（${report.spec && report.spec.text}）`);

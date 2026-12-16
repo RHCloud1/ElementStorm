@@ -6,6 +6,7 @@
 #   groups=pace：首关升级节奏基线（Codex T-021）：tools/test/balance-pace.mjs，真实首关、自动绕圈、选第一项，结果 pace.md / pace.json（seconds 不用）
 #   groups=endless：独立无尽存活基线（D18 §3）：tools/test/balance-endless.mjs，同一套机器人，seconds = 每局上限秒数（默认 20 太短时按 900），结果 endless.md / endless.json
 #   groups=endless-dodge：T-048 原机器人 vs 只按预警闪避的机器人，同种子成对（ids 填 flame,chain,laser，seeds ≥ 10）
+#   groups=growth：T-051 成长节奏审计（tools/test/growth-audit.mjs，读正式配置的模型推算；ids 填一个就行），结果 growth.md / growth.json
 name: Balance experiments
 
 on:
@@ -66,7 +67,9 @@ jobs:
           python3 tools/test/serve.py 8080 www >/dev/null 2>&1 &
           sleep 1
           cd tools/test
-          if [ "$GROUPS" = "pace" ]; then
+          if [ "$GROUPS" = "growth" ]; then
+            node growth-audit.mjs http://127.0.0.1:8080/ ../../balance-out
+          elif [ "$GROUPS" = "pace" ]; then
             node balance-pace.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" 1
           elif [ "$GROUPS" = "endless" ] || [ "$GROUPS" = "endless-dodge" ]; then
             limit="$SECONDS_PER_RUN"; [ "$limit" -lt 120 ] && limit=900
