@@ -29,11 +29,20 @@ const report = {};
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
 const bindSave = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__ES.__Save = Save; });
-const endlessUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.endless && !g.run.over && !g.__old; }, null, { timeout: 20000 })
-  .catch(async (e) => {
-    report.stuck = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key), active: g?.sys.isActive(), paused: g?.sys.isPaused(), run: g?.run && { endless: g.run.endless, over: g.run.over, time: g.run.time }, old: g?.__old }; }).catch((x) => String(x));
-    throw e;
-  });
+// 等到无尽局在跑（节点侧轮询，超时把各项状态记进报告）
+const endlessUp = async () => {
+  const t0 = Date.now();
+  let last = null;
+  while (Date.now() - t0 < 30000) {
+    last = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { active: !!g?.sys.isActive(), endless: !!g?.run?.endless, over: !!g?.run?.over, old: !!g?.__old, t: g?.run?.time, scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key) }; });
+    if (last.active && last.endless && !last.over && !last.old) return;
+    await page.waitForTimeout(100);
+  }
+  report.stuck = last;
+  throw new Error('endlessUp timeout ' + JSON.stringify(last));
+};
+// 开局前先在场景实例上关掉升级 / 遗物弹窗（实例属性跨重开保留），免得等待期间被三选一暂停
+const preCalm = () => page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.openLevelUp = () => {}; g.openRelic = () => {}; });
 const calm = () => page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.spawner.update = () => {};
@@ -85,6 +94,7 @@ const load = async (raw) => {
   await bindSave();
 };
 const resume = async () => {
+  await preCalm();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').continueRun());
   await endlessUp();
   await calm();
@@ -125,6 +135,7 @@ try {
   await page.evaluate(() => { const S = window.__ES.__Save; S.data.gold = 5000; S.flush(); });
 
   // ---------- 独立无尽：4:00 → 4:59.8 → 跨 5:00 的写盘 ----------
+  await preCalm();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }));
   await endlessUp();
   await calm();
@@ -195,6 +206,7 @@ try {
   await page.reload();
   await menuUp();
   await bindSave();
+  await preCalm();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser' }));
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && !g.run.endless && g.run.time < 3; }, null, { timeout: 20000 })
     .catch(async (e) => { report.contStart = await page.evaluate(() => ({ scenes: window.__ES.scene.getScenes(true).map((x) => x.sys.settings.key), time: window.__ES.scene.getScene('Game')?.run?.time })); throw e; });

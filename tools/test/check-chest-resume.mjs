@@ -33,6 +33,8 @@ const resumed = () => page.waitForFunction(() => {
   const lv = window.__ES.scene.getScene('LevelUp');
   return g && g.run && g.run.endless && !g.run.over && !g.__old && (g.sys.isActive() || lv?.sys.isActive());
 }, null, { timeout: 20000 });
+// 开局 / 续局前先在场景实例上关掉升级弹窗（实例属性跨重开保留），免得等待期间被三选一暂停
+const preCalm = () => page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.openLevelUp = () => {}; g.openRelic = () => {}; });
 const calm = () => page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.spawner.update = () => {};
@@ -70,6 +72,7 @@ const reloadResume = async () => {
   await page.reload();
   await menuUp();
   await bindSave();
+  await preCalm();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').continueRun());
   await resumed();
 };
@@ -104,6 +107,7 @@ try {
   await page.evaluate(() => { const S = window.__ES.__Save; S.data.gold = 5000; S.flush(); });
 
   // ---------- 无尽分钟箱：掉落当帧写盘，刷新 / 保存退出 / 二次续局寿命接着减 ----------
+  await preCalm();
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }));
   await resumed();
   await calm();
