@@ -2,6 +2,7 @@
 // 其他伤害（灼烧跳伤、反应连带、电弧）直接走 damage()。还负责飘字、爆炸/闪电/粒子特效、死亡与掉落回调。
 // 元素状态在 status.js，元素反应在 reactions.js，元素特性在 traits.js。
 // 特效统一用白色贴图 + 运行时着色 + ADD 叠加（暗黑霓虹风的发光感来自这里）。
+import { SpreadFx } from './spread-fx.js';
 import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
 import { forkBolt } from './element-art.js';
@@ -52,6 +53,7 @@ export class Combat {
 
     this.flashes = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.rings = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 30);
+    this.spreadFx = new SpreadFx(scene);
     this.streaks = new Pool(() => scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.effect).setBlendMode(ADD), 24);
     this.bolts = new Pool(() => scene.add.graphics().setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.reactionTexts = new Pool(() => scene.add.text(0, 0, '', {
@@ -473,7 +475,7 @@ export class Combat {
     this.emitter(texture, color, cfg).explode(count, x, y);
   }
 
-  // 风痕：从 (x1,y1) 甩到 (x2,y2) 的一道细光，沿方向伸长后淡出（扩散反应、毒的传染用）
+  // 风痕：从 (x1,y1) 甩到 (x2,y2) 的一道细光，沿方向伸长后淡出（保留给直接攻击）
   streak(x1, y1, x2, y2, color) {
     const s = this.streaks.obtain();
     if (!s) return;
@@ -501,6 +503,7 @@ export class Combat {
     this.status.update(dt);
     this.buildup.update(dt);
     this.deathFx.update(dt);
+    this.spreadFx.update(dt);
 
     // 飘字：弹出后上浮淡出
     this.texts.forEachActive((t) => {

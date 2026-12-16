@@ -7,7 +7,7 @@
 //   毒爆 火 ↔ 毒(中毒)        引爆毒素，范围伤害（层数越多越痛）
 //   碎裂 土 → 冻结            本次伤害 ×2.5，敲碎冰雕
 //   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 强击退
-//   扩散 风 → 任意状态        把目标身上的状态扩散给周围敌人（甩出对应颜色的风痕），并造成少量伤害
+//   扩散 风 → 任意状态        把目标身上的状态扩散给周围敌人（甩出对应颜色的风卷），并造成少量伤害
 //   （"传染"是毒的特性：中毒的敌人死亡时毒传给周围，见 status.contagion）
 //
 // 反应造成的额外伤害不带元素，不会再触发新的反应（避免连锁失控）。
@@ -17,7 +17,7 @@ import { HEX } from '../config/palette.js';
 // 风能扩散的状态：灼烧、中毒（低伤害持续效果）+ 潮湿（主要用来增强闪电）；冻结/寒冷只有暴雪旋风能扩散
 export const SPREADABLE = new Set(['burn', 'poison', 'wet']);
 
-// 状态 → 扩散风痕的颜色
+// 状态 → 扩散风卷的颜色
 const STATUS_COLOR = { burn: HEX.fire, wet: HEX.water, chill: HEX.ice, shock: HEX.thunder, poison: HEX.poison };
 
 // 反应触发预算（设计指导 v2 §15，ES-PERF-02）：范围型反应（超载、毒爆、传导扩散、扩散）每秒最多 AREA_PER_SEC 次，
@@ -217,7 +217,7 @@ export class Reactions {
     }
   }
 
-  // 扩散：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风痕，看得出状态被传出去
+  // 扩散：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风卷，看得出状态被传出去
   // 能被风扩散的状态：只有灼烧、中毒这类低伤害持续效果（用户）；冻结/寒冷只有暴雪旋风（mod spreadFreeze）能扩散
   spreadable(e, opts) {
     const all = this.status.list(e, this._all || (this._all = []));
@@ -235,13 +235,12 @@ export class Reactions {
     const color = STATUS_COLOR[kinds[0]] || HEX.wind;
     c.showReaction(e, r);
     if (!this.areaOk(e)) return; // 预算用完：不往外扩散
-    c.shockwave(e.x, e.y, r.radius * 0.6, color);
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
       for (const k of kinds) this.status.copy(e, o, k);
-      c.streak(e.x, e.y, o.x, o.y, color);
+      c.spreadFx.emit(e, o, color);
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;
     }
