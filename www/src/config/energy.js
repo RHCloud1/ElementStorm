@@ -8,4 +8,7 @@ export const ENERGY = {
   regenMs: 6 * 60 * 1000,
   cost: 10,
   refund: 5,
+  // T-042 时钟回拨：回拨不超过这个时长时恢复基准不动（回到原时点之前不恢复，余量保留）；超过多半是之前误设到了未来，
+  // 基准拉回现在，最多锁这么久（首测值，Claude 暂定 1 小时，Codex 定）
+  rollbackCapMs: 60 * 60 * 1000,
 };

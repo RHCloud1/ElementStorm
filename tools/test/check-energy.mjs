@@ -118,7 +118,7 @@ try {
     const r = { s359: at(359), s360: at(360), s719: at(719), s720: at(720), next: Math.round(E.nextIn() / 1000) };
     r.offline = at(720 + 6 * 3600); r.fullAt = e.at === T;
     e.value = 40; e.at = T;
-    r.back = (T -= 1000 * 3600, E.value); r.backAt = e.at === T;
+    r.back = (T -= 1000 * 1800, E.value); r.backAt = e.at === T + 1000 * 1800; // T-042：回拨基准不动
     E.clock = null;
     return r;
   });
@@ -182,7 +182,7 @@ A(W.goLine === null && W.endlessGo && W.endlessGo.line === null && W.spent === 1
 const G = report.regen || {};
 A(G.s359 === 50 && G.s360 === 51 && G.s719 === 51 && G.s720 === 52 && G.next === 360, `6 分钟恢复 1 点、保留余量（${JSON.stringify(G)}）`);
 A(G.offline === 100 && G.fullAt, '离线补到上限，满了不存时间');
-A(G.back === 40 && G.backAt, '时钟回拨：不倒扣、不多发');
+A(G.back === 40 && G.backAt, '时钟回拨：不倒扣、不多发、基准不动');
 const SH = report.short || {};
 A(SH.c2 === 10 && SH.c3 === 0 && SH.dialog && !SH.picked && SH.endlessBtn && SH.info && SH.info.cost === 10 && SH.info.value === 5 && SH.info.wait > 0, `不够 10 点：弹说明、不开局，默认给免费无尽（${JSON.stringify(SH.info)}）`);
 A(SH.solo && SH.solo.value === 5 && SH.solo.stats.exhausted >= 1 && SH.solo.stats.toEndless === 1, '转无尽：不耗能量，统计记下');
