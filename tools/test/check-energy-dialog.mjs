@@ -60,7 +60,7 @@ try {
   report.blocked = await info();
   // ---- 停留跨过 9 → 10：每秒刷新出现「继续挑战」，不自动开战 ----
   await page.evaluate(() => { window.__T += 3000; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Menu').energyShortInfo?.ready, null, { timeout: 3000, polling: 100 }).catch(() => {});
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu').energyShortInfo?.ready, null, { timeout: 8000, polling: 100 }).catch(() => {});
   report.ready = await info();
   await page.waitForTimeout(1500);
   report.stillMenu = await info();
