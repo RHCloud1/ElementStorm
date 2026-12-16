@@ -13,6 +13,7 @@
 // 目标选择（用户最终版）：离玩家最近的，但精英 / Boss 优先——范围内有精英或 Boss 就打最近的那只，正在打小怪时精英 / Boss 进入范围会立刻转过去；融合光束射程至少 ×1.3
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
+import { VacuumArt } from '../systems/vacuum-art.js';
 import { Sound } from '../systems/sound.js';
 import { knockFalloff, timeToContact } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
@@ -49,19 +50,10 @@ export class Laser extends WeaponBase {
       // 极光旋刃（光风）：目标脚下两层反向旋转的风刃
       const ring1 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false);
       const ring2 = scene.add.image(0, 0, 'blade').setDepth(DEPTH.effect - 1).setBlendMode(ADD).setVisible(false).setFlipX(true);
-      // 真空射线（黑洞配色，用户：更像黑洞，只是长条形）：光束中间一条普通混合的黑芯 + 命中点黑色球心
-      const dark = id === 'vacuum' ? scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.projectile + 2).setTint(0x05000a).setVisible(false) : null;
-      const darkHit = id === 'vacuum' ? scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 2).setTint(0x000000).setVisible(false) : null;
-      // 吸积盘感（用户：光暗的线太细，要黑洞发光的感觉——中间黑芯、贴着白黄高光、离中线远了一点黑紫）：
-      // haze = 外层压暗的黑紫雾（普通混合），disk = 命中点一圈压扁旋转的白黄光盘
-      const haze = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setTint(0x0a0a2a).setVisible(false) : null;
-      const halo = id === 'vacuum' ? scene.add.image(0, 0, 'bloom').setOrigin(0, 0.5).setDepth(DEPTH.projectile - 1).setBlendMode(ADD).setTint(0x2c2a9c).setVisible(false) : null; // 深蓝紫
-      const disk = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffe2a0).setVisible(false) : null;
-      const disk2 = id === 'vacuum' ? scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setTint(0xffffff).setVisible(false) : null;
       // 冷冻光束：目标周围的寒冰圈（旋转冰环 + 冷光）
       const frost = scene.add.image(0, 0, 'ring').setDepth(DEPTH.shadow + 1).setBlendMode(ADD).setVisible(false);
       const frostGlow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow).setBlendMode(ADD).setVisible(false);
-      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, dark, darkHit, haze, halo, disk, disk2, frost, frostGlow, target: null, tickT: 0, hits: [] });
+      this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, vacuumArt: null, frost, frostGlow, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
@@ -204,32 +196,16 @@ export class Laser extends WeaponBase {
       if (this.hasElement('ice')) blockSegment(this.ctx.scene, px, py, px + ux * len, py + uy * len, this.def.beamHalfWidth * rw + 6); // 冰：光束挡子弹
       b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
-      if (b.dark) {
-        // 真空射线：外层黑紫雾（宽）→ 暖色泛光 → 白黄外层 → 白芯 → 正中黑芯；命中点 黑球 + 压扁旋转的白黄光盘 + 紫色外晕
-        b.haze.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 4.6).setAlpha(0.75);
-        b.halo.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 5.6).setAlpha(0.45); // 最外圈深蓝紫光
-        b.bloom.setScale(sx, rw * 2.4 * flicker).setAlpha(0.42);
-        b.outer.setScale(sx, rw * 1.45 * flicker).setAlpha(0.85);
-        b.inner.setScale(sx, rw * 1.0).setAlpha(0.9);
-        b.dark.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.75).setAlpha(1); // 黑芯再粗一点
-        // 命中点不做黑洞（用户：普通的暗才是黑洞，这个是长条黑洞），只留一团深蓝紫光
-        b.disk.setVisible(false);
-        b.disk2.setVisible(false);
-        b.darkHit.setVisible(false);
-        b.impact.setScale((70 * rw * flicker) / 128).setAlpha(0.6);
-        // 光束边缘往命中点流的白黄光点（吸积流）
-        if (fxRand() < 0.7) {
-          const k = fxRand() * Math.min(len, dist);
-          const side = (fxRand() < 0.5 ? -1 : 1) * this.def.beamHalfWidth * rw * (0.8 + fxRand() * 0.6);
-          this.motes.emitParticleAt(px + ux * k - uy * side, py + uy * k + ux * side, 1);
-        }
+      if (this.id === 'vacuum') {
+        const art = b.vacuumArt || (b.vacuumArt = new VacuumArt(this.ctx.scene));
+        art.draw(b, px, py, ang, len, dist, rw, this.time, this.mod('pullWidth', 120) * ps.areaMul);
       }
       if (fxRand() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (i === 0 && this.spec && s.ramp) this.drawFocusGems(px, py, ux, uy, dist, (ramp - 1) / Math.max(0.001, rampMax - 1), fullMul > 1);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
       if (this.mod('frostRing', false)) this.drawFrost(b, t, dt);
-      if (fxRand() < 0.35) {
+      if (!b.vacuumArt && fxRand() < 0.35) {
         const k = fxRand() * Math.min(len, dist);
         this.motes.emitParticleAt(px + ux * k, py + uy * k, 1);
       }
@@ -675,14 +651,7 @@ export class Laser extends WeaponBase {
     b.ring2.setVisible(false);
     b.frost.setVisible(false);
     b.frostGlow.setVisible(false);
-    if (b.dark) {
-      b.dark.setVisible(false);
-      b.darkHit.setVisible(false);
-      b.haze.setVisible(false);
-      b.halo.setVisible(false);
-      b.disk.setVisible(false);
-      b.disk2.setVisible(false);
-    }
+    if (b.vacuumArt) b.vacuumArt.hide();
   }
 
   // 裂地光束（光 + 土，用户 12-12：光土的不好）：光束在地上烧出一道裂缝，每 faultEvery 秒整条裂缝爆出一排岩刺：
