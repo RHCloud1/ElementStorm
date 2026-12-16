@@ -104,8 +104,10 @@ export class CharacterSelectScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2, W = 640, PAD = 34, GAP = 18, TEXT_GAP = 28;
     const layer = [];
     layer.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive().setDepth(40));
-    const text = this.add.text(cx, 0, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', lineSpacing: 4, wordWrap: { width: W - 2 * PAD - 20, useAdvancedWrap: true } })
+    // T-071：每行自己分好，不再自动折行（以前会在「现有 15」后面断开）；长数字时整段等比缩小
+    const text = this.add.text(cx, 0, lines.join('\n\n'), { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, align: 'center', lineSpacing: 4 })
       .setOrigin(0.5, 0).setDepth(41);
+    if (text.width > W - 2 * PAD) text.setScale((W - 2 * PAD) / text.width);
     layer.push(text);
     const btns = buttons.map((d) => {
       const b = this.add.text(cx, 0, d.text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: d.on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
@@ -116,12 +118,12 @@ export class CharacterSelectScene extends Phaser.Scene {
       return b;
     });
     const bh = btns.reduce((h, b) => h + b.displayHeight, 0) + GAP * (btns.length - 1);
-    const H = PAD + text.height + TEXT_GAP + bh + PAD;
+    const H = PAD + text.displayHeight + TEXT_GAP + bh + PAD;
     const top = Math.max(20, (GAME_HEIGHT - H) / 2);
     // 面板底板量完内容再建（Rectangle.setSize 不可靠，见 DEVELOPING 踩坑），depth 40 在正文 / 按钮（41）下面
     layer.push(this.add.rectangle(cx, top + H / 2, W, H, HEX.uiPanel, 1).setStrokeStyle(2, color, 1).setDepth(40));
     text.setY(top + PAD);
-    let y = top + PAD + text.height + TEXT_GAP;
+    let y = top + PAD + text.displayHeight + TEXT_GAP;
     for (const b of btns) { b.setY(y); y += b.displayHeight + GAP; }
     const box = (o) => { const r = o.getBounds(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
     const bounds = { panel: { top: Math.round(top), bottom: Math.round(top + H), left: cx - W / 2, right: cx + W / 2 }, text: box(text), buttons: btns.map(box) };
@@ -148,19 +150,22 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   // 没拥有的角色：招募 / 按差额凝炼并招募 / 试用 / 取消
   openBuy(id) {
-    if (this.panel) return;
+    if (this.panel || Save.ownsChar(id)) return; // 已招募的不再弹
     const c = CHARACTERS[id];
     const price = Save.charPrice();
     const need = Math.max(0, price - Save.cores);
     const gold = need * CORES.perCore;
     // T-017：金币也不够时不预告余额（以前会算出负数），只写还差多少金币；按钮禁用
+    // T-071（Codex D21）：现有 / 价格 / 缺口和消耗 / 确认后余额各占一行，不再一段长句自动折行；凝炼时保留单向提示
     const canBuy = need === 0 || Save.gold >= gold;
     const lines = [
       `招募 ${c.name}`,
-      `价格 ${price} 晶核${price === CORES.charFirstPrice ? '（首次招募价）' : ''}　现有 ${Save.cores} 晶核、${Save.gold} 金币`,
-      need === 0 ? `招募后剩余 ${Save.cores - price} 晶核、${Save.gold} 金币`
-        : canBuy ? `还差 ${need} 枚。用 ${gold} 金币凝炼并招募，完成后剩余 ${Save.gold - gold} 金币、0 晶核`
-          : `还差 ${gold - Save.gold} 金币（缺 ${need} 枚晶核，需 ${gold} 金币凝炼）`,
+      `现有　${Save.gold} 金币　·　${Save.cores} 晶核`,
+      `价格　${price} 晶核${price === CORES.charFirstPrice ? '（首次招募价）' : ''}`,
+      need === 0 ? `确认后　${Save.gold} 金币　·　${Save.cores - price} 晶核`
+        : canBuy ? `缺 ${need} 晶核　→　凝炼消耗 ${gold} 金币\n确认后　${Save.gold - gold} 金币　·　0 晶核`
+          : `缺 ${need} 晶核，需 ${gold} 金币凝炼\n还差 ${gold - Save.gold} 金币`,
+      ...(need > 0 ? ['凝炼是单向的，晶核不能换回金币'] : []),
     ];
     const { layer, bounds } = this.dialog(c.color, lines, [
       { text: need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, on: canBuy, fn: () => this.buy(id) },
@@ -178,6 +183,7 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   // 招募（一次确认最多扣一次；余额不足不扣）
   buy(id) {
+    if (this.panel && this.panel.kind === 'buy') { if (this.panel.done) return false; this.panel.done = true; } // 连点只成交一次
     const r = Save.buyChar(id, true);
     this.closeBuy();
     if (!r.ok) { this.toast('晶核 / 金币不够'); return false; }

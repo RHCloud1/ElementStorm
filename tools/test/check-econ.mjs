@@ -177,7 +177,7 @@ A(L.reward && L.reward.join() === '60,75,150,150,2,1', 'reward: 60 + 15 ×（n-1
 A(L.endless && L.endless.join() === '20,25,30,35,40,40', 'endless: 20 起每次 +5 封顶 40');
 const U = report.ui || {};
 A(U.panel && U.wallet && U.wallet.includes('晶核'), 'ui: 未拥有的角色打开招募面板，显示钱包');
-A(U.lines && U.lines[2].includes('还差 1200 金币') && !U.lines.join().includes('-') && U.canBuy === false, 'T-017: 300 金币 0 晶核 → 还差 1200 金币、按钮禁用、没有负余额');
+A(U.lines && U.lines.join('|').includes('还差 1200 金币') && !U.lines.join().includes('-') && U.canBuy === false, 'T-017: 300 金币 0 晶核 → 还差 1200 金币、按钮禁用、没有负余额');
 A(L.partial && L.partial.join() === 'true,0,0', 'T-017: 已有 10 晶核 → 只凝炼缺的 20 枚（1000 金币）');
 A(L.exact && L.exact.join() === 'true,7,0', 'T-017: 刚好 30 晶核 → 不动金币');
 A(L.later && L.later.join() === '60,true,50,0', 'T-017: 后续 60 晶核，已有 45 → 凝炼 15 枚（750 金币）');
