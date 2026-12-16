@@ -270,15 +270,18 @@ try {
 }
 
 const L = report.ladder || {};
+const PER = { water: 0.02, ice: 0.02, thunder: 0.015, wind: 0.01, earth: 0.01, poison: 0.02, light: 0.01, void: 0.015 };
+const r4 = (x) => +x.toFixed(4);
 for (const el of GROUPS) {
+  const m11 = r4(1 + PER[el]), m15 = r4(1 + 5 * PER[el]);
   const x = L[el];
   if (!x) { A(false, `${el} 研修页没跑完`); continue; }
   A(x.lv10.mul === 1 && x.lv10.next === 'break:第二次突破' && x.lv10.enabled, `${el} Lv10：倍率 1、第二次突破可用（${JSON.stringify(x.lv10)}）`);
   A(x.short[0] === false && x.short[1].crystal === 0 && x.short[1].gold === 100000 && x.short[1].br === 1, `${el} 结晶不够：不扣任何东西`);
   A(x.break2[0] && x.break2[1].br === 2 && x.break2[1].crystal === 5, `${el} 第二次突破扣结晶 3`);
-  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === 1.02 && x.lv11[1].crystal === 4 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 1.02、扣 300 金 + 结晶 1（${JSON.stringify(x.lv11[1])}）`);
+  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === m11 && x.lv11[1].crystal === 4 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 ${m11}、扣 300 金 + 结晶 1（${JSON.stringify(x.lv11[1])}）`);
   A(x.noGold[0] === false && x.noGold[1].lv === 11 && x.noGold[1].crystal === 4, `${el} 金币不够：结晶不扣`);
-  A(x.lv15.lv === 15 && x.lv15.mul === 1.1 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 1.10、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
+  A(x.lv15.lv === 15 && x.lv15.mul === m15 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 ${m15}、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
   A(x.final[0] === false && x.final[1].lv === 15, `${el} 最终突破不扣材料`);
 }
 const R = report.run || {};
