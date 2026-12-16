@@ -2,6 +2,10 @@
 // 主线为主 / 无尽为主两条路线，列首次角色招募、首个元素 Lv5 / 10 / 15、首颗风暴之心的天数和卡点。
 // 价格、奖励、能量、材料表全部在浏览器里 import 正式配置（config/*.js）读取；只有玩家表现是假设（见 ASSUME，报告里逐条列出）。
 // 这是模型推算，不是玩家数据：不新增付费接口、遥测，不改任何数值。达不到门槛的写「不可达」。
+// T-059（Codex D20）：加金币凝炼晶核（50 金 1 枚，差额凝炼 + 首次招募价，config/economy.js CORES），三种策略对比：
+//   none 不凝炼（原 T-051）/ recruit 能凑够就先凝炼招募 / lv5first 先把一个元素升到 Lv5 再凝炼招募；
+//   保留原六组（每天 15 / 30 / 60 × 主线为主 / 无尽为主中档），加「每局只活 4 分钟」组（主线打不过第一关、无尽 4 分钟）和旧档组；
+//   列首次招募天数、凝炼花掉的金币（缺口）、Lv5 / 10 / 15 天数和相对不凝炼的延迟；另在游戏里实测持有 15 晶核时 749 / 750 金的分界。
 // 用法（GitHub Actions balance.yml，groups=growth）：node growth-audit.mjs [url] [outDir] → outDir/growth.md + growth.json
 /**
  * @module M08
@@ -41,6 +45,18 @@ const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto(url);
 await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+
+// T-059：持有 15 晶核、首次招募价 30 → 差 15 枚 = 750 金；749 不够、750 正好
+const boundary = await page.evaluate(async () => {
+  const { Save } = await import('./src/systems/save.js');
+  const { CHARACTER_IDS, CHARACTERS } = await import('./src/config/characters.js');
+  const id = CHARACTER_IDS.find((k) => !Save.ownsChar(k) && CHARACTERS[k].sale !== false && k !== CHARACTER_IDS[0]) || CHARACTER_IDS[1];
+  const keep = JSON.stringify(Save.data);
+  const tryBuy = (gold) => { Save.data = JSON.parse(keep); Save.data.cores = 15; Save.data.gold = gold; Save.data.charFirstUsed = false; Save.data.characters = []; Save.flush = () => {}; const r = Save.buyChar(id, true); return { ...r, goldAfter: Save.data.gold, coresAfter: Save.data.cores }; };
+  const r749 = tryBuy(749), r750 = tryBuy(750);
+  Save.data = JSON.parse(keep);
+  return { id, r749, r750 };
+});
 
 const cfg = await page.evaluate(async () => {
   const eco = await import('./src/config/economy.js');
@@ -105,9 +121,10 @@ const need5 = { gold: S.costs.reduce((a, b) => a + b, 0), essence: 0, crystal: 0
 const need10 = { gold: need5.gold + T2.gold * 5, essence: (cfg.BREAKS[0].cost.essence || 0) + T2.essence * 5, crystal: 0 };
 const need15 = { gold: need10.gold + T3.gold * 5, essence: need10.essence, crystal: (cfg.BREAKS[1].cost.crystal || 0) + T3.crystal * 5 };
 
-function simulate(daily, route, endlessKey) {
+function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
   const firstsDone = new Set();
-  let gold = G.startGold, cores = 0, best = 0, failsLeft = ASSUME.newStageFailsFirst;
+  let gold = opt.gold ?? G.startGold, cores = opt.cores ?? 0, best = opt.best ?? 0, failsLeft = ASSUME.newStageFailsFirst;
+  let spent = 0, recruitGold = null; // 凝炼花掉的金币（研修可用 = 累计金币 − spent）
   const mat = { essence: 0, crystal: 0, heart: 0 };
   let energy = cfg.ENERGY.max;
   const hit = {};
@@ -117,12 +134,12 @@ function simulate(daily, route, endlessKey) {
     energy = cfg.ENERGY.max; // 每天间隔远大于 10 小时，登录时满
     let left = daily;
     while (left > 0) {
-      const wantMain = route === 'main' ? true : best < 1; // 无尽为主：先打通第一关解锁独立无尽（假设），之后全打无尽
+      const wantMain = route === 'main' ? true : best < 1 && !opt.mainMin; // 无尽为主：先打通第一关解锁独立无尽（假设），之后全打无尽（4 分钟组直接打无尽）
       if (wantMain) {
         const next = Math.min(best + 1, ASSUME.maxStage);
         const stage = cfg.stages[(best >= ASSUME.maxStage ? ASSUME.maxStage : next) - 1];
         const isNew = best < ASSUME.maxStage && stage.n === best + 1;
-        const win = !(isNew && failsLeft > 0);
+        const win = opt.mainMin ? false : !(isNew && failsLeft > 0); // 每局只活 4 分钟：主线一关都过不了
         // 能量：第一关首通前、新关第一次开战免费；其余 10，失败返 5
         const free = (stage.n === 1 && best === 0) || (isNew && failsLeft === ASSUME.newStageFailsFirst);
         const cost = free ? 0 : cfg.ENERGY.cost;
@@ -133,11 +150,11 @@ function simulate(daily, route, endlessKey) {
           continue;
         }
         energy -= cost;
-        const r = mainRun(stage, win, isNew && win);
+        const r = opt.mainMin ? { min: opt.mainMin, gold: mainRun({ ...stage, time: opt.mainMin * 60 / ASSUME.failTimeShare }, false, false).gold } : mainRun(stage, win, isNew && win);
         if (!win && cost) energy += cfg.ENERGY.refund;
         energy = Math.min(cfg.ENERGY.max, energy + (r.min + ASSUME.menuOverheadMin) * 60000 / cfg.ENERGY.regenMs);
         gold += r.gold;
-        if (win && isNew) { best = stage.n; cores += cfg.CORES.firstClear[stage.n - 1] || 0; failsLeft = ASSUME.newStageFailsFirst; } else if (!win) failsLeft--;
+        if (win && isNew) { best = stage.n; cores += cfg.CORES.firstClear[stage.n - 1] || 0; failsLeft = ASSUME.newStageFailsFirst; } else if (!win) failsLeft = Math.max(0, failsLeft - 1);
         left -= r.min + ASSUME.menuOverheadMin;
       } else {
         const m = Math.min(em, Math.max(1, left - ASSUME.menuOverheadMin));
@@ -146,14 +163,21 @@ function simulate(daily, route, endlessKey) {
         left -= m + ASSUME.menuOverheadMin;
       }
     }
-    // 里程碑（假设金币 / 材料全部留给同一个元素的研修；晶核只用于招募）
-    if (cores >= cfg.charPrice || (ASSUME.goldToCores && cores + gold / cfg.CORES.perCore >= cfg.charPrice)) note('recruit', day);
-    if (gold >= need5.gold) note('lv5', day);
-    if (gold >= need10.gold && mat.essence >= need10.essence) note('lv10', day);
-    if (gold >= need15.gold && mat.essence >= need15.essence && mat.crystal >= need15.crystal) note('lv15', day);
+    // 里程碑（金币 / 材料留给同一个元素的研修；晶核只用于招募；凝炼按策略花金币）
+    const avail = () => gold - spent;
+    if (!hit.recruit) {
+      const need = Math.max(0, cfg.charPrice - cores);
+      const cost = need * cfg.CORES.perCore;
+      const free = strategy === 'lv5first' ? (hit.lv5 ? avail() - need5.gold : -1) : avail();
+      if (need === 0) { note('recruit', day); recruitGold = 0; }
+      else if (strategy !== 'none' && free >= cost) { spent += cost; recruitGold = cost; note('recruit', day); }
+    }
+    if (avail() >= need5.gold) note('lv5', day);
+    if (avail() >= need10.gold && mat.essence >= need10.essence) note('lv10', day);
+    if (avail() >= need15.gold && mat.essence >= need15.essence && mat.crystal >= need15.crystal) note('lv15', day);
     if (mat.heart >= 1) note('heart', day);
   }
-  return { hit, end: { gold: Math.round(gold), cores, best, mat } };
+  return { hit, recruitGold, end: { gold: Math.round(gold - spent), cores, best, mat } };
 }
 
 const rows = [];
@@ -190,7 +214,26 @@ md += `- 精华要单局无尽坚持 ${gate('essence')} 分钟、结晶 ${gate('
 md += '- 主线只产金币和晶核；Lv5 之后的研修全部卡在无尽材料上，主线为主的玩家能多快过 Lv5 取决于无尽坚持时长，而不是每天玩多久。\n';
 md += '- 首次招募只靠首通晶核：要通到能凑够首次招募价的那一关；七关之后不再有晶核来源（无尽 10 分钟首次 5 枚只发一次）。\n';
 md += '\n## 和真实数据的差别\n\n- 击杀、坚持时长、失败次数都是假设；真人会花金币复活 / 清场、会把金币分给多个元素和研究院，实际会更慢。\n- 宝箱、遗物、局内升级不进模型；能量按每天登录时满计算，没有模拟一天多次短登录。\n- 等有真实留存 / 时长数据后，用同一个脚本改 ASSUME 重跑。\n';
-fs.writeFileSync(`${out}/growth.json`, JSON.stringify({ assume: ASSUME, cfg, rows, need: { need5, need10, need15 }, errors: errs }, null, 1));
+// ---------------- T-059：凝炼招募三种策略 ----------------
+const GROUPS = [];
+for (const daily of [15, 30, 60]) for (const route of ['main', 'endless']) GROUPS.push({ label: `${daily} 分钟 · ${route === 'main' ? '主线为主' : '无尽为主'}`, daily, route, ek: 'mid', opt: {} });
+for (const daily of [15, 30, 60]) GROUPS.push({ label: `${daily} 分钟 · 每局只活 4 分钟`, daily, route: 'endless', ek: 'low', opt: { mainMin: 4 } });
+GROUPS.push({ label: '30 分钟 · 主线为主 · 旧档（已通 3 关、2000 金、20 晶核）', daily: 30, route: 'main', ek: 'mid', opt: { gold: 2000, cores: 20, best: 3 } });
+const STRATS = { none: '不凝炼', recruit: '先凝炼招募', lv5first: '先升一个 Lv5 再招募' };
+const t59 = GROUPS.map((g) => ({ ...g, res: Object.fromEntries(Object.keys(STRATS).map((k) => [k, simulate(g.daily, g.route, g.ek, k, g.opt)])) }));
+const delay = (a, b) => (a && b ? (a - b ? `+${a - b}` : '0') : a && !b ? '—' : !a && b ? '不可达' : '—');
+let md59 = `\n---\n\n# T-059 招募与成长重算（凝炼晶核，${new Date().toISOString().slice(0, 10)}）\n\n`;
+md59 += `- 规则读配置：差额凝炼 ${cfg.CORES.perCore} 金 / 枚，首次招募 ${cfg.charPrice} 晶核、之后 ${cfg.charPriceNext}；新档赠送 ${G.startGold} 金。研修可用金币 = 累计金币 − 凝炼花掉的。\n`;
+md59 += `- 游戏内实测（Save.buyChar 差额凝炼，角色 ${boundary.id}）：持有 15 晶核时 749 金 → ${boundary.r749.ok ? '成功（不对！）' : '失败，没扣任何东西'}（金 ${boundary.r749.goldAfter}、核 ${boundary.r749.coresAfter}）；750 金 → ${boundary.r750.ok ? '成功' : '失败（不对！）'}（剩金 ${boundary.r750.goldAfter}、核 ${boundary.r750.coresAfter}）。\n\n`;
+md59 += '| 组 | 策略 | 首次招募 | 凝炼花掉的金币 | Lv5（延迟） | Lv10（延迟） | Lv15（延迟） |\n|---|---|---|---|---|---|---|\n';
+for (const g of t59) for (const [k, name] of Object.entries(STRATS)) {
+  const r = g.res[k], n = g.res.none;
+  md59 += `| ${g.label} | ${name} | ${day(r.hit.recruit)} | ${r.recruitGold ?? '—'} | ${day(r.hit.lv5)}（${delay(r.hit.lv5, n.hit.lv5)}） | ${day(r.hit.lv10)}（${delay(r.hit.lv10, n.hit.lv10)}） | ${day(r.hit.lv15)}（${delay(r.hit.lv15, n.hit.lv15)}） |\n`;
+}
+md59 += '\n- 「每局只活 4 分钟」：主线第一关（5 分钟）打不过、拿不到首通晶核，只能靠凝炼；无尽 4 分钟拿不到精华，Lv10 起不可达。\n- 先不降价（Codex 要求）；这里只看凝炼能不能把首招拉进可达范围，以及会拖慢研修几天。\n';
+md += md59;
+if (boundary.r749.ok || !boundary.r750.ok || boundary.r750.goldAfter !== 0) errs.push(`749/750 分界不对：${JSON.stringify(boundary)}`);
+fs.writeFileSync(`${out}/growth.json`, JSON.stringify({ assume: ASSUME, cfg, rows, t59: t59.map((g) => ({ label: g.label, res: g.res })), boundary, need: { need5, need10, need15 }, errors: errs }, null, 1));
 fs.writeFileSync(`${out}/growth.md`, md);
 console.log(md);
 await browser.close();
