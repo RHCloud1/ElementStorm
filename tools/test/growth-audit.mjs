@@ -6,6 +6,8 @@
 //   none 不凝炼（原 T-051）/ recruit 能凑够就先凝炼招募 / lv5first 先把一个元素升到 Lv5 再凝炼招募；
 //   保留原六组（每天 15 / 30 / 60 × 主线为主 / 无尽为主中档），加「每局只活 4 分钟」组（主线打不过第一关、无尽 4 分钟）和旧档组；
 //   列首次招募天数、凝炼花掉的金币（缺口）、Lv5 / 10 / 15 天数和相对不凝炼的延迟；另在游戏里实测持有 15 晶核时 749 / 750 金的分界。
+// T-060（Codex D20）：主线给精华的两个方案（只模拟，不发奖励、不写存档）：A 第 2～7 关首通各给 5 精华；B 首通后每累计 3 次主线胜利给 5 精华；
+//   和现状对比单元素 / 三系分摊（三个元素一起升，需求 ×3）的 Lv5 / Lv10 天数、60 天精华，另列刷第一关和打无尽每小时精华。结晶、风暴之心仍只在无尽。
 // 用法（GitHub Actions balance.yml，groups=growth）：node growth-audit.mjs [url] [outDir] → outDir/growth.md + growth.json
 /**
  * @module M08
@@ -125,6 +127,8 @@ function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
   const firstsDone = new Set();
   let gold = opt.gold ?? G.startGold, cores = opt.cores ?? 0, best = opt.best ?? 0, failsLeft = ASSUME.newStageFailsFirst;
   let spent = 0, recruitGold = null; // 凝炼花掉的金币（研修可用 = 累计金币 − spent）
+  const rule = opt.essenceRule || 'none', split = opt.split || 1; // T-060
+  let winsAfterFirst = 0;
   const mat = { essence: 0, crystal: 0, heart: 0 };
   let energy = cfg.ENERGY.max;
   const hit = {};
@@ -154,7 +158,8 @@ function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
         if (!win && cost) energy += cfg.ENERGY.refund;
         energy = Math.min(cfg.ENERGY.max, energy + (r.min + ASSUME.menuOverheadMin) * 60000 / cfg.ENERGY.regenMs);
         gold += r.gold;
-        if (win && isNew) { best = stage.n; cores += cfg.CORES.firstClear[stage.n - 1] || 0; failsLeft = ASSUME.newStageFailsFirst; } else if (!win) failsLeft = Math.max(0, failsLeft - 1);
+        if (win && best >= 1 && rule === 'every3' && ++winsAfterFirst % 3 === 0) mat.essence += 5; // 方案 B
+        if (win && isNew) { best = stage.n; cores += cfg.CORES.firstClear[stage.n - 1] || 0; failsLeft = ASSUME.newStageFailsFirst; if (rule === 'firstClear' && stage.n >= 2) mat.essence += 5; } else if (!win) failsLeft = Math.max(0, failsLeft - 1); // 方案 A
         left -= r.min + ASSUME.menuOverheadMin;
       } else {
         const m = Math.min(em, Math.max(1, left - ASSUME.menuOverheadMin));
@@ -172,9 +177,10 @@ function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
       if (need === 0) { note('recruit', day); recruitGold = 0; }
       else if (strategy !== 'none' && free >= cost) { spent += cost; recruitGold = cost; note('recruit', day); }
     }
-    if (avail() >= need5.gold) note('lv5', day);
-    if (avail() >= need10.gold && mat.essence >= need10.essence) note('lv10', day);
-    if (avail() >= need15.gold && mat.essence >= need15.essence && mat.crystal >= need15.crystal) note('lv15', day);
+    if (avail() >= need5.gold * split) note('lv5', day);
+    if (avail() >= need5.gold * split && mat.essence >= 30 * split) note('break1', day);
+    if (avail() >= need10.gold * split && mat.essence >= need10.essence * split) note('lv10', day);
+    if (avail() >= need15.gold * split && mat.essence >= need15.essence * split && mat.crystal >= need15.crystal * split) note('lv15', day);
     if (mat.heart >= 1) note('heart', day);
   }
   return { hit, recruitGold, end: { gold: Math.round(gold - spent), cores, best, mat } };
@@ -232,6 +238,31 @@ for (const g of t59) for (const [k, name] of Object.entries(STRATS)) {
 }
 md59 += '\n- 「每局只活 4 分钟」：主线第一关（5 分钟）打不过、拿不到首通晶核，只能靠凝炼；无尽 4 分钟拿不到精华，Lv10 起不可达。\n- 先不降价（Codex 要求）；这里只看凝炼能不能把首招拉进可达范围，以及会拖慢研修几天。\n';
 md += md59;
+
+// ---------------- T-060：主线给精华 ----------------
+const RULES = { none: '现状（主线不给精华）', firstClear: 'A：第 2～7 关首通各 5 精华', every3: 'B：首通后每 3 次主线胜利 5 精华' };
+let md60 = `\n---\n\n# T-060 主线成长对照（只模拟，不发奖励、不写存档）\n\n`;
+md60 += `- 需求读配置：Lv5 突破 ${cfg.BREAKS[0].cost.essence} 精华，到 Lv10 共 ${need10.essence} 精华；三系分摊 = 三个元素一起升，金币和精华都 ×3。结晶、风暴之心仍只在无尽。\n\n`;
+md60 += '| 每天 | 路线 | 方案 | 分摊 | Lv5 | Lv5 突破 | Lv10 | 60 天精华 |\n|---|---|---|---|---|---|---|---|\n';
+for (const daily of [15, 30, 60]) for (const [rk, rn] of Object.entries(RULES)) for (const split of [1, 3]) {
+  const r = simulate(daily, 'main', 'mid', 'none', { essenceRule: rk, split });
+  md60 += `| ${daily} 分钟 | 主线为主 | ${rn} | ${split === 1 ? '单元素' : '三系'} | ${day(r.hit.lv5)} | ${day(r.hit.break1)} | ${day(r.hit.lv10)} | ${r.end.mat.essence} |\n`;
+}
+for (const daily of [15, 30, 60]) for (const split of [1, 3]) {
+  const r = simulate(daily, 'endless', 'mid', 'none', { split });
+  md60 += `| ${daily} 分钟 | 无尽为主（每局 ${ASSUME.endlessMin.mid} 分钟） | 现状 | ${split === 1 ? '单元素' : '三系'} | ${day(r.hit.lv5)} | ${day(r.hit.break1)} | ${day(r.hit.lv10)} | ${r.end.mat.essence} |\n`;
+}
+// 每小时精华：刷第一关（方案 B，失败不算胜利）vs 无尽
+const s1 = cfg.stages[0];
+const runMin = s1.time / 60 + ASSUME.menuOverheadMin;
+const perHourB = (60 / runMin / 3) * 5;
+const endlessPerHour = (m) => { let e = 0; for (const t of cfg.tiers) if (t.at <= m) e += t.essence || 0; return (60 / (m + ASSUME.menuOverheadMin)) * e; };
+md60 += `\n## 每小时精华\n\n| 玩法 | 每局分钟 | 每小时精华 |\n|---|---|---|\n`;
+md60 += `| 方案 B 反复刷第一关（每局 ${s1.time / 60} 分钟 + ${ASSUME.menuOverheadMin}，每局都赢） | ${runMin} | ${perHourB.toFixed(1)} |\n`;
+md60 += `| 方案 A 刷第一关 | ${runMin} | 0（首通只给一次） |\n`;
+for (const m of [4, 5, 8, 10, 22]) md60 += `| 独立无尽每局 ${m} 分钟 | ${m + ASSUME.menuOverheadMin} | ${endlessPerHour(m).toFixed(1)} |\n`;
+md60 += `\n- 方案 A 一共只给 ${5 * 6} 精华（第 2～7 关），够第一次突破（30）、不够到 Lv10（80）；不会被刷。\n- 方案 B 能刷：反复打最简单的第一关每小时约 ${perHourB.toFixed(1)} 精华，比无尽每局 5 分钟（${endlessPerHour(5).toFixed(1)}）${perHourB < endlessPerHour(5) ? '少' : '多'}；如果要防刷，可以只算当前最高关或体力消耗局。\n`;
+md += md60;
 if (boundary.r749.ok || !boundary.r750.ok || boundary.r750.goldAfter !== 0) errs.push(`749/750 分界不对：${JSON.stringify(boundary)}`);
 fs.writeFileSync(`${out}/growth.json`, JSON.stringify({ assume: ASSUME, cfg, rows, t59: t59.map((g) => ({ label: g.label, res: g.res })), boundary, need: { need5, need10, need15 }, errors: errs }, null, 1));
 fs.writeFileSync(`${out}/growth.md`, md);
