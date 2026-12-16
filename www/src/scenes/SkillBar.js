@@ -10,6 +10,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { FUSION_ATLAS, FUSION_SOLO_ART, FUSION_ART_FRAME } from '../config/fusion-art.js';
 
 // 图集格序（tools/art/hud_assets.py）：0 火 1 水 2 冰 / 3 电 4 风 5 土 / 6 毒 7 光 8 暗
+export const RES_FRAME = { essence: 0, crystal: 1, heart: 2, cores: 3 }; // assets/hud/resources.png（Codex resources-01，tools/art/hud_assets.py）
 export const HUD_ELEMENT_FRAME = { fire: 0, water: 1, ice: 2, thunder: 3, wind: 4, earth: 5, poison: 6, light: 7, void: 8 };
 // 有独立原画的融合（配方键 = 元素按字母排序用 + 连接，和 fusions.js 的 key 一样）：火焰旋风独立图优先，
 // 其余 35 种查 T-031 融合图集；都没有才用两个元素图对半拼（占位）

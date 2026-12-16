@@ -12,14 +12,13 @@ import { Save } from '../systems/save.js';
 import { STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, studyNext, studyTraitMul, studyTraitText, studyPreview, STUDY_TRAITS } from '../config/study.js';
 import { MATERIALS, firstTierMinute } from '../config/endless.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 
 const TOP = 352;
 const ROW_H = 98;
 const MAT_KEYS = ['essence', 'crystal', 'heart'];
 const MAT_COLOR = { essence: '#8fd7ff', crystal: '#d4b8ff', heart: '#ff9a7a' };
 const MAT_USE = { essence: 'Lv5 突破 · Lv6～10', crystal: 'Lv10 突破 · Lv11～15', heart: '最终突破' };
-export const RES_FRAME = { essence: 0, crystal: 1, heart: 2, cores: 3 }; // assets/hud/resources.png（tools/art/hud_assets.py）
 const LOCK_MS = 400; // 确认后多久不能再点
 const cssOf = (hex) => '#' + hex.toString(16).padStart(6, '0');
 const costText = (c) => [c.gold ? `${c.gold} 金` : '', ...MAT_KEYS.filter((m) => c[m]).map((m) => `${MATERIALS[m].short} ${c[m]}`)].filter(Boolean).join(' + ');

@@ -55,7 +55,7 @@ const die = async () => {
     const label = go.children.list.find((o) => o.type === 'Text' && o.text === '本局金币');
     return {
       gold: g && g.text, goldLeft: g && Math.round(g.getBounds().left), labelRight: label && Math.round(label.getBounds().right),
-      endless: go.endlessLine && go.endlessLine.text, note: go.reviveNote && go.reviveNote.text,
+      endless: go.endlessSummary, icons: go.endlessRow ? go.endlessRow.list.filter((o) => o.type === 'Image').map((o) => `${o.texture.key}:${o.frame.name}`) : [], rowW: go.endlessRow ? Math.round(go.endlessRow.getBounds().width) : 0, note: go.reviveNote && go.reviveNote.text,
       wallet: window.__S.gold, mat: { ...(window.__S.data.materials || {}) }, cost: window.__ES.scene.getScene('Game').reviveCost,
     };
   });
@@ -137,6 +137,8 @@ const Z = report.zero || {};
 A(Z.endless && Z.endless.includes('金币 +75') && !/精华|结晶|心 \+/.test(Z.endless.split('\n')[0]), `0 材料只显示金币（${Z.endless}）`);
 const F = report.forty || {};
 A(F.endless && F.endless.includes('心 +'), `40 分钟有风暴之心（${F.endless}）`);
+A(S.icons && S.icons.join() === 'coin:__BASE,hud-resources:0,hud-resources:1', `待领行用图标：金币 + 精华 + 结晶（${S.icons}）`);
+A(F.icons && F.icons.includes('hud-resources:2') && F.endless.includes('风暴之心 +') && F.rowW <= 682, `40 分钟：风暴之心图标 + 全名，整行不超宽（${F.icons}，宽 ${F.rowW}）`);
 A(F.gold && F.gold.startsWith('+234567') && F.goldLeft >= F.labelRight + 20, `六位数金币缩小不挤标签（${F.gold}，数字左 ${F.goldLeft} / 标签右 ${F.labelRight}）`);
 const FI = report.firsts || {};
 // 10 分钟晶核在第一局已经领过（首次奖励全档一次），40 分钟这局剩 15 / 20 / 30 分钟三项

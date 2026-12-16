@@ -18,6 +18,7 @@ import { drawSettingsRow } from './SettingsRow.js';
 import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../config/characters.js';
 import { specDef } from '../config/specs.js';
 import { settleOrphan } from '../systems/endless-rewards.js';
+import { RES_FRAME } from './SkillBar.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 
@@ -62,10 +63,11 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
     this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
-    // 风暴晶核（D17）：蓝紫色，和金币分开显示（图标交给 Codex，先用菱形占位）
-    this.coresText = this.add.text(GAME_WIDTH - 28, 92, `◆ ${Save.cores}`, {
+    // 风暴晶核（D17）：蓝紫色，和金币分开显示；图标 Codex resources-01（T-047 / T-050 交接）
+    this.coresText = this.add.text(GAME_WIDTH - 28, 92, String(Save.cores), {
       fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#b9a4ff',
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
+    if (this.textures.exists('hud-resources')) this.coresIcon = this.add.image(GAME_WIDTH - 28 - this.coresText.width - 20, 92, 'hud-resources', RES_FRAME.cores).setDisplaySize(32, 32);
 
     // 音效开关（左上）
     const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })

@@ -10,6 +10,7 @@ import { Save } from '../systems/save.js';
 import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, charUnlockText, equippedChar } from '../config/characters.js';
 import { CORES } from '../config/economy.js';
 import { equippedMain } from '../config/mains.js';
+import { RES_FRAME } from './SkillBar.js';
 
 const ROW_W = 660;
 const ROW_H = 190;
@@ -72,6 +73,9 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   refreshWallet() {
     this.wallet.setText(`金币 ${Save.gold}　晶核 ${Save.cores}`).setX(30).setOrigin(0, 0.5);
+    // 晶核图标（Codex resources-01）跟在数字后面
+    if (!this.coresIcon && this.textures.exists('hud-resources')) this.coresIcon = this.add.image(0, 0, 'hud-resources', RES_FRAME.cores).setDisplaySize(30, 30);
+    if (this.coresIcon) this.coresIcon.setPosition(this.wallet.x + this.wallet.width + 22, this.wallet.y);
   }
 
   // T-018：单独凝炼先确认（消耗、获得、兑换后双币余额、单向提示）；金币不够时按钮禁用。招募补差仍是招募面板的一次确认

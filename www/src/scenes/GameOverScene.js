@@ -8,6 +8,7 @@ import { formatTime } from '../core/math.js';
 import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
+import { RES_FRAME } from './SkillBar.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -79,20 +80,41 @@ export class GameOverScene extends Phaser.Scene {
     }
     // T-014 无尽待领（定时金币 / 材料 / 首次奖励）：离开本页（不再复活）时入账，复活则接着累计
     // T-050：单独一行写清「待领」和入账时机、不能用于复活；首次奖励有名字时点这一行展开
+    // 第一行：图标 + 数量（金币用金币图，材料用 Codex resources-01 图标；风暴之心写全名）；第二行：入账时机 / 首次奖励
+    // endlessSummary：两行的纯文字（测试和无图标时用）
     this.endlessFirsts = null;
+    this.endlessRow = null;
     if (en && !data.trial && !data.victory) {
       const mat = en.mat || {};
-      const got = [`金币 +${pend}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].short} +${mat[m]}`)];
+      const keys = Object.keys(MATERIALS).filter((m) => mat[m]);
+      const label = (m) => (m === 'heart' ? MATERIALS[m].name : MATERIALS[m].short);
+      const got = [`金币 +${pend}`, ...keys.map((m) => `${label(m)} +${mat[m]}`)];
       const firsts = en.firsts && en.firsts.length ? `　·　首次奖励 ${en.firsts.length} 项（点开）` : '';
-      this.endlessLine = this.add.text(cx, panelY + 172, `无尽待领　${got.join(' · ')}\n离开本页时入账，不能用于本局复活${firsts}`, {
-        fontFamily: FONT, fontSize: '23px', color: CSS.gold, align: 'center', lineSpacing: 6,
-      }).setOrigin(0.5, 0);
-      if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width); // 数字很大时整行缩小，不折行
+      const tail = `离开本页时入账，不能用于本局复活${firsts}`;
+      this.endlessSummary = `无尽待领　${got.join(' · ')}\n${tail}`;
+      const icons = this.textures.exists('hud-resources');
+      const row = this.add.container(cx, panelY + 190);
+      const parts = [this.add.text(0, 0, '无尽待领', { fontFamily: FONT, fontSize: '23px', color: CSS.gold }).setOrigin(0, 0.5)];
+      const item = (tex, frame, text) => {
+        if (icons || tex === 'coin') parts.push(this.add.image(0, 0, tex, frame).setDisplaySize(32, 32));
+        parts.push(this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
+      };
+      item('coin', undefined, `+${pend}`);
+      for (const m of keys) item('hud-resources', RES_FRAME[m], `${icons && m !== 'heart' ? '' : label(m) + ' '}+${mat[m]}`);
+      let x = 0;
+      parts.forEach((o, i) => { const w = o.type === 'Image' ? 32 : o.width; o.setX(x + (o.type === 'Image' ? 16 : 0)); x += w + (i === 0 ? 18 : o.type === 'Image' ? 6 : 16); });
+      x -= 16;
+      for (const o of parts) o.x -= x / 2;
+      row.add(parts);
+      if (x > 680) row.setScale(680 / x); // 数字很大时整行缩小，不折行
+      this.endlessRow = row;
+      this.endlessLine = this.add.text(cx, panelY + 214, tail, { fontFamily: FONT, fontSize: '21px', color: CSS.gold, align: 'center' }).setOrigin(0.5, 0);
+      if (this.endlessLine.width > 680) this.endlessLine.setScale(680 / this.endlessLine.width);
       if (firsts) {
         this.endlessLine.setInteractive({ useHandCursor: true });
         this.endlessLine.on('pointerup', () => this.toggleFirsts(en.firsts));
       }
-    } else this.endlessLine = null;
+    } else { this.endlessLine = null; this.endlessSummary = null; }
     // T-013：扣过能量的主线局战败，离开本页（不再复活）时返还
     const er = data.energyRefund;
     const erText = er == null ? null
@@ -186,7 +208,7 @@ export class GameOverScene extends Phaser.Scene {
   toggleFirsts(names) {
     if (this.endlessFirsts) { this.endlessFirsts.destroy(); this.endlessFirsts = null; return; }
     const cx = GAME_WIDTH / 2;
-    const y = this.endlessLine.y - 16;
+    const y = this.endlessRow ? this.endlessRow.y - 24 : this.endlessLine.y - 16;
     const c = this.add.container(0, 0).setDepth(20);
     const t = this.add.text(cx, y, `首次奖励（离开本页时一起入账）\n${names.join('\n')}`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiText, align: 'center', lineSpacing: 6 }).setOrigin(0.5, 1);
     const bg = this.add.rectangle(cx, y + 8, Math.min(680, t.width + 48), t.height + 32, HEX.uiPanel2, 0.98).setOrigin(0.5, 1).setStrokeStyle(2, HEX.gold, 0.8).setInteractive();

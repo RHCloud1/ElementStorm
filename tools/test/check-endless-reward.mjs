@@ -96,7 +96,7 @@ try {
     const l = go.endlessLine;
     if (!l) return null;
     const b = l.getBounds();
-    return { text: l.text, bottom: Math.round(b.bottom), reviveTop: go.reviveBtn ? Math.round(go.reviveBtn.y - 55) : null }; // 按钮本体 440×110（外圈发光不算）
+    return { text: go.endlessSummary, icons: go.endlessRow ? go.endlessRow.list.filter((o) => o.type === 'Image').map((o) => o.frame.name) : [], bottom: Math.round(b.bottom), reviveTop: go.reviveBtn ? Math.round(go.reviveBtn.y - 55) : null }; // 按钮本体 440×110（外圈发光不算）
   });
   report.revive = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return gs.revive(); });
   await gameUp();
