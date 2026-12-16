@@ -111,6 +111,9 @@ try {
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }));
   await resumed();
   await calm();
+  // 先到 4:59.8（一次跳过去会补发 1～4 分钟的箱子），清掉这些箱子，再跨 5:00 只掉一个
+  await cross(299.8);
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.pickups.pool.forEachActive((it) => { if (it.kind === 'chest') gs.pickups.release(it); }); });
   await cross(300.01);
   report.drop = { live: await live(), disk: await disk() };
   const d0 = report.drop.disk;
