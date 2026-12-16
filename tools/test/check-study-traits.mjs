@@ -141,8 +141,8 @@ const measure = () => page.evaluate(async () => {
     const t3 = tor.spawn(0, 1);
     r.fireWhirl = { radius: t3.radius, raw: tor.stats.radius * p.stats.areaMul * tor.mod('radiusMul', 1) };
     tor.trailT = 0; tor.updateTornados(0.3);
-    let tr = null; if (tor.fires) tor.fires.forEachActive((f) => { tr = tr || f; }); // 火焰地面（火焰旋风专属，TRAIL.radius）
-    r.fireWhirl.trailScale = tr ? +tr.scaleX.toFixed(4) : null;
+    let fire1 = null; if (tor.fires) tor.fires.forEachActive((f) => { fire1 = fire1 || f; }); // 火焰地面（火焰旋风专属，TRAIL.radius）
+    r.fireWhirl.trailScale = fire1 ? +fire1.scaleX.toFixed(4) : null;
     // ---- 土：特性眩晕 ----
     clear();
     const { TRAITS: TR } = await import('./src/config/elements.js');
