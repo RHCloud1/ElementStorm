@@ -41,7 +41,7 @@ try {
     Save.record(1, { time: 400, kills: 10, cleared: true, stars: 1 });
     window.__T = 2e12;
     Energy.clock = () => window.__T;
-    const e = Energy.data(); e.value = 9; e.at = window.__T - (ENERGY.regenMs - 2000); e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 // 再过 2 秒到 10
+    const e = Energy.data(); e.value = 9; e.at = window.__T - (ENERGY.regenMs - 2000); e.last = e.at; e.gap = null; // 再过 2 秒到 10
     Save.flush();
   });
   await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.cards = null; m.scene.restart(); });
@@ -80,7 +80,7 @@ try {
   // ---- 关掉再开：不留重复计时器 ----
   await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Game').toMenu(); });
   await menuUp();
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 3; e.at = window.__T; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 3; e.at = window.__T; e.last = e.at; e.gap = null; });
   const timers = [];
   for (let k = 0; k < 3; k++) {
     await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
