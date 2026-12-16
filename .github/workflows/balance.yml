@@ -7,6 +7,7 @@
 #   groups=endless：独立无尽存活基线（D18 §3）：tools/test/balance-endless.mjs，同一套机器人，seconds = 每局上限秒数（默认 20 太短时按 900），结果 endless.md / endless.json
 #   groups=endless-dodge：T-048 原机器人 vs 只按预警闪避的机器人，同种子成对（ids 填 flame,chain,laser，seeds ≥ 10）
 #   groups=endless-ranged：T-061 闪避机器人 × 现状 / 远程上限 10 / 5～10 分钟错开发射，同种子（seconds 填 660 看 10 分钟）
+#   groups=opening：T-069 开局 90 秒包围与选卡（tools/test/balance-opening.mjs，电种子 6 强制首个副技 + 各起始 seeds 个种子），结果 opening.md / .json
 #   groups=perf：T-054 长局性能与重开回收（tools/test/perf-longrun.mjs，无头浏览器测量，不是真机；ids 填一个），结果 perf-longrun.md / .json
 #   groups=growth：T-051 成长节奏审计（tools/test/growth-audit.mjs，读正式配置的模型推算；ids 填一个就行），结果 growth.md / growth.json
 name: Balance experiments
@@ -71,6 +72,8 @@ jobs:
           cd tools/test
           if [ "$GROUPS" = "growth" ]; then
             node growth-audit.mjs http://127.0.0.1:8080/ ../../balance-out
+          elif [ "$GROUPS" = "opening" ]; then
+            node balance-opening.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "perf" ]; then
             node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5
           elif [ "$GROUPS" = "pace" ]; then

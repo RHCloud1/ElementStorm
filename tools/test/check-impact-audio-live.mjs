@@ -105,7 +105,9 @@ try {
       const put = (x, y, hp) => { const e = g.enemies.spawn('slime', x, y, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = hp; return e; };
       if (scn === 'none') for (let i = 0; i < 6; i++) put(110 + (i % 3) * 25, -30 + Math.floor(i / 3) * 60, 1e9);
       if (scn === 'single') put(120, 0, 10);
-      if (scn === 'chain6') for (let i = 0; i < 6; i++) put(110 + (i % 3) * 25, -30 + Math.floor(i / 3) * 60, 30 + i * 45);
+      // 依次六杀：火 = 一团怪血量递增（喷射持续烧，一只只倒）；电 = 六只散开超出跳跃距离、血很少（每次出手打死一只）
+      if (scn === 'chain6' && el === 'fire') for (let i = 0; i < 6; i++) put(110 + (i % 3) * 25, -30 + Math.floor(i / 3) * 60, 30 + i * 45);
+      if (scn === 'chain6' && el === 'thunder') for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; put(Math.cos(a) * 200, Math.sin(a) * 200, 10); }
       if (scn === 'burst') for (let i = 0; i < 6; i++) put(115 + (i % 3) * 12, -12 + Math.floor(i / 3) * 24, 8);
       return true;
     };
