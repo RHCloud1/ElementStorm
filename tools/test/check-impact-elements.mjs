@@ -41,7 +41,7 @@ try {
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
   await page.evaluate(() => { window.__ES.scene.getScene('Menu').startStage(1, true, 'laser'); });
   await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive() && window.__ES.scene.getScene('Game').weapons, null, { timeout: 20000 });
-  await page.evaluate(async ({ SEED, ELS }) => {
+  await page.evaluate(async ({ SEED, ELS, HIT }) => {
     const game = window.__ES;
     const { Sound } = await import('./src/systems/sound.js');
     const { Settings } = await import('./src/systems/settings.js');
@@ -141,7 +141,7 @@ try {
       for (const x of I.log) if (x.name) { const c = (snd[x.name] = snd[x.name] || { play: 0, gap: 0, off: 0 }); c[x.r]++; }
       return { log: I.log.filter((x) => !x.name), sounds: snd, peak: I.P, flashThrottled: (g.combat.flashesThrottled || 0) - I.thr0 };
     };
-  }, { SEED: report.seed, ELS });
+  }, { SEED: report.seed, ELS, HIT });
 
   for (const el of Object.keys(ELS)) {
     for (const mode of MODES) {
