@@ -20,7 +20,7 @@
  * @completed pending
  */
 import { DEPTH } from '../config/game.js';
-import { Pen, gradient, prand, frac } from './fx-pen.js';
+import { Pen, prand, frac } from './fx-pen.js';
 
 const { sin, cos, PI, min, max, hypot } = Math;
 const T = PI * 2;
@@ -170,13 +170,44 @@ export class FxPorts {
   }
 
   // ---------------- 暗 · 按等级成长 / 专精「凝聚」----------------
+  /**
+   * @module M06
+   * @feature ES-VFX-23
+   * @owner Codex
+   * @status REVIEW
+   * @contract 仅改暗、暗冰、风守绘制。后盘 → 实心黑核 → 前侧亮弧。保留其他融合贴图。
+   * @depends ElementArt.rear, Pen.rear, ActiveSkills.galeT
+   * @verify Chrome 实机场景飞行、展开、暗冰、破阵与天雷对照
+   * @evidence D23
+   * @completed pending
+   */
+  seed(P, s, t, ice, q) {
+    const r = max(10, s.r * 0.28);
+    const ink = ice ? '#50bcff' : '#aa39ff', hot = ice ? '#affaff' : '#ff90da';
+    P.save().translate(s.x, s.y).rotate(Math.atan2(s.dirY, s.dirX)).rear();
+    P.glow(0, 0, r * 2.5, ink, 0.67);
+    for (let j = 0; j < (q > 0.5 ? 6 : 3); j++) {
+      const a = j * 2.4 + t * 7;
+      P.ribbon(u => [-u * r * (1.6 + prand(j) * 1.8), r * (0.84 - u * 0.47) * sin(a - u * 3)],
+        r * (j ? 0.18 : 0.66), j % 2 ? hot : ink, 0.46, 12);
+    }
+    P.rotate(-0.46).normal().ball(0, 0, r * 0.83, '#06000e').add();
+    P.arc(0, 0, r * 0.84, t * 6, 5.5, 1.9, hot, 0.96);
+    P.arc(0, 0, r * 1.34, 0, PI, 2.3, ink, 0.97, 0.38);
+    P.arc(0, 0, r * 1.26, 0.14, 2.54, 1.1, hot, 0.88, 0.38);
+    P.restore();
+  }
+
   dark(w) {
     const t = w.time || 0;
     const q = this.art.q;
     w.pool.forEachActive((s) => {
-      if (s.flying) return;
+      const P = this.pen.begin(DEPTH.projectile + 1.2).rear();
+      for (const part of s.parts) part.setVisible(false);
+      if (s.flying) return this.seed(P, s, t, false, q);
+      // 留一层低亮度旋涡做底，低等级也看得见旋转。旧白环和叠亮的内旋涡不再穿透黑芯。
+      s.swirl.setVisible(true).setAlpha(w.spec ? 0.38 : 0.45);
       const r = s.halo.displayWidth / 2.6;
-      const P = this.pen.begin(DEPTH.projectile + 1.8);
       P.save().translate(s.x, s.y).rotate(-0.42);
       if (w.spec) this.condense(P, r, t, q);
       else this.gravity(P, r, t, w.level, q);
@@ -193,9 +224,9 @@ export class FxPorts {
       }
     }
     if (n >= 3) this.disk4(P, r * (n === 3 ? 0.85 : 1), t, false, q);
-    P.glow(0, 0, r * 0.6, '#e263ff', n * 0.09);
+    P.glow(0, 0, r * 1.18, '#c04aff', 0.45 + n * 0.06);
     P.normal().ball(0, 0, r * 0.35, '#090011').add();
-    P.ring(0, 0, r * 0.35, 1.35, '#ff81ed', 0.3 + n * 0.13);
+    P.ring(0, 0, r * 0.35, 2, '#ff81ed', 0.58 + n * 0.08);
     if (n >= 3) this.disk4(P, r * (n === 3 ? 0.85 : 1), t, true, q);
   }
 
@@ -212,29 +243,73 @@ export class FxPorts {
       P.arc(0, 0, d, a, 0.022 + prand(j) * 0.12, 1 + prand(j + 11) * 2, '#ef86ff', 0.8, 0.82, 6);
     }
     this.disk4(P, r, t, false, q);
-    P.glow(0, 0, r * 0.62, '#fe5acc', 0.65);
+    P.glow(0, 0, r * 1.13, '#ed46c8', 0.85);
     P.normal().ball(0, 0, r * 0.34, '#08000d').add();
     for (let j = 0; j < 6; j++) P.arc(0, 0, r * 0.345, t * 3 + j * 1.047, 1.94, 2.3, '#ff87dc', 1, 1, 10);
     this.disk4(P, r, t, true, q);
   }
 
-  // 斜向吸积环（试映 disk4：线性渐变描边 → 按 x 位置取色）
-  disk4(P, r, t, front, q) {
+  // 前后分层，连续尖尾丝带避免粗线段拼成方块。低档仍保留两侧主轮廓。
+  disk4(P, r, t, front, q, ice = false) {
     if (r < 2) return;
-    const stops = [[0, '#7417cd'], [0.16, '#ed4bca'], [0.39, '#ff9ecb'], [0.57, '#ffc6db'], [0.78, '#d844c3'], [1, '#8134ff']];
-    const col = (x) => [gradient(stops, (x + 1) / 2), 1];
-    const layers = q > 0.5 ? 5 : 2;
-    for (let j = 0; j < layers; j++) P.halfEllipse(r * 0.91, r * 0.91 * 0.24, front, r * (0.24 - j * 0.046), col, 0.05 + j * 0.016);
-    P.halfEllipse(r * 0.91, r * 0.91 * 0.24, front, 1.45, col, 0.68);
-    const inks = q > 0.8 ? 10 : q > 0.5 ? 5 : 0;
-    for (let j = 0; j < inks; j++) {
-      const v = 0.76 + 0.31 * prand(j + 37), a = t * (3.2 + prand(j) * 1.5) + j * 2.4;
-      const g = j % 2 ? 0xff8fbc : 0xff4ebc;
-      P.halfEllipse(r * v, r * v * 0.24, front, 1 + prand(j) * 1.5, (x) => {
-        const b = Math.acos(max(-1, min(1, x))) * (front ? 1 : -1);
-        return [g, 0.02 + 0.67 * (0.5 + 0.5 * cos(a - b)) ** 5];
-      }, 0.72, 16);
+    if (front) P.add();
+    else P.rear();
+    const start = front ? 0 : PI;
+    const sy = ice ? 0.315 : 0.249;
+    const color = ice ? '#398aff' : '#b126ea';
+    const warm = ice ? '#5fd6ff' : '#ff4595';
+    const hot = ice ? '#d4fbff' : '#ffd0b1';
+    const a = front ? (ice ? 0.73 : 1) : 0.21;
+    for (let i = 0; i < 3; i++) {
+      const d = r * (0.91 - i * 0.022);
+      P.arc(0, 0, d, start, PI, r * [0.23, 0.118, 0.045][i], [color, warm, hot][i], a * [0.23, 0.47, 0.84][i], sy, 32);
     }
+    const count = q > 0.8 ? 13 : q > 0.5 ? 7 : 3;
+    for (let i = 0; i < count; i++) {
+      const d = r * (0.71 + prand(i + 5) * 0.38);
+      const phase = t * (3.8 + prand(i) * 1.7) + i * 2.4;
+      const len = 0.55 + prand(i + 1) * 1.46;
+      const pos = (phase % T) - len;
+      for (const x of [pos, pos + T]) {
+        const lo = max(start, x), hi = min(start + PI, x + len);
+        if (hi - lo > 0.025) P.arc(0, 0, d, lo, hi - lo, max(1.1, r * (0.011 + 0.023 * prand(i + 9))),
+          i % 3 ? warm : hot, a * 0.72, sy, 14);
+      }
+    }
+  }
+
+  gale(active, p) {
+    const a = active.cfg?.act;
+    if (!a) return;
+    const t = a.dur - active.galeT, R = a.radius * p.stats.areaMul;
+    const k = cl(t / 0.13) * cl(active.galeT / 0.29);
+    const P = this.pen.begin(DEPTH.projectile + 1.2).save().translate(p.x, p.y);
+    for (let j = 0; j < (this.art.q > 0.5 ? 12 : 6); j++) {
+      const h = (j % 6) * T / 6 + (j < 6 ? -t * 6 : 0.5 - t * 7.7);
+      const r = R * (0.72 + 0.28 * prand(j)) * (0.75 + 0.25 * cl(t / 0.17));
+      const path = u => {
+        const d = r * (0.76 + u * 0.26), b = h + u * (1.1 + prand(j));
+        return [d * cos(b), d * sin(b) - 9 * sin(u * PI)];
+      };
+      P.ribbon(path, j % 2 ? 14 : 24, '#22d9b5', k * 0.21, 18);
+      P.ribbon(path, j % 3 ? 2.3 : 5.2, '#a2ffed', k * 0.85, 18);
+      const [x, y] = path(0.9);
+      P.arc(0, 0, hypot(x, y), Math.atan2(y, x), 0.105, 4, '#d1ff89', k, 1, 6);
+    }
+    P.restore();
+  }
+
+  side(w) {
+    const s = w.sideFx;
+    if (!s) return;
+    const k = (w.time - s.t) / 0.36;
+    if (k >= 1) return;
+    const P = this.pen.begin(DEPTH.projectile + 1.2).save().translate(s.x, s.y).rotate(s.angle);
+    for (const sign of [-1, 1]) for (let j = 0; j < 3; j++) {
+      P.ribbon(u => [s.len * (2 * u - 1), sign * s.reach * (0.1 + k * 0.5 + 0.24 * sin(u * PI) + j * 0.075)],
+        j ? 3 : 16, j ? '#abfff1' : '#35dfb3', (1 - k) * (j ? 0.84 : 0.3), 18);
+    }
+    P.restore();
   }
 
   // ---------------- 风 · 专精风带扩张 ----------------
@@ -407,9 +482,11 @@ export class FxPorts {
   darkIce(w, game) {
     const t = w.time || 0;
     const q = this.art.q;
-    const P = this.pen.begin(DEPTH.projectile + 1.8);
+    const P = this.pen.begin(DEPTH.projectile + 1.2);
     w.pool.forEachActive((s) => {
-      if (s.flying) { this.gem(P, s.x, s.y, 22, t * 3, 1); return; }
+      for (const part of s.parts) part.setVisible(false);
+      if (s.flying) return this.seed(P, s, t, true, q);
+      P.rear();
       const u = s.age, life = s.life + s.age;
       const k = cl(u / 0.35) * (1 - cl((u - (life - 0.4)) / 0.4) ** 2);
       const r = s.r * w.def.horizon * 0.88 * k;
@@ -422,12 +499,14 @@ export class FxPorts {
         P.ribbon((qq) => { const m = a + qq * 3.5, d = r * (0.22 + qq * (0.57 + prand(j) * 0.4)); return [d * cos(m), 0.88 * d * sin(m)]; }, j % 3 ? 4 : 17, j % 2 ? '#4932fa' : '#3aafff', k * (j % 3 ? 0.35 : 0.17), 18);
       }
       P.save().rotate(-0.38);
-      const arcs = q > 0.5 ? 12 : 5;
-      for (let j = 0; j < arcs; j++) P.arc(0, 0, r * (0.75 + 0.2 * prand(j)), t * 3.2 + j * 0.24, 2.85, 1 + prand(j) * 4, j % 3 ? '#2db5ff' : '#a06eff', k * 0.36, 0.42, 16);
+      this.disk4(P, r, t, false, q, true);
       P.restore();
       P.glow(0, 0, r * 0.68, '#707cff', 0.93);
       P.normal().ball(0, 0, r * 0.365, '#030321', 0.99).add();
       for (let j = 0; j < 6; j++) P.arc(0, 0, r * 0.369, t * 3 + j * 1.047, 1.84, 3, '#9bdaff', k, 1, 10);
+      P.save().rotate(-0.38);
+      this.disk4(P, r, t, true, q, true);
+      P.restore();
       const dust = q > 0.8 ? 28 : q > 0.5 ? 12 : 0;
       for (let j = 0; j < dust; j++) {
         const f = frac(prand(j) - t * 0.59), a = j * 2.4 - f * 4, d = r * (0.38 + 0.82 * f);

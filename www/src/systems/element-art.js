@@ -66,6 +66,8 @@ export class ElementArt {
   constructor(scene) {
     // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
     this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
+    // ES-VFX-23 · Codex · 后侧盘与光晕必须被黑芯遮住。
+    this.rear = scene.add.graphics().setDepth(DEPTH.projectile + 1.3).setBlendMode(Phaser.BlendModes.ADD);
     this.body = scene.add.graphics().setDepth(DEPTH.projectile + 1.5);
     this.rim = scene.add.graphics().setDepth(DEPTH.projectile + 2).setBlendMode(Phaser.BlendModes.ADD);
     this.floorAdd = scene.add.graphics().setDepth(DEPTH.shadow + .55).setBlendMode(Phaser.BlendModes.ADD); // Claude：试映移植的地面 ADD 层（冰阵）
@@ -94,6 +96,7 @@ export class ElementArt {
 
   update(game) {
     this.floor.clear();
+    this.rear.clear();
     this.body.clear();
     this.rim.clear();
     this.floorAdd.clear();
@@ -117,11 +120,12 @@ export class ElementArt {
         case 'orbit': this.ports.ice(w, p); break;
         case 'nova': this.ports.water(w, game); break;
         case 'voidorb': this.ports.dark(w); break;
-        case 'tornado': w.pool.forEachActive(s => this.wind(s)); this.ports.windSpec(w); break;
+        case 'tornado': w.pool.forEachActive(s => this.wind(s)); this.ports.windSpec(w); this.ports.side(w); break;
         case 'guard': this.earth(w); this.ports.earthSpec(w, p); break;
         case 'trail': this.poison(w); this.ports.poisonSpec(w, game); break;
       }
     }
+    if (p.alive && game.actives?.galeT > 0) this.ports.gale(game.actives, p);
     for (const { sprites, used } of this.layers.values()) {
       for (let i = used; i < sprites.length && sprites[i].visible; i++) sprites[i].setVisible(false);
     }
