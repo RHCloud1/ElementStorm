@@ -25,6 +25,7 @@
   - 分工：Codex 负责美术、音效、特效、交互、玩法设计和数值（规格在 `docs/art/*.md`、`docs/design-review-*.md`）；Claude 负责功能和系统逻辑，按规格接入。设计主文档是 `docs/ELEMENT_STORM_GUIDE.md`（第 20 章路线图带任务状态）。
   - 用户用测试版 APK 实机试玩，边玩边提意见。
 - **v0.1.8 包含（12-16 已构建）**：T-034 战场角色新贴图 + 精英皇冠、T-038 暴击飘字、T-035 第一关无缝草地、T-037 战斗反馈回放（`check-impact.mjs`）、T-014 无尽时长奖励（`systems/endless-rewards.js`，存档 v4）、T-032 暂停页改版（`PauseScene.js`）、T-033 选卡前后对比（`LevelUpScene.viewOf / statDiff`）、T-015 研修突破（`config/study.js studyNext`、`Save.studyStep`）、T-013 主线元素能量（`systems/energy.js`，`ENERGY.enabled` 开关）。D18 §3 无尽压力分段（`systems/endless-pressure.js`，`config/endless.js PRESSURE`）。Codex 当前队列已做完 → T-033 → T-015；D18 体力（T-013）等负责人拍板。
+- **v0.1.8 之后（未构建，Codex D19 `docs/design-review-d19.md`）**：T-039 无尽记录和快照同一次写盘（`endless-rewards.advance` 不再自己写盘）、T-040 未捡宝箱随快照（`pickups.saveChests / loadChests`）、T-041 战败登记补返能量（`Energy.markDefeat / settleDefeat`）、T-042 时钟回拨基准不动（`ENERGY.rollbackCapMs`）、T-043～046 八元素研修 Lv11～15 特性（`config/study.js STUDY_TRAITS`，倍率在 `status.js wetMul / chillMul / poisonMul`、`traits.js arcMul / galeMul / quakeMul / lumenMul / voidMul`）、T-047 研修页详情（`StudyScene.select / confirm`，资源图标 `assets/hud/resources.png`）、T-049 能量弹窗实时刷新、T-050 无尽结算钱包分列、T-055 首局条件教学（`systems/first-tips.js`）；测量工具 T-048 `balance-endless.mjs` 闪避机器人、T-051 `growth-audit.mjs`、T-052 `check-drops.mjs`、T-053 `check-impact-elements.mjs`、T-054 `perf-longrun.mjs`。
 - **分工（12-16 负责人确认）**：Claude 独占 `www/`、`tools/`、CI 的修改（正式逻辑、资源转换、接入、自动测试）；Codex 负责玩法、数值、视听设计、母版（`docs/art/`）和验收。只在 PROJECT_REPORT 任务板交接。
 - **还没做**：风廊、背景音乐、角色扩展（推迟）、真实支付（渠道未定）、正式签名密钥（Secrets 未设置）。待办清单见 `PROJECT_GUIDE.md` §0.3。
 
@@ -157,6 +158,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `shotblock.js` | 冰挡飞行道具。 |
 | `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。测试用 `Sound.trace`（记录每次 play：播放 / 限流 / 静音）和 `Sound.clock`（限流按游戏时间），正式运行为 null；用法见 `check-impact.mjs`。 |
 | `endless-rewards.js` | 无尽时长奖励（T-014）：`advance(run)` 每帧在死亡判断前按有效时间补齐整分钟 / 5 分钟档，记进 `Save.data.endlessPending`；`settleRecord` 入账一次（`GameScene.settle → settleEndless`）；`settleOrphan` 主菜单 / 开新局时入账没法继续的记录。数值在 `config/endless.js`。 |
+| `first-tips.js` | 首局条件教学（T-055）：`GameScene.update` 每帧调 `update`，在场满 / 累计元素满 / 第一次见专精卡 / 第一次进无尽时排队，一次一条交给 `HudScene.showFirstTip`；游戏暂停时不出、主动教学待播时让路；`Save.data.seenTips` 出现即记已看，训练场不出。 |
 | `endless-pressure.js` | 无尽压力分段（D18 §3）：`GameScene.updateEndless` 每帧调 `update`，按无尽有效秒数进段（读档直接定位、不重弹提醒）。刷怪混入走 `Spawner.press.pick`（只有进到有份额的段才消耗 `rand()`，主线随机序列不变）；高压波改 `spawner.waveMul`；精英节奏改 `bosses.eliteFrom / elitePair`；独立无尽早期首领血量 `bossHpMul`。状态都能由时间推出，快照不用存。数值在 `config/endless.js PRESSURE`。 |
 | `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 4，迁移链 `MIGRATIONS`（加字段见 §6.11）/ 进行中一局的快照（继续游戏，含逻辑随机状态）。 |
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件；刷新 / 锁定 / 放逐 / 跳过（`tools` `banned` `lockKey`）；构筑路径 `history`（`note()`）。 |
