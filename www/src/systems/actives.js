@@ -91,11 +91,9 @@ export class ActiveSkills {
     this.galeHit.clear();
     Sound.play('whoosh');
     const scene = this.gs;
-    if (!this.rings) {
-      this.rings = [0, 1].map(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD).setVisible(false));
+    if (!this.leaves) {
       this.leaves = scene.combat.emitter('spark', HEX.wind, { speed: 140, life: 380, scale: 0.7 });
     }
-    for (const r of this.rings) r.setVisible(true).setTint(HEX.wind);
   }
 
   updateGale(dt) {
@@ -140,10 +138,7 @@ export class ActiveSkills {
       e.harmlessT = Math.max(e.harmlessT || 0, 0.2); // 这一下推开的怪本帧不撞人
       this.stats.pushed++;
     }
-    // 表现：两圈风环跟着主角转，边缘甩风叶
-    const t = gs.time.now / 1000;
-    const k = Math.min(1, this.galeT / 0.3) * Math.min(1, (a.dur - this.galeT) / 0.12 + 0.3);
-    this.rings.forEach((r, i) => r.setPosition(p.x, p.y).setScale((R * 2 * (i ? 0.78 : 1)) / 128).setRotation(t * (i ? -7 : 9)).setAlpha(0.55 * k));
+    // ES-VFX-23 · 旋风丝带由 ElementArt 按 galeT 绘制。
     for (let i = 0; i < 3; i++) {
       const ang = fxRand() * Math.PI * 2;
       this.leaves.emitParticleAt(p.x + Math.cos(ang) * R * 0.9, p.y + Math.sin(ang) * R * 0.9, 1);
@@ -153,7 +148,6 @@ export class ActiveSkills {
 
   endGale() {
     this.galeT = 0;
-    if (this.rings) for (const r of this.rings) r.setVisible(false);
   }
 
   // ---- 冰守 · 寒潮封界 ----

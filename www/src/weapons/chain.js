@@ -205,7 +205,8 @@ export class ChainLightning extends WeaponBase {
       x = view.x + rand() * view.width;
       y = view.y + rand() * view.height;
     }
-    const pal = this.palette;
+    // ES-VFX-23 · 天雷独立紫色，地面连锁与炎链沿用原色。
+    const pal = { color: 0x950aff, core: 0xd27aff };
     combat.bolt(x + (fxRand() - 0.5) * 60, y - 420, x, y, pal.color, pal.core, 1.4);
     combat.flash(x, y, 150, pal.color, 0.9, 200);
     combat.shockwave(x, y, this.mod('skyRadius', 70) * player.stats.areaMul, pal.core);

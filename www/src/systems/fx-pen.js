@@ -37,9 +37,11 @@ export class Pen {
   }
 
   get g() {
+    if (this.layer === 'rear') return this.art.rear;
     return this.layer === 'add' ? this.art.rim : this.layer === 'floor' ? this.art.floorAdd : this.art.body;
   }
 
+  rear() { this.layer = 'rear'; return this; }
   add() { this.layer = 'add'; return this; }       // 人物上方，ADD
   normal() { this.layer = 'normal'; return this; } // 人物上方，普通混合
   floor() { this.layer = 'floor'; return this; }   // 地面层，ADD（冰阵等不盖住人物）

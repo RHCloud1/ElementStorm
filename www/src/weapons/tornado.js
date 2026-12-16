@@ -84,7 +84,7 @@ export class Tornado extends WeaponBase {
    * @completed pending
    */
   updateSideWind(dt) {
-    const { player, grid, combat } = this.ctx;
+    const { player, grid } = this.ctx;
     this.sideT = (this.sideT ?? 0.5) - dt;
     if (this.openT !== undefined && this.openT !== null) {
       this.openT -= dt;
@@ -110,11 +110,8 @@ export class Tornado extends WeaponBase {
       this.hit(e, dmg, e.x + fy * s * 40, e.y - fx * s * 40, push); // 从内侧往外吹
       n++;
     }
-    for (const s of [-1, 1]) {
-      const x = player.x - fy * s * reach * 0.55;
-      const y = player.y + fx * s * reach * 0.55;
-      combat.streak(x - fx * len, y - fy * len, x + fx * len, y + fy * len, this.palette.core);
-    }
+    // ES-VFX-23 · 旧觉醒侧风保留原判定，改用短弧分流。
+    this.sideFx = { x: player.x, y: player.y, t: this.time, angle: Math.atan2(fy, fx), reach, len };
     this.sideGusts = (this.sideGusts || 0) + 1;
     this.sideHits = (this.sideHits || 0) + n;
     if (this.mod('openPath', 0)) this.openT = 0.25;

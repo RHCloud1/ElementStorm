@@ -216,7 +216,10 @@ export class VoidOrb extends WeaponBase {
     b.shade.setVisible(false);
     b.swirl.setVisible(false);
     b.swirl2.setVisible(false);
-    b.motes = this.ctx.combat.emitter('spark', 0xffe2a0, { speed: 40, life: 300, scale: 0.55 });
+    // ES-VFX-23 · 暗与暗冰的碎光落在尾流，避免亮点遮住弹芯。其余融合保留原色。
+    const frost = this.mod('frostHole', false);
+    b.trail = (!this.fused || frost) ? b.r * 0.36 : 0;
+    b.motes = this.ctx.combat.emitter('spark', frost ? 0x72c5ff : this.fused ? 0xffe2a0 : 0xc776ff, { speed: 40, life: 300, scale: b.trail ? 0.34 : 0.55 });
   }
 
   release(b) {
@@ -275,7 +278,7 @@ export class VoidOrb extends WeaponBase {
           b.core.setPosition(b.x, b.y).setScale((rs * 2) / 128).setAlpha(1);
           b.ring.setPosition(b.x, b.y).setScale((rs * 2.4) / RING_TEX_D).setRotation(this.time * 6).setAlpha(0.9);
           b.ring2.setPosition(b.x, b.y).setScale((rs * 1.7) / RING_TEX_D).setAlpha(0.6);
-          if (fxRand() < 0.7) b.motes.emitParticleAt(b.x, b.y, 1);
+          if (fxRand() < 0.7) b.motes.emitParticleAt(b.x - b.dirX * b.trail, b.y - b.dirY * b.trail, 1);
           return;
         }
       }
