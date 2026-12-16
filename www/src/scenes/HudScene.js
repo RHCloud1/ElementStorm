@@ -278,6 +278,9 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.game.events.off('blur', disarmAll);
       this.game.events.off('hidden', disarmAll);
+      // 场景实例重开时复用，scene.events 上的监听不会自动清（T-054 测出每次重开 +2）
+      this.events.off('pause', disarmAll);
+      this.events.off('sleep', disarmAll);
     });
 
     this.makeStageInfo();
