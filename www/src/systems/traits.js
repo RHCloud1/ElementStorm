@@ -20,6 +20,9 @@ export class ElementTraits {
     this.grid = combat.enemies.grid;
     this._near = [];
     this.stunMul = 1; // combat.hit 设置：这一击的眩晕时间倍数（岩盾：越远越短）
+    // 研修 Lv11～15 特性（T-044，每局读一次）：电 = 相邻跳跃距离（元素电弧 range、连锁闪电 bounceRange 各乘一次），风 = 主旋风半径（weapons/tornado.js）
+    this.arcMul = studyTraitMul(Save, 'thunder');
+    this.galeMul = studyTraitMul(Save, 'wind');
   }
 
   knockbackMul(element) {
@@ -77,7 +80,7 @@ export class ElementTraits {
   arc(src, amount, x, y, t) {
     const c = this.combat;
     const el = ELEMENTS.thunder;
-    const near = this.grid.queryCircle(x, y, t.range, this._near);
+    const near = this.grid.queryCircle(x, y, t.range * this.arcMul, this._near);
     // 按距离挑最近的 t.targets 个（数量很小，直接选择）
     for (let k = 0; k < t.targets; k++) {
       let best = null;

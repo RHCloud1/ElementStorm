@@ -158,7 +158,8 @@ export class Tornado extends WeaponBase {
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * this.def.spread;
     t.seed = rand() * 10;
-    t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
+    t.studyR = this.ctx.combat.traits.galeMul; // 风研修特性（T-044）：主旋风半径，画面和判定都用 t.radius
+    t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1) * t.studyR;
     t.dmg = s.damage * player.stats.damageMul;
     t.pull = Math.max(s.pull, this.mod('pull', 0));
     t.speed = this.def.speed * this.mod('speedMul', 1);
@@ -211,7 +212,8 @@ export class Tornado extends WeaponBase {
     const pal = this.palette;
     t.heading = p.heading + side * 0.9;
     t.seed = rand() * 10;
-    t.radius = p.radius * 0.6;
+    t.radius = (p.radius / (p.studyR || 1)) * 0.6; // 子旋风不吃研修半径
+    t.studyR = 1;
     t.dmg = p.dmg * 0.6;
     t.pull = 0;
     t.speed = p.speed * 1.2;

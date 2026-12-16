@@ -246,7 +246,7 @@ export class ChainLightning extends WeaponBase {
   }
 
   nextTarget(x, y) {
-    const near = this.ctx.grid.queryCircle(x, y, this.def.bounceRange * this.ctx.player.stats.areaMul, this._near);
+    const near = this.ctx.grid.queryCircle(x, y, this.def.bounceRange * this.ctx.player.stats.areaMul * this.ctx.combat.traits.arcMul, this._near); // arcMul：电研修特性（T-044）
     let best = null;
     let bestD = Infinity;
     for (const e of near) {

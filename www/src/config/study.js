@@ -7,6 +7,8 @@
 //     其余元素特性没验证 → 突破按钮禁用，不扣材料
 //   D19（Codex docs/design-review-d19.md §B，首测值）：每组验证后才加进 STUDY_TRAITS（没加的照旧禁用、不收费）
 //     T-043 水 基础潮湿维持 / 冰 寒冷层保留时间，每级 +2%（systems/status.js wet 默认时长、chill 的 chillTime）
+//     T-044 电 相邻目标跳跃距离每级 +1.5%（连锁闪电 bounceRange、元素电弧 range 各一次；首跳 / 跳数 / 天雷不变）
+//           风 主旋风有效半径每级 +1%（画面和判定同一个半径；子旋风、击退、移动、扩散次数不变）—— 倍率在 systems/traits.js arcMul / galeMul
 //   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
 // 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 export const STUDY = { maxTier: 5, perTier: 0.02, costs: [100, 200, 350, 550, 800] };
@@ -24,6 +26,8 @@ export const STUDY_TRAITS = {
   fire: { name: '灼烧持续', per: 0.02, desc: (n) => `灼烧持续时间 +${Math.round(n * 2)}%` },
   water: { name: '潮湿维持', per: 0.02, desc: (n) => `基础潮湿时间 +${Math.round(n * 2)}%` },
   ice: { name: '寒冷保留', per: 0.02, desc: (n) => `寒冷层保留时间 +${Math.round(n * 2)}%` },
+  thunder: { name: '跳跃距离', per: 0.015, desc: (n) => `相邻目标跳跃距离 +${+(n * 1.5).toFixed(1)}%` },
+  wind: { name: '旋风半径', per: 0.01, desc: (n) => `主旋风半径 +${n}%` },
 };
 
 export function studyLevel(save, el) {
