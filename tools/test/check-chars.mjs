@@ -2,7 +2,7 @@
 //   unlock   默认漫游者；雷行者 / 寒霜骑士 / 深渊使徒 按通关解锁；选择界面 pick 写存档
 //   thunder  雷行者：移速 ×1.08；移动 1200 像素攒满电能 → 超载（冷却 ×0.75）→ 劈闪电（记账来源「雷行者·超载」）
 //   frost    寒霜骑士：生命 +20；冻住敌人得霜甲（间隔 0.3 秒）；受伤消耗一层完全抵挡 + 寒潮；命中按几率叠寒冷
-//   abyssal  深渊使徒：生命 ×0.85；生命越低伤害越高（每 10% +7%）
+//   abyssal  深渊使徒：生命 ×0.85；生命越低伤害越高（已损失比例 × 70%，按 5% 一档就近：剩 90% +5%、80% +15%、半血 +35%、最高 +70%），回血后跟着降，续局保留
 //   save     资源进快照；HUD 显示资源；战报有角色统计
 // 用法（CI：tools/test/ci.sh）：node check-chars.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -126,12 +126,19 @@ try {
   });
 
   // ---------------- 深渊使徒 ----------------
+  await page.evaluate(async () => { window.__CH = (await import('./src/config/characters.js')).CHARACTERS; });
   await startAs('abyssal');
   report.abyssal = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const c = gs.character;
     const p = gs.player;
     const r = { hp: p.stats.maxHp, dmg0: p.stats.damageMul };
+    p.hp = p.stats.maxHp * 0.9;
+    window.__step(2);
+    r.p90 = +(p.stats.damageMul - r.dmg0).toFixed(2);
+    p.hp = p.stats.maxHp * 0.8;
+    window.__step(2);
+    r.p80 = +(p.stats.damageMul - r.dmg0).toFixed(2);
     p.hp = p.stats.maxHp * 0.5;
     window.__step(2);
     r.half = +(p.stats.damageMul - r.dmg0).toFixed(2);
@@ -142,6 +149,11 @@ try {
     window.__step(2);
     r.full = +(p.stats.damageMul - r.dmg0).toFixed(2);
     r.report = gs.battleReport().character;
+    r.desc = window.__CH && window.__CH.abyssal.desc;
+    // 续局：半血时拍快照 → 恢复到新的一局，加成照旧
+    p.hp = p.stats.maxHp * 0.5;
+    window.__step(2);
+    r.snapRes = c.saveState().res;
     return r;
   });
   await page.waitForTimeout(300);
@@ -183,7 +195,9 @@ A(F.snap && F.snap.character === 'frostknight' && F.snap.res, 'frost: 角色和�
 A(F.hud && F.hud.includes('霜甲'), 'frost: HUD 显示霜甲');
 const D = report.abyssal || {};
 A(D.hp === Math.round(B.hp * 0.85 * 100) / 100 || Math.abs(D.hp - B.hp * 0.85) < 0.01, 'abyssal: 生命 ×0.85');
-A(D.half === 0.35 && D.low === 0.7 && D.full === 0, 'abyssal: 半血 +35%、残血 +70%、满血 0');
+A(D.half === 0.35 && D.low === 0.7 && D.full === 0, 'abyssal: 半血 +35%、残血 +70%、满血 0（回血后降回 0）');
+A(D.p90 === 0.05 && D.p80 === 0.15, `abyssal: 剩 90% 生命 +5%、剩 80% +15%（按 5% 一档就近，${D.p90} / ${D.p80}）`);
+A(D.snapRes === 0.35, `abyssal: 快照里的加成 0.35（${D.snapRes}）`);
 A(D.report && D.report.text.includes('深渊'), 'abyssal: 战报有角色统计');
 const I = report.ui || {};
 A(I.rows && I.rows.length === 4 && I.picked === true && I.saved === 'frostknight', 'ui: 选择界面 4 个角色，选中写存档');

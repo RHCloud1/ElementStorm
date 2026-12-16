@@ -24,7 +24,8 @@ export const CHARACTERS = {
   },
   abyssal: {
     name: '深渊使徒', color: HEX.voidEl, icon: '渊', forSale: true, // 旧：unlock { stage: 3 }
-    desc: '生命越低伤害越高：每损失 10% 生命，伤害 +7%（最多 +70%）。最大生命 -15%',
+    desc: '生命越低，伤害越高。半血时 +35%，最高 +70%。最大生命 −15%', // T-063（Codex D20）统一文案，公式不变
+    detail: '伤害加成 = 已损失生命比例 × 70%，按 5% 一档就近取值：剩 90% 生命 +5%、剩 80% +15%、半血 +35%、接近 0 时 +70%；回血后加成跟着降', // 角色页 / 图鉴详情用
     resource: { name: '深渊' },
     perMissing: 0.7, hpMul: 0.85, step: 0.05,
   },
