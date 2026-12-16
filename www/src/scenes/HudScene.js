@@ -162,6 +162,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5, 0).setStroke(CSS.void, 5).setAlpha(0);
     this.discoverQueue = [];
     this.discoverT = 0;
+    this.firstTip = null; // 首局条件教学（T-055，systems/first-tips.js）
     this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
     // 无尽下一档（T-014）：档位时间、材料、倒计时；首次奖励没拿过时带 ★。材料图标等 Codex，先用文字；达标时短暂点亮，不暂停
     this.endlessText = this.add.text(GAME_WIDTH - 24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd28a' })
@@ -436,6 +437,30 @@ export class HudScene extends Phaser.Scene {
     this.discoverQueue.push(text);
   }
 
+  // T-055 一次性提示：发现提示下方一块小面板，点一下或 8 秒后收起；不暂停、不挡底栏按钮；游戏暂停时先藏起来
+  showFirstTip(text, onClose) {
+    this.closeFirstTip();
+    const cx = GAME_WIDTH / 2, y = 352 + (this.topDy || 0);
+    const t = this.add.text(cx, y, text, { fontFamily: FONT, fontSize: '23px', color: '#f2f5ff', align: 'center', lineSpacing: 6, wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0);
+    const hint = this.add.text(cx, y + t.height + 8, '点一下关闭', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5, 0);
+    const h = t.height + hint.height + 28;
+    const bg = this.add.rectangle(cx, y - 12, 620, h, HEX.uiPanel, 0.92).setOrigin(0.5, 0).setStrokeStyle(2, 0xffd166, 0.8).setInteractive();
+    const c = this.add.container(0, 0, [bg, t, hint]).setDepth(40);
+    bg.on('pointerup', () => this.closeFirstTip());
+    this.firstTip = c;
+    this.firstTipLeft = 8;
+    this.firstTipDone = onClose;
+  }
+
+  closeFirstTip() {
+    if (!this.firstTip) return;
+    this.firstTip.destroy();
+    this.firstTip = null;
+    const cb = this.firstTipDone;
+    this.firstTipDone = null;
+    if (cb) cb();
+  }
+
   // 无尽达标：下一档文字短暂点亮
   pulseEndless() {
     const t = this.endlessText;
@@ -461,6 +486,11 @@ export class HudScene extends Phaser.Scene {
     if (this.discoverT <= 0 && this.discoverQueue.length) { this.discoverText.setText(this.discoverQueue.shift()).setAlpha(1); this.discoverT = 2; }
     else if (this.discoverT <= 0.4) this.discoverText.setAlpha(Math.max(0, this.discoverT / 0.4));
     if (!gs || !gs.run || !gs.player) return;
+    if (this.firstTip) { // 游戏暂停（选卡 / 暂停 / 教学）时藏起来、不计时
+      const paused = gs.scene.isPaused();
+      this.firstTip.setVisible(!paused);
+      if (!paused && (this.firstTipLeft -= deltaMs / 1000) <= 0) this.closeFirstTip();
+    }
     const run = gs.run;
     const p = gs.player;
 

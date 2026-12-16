@@ -32,6 +32,7 @@ import { PerfMonitor } from '../systems/perf.js';
 import { ENDLESS, FIRSTS } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EndlessPressure } from '../systems/endless-pressure.js';
+import { FirstTips } from '../systems/first-tips.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 import { EliteAffixes } from '../systems/affixes.js';
@@ -153,6 +154,7 @@ export class GameScene extends Phaser.Scene {
     this.bosses.schedule = this.stage.bosses;
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
+    this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
@@ -230,6 +232,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);
     this.actives.update(dt);
+    this.firstTips.update(dt);
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
@@ -467,6 +470,7 @@ export class GameScene extends Phaser.Scene {
 
   openLevelUp() {
     const choices = this.upgrades.choices(3);
+    if (choices.some((c) => c.kind === 'spec')) this.firstTips.want('spec'); // T-055：选卡关掉、游戏继续后再提示
     if (this.run.awakenAt == null && choices.some((c) => c.kind === 'awaken')) this.run.awakenAt = Math.round(this.run.time); // 觉醒出现时间统计
     this.scene.pause();
     this.scene.launch('LevelUp', {
