@@ -125,6 +125,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // 能量不够开这一关：说明还差多少、多久恢复；默认给「免费挑战无尽」（已开放时）
+  // T-049：弹窗开着时每秒（和切回前台时）按当前时间刷新能量、倒计时；够了出现「继续挑战」，要玩家自己点。一个弹窗只认一次操作
   showEnergyShort(n) {
     if (this.energyDialog) return;
     const s = Save.data.energyStats || (Save.data.energyStats = {});
@@ -132,30 +133,55 @@ export class MenuScene extends Phaser.Scene {
     s.lastExhaustDay = today();
     Save.markDirty();
     const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    const cost = Energy.costFor(n);
-    const v = Energy.value;
-    const wait = Energy.timeFor(cost);
     const layer = (this.energyDialog = this.add.container(0, 0).setDepth(100));
     const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.82).setOrigin(0, 0).setInteractive();
-    const box = this.add.rectangle(cx, cy, 620, 400, HEX.uiPanel, 1).setStrokeStyle(2, 0x4f8fb0, 1);
-    const t1 = this.add.text(cx, cy - 140, '元素能量不足', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: '#8fe6ff' }).setOrigin(0.5);
-    const t2 = this.add.text(cx, cy - 60, `第 ${n} 关需要 ${cost} 点，现在 ${v}/${ENERGY.max}\n每 6 分钟恢复 1 点，约 ${mmss(wait)} 后可以开战\n独立无尽、训练场和没打过的新关卡不耗能量`, {
-      fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8,
-    }).setOrigin(0.5);
+    const box = this.add.rectangle(cx, cy, 620, 480, HEX.uiPanel, 1).setStrokeStyle(2, 0x4f8fb0, 1);
+    const t1 = this.add.text(cx, cy - 184, '元素能量不足', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: '#8fe6ff' }).setOrigin(0.5);
+    const t2 = this.add.text(cx, cy - 98, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5);
     layer.add([dim, box, t1, t2]);
-    this.energyShortInfo = { n, cost, value: v, wait: Math.round(wait / 1000) }; // 测试读取
-    const mk = (x, label, color, fn) => {
-      const b = this.add.container(x, cy + 100);
-      const bg = this.add.rectangle(0, 0, 260, 84, HEX.uiPanel2, 1).setStrokeStyle(2, color, 1);
-      b.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5)]).setSize(260, 84).setInteractive({ useHandCursor: true });
+    let done = false;
+    const once = (fn) => () => { if (done) return; done = true; fn(); };
+    const mk = (x, y, w, label, color, fn) => {
+      const b = this.add.container(x, y);
+      const bg = this.add.rectangle(0, 0, w, 84, HEX.uiPanel2, 1).setStrokeStyle(2, color, 1);
+      b.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5)]).setSize(w, 84).setInteractive({ useHandCursor: true });
       this.tapper(b, fn, bg, color);
       layer.add(b);
       return b;
     };
-    const close = () => { layer.destroy(); this.energyDialog = null; };
+    const refresh = () => {
+      if (this.energyDialog !== layer) return;
+      const cost = Energy.costFor(n);
+      const v = Energy.value;
+      const wait = Energy.timeFor(cost);
+      const ready = v >= cost;
+      const per = Math.round(ENERGY.regenMs / 60000);
+      t2.setText(`第 ${n} 关需要 ${cost} 点，现在 ${v}/${ENERGY.max}\n${ready ? '能量够了，点「继续挑战」开战' : `每 ${per} 分钟恢复 1 点，约 ${mmss(wait)} 后可以开战`}\n独立无尽、训练场和没打过的新关卡不耗能量`);
+      if (ready !== go.visible) {
+        go.setVisible(ready);
+        if (ready) go.setInteractive({ useHandCursor: true }); else go.disableInteractive();
+      }
+      this.energyShortInfo = { n, cost, value: v, wait: Math.round(wait / 1000), ready }; // 测试读取
+    };
+    const timer = this.time.addEvent({ delay: 1000, loop: true, callback: refresh });
+    const close = () => {
+      if (this.energyDialog !== layer) return;
+      timer.remove();
+      this.game.events.off('visible', refresh);
+      this.energyTimers = (this.energyTimers || 1) - 1; // 测试读取：开着的弹窗计时器数
+      layer.destroy();
+      this.energyDialog = null;
+      this.energyGoBtn = null;
+    };
+    this.energyTimers = (this.energyTimers || 0) + 1;
+    this.game.events.on('visible', refresh); // 切回前台立刻刷新
+    this.events.once('shutdown', close);
+    const go = this.energyGoBtn = mk(cx, cy + 14, 420, `继续挑战第 ${n} 关`, HEX.gold, once(() => { s.resumed = (s.resumed || 0) + 1; Save.markDirty(); close(); this.startStage(n); }));
+    go.setVisible(false).disableInteractive();
     const solo = this.soloOpen();
-    this.energyCancelBtn = mk(solo ? cx + 145 : cx, '取消', 0xc9d4ee, () => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); });
-    this.energyEndlessBtn = solo ? mk(cx - 145, '免费挑战无尽', HEX.uiAccent, () => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); }) : null;
+    this.energyCancelBtn = mk(solo ? cx + 145 : cx, cy + 140, 260, '取消', 0xc9d4ee, once(() => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); }));
+    this.energyEndlessBtn = solo ? mk(cx - 145, cy + 140, 260, '免费挑战无尽', HEX.uiAccent, once(() => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); })) : null;
+    refresh();
   }
 
   // 当前主武器（点击更换）；有新解锁但还没看过的主武器时显示"新"
