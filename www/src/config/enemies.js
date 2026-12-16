@@ -16,7 +16,7 @@ export const ENEMIES = {
     hp: 60, speed: 135, damage: 6, radius: 18, xp: 6,
     knockbackResist: 0,
     group: 4,                 // 成群出现
-    flying: true,             // T-062（Codex D20）：飞行怪。目前只有暗研修的额外牵引读它（不吃），土 / 碰撞 / 投射物 / 掉落都不读
+    flying: true,             // T-062 / T-070（Codex D20 / D21）：飞行怪 = 蝙蝠、雷灵、小眼魔；火焰小鬼、暗影、石像鬼按地面。只有暗研修的额外牵引读它（不吃），原始牵引 / 土 / 击退 / 碰撞 / 伤害都不读
     eye: HEX.eyeBlood, anim: 'flap',
   },
   // ---- P3 关卡新怪（用户：小怪种类加一加）----
@@ -96,6 +96,7 @@ export const ENEMIES = {
     name: '雷灵', texture: 'wisp',
     hp: 120, speed: 115, damage: 9, radius: 19, xp: 13,
     knockbackResist: 0, eye: HEX.eyeStorm, anim: 'flap',
+    flying: true,             // T-070（Codex D21）：按贴图算飞行（瞬移本身不算飞行）；只影响暗研修额外牵引
     elementMul: { thunder: 0.3, earth: 1.5 },
     behavior: { type: 'blink', every: 3.6, minDist: 230, near: [130, 190] },
   },
@@ -137,6 +138,7 @@ export const ENEMIES = {
     name: '小眼魔', texture: 'eyeling',
     hp: 160, speed: 80, damage: 8, radius: 20, xp: 15,
     knockbackResist: 0.1, eye: HEX.voidEl, anim: 'squash',
+    flying: true,             // T-070：按贴图算飞行；只影响暗研修额外牵引
     elementMul: { void: 0.3, light: 1.5, thunder: 1.2 },
     behavior: { type: 'ranged', keep: 300, every: 2.8, speed: 250, damage: 10, radius: 13, color: HEX.voidEl, core: HEX.voidRim },
   },

@@ -213,10 +213,24 @@ const measure = () => page.evaluate(async () => {
       // T-062：蝙蝠（飞行）只吃基础吸力；首领也不加
       const bat = (() => { const e = gs.enemies.spawn('bat', b.x + Math.cos(1.4) * h * 0.8, b.y + Math.sin(1.4) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
       const bos = (() => { const e = gs.enemies.spawn('slime', b.x + Math.cos(3.3) * h * 0.8, b.y + Math.sin(3.3) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e.boss = true; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
+      // T-070：雷灵 / 小眼魔（飞行）、火焰小鬼（地面）、精英雷灵、首领召唤出来的雷灵
+      const put = (type, ang, mod) => { const e = gs.enemies.spawn(type, b.x + Math.cos(ang) * h * 0.8, b.y + Math.sin(ang) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e.behavior = null; if (mod) mod(e); gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; };
+      const wisp = put('wisp', 0.9), eyel = put('eyeling', 1.9), imp = put('imp', 2.9), ewisp = put('wisp', 3.8, (e) => { e.elite = true; });
+      // 召唤：真的让雷霆君主放一次召唤，拿新出来的一只雷灵挪到视界里
+      const lord = gs.enemies.spawn('stormlord', b.x + 600, b.y, 1); lord.speed = 0; lord.hp = lord.maxHp = 1e9;
+      const serial0 = gs.enemies.serialSeq;
+      const bd = gs.bosses; const keepBoss = bd.boss, keepId = bd.bossId, keepSk = bd.skills, keepTm = bd.timers;
+      bd.boss = lord; bd.bossId = 'stormlord'; bd.skills = { summon: { every: 13, count: 4, type: 'wisp', radius: 120 } }; bd.timers = { summon: 0 };
+      try { bd.bossAI(0.01); } catch (err) { window.__sumErr = String(err); } // 首领技能循环里只放召唤
+      bd.boss = keepBoss; bd.bossId = keepId; bd.skills = keepSk; bd.timers = keepTm;
+      let summoned = null; gs.enemies.pool.forEachActive((e) => { if (!summoned && e.typeId === 'wisp' && e.serial > serial0) summoned = e; });
+      lord.dead = true; gs.enemies.pool.release(lord);
+      let sw = null;
+      if (summoned) { summoned.x = b.x + Math.cos(4.7) * h * 0.8; summoned.y = b.y + Math.sin(4.7) * h * 0.8; summoned.speed = 0; summoned.hp = summoned.maxHp = 1e9; summoned.ccMul = 1; summoned.radius = 0; summoned.behavior = null; gs.enemies.grid.insert(summoned); sw = { e: summoned, x: summoned.x, y: summoned.y }; }
       vo.updateOrbs(0.05);
       const mv = (q) => Math.hypot(q.e.x - q.x, q.e.y - q.y);
       bos.e.boss = false;
-      const res = { normal: mv(a), elite: mv(el), outside: mv(o), bat: mv(bat), boss: mv(bos), h };
+      const res = { normal: mv(a), elite: mv(el), outside: mv(o), bat: mv(bat), boss: mv(bos), wisp: mv(wisp), eyeling: mv(eyel), imp: mv(imp), eliteWisp: mv(ewisp), summoned: sw ? mv(sw) : null, h };
       vo.pool.forEachActive((x) => vo.release ? vo.release(x) : vo.pool.release(x));
       return res;
     };
@@ -365,6 +379,10 @@ for (const [lv, k] of [[11, 1], [15, 5], ['resume', 5]]) {
   A(near(ratio(h.elite, h0.elite), 1) && h.elite > 0, `Lv${lv} 暗反例：精英不变（${h.elite} / ${h0.elite}）`);
   A(near(ratio(h.bat, h0.bat), 1) && h.bat > 0, `Lv${lv} 暗反例：蝙蝠（飞行）保留基础吸力、不加（${h.bat} / ${h0.bat}）`);
   A(near(ratio(h.boss, h0.boss), 1) && h.boss > 0, `Lv${lv} 暗反例：首领不加（${h.boss} / ${h0.boss}）`);
+  A(near(ratio(h.wisp, h0.wisp), 1) && near(ratio(h.eyeling, h0.eyeling), 1) && h.wisp > 0 && h.eyeling > 0, `Lv${lv} 暗反例：雷灵 / 小眼魔（飞行）只吃基础吸力（${h.wisp} / ${h0.wisp}，${h.eyeling} / ${h0.eyeling}）`);
+  A(near(ratio(h.imp, h0.imp), vm), `Lv${lv} 暗：火焰小鬼按地面算，加牵引 ×${vm}（${h.imp} / ${h0.imp}）`);
+  A(near(ratio(h.eliteWisp, h0.eliteWisp), 1), `Lv${lv} 暗反例：精英雷灵不加（${h.eliteWisp} / ${h0.eliteWisp}）`);
+  A(h.summoned !== null && h0.summoned !== null && near(ratio(h.summoned, h0.summoned), 1), `Lv${lv} 暗反例：首领召唤的雷灵也按飞行（${h.summoned} / ${h0.summoned}）`);
   A(h.outside === 0 && h0.outside === 0 && near(h.h, h0.h), `Lv${lv} 暗：视界大小不变、视界外不动（${h.h} / ${h.outside}）`);
   A(near(ratio(hf.normal, hf0.normal), vm), `Lv${lv} 暗：极寒奇点只乘一次（${hf.normal} / ${hf0.normal}）`);
 }
