@@ -10,6 +10,9 @@
 //   T-045 土 特性眩晕基础时长每级 +1%（0.5 → 0.525，再加技能等级段、乘韧性）/ 毒 基础中毒持续每级 +2%（4 → 4.4）
 //     土：岩盾命中眩晕；精英韧性照乘；磐石射线（光土融合）一次；免疫的首领照旧抵抗；反例：雷岩柱等自带眩晕不变（不测，代码不经过）
 //     毒：毒沼命中中毒时长；蚀潮（水毒）一次；深蚀额外延时另加（4×倍率 + 1）；层数上限 10 不变
+//   T-046 光 激光第一道主光束直击精英 / 首领每级 +1%（Lv15 +5%）/ 暗 黑洞牵引普通小怪每级 +1.5%（Lv15 +7.5%）
+//     光：直击小怪不变、精英 ×1.05、又是精英又是首领也只 ×1.05；磐石射线（光土融合）一样；真空射线不吃
+//     暗：一帧里视界内普通小怪的位移 ×1.075、精英不变、视界外都不动；极寒奇点（暗冰融合）一样只乘一次
 //   重开 / 续局：保存退出再继续，倍率照旧
 // 用法（CI：tools/test/ci.sh）：node check-study-traits.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -34,11 +37,11 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-6;
 const report = {};
-const GROUPS = ['water', 'ice', 'thunder', 'wind', 'earth', 'poison'];
+const GROUPS = ['water', 'ice', 'thunder', 'wind', 'earth', 'poison', 'light', 'void'];
 
-const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
 // 新一局：旧局的 weapons 对象做了标记（场景实例会复用，标记打在每局新建的对象上）
-const gameUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && !g.run.over; }, null, { timeout: 20000 });
+const gameUp = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && !g.run.over; }, null, { timeout: 20000, polling: 100 });
 const calm = () => page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   gs.spawner.update = () => {};
@@ -51,8 +54,8 @@ const calm = () => page.evaluate(() => {
 const startRun = async (lv) => {
   await page.evaluate((lv) => {
     const S = window.__S;
-    S.data.study = { water: lv, ice: lv, thunder: lv, wind: lv, earth: lv, poison: lv };
-    S.data.studyBreak = { water: 2, ice: 2, thunder: 2, wind: 2, earth: 2, poison: 2 };
+    S.data.study = { water: lv, ice: lv, thunder: lv, wind: lv, earth: lv, poison: lv, light: lv, void: lv };
+    S.data.studyBreak = { water: 2, ice: 2, thunder: 2, wind: 2, earth: 2, poison: 2, light: 2, void: 2 };
     S.flush();
     const g = window.__ES.scene.getScene('Game');
     if (g) { if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; }
@@ -70,7 +73,7 @@ const measure = () => page.evaluate(async () => {
   const gs = window.__ES.scene.getScene('Game');
   const w = gs.weapons, p = gs.player, st = gs.combat.status;
   // 测试怪：半径 0（范围查询按中心距离比），立刻放进网格（平时下一帧才进）
-  const mk = (dx, dy = 0) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; gs.enemies.grid.insert(e); return e; };
+  const mk = (dx, dy = 0) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e._laserLock = false; gs.enemies.grid.insert(e); return e; };
   const fresh = (id) => { const old = w.owned.get(id); if (old) { old.destroy(); w.owned.delete(id); } w.add(id); const i = w.owned.get(id); i.level = 3; i.update = () => {}; return i; };
   const logW = [], logC = [];
   const W = st.wet, C = st.chill;
@@ -156,6 +159,59 @@ const measure = () => page.evaluate(async () => {
     const q1 = mk(130, 130); tr.hit(q1, 10, p.x, p.y, 0); r.poison = q1.poisonTime;
     const q2 = mk(-130, 130); tr.deepen(q2, { uid: 987654, dmg: 10 }); r.poisonDeep = q2.poisonTime; r.linger = tr.mod('patchLinger', 1);
     const q3 = mk(-130, -130); for (let i = 0; i < 14; i++) tr.hit(q3, 10, p.x, p.y, 0); r.poisonStacks = q3.poison; r.poisonMax = TR.poison.maxStacks;
+    // ---- 光：主光束直击 ----
+    r.lumenMul = gs.combat.traits.lumenMul;
+    const shoot = (lz, mark) => {
+      clear();
+      const e = mk(150, 0); mark(e);
+      const log = [];
+      lz.strike = function (x, dmg) { log.push({ s: x.serial, dmg }); };
+      for (const b of lz.beams) { lz.lock(b, null); b.tickT = 0; }
+      lz.update(0.05);
+      delete lz.strike;
+      const hit = log.find((x) => x.s === e.serial);
+      return hit ? hit.dmg : null;
+    };
+    const L0 = w.owned.get('laser');
+    r.beam = {
+      normal: shoot(L0, () => {}),
+      elite: shoot(L0, (e) => { e.elite = true; }),
+      eliteBoss: shoot(L0, (e) => { e.elite = true; e.boss = true; }),
+    };
+    const keepF = L0.fused, keepP = L0.fusion;
+    L0.fused = null; L0.fusion = null; L0.fuse('earth', pairByKey('earth+light'));
+    r.beam.fusionNormal = shoot(L0, () => {});
+    r.beam.fusionElite = shoot(L0, (e) => { e.elite = true; });
+    L0.fused = keepF; L0.fusion = keepP;
+    const vac = fresh('vacuum');
+    delete vac.update;
+    r.beam.vacuumNormal = shoot(vac, () => {});
+    r.beam.vacuumElite = shoot(vac, (e) => { e.elite = true; });
+    vac.update = () => {};
+    // ---- 暗：黑洞牵引 ----
+    clear();
+    r.voidMul = gs.combat.traits.voidMul;
+    const pullOnce = (vo) => {
+      clear();
+      vo.spawn(0, p.x + 400, p.y);
+      let b = null; vo.pool.forEachActive((x) => { b = x; });
+      b.x = b.tx; b.y = b.ty; b.vx = 0; b.vy = 0;
+      vo.open(b);
+      b.age = 1; b.life = b.maxLife = 30;
+      const h = b.r * vo.def.horizon;
+      const at = (ang, k, elite) => { const e = mk(b.x - p.x + Math.cos(ang) * h * k, b.y - p.y + Math.sin(ang) * h * k); if (elite) { e.elite = true; } return { e, x: e.x, y: e.y }; };
+      const a = at(0.3, 0.8, false), el = at(2.4, 0.8, true), o = at(4.2, 1.08, false);
+      vo.updateOrbs(0.05);
+      const mv = (q) => Math.hypot(q.e.x - q.x, q.e.y - q.y);
+      const res = { normal: mv(a), elite: mv(el), outside: mv(o), h };
+      vo.pool.forEachActive((x) => vo.release ? vo.release(x) : vo.pool.release(x));
+      return res;
+    };
+    const vo = fresh('voidorb');
+    r.hole = pullOnce(vo);
+    const vo2 = fresh('voidorb');
+    vo2.fuse('ice', pairByKey('ice+void'));
+    r.holeFusion = pullOnce(vo2);
   } finally { st.wet = W; st.chill = C; }
   return r;
 });
@@ -167,7 +223,7 @@ try {
 
   // ---------- 研修页：Lv10 → 突破 → Lv11 → Lv15 ----------
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Study'));
-  await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000, polling: 100 });
   report.ladder = {};
   for (const el of GROUPS) {
     report.ladder[el] = await page.evaluate((el) => {
@@ -270,6 +326,25 @@ for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
   A(near(r.poisonFusion, 4 * pm), `Lv${lv} 毒：蚀潮中毒 ${4 * pm} 秒（${r.poisonFusion}）`);
   A(near(r.poisonDeep, 4 * pm + r.linger), `Lv${lv} 毒：深蚀额外延时另加（${r.poisonDeep} / ${4 * pm} + ${r.linger}）`);
   A(r.poisonStacks === r.poisonMax && r.poisonMax === 10, `Lv${lv} 毒：层数上限 10 不变（${r.poisonStacks}）`);
+}
+// 光 / 暗：和 Lv10 那一局比（同样的位置、同样的技能等级）
+const base = R[10];
+for (const [lv, k] of [[11, 1], [15, 5], ['resume', 5]]) {
+  const r = R[lv];
+  if (!r || !base || !r.beam || !base.beam) continue;
+  const lm = 1 + k * 0.01, vm = 1 + k * 0.015;
+  A(near(r.lumenMul, lm) && near(r.voidMul, vm), `Lv${lv}：光 / 暗倍率 ${lm} / ${vm}（${r.lumenMul} / ${r.voidMul}）`);
+  const b = r.beam, b0 = base.beam, ratio = (x, y) => (x && y ? x / y : null);
+  A(near(ratio(b.normal, b0.normal), 1), `Lv${lv} 光反例：直击小怪不变（${b.normal} / ${b0.normal}）`);
+  A(near(ratio(b.elite, b0.elite), lm), `Lv${lv} 光：直击精英 ×${lm}（${b.elite} / ${b0.elite}）`);
+  A(near(ratio(b.eliteBoss, b0.eliteBoss), lm), `Lv${lv} 光：精英又是首领只乘一次（${b.eliteBoss} / ${b0.eliteBoss}）`);
+  A(near(ratio(b.fusionElite, b0.fusionElite), lm) && near(ratio(b.fusionNormal, b0.fusionNormal), 1), `Lv${lv} 光：磐石射线同样只对精英 ×${lm}（${b.fusionElite} / ${b0.fusionElite}）`);
+  A(near(ratio(b.vacuumElite, b0.vacuumElite), 1), `Lv${lv} 光反例：真空射线不吃（${b.vacuumElite} / ${b0.vacuumElite}）`);
+  const h = r.hole, h0 = base.hole, hf = r.holeFusion, hf0 = base.holeFusion;
+  A(near(ratio(h.normal, h0.normal), vm), `Lv${lv} 暗：黑洞牵引普通小怪 ×${vm}（${h.normal} / ${h0.normal}）`);
+  A(near(ratio(h.elite, h0.elite), 1) && h.elite > 0, `Lv${lv} 暗反例：精英不变（${h.elite} / ${h0.elite}）`);
+  A(h.outside === 0 && h0.outside === 0 && near(h.h, h0.h), `Lv${lv} 暗：视界大小不变、视界外不动（${h.h} / ${h.outside}）`);
+  A(near(ratio(hf.normal, hf0.normal), vm), `Lv${lv} 暗：极寒奇点只乘一次（${hf.normal} / ${hf0.normal}）`);
 }
 
 await browser.close();

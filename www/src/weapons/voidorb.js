@@ -305,9 +305,11 @@ export class VoidOrb extends WeaponBase {
 
       // 吸引：只吸事件视界以内的怪（用户 12-14），一边往中心拉一边绕着转（旋进去）；× 韧性；被吸的怪不造成碰撞伤害。
       const hole = !!this.stats.blackHole;
-      const pull = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
+      const pull0 = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
+      const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
       for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead || e.airborne > 0) continue;
+        const pull = e.elite || e.boss ? pull0 : pull0 * voidMul;
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;

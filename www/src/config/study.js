@@ -11,6 +11,8 @@
 //           风 主旋风有效半径每级 +1%（画面和判定同一个半径；子旋风、击退、移动、扩散次数不变）—— 倍率在 systems/traits.js arcMul / galeMul
 //     T-045 土 土特性眩晕的基础时长每级 +1%（0.5 → 0.525，再乘技能等级加成、距离、韧性；其他技能自带的眩晕不变）—— traits.js quakeMul
 //           毒 基础中毒持续每级 +2%（4 → 4.4；毒沼额外延时另加，层数上限 / 毒潭寿命 / 锈蚀 / 百分比不变）—— status.js poisonMul
+//     T-046 光 激光第一道主光束直击精英 / 首领的伤害每级 +1%（精英又是首领也只乘一次；穿透、分裂束、溅射、真空射线不吃）—— traits.js lumenMul
+//           暗 黑洞对普通小怪（非精英、非首领）的牵引速度每级 +1.5%（视界范围、锁定、精英 / 首领、百分比伤害不变）—— traits.js voidMul
 //   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
 // 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 export const STUDY = { maxTier: 5, perTier: 0.02, costs: [100, 200, 350, 550, 800] };
@@ -32,6 +34,8 @@ export const STUDY_TRAITS = {
   wind: { name: '旋风半径', per: 0.01, desc: (n) => `主旋风半径 +${n}%` },
   earth: { name: '眩晕时长', per: 0.01, desc: (n) => `土特性基础眩晕 +${n}%` },
   poison: { name: '中毒持续', per: 0.02, desc: (n) => `基础中毒持续 +${Math.round(n * 2)}%` },
+  light: { name: '主束破敌', per: 0.01, desc: (n) => `主光束直击精英 / 首领伤害 +${n}%` },
+  void: { name: '黑洞牵引', per: 0.015, desc: (n) => `黑洞牵引普通小怪 +${+(n * 1.5).toFixed(1)}%` },
 };
 
 export function studyLevel(save, el) {

@@ -170,7 +170,8 @@ export class Laser extends WeaponBase {
         b.tickT = Math.max(0, b.tickT + tick);
         const hits = this.interceptHold > 0 && i === 0 ? [] : this.collectHits(b, t, px, py, ux, uy, len, pierce, w); // 截光占用主光束这一下
         const gm = b.guarding ? this.mod('guardMul', 1) : 1; // 折返：转火打近敌加伤
-        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp * fullMul : 1), px, py, ux, uy, tick);
+        const vip = i === 0 && this.id === 'laser' ? this.ctx.combat.traits.lumenMul : 1; // 光研修特性（T-046）：第一道主光束直击精英 / 首领
+        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp * fullMul * (e.elite || e.boss ? vip : 1) : 1), px, py, ux, uy, tick);
         if (fullMul > 1 && hits.length) this.focusFullHits = (this.focusFullHits || 0) + 1; // 测试脚本读取
         this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);

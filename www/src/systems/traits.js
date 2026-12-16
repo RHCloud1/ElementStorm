@@ -24,6 +24,8 @@ export class ElementTraits {
     this.arcMul = studyTraitMul(Save, 'thunder');
     this.galeMul = studyTraitMul(Save, 'wind');
     this.quakeMul = studyTraitMul(Save, 'earth'); // T-045：土特性眩晕的基础时长（不含技能等级加成）
+    this.lumenMul = studyTraitMul(Save, 'light'); // T-046：激光主光束直击精英 / 首领（weapons/laser.js）
+    this.voidMul = studyTraitMul(Save, 'void');   // T-046：黑洞对普通小怪的牵引速度（weapons/voidorb.js）
   }
 
   knockbackMul(element) {
