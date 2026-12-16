@@ -12,7 +12,8 @@
 //     T-045 土 土特性眩晕的基础时长每级 +1%（0.5 → 0.525，再乘技能等级加成、距离、韧性；其他技能自带的眩晕不变）—— traits.js quakeMul
 //           毒 基础中毒持续每级 +2%（4 → 4.4；毒沼额外延时另加，层数上限 / 毒潭寿命 / 锈蚀 / 百分比不变）—— status.js poisonMul
 //     T-046 光 激光第一道主光束直击精英 / 首领的伤害每级 +1%（精英又是首领也只乘一次；穿透、分裂束、溅射、真空射线不吃）—— traits.js lumenMul
-//           暗 黑洞对普通小怪（非精英、非首领）的牵引速度每级 +1.5%（视界范围、锁定、精英 / 首领、百分比伤害不变）—— traits.js voidMul
+//           暗 黑洞对普通地面小怪（非精英、非首领、非飞行）的牵引速度每级 +1.5%（视界范围、锁定、精英 / 首领、百分比伤害不变）—— traits.js voidMul
+//           T-062：飞行怪按 config/enemies.js 的 flying 标记，目前只有蝙蝠；飞行怪保留原基础吸力
 //   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
 // 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 import { STATUS, TRAITS } from './elements.js';
@@ -34,11 +35,11 @@ export const STUDY_TRAITS = {
   water: { name: '基础潮湿', per: 0.02, base: () => STATUS.wetTime, desc: (n) => `基础潮湿时间 +${Math.round(n * 2)}%` },
   ice: { name: '寒冷保留', per: 0.02, base: () => STATUS.chillTime, desc: (n) => `寒冷层保留时间 +${Math.round(n * 2)}%` },
   thunder: { name: '跳跃距离', per: 0.015, desc: (n) => `相邻目标跳跃距离 +${+(n * 1.5).toFixed(1)}%` },
-  wind: { name: '主旋风半径', per: 0.01, desc: (n) => `主旋风半径 +${n}%` },
+  wind: { name: '主旋风半径', per: 0.01, desc: (n) => `主旋风半径 +${n}%（风系主体的融合同样只加一次）` },
   earth: { name: '土眩晕基础', per: 0.01, base: () => TRAITS.earth.time, desc: (n) => `土特性基础眩晕 +${n}%` },
   poison: { name: '基础中毒', per: 0.02, base: () => TRAITS.poison.time, desc: (n) => `基础中毒持续 +${Math.round(n * 2)}%` },
   light: { name: '主束直击精英 / 首领', per: 0.01, desc: (n) => `主光束直击精英 / 首领伤害 +${n}%` },
-  void: { name: '黑洞牵引普通小怪', per: 0.015, desc: (n) => `黑洞牵引普通小怪 +${+(n * 1.5).toFixed(1)}%` },
+  void: { name: '黑洞牵引地面小怪', per: 0.015, desc: (n) => `黑洞牵引普通地面小怪 +${+(n * 1.5).toFixed(1)}%（飞行怪、精英、首领不加）` },
 };
 
 export function studyLevel(save, el) {

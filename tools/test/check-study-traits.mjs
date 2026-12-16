@@ -12,7 +12,7 @@
 //     毒：毒沼命中中毒时长；蚀潮（水毒）一次；深蚀额外延时另加（4×倍率 + 1）；层数上限 10 不变
 //   T-046 光 激光第一道主光束直击精英 / 首领每级 +1%（Lv15 +5%）/ 暗 黑洞牵引普通小怪每级 +1.5%（Lv15 +7.5%）
 //     光：直击小怪不变、精英 ×1.05、又是精英又是首领也只 ×1.05；磐石射线（光土融合）一样；真空射线不吃
-//     暗：一帧里视界内普通小怪的位移 ×1.075、精英不变、视界外都不动；极寒奇点（暗冰融合）一样只乘一次
+//     暗：一帧里视界内普通地面小怪的位移 ×1.075、精英 / 首领 / 蝙蝠（飞行，T-062）不变、视界外都不动；极寒奇点（暗冰融合）一样只乘一次；土照常眩晕蝙蝠
 //   重开 / 续局：保存退出再继续，倍率照旧
 // 用法（CI：tools/test/ci.sh）：node check-study-traits.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -135,6 +135,14 @@ const measure = () => page.evaluate(async () => {
     tor.fuse('ice', pairByKey('ice+wind'));
     const t2 = tor.spawn(0, 1);
     r.tornadoFusion = { radius: t2.radius, raw: tor.stats.radius * p.stats.areaMul * tor.mod('radiusMul', 1) };
+    // T-062：火焰旋风（风火，风系主体）同样只乘一次；专属的火焰轨迹参数不变
+    tor = fresh('tornado');
+    tor.fuse('fire', pairByKey('fire+wind'));
+    const t3 = tor.spawn(0, 1);
+    r.fireWhirl = { radius: t3.radius, raw: tor.stats.radius * p.stats.areaMul * tor.mod('radiusMul', 1) };
+    tor.trailT = 0; tor.updateTornados(0.3);
+    let tr = null; if (tor.fires) tor.fires.forEachActive((f) => { tr = tr || f; }); // 火焰地面（火焰旋风专属，TRAIL.radius）
+    r.fireWhirl.trailScale = tr ? +tr.scaleX.toFixed(4) : null;
     // ---- 土：特性眩晕 ----
     clear();
     const { TRAITS: TR } = await import('./src/config/elements.js');
@@ -143,6 +151,7 @@ const measure = () => page.evaluate(async () => {
     r.guardLevel = gd.level;
     const s1 = mk(150); gd.hit(s1, 10, p.x, p.y, 0); r.stun = s1.stun;
     const s2 = mk(-150); s2.ccMul = 0.6; gd.hit(s2, 10, p.x, p.y, 0); r.stunElite = s2.stun;
+    const bt = gs.enemies.spawn('bat', p.x + 120, p.y + 150, 1); bt.speed = 0; bt.hp = bt.maxHp = 1e9; bt.ccMul = 1; gd.hit(bt, 10, p.x, p.y, 0); r.stunBat = bt.stun; // T-062：飞行标记不影响土
     const boss = gs.enemies.spawn('golem', p.x, p.y + 220, 1); boss.hp = boss.maxHp = 1e9; boss.speed = 0;
     gd.hit(boss, 10, p.x, p.y, 0); r.stunBoss = boss.stun || 0;
     boss.dead = true; gs.enemies.pool.release(boss);
@@ -201,9 +210,13 @@ const measure = () => page.evaluate(async () => {
       const h = b.r * vo.def.horizon;
       const at = (ang, k, elite) => { const e = mk(b.x - p.x + Math.cos(ang) * h * k, b.y - p.y + Math.sin(ang) * h * k); if (elite) { e.elite = true; } return { e, x: e.x, y: e.y }; };
       const a = at(0.3, 0.8, false), el = at(2.4, 0.8, true), o = at(4.2, 1.08, false);
+      // T-062：蝙蝠（飞行）只吃基础吸力；首领也不加
+      const bat = (() => { const e = gs.enemies.spawn('bat', b.x + Math.cos(1.4) * h * 0.8, b.y + Math.sin(1.4) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
+      const bos = (() => { const e = gs.enemies.spawn('slime', b.x + Math.cos(3.3) * h * 0.8, b.y + Math.sin(3.3) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e.boss = true; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
       vo.updateOrbs(0.05);
       const mv = (q) => Math.hypot(q.e.x - q.x, q.e.y - q.y);
-      const res = { normal: mv(a), elite: mv(el), outside: mv(o), h };
+      bos.e.boss = false;
+      const res = { normal: mv(a), elite: mv(el), outside: mv(o), bat: mv(bat), boss: mv(bos), h };
       vo.pool.forEachActive((x) => vo.release ? vo.release(x) : vo.pool.release(x));
       return res;
     };
@@ -314,8 +327,11 @@ for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
   A(near(t.radius, t.raw * gm) && near(t.halo, t.haloWant), `Lv${lv} 风：主旋风半径 ×${gm}、光环按同一半径（${t.radius} / ${t.raw}，光环 ${t.halo} / ${t.haloWant}）`);
   A(near(t.child, t.raw * 0.6), `Lv${lv} 风反例：子旋风半径不变（${t.child} / ${t.raw * 0.6}）`);
   A(near(tf.radius, tf.raw * gm), `Lv${lv} 风：暴雪旋风只乘一次（${tf.radius} / ${tf.raw}）`);
+  const fw = r.fireWhirl || {};
+  A(near(fw.radius, fw.raw * gm), `Lv${lv} 风：火焰旋风只乘一次（${fw.radius} / ${fw.raw}）`);
 }
 if (R[10] && R[15]) A(R[10].tornado && R[15].tornado && R[10].tornado.speed === R[15].tornado.speed, '风反例：旋风移动速度不变');
+if (R[10] && R[15] && R[10].fireWhirl && R[15].fireWhirl) A(R[10].fireWhirl.trailScale === R[15].fireWhirl.trailScale, `风反例：火焰旋风的火焰轨迹大小不随研修变（${R[10].fireWhirl.trailScale} / ${R[15].fireWhirl.trailScale}）`);
 for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
   const r = R[lv];
   if (!r) continue;
@@ -324,6 +340,7 @@ for (const [lv, k] of [[10, 0], [11, 1], [15, 5], ['resume', 5]]) {
   A(near(r.stun, r.stunWant) && near(r.stunWant, 0.5 * em + 0.08 * (r.guardLevel - 1)), `Lv${lv} 土：岩盾眩晕 ${r.stunWant}（${r.stun}）`);
   A(near(r.stunElite, r.stunWant * 0.6), `Lv${lv} 土：韧性照乘（${r.stunElite} / ${r.stunWant * 0.6}）`);
   A(r.stunBoss === 0, `Lv${lv} 土：免疫眩晕的首领照旧抵抗（${r.stunBoss}）`);
+  A(near(r.stunBat, r.stunWant), `Lv${lv} 土：蝙蝠照常被眩晕（飞行标记只给暗研修用）（${r.stunBat}）`);
   A(near(r.stunFusion, r.stunWantFusion), `Lv${lv} 土：磐石射线只乘一次（${r.stunFusion} / ${r.stunWantFusion}）`);
   A(near(r.poison, 4 * pm), `Lv${lv} 毒：毒沼命中中毒 ${4 * pm} 秒（${r.poison}）`);
   A(near(r.poisonFusion, 4 * pm), `Lv${lv} 毒：蚀潮中毒 ${4 * pm} 秒（${r.poisonFusion}）`);
@@ -346,6 +363,8 @@ for (const [lv, k] of [[11, 1], [15, 5], ['resume', 5]]) {
   const h = r.hole, h0 = base.hole, hf = r.holeFusion, hf0 = base.holeFusion;
   A(near(ratio(h.normal, h0.normal), vm), `Lv${lv} 暗：黑洞牵引普通小怪 ×${vm}（${h.normal} / ${h0.normal}）`);
   A(near(ratio(h.elite, h0.elite), 1) && h.elite > 0, `Lv${lv} 暗反例：精英不变（${h.elite} / ${h0.elite}）`);
+  A(near(ratio(h.bat, h0.bat), 1) && h.bat > 0, `Lv${lv} 暗反例：蝙蝠（飞行）保留基础吸力、不加（${h.bat} / ${h0.bat}）`);
+  A(near(ratio(h.boss, h0.boss), 1) && h.boss > 0, `Lv${lv} 暗反例：首领不加（${h.boss} / ${h0.boss}）`);
   A(h.outside === 0 && h0.outside === 0 && near(h.h, h0.h), `Lv${lv} 暗：视界大小不变、视界外不动（${h.h} / ${h.outside}）`);
   A(near(ratio(hf.normal, hf0.normal), vm), `Lv${lv} 暗：极寒奇点只乘一次（${hf.normal} / ${hf0.normal}）`);
 }

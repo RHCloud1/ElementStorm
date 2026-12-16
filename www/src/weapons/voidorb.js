@@ -309,7 +309,7 @@ export class VoidOrb extends WeaponBase {
       const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
       for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead || e.airborne > 0) continue;
-        const pull = e.elite || e.boss ? pull0 : pull0 * voidMul;
+        const pull = e.elite || e.boss || e.def.flying ? pull0 : pull0 * voidMul; // 飞行怪（蝙蝠）只吃基础吸力（T-062）
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;

@@ -16,6 +16,7 @@ export const ENEMIES = {
     hp: 60, speed: 135, damage: 6, radius: 18, xp: 6,
     knockbackResist: 0,
     group: 4,                 // 成群出现
+    flying: true,             // T-062（Codex D20）：飞行怪。目前只有暗研修的额外牵引读它（不吃），土 / 碰撞 / 投射物 / 掉落都不读
     eye: HEX.eyeBlood, anim: 'flap',
   },
   // ---- P3 关卡新怪（用户：小怪种类加一加）----
