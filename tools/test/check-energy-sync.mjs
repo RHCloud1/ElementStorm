@@ -53,7 +53,7 @@ const revive = async () => {
   await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
   await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000, polling: 100 });
 };
-const setEnergy = (v) => page.evaluate((v) => { const e = window.__EN.data(); e.value = v; e.at = Date.now(); window.__S.flush(); }, v);
+const setEnergy = (v) => page.evaluate((v) => { const e = window.__EN.data(); e.value = v; e.at = Date.now(); e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 window.__S.flush(); }, v);
 
 try {
   await page.goto(url);
@@ -120,11 +120,11 @@ try {
   const d = {};
   await setEnergy(100);
   await play(1);
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 97; e.at = Date.now(); });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 97; e.at = Date.now(); e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 });
   d.line = await die();
   d.r1 = await reload();
   await play(1);
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 100; e.at = Date.now(); });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 100; e.at = Date.now(); e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 });
   d.lineFull = await die();
   d.r2 = await reload();
   report.cap = d;
@@ -156,27 +156,27 @@ try {
     const e = E.data();
     const s = (ms) => { T = ms; return E.value; };
     const r = {};
-    e.value = 50; e.at = 1200000;
+    e.value = 50; e.at = 1200000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     r.codex = [s(1200000), s(600000), s(1200000)];
     r.codexAt = e.at;
     r.codexNext = s(1560000);
     // 余量保留：基准 0，过了 5 分钟回拨到 100000，再回到 360000 → 到点
-    e.value = 50; e.at = 0;
+    e.value = 50; e.at = 0; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     r.rem = [s(300000), s(100000), s(359999), s(360000)];
     // 多次回拨
-    e.value = 50; e.at = 1200000;
+    e.value = 50; e.at = 1200000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     r.multi = [s(900000), s(600000), s(1000000), s(1150000), s(1200000), s(1559999), s(1560000)];
     // 回拨后向前校时：按原基准补
-    e.value = 50; e.at = 1200000;
+    e.value = 50; e.at = 1200000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     s(600000);
     r.fwd = s(2000000);
     r.fwdAt = e.at;
     T = 2000000; r.fwdNext = E.nextIn();
     // 倒计时一致：回拨期间 = 基准 + 6 分钟 − 现在
-    e.value = 50; e.at = 1200000;
+    e.value = 50; e.at = 1200000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     T = 1000000; r.backNext = E.nextIn(); r.backFor = E.timeFor(52);
     // 超过上限：基准拉回现在
-    e.value = 50; e.at = 1200000 + 2 * 3600 * 1000;
+    e.value = 50; e.at = 1200000 + 2 * 3600 * 1000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走
     r.cap = s(1200000);
     r.capAt = e.at;
     r.capNext = E.nextIn();
@@ -194,10 +194,10 @@ try {
   A(K.cap === 50 && K.capAt === 1200000 && K.capNext === K.R, `回拨超过上限：基准拉回现在、不长期锁死（基准 ${K.capAt}，下一点 ${K.capNext}）`);
 
   // ---------- T-042 真实重载 ----------
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 50; e.at = Date.now() + 10 * 60 * 1000; window.__EN.__at = e.at; window.__S.flush(); localStorage.setItem('es.test.at', String(e.at)); });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 50; e.at = Date.now() + 10 * 60 * 1000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 window.__EN.__at = e.at; window.__S.flush(); localStorage.setItem('es.test.at', String(e.at)); });
   const g1 = await reload();
   const g1x = await page.evaluate(() => ({ at: window.__EN.data().at, want: +localStorage.getItem('es.test.at'), next: window.__EN.nextIn(), text: window.__ES.scene.getScene('Menu').energyText && window.__ES.scene.getScene('Menu').energyText.text }));
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 50; e.at = Date.now() + 3 * 86400 * 1000; window.__S.flush(); });
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 50; e.at = Date.now() + 3 * 86400 * 1000; e.last = e.at; e.gap = null; // T-066：同步时间跟着基准走 window.__S.flush(); });
   const g2 = await reload();
   const g2x = await page.evaluate(() => ({ now: Date.now(), at: window.__EN.data().at, next: window.__EN.nextIn() }));
   report.reload = { g1, g1x, g2, g2x };
