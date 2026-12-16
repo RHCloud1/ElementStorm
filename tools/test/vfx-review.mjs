@@ -46,7 +46,6 @@ try {
     const gs = () => game.scene.getScene('Game');
     V.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     V.tick = (n = 1) => { for (let i = 0; i < n; i++) { V.t += DT; game.scene.update(V.t, DT); V.render(); } };
-    V.png = () => game.canvas.toDataURL('image/png');
     V.setup = (fx) => {
       Settings.setFx(fx);
       game.scene.stop('Hud');
@@ -66,10 +65,11 @@ try {
     V.until = (f, n = 120) => { for (let i = 0; i < n; i++) { if (f()) return true; V.tick(); } return f(); };
   });
 
+  // WebGL 画布不保留绘制缓冲，toDataURL 会是黑的：手动渲染一帧后截页面
   const shot = async (name, fx) => {
-    const png = await page.evaluate(() => window.__vfx.png());
+    await page.evaluate(() => window.__vfx.render());
     const file = `vfx-${name}-${fx}.png`;
-    fs.writeFileSync(`${out}/${file}`, Buffer.from(png.split(',')[1], 'base64'));
+    await page.screenshot({ path: `${out}/${file}` });
     report.shots.push(file);
   };
   for (const fx of ['high', 'low']) {
