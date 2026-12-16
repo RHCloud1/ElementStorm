@@ -30,9 +30,11 @@ async function runSize(w, h) {
   const shot = async (name) => { await page.waitForTimeout(250); await page.screenshot({ path: `${out}/study-${w}-${name}.png` }); };
   // 逻辑坐标（720×1280）→ 页面坐标
   const at = (lx, ly) => page.evaluate(([lx, ly]) => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (lx * c.width) / 720, y: c.top + (ly * c.height) / 1280 }; }, [lx, ly]);
-  const click = async (lx, ly) => { const p = await at(lx, ly); await page.mouse.click(p.x, p.y); await page.waitForTimeout(120); };
+  // 新建的可点对象要到下一帧才进输入列表（CI 里一帧可能很慢）：每次点击 / 重画后等两帧
+  const frames = async (n = 2) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+  const click = async (lx, ly) => { const p = await at(lx, ly); await page.mouse.click(p.x, p.y); await frames(); };
   const state = () => page.evaluate(() => { const S = window.__S; const s = window.__ES.scene.getScene('Study'); return { gold: S.gold, mat: { ...(S.data.materials || {}) }, fire: (S.data.study || {}).fire || 0, br: (S.data.studyBreak || {}).fire || 0, open: !!s.detail, detail: s.detail && JSON.parse(JSON.stringify(s.detail)), active: s.sys.isActive() }; });
-  const setSave = (fn) => page.evaluate((src) => { const S = window.__S; new Function('S', src)(S); S.flush(); const s = window.__ES.scene.getScene('Study'); s.closeDetail(); s.render(); }, fn);
+  const setSave = async (fn) => { await page.evaluate((src) => { const S = window.__S; new Function('S', src)(S); S.flush(); const s = window.__ES.scene.getScene('Study'); s.closeDetail(); s.render(); }, fn); await frames(); };
   const CONFIRM = [230, 958], CLOSE = [490, 958], BACK = [70, 64], ROW_FIRE = [360, 401];
   try {
     await page.goto(url);
@@ -50,16 +52,16 @@ async function runSize(w, h) {
     // 按下确认后滑出再抬起：不算
     const c = await at(...CONFIRM), away = await at(360, 1200);
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(away.x, away.y, { steps: 4 }); await page.mouse.up();
-    await page.waitForTimeout(150);
+    await frames();
     r.slideOut = await state();
     // 长按 1.2 秒：只扣一次
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(1200); await page.mouse.up();
-    await page.waitForTimeout(150);
+    await frames();
     r.longPress = await state();
     await page.waitForTimeout(500);
     // 快速连点两下：只扣一次（锁 0.4 秒）
     await page.mouse.click(c.x, c.y); await page.mouse.click(c.x, c.y);
-    await page.waitForTimeout(150);
+    await frames();
     r.doubleTap = await state();
     // 返回：先关详情，不扣、不离开
     await click(...BACK);
