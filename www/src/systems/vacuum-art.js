@@ -1,17 +1,36 @@
 import { DEPTH } from '../config/game.js';
 import { Settings } from './settings.js';
 
-const { sin, cos, min, max, exp, PI } = Math;
-const W = 900, CENTER = 178, TILT = 1.13;
-const KEY = 'vacuum-horizon-02';
-const bell = d => exp(-d * d);
-const edge = x => (7.8 + 36 * bell((x - CENTER) / 50)) * min(1, max(0, x - 19) / 38);
+const KEY = 'vacuum-soft-profile';
+const R = 96;
 
-// 静态光晕与弯曲边界由 tools/art/vacuum-horizon.mjs 离线烘焙。
-// 运动亮斑在盘面上绕行，远侧穿过黑芯时消失。
-function orbitPoint(a, radius) {
-  const dx = cos(a) * radius, dy = sin(a) * radius / 4;
-  return [CENTER + dx * cos(TILT) - dy * sin(TILT), dx * sin(TILT) + dy * cos(TILT)];
+// 在中心线两侧镜像同一条渐变。只生成一次，沿射线方向不改变任何颜色或宽度。
+function profile(scene) {
+  if (scene.textures.exists(KEY)) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = R * 2;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, R * 2);
+  const stops = [
+    [0, '#141225'], [4, '#1c1932'], [6, '#403751'], [8, '#a59bb0'],
+    [10, '#e9dcd0'], [12, '#fff2dc'], [15, '#ffe7c8ee'], [20, '#f3dbcaad'],
+    [27, '#b6a5e868'], [41, '#655ac139'], [68, '#39337511'], [96, '#26285600'],
+  ];
+  for (const [d, color] of stops) {
+    grad.addColorStop((R + d) / (2 * R), color);
+    if (d) grad.addColorStop((R - d) / (2 * R), color);
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // 起点柔化，避免发射口出现横切的矩形亮边。
+  const fade = ctx.createLinearGradient(0, 0, 13, 0);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  scene.textures.addCanvas(KEY, canvas);
 }
 
 /**
@@ -19,79 +38,55 @@ function orbitPoint(a, radius) {
  * @feature ES-VFX-26
  * @owner Codex
  * @status REVIEW
- * @contract 只绘制真空射线；不更改索敌、穿透、聚怪或伤害计时。
+ * @contract 真空射线专用。只读几何与表现时间，黑芯等宽，左右高光共用相位。
  * @depends Laser.update / Settings.fxMul
  * @verify check-fusions / check-starter / 固定靶逐帧对照
- * @evidence D26 v2 · 270 帧固定靶对照，血量、位移、目标与伤害倒计时相同
+ * @evidence D26 v3
  * @completed pending
  */
 export class VacuumArt {
   constructor(scene) {
+    profile(scene);
     const z = DEPTH.projectile + 2.2;
     this.base = scene.add.image(0, 0, KEY).setOrigin(0, 0.5).setDepth(z);
-    this.flow = scene.add.graphics().setDepth(z + 0.1).setBlendMode(Phaser.BlendModes.ADD);
-    this.lights = Array.from({ length: 9 }, () => scene.add.image(0, 0, 'glow')
-      .setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.2).setVisible(false));
+    this.lights = Array.from({ length: 10 }, () => scene.add.image(0, 0, 'glow')
+      .setBlendMode(Phaser.BlendModes.ADD).setDepth(z + 0.1).setVisible(false));
   }
 
   hide() {
     this.base.setVisible(false);
-    this.flow.setVisible(false);
     for (const light of this.lights) light.setVisible(false);
   }
 
   draw(b, x, y, angle, len, distance, rw, t) {
-    const detail = Settings.fxMul > 0.5;
-    const sx = len / W, sy = (0.7 + rw * 0.125 + 0.038 * sin(10.6 * t)) * min(1, 0.52 + b.focusT * 6);
-    const pulse = 1 + 0.045 * sin(t * 13);
-    const ca = cos(angle), sa = sin(angle);
-    this.base.setPosition(x, y).setRotation(angle).setScale(sx, sy).setVisible(true);
-    const g = this.flow.clear().setPosition(x, y).setRotation(angle).setScale(sx, sy).setVisible(true);
-    const glow = (i, u, v, w, h, tint, alpha, turn = 0) => {
-      this.lights[i].setPosition(x + u * sx * ca - v * sy * sa, y + u * sx * sa + v * sy * ca)
-        .setRotation(angle + turn).setDisplaySize(w, h).setTint(tint).setAlpha(alpha).setVisible(true);
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    const scale = 0.62 + rw * 0.158;
+    const root = Math.min(21, distance * 0.36);
+    this.base.setPosition(x, y).setRotation(angle)
+      .setDisplaySize(len, 2 * R * scale).setVisible(true);
+    // 原有贴图只负责漫射光，中央轮廓在普通混合层绘制。
+    b.bloom.setTint(0x5148b2).setScale(len / 64, 4.3 * rw).setAlpha(0.34);
+    b.outer.setTint(0xd0c3ec).setScale(len / 64, 2.05 * rw).setAlpha(0.28);
+    b.inner.setTint(0xffe5bf).setScale(len / 64, 1.66 * rw).setAlpha(0.39);
+    b.impact.setTint(0x988ceb).setScale(0.92).setAlpha(0.49);
+
+    const light = (i, u, v, width, height, tint, alpha) => {
+      this.lights[i].setPosition(x + ca * u - sa * v, y + sa * u + ca * v)
+        .setRotation(angle).setDisplaySize(width, height).setTint(tint).setAlpha(alpha).setVisible(true);
     };
-    const origin = min(32, distance * 0.5);
-    b.bloom.setPosition(x + origin * ca, y + origin * sa).setTint(0x3425b8).setScale((len - origin) / 64, 4.4 * rw).setAlpha(0.41 * pulse);
-    b.outer.setTint(0x6e39ff).setScale(len / 64, 2.7 * rw).setAlpha(0.44);
-    b.inner.setTint(0xffbe3c).setScale(len / 64, 1.8 * rw).setAlpha(0.64);
-    b.impact.setTint(0xffc64d).setScale(1.25 * pulse).setAlpha(0.83);
-    glow(0, 30, 0, 83, 82, 0xffb51b, 0.98);
-    glow(1, 30, 0, 15, 109 * pulse, 0xffe098, 0.95);
-    glow(2, distance / sx, 0, 14, 122 * pulse, 0xffe398, 0.94);
-
-    // 两侧高光沿弧形边缘快速汇向远端，越过视界时明显弯折。
-    for (let j = 0; j < 4; j++) {
-      const side = j % 2 ? 1 : -1;
-      const phase = (t * 0.84 + j * 0.25) % 1;
-      const head = phase * (W - 40) + 40;
-      const k = min(1, phase * 9, (1 - phase) * 9);
-      const dy = side * (edge(head) + 6);
-      const slope = Math.atan2(side * (edge(head + 2) - edge(head - 2)), 4);
-      glow(j + 3, head, dy, 146, 76, 0xffcf47, k * 0.98, slope);
-      const n = detail ? 16 : 8;
-      for (let i = 0; i < n; i++) {
-        const a = head - 138 * i / n, z = a - 138 / n;
-        if (z < 32) break;
-        const band = 3 + 18 * (i / n) ** 2;
-        g.lineStyle(5 * (1 - i / n), 0xffe280, k * (1 - i / n))
-          .lineBetween(a, side * (edge(a) + band), z, side * (edge(z) + 3 + 18 * ((i + 1) / n) ** 2));
-      }
-    }
-
-    // 前盘的亮弧与金色射线交接。后盘始终低亮度，不穿过暗核。
-    for (let j = 0; j < 2; j++) {
-      const angle0 = t * 10.6 + j * PI;
-      const [u, v] = orbitPoint(angle0, 96);
-      const vis = max(0, sin(angle0));
-      glow(j + 7, u, v, 140, 62, 0xffdd54, vis, TILT);
-      const n = detail ? 28 : 14;
-      for (let i = 0; i < n; i++) {
-        const a = angle0 - i * 2.2 / n;
-        if (sin(a) <= 0) continue;
-        const [ax, ay] = orbitPoint(a, 96);
-        const [bx, by] = orbitPoint(a - 2.2 / n, 96);
-        g.lineStyle(6 * (1 - i / n), 0xffe282, sin(a) * (1 - i / n)).lineBetween(ax, ay, bx, by);
+    light(0, root, 0, 54, 64, 0xffead2, 0.72);
+    light(1, distance, 0, 21, 83, 0xfff1d8, 0.68);
+    const high = Settings.fxMul > 0.5;
+    for (let i = 0; i < 2; i++) {
+      const f = (t * 0.89 + i * 0.5) % 1;
+      const u = root + f * (len - root);
+      const strength = Math.min(1, f * 7, (1 - f) * 7);
+      for (let j = 0; j < 2; j++) {
+        const sign = j ? -1 : 1;
+        const idx = 2 + 4 * i + j;
+        light(idx, u, sign * 23 * scale, 204, 47 * scale, 0xffe9cd, 0.31 * strength);
+        if (high) light(idx + 2, u - 27, sign * 33 * scale, 142, 14 * scale, 0xc4baff, 0.26 * strength);
+        else this.lights[idx + 2].setVisible(false);
       }
     }
   }
