@@ -44,6 +44,31 @@ try {
     await page.evaluate(() => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'Hud', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.start('Menu'); });
     await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
   }
+  // 负责人 12-17 复测：起始之外第一个学的元素没满级，之后别的元素融合了 → 第一个元素不再刷出
+  R.fusion = [];
+  for (const [main, first, a, b, key] of [['flame', 'voidorb', 'chain', 'orbit', 'ice+thunder'], ['laser', 'nova', 'tornado', 'flame', 'fire+wind'], ['flame', 'trail', 'chain', 'orbit', 'ice+thunder'], ['chain', 'voidorb', 'tornado', 'flame', 'fire+wind']]) {
+    await page.evaluate((main) => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'Hud', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.getScene('Game').weapons && (sm.getScene('Game').weapons.__old = true); sm.getScene('Menu').startStage(1, true, main); }, main);
+    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && g.run.time < 1; }, null, { timeout: 20000, polling: 100 });
+    R.fusion.push(await page.evaluate(async ({ main, first, a, b, key }) => {
+      const { snapshot, restore } = await import('./src/systems/run-save.js');
+      const gs = window.__ES.scene.getScene('Game'), u = gs.upgrades, w = gs.weapons;
+      gs.spawner.update = () => {};
+      const pick = (id) => { const c = u.candidates().find((x) => x.kind === 'weapon' && x.id === id); return c ? u.apply(c) !== false : false; };
+      const has = () => u.candidates().filter((c) => c.id === first).map((c) => `${c.kind}:${c.level}`);
+      pick(first); pick(first);
+      for (let i = 0; i < 5; i++) { pick(a); pick(b); }
+      const before = has();
+      const fc = u.candidates().find((c) => c.kind === 'fusion');
+      const fused = fc ? u.apply(fc) !== false : false;
+      const after = has();
+      let seen = 0;
+      for (let i = 0; i < 200; i++) if (u.choices(3).some((c) => c.id === first)) seen++;
+      // 存档续局再看
+      const snap = snapshot(gs); restore(gs, snap);
+      const afterResume = has();
+      return { main, first, fusion: fc && fc.name, fused, before, after, seen, afterResume, owned: [...w.owned.keys()].map((k) => `${k}${w.owned.get(k).level}${w.owned.get(k).fused ? '+' + w.owned.get(k).fused : ''}`), consumed: [...w.consumed], caps: u.capStatus() };
+    }, { main, first, a, b, key }));
+  }
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }
@@ -53,5 +78,6 @@ for (const main of ['laser', 'flame']) {
   A(r.cands && r.cands.length === 1 && r.cands[0].level === 4, `${main}：Lv3 后候选里有虚空 Lv4（${JSON.stringify(r.cands)}）`);
   A(r.seen > 30, `${main}：300 次抽卡虚空 Lv4 出现 ${r.seen} 次`);
 }
+for (const f of R.fusion || []) A(f.fused && f.after.length === 1 && f.seen > 20 && f.afterResume.length === 1, `融合后第一个元素还能刷出：${JSON.stringify(f)}`);
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
