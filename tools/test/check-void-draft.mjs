@@ -72,6 +72,34 @@ try {
       return { main, first, fusion: fc && fc.name, fused, before, after, seen, afterResume, owned: [...w.owned.keys()].map((k) => `${k}${w.owned.get(k).level}${w.owned.get(k).fused ? '+' + w.owned.get(k).fused : ''}`), consumed: [...w.consumed], caps: u.capStatus() };
     }, { main, first, a, b, key }));
   }
+  // 负责人的局面：起始满级（觉醒卡待选）+ 融合 / 专精卡待选 + 第一个元素没满 → 只剩一格随机；对比有无保底
+  await page.evaluate(() => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'Hud', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); if (!sm.isActive('Menu')) sm.start('Menu'); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'flame'));
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.weapons.starter === 'flame' && g.weapons.owned.size === 1 && g.run && g.run.time < 1; }, null, { timeout: 20000, polling: 100 });
+  R.starve = await page.evaluate(() => {
+    const gs = window.__ES.scene.getScene('Game'), u = gs.upgrades, w = gs.weapons;
+    gs.spawner.update = () => {};
+    const pick = (id) => { const c = u.candidates().find((x) => x.kind === 'weapon' && x.id === id); return c ? u.apply(c) !== false : false; };
+    pick('voidorb'); pick('voidorb');
+    for (let i = 0; i < 5; i++) { pick('chain'); pick('orbit'); pick('tornado'); }
+    w.owned.get('flame').level = 5;
+    u.apply(u.candidates().find((c) => c.kind === 'fusion'));
+    const kinds = u.choices(3).map((c) => c.kind);
+    const run = (guard) => {
+      const real = u.guardStarved;
+      if (!guard) u.guardStarved = () => {};
+      u.unseen = {};
+      let seen = 0, gap = 0, maxGap = 0;
+      for (let i = 0; i < 300; i++) {
+        if (u.choices(3).some((c) => c.id === 'voidorb')) { seen++; gap = 0; } else maxGap = Math.max(maxGap, ++gap);
+      }
+      u.guardStarved = real;
+      return { seen, maxGap };
+    };
+    return { kinds, owned: [...w.owned.keys()], without: run(false), with: run(true) };
+  });
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }
@@ -82,5 +110,6 @@ for (const main of ['laser', 'flame']) {
   A(r.seen > 30, `${main}：300 次抽卡虚空 Lv4 出现 ${r.seen} 次`);
 }
 for (const f of R.fusion || []) A(f.fused && f.after.length === 1 && f.seen > 20 && f.afterResume.length === 1, `融合后第一个元素还能刷出：${JSON.stringify(f)}`);
+A(R.starve && R.starve.with.maxGap <= 3 && R.starve.with.seen > R.starve.without.seen, `保底：第一个元素最多连续 3 次不出现（${JSON.stringify(R.starve)}）`);
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

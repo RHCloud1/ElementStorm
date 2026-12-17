@@ -2,7 +2,7 @@
 // 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
 // 属性被动不限数量；元素技能（用户 12-12）：起始技能 + 最多 6 个其他元素（两两融合成 3 个组合技，一局最多学 7 个）。
 // 起始技能（weapons.starter）不能融合（既不当主体也不当材料），满级后出两档"觉醒"卡（config/mains.js awaken）。
-import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS } from '../config/upgrades.js';
+import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS, DRAFT_STARVE } from '../config/upgrades.js';
 import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
@@ -421,8 +421,31 @@ export class UpgradeSystem {
       }
       this.lockShown = true;
     }
+    if (n === 3) this.guardStarved(picked, out);
     if (picked.length === 0) picked.push(this.healCard());
     return picked;
+  }
+
+  // 保底：已学没满的技能连续 DRAFT_STARVE 次没出现 → 塞进它的升级卡（放逐过的不在 out 里，不会被塞回来）
+  guardStarved(picked, out) {
+    const unseen = this.unseen || (this.unseen = {});
+    const shown = new Set(picked.filter((c) => c.kind === 'weapon').map((c) => c.id));
+    let pick = null;
+    for (const c of out) {
+      if (c.kind !== 'weapon' || c.isNew) continue;
+      if (shown.has(c.id)) { unseen[c.id] = 0; continue; }
+      unseen[c.id] = (unseen[c.id] || 0) + 1;
+      if (unseen[c.id] >= DRAFT_STARVE && (!pick || unseen[c.id] > unseen[pick.id])) pick = c;
+    }
+    if (!pick) return;
+    // 顶最后一张被动 / 新技能卡；没有就顶最后一张别的技能升级卡；觉醒 / 融合 / 锁定卡不动
+    const normal = (c) => UpgradeSystem.keyOf(c) && !c.lockedCard;
+    let j = -1;
+    for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k]) && !(picked[k].kind === 'weapon' && !picked[k].isNew)) j = k;
+    for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k])) j = k;
+    if (j < 0) { if (picked.length < 3) j = picked.length; else return; }
+    picked[j] = pick;
+    unseen[pick.id] = 0;
   }
 
   // 全部候选（未经放逐过滤、未抽样）
