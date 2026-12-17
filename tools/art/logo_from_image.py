@@ -1,6 +1,8 @@
 """用负责人提供的 Logo 原图（tools/art/src/logo-source.jpg，1024 方形应用图标，金色圆角边框）生成：
   android/res/mipmap-*/ic_launcher.png            旧版图标（48～192，圆角外透明）
-  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，完整 logo 缩到中间 50%，四周透明；系统按自己的形状裁）
+  android/res/mipmap-xxxhdpi/ic_launcher_fg.png   自适应图标前景（432，完整 logo 占 68dp / 108dp，四周透明；系统按自己的形状裁）
+  android/res/mipmap-xxxhdpi/ic_launcher_bg.png   自适应图标背景（432，金框同色的上下渐变，铺满）
+  tools/art/out/icon-masks.png                    方圆 / 圆角方 / 圆三种遮罩的预览
   www/assets/icon.png                             网页 favicon（192）
   www/assets/sprites/logo.png                     主菜单标题背后的徽标（256）
 需要 Pillow（本机没有 → 在 GitHub Actions 的 art.yml 里跑，产物下载回来提交）。
@@ -73,19 +75,68 @@ def main():
     save(sq, os.path.join(ROOT, 'www', 'assets', 'icon.png'), 192)
     save(sq, os.path.join(ROOT, 'www', 'assets', 'sprites', 'logo.png'), 256)
 
-    # 自适应图标（Android 8+）：前景画布 108dp，桌面只显示中间约 72dp（66%），小米等再套方圆 / 圆形遮罩。
-    # 旧做法把金框里面的画面铺满 432 → 外圈被裁掉（负责人 2026-12-15 在红米上看到 logo 只剩中间）。
-    # 现在：完整 logo（带金框）缩到 FG_LOGO 放在正中，四周透明，背景色 ic_bg 补底。
+    # 自适应图标（Android 8+）：画布 108dp，桌面只显示中间约 72dp，各家再套自己的形状（小米 / 三星方圆、Pixel 圆）。
+    # 历史：金框铺到 72dp 边上（65%）→ 红米方圆遮罩切掉四角；缩到 50% → 四周露出一圈黑底（负责人 12-17：太小、一圈黑）。
+    # 现在：背景层改成金框同色（从原图金框上下取色做渐变），前景完整 logo 占 68dp。
+    # 不管遮罩什么形状，遮罩边到金框之间都是金色，和金框连成一圈贴着图标边；框里的画面在方圆 / 圆角方遮罩里不被切，
+    # 圆形遮罩只切到画面四角。
     FG = 432
-    # 65% 时金框圆角正好压在 72dp 可见区边上，红米的方圆 / 圆形遮罩还会切掉四角（负责人 12-16 仍看到不完整）→ 缩到 50%：
-    # 边长 54dp，圆角（约 15%）最远点离中心 ≈ 0.645 × 54 ≈ 35dp，在最严的圆形遮罩（半径 36dp）里也完整
-    FG_LOGO = 216
+    FG_LOGO = 272  # 68dp
+
+    def band(y0, y1):
+        """取金框上 / 下边中段的平均色（不透明像素）"""
+        n = sq.size[0]
+        px = sq.load()
+        acc, cnt = [0, 0, 0], 0
+        for y in range(int(n * y0), int(n * y1)):
+            for x in range(int(n * 0.3), int(n * 0.7)):
+                r, g, b, a = px[x, y]
+                if a > 250:
+                    acc[0] += r; acc[1] += g; acc[2] += b; cnt += 1
+        return tuple(v // max(1, cnt) for v in acc)
+
+    top, bottom = band(0.008, 0.03), band(0.97, 0.992)
+    print('frame gold top', top, 'bottom', bottom)
+    bg = Image.new('RGBA', (FG, FG))
+    for y in range(FG):
+        t = y / (FG - 1)
+        c = tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
+        for x in range(FG):
+            bg.putpixel((x, y), c)
+    path = os.path.join(RES, 'mipmap-xxxhdpi', 'ic_launcher_bg.png')
+    bg.save(path, optimize=True)
+    print(os.path.relpath(path, ROOT), FG)
+
     fg = Image.new('RGBA', (FG, FG), (0, 0, 0, 0))
     logo = sq.resize((FG_LOGO, FG_LOGO), Image.LANCZOS)
     fg.paste(logo, ((FG - FG_LOGO) // 2, (FG - FG_LOGO) // 2), logo)
     path = os.path.join(RES, 'mipmap-xxxhdpi', 'ic_launcher_fg.png')
     fg.save(path, optimize=True)
     print(os.path.relpath(path, ROOT), FG)
+
+    # 预览：背景 + 前景，按 72dp 可见区裁出，再套三种遮罩（方圆 n=5、圆角方 r=25%、圆）
+    comp = Image.alpha_composite(bg, fg)
+    vis = comp.crop((FG * 18 // 108, FG * 18 // 108, FG * 90 // 108, FG * 90 // 108)).resize((288, 288), Image.LANCZOS)
+    def mask(kind):
+        m = Image.new('L', (288, 288), 0)
+        mp = m.load()
+        for y in range(288):
+            for x in range(288):
+                u, v = abs(x + 0.5 - 144) / 144, abs(y + 0.5 - 144) / 144
+                if kind == 'squircle': ok = u ** 5 + v ** 5 <= 1
+                elif kind == 'circle': ok = u * u + v * v <= 1
+                else:
+                    r = 0.25
+                    cu, cv = max(0, u - (1 - r)), max(0, v - (1 - r))
+                    ok = u <= 1 and v <= 1 and cu * cu + cv * cv <= r * r
+                mp[x, y] = 255 if ok else 0
+        return m
+    prev = Image.new('RGBA', (288 * 3 + 40, 288 + 20), (235, 235, 240, 255))
+    for i, kind in enumerate(('squircle', 'rounded', 'circle')):
+        prev.paste(vis, (10 + i * 298, 10), mask(kind))
+    os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
+    prev.save(os.path.join(HERE, 'out', 'icon-masks.png'))
+    print('tools/art/out/icon-masks.png')
 
 
 if __name__ == '__main__':
