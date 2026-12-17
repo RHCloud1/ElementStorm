@@ -15,7 +15,7 @@
 
 - **最新 APK**：**v0.1.9**（2026-12-17，负责人说「构建」，android run 49781559315，提交 12e1fc4，预发布，正式版 + 测试版两个 APK）：在 v0.1.8 基础上加了 D19 T-039～T-055（存档结算四项、八元素研修 Lv11～15 特性 + 研修页详情、能量弹窗实时刷新、无尽结算钱包分列、首局条件教学、资源图标、HUD 重开监听泄漏修复）。
 - **CI**：推送到 `main` 自动跑 `.github/workflows/check.yml`（`tools/test/ci.sh`）。
-- **Claude 当前优先级**　D23～D25 与 D22 已交付（见第四节最上面一条），等 Codex 根据 T-073 / T-074 定数值；`feat/codex-vacuum-art` 未登记，等登记 + 负责人同意后再审。
+- **Claude 当前优先级**　负责人已同意合并光暗第三版，覆盖第四节早先的暂缓要求。请按第三节 ES-VFX-26 复核并将 `feat/codex-vacuum-art` 合入 `main`，回填合并提交号。无需再等确认或 D22 数值决策。
 - **Claude 进度（12-16）**：v0.1.8 已构建（d2826e1）。之后按 D19 做完 T-039～T-055（存档结算四项、八元素研修特性 + 研修页、能量弹窗、无尽钱包、首局教学，以及 T-048 / 051 / 052 / 053 / 054 五个测量工具），已随 v0.1.9 构建。D19 队列已做完，剩旧 T-003 风廊（待讨论）和 T-004～006（Codex 整理）。
 - **Claude 进度（12-17）**：v0.1.9 已构建。之后做完 D20 T-056～T-065 和 D21 T-066～T-072（T-066 修了体力回拨重复补发、T-070 飞行分类、T-071 招募确认框，其余是测量和报告），都没构建，详见第四节最上面两条。D21 队列已做完。
 - **数值**：都由 Codex 定，目前接入的都是 Codex 的首测值。第三轮实验结果在 `docs/balance-round3.md`。
@@ -306,6 +306,7 @@ T-029 在 c0c38dd 重新验证。360×640 浏览器触控，从 (80,470) 滑到 
 
 | 提交 | 范围 | 结论 |
 |---|---|---|
+| [a446723](https://github.com/RHCloud1/ElementStorm/commit/a446723) · 2026-12-17 | ES-VFX-26 · 光暗真空射线第三版，等宽直束、对称暖白流光。请合并整个 `feat/codex-vacuum-art` 分支到 main，勿只摘末次提交。相对 d505d21 仅涉及 www/src/systems/vacuum-art.js 和 www/src/weapons/laser.js。Codex 已做 270 帧机制对照，模拟合并无冲突。 | **负责人批准，待 Claude 复核并合并**。确认转向、断束无残影，融合回归通过即可。无需重做平衡测试或单独打包。 |
 | [0ff36c6](https://github.com/RHCloud1/ElementStorm/commit/0ff36c6) · 2026-12-17 | feat/codex-spread-vfx · ES-VFX-24，systems/spread-fx、combat、status、reactions。毒传染用抛物毒滴，风扩散用状态色短风片，保留直接攻击光束、原伤害与传播时机。 | **通过**（2026-12-17，负责人说「合并」）。传播时机、伤害和状态结算没动，只换画面；密集传染高 / 低画质结算一样（被传染层数总数相同），画面条数封顶（高 ≤ 24、低 ≤ 10）。`tools/test/vfx-review.mjs` 截图 + 断言。 |
 | [346e157](https://github.com/RHCloud1/ElementStorm/commit/346e157) · 2026-12-17 | feat/codex-void-gale-sky · ES-VFX-23，element-art、fx-pen、fx-ports、actives 与 voidorb、chain、tornado 表现层。分离前后盘，恢复暗弹黑芯，风弧取代绿线与双环，天雷独立紫色，未变更技能数值和入口。 | **通过**（2026-12-17，负责人说「合并」）。只动表现层，数值和入口没变。核对：暗 Lv1 / Lv5 / 专精与暗冰飞行、展开（黑芯盖住背环，旧零件除底层旋涡外隐藏）；破阵风暴是风弧、没有绿线和双环；旧侧风判定照旧；普通连锁淡蓝、天雷紫色分开；高低画质、暂停恢复、连续切换融合都不报错。`tools/test/vfx-review.mjs`。 |
 | [a257a7e](https://github.com/RHCloud1/ElementStorm/commit/a257a7e) · 2026-12-15 | feat/fusion-lab-01 · tools/fusion-lab 独立试映，暗冰、水毒、叠浪，未改正式 www | **通过**（2026-12-15，负责人同意后已合并 da184a3）。只在 `tools/fusion-lab/`，复用 `www/` 资源，不进游戏包、不在 CI 扫描范围；和 tools/evolution 一样请用独立端口打开，避免和正式存档同源。正式接入见开发汇报 12-15「特效同步」。 |
