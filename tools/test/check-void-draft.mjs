@@ -47,8 +47,11 @@ try {
   // 负责人 12-17 复测：起始之外第一个学的元素没满级，之后别的元素融合了 → 第一个元素不再刷出
   R.fusion = [];
   for (const [main, first, a, b, key] of [['flame', 'voidorb', 'chain', 'orbit', 'ice+thunder'], ['laser', 'nova', 'tornado', 'flame', 'fire+wind'], ['flame', 'trail', 'chain', 'orbit', 'ice+thunder'], ['chain', 'voidorb', 'tornado', 'flame', 'fire+wind']]) {
-    await page.evaluate((main) => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'Hud', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.getScene('Game').weapons && (sm.getScene('Game').weapons.__old = true); sm.getScene('Menu').startStage(1, true, main); }, main);
-    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && g.run.time < 1; }, null, { timeout: 20000, polling: 100 });
+    await page.evaluate(() => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'Hud', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); if (!sm.isActive('Menu')) sm.start('Menu'); });
+    await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
+    await page.waitForTimeout(100);
+    await page.evaluate((main) => window.__ES.scene.getScene('Menu').startStage(1, true, main), main);
+    await page.waitForFunction((main) => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.weapons.starter === main && g.weapons.owned.size === 1 && g.run && g.run.time < 1; }, main, { timeout: 20000, polling: 100 });
     R.fusion.push(await page.evaluate(async ({ main, first, a, b, key }) => {
       const { snapshot, restore } = await import('./src/systems/run-save.js');
       const gs = window.__ES.scene.getScene('Game'), u = gs.upgrades, w = gs.weapons;
