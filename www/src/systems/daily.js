@@ -98,19 +98,3 @@ export const Daily = {
     return { gold, first: gold > 0, best: r.best, cleared: r.cleared };
   },
 };
-    return (save.data.daily = { key, best: 0, cleared: false, claimed: false, plays: 0 });
-  },
-
-  // 一局结束：记最好成绩，当天第一次通关发奖励。返回 { gold, first, best, cleared }
-  settle(save, key, run) {
-    const r = this.record(save, key);
-    r.plays = (r.plays || 0) + 1;
-    r.best = Math.max(r.best || 0, Math.floor(run.time));
-    const cleared = !!run.victory;
-    let gold = 0;
-    if (cleared && !r.claimed) { gold = DAILY.reward; r.claimed = true; save.addGold(gold); }
-    if (cleared) r.cleared = true;
-    save.markDirty();
-    return { gold, first: gold > 0, best: r.best, cleared: r.cleared };
-  },
-};
