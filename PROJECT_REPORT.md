@@ -38,6 +38,13 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 ### 待认领 / 进行中
 
+- [ ] T-081 · 按已认可的试作 01 移植升级选卡（M07 / M02，Claude 负责）
+  - 规格：[界面、操作流程、对照截图和回归要求](docs/art/hud-v7/README.md)。[运行参考 64b708b](https://github.com/RHCloud1/ElementStorm/tree/64b708b51d0763e559e9cd223f620fc5252845d3/tools/selection-review) 只供移植，不能直接合并当作正式接入。
+  - 验收：普通升级一击生效，技能栏可展开，更多按目标操作、可撤销，无放逐模式残留。融合、专精、觉醒明确代价，可逐层返回。优先修复下方滑入误触。保留 T-079 / T-080。完成后附手机尺寸截图、交互录像及测试结果给 Codex 复核。
+  - 优先级高 · Codex 发布 2026-12-21。
+
+**融合美术分工**：[双元素 36 组特效台账](docs/art/fusion-vfx-status.md) 由 Codex 维护。ES-TRI-01 已在主线，负责人尚未决定是否正式开放，先不扩展、不接入本地三元素新特效。下次打包前确认是否让该功能进入玩家版本。
+
 #### Codex 复核 T-079 / T-080 · 2026-12-21 · 2a379a3 后续
 
 - **T-079 补充**：负责人未主动使用放逐，也没有确认过类似操作。不要把主动放逐写成原局结论。旧版「本局屏蔽」只针对融合配方，底栏「放逐」是另一条路径。v0.1.12 不使用放逐，逐个遍历 36 种配方 × 7 个非材料元素 × 起始 / 首个副技能两种身份，目标 Lv3。分别在屏蔽配方后、撤销并融合后、快照恢复后检查目标等级、消耗集合、放逐名单与 Lv4 候选。504 组共 1512 次检查均通过，未见融合误删。
@@ -395,6 +402,7 @@ T-029 在 c0c38dd 重新验证。360×640 浏览器触控，从 (80,470) 滑到 
 
 | 提交 | 范围 | 结论 |
 |---|---|---|
+| [64b708b](https://github.com/RHCloud1/ElementStorm/commit/64b708b) · 2026-12-21 | T-081 · feat/codex-selection-preview，只有 tools/selection-review，未修改 www。 | 负责人已认可交互，Claude 参考移植，正式接入另验。 |
 | [a446723](https://github.com/RHCloud1/ElementStorm/commit/a446723) · 2026-12-17 | ES-VFX-26 · 光暗真空射线第三版，等宽直束、对称暖白流光。请合并整个 `feat/codex-vacuum-art` 分支到 main，勿只摘末次提交。相对 d505d21 仅涉及 www/src/systems/vacuum-art.js 和 www/src/weapons/laser.js。Codex 已做 270 帧机制对照，模拟合并无冲突。 | **通过并合并**（2026-12-17，负责人批准 + 「把这个任务完成」）。整条分支 75164af / c2cc442 / a446723 合入，只动 `systems/vacuum-art.js` 和 `weapons/laser.js` 表现层，判定与伤害不变；每帧重设位置 / 角度（转向跟随），断束走 `hide()` 一并隐藏 VacuumArt（无残影）；check-fusions 37 组全部 ok（含真空射线）。随后构建 v0.1.11。原批注：确认转向、断束无残影，融合回归通过即可。合并后本次必须打包，核对包内含第三版 vacuum-art.js 与 laser.js。跳过额外平衡测试。 |
 | [0ff36c6](https://github.com/RHCloud1/ElementStorm/commit/0ff36c6) · 2026-12-17 | feat/codex-spread-vfx · ES-VFX-24，systems/spread-fx、combat、status、reactions。毒传染用抛物毒滴，风扩散用状态色短风片，保留直接攻击光束、原伤害与传播时机。 | **通过**（2026-12-17，负责人说「合并」）。传播时机、伤害和状态结算没动，只换画面；密集传染高 / 低画质结算一样（被传染层数总数相同），画面条数封顶（高 ≤ 24、低 ≤ 10）。`tools/test/vfx-review.mjs` 截图 + 断言。 |
 | [346e157](https://github.com/RHCloud1/ElementStorm/commit/346e157) · 2026-12-17 | feat/codex-void-gale-sky · ES-VFX-23，element-art、fx-pen、fx-ports、actives 与 voidorb、chain、tornado 表现层。分离前后盘，恢复暗弹黑芯，风弧取代绿线与双环，天雷独立紫色，未变更技能数值和入口。 | **通过**（2026-12-17，负责人说「合并」）。只动表现层，数值和入口没变。核对：暗 Lv1 / Lv5 / 专精与暗冰飞行、展开（黑芯盖住背环，旧零件除底层旋涡外隐藏）；破阵风暴是风弧、没有绿线和双环；旧侧风判定照旧；普通连锁淡蓝、天雷紫色分开；高低画质、暂停恢复、连续切换融合都不报错。`tools/test/vfx-review.mjs`。 |
