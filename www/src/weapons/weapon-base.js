@@ -26,11 +26,13 @@ export class WeaponBase {
     this.awakenDmg = 1;       // 觉醒伤害倍数
     this.spec = null;         // 普通专精配置（config/specs.js，非起始技能满级后一次；和融合互斥）
     this.specMods = null;
+    this.triad = null;        // 三元素终极技（ES-TRI-01，config/fusions.js TRIADS），triEl = 第三个元素
+    this.triEl = null;
   }
 
   // 技能是否带某元素（自身元素 / 融合进来的元素 / 合成技能的两个元素）——元素特殊效果用（冰挡子弹、土打断突进…）
   hasElement(el) {
-    if (this.def.element === el || this.def.mainElement === el || this.fused === el) return true;
+    if (this.def.element === el || this.def.mainElement === el || this.fused === el || this.triEl === el) return true;
     return !!(this.fusion && this.fusion.els && this.fusion.els.includes(el));
   }
 
@@ -60,6 +62,15 @@ export class WeaponBase {
     this._pal = null;
   }
 
+  // 三元素终极技（ES-TRI-01）：组合技原地升级，带上第三个元素（条件由 upgrades.js 判断）
+  triWith(triad, el) {
+    if (this.triad || !this.fusion || !triad) return false;
+    this.triad = triad;
+    this.triEl = el;
+    this._pal = null;
+    return true;
+  }
+
   // 普通专精（ES-SPEC-01）：只能一次，融合 / 合成技能 / 起始技能不能专精（条件由 upgrades.js 判断）
   specWith(cfg) {
     if (this.spec || this.fused || this.fusion || !cfg) return false;
@@ -75,6 +86,8 @@ export class WeaponBase {
   // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
   // 第三层：普通专精（config/specs.js，和融合 / 觉醒互斥）；第四层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
   mod(key, fallback) {
+    const t = this.triad && this.triad.mods; // 三元素终极技（ES-TRI-01）叠在组合技前面
+    if (t && t[key] !== undefined) return t[key];
     const m = this.fusion && this.fusion.mods;
     if (m && m[key] !== undefined) return m[key];
     const a = this.awakenMods;
@@ -117,7 +130,7 @@ export class WeaponBase {
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
-    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
+    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
   }
 
   // 元素研修（D16）：这个技能的元素（融合 / 合成取两个元素的平均）基础伤害加成；训练场也生效（局外成长）。每秒查一次缓存

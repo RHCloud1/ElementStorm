@@ -44,6 +44,7 @@ import { HEX } from '../config/palette.js';
 import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
 import { calamityOf } from '../config/calamity.js';
+import { Encounters } from '../systems/encounters.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -162,6 +163,7 @@ export class GameScene extends Phaser.Scene {
     this.bosses.eliteMul = this.calamity.eliteMul; // 灾变「精英频出」
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
+    this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
@@ -237,6 +239,7 @@ export class GameScene extends Phaser.Scene {
     this.relics.update(dt);
     this.bosses.affixes.update(dt);
     this.resonance.update(dt);
+    if (this.encounters) this.encounters.update(dt);
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);
     this.actives.update(dt);
@@ -281,6 +284,7 @@ export class GameScene extends Phaser.Scene {
       Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
+    else if (this.encounters && this.encounters.pending) this.openEncounter();
     else if (this.xp.pending > 0) this.openLevelUp();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
   }
@@ -400,6 +404,25 @@ export class GameScene extends Phaser.Scene {
     const rec = Save.data.endlessPending;
     if (!rec || rec.runId !== run.id) return;
     this.endlessSettled = EndlessRewards.settleRecord(rec) || null;
+  }
+
+  // 随机事件（ES-EVENT-01）：走进事件点 → 升级界面那套卡片，选完继续
+  openEncounter() {
+    const kind = this.encounters.pending;
+    this.encounters.pending = null;
+    const ev = this.encounters.open(kind);
+    if (!ev) return;
+    this.scene.pause();
+    this.scene.launch('LevelUp', {
+      choices: ev.cards,
+      title: ev.title,
+      subtitle: ev.subtitle,
+      onPick: (c) => {
+        ev.pick(c);
+        this.scene.stop('LevelUp');
+        this.scene.resume();
+      },
+    });
   }
 
   // 精英宝箱：遗物三选一 + 「改为免费升级」；遗物满了 / 没得选 → 直接给一次升级

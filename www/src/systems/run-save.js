@@ -3,7 +3,7 @@
 // 存：关卡、主武器、时间 / 击杀 / 等级 / 经验 / 待选升级、本局金币 / 复活 / 清场次数、技能（等级、融合）、被消耗的元素、
 //     属性被动、生命、碰撞减伤、Boss 进度、场上没捡的宝箱（T-040：相对位置 + 剩余寿命 + 遗物标记）。
 //     不存场上的怪和其他掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
-import { PAIRS, pairByKey } from '../config/fusions.js';
+import { PAIRS, pairByKey, triadByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
 import { specDef } from '../config/specs.js';
@@ -29,6 +29,8 @@ export function snapshot(gs) {
       route: inst.route || undefined,            // 觉醒路线（ES-FORM-01）；旧档没有 = 默认路线
       formVer: 2,                                // D25：2 = 冰攻 / 风守走主动；旧快照没有这个字段 = 按旧的自动路线续玩
       legacy: inst.legacyForm || undefined,      // 更新前开的局：本局一直按旧路线
+      triad: inst.triad ? inst.triad.key : undefined, // 三元素终极技（ES-TRI-01）；旧快照没有 = 没有
+      triEl: inst.triEl || undefined,
       spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
@@ -59,6 +61,7 @@ export function snapshot(gs) {
     relicPending: gs.relicPending || 0,
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
+    encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
     draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice(), blockedPairs: [...gs.upgrades.blockedPairs] }, // 升级卡工具（ES-DRAFT-02）
@@ -102,6 +105,13 @@ function replayAwaken(inst, s, warn) {
   if (s.state && inst.loadState) inst.loadState(s.state);
 }
 
+// 三元素终极技（ES-TRI-01）：组合技恢复后再套上；这个版本没有这条配方 → 按组合技恢复并提示
+function replayTriad(inst, s, warn) {
+  if (!s.triad) return;
+  const t = triadByKey(s.triad);
+  if (!t || !inst.triWith(t, s.triEl || t.els.find((el) => !(inst.fusion && inst.fusion.els.includes(el))))) warn.push(`三元素融合 ${s.triad} 在这个版本里不存在，按组合技恢复`);
+}
+
 export function restore(gs, snap) {
   const warn = [];
   gs.restoreWarnings = warn;
@@ -138,6 +148,7 @@ export function restore(gs, snap) {
       R.level = w.maxLevel(s.id);
       R.fusion = pair;
       R.locked = true;
+      replayTriad(R, s, warn);
       w.owned.set(s.id, R);
       continue;
     }
@@ -146,6 +157,7 @@ export function restore(gs, snap) {
     const inst = w.owned.get(s.id);
     inst.level = Math.min(s.level, w.maxLevel(s.id));
     if (s.fused && pair) inst.fuse(s.fused, pair);
+    replayTriad(inst, s, warn);
     replayAwaken(inst, s, warn); // 起始技能的觉醒
     if (s.spec) {
       if (!specDef(s.spec) || !inst.specWith(specDef(s.spec))) warn.push(`${inst.def.name} 的专精在这个版本里不存在，按未专精恢复`);
@@ -168,6 +180,7 @@ export function restore(gs, snap) {
     u.blockedPairs = new Set(snap.draft.blockedPairs || []); // 本局屏蔽的融合（ES-DRAFT-03），旧快照没有 = 空
   }
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
+  if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）
   if (gs.pickups) gs.pickups.loadChests(snap.chests);
   gs.upgrades.recalcPlayer();
   const p = gs.player;

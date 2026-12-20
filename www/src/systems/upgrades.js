@@ -5,7 +5,7 @@
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS, DRAFT_STARVE } from '../config/upgrades.js';
 import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
-import { PAIRS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
+import { PAIRS, TRIADS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -31,6 +31,7 @@ export class UpgradeSystem {
     this.charMods = null;      // () => [属性修正]，天赋之后、被动之前（角色，systems/character.js）
     this.history = [];         // 构筑路径（ES-REPORT-02）：[{ t, kind, name }]，进快照
     this.choiceCount = 3;      // 三选一的张数（灾变「窄选」改成 2，GameScene 设）
+    this.curseMods = null;     // () => [属性修正]，随机事件的诅咒（systems/encounters.js）
   }
 
   static keyOf(c) {
@@ -306,6 +307,29 @@ export class UpgradeSystem {
     }
   }
 
+  // 三元素融合候选（ES-TRI-01）：组合技（两两融合主体 / 合成技能）+ 第三个元素的满级技能 → 终极技，和融合 / 专精共用一格
+  triadChoices(out) {
+    const w = this.weapons;
+    for (const t of TRIADS) {
+      if (this.blockedPairs.has(t.key)) continue;
+      for (const [key, host] of w.owned) {
+        if (key !== host.id || host.triad || !host.fusion || !t.from.includes(host.fusion.key)) continue;
+        const need = t.els.find((el) => !host.fusion.els.includes(el));
+        for (const mat of w.owned.values()) {
+          if (mat === host || mat.id === w.starter || mat.fused || mat.fusion || mat.locked || mat.spec) continue;
+          if (mat.level < w.maxLevel(mat.id) || elementOfSkill(mat.def) !== need) continue;
+          const elc = ELEMENTS[need] || MAIN_ELEMENTS[need];
+          out.push({
+            kind: 'triad', id: key, material: mat.id, triad: t, level: 0, isNew: false,
+            name: t.name, desc: t.desc, color: elc.color, icon: elc.name,
+            hint: `${host.fusion.name} 吸收 ${mat.def.name}（消耗）· 三元素终极技`,
+            weight: FUSION_WEIGHT,
+          });
+        }
+      }
+    }
+  }
+
   /**
    * 普通专精候选（Codex 单系进化第一稿 docs/art/single-evolution-v1.md）：非起始技能满级、未融合、不是合成技能、没专精过 → 一张专精卡。
    * 和融合共用一个候选位（draft 里和融合卡合成一组，点开后分页挑），确认前列出本局因此放弃的融合配方（forfeits）。
@@ -430,7 +454,7 @@ export class UpgradeSystem {
 
   // 灾变「窄选」（ES-DIFF-01）：去掉多出来的卡。先去被动 / 新技能，再去药水，再去技能升级；觉醒、融合 / 专精、锁定卡最后才动
   static trim(picked, count) {
-    const rank = (c) => (c.lockedCard ? 9 : c.kind === 'awaken' || c.kind === 'fusion' || c.kind === 'spec' ? 8
+    const rank = (c) => (c.lockedCard ? 9 : c.kind === 'awaken' || c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'triad' ? 8
       : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'heal' ? 2 : 1);
     while (picked.length > count) {
       let j = 0;
@@ -466,6 +490,7 @@ export class UpgradeSystem {
     const out = [];
     const w = this.weapons;
     this.fusionChoices(out);
+    this.triadChoices(out);
     this.specChoices(out);
     this.awakenChoice(out);
     const learning = this.learningCount();
@@ -508,11 +533,11 @@ export class UpgradeSystem {
    */
   draft(out, learning) {
     const picked = [];
-    const pairs = out.filter(c => c.kind === 'fusion' || c.kind === 'spec'); // 融合和专精共用一个候选位（ES-SPEC-01）
+    const pairs = out.filter(c => c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'triad'); // 融合、三元素和专精共用一个候选位（ES-SPEC-01 / ES-TRI-01）
     const pref = Save.data.specPref;
     if (pref) pairs.sort((a, b) => (b.kind === 'spec' && b.spec.key === pref ? 1 : 0) - (a.kind === 'spec' && a.spec.key === pref ? 1 : 0)); // D16 预选置顶（稳定排序）
     const awake = out.find(c => c.kind === 'awaken');
-    const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'spec' && c.kind !== 'awaken');
+    const pool = out.filter(c => c.kind !== 'fusion' && c.kind !== 'spec' && c.kind !== 'triad' && c.kind !== 'awaken');
     const take = (filter) => {
       const [card] = weightedSample(pool.filter(filter), 1);
       if (card) picked.push(...pool.splice(pool.indexOf(card), 1));
@@ -614,6 +639,13 @@ export class UpgradeSystem {
       if (!match) return false;
       this.weapons.fuse(match.id, match.material, match.fusion);
       if (this.extraMods) this.recalcPlayer();
+    } else if (choice.kind === 'triad') {
+      // 三元素融合（ES-TRI-01）：确认时重查资格
+      const valid = [];
+      this.triadChoices(valid);
+      const match = valid.find(c => c.id === choice.id && c.material === choice.material && c.triad === choice.triad);
+      if (!match || !this.weapons.triFuse(match.id, match.material, match.triad)) return false;
+      if (this.extraMods) this.recalcPlayer();
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
     } else if (choice.kind === 'spec') {
@@ -639,6 +671,7 @@ export class UpgradeSystem {
       mods.push((s) => def.apply(s, lv));
     }
     if (this.extraMods) mods.push(...this.extraMods());
+    if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
     this.player.recalc(mods);
   }
 }

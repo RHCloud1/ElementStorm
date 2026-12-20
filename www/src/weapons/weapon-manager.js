@@ -108,6 +108,19 @@ export class WeaponManager {
     this.consumed.add(elementOfSkill(mat.def));
   }
 
+  // 三元素融合（ES-TRI-01）：组合技原地升级成终极技，第三个元素的技能被消耗（条件由 upgrades.js 判断）
+  triFuse(hostKey, materialId, triad) {
+    const host = this.owned.get(hostKey);
+    const mat = this.owned.get(materialId);
+    if (!host || !mat || host === mat) return false;
+    const el = elementOfSkill(mat.def);
+    if (!host.triWith(triad, el)) return false;
+    mat.destroy();
+    this.owned.delete(materialId);
+    this.consumed.add(el);
+    return true;
+  }
+
   // 已拥有的元素技能数量（不含主武器）
   skillCount() {
     let n = 0;

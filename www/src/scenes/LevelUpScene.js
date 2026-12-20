@@ -176,8 +176,9 @@ export class LevelUpScene extends Phaser.Scene {
     this.openedAt = this.time.now;
     const pages = Math.ceil(group.pairs.length / 2);
     const specs = group.pairs.some(c => c.kind === 'spec');
-    const fus = group.pairs.some(c => c.kind === 'fusion');
-    const head = !fus ? '选择专精 · 每个技能一次' : specs ? '融合 / 专精 · 选一项' : '选择融合 · 消耗两项满级副技';
+    const fus = group.pairs.some(c => c.kind === 'fusion' || c.kind === 'triad');
+    const tri = group.pairs.some(c => c.kind === 'triad'); // 三元素融合（ES-TRI-01）
+    const head = !fus ? '选择专精 · 每个技能一次' : specs ? '融合 / 专精 · 选一项' : tri ? '选择融合 · 消耗满级副技' : '选择融合 · 消耗两项满级副技';
     this.subtitle.setText(head + ' · ' + (page + 1) + '/' + pages);
     this.showCards(group.pairs.slice(page * 2, page * 2 + 2), c => (c.kind === 'spec' ? this.openSpec(c) : this.confirm(c)), true);
     if (pages === 1) return;
@@ -487,7 +488,7 @@ export class LevelUpScene extends Phaser.Scene {
     const items = [bg, sheen, stripe, ...(iconRing ? [iconRing] : []), iconText, title];
     let tag = null;
     if (c.kind !== 'heal' && c.kind !== 'route' && c.kind !== 'upgrade') {
-      const tagText = view.tag || (c.kind === 'relic' ? '遗物' : c.kind === 'fusion' ? '融合' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`);
+      const tagText = view.tag || (c.kind === 'relic' ? '遗物' : c.kind === 'event' ? '事件' : c.kind === 'fusion' ? '融合' : c.kind === 'triad' ? '三元素' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`);
       tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
         fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
         color: cssOf(tier),

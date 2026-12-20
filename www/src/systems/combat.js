@@ -151,6 +151,11 @@ export class Combat {
       const host = w.fused ? (w.def.element || w.def.mainElement) : null;
       if (host && host !== element) this.buildup.add(e, host, amount);
       if (w.fusion && w.fusion.result === w.id) for (const el of w.fusion.els) if (el !== element) this.buildup.add(e, el, amount);
+      // 三元素终极技（ES-TRI-01）：第三个元素也累积、挂状态、触发元素特效（电弧等），按一半强度
+      if (w.triEl && w.triEl !== element && !e.dead) {
+        this.buildup.add(e, w.triEl, amount);
+        if (!opts.noTrait) this.traits.apply(e, w.triEl, amount * 0.5, 5, x, y);
+      }
       // 土的特殊效果：打断突进（冰狼蓄力 / 冲刺、爆裂虫引信、雷灵瞬移计时）；融合 / 合成的土系技能也有
       if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('earth') && this.scene.behaviors) this.scene.behaviors.interrupt(e);
     }

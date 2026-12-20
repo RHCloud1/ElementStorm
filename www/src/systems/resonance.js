@@ -32,13 +32,13 @@ export class ResonanceSystem {
 
   static elementsOf(inst) {
     const f = inst.fusion;
-    if (f && f.els && (inst.fused || f.result === inst.id)) return f.els;
-    return [elementOfSkill(inst.def)];
+    const base = f && f.els && (inst.fused || f.result === inst.id) ? f.els : [elementOfSkill(inst.def)];
+    return inst.triEl && !base.includes(inst.triEl) ? [...base, inst.triEl] : base; // 三元素终极技（ES-TRI-01）第三个元素也算
   }
 
   signature() {
     let s = '';
-    for (const [k, w] of this.weapons.owned) s += `${k}:${w.fused || ''}:${w.awaken || 0}|`;
+    for (const [k, w] of this.weapons.owned) s += `${k}:${w.fused || ''}:${w.triEl || ''}:${w.awaken || 0}|`;
     for (const [el, n] of Object.entries(this.extra)) s += `${el}+${n}|`;
     return s;
   }

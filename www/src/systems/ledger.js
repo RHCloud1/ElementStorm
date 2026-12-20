@@ -23,6 +23,7 @@ const LOG_MAX = 600;
 // 技能显示名：融合 / 合成技能用组合名，觉醒过的起始技能带路线名
 export function skillLabel(w) {
   if (!w) return null;
+  if (w.triad) return w.triad.name; // 三元素终极技（ES-TRI-01）
   if (w.fusion && (w.fused || w.fusion.result === w.id)) return w.fusion.name;
   return w.def ? w.def.name : String(w.id);
 }

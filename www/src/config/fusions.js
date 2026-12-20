@@ -162,6 +162,35 @@ export function pairByKey(key) {
   return PAIR_BY_KEY.get(key) || null;
 }
 
+/**
+ * 三元素融合（ES-TRI-01，设计指导 §4.4，D7）：一个组合技 + 第三个元素的满级技能 → 终极技。
+ * 组合技原地升级（不占新名额，D7「终极技占 1 个组合技名额」= 沿用原来那一组），第三个元素被消耗。
+ * from：能进化的组合技配方 key（两两融合的 pair.key）；el：需要的第三个元素随组合技而定（els 里组合技没有的那个）。
+ * mods 叠在组合技 mods 前面（同名键以终极技为准）；dmgMul 乘在组合技伤害上。数值全是试验值（REVIEW），正式演出待 Codex。
+ * @module M01
+ * @feature ES-TRI-01
+ * @owner Claude（主要开发者，直接推 main；设计 / 数值 / 演出 Codex）
+ * @status REVIEW
+ * @contract 只出现在融合 / 专精那一格；组合技没有终极技、第三元素技能满级且没融合 / 专精 / 不是起始技能才给；
+ *           确认时重查；快照存 triad key，旧快照没有 = 没有终极技
+ * @depends M02/triadChoices, M03/weapon-manager.triFuse combat.hit(triEl), M08/run-save
+ * @verify tools/test/check-triad.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const TRIADS = [
+  { key: 'fire+thunder+wind', els: ['fire', 'thunder', 'wind'], from: ['fire+wind', 'thunder+wind'], name: '天灾风暴',
+    desc: '燃烧又带电的龙卷风：沿途留下火焰地面，命中放出电弧，数量 +1、范围 ×1.25，伤害再 ×1.35',
+    mods: { trailFire: 1, trailMul: 0.7, countAdd: 1, radiusMul: 1.25 }, dmgMul: 1.35 },
+  { key: 'ice+water+wind', els: ['ice', 'water', 'wind'], from: ['ice+wind', 'water+wind'], name: '永恒寒域',
+    desc: '潮湿与寒冷一起卷起：敌人同时变得潮湿、受寒，更容易冻结；范围 ×1.35、浮空更久，伤害再 ×1.35',
+    mods: { radiusMul: 1.35, airTimeMul: 1.8, lifeMul: 1.4, spreadFreeze: true }, dmgMul: 1.35 },
+];
+const TRIAD_BY_KEY = new Map(TRIADS.map((t) => [t.key, t]));
+export function triadByKey(key) {
+  return TRIAD_BY_KEY.get(key) || null;
+}
+
 // 技能的元素（主武器：激光 = 光、虚空 = 暗）
 export function elementOfSkill(def) {
   return def.element || def.mainElement || 'light';
