@@ -193,9 +193,15 @@ try {
     const fire = v.fire.bind(v), up = v.update.bind(v);
     v.fire = () => { const ok = fire(); if (ok && emptyAt !== null) { gaps.push(v.time - emptyAt); emptyAt = null; } return ok; };
     v.update = (dt) => { up(dt); const sz = v.pool.size; maxSize = Math.max(maxSize, sz); if (prev > 0 && sz === 0) emptyAt = v.time; prev = sz; };
-    const t0 = performance.now();
+    let ups = 0, fires = 0, fails = 0;
+    const fire2 = v.fire, up2 = v.update;
+    v.fire = () => { const ok = fire2(); if (ok) fires++; else fails++; return ok; };
+    v.update = (dt) => { ups++; up2(dt); };
+    const run0 = gs.run.time, t0 = performance.now();
     while (gaps.length < 2 && performance.now() - t0 < 25000) await new Promise((res) => setTimeout(res, 100));
     v.fire = fire; v.update = up;
+    const sm = window.__ES.scene;
+    r.diag = { ups, fires, fails, runDt: Math.round((gs.run.time - run0) * 10) / 10, size: v.pool.size, timer: v.timer, life: v.pool.active.map((b) => [b.flying, Math.round(b.life * 100) / 100]), scenes: sm.scenes.filter((x) => x.sys.isActive() || x.sys.isPaused()).map((x) => `${x.sys.settings.key}:${x.sys.settings.status}`).join(' ') };
     r.gaps = gaps.map((g) => Math.round(g * 1000) / 1000);
     r.expect = Math.round((v.mod('cdOverride', 0) || v.stats.cooldown) * gs.player.stats.cooldownMul * 0.8 * 1000) / 1000;
     r.maxSize = maxSize;
