@@ -92,6 +92,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.onPick = onPick;
     this.draft = data.draft || null;
     this.mode = null; // 'lock' | 'banish' | null
+    this.armedTool = null; // 底栏按下的按钮 { key, id }（同一根手指按下、抬起才算）
     const cx = GAME_WIDTH / 2;
     this.openedAt = this.time.now;
     this.picked = false;
@@ -157,6 +158,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 形态二选一：两张形态卡（一觉效果 + 二觉预告）+ 返回
   openRoutes(c) {
+    this.clearTool();
     this.routeCard = c;
     this.subtitle.setText(`${c.name.split(' · ')[0]} · 选择觉醒形态（选定后本局不再改）`);
     const cards = c.routes.map((r) => ({
@@ -172,6 +174,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // @module M07 @feature ES-DRAFT-01.c @owner Codex @status REVIEW @verify check-draft
   openFusions(group, page) {
+    this.clearTool();
     this.fusionPage = page;
     this.openedAt = this.time.now;
     const pages = Math.ceil(group.pairs.length / 2);
@@ -195,6 +198,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 专精确认（ES-SPEC-01）：列出本局因此放弃的融合配方，再点一次才确认；返回不消耗
   openSpec(c) {
+    this.clearTool();
     this.fusionPage = null;
     this.specCard = c;
     this.subtitle.setText('确认专精 · 返回不消耗升级');
@@ -251,7 +255,8 @@ export class LevelUpScene extends Phaser.Scene {
     const w = (CARD_W - gap * (defs.length - 1)) / defs.length;
     defs.forEach((def, i) => {
       const x = GAME_WIDTH / 2 - CARD_W / 2 + w / 2 + i * (w + gap);
-      const on = def.key === 'skip' || d.tools[def.key] > 0;
+      // 锁定 / 放逐：当前这一屏没有能用的卡就置灰（Codex 12-21：无合格目标时禁用）
+      const on = def.key === 'skip' || (d.tools[def.key] > 0 && (def.key === 'refresh' || this.choices.some((cc) => d.canUse(def.key, cc))));
       const active = this.mode === def.key;
       const c = this.add.container(x, TOOLS_Y);
       const bg = this.add.rectangle(0, 0, w, TOOLS_H, active ? HEX.uiPanel2 : HEX.uiPanel, 0.95)
@@ -261,17 +266,24 @@ export class LevelUpScene extends Phaser.Scene {
       }).setOrigin(0.5);
       c.add([bg, t]).setSize(w, TOOLS_H).setAlpha(on ? 1 : 0.4);
       if (on) {
+        // Codex 12-21 触控复现：从空白 / 卡面滑到按钮上抬手也会触发 → 同一根手指在同一个按钮上按下、抬起才算，滑出就作废
         c.setInteractive({ useHandCursor: true });
-        c.on('pointerup', () => this.tool(def.key));
+        c.on('pointerdown', (p) => { this.armedTool = { key: def.key, id: p.id }; });
+        c.on('pointerout', () => { if (this.armedTool && this.armedTool.key === def.key) this.armedTool = null; });
+        c.on('pointerup', (p) => {
+          const a = this.armedTool;
+          this.armedTool = null;
+          if (a && a.key === def.key && a.id === p.id) this.tool(def.key);
+        });
       }
       this.cardLayer.push(c);
-      this.toolButtons[def.key] = { enabled: on, active, y: TOOLS_Y, h: TOOLS_H };
+      this.toolButtons[def.key] = { enabled: on, active, x, w, y: TOOLS_Y, h: TOOLS_H };
     });
   }
 
   setMode(mode) {
     this.mode = mode;
-    const tip = { lock: '点一张技能 / 被动卡锁定：下次升级它还会出现（再点「锁定」取消）', banish: '点一张新技能 / 被动卡放逐：本局不再出现（已学技能的升级不能放逐；再点「放逐」取消）' };
+    const tip = { lock: '锁定：点一张卡，下次升级还会出现', banish: '放逐：点新技能 / 被动卡，本局不再出现' }; // 短句，别被裁掉（再点按钮取消）
     this.subtitle.setText(mode ? tip[mode] : this.subtitleText);
     this.showCards(this.choices, (c) => this.choose(c));
   }
@@ -298,16 +310,29 @@ export class LevelUpScene extends Phaser.Scene {
     this.setMode(this.mode === key ? null : key);
   }
 
+  // 模式下点了不能用的卡：退出模式（不留在放逐模式里挡住正常升级）并说明原因
+  leaveMode(msg) {
+    this.mode = null;
+    this.showCards(this.choices, (cc) => this.choose(cc));
+    this.subtitle.setText(msg);
+  }
+
+  // 换页（融合 / 形态 / 专精 / 详情）：清掉工具模式和按下的按钮
+  clearTool() {
+    this.mode = null;
+    this.armedTool = null;
+  }
+
   // 锁定 / 放逐模式下点了一张卡
   useOn(c) {
     const d = this.draft;
     if (this.mode === 'lock') {
-      if (!d.lock(c)) { this.subtitle.setText('这张卡不能锁定（只能锁技能 / 被动）'); return; }
+      if (!d.lock(c)) { this.leaveMode('这张卡不能锁定（只能锁技能 / 被动）'); return; }
       for (const o of this.choices) o.lockedCard = false;
       c.lockedCard = true;
     } else if (this.mode === 'banish') {
       const list = d.banish(c, this.choices);
-      if (!list) { this.subtitle.setText(d.learnedUpgrade(c) ? '已学技能的升级不能放逐（只能放逐新技能 / 被动 / 词缀）' : '这张卡不能放逐（只能放逐技能 / 被动）'); return; }
+      if (!list) { this.leaveMode(d.learnedUpgrade(c) ? '已学技能的升级不能放逐' : '这张卡不能放逐（只能放逐技能 / 被动）'); return; }
       this.choices = list;
     }
     Sound.play('pick');
@@ -619,6 +644,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 详情：完整说明，点任意处关闭
   openDetail(c) {
+    this.armedTool = null;
     this.detailOpen = true;
     const cx = GAME_WIDTH / 2;
     const layer = [];
