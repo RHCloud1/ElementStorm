@@ -150,6 +150,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `codex.js` / `research.js` / `talents.js` | 局外长期（路线图 C）：图鉴（`Codex.discover`，本局 `CodexTracker` 监听事件 + 轮询构筑）、研究（`Research.grant`，经验 = 记账 `byEl`；解锁表 `config/research.js`）、天赋（`Talents.apply(gs)` 开局生效：`upgrades.baseMods`、工具次数、`combat.reactionMul`）。界面 `scenes/CodexScene.js` `TalentScene.js`（功能占位）。 |
 | `character.js` | 角色（ES-CHAR-01）：`CharacterSystem` 开局按 `equippedChar` / 快照建；属性走 `upgrades.charMods`，机制走事件总线 / 每帧 update / `player.charAbsorb`；`hudText()` `summary()` `saveState()`。新角色：`config/characters.js` 加一项 + 这里按 id 写机制。 |
 | `affixes.js` | 精英词缀（ES-ELITE-01）：`BossDirector.spawnElite` 时 `apply`，每帧 `update`（再生 / 狂乱 / 头顶名字），击杀时 `onKill`（分裂）；元素护盾在 `combat.damage` 按 `e.wardEl`。新词缀：`config/affixes.js` 加一项 + 这里实现；敌人字段在 `enemy-manager.spawn` 里清零（对象池复用）。 |
+| `daily.js` | 每日挑战（ES-MODE-01）：`Daily.of(日期键)` → 关卡 / 起始元素 / 灾变 / 种子；`Daily.settle` 记当天最好成绩、首通发奖励。GameScene 看 `this.daily`（和 `solo` 一样跳过主线结算 / 能量）。 |
 | `perf.js` | 性能监控（ES-PERF-03）：`gs.perf.summary()`；测试版暂停菜单开 HUD 面板。性能相关的预算 / 降频 / 合并分别在 `reactions.areaOk`、`enemy-manager.update`（镜头外）、`combat.showNumber`（同一只怪 0.2 秒内合并）。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
@@ -186,6 +187,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - `rawKnock`：击退已经按像素算好，不再乘元素击退倍率。
   - `stunMul`：土的眩晕倍数。
 - 范围类数值要乘 `player.stats.areaMul`，冷却乘 `player.stats.cooldownMul`（范围加成对所有技能生效）。
+- 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
 - 可以直接继承别的技能复用逻辑。例：`Tempest extends Tornado`，构造时传 `super(ctx, 'tempest')`。
 

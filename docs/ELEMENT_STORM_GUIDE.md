@@ -657,14 +657,14 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | **D 角色**（2026-12-14 负责人：推迟为后续更新，见 D14） | ES-CHAR-01 ✅ REVIEW（框架已做，保留） | M11/M03 | 角色框架 + 雷行者 / 寒霜骑士 / 深渊使徒 → `config/characters.js` `systems/character.js` + 角色选择界面（数值试验值） | ES-CORE-02 |
 | | ES-CHAR-02 ⏸ 后续更新 | M11 | 角色熟练度与晋升（和 D14 的专属技能、元素绑定一起做） | ES-CHAR-01 |
 | **E 技能深度** | ES-EVO-01 | M01/M02/M03 | 普通技能 Lv3 形态选择 | — |
-| | ES-AFFIX-01 | M01/M03 | 技能词缀（第一批 4 个） | — |
+| | ES-AFFIX-01 | M01/M03 | 技能词缀（第一批 4 个）→ **已做试验版（2026-12-20，REVIEW，`config/affixes.js SKILL_AFFIXES`：巨大化 / 蓄能 / 回响 / 复制，规则 Claude 定，等 Codex）** | — |
 | | ES-TRI-01 ✅ REVIEW（2026-12-20 框架接入） | M01/M03 | 三元素融合 2 个：天灾风暴（火焰旋风 / 雷暴旋风 + 第三元素）、永恒寒域（暴雪旋风 / 暴风雨 + 第三元素）→ `config/fusions.js TRIADS`；组合技原地升级、第三元素被消耗，和融合 / 专精共用一格；数值试验值，正式演出待 Codex | D7 |
 | | ES-WOOD-01 | M01/M03 | 木元素（第 10 种，召唤物方向）：召唤物实体框架 ES-SUMMON-01 + 木的起始技能；新增融合以后单独设计 | ES-CORE-02 |
 | **F 地图与终局** | ES-EVENT-01 🟡 REVIEW（2026-12-20 框架 + 2 个） | M12 | 随机事件框架 + 3 个：元素祭坛、诅咒宝箱已接入（`systems/encounters.js`，占位圈 + 屏幕边缘箭头，试验值）；变异泉水等 ES-EVO-01 | B |
 | | ES-ECO-01 | M05/M12 | 元素生态地块 | — |
 | | ES-ELITE-01 / ES-BOSS-02 | M05 | 精英词缀；Boss 抗性下限 → **都已做**：精英词缀 6 种（2026-12-15，REVIEW，`config/affixes.js`）；Boss 抗性下限 0.5（D10）；另加关卡 3 星评价 ES-STAR-01 | D10 |
 | | ES-MODE-02 / ES-ENERGY-01 / ES-BREAK-01 | M05/M07/M08/M11/M12 | [D18 首测](design-review-endless.md) 独立无尽、主线体力、里程碑结算及研修突破，T-012～015 待接入 | ES-MODE-01 |
-| | ES-DIFF-01 / ES-MODE-01 | M12 | 灾变、**无尽模式（坚持越久道具奖励越多，D3）**、每日挑战、实验模式；**无尽模式已做（2026-12-15，REVIEW，`config/endless.js`）**；**灾变已做（2026-12-20，REVIEW，`config/calamity.js`：5 条、主线金币按点数加成，试验值）**；每日挑战、实验模式未做 | ES-CORE-01 |
+| | ES-DIFF-01 / ES-MODE-01 | M12 | 灾变、**无尽模式（坚持越久道具奖励越多，D3）**、每日挑战、实验模式；**无尽模式已做（2026-12-15，REVIEW，`config/endless.js`）**；**灾变已做（2026-12-20，REVIEW，`config/calamity.js`：5 条、主线金币按点数加成，试验值）**；**每日挑战已做试验版（2026-12-20，REVIEW，`config/daily.js`：按日期定关卡 / 起始元素 / 两条灾变 / 种子，当天首通 300 金币）**；实验模式未做 | ES-CORE-01 |
 | **G 打磨** | ES-PERF-02～05 ✅ REVIEW（2026-12-15 提前做，负责人选「基础优先」） | M09 | 反应预算、远处降频、数字合并、真机性能监控 → `reactions.areaOk`、`enemy-manager` 镜头外、`combat.showNumber` 合并、`systems/perf.js`（测试版 HUD 面板） | — |
 | | ES-RUNE-01、ES-BASE-UI-01、ES-LORE-01 | M11/M07 | 符文、圣所主界面、世界观文本 | C |
 
