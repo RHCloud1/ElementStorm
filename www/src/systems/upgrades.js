@@ -304,7 +304,7 @@ export class UpgradeSystem {
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
         name: pair.name, desc: pair.desc, color: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).color, icon: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).name,
-        hint: pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`,
+        hint: (pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`) + this.affixNote(host, mat, !!pair.result),
         weight: FUSION_WEIGHT,
       });
     }
@@ -325,7 +325,7 @@ export class UpgradeSystem {
           out.push({
             kind: 'triad', id: key, material: mat.id, triad: t, level: 0, isNew: false,
             name: t.name, desc: t.desc, color: elc.color, icon: elc.name,
-            hint: `${host.fusion.name} 吸收 ${mat.def.name}（消耗）· 三元素终极技`,
+            hint: `${host.fusion.name} 吸收 ${mat.def.name}（消耗）· 三元素终极技` + this.affixNote(host, mat, false),
             weight: FUSION_WEIGHT,
           });
         }
@@ -452,12 +452,19 @@ export class UpgradeSystem {
         const af = SKILL_AFFIXES[a];
         out.push({
           kind: 'affix', id: key, affix: a, level: 0, isNew: false,
-          name: `${name} · ${af.name}`, desc: `${af.name}：这个技能${WeaponBase.affixDesc(inst.id, a)}`, color: inst.palette.color, icon: af.icon,
+          name: `${name} · ${af.name}`, desc: `${af.name}：这个技能${inst.affixDesc(a)}`, color: inst.palette.color, icon: af.icon,
           hint: `技能词缀 · 每个技能限 ${SKILL_AFFIX.perSkill} 个`,
           weight: SKILL_AFFIX.weight / fit.length,
         });
       }
     }
+  }
+
+  // 融合 / 三元素卡上提示词缀去留（Codex 12-21）：主体原地升级保留词缀；材料、合成新技能时两边的词缀都会消失
+  affixNote(host, mat, result) {
+    const n = (i) => i.affix ? `「${i.affix.name}」` : '';
+    if (result) return host.affix || mat.affix ? ` · 词缀${n(host)}${n(mat)}会消失` : '';
+    return (host.affix ? ` · 保留词缀${n(host)}` : '') + (mat.affix ? ` · 材料词缀${n(mat)}会消失` : '');
   }
 
   // 卡片 / 构筑路径上的技能名：三元素 > 组合技 > 技能本名
@@ -486,9 +493,23 @@ export class UpgradeSystem {
       this.lockShown = true;
     }
     if (n === 3) this.guardStarved(picked, out);
+    this.oneAffix(picked, out);
     if (n === 3 && this.choiceCount < 3) UpgradeSystem.trim(picked, this.choiceCount);
     if (picked.length === 0) picked.push(this.healCard());
     return picked;
+  }
+
+  // 技能词缀（ES-AFFIX-01，Codex 12-21）：每屏最多一张词缀卡，多的换成别的普通卡（没有就去掉），给没满级的技能留升级机会
+  oneAffix(picked, out) {
+    let seen = picked.some((c) => c.kind === 'affix' && c.lockedCard); // 锁定的词缀卡算那一张、不换
+    for (let i = 0; i < picked.length; i++) {
+      if (picked[i].kind !== 'affix' || picked[i].lockedCard) continue;
+      if (!seen) { seen = true; continue; }
+      const shown = new Set(picked.map((c) => UpgradeSystem.keyOf(c)).filter(Boolean));
+      const [rep] = weightedSample(out.filter((c) => c.kind !== 'affix' && UpgradeSystem.keyOf(c) && !shown.has(UpgradeSystem.keyOf(c))), 1);
+      if (rep) picked[i] = rep;
+      else picked.splice(i--, 1);
+    }
   }
 
   // 灾变「窄选」（ES-DIFF-01）：去掉多出来的卡。先去被动 / 新技能，再去药水，再去技能升级；觉醒、融合 / 专精、锁定卡最后才动

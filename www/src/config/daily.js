@@ -2,9 +2,11 @@
 // （同样的操作 → 同样的刷怪和升级卡，core/rng.js）。规则是 Claude 定的试验版（REVIEW，等 Codex 改）：
 //   第 1 关通关后开放；关卡从 stages 里抽，起始元素九个里抽（没解锁的也能用，当试玩），灾变抽 calamities 条；
 //   不耗能量、不能复活、不能接无尽、不记主线成绩 / 星级 / 解锁；当天第一次通关给 reward 金币，之后只记最好成绩。
+//   领奖日期只能往后走（Codex 12-21）：领过以后回拨时钟、旧日期的局都不再发；跨零点续局没领过的可以领一次（claimDays）。
 export const DAILY = {
   unlockStage: 1,
   stages: [1, 2, 3, 4],
   calamities: 2,
   reward: 300,
+  claimDays: 1,  // 跨零点续局：开局日期最多比今天早几天还能领（没领过的才行）
 };

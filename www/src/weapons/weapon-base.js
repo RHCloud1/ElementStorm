@@ -89,20 +89,29 @@ export class WeaponBase {
     return !!a && !(a.not && a.not.includes(id));
   }
 
-  setAffix(affixId) {
+  // mode（复制用）：'count' 数量 +1 / 'cd' 缩冷却；不传 = 按现在数量有没有到上限定（读档传快照里存的，不受恢复顺序影响）
+  setAffix(affixId, mode) {
     if (this.affix || !WeaponBase.affixFits(this.id, affixId)) return false;
     const a = SKILL_AFFIXES[affixId];
-    const count = !!(a.countIds && a.countIds.includes(this.id));
-    this.affix = { id: affixId, ...a, area: a.areaMul || 1, dmg: a.damageMul || 1, cd: (a.cooldownMul || 1) * (a.copyCdMul && !count ? a.copyCdMul : 1) };
+    const count = this.copyCounts(a, mode);
+    this.affix = { id: affixId, ...a, mode: a.countIds ? (count ? 'count' : 'cd') : undefined, area: a.areaMul || 1, dmg: a.damageMul || 1, cd: (a.cooldownMul || 1) * (a.copyCdMul && !count ? a.copyCdMul : 1) };
     this.affixMods = count ? { countAdd: a.countAdd } : null;
     this._afBase = null;
     return true;
   }
 
+  // 复制走数量 +1 吗：在 countIds 里、且（读档按存的 mode）数量还能涨
+  copyCounts(a, mode) {
+    if (!a.countIds || !a.countIds.includes(this.id)) return false;
+    if (mode) return mode === 'count';
+    return !!(this.countRoom && this.countRoom());
+  }
+
   // 卡片上的词缀说明（复制按技能分两种）
-  static affixDesc(id, affixId) {
+  affixDesc(affixId) {
     const a = SKILL_AFFIXES[affixId];
-    return a.descCd && !(a.countIds && a.countIds.includes(id)) ? a.descCd : a.desc;
+    if (!a.descCd || this.copyCounts(a)) return a.desc;
+    return (a.descCdBy && a.descCdBy[this.id]) || a.descCd;
   }
 
   // 这个技能看到的玩家属性：共用属性 × 词缀倍率（按 player.stats 对象缓存，recalc 后自动重算）

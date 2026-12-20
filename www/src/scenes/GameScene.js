@@ -650,7 +650,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.daily) { // 每日挑战：不写主线成绩 / 星级 / 解锁，当天第一次通关给固定金币，记当天最好成绩
-      const d = Daily.settle(Save, this.daily.key, this.run);
+      const d = Daily.settle(Save, this.daily.key, this.run, Daily.key(Energy.now()));
       this.reward = { survive: 0, clear: d.gold, first: false, total: d.gold, unlocks: [], stars: 0, cores: 0, daily: d };
       Save.setRun(null);
       Save.flush();

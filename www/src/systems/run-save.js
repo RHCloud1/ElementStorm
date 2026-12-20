@@ -32,6 +32,7 @@ export function snapshot(gs) {
       triad: inst.triad ? inst.triad.key : undefined, // 三元素终极技（ES-TRI-01）；旧快照没有 = 没有
       triEl: inst.triEl || undefined,
       affix: inst.affix ? inst.affix.id : undefined, // 技能词缀（ES-AFFIX-01）；旧快照没有 = 没有
+      affixMode: inst.affix ? inst.affix.mode : undefined, // 复制当时走的是数量还是冷却（旧快照没有 = 按现在的规则定）
       spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
@@ -168,7 +169,7 @@ export function restore(gs, snap) {
   // 技能词缀（ES-AFFIX-01）：技能都重建完再套（三种重建路径共用）
   for (const s of snap.weapons) {
     const inst = s.affix && w.owned.get(s.key || s.id);
-    if (inst && !inst.setAffix(s.affix)) warn.push(`${inst.def.name} 的词缀 ${s.affix} 在这个版本里不存在，按没有词缀恢复`);
+    if (inst && !inst.setAffix(s.affix, s.affixMode)) warn.push(`${inst.def.name} 的词缀 ${s.affix} 在这个版本里不存在，按没有词缀恢复`);
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);

@@ -31,6 +31,12 @@ const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰�
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
 export class Tornado extends WeaponBase {
+  // 技能词缀「复制」（ES-AFFIX-01）：每次施放还没到 maxPerCast，数量 +1 才有用
+  countRoom() {
+    const d = this.def;
+    return this.stats.count + Math.min(d.bonusCap, this.ctx.player.stats.projectileBonus) + this.mod('countAdd', 0) < d.maxPerCast;
+  }
+
   constructor(ctx, id = 'tornado') {
     super(ctx, id); // 暴风雨（weapons/tempest.js）复用龙卷风的全部逻辑
     this.timer = 0.5;

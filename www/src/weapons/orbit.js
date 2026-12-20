@@ -14,6 +14,11 @@ const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
 
 export class Orbit extends WeaponBase {
+  // 技能词缀「复制」（ES-AFFIX-01）：冰棱还没到上限，数量 +1 才有用
+  countRoom() {
+    return this.stats.count + this.ctx.player.stats.projectileBonus + this.mod('countAdd', 0) < MAX_SHARDS;
+  }
+
   constructor(ctx) {
     super(ctx, 'orbit');
     this.angle = 0;

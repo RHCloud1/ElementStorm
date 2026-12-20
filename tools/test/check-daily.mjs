@@ -1,5 +1,6 @@
 // 每日挑战（ES-MODE-01）：日期键 → 固定的关卡 / 起始元素 / 灾变 / 种子（同一天一样、不同天会变）；主菜单按钮和面板；
-// 开局不耗能量、按配置开、不能复活；快照续局还是每日挑战；结算不写主线成绩，当天第一次通关给奖励、第二次不给；结算页没有下一关 / 无尽。
+// 开局不耗能量、按配置开、不能复活；快照续局还是每日挑战；结算不写主线成绩，当天第一次通关给奖励、第二次不给；结算页没有下一关 / 无尽；
+// 领奖边界（Codex 12-21 复现旧日期重复领）：旧日期、回拨时钟、将来日期、太旧的续局都不发，跨零点没领过的续局发一次，旧档迁移。
 // 用法（CI：tools/test/ci.sh）：node check-daily.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
@@ -37,6 +38,37 @@ try {
   });
   const ru = R.rules;
   A(ru.same && ru.key === '2027-01-05' && ru.stages >= 3 && ru.mains >= 4 && ru.seeds === 30 && ru.calOk && ru.stageOk, `日期 → 配置 ${JSON.stringify(ru)}`);
+
+  // 1b) 领奖边界：直接调结算层（同一份存档按顺序）
+  R.claims = await page.evaluate(async () => {
+    const { Daily } = await import('./src/systems/daily.js');
+    const { Save } = await import('./src/systems/save.js');
+    const keep = Save.data.daily;
+    const win = { victory: true, time: 200 };
+    const go = (key, now, time = 200) => Daily.settle(Save, key, { ...win, time }, now).gold;
+    const r = {};
+    Save.data.daily = null;
+    // Codex 的复现顺序：12-20、12-19、12-19（今天都是 12-20）→ 只有第一局发
+    r.codex = [go('2026-12-20', '2026-12-20'), go('2026-12-19', '2026-12-20', 999), go('2026-12-19', '2026-12-20')];
+    r.cur = { key: Save.data.daily.key, best: Save.data.daily.best }; // 旧日期不覆盖当前记录
+    r.rollback = go('2026-12-19', '2026-12-19'); // 领过以后把时钟拨回前一天
+    r.future = go('2026-12-25', '2026-12-20');
+    r.next = go('2026-12-21', '2026-12-21'); // 正常的第二天
+    // 跨零点续局：12-19 开局、12-20 结算、之前没领过 → 发一次，再结算不发；太旧的（前两天）不发
+    Save.data.daily = { key: '2026-12-18', best: 50, cleared: true, claimed: true, plays: 1 }; // 旧档：没有 lastClaim
+    r.cross = [go('2026-12-19', '2026-12-20'), go('2026-12-19', '2026-12-20')];
+    Save.data.daily = { key: '2026-12-17', best: 0, cleared: false, claimed: false, plays: 0, lastClaim: '2026-12-16' };
+    r.tooOld = go('2026-12-18', '2026-12-20');
+    // 旧档迁移：当天 claimed 过、没有 lastClaim → 当天和更早的都不再发，第二天照发
+    Save.data.daily = { key: '2026-12-20', best: 100, cleared: true, claimed: true, plays: 1 };
+    r.migrate = [go('2026-12-20', '2026-12-20'), go('2026-12-19', '2026-12-20'), go('2026-12-21', '2026-12-21')];
+    r.lost = Daily.settle(Save, '2026-12-22', { victory: false, time: 30 }, '2026-12-22').gold; // 失败不发
+    Save.data.daily = keep;
+    return r;
+  });
+  const cl = R.claims;
+  A(cl.codex.join() === '300,0,0' && cl.cur.key === '2026-12-20' && cl.cur.best === 200, `旧日期不能重复领、不覆盖当前记录 ${JSON.stringify(cl)}`);
+  A(cl.rollback === 0 && cl.future === 0 && cl.next === 300 && cl.cross.join() === '300,0' && cl.tooOld === 0 && cl.migrate.join() === '0,0,300' && cl.lost === 0, `回拨 / 将来 / 跨零点 / 太旧 / 旧档 ${JSON.stringify(cl)}`);
 
   // 2) 主菜单：第 1 关通关后有按钮，面板 5 行
   await page.evaluate(async () => {
