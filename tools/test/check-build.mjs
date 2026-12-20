@@ -51,7 +51,7 @@ try {
     const r = { tools0: { ...u.tools } };
     // 放逐
     let list = u.choices(3);
-    const victim = list.find(key);
+    const victim = list.find((c) => key(c) && u.canUse('banish', c)); // T-079：已学没满的技能升级卡不能放逐
     const nl = u.banish(victim, list);
     r.banished = key(victim);
     r.banishGone = !nl.some((c) => key(c) === r.banished) && nl.length === list.length;
@@ -111,7 +111,7 @@ try {
     const before = ui.choices.map((c) => c.name);
     ui.tool('banish');
     r.mode = ui.mode;
-    const target = ui.choices.find((c) => c.kind === 'weapon' || c.kind === 'passive');
+    const target = ui.choices.find((c) => (c.kind === 'weapon' || c.kind === 'passive') && ui.draft.canUse('banish', c)); // T-079：已学没满的升级卡不能放逐
     ui.choose(target);
     r.changed = ui.choices.map((c) => c.name).join() !== before.join();
     r.modeAfter = ui.mode;
