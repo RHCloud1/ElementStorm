@@ -74,7 +74,7 @@ export class BossDirector {
     if (t >= this.eliteFrom) {
       this.eliteT -= dt;
       if (this.eliteT <= 0) {
-        this.eliteT = randRange(ELITE.interval[0], ELITE.interval[1]);
+        this.eliteT = randRange(ELITE.interval[0], ELITE.interval[1]) * (this.eliteMul || 1); // 灾变「精英频出」
         if (this.elitePair) {
           const ids = this.affixes ? this.affixes.rotate(2) : [];
           this.spawnElite(ids[0]);

@@ -1,7 +1,7 @@
 // 敌人管理：对象池、追踪玩家、互相推开、接触伤害、远处回收、受击闪白。
 // 伤害结算与死亡不在这里，见 systems/combat.js。
 import { Pool } from '../core/pool.js';
-import { ENEMIES } from '../config/enemies.js';
+import { ENEMIES, stageMods } from '../config/enemies.js';
 import { TENACITY } from '../config/bosses.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -71,7 +71,7 @@ export class EnemyManager {
     e.serial = this.serialSeq; // 每次生成唯一（对象池会复用对象，去重 / 命中记录用它，不用对象引用）
     e.maxHp = def.hp * hpMul;
     e.hp = e.maxHp;
-    e.speed = def.speed;
+    e.speed = def.speed * stageMods.speed; // 灾变「疾行」
     e.damage = def.damage * dmgMul;
     e.radius = def.radius;
     e.xpValue = def.xp;

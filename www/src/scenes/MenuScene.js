@@ -21,6 +21,7 @@ import { settleOrphan } from '../systems/endless-rewards.js';
 import { RES_FRAME } from './SkillBar.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
+import { CALAMITIES, calamityOf, calamityOpen } from '../config/calamity.js';
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -88,6 +89,13 @@ export class MenuScene extends Phaser.Scene {
     const sb = this.add.text(tb.x + tb.width + 12, 52, '研修', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
       .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
     sb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Study'); });
+    // 灾变（ES-DIFF-01）：第 1 关通关后开放，勾选负面条件换主线金币加成；放第二行左边（顶栏右边是金币，放不下）
+    if (calamityOpen(Save)) {
+      this.calBtn = this.add.text(28, 92, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+        .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+      this.calBtn.on('pointerup', () => { Sound.play('pick'); this.openCalamity(); });
+      this.calLabel();
+    }
 
     this.makeMainRow(cx, 236);
     this.makeCharRow(cx, 304); // 角色（ES-CHAR-01）
@@ -413,6 +421,61 @@ export class MenuScene extends Phaser.Scene {
     this.settingsRow = drawSettingsRow(this, cx, cy - 20, 620);
     for (const c of Object.values(this.settingsRow)) layer.add(c);
     const close = this.add.text(cx, cy + 95, '关闭', { fontFamily: FONT, fontSize: '30px', color: CSS.uiText }).setOrigin(0.5).setPadding(14)
+      .setInteractive({ useHandCursor: true });
+    close.on('pointerup', () => this.closeSettings());
+    layer.add(close);
+    this.settingsLayer = layer;
+  }
+
+  calLabel() {
+    if (!this.calBtn) return;
+    const c = calamityOf(Save.data.calamity);
+    this.calBtn.setText(c.pts ? `灾变 ${c.pts}` : '灾变').setColor(c.pts ? '#ff9a6b' : CSS.uiDim);
+  }
+
+  // 灾变勾选面板（ES-DIFF-01）：点条目切换，存进 Save.data.calamity，下一局主线开局时生效
+  openCalamity() {
+    if (this.settingsLayer) return;
+    const cx = GAME_WIDTH / 2;
+    const rowH = 92;
+    const h = 250 + CALAMITIES.length * rowH;
+    const cy = GAME_HEIGHT / 2;
+    const top = cy - h / 2;
+    const layer = this.add.container(0, 0).setDepth(100);
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(cx, cy, 680, h, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1);
+    const title = this.add.text(cx, top + 48, '灾 变', { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#ff9a6b' }).setOrigin(0.5);
+    const sum = this.add.text(cx, top + 96, '', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim, align: 'center' }).setOrigin(0.5);
+    layer.add([dim, box, title, sum]);
+    const sel = new Set(calamityOf(Save.data.calamity).ids);
+    const rows = CALAMITIES.map((c, i) => {
+      const y = top + 160 + i * rowH;
+      const bg = this.add.rectangle(cx, y, 620, rowH - 12, HEX.uiPanel2, 1).setStrokeStyle(2, HEX.uiBorder, 1).setInteractive({ useHandCursor: true });
+      const name = this.add.text(cx - 290, y - 14, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5);
+      const desc = this.add.text(cx - 290, y + 20, c.desc, { fontFamily: FONT, fontSize: '20px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      const pts = this.add.text(cx + 290, y, `+${c.pts} 点`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ff9a6b' }).setOrigin(1, 0.5);
+      bg.on('pointerup', () => {
+        if (sel.has(c.id)) sel.delete(c.id); else sel.add(c.id);
+        Save.data.calamity = CALAMITIES.filter((x) => sel.has(x.id)).map((x) => x.id);
+        Save.markDirty();
+        Sound.play('pick');
+        draw();
+      });
+      layer.add([bg, name, desc, pts]);
+      return { c, bg, name };
+    });
+    const draw = () => {
+      for (const r of rows) {
+        const on = sel.has(r.c.id);
+        r.name.setText(`${on ? '☑' : '☐'} ${r.c.name}`).setColor(on ? '#ffd0b8' : CSS.uiText);
+        r.bg.setStrokeStyle(2, on ? 0xff9a6b : HEX.uiBorder, 1);
+      }
+      const cal = calamityOf([...sel]);
+      sum.setText(cal.pts ? `难度 ${cal.pts} 点 · 主线结算金币 +${Math.round((cal.goldMul - 1) * 100)}%\n只作用于主线关卡，下一局开局时生效` : '勾选负面条件，主线结算金币按难度点加成\n只作用于主线关卡，下一局开局时生效');
+      this.calLabel();
+    };
+    draw();
+    const close = this.add.text(cx, top + h - 50, '关闭', { fontFamily: FONT, fontSize: '30px', color: CSS.uiText }).setOrigin(0.5).setPadding(14)
       .setInteractive({ useHandCursor: true });
     close.on('pointerup', () => this.closeSettings());
     layer.add(close);

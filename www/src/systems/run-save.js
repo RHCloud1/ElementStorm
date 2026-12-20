@@ -45,6 +45,7 @@ export function snapshot(gs) {
       id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
       endless: run.endless || undefined, endlessMode: run.endlessMode, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
       endlessTier: run.endlessTier, endlessPendGold: run.endlessPendGold, endlessMat: run.endlessMat, // T-014 已记档位 / 待领（旧快照没有 = 材料按时长补记）
+      calamity: run.calamity, // 灾变条目（ES-DIFF-01），旧快照没有 = 无
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
       energyDone: run.energyDone || undefined, energyCost: run.energyCost || undefined, // T-013：本局已扣 / 已登记过能量（续局不再扣）
     },

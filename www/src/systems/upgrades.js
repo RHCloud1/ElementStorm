@@ -30,6 +30,7 @@ export class UpgradeSystem {
     this.baseMods = [];        // 属性修正，排在被动前面（全局天赋，systems/talents.js）
     this.charMods = null;      // () => [属性修正]，天赋之后、被动之前（角色，systems/character.js）
     this.history = [];         // 构筑路径（ES-REPORT-02）：[{ t, kind, name }]，进快照
+    this.choiceCount = 3;      // 三选一的张数（灾变「窄选」改成 2，GameScene 设）
   }
 
   static keyOf(c) {
@@ -422,8 +423,20 @@ export class UpgradeSystem {
       this.lockShown = true;
     }
     if (n === 3) this.guardStarved(picked, out);
+    if (n === 3 && this.choiceCount < 3) UpgradeSystem.trim(picked, this.choiceCount);
     if (picked.length === 0) picked.push(this.healCard());
     return picked;
+  }
+
+  // 灾变「窄选」（ES-DIFF-01）：去掉多出来的卡。先去被动 / 新技能，再去药水，再去技能升级；觉醒、融合 / 专精、锁定卡最后才动
+  static trim(picked, count) {
+    const rank = (c) => (c.lockedCard ? 9 : c.kind === 'awaken' || c.kind === 'fusion' || c.kind === 'spec' ? 8
+      : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'heal' ? 2 : 1);
+    while (picked.length > count) {
+      let j = 0;
+      for (let k = 1; k < picked.length; k++) if (rank(picked[k]) <= rank(picked[j])) j = k;
+      picked.splice(j, 1);
+    }
   }
 
   // 保底：已学没满的技能连续 DRAFT_STARVE 次没出现 → 塞进它的升级卡（放逐过的不在 out 里，不会被塞回来）

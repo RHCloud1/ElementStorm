@@ -174,7 +174,7 @@ export class Player {
   }
 
   heal(amount) {
-    if (!this.alive) return;
+    if (!this.alive || this.noHeal) return; // 灾变「断愈」（ES-DIFF-01）
     this.hp = Math.min(this.stats.maxHp, this.hp + amount);
   }
 

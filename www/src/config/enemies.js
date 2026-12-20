@@ -210,7 +210,7 @@ export const SPAWN_TABLE = [
 ];
 
 // 当前关卡的倍率（GameScene 开局按关卡设置，config/stages.js）
-export const stageMods = { hp: 1, dmg: 1 };
+export const stageMods = { hp: 1, dmg: 1, speed: 1 }; // speed：灾变「疾行」（ES-DIFF-01，GameScene 每局设）
 
 // 敌人血量随时间增长的倍率（× 关卡倍率）
 export function enemyHpMul(t) {

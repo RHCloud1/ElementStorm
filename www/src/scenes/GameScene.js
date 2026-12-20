@@ -43,6 +43,7 @@ import { GOLD, CLEAR, REVIVE } from '../config/economy.js';
 import { HEX } from '../config/palette.js';
 import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
+import { calamityOf } from '../config/calamity.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -78,6 +79,9 @@ export class GameScene extends Phaser.Scene {
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
+    // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
+    this.calamity = calamityOf(this.resumeSnap ? this.resumeSnap.run?.calamity : (this.trial || this.solo ? [] : Save.data.calamity));
+    stageMods.speed = this.calamity.speedMul;
     this.snapT = SNAP_EVERY;
     // 局内状态（HUD、结算界面读取这里）
     this.run = {
@@ -97,6 +101,7 @@ export class GameScene extends Phaser.Scene {
       clearCd: 0,       // 清场冷却
       bossKills: 0,
       victory: false,   // 击败关底 Boss 时由 bosses.js 置 true
+      calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
     };
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家（第一关用 T-035 新草地，见 config/world-art.js groundFor）
@@ -115,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     this.combat.elementBias = this.stage.elementBias;
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
     this.spawner.table = this.stage.spawn;
-    this.spawner.rateMul = this.stage.spawnMul;
+    this.spawner.rateMul = this.stage.spawnMul * this.calamity.spawnMul;
     this.spawner.metalShare = this.stageN >= METAL.fromStage ? METAL.share : 0; // 金属怪混入（ES-ACID-01）
     this.behaviors = new Behaviors(this, this.player, this.combat);
     this.enemies.behaviors = this.behaviors;
@@ -132,6 +137,8 @@ export class GameScene extends Phaser.Scene {
     this.upgrades = new UpgradeSystem(this.player, this.weapons);
     this.upgrades.stage = this.stage; // 卡片上的"本关增强"提示
     this.upgrades.run = this.run;     // 跳过升级给金币（ES-DRAFT-02）
+    this.upgrades.choiceCount = this.calamity.choices; // 灾变「窄选」：升级只给两个选项
+    this.player.noHeal = this.calamity.noHeal;          // 灾变「断愈」
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
@@ -152,6 +159,7 @@ export class GameScene extends Phaser.Scene {
       player: this.player, run: this.run, xp: this.xp, pickups: this.pickups,
     });
     this.bosses.schedule = this.stage.bosses;
+    this.bosses.eliteMul = this.calamity.eliteMul; // 灾变「精英频出」
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
@@ -614,10 +622,12 @@ export class GameScene extends Phaser.Scene {
     const first = Save.record(this.stageN, { time: run.time, kills: run.kills, cleared, stars });
     // 通关解锁的新主武器（结算界面提示）
     const unlocks = unlockedMains(Save).filter((id) => !mainsBefore.includes(id)).map((id) => WEAPONS[id].name);
-    const survive = Math.floor(run.time / 60) * GOLD.perMinute;
-    const clear = cleared ? this.stage.reward * (first ? (this.stage.firstClearMul ?? 2) : 1) : 0;
+    // 灾变（ES-DIFF-01）：存活和通关金币按难度点加成
+    const calMul = this.calamity.goldMul;
+    const survive = Math.round(Math.floor(run.time / 60) * GOLD.perMinute * calMul);
+    const clear = cleared ? Math.round(this.stage.reward * (first ? (this.stage.firstClearMul ?? 2) : 1) * calMul) : 0;
     const cores = cleared ? Save.grantFirstClear(this.stageN) : 0; // 首通风暴晶核（D17，前七关一次性）
-    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores };
+    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores, calamity: this.calamity.pts };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();

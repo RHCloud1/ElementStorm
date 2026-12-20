@@ -9,6 +9,7 @@ import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
 import { RES_FRAME } from './SkillBar.js';
+import { CALAMITY } from '../config/calamity.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -57,7 +58,7 @@ export class GameOverScene extends Phaser.Scene {
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
       data.trial ? ['训练场', '试用不计奖励'] : ['本局金币', rw && rw.clear
-        ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
+        ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}${rw.calamity ? ` 灾变+${Math.round(rw.calamity * CALAMITY.goldPerPoint * 100)}%` : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
         : `+${(data.gold || 0) - pend}　钱包 ${data.wallet ?? 0}`],
     ];
     this.statTexts = {};

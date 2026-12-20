@@ -31,6 +31,7 @@ function fresh() {
     studyBreak: {},       // 研修突破（T-015）：元素 → 已完成的突破数 0～3（study[元素] 是等级 0～15）
     energy: { value: 100, at: Date.now(), free: {}, charge: null }, // 主线元素能量（T-013，systems/energy.js）
     energyStats: {},      // 能量耗尽后的去向统计（T-013 首测观察：耗尽次数、转无尽、取消、次日回访）
+    calamity: [],         // 主菜单勾选的灾变条目（ES-DIFF-01，config/calamity.js）；旧档没有 = 不勾
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }
