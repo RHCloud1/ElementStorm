@@ -75,6 +75,7 @@ try {
     const { ENEMIES } = await import('./src/config/enemies.js');
     const gs = window.__ES.scene.getScene('Game'), t = gs.weapons.owned.get('tornado');
     const type = Object.keys(ENEMIES).find((k) => !ENEMIES[k].boss);
+    gs.player.takeDamage = () => false;
     for (let i = 0; i < 4; i++) { const e = gs.enemies.spawn(type, gs.player.x + 120 + i * 30, gs.player.y + 40, 50, 1); e.hp = e.maxHp = 1e9; }
     const t0 = performance.now();
     while (t.pool.size > 0 && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
@@ -184,6 +185,7 @@ try {
     u.apply(card);
     const r = { card: true, desc: card.desc, mode: v.affix.mode, cd: v.affix.cd, countAdd: [count0, v.mod('countAdd', 0)] };
     const type = Object.keys(ENEMIES).find((k) => !ENEMIES[k].boss);
+    gs.player.takeDamage = () => false; // 打不死的怪会贴上来，量间隔期间玩家不掉血（死了游戏暂停就量不到）
     for (let i = 0; i < 5; i++) { const e = gs.enemies.spawn(type, gs.player.x + 150 + i * 20, gs.player.y + 30, 50, 1); e.hp = e.maxHp = 1e9; }
     // 实际间隔：黑洞消失那一帧 → 下一次发射（只在场上没有黑洞时倒计时）
     const gaps = [];
@@ -197,6 +199,7 @@ try {
     r.gaps = gaps.map((g) => Math.round(g * 1000) / 1000);
     r.expect = Math.round((v.mod('cdOverride', 0) || v.stats.cooldown) * gs.player.stats.cooldownMul * 0.8 * 1000) / 1000;
     r.maxSize = maxSize;
+    r.alive = gs.player.alive;
     // 旧快照：复制没有 affixMode → 暗球按冷却恢复
     const { snapshot, restore } = await import('./src/systems/run-save.js');
     const snap = JSON.parse(JSON.stringify(snapshot(gs)));
