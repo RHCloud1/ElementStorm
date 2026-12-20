@@ -95,7 +95,9 @@ try {
   await page.waitForTimeout(400);
   R.over = await page.evaluate(() => {
     const go = window.__ES.scene.getScene('GameOver');
-    const texts = go.children.list.filter((o) => o.type === 'Text').map((o) => o.text);
+    const texts = []; // 按钮文字在容器里，要往下翻
+    const walk = (list) => { for (const o of list) { if (o.type === 'Text') texts.push(o.text); if (o.list) walk(o.list); } };
+    walk(go.children.list);
     return { title: texts.filter((t) => t.includes('每日挑战')), endless: !!go.endlessButton, again: texts.includes('再来一局'), next: texts.includes('下一关'), gold: go.statTexts && go.statTexts['本局金币'] && go.statTexts['本局金币'].text };
   });
   await page.screenshot({ path: `${out}/daily-over.png` });
