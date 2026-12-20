@@ -14,6 +14,7 @@ import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 import { SKILL_AFFIX, SKILL_AFFIXES } from '../config/affixes.js';
 import { WeaponBase } from '../weapons/weapon-base.js';
 import { weightedSample } from '../core/math.js';
+import { DEBUG_PANEL } from '../config/game.js';
 import { rand } from '../core/rng.js';
 
 export class UpgradeSystem {
@@ -47,7 +48,7 @@ export class UpgradeSystem {
    * @feature ES-DRAFT-02
    * @owner Claude（主要开发者，直接推 main）
    * @status REVIEW
-   * @contract 次数用完不能再用；锁定的卡下次升级一定出现（仍然有效时），刷新时保留；放逐的卡本局不再出现并当场补一张；
+   * @contract 次数用完不能再用；锁定的卡下次升级一定出现（仍然有效时），刷新时保留；放逐的卡本局不再出现并当场补一张；已学没满的技能升级卡不能放逐（T-079）；
    *           只能锁定 / 放逐技能和被动（觉醒、融合、药水不行）；跳过不改构筑、只给金币；次数 / 名单 / 锁定都进快照
    * @depends M02/choices, M08/run-save, M07/LevelUpScene 工具栏
    * @verify tools/test/check-build.mjs（draft / ui）
@@ -60,7 +61,24 @@ export class UpgradeSystem {
     if (tool === 'refresh') return true;
     const k = UpgradeSystem.keyOf(card);
     if (!k) return false;
-    return tool === 'banish' || k !== this.lockKey;
+    if (tool === 'banish') return !this.learnedUpgrade(card); // T-079：已学没满的技能升级卡不能放逐（否则可能只剩药水）
+    return k !== this.lockKey;
+  }
+
+  // 已经学了、还没满级的技能的升级卡（T-079：不能放逐，放逐名单里有也不算）
+  learnedUpgrade(c) {
+    if (!c || c.kind !== 'weapon') return false;
+    const inst = this.weapons.owned.get(c.id);
+    return !!inst && inst.level < this.weapons.maxLevel(c.id);
+  }
+
+  // T-079：放逐名单里去掉已学没满的技能（旧版本能放逐它们，旧档 / 快照里可能有）；已消耗的材料不在手上，不会被放回来
+  sanitizeBanned() {
+    for (const k of this.banned) {
+      if (!k.startsWith('weapon:')) continue;
+      const id = k.slice(7);
+      if (this.learnedUpgrade({ kind: 'weapon', id })) this.banned.delete(k);
+    }
   }
 
   // 刷新：返回新的一组选项（失败返回 null）
@@ -474,7 +492,9 @@ export class UpgradeSystem {
 
   // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, material?, fusion?, level, isNew, name, desc, color, icon, weight, hint? }
   choices(n = 3) {
-    const out = this.candidates().filter((c) => !this.banned.has(UpgradeSystem.keyOf(c)));
+    this.sanitizeBanned();
+    const all = this.candidates();
+    const out = all.filter((c) => !this.banned.has(UpgradeSystem.keyOf(c)));
     const learning = this.learningCount();
     let picked = n === 3 ? this.draft(out, learning) : weightedSample(out, n);
     // 锁定的卡：还有效就一定出现（顶掉最后一张普通卡，不顶觉醒 / 融合）
@@ -492,11 +512,31 @@ export class UpgradeSystem {
       }
       this.lockShown = true;
     }
-    if (n === 3) this.guardStarved(picked, out);
     this.oneAffix(picked, out);
     if (n === 3 && this.choiceCount < 3) UpgradeSystem.trim(picked, this.choiceCount);
-    if (picked.length === 0) picked.push(this.healCard());
+    if (n === 3) this.guardStarved(picked, out, this.choiceCount); // T-080：裁完再保底，计数按最终展示的卡
+    if (picked.length === 0) {
+      picked.push(this.healCard());
+      this.notePotionOnly(all, out);
+    }
     return picked;
+  }
+
+  // T-079：只给药水、手里却有没满级的技能 → 测试版把当时的状态记进存档（Save.data.draftLog，最近 5 条），下次能定位
+  notePotionOnly(all, out) {
+    const w = this.weapons;
+    const owned = [...w.owned].map(([k, i]) => ({ key: k, id: i.id, lv: i.level, max: w.maxLevel(i.id), locked: !!i.locked, fused: i.fused || undefined }));
+    if (!owned.some((o) => o.lv < o.max)) return;
+    const rec = {
+      at: Date.now(), seed: this.run ? this.run.seed : null, t: this.run ? Math.round(this.run.time) : 0, round: this.history.length, starter: w.starter,
+      owned, consumed: [...w.consumed], banned: [...this.banned], lockKey: this.lockKey,
+      all: all.map((c) => UpgradeSystem.keyOf(c) || c.kind), out: out.map((c) => UpgradeSystem.keyOf(c) || c.kind),
+    };
+    this.potionLog = (this.potionLog || []).concat(rec).slice(-5);
+    if (!DEBUG_PANEL) return;
+    console.warn('[draft] potion-only with unmaxed skills', JSON.stringify(rec));
+    Save.data.draftLog = (Save.data.draftLog || []).concat(rec).slice(-5);
+    Save.markDirty();
   }
 
   // 技能词缀（ES-AFFIX-01，Codex 12-21）：每屏最多一张词缀卡，多的换成别的普通卡（没有就去掉），给没满级的技能留升级机会
@@ -524,26 +564,32 @@ export class UpgradeSystem {
   }
 
   // 保底：已学没满的技能连续 DRAFT_STARVE 次没出现 → 塞进它的升级卡（放逐过的不在 out 里，不会被塞回来）
-  guardStarved(picked, out) {
+  // limit：这一屏几张（窄选 2）。T-080：在裁卡之后调用，裁掉的不算出现；计数只按最终展示的卡更新
+  guardStarved(picked, out, limit = 3) {
     const unseen = this.unseen || (this.unseen = {});
-    const shown = new Set(picked.filter((c) => c.kind === 'weapon').map((c) => c.id));
-    let pick = null;
+    const shownIds = () => new Set(picked.filter((c) => c.kind === 'weapon').map((c) => c.id));
+    let shown = shownIds();
+    let pick = null, best = 0;
     for (const c of out) {
-      if (c.kind !== 'weapon' || c.isNew) continue;
-      if (shown.has(c.id)) { unseen[c.id] = 0; continue; }
-      unseen[c.id] = (unseen[c.id] || 0) + 1;
-      if (unseen[c.id] >= DRAFT_STARVE && (!pick || unseen[c.id] > unseen[pick.id])) pick = c;
+      if (c.kind !== 'weapon' || c.isNew || shown.has(c.id)) continue;
+      const u = (unseen[c.id] || 0) + 1;
+      if (u >= DRAFT_STARVE && u > best) { pick = c; best = u; }
     }
-    if (!pick) return;
-    // 顶最后一张被动 / 新技能卡；没有就顶最后一张别的技能升级卡；觉醒 / 融合 / 锁定卡不动
-    const normal = (c) => UpgradeSystem.keyOf(c) && !c.lockedCard;
-    let j = -1;
-    for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k]) && !(picked[k].kind === 'weapon' && !picked[k].isNew)) j = k;
-    for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k])) j = k;
-    if (j < 0) { if (picked.length < 3) j = picked.length; else return; }
-    picked[j] = pick;
-    unseen[pick.id] = 0;
+    if (pick) {
+      // 有空位就补；否则顶最后一张被动 / 新技能 / 词缀卡，再没有就顶别的技能升级卡，
+      // 都没有（两格都是觉醒 / 融合这类特殊卡）就顶最后一张特殊卡，特殊卡下轮还会出（轮换，不能永久占满）；锁定卡不动
+      const free = (c) => !c.lockedCard;
+      const normal = (c) => UpgradeSystem.keyOf(c) && free(c);
+      let j = picked.length < limit ? picked.length : -1;
+      for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k]) && !(picked[k].kind === 'weapon' && !picked[k].isNew)) j = k;
+      for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (normal(picked[k])) j = k;
+      for (let k = picked.length - 1; k >= 0 && j < 0; k--) if (free(picked[k]) && picked[k].kind !== 'heal') j = k;
+      if (j >= 0) picked[j] = pick;
+    }
+    shown = shownIds();
+    for (const c of out) if (c.kind === 'weapon' && !c.isNew) unseen[c.id] = shown.has(c.id) ? 0 : (unseen[c.id] || 0) + 1;
   }
+
 
   // 全部候选（未经放逐过滤、未抽样）
   candidates() {

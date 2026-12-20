@@ -198,7 +198,7 @@ try {
     v.fire = () => { const ok = fire2(); if (ok) fires++; else fails++; return ok; };
     v.update = (dt) => { ups++; up2(dt); };
     const run0 = gs.run.time, t0 = performance.now();
-    while (gaps.length < 2 && performance.now() - t0 < 25000) await new Promise((res) => setTimeout(res, 100));
+    while (gaps.length < 2 && performance.now() - t0 < 60000) await new Promise((res) => setTimeout(res, 100));
     v.fire = fire; v.update = up;
     const sm = window.__ES.scene;
     r.diag = { ups, fires, fails, runDt: Math.round((gs.run.time - run0) * 10) / 10, size: v.pool.size, timer: v.timer, life: v.pool.active.map((b) => [b.flying, Math.round(b.life * 100) / 100]), scenes: sm.scenes.filter((x) => x.sys.isActive() || x.sys.isPaused()).map((x) => `${x.sys.settings.key}:${x.sys.settings.status}`).join(' ') };

@@ -67,7 +67,7 @@ export function snapshot(gs) {
     encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
-    draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice(), blockedPairs: [...gs.upgrades.blockedPairs] }, // 升级卡工具（ES-DRAFT-02）
+    draft: { tools: { ...gs.upgrades.tools }, banned: [...gs.upgrades.banned], lockKey: gs.upgrades.lockKey, lockShown: gs.upgrades.lockShown, history: gs.upgrades.history.slice(), blockedPairs: [...gs.upgrades.blockedPairs], unseen: { ...(gs.upgrades.unseen || {}) } }, // 升级卡工具（ES-DRAFT-02）；unseen = 保底计数（T-080）
     hp: gs.player.hp,
     contactDR: gs.player.contactDR || 0,
     bossIndex: bd.boss && !bd.boss.dead ? bd.bossIndex - 1 : bd.bossIndex, // 正在打的 Boss 恢复后重新出现
@@ -186,6 +186,8 @@ export function restore(gs, snap) {
     u.lockShown = !!snap.draft.lockShown;
     u.history = Array.isArray(snap.draft.history) ? snap.draft.history.slice() : [];
     u.blockedPairs = new Set(snap.draft.blockedPairs || []); // 本局屏蔽的融合（ES-DRAFT-03），旧快照没有 = 空
+    u.unseen = { ...(snap.draft.unseen || {}) }; // 保底计数（T-080），旧快照没有 = 从零数
+    u.sanitizeBanned(); // T-079：旧版本放逐掉的已学未满技能放回来
   }
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
   if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）

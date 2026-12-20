@@ -271,7 +271,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   setMode(mode) {
     this.mode = mode;
-    const tip = { lock: '点一张技能 / 被动卡锁定：下次升级它还会出现（再点「锁定」取消）', banish: '点一张技能 / 被动卡放逐：本局不再出现（再点「放逐」取消）' };
+    const tip = { lock: '点一张技能 / 被动卡锁定：下次升级它还会出现（再点「锁定」取消）', banish: '点一张新技能 / 被动卡放逐：本局不再出现（已学技能的升级不能放逐；再点「放逐」取消）' };
     this.subtitle.setText(mode ? tip[mode] : this.subtitleText);
     this.showCards(this.choices, (c) => this.choose(c));
   }
@@ -307,7 +307,7 @@ export class LevelUpScene extends Phaser.Scene {
       c.lockedCard = true;
     } else if (this.mode === 'banish') {
       const list = d.banish(c, this.choices);
-      if (!list) { this.subtitle.setText('这张卡不能放逐（只能放逐技能 / 被动）'); return; }
+      if (!list) { this.subtitle.setText(d.learnedUpgrade(c) ? '已学技能的升级不能放逐（只能放逐新技能 / 被动 / 词缀）' : '这张卡不能放逐（只能放逐技能 / 被动）'); return; }
       this.choices = list;
     }
     Sound.play('pick');
