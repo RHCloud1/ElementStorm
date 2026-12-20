@@ -129,14 +129,14 @@ try {
     let special = 0, sizes = new Set(), affixMax = 0, lockOk = true;
     for (let r = 0; r < (opts.rounds || 60); r++) {
       if (opts.lockEvery && r % opts.lockEvery === 0) { const ps = u.candidates().find((c) => c.kind === 'passive'); u.tools.lock = 9; u.lock(ps); }
-      let h = u.choices(3);
-      if (opts.refreshEvery && r % opts.refreshEvery === 1) { u.tools.refresh = 9; h = u.refresh(); }
+      let h = u.choices(3), before = [];
+      if (opts.refreshEvery && r % opts.refreshEvery === 1) { before = h; u.tools.refresh = 9; h = u.refresh(); } // 刷新前那一屏玩家也看到了
       if (opts.lockEvery && r % opts.lockEvery === 0 && !h.some((c) => c.lockedCard)) lockOk = false; // 锁的那一轮就要出现
       sizes.add(h.length);
       affixMax = Math.max(affixMax, h.filter((c) => c.kind === 'affix').length);
       if (h.some((c) => c.kind === 'awaken' || c.pairs)) special++;
       for (const id of ids) {
-        const on = h.some((c) => c.kind === 'weapon' && c.id === id);
+        const on = h.concat(before).some((c) => c.kind === 'weapon' && c.id === id);
         if (on) seen[id] = (seen[id] || 0) + 1;
         streak[id] = on ? 0 : (streak[id] || 0) + 1;
         worst[id] = Math.max(worst[id] || 0, streak[id]);
@@ -179,9 +179,9 @@ try {
   R.multi = await narrow({ count: 2, ids: ['voidorb', 'chain'], seed: 3 });
   A(R.multi.seen.voidorb > 0 && R.multi.seen.chain > 0 && R.multi.worst.voidorb <= 3 && R.multi.worst.chain <= 3, `窄选多技能轮转 ${JSON.stringify(R.multi)}`);
 
-  // 9) 普通三选一 + 词缀限一张
+  // 9) 普通三选一 + 词缀限一张（两个未满技能抢觉醒 / 融合组之外那一格，轮流最多等 3 轮）
   R.normal = await narrow({ count: 3, ids: ['voidorb', 'chain'], seed: 5 });
-  A(R.normal.worst.voidorb <= 2 && R.normal.worst.chain <= 2 && R.normal.sizes.join() === '3' && R.normal.affixMax <= 1, `三选一保底 + 词缀限一张 ${JSON.stringify(R.normal)}`);
+  A(R.normal.worst.voidorb <= 3 && R.normal.worst.chain <= 3 && R.normal.sizes.join() === '3' && R.normal.affixMax <= 1, `三选一保底 + 词缀限一张 ${JSON.stringify(R.normal)}`);
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }
