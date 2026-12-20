@@ -45,6 +45,7 @@ import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
 import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
+import { Daily } from '../systems/daily.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -65,6 +66,14 @@ export class GameScene extends Phaser.Scene {
     // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
     this.solo = this.resumeSnap ? this.resumeSnap.run?.endlessMode === 'solo' : !this.trial && !!(data && data.endless === 'solo');
     if (this.solo) this.stageN = 1;
+    // 每日挑战（ES-MODE-01）：关卡 / 起始元素 / 灾变 / 种子都按日期键定（systems/daily.js）；续局用快照里开局那天的键
+    const dk = this.resumeSnap ? this.resumeSnap.run?.daily : !this.trial && !this.solo && data && data.daily;
+    this.daily = dk ? Daily.of(dk) : null;
+    if (this.daily) {
+      this.stageN = this.daily.stage;
+      this.mainWeapon = this.daily.main;
+      if (!this.resumeSnap) this.seedArg = this.daily.seed;
+    }
   }
 
   create() {
@@ -78,10 +87,11 @@ export class GameScene extends Phaser.Scene {
     // 关卡（config/stages.js）：地面、氛围、刷怪表、倍率、Boss 时间表、元素环境
     this.stage = stageAt(this.stageN);
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
+    if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
-    this.calamity = calamityOf(this.resumeSnap ? this.resumeSnap.run?.calamity : (this.trial || this.solo ? [] : Save.data.calamity));
+    this.calamity = calamityOf(this.resumeSnap ? this.resumeSnap.run?.calamity : (this.trial || this.solo ? [] : this.daily ? this.daily.calamity : Save.data.calamity));
     stageMods.speed = this.calamity.speedMul;
     this.snapT = SNAP_EVERY;
     // 局内状态（HUD、结算界面读取这里）
@@ -103,6 +113,7 @@ export class GameScene extends Phaser.Scene {
       bossKills: 0,
       victory: false,   // 击败关底 Boss 时由 bosses.js 置 true
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
+      daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
     };
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家（第一关用 T-035 新草地，见 config/world-art.js groundFor）
@@ -557,7 +568,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   get reviveCost() {
-    if (this.trial) return null; // 训练场不提供复活（不消耗）
+    if (this.trial || this.daily) return null; // 训练场不提供复活（不消耗）；每日挑战不能复活
     return REVIVE.costs[this.run.revives] ?? null; // null = 本局复活次数用完
   }
 
@@ -587,7 +598,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) {
       this.grantResearch();
       this.noteEndlessBest();
-      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : undefined });
+      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : this.daily ? 'daily' : undefined });
       if (!victory) Energy.markDefeat(this); // T-041：登记待返（结算页被关掉时下次进主菜单补返）
       Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     }
@@ -604,7 +615,7 @@ export class GameScene extends Phaser.Scene {
         gold: run.gold,
         stage: this.stage,
         reward: this.reward,
-        hasNext: victory,
+        hasNext: victory && !this.daily, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
         report: this.battleReport(),
@@ -612,10 +623,11 @@ export class GameScene extends Phaser.Scene {
         onRestart: () => this.restartRun(),
         onNext: () => this.restartRun(this.stageN + 1),
         onMenu: () => this.toMenu(),
-        onEndless: victory && !this.trial ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
+        onEndless: victory && !this.trial && !this.daily ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
         trial: this.trial,
         energyRefund: victory ? null : Energy.refundAmount(this), // T-013：离开结算页（不再复活）时返还；T-041 按实际可返量
         soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
+        dailyBest: this.daily ? Math.max((Save.data.daily && Save.data.daily.key === this.daily.key && Save.data.daily.best) || 0, Math.floor(run.time)) : undefined, // 每日挑战：今日最佳（含这一局）
       });
     });
   }
@@ -633,6 +645,13 @@ export class GameScene extends Phaser.Scene {
     this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
     if (this.solo) { // 独立无尽：不写主线成绩 / 首通 / 星级 / 解锁，不发主线存活和通关奖励（无尽每分钟奖励已经即时到账）
       this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, cores: 0, solo: true, best: Save.data.soloBest || 0 };
+      Save.setRun(null);
+      Save.flush();
+      return;
+    }
+    if (this.daily) { // 每日挑战：不写主线成绩 / 星级 / 解锁，当天第一次通关给固定金币，记当天最好成绩
+      const d = Daily.settle(Save, this.daily.key, this.run);
+      this.reward = { survive: 0, clear: d.gold, first: false, total: d.gold, unlocks: [], stars: 0, cores: 0, daily: d };
       Save.setRun(null);
       Save.flush();
       return;
@@ -678,11 +697,11 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
     // T-013：主线重试 / 下一关能量不够 → 回主菜单弹「能量不足」（独立无尽、训练场不耗）
-    if (!this.trial && !this.solo && !Energy.canStart(stageN)) {
+    if (!this.trial && !this.solo && !this.daily && !Energy.canStart(stageN)) {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）

@@ -60,7 +60,7 @@ export class PauseScene extends Phaser.Scene {
 
     // 页头：地图 · 时间，「战斗暂停」
     this.add.image(cx, 100, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.6, 1.3).setAlpha(0.12);
-    const where = gs && gs.stage ? (gs.stage.solo ? '无尽挑战' : gs.stage.title || gs.stage.name) : '';
+    const where = gs && gs.stage ? (gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
     this.add.text(cx, 50, `${where}  ·  ${gs && gs.run ? formatTime(gs.run.time) : ''}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#c9d4ee' }).setOrigin(0.5);
     this.add.text(cx, 108, '战斗暂停', { fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: GOLD })
       .setOrigin(0.5).setPadding(20).setShadow(0, 0, '#d9a15a', 16, false, true);

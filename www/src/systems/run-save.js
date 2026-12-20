@@ -31,6 +31,7 @@ export function snapshot(gs) {
       legacy: inst.legacyForm || undefined,      // 更新前开的局：本局一直按旧路线
       triad: inst.triad ? inst.triad.key : undefined, // 三元素终极技（ES-TRI-01）；旧快照没有 = 没有
       triEl: inst.triEl || undefined,
+      affix: inst.affix ? inst.affix.id : undefined, // 技能词缀（ES-AFFIX-01）；旧快照没有 = 没有
       spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
@@ -48,6 +49,7 @@ export function snapshot(gs) {
       endless: run.endless || undefined, endlessMode: run.endlessMode, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
       endlessTier: run.endlessTier, endlessPendGold: run.endlessPendGold, endlessMat: run.endlessMat, // T-014 已记档位 / 待领（旧快照没有 = 材料按时长补记）
       calamity: run.calamity, // 灾变条目（ES-DIFF-01），旧快照没有 = 无
+      daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
       energyDone: run.energyDone || undefined, energyCost: run.energyCost || undefined, // T-013：本局已扣 / 已登记过能量（续局不再扣）
     },
@@ -162,6 +164,11 @@ export function restore(gs, snap) {
     if (s.spec) {
       if (!specDef(s.spec) || !inst.specWith(specDef(s.spec))) warn.push(`${inst.def.name} 的专精在这个版本里不存在，按未专精恢复`);
     }
+  }
+  // 技能词缀（ES-AFFIX-01）：技能都重建完再套（三种重建路径共用）
+  for (const s of snap.weapons) {
+    const inst = s.affix && w.owned.get(s.key || s.id);
+    if (inst && !inst.setAffix(s.affix)) warn.push(`${inst.def.name} 的词缀 ${s.affix} 在这个版本里不存在，按没有词缀恢复`);
   }
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);

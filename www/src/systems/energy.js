@@ -145,12 +145,12 @@ export const Energy = {
 
   canStart(n) { return this.costFor(n) <= this.value; },
 
-  // 开局后第一帧：扣款或登记免费。主线正常开局才算（训练场 / 独立无尽 / 续局都不扣）
+  // 开局后第一帧：扣款或登记免费。主线正常开局才算（训练场 / 独立无尽 / 每日挑战 / 续局都不扣）
   charge(gs) {
     const run = gs.run;
     if (run.energyDone) return null;
     run.energyDone = true;
-    if (gs.trial || gs.solo || gs.resumeSnap || !ENERGY.enabled) return null;
+    if (gs.trial || gs.solo || gs.daily || gs.resumeSnap || !ENERGY.enabled) return null;
     const n = gs.stageN;
     const cost = this.costFor(n);
     const e = this.data();
@@ -171,7 +171,7 @@ export const Energy = {
   refundable(gs) {
     const run = gs.run;
     const c = this.data().charge;
-    return !!(c && c.runId === run.id && !c.refunded && run.over && !run.victory && !run.endless && !gs.trial && !gs.solo);
+    return !!(c && c.runId === run.id && !c.refunded && run.over && !run.victory && !run.endless && !gs.trial && !gs.solo && !gs.daily);
   },
 
   // 结算页提示：现在离开能返多少（到上限为止；不能返 = null）

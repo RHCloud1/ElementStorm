@@ -32,6 +32,7 @@ function fresh() {
     energy: { value: 100, at: Date.now(), free: {}, charge: null }, // 主线元素能量（T-013，systems/energy.js）
     energyStats: {},      // 能量耗尽后的去向统计（T-013 首测观察：耗尽次数、转无尽、取消、次日回访）
     calamity: [],         // 主菜单勾选的灾变条目（ES-DIFF-01，config/calamity.js）；旧档没有 = 不勾
+    daily: null,          // 每日挑战今天的记录（ES-MODE-01，systems/daily.js）：{ key, best, cleared, claimed, plays }；旧档没有 = 没玩过
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }

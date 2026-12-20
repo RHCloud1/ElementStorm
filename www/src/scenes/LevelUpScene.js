@@ -488,7 +488,7 @@ export class LevelUpScene extends Phaser.Scene {
     const items = [bg, sheen, stripe, ...(iconRing ? [iconRing] : []), iconText, title];
     let tag = null;
     if (c.kind !== 'heal' && c.kind !== 'route' && c.kind !== 'upgrade') {
-      const tagText = view.tag || (c.kind === 'relic' ? '遗物' : c.kind === 'event' ? '事件' : c.kind === 'fusion' ? '融合' : c.kind === 'triad' ? '三元素' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`);
+      const tagText = view.tag || (c.kind === 'relic' ? '遗物' : c.kind === 'event' ? '事件' : c.kind === 'fusion' ? '融合' : c.kind === 'triad' ? '三元素' : c.kind === 'affix' ? '词缀' : c.kind === 'spec' ? '专精' : c.kind === 'awaken' ? `觉醒 ${c.tier}` : c.isNew ? '新 · Lv 1' : `Lv ${c.level}`);
       tag = this.add.text(title.x + title.width + 16, titleY, tagText, {
         fontFamily: FONT, fontSize: '22px', fontStyle: 'bold',
         color: cssOf(tier),

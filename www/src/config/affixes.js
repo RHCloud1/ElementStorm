@@ -15,3 +15,16 @@ export const AFFIX_IDS = Object.keys(ELITE_AFFIXES);
 export function affixCount(stageN) {
   return stageN >= 5 ? 2 : 1;
 }
+
+// 技能词缀（ES-AFFIX-01，设计指导 §5.4）：满级技能在升级卡里可以加一个词缀（每个技能一个，SKILL_AFFIX.perSkill）。
+// 规则是 Claude 定的试验版（REVIEW，等 Codex 改数值 / 定演出）。为了九个技能都能吃，只改技能共用的三个属性
+// （范围 areaMul / 伤害 damageMul / 冷却 cooldownMul，只对这一个技能生效）+ 命中计数，不用改每个技能的代码：
+//   巨大化 areaMul；蓄能 damageMul + cooldownMul；回响 每命中 every 次追加一次 echoMul 伤害（不叠元素效果）；
+//   复制 能多放一个的技能（countIds）数量 +1，其余冷却 / 伤害间隔 ×copyCdMul。not：不出卡的技能（激光每跳伤害跟间隔成正比，缩间隔没用）
+export const SKILL_AFFIX = { perSkill: 1, weight: 1.5 }; // weight：每个满级技能所有词缀卡加起来的抽卡权重（技能升级卡是 3）
+export const SKILL_AFFIXES = {
+  giant: { name: '巨大化', icon: '巨', css: '#ffd36b', desc: '范围 +30%', areaMul: 1.3 },
+  charge: { name: '蓄能', icon: '蓄', css: '#ff9a6b', desc: '伤害 +45%，冷却 / 伤害间隔 +20%', damageMul: 1.45, cooldownMul: 1.2 },
+  echo: { name: '回响', icon: '响', css: '#8fe6ff', desc: '每命中 3 次，追加一次 60% 伤害', every: 3, echoMul: 0.6 },
+  copy: { name: '复制', icon: '复', css: '#c792ff', desc: '数量 +1', descCd: '冷却 / 伤害间隔 −20%', countIds: ['orbit', 'voidorb', 'tornado'], countAdd: 1, copyCdMul: 0.8, not: ['laser', 'vacuum'] },
+};

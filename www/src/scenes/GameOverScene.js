@@ -33,7 +33,7 @@ export class GameOverScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
     }
@@ -57,7 +57,7 @@ export class GameOverScene extends Phaser.Scene {
       ['存活时间', formatTime(data.time)],
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
-      data.trial ? ['训练场', '试用不计奖励'] : ['本局金币', rw && rw.clear
+      data.trial ? ['训练场', '试用不计奖励'] : rw && rw.daily ? ['本局金币', `+${(data.gold || 0) + rw.total}${rw.daily.first ? `（每日首通 ${rw.clear}）` : data.victory ? '（今日奖励已领）' : ''}`] : ['本局金币', rw && rw.clear
         ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}${rw.calamity ? ` 灾变+${Math.round(rw.calamity * CALAMITY.goldPerPoint * 100)}%` : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
         : `+${(data.gold || 0) - pend}　钱包 ${data.wallet ?? 0}`],
     ];

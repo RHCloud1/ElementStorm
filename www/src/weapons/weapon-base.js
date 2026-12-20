@@ -9,6 +9,7 @@ import { FUSION_DMG_MUL } from '../config/fusions.js';
 import { studyBonus } from '../config/study.js';
 import { Save } from '../systems/save.js';
 import { specDef } from '../config/specs.js';
+import { SKILL_AFFIXES } from '../config/affixes.js';
 
 const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
@@ -28,6 +29,9 @@ export class WeaponBase {
     this.specMods = null;
     this.triad = null;        // 三元素终极技（ES-TRI-01，config/fusions.js TRIADS），triEl = 第三个元素
     this.triEl = null;
+    this.affix = null;        // 技能词缀（ES-AFFIX-01，config/affixes.js SKILL_AFFIXES）：{ id, ...配置, area, dmg, cd }
+    this.affixMods = null;    // 词缀给的 mod（复制的 countAdd），叠在 mod() 最后
+    this.echoN = 0;           // 回响的命中计数
   }
 
   // 技能是否带某元素（自身元素 / 融合进来的元素 / 合成技能的两个元素）——元素特殊效果用（冰挡子弹、土打断突进…）
@@ -79,6 +83,37 @@ export class WeaponBase {
     return true;
   }
 
+  // 技能词缀（ES-AFFIX-01）：每个技能一个（条件由 upgrades.js 判断）。范围 / 伤害 / 冷却倍率由 WeaponManager.update 换成这个技能自己的属性
+  static affixFits(id, affixId) {
+    const a = SKILL_AFFIXES[affixId];
+    return !!a && !(a.not && a.not.includes(id));
+  }
+
+  setAffix(affixId) {
+    if (this.affix || !WeaponBase.affixFits(this.id, affixId)) return false;
+    const a = SKILL_AFFIXES[affixId];
+    const count = !!(a.countIds && a.countIds.includes(this.id));
+    this.affix = { id: affixId, ...a, area: a.areaMul || 1, dmg: a.damageMul || 1, cd: (a.cooldownMul || 1) * (a.copyCdMul && !count ? a.copyCdMul : 1) };
+    this.affixMods = count ? { countAdd: a.countAdd } : null;
+    this._afBase = null;
+    return true;
+  }
+
+  // 卡片上的词缀说明（复制按技能分两种）
+  static affixDesc(id, affixId) {
+    const a = SKILL_AFFIXES[affixId];
+    return a.descCd && !(a.countIds && a.countIds.includes(id)) ? a.descCd : a.desc;
+  }
+
+  // 这个技能看到的玩家属性：共用属性 × 词缀倍率（按 player.stats 对象缓存，recalc 后自动重算）
+  affixStats(base) {
+    if (this._afBase === base) return this._afStats;
+    const a = this.affix;
+    this._afBase = base;
+    this._afStats = { ...base, areaMul: base.areaMul * a.area, damageMul: base.damageMul * a.dmg, cooldownMul: base.cooldownMul * a.cd };
+    return this._afStats;
+  }
+
   // 被当作融合材料消耗时调用：清理画面上的残留对象（各技能按需覆盖）
   destroy() {}
 
@@ -86,6 +121,12 @@ export class WeaponBase {
   // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
   // 第三层：普通专精（config/specs.js，和融合 / 觉醒互斥）；第四层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
   mod(key, fallback) {
+    const x = this.affixMods; // 第五层：技能词缀（ES-AFFIX-01），在其余各层结果上相加
+    if (x && x[key] !== undefined) return this.layerMod(key, fallback) + x[key];
+    return this.layerMod(key, fallback);
+  }
+
+  layerMod(key, fallback) {
     const t = this.triad && this.triad.mods; // 三元素终极技（ES-TRI-01）叠在组合技前面
     if (t && t[key] !== undefined) return t[key];
     const m = this.fusion && this.fusion.mods;
@@ -131,6 +172,12 @@ export class WeaponBase {
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
     this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
+    // 技能词缀「回响」（ES-AFFIX-01）：每命中 every 次追加一次小伤害，不叠元素效果、不再触发回响
+    const af = this.affix;
+    if (af && af.every && !extra?.echo && ++this.echoN >= af.every) {
+      this.echoN = 0;
+      if (!e.dead) this.hit(e, amount * af.echoMul, fromX, fromY, 0, { small: true, noTrait: true, echo: true });
+    }
   }
 
   // 元素研修（D16）：这个技能的元素（融合 / 合成取两个元素的平均）基础伤害加成；训练场也生效（局外成长）。每秒查一次缓存

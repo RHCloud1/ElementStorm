@@ -11,6 +11,8 @@ import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
 import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
+import { SKILL_AFFIX, SKILL_AFFIXES } from '../config/affixes.js';
+import { WeaponBase } from '../weapons/weapon-base.js';
 import { weightedSample } from '../core/math.js';
 import { rand } from '../core/rng.js';
 
@@ -35,6 +37,7 @@ export class UpgradeSystem {
   }
 
   static keyOf(c) {
+    if (c && c.kind === 'affix') return `affix:${c.id}:${c.affix}`; // 技能词缀（ES-AFFIX-01）：按技能 + 词缀，能锁定 / 放逐
     return c && (c.kind === 'weapon' || c.kind === 'passive') ? `${c.kind}:${c.id}` : null;
   }
 
@@ -426,6 +429,42 @@ export class UpgradeSystem {
     return true;
   }
 
+  /**
+   * 技能词缀候选：满级、还没有词缀的技能（起始 / 融合 / 合成 / 三元素都算），每个词缀一张卡，进普通随机池。
+   * @module M02
+   * @feature ES-AFFIX-01
+   * @owner Claude（主要开发者，直接推 main；规则 / 数值 Codex）
+   * @status REVIEW
+   * @contract 每个技能最多 SKILL_AFFIX.perSkill 个词缀；not 列表里的技能不出该词缀；apply 时重查资格；词缀进快照，融合 / 三元素后保留在主体上
+   * @depends M01/config/affixes.js SKILL_AFFIXES, M03/WeaponBase.setAffix, M03/WeaponManager.update, M08/run-save
+   * @verify tools/test/check-skill-affix.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  affixChoices(out) {
+    const w = this.weapons;
+    const ids = Object.keys(SKILL_AFFIXES);
+    for (const [key, inst] of w.owned) {
+      if (key !== inst.id || inst.affix || inst.level < w.maxLevel(inst.id)) continue;
+      const fit = ids.filter((a) => WeaponBase.affixFits(inst.id, a));
+      const name = this.skillName(inst);
+      for (const a of fit) {
+        const af = SKILL_AFFIXES[a];
+        out.push({
+          kind: 'affix', id: key, affix: a, level: 0, isNew: false,
+          name: `${name} · ${af.name}`, desc: `${af.name}：这个技能${WeaponBase.affixDesc(inst.id, a)}`, color: inst.palette.color, icon: af.icon,
+          hint: `技能词缀 · 每个技能限 ${SKILL_AFFIX.perSkill} 个`,
+          weight: SKILL_AFFIX.weight / fit.length,
+        });
+      }
+    }
+  }
+
+  // 卡片 / 构筑路径上的技能名：三元素 > 组合技 > 技能本名
+  skillName(inst) {
+    return inst.triad ? inst.triad.name : inst.fusion ? inst.fusion.name : inst.def.name;
+  }
+
   // 选项结构：{ kind: 'weapon'|'passive'|'fusion'|'heal', id, material?, fusion?, level, isNew, name, desc, color, icon, weight, hint? }
   choices(n = 3) {
     const out = this.candidates().filter((c) => !this.banned.has(UpgradeSystem.keyOf(c)));
@@ -455,7 +494,7 @@ export class UpgradeSystem {
   // 灾变「窄选」（ES-DIFF-01）：去掉多出来的卡。先去被动 / 新技能，再去药水，再去技能升级；觉醒、融合 / 专精、锁定卡最后才动
   static trim(picked, count) {
     const rank = (c) => (c.lockedCard ? 9 : c.kind === 'awaken' || c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'triad' ? 8
-      : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'heal' ? 2 : 1);
+      : (c.kind === 'weapon' && !c.isNew) || c.kind === 'affix' ? 3 : c.kind === 'heal' ? 2 : 1);
     while (picked.length > count) {
       let j = 0;
       for (let k = 1; k < picked.length; k++) if (rank(picked[k]) <= rank(picked[j])) j = k;
@@ -493,6 +532,7 @@ export class UpgradeSystem {
     this.triadChoices(out);
     this.specChoices(out);
     this.awakenChoice(out);
+    this.affixChoices(out);
     const learning = this.learningCount();
     const newScale = learning >= 4 ? 0.25 : learning === 3 ? 0.55 : learning === 0 ? 1.2 : 1;
     const caps = this.caps();
@@ -646,6 +686,13 @@ export class UpgradeSystem {
       const match = valid.find(c => c.id === choice.id && c.material === choice.material && c.triad === choice.triad);
       if (!match || !this.weapons.triFuse(match.id, match.material, match.triad)) return false;
       if (this.extraMods) this.recalcPlayer();
+    } else if (choice.kind === 'affix') {
+      // 技能词缀（ES-AFFIX-01）：确认时重查资格
+      const valid = [];
+      this.affixChoices(valid);
+      const match = valid.find(c => c.id === choice.id && c.affix === choice.affix);
+      const inst = match && this.weapons.owned.get(match.id);
+      if (!inst || !inst.setAffix(match.affix)) return false;
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
     } else if (choice.kind === 'spec') {

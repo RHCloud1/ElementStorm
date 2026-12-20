@@ -297,7 +297,7 @@ export class HudScene extends Phaser.Scene {
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
     for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
     // T-024B：关名在时钟下面 (360,65)
-    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.solo ? '无尽挑战' : `第 ${st.n} 关 · ${st.title}`, {
+    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.solo ? '无尽挑战' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关 · ${st.title}`, {
       fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd',
     }).setOrigin(0.5).setStroke(CSS.void, 2);
     fitText(this.stageName, 260);
@@ -306,7 +306,7 @@ export class HudScene extends Phaser.Scene {
     const accent = '#' + st.accent.toString(16).padStart(6, '0');
     const banner = this.add.container(0, 0);
     const glow = this.add.image(GAME_WIDTH / 2, y, 'glow').setTint(st.accent).setBlendMode(ADD).setScale(5, 1.6).setAlpha(0.18);
-    const t1 = this.add.text(GAME_WIDTH / 2, y - 40, st.solo ? '无尽挑战 · 坚持越久奖励越多' : `第 ${st.n} 关`, { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0.5);
+    const t1 = this.add.text(GAME_WIDTH / 2, y - 40, st.solo ? '无尽挑战 · 坚持越久奖励越多' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关`, { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0.5);
     const t2 = this.add.text(GAME_WIDTH / 2, y + 12, st.title, {
       fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: accent,
     }).setOrigin(0.5).setPadding(24).setShadow(0, 0, accent, 18, false, true);

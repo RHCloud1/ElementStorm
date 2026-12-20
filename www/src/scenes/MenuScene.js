@@ -22,6 +22,8 @@ import { RES_FRAME } from './SkillBar.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 import { CALAMITIES, calamityOf, calamityOpen } from '../config/calamity.js';
+import { DAILY } from '../config/daily.js';
+import { Daily } from '../systems/daily.js';
 
 const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -95,6 +97,13 @@ export class MenuScene extends Phaser.Scene {
         .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
       this.calBtn.on('pointerup', () => { Sound.play('pick'); this.openCalamity(); });
       this.calLabel();
+    }
+    // 每日挑战（ES-MODE-01）：同样第 1 关通关后开放，放灾变下面（右边是标题）
+    if (Daily.open(Save)) {
+      const r = Daily.record(Save, Daily.key(Energy.now()));
+      this.dailyBtn = this.add.text(28, 132, r.cleared ? '每日 ✓' : '每日挑战', { fontFamily: FONT, fontSize: '24px', color: r.cleared ? CSS.uiDim : CSS.gold })
+        .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
+      this.dailyBtn.on('pointerup', () => { Sound.play('pick'); this.openDaily(); });
     }
 
     this.makeMainRow(cx, 236);
@@ -480,6 +489,67 @@ export class MenuScene extends Phaser.Scene {
     close.on('pointerup', () => this.closeSettings());
     layer.add(close);
     this.settingsLayer = layer;
+  }
+
+  // 每日挑战面板（ES-MODE-01）：今天的关卡 / 起始元素 / 灾变 / 规则 / 奖励 / 今日最佳 + 开始
+  openDaily() {
+    if (this.settingsLayer) return;
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const h = 700;
+    const top = cy - h / 2;
+    const key = Daily.key(Energy.now());
+    const d = Daily.of(key);
+    const r = Daily.record(Save, key);
+    const st = stageAt(d.stage);
+    const m = mainDef(d.main);
+    const el = m && (MAIN_ELEMENTS[m.el] || ELEMENTS[m.el]);
+    const cal = calamityOf(d.calamity);
+    const layer = this.add.container(0, 0).setDepth(100);
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.85).setOrigin(0, 0).setInteractive();
+    const box = this.add.rectangle(cx, cy, 680, h, HEX.uiPanel, 1).setStrokeStyle(2, HEX.uiBorder, 1);
+    const [, mo, da] = key.split('-').map(Number);
+    const title = this.add.text(cx, top + 50, `每日挑战 · ${mo}月${da}日`, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+    layer.add([dim, box, title]);
+    const rows = [
+      ['关卡', `第 ${d.stage} 关 · ${st.title}`],
+      ['起始元素', `${el ? el.name : ''} · ${WEAPONS[d.main].name}${m && !isMainUnlocked(m, Save) ? '（未解锁，试玩）' : ''}`],
+      ['灾变', `${cal.names.join('、')}（${cal.pts} 点）`],
+      ['奖励', r.claimed ? '今日已领' : `当天第一次通关 +${DAILY.reward} 金币`],
+      ['今日最佳', r.best ? `${formatTime(r.best)}${r.cleared ? ' · 已通关' : ''}` : '还没挑战'],
+    ];
+    this.dailyRows = rows; // 测试脚本读取
+    rows.forEach(([k, v], i) => {
+      const y = top + 130 + i * 62;
+      layer.add(this.add.text(cx - 290, y, k, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5));
+      const vt = this.add.text(cx + 290, y, v, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(1, 0.5);
+      if (vt.width > 440) vt.setScale(440 / vt.width);
+      layer.add(vt);
+    });
+    const rule = this.add.text(cx, top + 470, '今天所有人的关卡、起始元素、灾变和随机种子都一样\n不耗能量 · 不能复活 · 不记主线进度', { fontFamily: FONT, fontSize: '21px', color: CSS.uiDim, align: 'center', lineSpacing: 6 }).setOrigin(0.5);
+    const go = this.add.text(cx, top + 565, '开始挑战', { fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: CSS.gold, backgroundColor: '#2a2416', padding: { x: 36, y: 14 } })
+      .setOrigin(0.5).setInteractive({ useHandCursor: true });
+    go.on('pointerup', () => { this.closeSettings(); this.startDaily(); });
+    const close = this.add.text(cx, top + h - 45, '关闭', { fontFamily: FONT, fontSize: '28px', color: CSS.uiText }).setOrigin(0.5).setPadding(12)
+      .setInteractive({ useHandCursor: true });
+    close.on('pointerup', () => this.closeSettings());
+    layer.add([rule, go, close]);
+    this.settingsLayer = layer;
+  }
+
+  // 开每日挑战：有进行中的一局时先确认放弃；配置全按今天的日期键（GameScene 里用 Daily.of 展开）
+  startDaily(force = false) {
+    if (this.picked || !Daily.open(Save)) return false;
+    if (Save.run && !force) {
+      this.confirm('开始每日挑战会放弃进行中的一局，确定吗？', () => { Save.setRun(null, true); this.startDaily(true); });
+      return false;
+    }
+    if (force && Save.run) Save.setRun(null, true);
+    const d = Daily.of(Daily.key(Energy.now()));
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { stage: d.stage, main: d.main, daily: d.key });
+    return true;
   }
 
   closeSettings() {

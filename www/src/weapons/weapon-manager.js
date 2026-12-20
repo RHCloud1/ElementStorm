@@ -129,9 +129,17 @@ export class WeaponManager {
   }
 
   update(dt) {
+    const p = this.ctx.player;
     for (const w of this.owned.values()) {
-      w.update(dt);
-      if (w.absorbed) for (const a of w.absorbed) a.update(dt); // 被吸收的技能继续生效
+      // 技能词缀（ES-AFFIX-01）：这个技能更新期间玩家属性换成带词缀倍率的那份（中途 recalc 过就不换回旧的）
+      const base = w.affix ? p.stats : null;
+      if (base) p.stats = w.affixStats(base);
+      try {
+        w.update(dt);
+        if (w.absorbed) for (const a of w.absorbed) a.update(dt); // 被吸收的技能继续生效
+      } finally {
+        if (base && p.stats === w._afStats) p.stats = base;
+      }
     }
   }
 }
