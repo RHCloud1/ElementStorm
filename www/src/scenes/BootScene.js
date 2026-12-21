@@ -24,6 +24,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.image('storm-title', 'assets/storm-title.png');
+    this.load.image('storm-worlds', 'assets/storm-worlds.png');
     // 简单的加载条
     const w = 360;
     const x = (GAME_WIDTH - w) / 2;
