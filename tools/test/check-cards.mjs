@@ -84,7 +84,7 @@ const open = async (expr) => {
 const readLayout = () => page.evaluate(() => {
   const s = window.__ES.scene.getScene('LevelUp');
   // T-081：觉醒方向在底部面板（sheet.rows），返回按钮在面板底部
-  return { layout: s.layout, sheet: s.sheet ? { kind: s.sheet.kind, top: s.sheet.top, rows: s.sheet.rows } : null, back: s.backButton ? { y: s.backButton.y - 43, h: 86 } : null };
+  return { layout: s.layout, sheet: s.sheet ? { kind: s.sheet.kind, top: s.sheet.top, rows: s.sheet.rows } : null, back: s.hits.back ? { y: s.hits.back.y - s.hits.back.h / 2, h: s.hits.back.h } : null }; // hits 是最终位置（面板进场动画还在走）
 });
 const close = () => page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const s = gs.scene.get('LevelUp'); gs.scene.stop('LevelUp'); s.layout = null; });
 

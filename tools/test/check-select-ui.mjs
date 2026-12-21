@@ -144,6 +144,14 @@ try {
   R.aw = { s0: await ui() };
   await tapId('card0');
   R.aw.routes = (await ui()).sheet;
+  if (!R.aw.routes) {
+    R.aw.diag = await page.evaluate(() => {
+      const sm = window.__ES.scene, s = sm.getScene('LevelUp'), h = s.hits.card0;
+      const p = s.input.activePointer;
+      return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), picked: s.picked, pressed: s.pressed, jam: s.jam, since: s.time.now - s.openedAt, hand: s.choices.map((c) => c.kind + ':' + c.id + ':' + (c.routes ? c.routes.length : '-')),
+        h, ptr: { x: p.x, y: p.y, down: p.isDown, id: p.id }, over: s.input.hitTestPointer(p).map((o) => o.type), pending: sm.getScene('Game').xp.pending };
+    });
+  }
   await shot('route-list');
   await tapId('row0');
   R.aw.inspect = (await ui()).sheet;
