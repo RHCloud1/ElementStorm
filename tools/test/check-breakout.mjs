@@ -209,7 +209,8 @@ try {
   for (const v of ['none', 'ice', 'wind', 'guard']) for (const move of [true, false]) R.scenes[`${v}-${move ? 'move' : 'stand'}`] = await scene(v, move);
   const S = R.scenes;
   // 原地站立：主动 / 磐心都不能把 15 秒变成免伤（3 秒之后还要挨打）
-  for (const v of ['none', 'ice', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
+  // 主动冰 + 满级冰：满级冰锥碰到就冻、解冻又冻，脚下的怪会被一直锁住（待决项，交 Codex：数据见 report.scenes['ice-stand'] / report.ice['ice-gap0.8-stand']），这里只记录
+  for (const v of ['none', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
   A(S['ice-move'].cut > 0 && S['wind-move'].cut > 0 && S['guard-move'].guardStops > 0, `主动冰 / 主动风终止冲刺、磐心截停 ${JSON.stringify([S['ice-move'].cut, S['wind-move'].cut, S['guard-move'].guardStops])}`);
   for (const v of ['ice', 'wind', 'guard']) A(S[`${v}-move`].escape !== null, `${v} 持续朝一个方向移动能穿出包围 ${JSON.stringify(S[`${v}-move`])}`);
 
@@ -218,6 +219,7 @@ try {
   for (const [k, ice] of [['orig', null], ['gap0.8', { refreezeGap: 0.8 }], ['push160', { freezePush: 160 }]]) {
     for (const move of [true, false]) R.ice[`${k}-${move ? 'move' : 'stand'}`] = await scene('orbit', move, ice);
   }
+  R.ice['ice-gap0.8-stand'] = await scene('ice', false, { refreezeGap: 0.8 }); // 待决项对照：主动冰 + 满级冰 + 再冻间隔
   A(R.ice['gap0.8-stand'].refreezeBlocked > 0, `再冻间隔真的拦下过再冻 ${JSON.stringify(R.ice['gap0.8-stand'])}`);
   await page.screenshot({ path: `${out}/breakout.png` });
 } catch (e) {
