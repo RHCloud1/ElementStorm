@@ -159,12 +159,14 @@ export class LevelUpScene extends Phaser.Scene {
     this.subtitle = this.add.text(W / 2, this.noticeY, '', { fontFamily: FONT, fontSize: '24px', color: '#bcd0e4' }).setOrigin(0.5);
 
     // 第二根手指 / 移动过远 / 抬起：作废按下的控件（场景级事件在控件事件之后发）
-    this.input.on('pointerdown', (p) => { if (this.pressed && this.pressed.pid !== p.id) { this.dropPress(); this.jam = true; } });
+    this.inputLog = []; // 最近的触控记录（测试诊断）
+    this.input.on('pointerdown', (p) => { this.log('down', p); if (this.secondFinger(p)) { this.dropPress(); this.jam = true; } });
     this.input.on('pointermove', (p) => {
       const a = this.pressed;
-      if (a && a.pid === p.id && Math.hypot(p.x - a.x, p.y - a.y) > MOVE_CANCEL) this.dropPress();
+      if (a && a.pid === p.id && Math.hypot(p.x - a.x, p.y - a.y) > MOVE_CANCEL) { this.log('moved', p); this.dropPress(); }
     });
     this.input.on('pointerup', (p) => {
+      this.log('up', p);
       if (this.pressed && this.pressed.pid === p.id) this.dropPress();
       if (!this.input.manager.pointers.some((q) => q !== p && q.isDown)) this.jam = false;
     });
@@ -368,19 +370,33 @@ export class LevelUpScene extends Phaser.Scene {
   bindTap(obj, id, fn, feedback) {
     obj.setInteractive({ useHandCursor: true });
     obj.on('pointerdown', (p) => {
-      if (this.pressed && this.pressed.pid !== p.id) { this.dropPress(); this.jam = true; return; }
+      this.log('down', p, id);
+      if (this.secondFinger(p)) { this.dropPress(); this.jam = true; return; }
+      if (this.pressed && this.pressed.pid !== p.id) return; // 触控按着时的鼠标兼容事件：不理
       if (this.jam || this.picked || this.time.now - this.openedAt < ACCEPT_DELAY) return;
-      this.pressed = { id, pid: p.id, x: p.x, y: p.y, feedback };
+      this.pressed = { id, pid: p.id, touch: !!p.wasTouch, x: p.x, y: p.y, feedback };
       if (feedback) feedback(true);
     });
-    obj.on('pointerout', () => { if (this.pressed && this.pressed.id === id) this.dropPress(); });
+    obj.on('pointerout', (p) => { if (this.pressed && this.pressed.id === id && this.pressed.pid === p.id) { this.log('out', p, id); this.dropPress(); } });
     obj.on('pointerup', (p) => {
+      this.log('up', p, id);
       const a = this.pressed;
       if (!a || a.id !== id || a.pid !== p.id) return;
       this.dropPress();
       if (p.wasCanceled || this.picked || this.jam || this.time.now - this.openedAt < ACCEPT_DELAY) return; // touchcancel 也发 pointerup
       fn();
     });
+  }
+
+  // 另一根触控手指在已有按下时落下（鼠标兼容事件不算：触屏点一下浏览器可能补发鼠标事件）
+  secondFinger(p) {
+    const a = this.pressed;
+    return !!(a && a.pid !== p.id && a.touch && p.wasTouch);
+  }
+
+  log(type, p, id) {
+    this.inputLog.push(`${Math.round(this.time.now - this.openedAt)} ${type} ${id || ''} p${p.id}${p.wasTouch ? 't' : 'm'}${p.wasCanceled ? 'c' : ''} ${Math.round(p.x)},${Math.round(p.y)}`);
+    if (this.inputLog.length > 24) this.inputLog.shift();
   }
 
   dropPress() {

@@ -84,6 +84,7 @@ try {
   await tapId('back');
   R.normal.back = (await ui()).sheet;
   await tapId('card0');
+  R.normal.log = await page.evaluate(() => window.__ES.scene.getScene('LevelUp').inputLog.slice(-8));
   R.normal.closed = await waitClosed();
   R.normal.after = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { flame: gs.weapons.levelOf('flame'), pending: gs.xp.pending }; });
   const N = R.normal;
@@ -149,7 +150,7 @@ try {
       const sm = window.__ES.scene, s = sm.getScene('LevelUp'), h = s.hits.card0;
       const p = s.input.activePointer;
       return { scenes: sm.getScenes(true).map((x) => x.sys.settings.key), picked: s.picked, pressed: s.pressed, jam: s.jam, since: s.time.now - s.openedAt, hand: s.choices.map((c) => c.kind + ':' + c.id + ':' + (c.routes ? c.routes.length : '-')),
-        h, ptr: { x: p.x, y: p.y, down: p.isDown, id: p.id }, over: s.input.hitTestPointer(p).map((o) => o.type), pending: sm.getScene('Game').xp.pending };
+        h, ptr: { x: p.x, y: p.y, down: p.isDown, id: p.id }, log: s.inputLog, over: s.input.hitTestPointer(p).map((o) => o.type), pending: sm.getScene('Game').xp.pending };
     });
   }
   await shot('route-list');
