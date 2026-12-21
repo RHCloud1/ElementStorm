@@ -45,6 +45,7 @@ export class EnemyManager {
     this.recycleDist = 1000; // 由 spawner 设置
     this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方
     this.behaviors = null;   // systems/behaviors.js（GameScene 设置）：远程 / 自爆 / 冲刺 / 瞬移
+    this.dashGuard = null;   // (e, x0, y0) 冲刺怪每帧移动后调用（土专精「磐心」截停，weapons/guard.js 设置）
     this.buildup = null;     // systems/buildup.js（元素累积，Combat 创建后由 GameScene 设置）
   }
 
@@ -89,6 +90,7 @@ export class EnemyManager {
     e.chill = 0;
     e.chillTime = 0;
     e.frozen = 0;
+    e.thawAt = null;   // 上次解冻的状态时钟（T-082 再冻间隔）
     e.airborne = 0;
     e.poison = 0;
     e.poisonTime = 0;
@@ -220,7 +222,15 @@ export class EnemyManager {
         let mx = dx / d;
         let my = dy / d;
         let sp = e.speed * e.slowMul;
-        if (e.blindT > 0) {
+        // T-082：冲刺中免疫普通推拉 / 减速：把上一帧移动后到现在被外力挪动的位移还原（暗吸、风推、击退、推挤都走这里），惯性清零
+        if (e.dashing) {
+          if (e.dashPX !== null) { e.x = e.dashPX; e.y = e.dashPY; }
+          e.kbX = 0;
+          e.kbY = 0;
+          sp = e.speed;
+        }
+        const x0 = e.x, y0 = e.y;
+        if (e.blindT > 0 && !e.dashing) {
           // 致盲：看不见主角，朝随机方向晃晃悠悠地乱走
           e.blindA += (rand() - 0.5) * 6 * dt;
           mx = Math.cos(e.blindA);
@@ -240,6 +250,11 @@ export class EnemyManager {
         e.kbX *= decay;
         e.kbY *= decay;
         if (Math.abs(mx) > 0.05) e.facing = mx < 0 ? -1 : 1;
+        if (e.dashing) {
+          // 磐心截停（T-082）：按上一帧 → 这一帧的路径查，在接触扣血之前处理
+          if (this.dashGuard && !e.dashCut) this.dashGuard(e, x0, y0);
+          if (e.dashing) { e.dashPX = e.x; e.dashPY = e.y; }
+        }
       }
 
       const vis = e.x > vx0 && e.x < vx1 && e.y > vy0 && e.y < vy1;
@@ -304,7 +319,7 @@ export class EnemyManager {
       grid.queryCircle(px, py, p.radius, near);
       let maxDmg = 0;
       for (const e of near) {
-        if (e.frozen > 0 || e.airborne > 0 || e.stun > 0 || e.harmlessT > 0) continue; // 冻结、浮空、眩晕、被漩涡吸住的怪不造成伤害
+        if (e.frozen > 0 || e.airborne > 0 || e.stun > 0 || (e.harmlessT > 0 && !e.dashing)) continue; // 冻结、浮空、眩晕、被漩涡吸住的怪不造成伤害（冲刺中不吃「被吸住」的免伤）
         if (e.damage > maxDmg) maxDmg = e.damage;
       }
       if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0)) * (p.contactMul ?? 1), 'contact'); // 岩盾：碰撞伤害减免；contactMul：土专精「磐心」岩甲层

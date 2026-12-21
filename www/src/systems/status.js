@@ -36,6 +36,7 @@ export class StatusSystem {
     // 研修 Lv11～15 特性（T-043，局外成长，每局开局读一次）：水 = 基础潮湿时长（显式传时长的浸透等不变），冰 = 寒冷层保留时间（冻结门槛 / 时长不变）
     this.wetMul = studyTraitMul(Save, 'water');
     this.chillMul = studyTraitMul(Save, 'ice');
+    this.clock = 0; // 状态时钟（游戏时间，再冻间隔用）
     this.poisonMul = studyTraitMul(Save, 'poison'); // T-045：基础中毒持续（TRAITS.poison.time 的那一段；额外延时另加）
     // 灼烧火苗：往上飘、由大变小
     this.sand = combat.emitter('ember', 0xe0bf86, { speed: 40, life: 500, scale: 0.55 });
@@ -82,9 +83,9 @@ export class StatusSystem {
     e.shock = Math.max(e.shock, time);
   }
 
-  // 寒冷叠一层，叠满冻结
+  // 寒冷叠一层，叠满冻结。T-082：冲刺中免疫（不攒层，冲刺结束要新的命中才能冻）
   chill(e, stacks = 1) {
-    if (e.dead || e.frozen > 0) return;
+    if (e.dead || e.frozen > 0 || e.dashing) return;
     e.chill = Math.min(STATUS.chillMaxStacks, e.chill + stacks);
     e.chillTime = STATUS.chillTime * this.chillMul;
     this.emit(e, 'chill');
@@ -94,7 +95,7 @@ export class StatusSystem {
   // 击飞：浮空 time 秒（不能移动、不造成接触伤害），落地时受到 landDamage 伤害。
   // 浮空的高度用改变贴图原点实现（位置不变，碰撞/索敌照常）。已经浮空的不会再次击飞。
   knockup(e, time, landDamage, src) {
-    if (e.dead || e.airborne > 0) return false;
+    if (e.dead || e.airborne > 0 || e.dashing) return false; // T-082：冲刺中不吃风的击飞
     if (e.def.knockupImmune) { this.resisted(e); return false; }
     time *= e.ccMul; // 韧性：精英浮空时间缩短
     this.knockupCount = (this.knockupCount || 0) + 1; // 测试脚本读取
@@ -173,7 +174,7 @@ export class StatusSystem {
   // 冻结。韧性（用户：精英怪韧性更强）：精英 / Boss（frostMax > 0）不会被直接冻住，
   // 冻结效果先按"冻结秒数"累计冻结条，满了才冻结 frostFreeze 秒；冻结期间不累计，结束后从 0 重新累计
   freeze(e, time) {
-    if (e.dead) return;
+    if (e.dead || e.dashing) return; // T-082：冲刺中免疫被动冻结（主动冰先 endDash 再冻）
     if (e.frostMax > 0) {
       this.frostBuild(e, time);
       return;
@@ -183,7 +184,7 @@ export class StatusSystem {
 
   // 累计冻结条（精英 / Boss）；普通怪直接冻结
   frostBuild(e, amount) {
-    if (e.dead || e.frozen > 0) return;
+    if (e.dead || e.frozen > 0 || e.dashing) return;
     if (!(e.frostMax > 0)) return;
     e.frost += amount;
     e.frostIdle = 0;
@@ -204,9 +205,22 @@ export class StatusSystem {
     this.combat.showReaction(e, RESIST);
   }
 
-  applyFreeze(e, time) {
-    if (e.dead) return;
+  // force：主动冰（绕过再冻间隔）
+  applyFreeze(e, time, force = false) {
+    if (e.dead || e.dashing) return;
+    if (!force && !(e.frozen > 0) && STATUS.refreezeGap > 0 && e.thawAt != null && this.clock - e.thawAt < STATUS.refreezeGap) { // T-082 试验：解冻后短暂不能再冻
+      this.refreezeBlocked = (this.refreezeBlocked || 0) + 1;
+      return;
+    }
     if (!(e.frozen > 0)) {
+      this.freezes = (this.freezes || 0) + 1; // 测试读取
+      if (STATUS.freezePush > 0 && !e.boss) { // T-082 试验：冻结瞬间朝远离主角的方向小推一下（冻住后惯性照走）
+        const p = this.combat.player;
+        const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+        const k = STATUS.freezePush * (1 - (e.kbResist || 0));
+        e.kbX += (dx / d) * k;
+        e.kbY += (dy / d) * k;
+      }
       this.combat.freezeFx(e);
       Sound.play('freeze');
       const bus = this.combat.bus;
@@ -224,6 +238,7 @@ export class StatusSystem {
     e.chillTime = 0;
     if (e.frozen > 0) {
       e.frozen = 0;
+      e.thawAt = this.clock;
       e.ice.setVisible(false);
       this.combat.enemies.refreshTint(e);
     }
@@ -250,6 +265,7 @@ export class StatusSystem {
   }
 
   update(dt) {
+    this.clock += dt;
     const combat = this.combat;
     const list = combat.enemies.list;
     for (let i = list.length - 1; i >= 0; i--) {
@@ -302,6 +318,7 @@ export class StatusSystem {
       }
       if (e.frozen > 0) {
         e.frozen -= dt;
+        if (e.frozen <= 0) e.thawAt = this.clock;
         // 冰壳：罩在身上，快化开时闪烁
         const melt = e.frozen < 0.3 && Math.floor(e.frozen * 20) % 2 === 0 ? 0.4 : 0.85;
         e.ice.setVisible(true).setPosition(e.x, e.y).setScale((e.radius * 2.5) / 72).setAlpha(melt);

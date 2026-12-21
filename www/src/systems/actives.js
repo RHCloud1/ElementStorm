@@ -117,6 +117,7 @@ export class ActiveSkills {
     for (const e of gs.enemies.grid.queryCircle(p.x, p.y, R, this._near || (this._near = []))) {
       if (e.dead || e.boss || this.galeHit.has(e.serial)) continue;
       this.galeHit.add(e.serial);
+      if (gs.enemies.behaviors && gs.enemies.behaviors.endDash(e, 'gale')) this.stats.dashCut = (this.stats.dashCut || 0) + 1; // T-082：主动风终止冲刺，再按移动方向推开
       let dx = e.x - p.x;
       let dy = e.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -168,7 +169,10 @@ export class ActiveSkills {
         continue;
       }
       const time = e.elite ? a.eliteFreeze : a.freeze;
-      if (view.contains(e.x, e.y)) status.applyFreeze(e, time); // 屏内：带冻结特效
+      if (gs.enemies.behaviors && gs.enemies.behaviors.endDash(e, 'frost')) this.stats.dashCut = (this.stats.dashCut || 0) + 1; // T-082：主动冰立即终止冲刺并冻结
+      // T-082：施放后 passT 秒内可以穿过这次冻住的怪、不吃它们的接触伤害（冻结提前被打碎也一样）；其他怪 / 子弹照常
+      e.harmlessT = Math.max(e.harmlessT || 0, a.passT ?? 0.8);
+      if (view.contains(e.x, e.y)) status.applyFreeze(e, time, true); // 屏内：带冻结特效；force = 绕过再冻间隔
       else { // 屏外：只设状态，不放特效
         e.frozen = Math.max(e.frozen || 0, time);
         e.chill = 0;

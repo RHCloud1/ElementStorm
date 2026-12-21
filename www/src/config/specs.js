@@ -52,8 +52,9 @@ export const SPECS = {
   // 08 土 · 磐心：每次被撞后加一层岩甲，每层让碰撞伤害再 ×0.92，最多 3 层；3 秒没被撞开始每秒掉一层；不挡远程弹
   guard: {
     name: '磐心', el: 'earth',
-    desc: '每被撞一次叠一层岩甲（最多 3 层），每层碰撞伤害再 -8%；3 秒没被撞逐层消退，不挡子弹',
-    mods: { plateMul: 0.92, plateMax: 3, plateHold: 3, plateDecay: 1 },
+    desc: '冲向你的突进在身边 110 内被地刺截停（短晕并击退）；每被撞一次叠一层岩甲（最多 3 层），每层碰撞伤害再 -8%，3 秒没被撞逐层消退，不挡子弹',
+    // T-082 截停（REVIEW 试用值）：dashGuard 半径、dashGuardStun 眩晕秒数（× 韧性）、dashGuardKb 击退初速
+    mods: { plateMul: 0.92, plateMax: 3, plateHold: 3, plateDecay: 1, dashGuard: 110, dashGuardStun: 0.6, dashGuardKb: 520 },
   },
   // 09 毒 · 深蚀：敌人每进入一团新的毒沼额外叠 1 层中毒（单敌间隔 ≥ 0.5 秒），中毒时间 +1 秒；上限仍是 10 层
   trail: {
@@ -81,7 +82,7 @@ export const ACTIVE_SPECS = {
     name: '寒潮封界', el: 'ice', active: 'frost', short: '寒潮',
     desc: '主动：按下瞬间冻住全场敌人（普通 3 秒、精英 1.5 秒，首领只减速），冷却 32 秒',
     tip: '按右下的「寒潮」按钮：全场已经出现的敌人立刻冻住，普通怪 3 秒、精英 1.5 秒，首领只减速 1 秒。之后才出生的怪不受影响，已经飞出的子弹照常飞。冷却 32 秒，留到被围或首领召唤时用。',
-    act: { cd: 32, freeze: 3, eliteFreeze: 1.5, bossSlow: 0.2, bossSlowT: 1 },
+    act: { cd: 32, freeze: 3, eliteFreeze: 1.5, bossSlow: 0.2, bossSlowT: 1, passT: 0.8 }, // passT：T-082 施放后穿行免伤秒数（试用）
   },
 };
 for (const [id, c] of Object.entries(SPECS)) c.key = id;

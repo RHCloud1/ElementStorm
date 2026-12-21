@@ -2,7 +2,9 @@
 //   ranged   保持 keep 距离（太近后退、太远靠近、合适时横移），每 every 秒朝主角射 count 发弹（spread 扇形）
 //   exploder 冲到 trigger 距离内停下点引信（闪烁 + 预警圈），fuse 秒后爆炸：radius 内的主角受伤，自己死亡（算击杀）。
 //            引信期间被冻结 / 眩晕 / 击飞会打断，重新冲过来
-//   charger  每 every 秒，在 range 内时停下蓄力 windup 秒（地上画出冲刺路线），然后锁定方向以 dashSpeed 冲刺 dashTime 秒
+//   charger  每 every 秒，在 range 内时停下蓄力 windup 秒（地上画出冲刺路线），然后锁定方向以 dashSpeed 冲刺 dashTime 秒。
+//            T-082：蓄力时可冻结，控制期间蓄力暂停；冲刺中（e.dashing）免疫被动冻结 / 寒冷 / 减速 / 普通推拉（enemy-manager、status 处理），
+//            只有主动冰 / 主动风 / 土（地刺打断、磐心截停）能用 endDash() 终止，终止后不续跑
 //   blink    每 every 秒，离主角超过 minDist 时瞬移到主角身边 near 距离（落地 0.35 秒不造成碰撞伤害，给反应时间）
 // 控制（冻结 / 眩晕 / 浮空）期间行为计时暂停；致盲时由 enemy-manager 接管乱走。
 // enemy-manager 每帧对有 behavior 的敌人调用 steer() 得到移动方向和速度倍数；update() 处理敌方子弹和预警画面。
@@ -40,6 +42,9 @@ export class Behaviors {
     e.bSide = rand() < 0.5 ? -1 : 1;
     e.bX = 0;
     e.bY = 0;
+    e.dashing = false;  // T-082：正在冲刺（免疫被动控制）
+    e.dashCut = false;  // 这次冲刺已被截停过（磐心每次冲刺只截一次）
+    e.dashPX = null;    // 冲刺中上一帧移动后的位置（外力位移还原用）
   }
 
   // 返回本帧的移动 { x, y（单位方向）, s（速度倍数）}
@@ -84,19 +89,19 @@ export class Behaviors {
       }
       case 'charger': {
         if (e.bState === 1) {                       // 蓄力
-          if (cc) { e.bState = 0; e.bT = b.every * 0.5; break; }
           mv.s = 0;
-          e.bT -= dt;
           this._tele.push(e);
-          if (e.bT <= 0) { e.bState = 2; e.bT = b.dashTime; this.stats.dashes++; }
+          if (cc) break;                            // T-082：冻结 / 眩晕期间蓄力暂停（不重置，解除后接着蓄）
+          e.bT -= dt;
+          if (e.bT <= 0) { e.bState = 2; e.bT = b.dashTime; e.dashing = true; e.dashCut = false; e.dashPX = null; this.stats.dashes++; }
         } else if (e.bState === 2) {                // 冲刺
-          if (cc) { e.bState = 0; e.bT = b.every; break; }
+          if (cc) { this.endDash(e); break; }       // 只剩眩晕能走到这里（冻结 / 浮空在冲刺中被挡掉）
           mv.x = e.bX;
           mv.y = e.bY;
           mv.s = b.dashSpeed / e.speed;
           e.bT -= dt;
           if (fxRand() < 0.5) this.combat.burst(e.x, e.y, HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
-          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); }
+          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); e.dashing = false; e.dashPX = null; }
         } else if (!cc) {
           e.bT -= dt;
           if (e.bT <= 0 && d < b.range) {
@@ -123,11 +128,26 @@ export class Behaviors {
     return mv;
   }
 
+  // T-082：终止冲刺（主动冰 / 主动风 / 磐心截停 / 眩晕）。回到待机、重新计间隔，清掉冲刺惯性；不续跑、不补伤害。返回是否真的终止了
+  endDash(e, why) {
+    if (!e.dashing) return false;
+    const b = e.def.behavior;
+    e.bState = 0;
+    e.bT = b ? b.every : 1;
+    e.dashing = false;
+    e.dashPX = null;
+    e.kbX = 0;
+    e.kbY = 0;
+    this.stats.dashCut = (this.stats.dashCut || 0) + 1;
+    if (why) this.stats['cut_' + why] = (this.stats['cut_' + why] || 0) + 1;
+    return true;
+  }
+
   // 被土系技能打中：打断突进（用户 12-12：土的特殊效果给打断突进）
   interrupt(e) {
     const b = e.def.behavior;
     let did = false;
-    if (b.type === 'charger' && e.bState !== 0) { e.bState = 0; e.bT = b.every; did = true; }
+    if (b.type === 'charger' && e.bState !== 0) { this.endDash(e, 'earth'); e.bState = 0; e.bT = b.every; did = true; }
     else if (b.type === 'exploder' && e.bState === 1) { e.bState = 0; e.clearTint(); e.kbX *= 0.3; did = true; }
     else if (b.type === 'blink' && e.bT < b.every * 0.5) { e.bT = b.every; did = true; }
     if (did) {

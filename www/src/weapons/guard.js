@@ -104,6 +104,58 @@ export class Guard extends WeaponBase {
     this.updateFrostAura(dt);
     this.updateSpikes(dt);
     if (this.mod('plateMax', 0) > 0) this.updatePlates(dt);
+    // 磐心截停（T-082）：挂到敌人移动上（冲刺怪每帧移动后、接触扣血前调用）
+    const em = this.ctx.enemies;
+    if (em) {
+      const on = this.mod('dashGuard', 0) > 0 && player.alive;
+      if (on) em.dashGuard = this._dashGuard || (this._dashGuard = (e, x0, y0) => this.interceptDash(e, x0, y0));
+      else if (em.dashGuard === this._dashGuard) em.dashGuard = null;
+    }
+  }
+
+  /**
+   * 土专精「磐心」截停（T-082，Codex 战斗指导 12-21）：只拦冲向玩家的冲刺，每次冲刺一次；按上一帧 → 这一帧的路径查
+   * （低帧率一步跨过圈也拦得住），在接触扣血之前处理。截停：停在半径边上、终止冲刺、短晕、向外击退，触发方向冒一小排地刺。
+   * 多只同时到达分别截停，没有全局冷却；不叠岩甲；首领不拦；普通走路、飞行道具照常通过。
+   */
+  interceptDash(e, x0, y0) {
+    const { player, combat } = this.ctx;
+    if (e.boss || e.dashCut || !player.alive) return false;
+    const R = this.mod('dashGuard', 110);
+    const px = player.x, py = player.y;
+    if (e.bX * (px - x0) + e.bY * (py - y0) <= 0) return false; // 背着玩家冲：不拦
+    // 线段 (x0,y0)→(e.x,e.y) 到玩家的最近距离
+    const sx = e.x - x0, sy = e.y - y0;
+    const L2 = sx * sx + sy * sy;
+    let t = L2 > 0 ? ((px - x0) * sx + (py - y0) * sy) / L2 : 1;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x0 + sx * t, cy = y0 + sy * t;
+    if ((cx - px) ** 2 + (cy - py) ** 2 > R * R) return false;
+    // 停在进圈的那一点（起点已经在圈里就停在起点）
+    let ex = x0, ey = y0;
+    if ((x0 - px) ** 2 + (y0 - py) ** 2 > R * R && L2 > 0) {
+      const fx = x0 - px, fy = y0 - py;
+      const b = fx * sx + fy * sy, c = fx * fx + fy * fy - R * R;
+      const disc = b * b - L2 * c;
+      const k = disc > 0 ? Math.max(0, Math.min(1, (-b - Math.sqrt(disc)) / L2)) : t;
+      ex = x0 + sx * k;
+      ey = y0 + sy * k;
+    }
+    e.x = ex;
+    e.y = ey;
+    combat.enemies.behaviors.endDash(e, 'guard');
+    e.dashCut = true;
+    combat.status.stun(e, this.mod('dashGuardStun', 0.6));
+    const d = Math.hypot(ex - px, ey - py) || 1;
+    const kb = this.mod('dashGuardKb', 520) * (1 - (e.kbResist || 0)) * Math.min(1, e.ccMul ?? 1);
+    e.kbX = ((ex - px) / d) * kb;
+    e.kbY = ((ey - py) / d) * kb;
+    // 只在触发方向冒一小排地刺（三根，沿冲刺来向排开）
+    const ux = (ex - px) / d, uy = (ey - py) / d;
+    for (let i = 0; i < 3; i++) this.spawnSpike(px + ux * (R * 0.72 + i * 16) - uy * (i - 1) * 14, py + uy * (R * 0.72 + i * 16) + ux * (i - 1) * 14, i * 0.03);
+    combat.burst(ex, ey, this.mainColor, 6, 'ember', { speed: 160, life: 320, scale: 0.7 });
+    this.dashStops = (this.dashStops || 0) + 1; // 测试 / 战报读取
+    return true;
   }
 
   /**
@@ -417,6 +469,7 @@ export class Guard extends WeaponBase {
   }
 
   formStats() {
+    if (this.mod('dashGuard', 0) > 0) return `磐心截停 ${this.dashStops || 0} 次`;
     if (!(this.mod('ridgeSegs', 0) > 0)) return null;
     const s = `断层岩脊 ${this.ridgeCount || 0} 次，命中 ${this.ridgeHits || 0} 次`;
     return this.mod('ridgePeak', 0) > 0 ? `${s}，岩峰重击 ${this.peakHits || 0} 次` : s;
@@ -464,6 +517,7 @@ export class Guard extends WeaponBase {
 
   // 被融合消耗：清理画面；碰撞减伤保留（player.contactDR 不清零）
   destroy() {
+    if (this.ctx.enemies && this.ctx.enemies.dashGuard === this._dashGuard) this.ctx.enemies.dashGuard = null;
     this.waves.length = 0;
     for (const p of this.stones) {
       p.setVisible(false);
