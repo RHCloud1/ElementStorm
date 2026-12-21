@@ -79,10 +79,10 @@ export const STATUS = {
   poisonTick: 0.5,     // 中毒结算间隔
   blindSpeed: 0.55,    // 致盲（沙尘暴）：看不见主角，朝随机方向乱走的速度倍数
   blindVuln: 0.15,     // 致盲易伤：看不见、防不住，受到的伤害 +15%
-  // T-082 普通冰脱围试验（REVIEW，Codex 定）：0 = 原版。refreezeGap 解冻后多少秒内不能再冻（主动冰不受限）；
-  // freezePush 冻结瞬间朝远离主角方向的推力（tools/test/check-breakout.mjs 对照后再定）
+  // T-082 普通冰脱围（REVIEW，Codex 复核）：refreezeGap 解冻后多少秒内不能再冻（主动冰不受限）；freezePush 冻结瞬间朝远离主角方向的推力。
+  // check-breakout 15 秒对照（满级冰）：原版 移动损血 76 / 原地 216 / 冻结覆盖 64%；间隔 0.8：56 / 292 / 38%；外推 160：56 / 252 / 48% → 选外推
   refreezeGap: 0,
-  freezePush: 0,
+  freezePush: 160,
 };
 
 // 元素累积（用户：每种元素加一个累计值，满了触发效果；冰的已经有了 = 寒冷叠 3 层冻结，所以冰不在这里）。

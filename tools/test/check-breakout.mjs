@@ -170,7 +170,8 @@ try {
     await fresh();
     return page.evaluate(({ variant, move, ice }) => {
       const B = window.__B, gs = B.gs, p = B.p, beh = gs.enemies.behaviors;
-      Object.assign(B.STATUS, { refreezeGap: 0, freezePush: 0 }, ice || {});
+      window.__STATUS0 = window.__STATUS0 || { refreezeGap: B.STATUS.refreezeGap, freezePush: B.STATUS.freezePush }; // 游戏默认值
+      Object.assign(B.STATUS, window.__STATUS0, ice || {});
       // 起始激光 + 这一项对应的技能（无主动 = 只有激光；普通冰对照 = 激光 + 普通冰 Lv5）
       if (variant === 'ice' || variant === 'orbit') B.skill('orbit', 5, variant === 'ice' ? B.ACTIVE_SPECS.orbit : null);
       if (variant === 'wind') B.skill('tornado', 5, B.ACTIVE_SPECS.tornado);
@@ -216,10 +217,11 @@ try {
 
   // ---------- 3) 普通冰：原版 vs 再冻间隔 vs 冻结外推（只记录，结论写进汇报） ----------
   R.ice = {};
-  for (const [k, ice] of [['orig', null], ['gap0.8', { refreezeGap: 0.8 }], ['push160', { freezePush: 160 }]]) {
+  for (const [k, ice] of [['orig', { refreezeGap: 0, freezePush: 0 }], ['gap0.8', { refreezeGap: 0.8, freezePush: 0 }], ['push160', { refreezeGap: 0, freezePush: 160 }]]) {
     for (const move of [true, false]) R.ice[`${k}-${move ? 'move' : 'stand'}`] = await scene('orbit', move, ice);
   }
-  R.ice['ice-gap0.8-stand'] = await scene('ice', false, { refreezeGap: 0.8 }); // 待决项对照：主动冰 + 满级冰 + 再冻间隔
+  R.ice['ice-orig-stand'] = await scene('ice', false, { refreezeGap: 0, freezePush: 0 }); // 待决项对照：主动冰 + 满级冰，原版 / 再冻间隔
+  R.ice['ice-gap0.8-stand'] = await scene('ice', false, { refreezeGap: 0.8, freezePush: 0 });
   A(R.ice['gap0.8-stand'].refreezeBlocked > 0, `再冻间隔真的拦下过再冻 ${JSON.stringify(R.ice['gap0.8-stand'])}`);
   await page.screenshot({ path: `${out}/breakout.png` });
 } catch (e) {
