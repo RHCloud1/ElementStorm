@@ -125,7 +125,8 @@ try {
       const sm = window.__ES.scene;
       const lu = sm.getScene('LevelUp');
       const gs = sm.getScene('Game');
-      const r = { levelUp: lu.capLabel && lu.capLabel.text, newOffers: gs.upgrades.candidates().filter((c) => c.kind === 'weapon' && c.isNew).length };
+      lu.openLoad(); // T-081：容量说明在技能摘要展开页
+      const r = { levelUp: lu.capLabel && lu.capLabel.raw, newOffers: gs.upgrades.candidates().filter((c) => c.kind === 'weapon' && c.isNew).length };
       sm.stop('LevelUp');
       gs.xp.pending = 0;
       gs.scene.pause();

@@ -92,9 +92,11 @@ try {
     s.choose(g);
     const before = g.pairs.length;
     const card = g.pairs.find((c) => c.kind === 'fusion');
+    s.inspect(card, null); // T-081：屏蔽只在融合详情里
+    const minors = s.sheet ? s.sheet.minors : [];
     s.banPair(card);
     const g2 = s.choices.find((c) => c.pairs);
-    const r = { before, after: g2 ? g2.pairs.length : 0, subtitle: s.subtitle.text, page: s.fusionPage };
+    const r = { before, after: g2 ? g2.pairs.length : 0, subtitle: s.subtitle.text, undoBtn: !!(s.hits.undo && s.hits.undo.enabled), sheet: s.sheet && s.sheet.kind, minors };
     return r;
   });
   await page.waitForTimeout(400);
@@ -119,7 +121,7 @@ A(L.afterUndo && L.afterUndo.length === 1, 'logic: 撤销一组后它回到候�
 A(L.restored, 'logic: 屏蔽进快照');
 A(L.intercept && L.intercept.toward && L.intercept.awayAlive && L.intercept.n >= 1 && L.intercept.stat.includes('截光'), 'intercept: 光守截光打掉预计命中的子弹，远离的不管');
 const U = report.ui || {};
-A(U.before >= 2 && U.after === U.before - 1 && U.subtitle && U.subtitle.includes('本局已屏蔽') && U.subtitle.includes('撤销'), 'ui: 卡上屏蔽 → 去掉一组、提示可撤销');
+A(U.before >= 2 && U.after === U.before - 1 && U.subtitle && U.subtitle.includes('本局已屏蔽') && U.undoBtn && !U.sheet && U.minors.some((m) => m.includes('本局屏蔽此配方')), 'ui: 融合详情「本局屏蔽此配方」→ 去掉一组、回到手牌、提示可撤销');
 A(U.undo && U.undo.size === U.before && U.undo.blocked === 0, 'ui: 撤销恢复');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));

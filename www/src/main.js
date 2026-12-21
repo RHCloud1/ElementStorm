@@ -45,9 +45,7 @@ window.__esBack = () => {
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('LevelUp')) {
-    const ui = sm.getScene('LevelUp');
-    if (ui.mode) ui.setMode(null); // 锁定 / 放逐模式：取消
-    else if (!ui.detailOpen && (ui.routeCard || ui.fusionPage != null)) ui.closeRoutes();
+    sm.getScene('LevelUp').back(); // 底部面板逐层返回（T-081）；手牌上不做事（必须选或跳过）
     return true;
   }
   if (on('GameOver')) return true; // 必须在界面里选

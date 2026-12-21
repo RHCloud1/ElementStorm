@@ -83,7 +83,8 @@ const open = async (expr) => {
 };
 const readLayout = () => page.evaluate(() => {
   const s = window.__ES.scene.getScene('LevelUp');
-  return { layout: s.layout, back: s.backButton ? { y: s.backButton.y, h: s.backButton.height } : null };
+  // T-081：觉醒方向在底部面板（sheet.rows），返回按钮在面板底部
+  return { layout: s.layout, sheet: s.sheet ? { kind: s.sheet.kind, top: s.sheet.top, rows: s.sheet.rows } : null, back: s.backButton ? { y: s.backButton.y - 43, h: 86 } : null };
 });
 const close = () => page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const s = gs.scene.get('LevelUp'); gs.scene.stop('LevelUp'); s.layout = null; });
 
@@ -104,12 +105,17 @@ const checkGroup = (L, label) => {
     for (const key of ['hint', 'chip']) if (c[key] && hit(c.desc, c[key])) problems.push(`${tag}：正文和 ${key} 重叠`);
     if (c.hint && c.chip && hit(c.hint, c.chip)) problems.push(`${tag}：提示和详情重叠`);
     if (hit(c.title, c.desc)) problems.push(`${tag}：标题和正文重叠`);
-    maxDescLines = Math.max(maxDescLines, Math.round((c.desc.h + 6) / 35));
+    maxDescLines = Math.max(maxDescLines, c.descText ? c.descText.split('\n').length : 0);
     if (k > 0 && hit(L.layout[k - 1].card, c.card)) problems.push(`${tag}：和上一张卡重叠`);
   });
-  if (L.back) {
-    const last = L.layout[L.layout.length - 1].card;
-    if (L.back.y < last.y + last.h || L.back.y + L.back.h > H) problems.push(`${label}：返回按钮位置不对`);
+  if (L.sheet) {
+    const rows = L.sheet.rows;
+    rows.forEach((r, k) => {
+      if (!inside(r.box, { x: 0, y: L.sheet.top, w: W, h: H - L.sheet.top })) problems.push(`${label} · ${r.name}：方向越出面板`);
+      if (k > 0 && hit(rows[k - 1].box, r.box)) problems.push(`${label} · ${r.name}：和上一项重叠`);
+    });
+    const last = rows[rows.length - 1];
+    if (!L.back || L.back.y < last.box.y + last.box.h || L.back.y + L.back.h > H) problems.push(`${label}：返回按钮位置不对`);
   }
 };
 
@@ -138,8 +144,8 @@ try {
     await open(`(() => { const gs = window.__ES.scene.getScene('Game'); gs.scene.pause(); gs.scene.launch('LevelUp', { choices: [window.__routeCards[${r}]], level: 2, onPick: () => {} }); })()`);
     await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.choose(s.choices[0]); });
     const L = await readLayout();
-    if (L.layout.length !== 2 || !L.back) problems.push(`形态面板 ${r}：应有两张形态卡 + 返回`);
-    checkGroup(L, `形态面板 ${r}`);
+    if (!L.sheet || L.sheet.kind !== 'routes' || L.sheet.rows.length !== 2 || !L.back) problems.push(`形态面板 ${r}：应有两个方向 + 返回`);
+    else checkGroup({ layout: [], sheet: L.sheet, back: L.back }, `形态面板 ${r}`);
     if (r === 0) {
       await page.waitForTimeout(900);
       await page.screenshot({ path: `${out}/cards-routes.png` });

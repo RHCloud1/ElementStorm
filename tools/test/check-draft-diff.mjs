@@ -82,10 +82,19 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     r.a.tools0 = await page.evaluate(() => JSON.stringify(window.__ES.scene.getScene('Game').upgrades.tools));
     // 打开分组
     await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.choose(window.__pick[1]); });
-    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.layout && s.layout.some((c) => c.kind === 'fusion' && c.hintText); }, null, { timeout: 5000 });
+    // T-081：分组打开底部方向清单；点一项看详情（材料、腾出的格子）
+    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.sheet && s.sheet.kind === 'list'; }, null, { timeout: 5000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/draft-diff-融合组-${tag}.png` });
-    r.group = await readLayout(page);
+    r.group = await page.evaluate(() => {
+      const s = window.__ES.scene.getScene('LevelUp');
+      const rows = s.sheet.rows.map((x) => ({ name: x.name, sub: x.sub, go: x.go }));
+      const f = window.__pick[1].pairs.find((p) => p.kind === 'fusion');
+      s.inspect(f, () => s.openFusions(window.__pick[1], 0));
+      const ins = { kind: s.sheet.kind, desc: s.sheet.desc, ok: s.sheet.ok, minors: s.sheet.minors };
+      s.back();
+      return { rows, inspect: ins, backTo: s.sheet && s.sheet.kind };
+    });
     // 返回
     await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.closeRoutes(); });
     await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.layout && s.layout.length === 3 && s.layout[0].name === '潮汐环'; }, null, { timeout: 5000 });
@@ -107,18 +116,20 @@ for (const tag of ['360x640', '390x844']) {
   const r = report[tag] || {};
   const a = (r.a && r.a.cards) || [];
   const items = (d) => (d || '').split(/\n|　/);
-  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc).join('|') === '伤害 15 → 19|范围 230 → 250|冷却 2.2 → 2 秒|击退 220 → 240' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值、整项排行（${a[0] && a[0].desc}）`);
-  A(a[1] && a[1].icon === 'glyph' && a[1].hint && a[1].hint.includes('自选一组'), `${tag} 多配方分组入口不预设结果（${a[1] && a[1].icon} / ${a[1] && a[1].hint}）`);
+  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc).join('|') === '伤害 15 → 19|范围 230 → 250' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值，最多两项（${a[0] && a[0].desc}）`);
+  A(a[1] && a[1].tag === '查看 ›' && a[1].desc.includes('融合') && a[1].desc.includes('腾出 1 格') && a[1].icon === 'fusion', `${tag} 多配方分组入口只写种数和代价方向（${a[1] && a[1].tag} / ${a[1] && a[1].desc}）`);
   A(a[2] && a[2].tag === '新被动' && a[2].hint === '不占技能格' && a[2].icon === 'passive', `${tag} 新被动：不占技能格、被动图标`);
   A(r.a && r.a.cap && r.a.cap.includes('在场已满'), `${tag} 满格原因单独说明（${r.a && r.a.cap}）`);
-  const g = ((r.group && r.group.cards) || []).filter((c) => c.kind === 'fusion');
-  A(g.length >= 2 && g.every((c) => c.hint && c.hint.includes('腾出 1 格（在场 4/4 → 3/4）') && c.icon === 'fusion'), `${tag} 融合卡：腾出 1 格、融合图标（${g.map((c) => c.hint).join(' | ')}）`);
+  const g = (r.group && r.group.rows) || [];
+  const ins = (r.group && r.group.inspect) || {};
+  A(g.length >= 2 && g.every((x) => x.go === '融合 ›' && / \+ /.test(x.sub)), `${tag} 方向清单：每项写两项材料（${g.map((x) => x.sub).join(' | ')}）`);
+  A(ins.kind === 'inspect' && ins.desc.includes('腾出 1 格（在场 4/4 → 3/4）') && ins.ok === '确认融合' && ins.minors.some((m) => m.includes('本局屏蔽此配方')) && r.group.backTo === 'list', `${tag} 融合详情：材料、腾出 1 格、确认融合、屏蔽此配方；返回回到清单（${JSON.stringify(r.group && r.group.inspect)}）`);
   A(r.back && r.back.tools === r.a.tools0 && r.back.pending === 1 && !r.back.picked && r.back.count === 3, `${tag} 返回不扣工具次数、不扣升级`);
   A(r.pick && r.pick.level === 4 && r.pick.pending === 0 && r.pick.keys.length === 0, `${tag} 选卡真的升级、选项对象没被写字段`);
   const b = (r.b && r.b.cards) || [];
-  A(b[0] && b[0].tag === 'Lv.4 → 5' && b[0].desc.includes('伤害 19 → 24') && b[0].desc.split('\n').length >= 2, `${tag} 水 Lv4→5：基础值 + 满级说明（${b[0] && b[0].desc}）`);
-  A(b[1] && b[1].tag === '新 · Lv 1' && b[1].hint && b[1].hint.includes('占 1 个在场格') && b[1].icon === 'skill', `${tag} 新技能：占 1 个在场格`);
-  A(b[2] && b[2].tag === 'Lv.1 → 2' && b[2].desc === '所有伤害 +10% → 所有伤害 +20%' && b[2].hint === '不占技能格', `${tag} 被动升级：选前 → 选后`);
+  A(b[0] && b[0].tag === 'Lv.4 → 满级' && b[0].desc.includes('伤害 19 → 24') && b[0].desc.split('\n').length >= 2, `${tag} 水 Lv4→5：基础值 + 满级新能力（${b[0] && b[0].desc}）`);
+  A(b[1] && b[1].tag === '新技能 · 占 1 格' && b[1].icon === 'skill', `${tag} 新技能：占 1 格`);
+  A(b[2] && b[2].tag === '被动 Lv.1 → 2' && b[2].desc === '所有伤害 +10% → 所有伤害 +20%' && b[2].hint === '不占技能格', `${tag} 被动升级：选前 → 选后`);
 }
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));

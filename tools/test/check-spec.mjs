@@ -253,7 +253,8 @@ try {
     const spec = g.pairs.find((c) => c.kind === 'spec' && c.id === 'guard');
     if (!spec) return { noSpec: true, kinds: g.pairs.map((c) => c.kind + ':' + c.id) };
     s.openSpec(spec);
-    return { subtitle: s.subtitle.text, cards: s.layout.map((l) => l.kind), forfeits: spec.forfeits };
+    const sh = s.sheet || {};
+    return { kind: sh.kind, ok: sh.ok, desc: sh.desc, after: sh.after, specCard: s.specCard === spec, forfeits: spec.forfeits };
   });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/spec-confirm.png` });
@@ -294,7 +295,7 @@ A(H.cleared && H.cleared.kind === 'max' && H.restored && H.restored.kind === 'sp
 A(H.active && H.active.kind === 'active' && H.active.badge === 'cyan', 'T-019 / T-024A: 主动专精是青冠');
 A(H.pause === true, 'T-019: 暂停页显示专精名');
 const U = report.ui || {};
-A(U.subtitle && U.subtitle.includes('确认专精') && U.cards && U.cards.join() === 'spec', 'ui: 专精确认页');
+A(U.kind === 'inspect' && U.ok === '确认专精' && U.specCard && /专精名额/.test(U.desc) && (U.after || []).some((t) => /放弃|不放弃/.test(t)), 'ui: 专精详情写名额、放弃的配方，确认按钮「确认专精」');
 A(U.confirm && U.confirm.spec, 'ui: 确认后专精生效');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));

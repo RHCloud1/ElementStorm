@@ -102,20 +102,24 @@ try {
     gs.xp.pending = 1;
     window.__open();
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive() && window.__ES.scene.getScene('LevelUp').toolButtons, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive() && window.__ES.scene.getScene('LevelUp').footButtons, null, { timeout: 10000 });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 }); // 按游戏时间等过防误触延迟
   await page.screenshot({ path: `${out}/build-levelup-tools.png` });
   report.ui = await page.evaluate(async () => {
     const ui = window.__ES.scene.getScene('LevelUp');
-    const r = { tools: Object.keys(ui.toolButtons), cardsBottom: Math.max(...ui.layout.map((l) => l.card.y + l.card.h)), toolsTop: ui.toolButtons.refresh.y - ui.toolButtons.refresh.h / 2 };
+    const r = { tools: Object.keys(ui.footButtons), cardsBottom: Math.max(...ui.layout.map((l) => l.card.y + l.card.h)), toolsTop: ui.footButtons.roll.y - ui.footButtons.roll.h / 2 };
     const before = ui.choices.map((c) => c.name);
-    ui.tool('banish');
-    r.mode = ui.mode;
-    const target = ui.choices.find((c) => (c.kind === 'weapon' || c.kind === 'passive') && ui.draft.canUse('banish', c)); // T-079：已学没满的升级卡不能放逐
-    ui.choose(target);
+    // T-081：更多 → 选卡 → 本局排除（T-079：已学没满的升级卡不能排除）
+    ui.tool('more');
+    r.sheet = ui.sheet && ui.sheet.kind;
+    const target = ui.choices.find((c) => (c.kind === 'weapon' || c.kind === 'passive') && ui.draft.canUse('banish', c));
+    ui.openManage(target);
+    r.manage = ui.sheet && ui.sheet.rows.map((x) => x.name);
+    r.done = ui.manage(target, 'banish');
     r.changed = ui.choices.map((c) => c.name).join() !== before.join();
-    r.modeAfter = ui.mode;
+    r.mode = ui.sheet ? ui.sheet.kind : null;
     r.banishLeft = ui.draft.tools.banish;
+    r.undo = !!ui.undoState;
     return r;
   });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
@@ -202,7 +206,7 @@ try {
     const ui = window.__ES.scene.getScene('LevelUp');
     const gs = window.__ES.scene.getScene('Game');
     const kinds = ui.choices.map((c) => c.kind);
-    const tools = !!ui.toolButtons;
+    const tools = !!ui.footButtons;
     const pick = ui.choices.find((c) => c.kind === 'relic');
     ui.confirm(pick);
     const owned = [...gs.relics.owned];
@@ -298,9 +302,9 @@ A(D.noLockHeal, 'draft: 药水 / 觉醒卡不能锁定 / 放逐');
 A(D.skipGold && D.skipGold[0] === 2 && D.skipGold[1] === 2, 'draft: 跳过给 2 金币（D17）');
 A(D.restored, 'draft: 次数 / 放逐名单 / 锁定 / 构筑路径进快照');
 const U = report.ui || {};
-A(U.tools && U.tools.join() === 'refresh,lock,banish,skip', 'ui: 工具栏四个按钮');
-A(U.cardsBottom <= U.toolsTop, 'ui: 卡片不压工具栏');
-A(U.mode === 'banish' && U.changed && U.modeAfter === null && U.banishLeft === 1, 'ui: 放逐模式点卡 → 换卡、扣次数、退出模式');
+A(U.tools && U.tools.join() === 'more,roll,skip', 'ui: 底栏 更多 / 换一批 / 跳过');
+A(U.cardsBottom <= U.toolsTop, 'ui: 卡片不压底栏');
+A(U.sheet === 'more' && U.manage && U.manage.includes('本局排除') && U.done && U.changed && U.mode === null && U.banishLeft === 1 && U.undo, 'ui: 更多 → 本局排除 → 换卡、扣次数、回到手牌、可撤销');
 A(U.pendingAfterSkip === 0, 'ui: 跳过消耗这次升级');
 const L = report.relics || {};
 A(L.offer && L.offer.length === 3 && new Set(L.offer).size === 3 && L.offer.every((x) => x.startsWith('relic:')), 'relics: 三选一不重复');

@@ -70,14 +70,18 @@ try {
   R.ui = await page.evaluate(() => {
     const s = window.__ES.scene.getScene('LevelUp'), u = window.__ES.scene.getScene('Game').upgrades;
     const n0 = u.tools.banish;
-    s.setMode('banish');
     const vo = s.choices.find((c) => c.kind === 'weapon' && c.id === 'voidorb');
-    s.useOn(vo);
-    return { sub: s.subtitle.text, still: s.choices.some((c) => c.kind === 'weapon' && c.id === 'voidorb'), n0, n1: u.tools.banish };
+    // T-081：「更多」只列能管理的卡，虚空升级卡的动作里没有「本局排除」；强行调用也被拦下
+    s.openMore();
+    const listed = s.sheet.rows.map((r) => r.name);
+    s.openManage(vo);
+    const acts = s.sheet.rows.map((r) => r.name);
+    const done = s.manage(vo, 'banish');
+    return { sub: s.subtitle.text, still: s.choices.some((c) => c.kind === 'weapon' && c.id === 'voidorb'), n0, n1: u.tools.banish, listed, acts, done };
   });
   await page.screenshot({ path: `${out}/draft-guard-banish.png` });
-  A(R.ui.still && R.ui.n1 === R.ui.n0 && /不能放逐/.test(R.ui.sub), `界面拦截放逐 ${JSON.stringify(R.ui)}`);
-  await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.setMode(null); s.onPick({ kind: 'skip', id: 'skip' }); });
+  A(R.ui.still && R.ui.n1 === R.ui.n0 && R.ui.done === false && !R.ui.acts.includes('本局排除') && /不能排除/.test(R.ui.sub), `界面拦截排除 ${JSON.stringify(R.ui)}`);
+  await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.onPick({ kind: 'skip', id: 'skip' }); });
   await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 8000, polling: 50 }).catch(() => {});
 
   // 3) 旧快照：放逐名单里有虚空（旧版本放逐过）和已消耗的火 → 读档后虚空放回来，火仍然拿不到

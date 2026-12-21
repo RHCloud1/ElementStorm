@@ -93,15 +93,14 @@ Object.assign(report.flow, await page.evaluate(() => {
   const s = window.__ES.scene.getScene('LevelUp');
   const res = {};
   s.choose(s.choices[0]);
-  res.panel = s.layout.map((c) => c.name);
+  res.panel = s.sheet && s.sheet.kind === 'routes' ? s.sheet.rows.map((r) => r.name) : null; // T-081：觉醒方向在底部面板
   res.panelBack = !!s.backButton;
   res.pendingInPanel = gs.xp.pending;
   s.closeRoutes();
   res.backSame = JSON.stringify(s.layout.map((c) => c.name)) === JSON.stringify(window.__three);
   res.pendingAfterBack = gs.xp.pending;
   s.choose(s.choices[0]);
-  const def = s.cardLayer.length; // 形态卡 + 返回
-  res.panelItems = def;
+  res.panelItems = s.sheet ? s.sheet.rows.length : 0; // 两个方向
   return res;
 }));
 await page.waitForTimeout(1200); // 入场动画
@@ -362,7 +361,7 @@ A(R.routes && R.routes.unique && R.routes.starOk && R.routes.ids.length === 18, 
 A(R.routes && ['fire.defense', 'thunder.defense', 'earth.offense', 'light.defense'].every((x) => R.routes.alt.includes(x)), '新路线应为火守 / 电守 / 土攻 / 光守');
 const F = R.flow || {};
 A(F.cards === 1 && F.routes && F.routes.length === 2, '第一次觉醒只出一张二选一卡');
-A(F.panel && F.panel.length === 2 && F.panelBack, '形态面板：两张形态卡 + 返回');
+A(F.panel && F.panel.length === 2 && F.panelBack && F.panelItems === 2, '觉醒方向面板：两个方向 + 返回');
 A(F.backSame && F.pendingInPanel === 1 && F.pendingAfterBack === 1, '返回恢复原三张卡，不重抽、不扣升级');
 A(F.route === 'fire.defense' && F.awaken === 1 && F.pendingAfterPick === 0 && F.ember > 0, '确认守势后才消耗升级并生效');
 A(F.second && F.second.length === 1 && F.second[0].startsWith('fire.defense:回燃:false'), '二觉只出同一路线的下一档');

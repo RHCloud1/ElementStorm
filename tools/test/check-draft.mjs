@@ -49,30 +49,35 @@ try {
     s.choose(c);
   });
   await snap('pairs');
-  const next = await page.evaluate(() => {
-    const s = window.__ES.scene.getScene('LevelUp');
-    const b = s.backButton;
-    return [b.x + 215, b.y + 20];
-  });
-  await page.mouse.click(...next.map(n=>n*405/720));
-  const rect = await page.evaluate(() => {
-    const s = window.__ES.scene.getScene('LevelUp');
-    if (s.fusionPage !== 1 || s.layout.length < 1 || s.layout[0].kind !== 'fusion') throw Error('pagination');
-    return s.layout[0].card;
-  });
-  // Claude：按游戏时间等过 ACCEPT_DELAY 和入场动画（特效多了以后 CI 里游戏时间比真实时间慢，固定等 600 毫秒会偶尔点空）
-  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
-  // Claude：分步点击（移动 → 按下 → 抬起，每步之间等游戏走过两帧）。CI 约 20 帧 / 秒，一次 click 的三个事件可能挤在同一帧里，
-  // 偶发界面没选中卡（DIAG 里 armed=false、picked=false）。第一次没进游戏就记一笔再点一次，两次都不行才算失败。
+  // T-081：方向清单在底部面板，每页至多四项；「下一页」→ 第 2 页；回第 1 页点一项融合 → 详情 → 「确认融合」（真实鼠标点击）
   const frames = (n) => page.evaluate((n) => new Promise((ok) => { const g = window.__ES; const f0 = g.loop.frame; const t = () => (g.loop.frame - f0 >= n ? ok() : requestAnimationFrame(t)); t(); }), n);
-  const press = async () => {
-    const y = (rect.y + rect.h / 2) * 405 / 720;
-    await page.mouse.move(202, y);
+  const ready = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
+  // Claude：分步点击（移动 → 按下 → 抬起，每步之间等游戏走过两帧）。CI 约 20 帧 / 秒，一次 click 的三个事件可能挤在同一帧里
+  const clickHit = async (id) => {
+    await ready();
+    const h = await page.evaluate((id) => window.__ES.scene.getScene('LevelUp').hits[id], id);
+    if (!h || !h.enabled) throw Error('no control ' + id);
+    await page.mouse.move(h.x * 405 / 720, h.y * 405 / 720);
     await frames(2);
     await page.mouse.down();
     await frames(2);
     await page.mouse.up();
+    await frames(2);
   };
+  await clickHit('next');
+  const pg = await page.evaluate(() => {
+    const s = window.__ES.scene.getScene('LevelUp');
+    if (s.fusionPage !== 1 || !s.sheet || s.sheet.kind !== 'list' || !s.sheet.rows.length) throw Error('pagination ' + JSON.stringify({ page: s.fusionPage, sheet: s.sheet && s.sheet.kind }));
+    const g = s.choices.find((c) => c.pairs);
+    s.openFusions(g, 0);
+    const names = new Set(g.pairs.filter((p) => p.kind === 'fusion').map((p) => p.fusion.name));
+    return s.sheet.rows.findIndex((r) => names.has(r.name));
+  });
+  if (pg < 0) throw Error('no fusion row on page 1');
+  await clickHit('row' + pg);
+  const ins = await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.sheet && { kind: s.sheet.kind, ok: s.sheet.ok }; });
+  if (!ins || ins.kind !== 'inspect' || ins.ok !== '确认融合') throw Error('inspect ' + JSON.stringify(ins));
+  const press = () => clickHit('ok');
   await press();
   // Claude：偶发卡在这里，失败时记下当时的状态
   try {
