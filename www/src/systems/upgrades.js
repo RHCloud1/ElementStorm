@@ -614,7 +614,7 @@ export class UpgradeSystem {
       if (lv >= w.maxLevel(id)) continue;
       out.push({
         kind: 'weapon', id, level: lv + 1, isNew: lv === 0,
-        name: def.name, desc: lv === 0 ? def.desc : def.levels[lv].desc,
+        name: def.name, desc: lv === 0 ? def.desc : (def.pureLevels || def.levels)[lv].desc,
         color: def.element ? ELEMENTS[def.element].color : MAIN_ELEMENTS[def.mainElement].color, icon: def.icon,
         hint: lv === 0 ? this.newSkillHint(id) : null,
         weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew * newScale : CHOICE_WEIGHTS.weaponUpgrade,

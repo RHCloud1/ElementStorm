@@ -164,7 +164,7 @@ try {
     // 光「灼星」：专注更快、满专注加伤，三枚金菱
     const L = give('laser');
     L.drawFocusGems(p.x, p.y, 1, 0, 220, 1, true);
-    r.laser = { rate: +L.mod('rampRateMul', 1).toFixed(3), full: L.mod('focusFullMul', 1), gems: L.focusGems.filter((g) => g.visible).length };
+    r.laser = { rate: +L.mod('rampRateMul', 1).toFixed(3), max: L.mod('rampMaxMul', 1), tail: L.mod('rampTail', 0), full: L.mod('focusFullMul', 1), gems: L.focusGems.filter((g) => g.visible).length };
     return r;
   });
 
@@ -288,7 +288,7 @@ A(M.voidorb && M.voidorb.d2 < M.voidorb.d1 * 0.7 && M.voidorb.inner === 1.35 && 
 A(M.guard && M.guard.mul.join() === '0.92,0.8464,0.7787,0.7787' && M.guard.plates < 3, 'guard: 三层岩甲 ×0.92³，3 秒后逐层消退');
 A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.trail.s3 === 2 && Math.abs(M.trail.time - 5) < 1e-6, 'trail: 新毒斑额外叠层、间隔 0.5 秒、中毒多 1 秒');
 A(M.nova && M.nova.echoes >= 1, 'nova: 最后一道波后补近浪');
-A(M.laser && M.laser.rate === 1.429 && M.laser.full === 1.25 && M.laser.gems === 3, 'laser: 专注更快、满专注 ×1.25、三枚金菱');
+A(M.laser && M.laser.rate === 1.429 && M.laser.max === 1.5 && M.laser.tail === 0.15 && M.laser.full === 1 && M.laser.gems === 3, `laser: 灼星（T-083）第 7 秒 6 倍、之后每秒 +0.15、不再 ×1.25、三枚金菱 ${JSON.stringify(M.laser)}`);
 const H = report.hud || {};
 A(H.lv5 && H.lv5.kind === 'max' && H.lv5.badge === 'level' && H.lv5.level === 5 && H.spec && H.spec.kind === 'spec' && H.spec.badge === 'gold', 'T-019 / T-024A: Lv5（满级框 + 等级 5）转自动专精后底栏立即变金冠');
 A(H.cleared && H.cleared.kind === 'max' && H.restored && H.restored.kind === 'spec', 'T-019: 续局（快照恢复）后底栏一致');

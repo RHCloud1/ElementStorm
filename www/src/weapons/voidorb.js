@@ -69,7 +69,7 @@ export class VoidOrb extends WeaponBase {
 
   nearest() {
     const { player, enemies } = this.ctx;
-    const range = this.def.range * player.stats.areaMul;
+    const range = this.dv('range') * player.stats.areaMul;
     let best = null;
     let bestD = range * range;
     for (const e of enemies.list) {
@@ -94,7 +94,7 @@ export class VoidOrb extends WeaponBase {
       const e = list[(rand() * list.length) | 0];
       if (e.dead) continue;
       const d = Math.hypot(e.x - player.x, e.y - player.y);
-      if (d < HOLE_MIN || d > this.def.range) continue;
+      if (d < HOLE_MIN || d > this.dv('range')) continue;
       const n = grid.queryCircle(e.x, e.y, 120, tmp).length;
       if (n > bestN) { bestN = n; best = e; }
     }
@@ -345,8 +345,9 @@ export class VoidOrb extends WeaponBase {
         if (e.dead) continue;
         const next = b.hits.get(e);
         if (next !== undefined && b.age < next) continue;
-        b.hits.set(e, b.age + d.tick);
-        this.hit(e, b.dmg + e.maxHp * d.pct, b.x, b.y, 0, { small: true });
+        b.hits.set(e, b.age + this.dv('tick'));
+        this.hit(e, this.tickDamage(b, e), b.x, b.y, 0, { small: true });
+        this.ticks = (this.ticks || 0) + 1; // 测试读取
       }
 
       // 暗专精「坍缩」：消失前 tightenAt 秒把视界里的敌人再收拢一次（不额外叠生命比例伤害，Boss 除外，× 韧性）
@@ -458,6 +459,13 @@ export class VoidOrb extends WeaponBase {
     }
   }
 
+  // 每跳伤害：基础 + 最大生命 pct。T-083 纯暗：百分比部分最多 基础 × pctCap（基础随攻击成长，公共倍率在 hit 里只算一次）
+  tickDamage(b, e) {
+    const extra = e.maxHp * this.def.pct;
+    const cap = this.dv('pctCap');
+    return b.dmg + (cap ? Math.min(extra, b.dmg * cap) : extra);
+  }
+
   // 坍缩：视界附近的敌人被吸到中心并受到 3 倍伤害（+ 最大生命百分比）
   collapse(b) {
     const { grid, combat } = this.ctx;
@@ -469,7 +477,7 @@ export class VoidOrb extends WeaponBase {
       const k = 0.6 * (e.ccMul ?? 1);
       e.x += (b.x - e.x) * k;
       e.y += (b.y - e.y) * k;
-      this.hit(e, b.dmg * 3 + e.maxHp * this.def.pct * 3, b.x, b.y, 0);
+      this.hit(e, this.tickDamage(b, e) * 3, b.x, b.y, 0); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);
     combat.burst(b.x, b.y, pal.core, 12, 'spark', { speed: 260, life: 320, scale: 0.8 });

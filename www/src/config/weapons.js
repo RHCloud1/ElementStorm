@@ -24,6 +24,15 @@ export const WEAPONS = {
       { dps: 130, range: 360, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +20' },
       { dps: 169, range: 390, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
     ],
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯光结算 0.2 → 0.1（每秒伤害不变）、满级射程 390 → 440，低级按 +30 补平；融合光束仍用上面的表
+    pure: { tick: 0.1 },
+    pureLevels: [
+      { dps: 64,  range: 320, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 350, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +30' },
+      { dps: 104, range: 380, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +30' },
+      { dps: 130, range: 410, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +30' },
+      { dps: 169, range: 440, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
+    ],
   },
 
   // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
@@ -63,6 +72,16 @@ export const WEAPONS = {
       { damage: 18, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
       { damage: 22, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
       { damage: 28, cooldown: 0.7, count: 1, radius: 64, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
+    ],
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯暗结算 0.3 → 0.6、基础 ×1.25（满级 28 → 35）、投放距离 420 → 350；
+    // 每跳 = 基础 + min(最大生命 × 2%，基础 × pctCap)，坍缩 = 封顶后整跳 × 3。吸力 / 持续 / 空档不变。融合仍用上面的表和原百分比
+    pure: { tick: 0.6, range: 350, pctCap: 3 },
+    pureLevels: [
+      { damage: 15, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限）并把周围的怪吸过来' },
+      { damage: 19, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
+      { damage: 23, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
+      { damage: 28, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
+      { damage: 35, cooldown: 0.7, count: 1, radius: 64, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
     ],
   },
 
@@ -250,6 +269,15 @@ export const WEAPONS = {
       { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 86, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
       { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 90, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯土震地间隔 ×0.75（满级 3.2 → 2.4）、每击同比例下调（36 → 27），每级每秒伤害不变；
+    // 三段间隔 0.3、接触减伤不变。融合仍用上面的表
+    pureLevels: [
+      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 75, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 78, desc: '碰撞伤害 -16%，伤害 +3' },
+      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 82, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 86, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
+      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 90, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+    ],
   },
 
   // 土 · 裂地（R4 第一版，用户希望土往防御方向发展 → 改用岩盾；代码保留，不进选项）
@@ -352,6 +380,16 @@ export const WEAPONS = {
       { damage: 32, cooldown: 0.88, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
       { damage: 39, cooldown: 0.8, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
       { damage: 48, cooldown: 0.72, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
+    ],
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯电首次索敌 420 → 600（优先屏幕内）、跳跃 190 → 220、冷却 ×0.833（满级 0.72 → 0.6）、
+    // 伤害同比例下调（满级 48 → 40），每级每秒伤害不变；双链、每链 7 个、去重、0.88 衰减不变。融合仍用上面的表
+    pure: { range: 600, bounceRange: 220 },
+    pureLevels: [
+      { damage: 19, cooldown: 0.96, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
+      { damage: 23, cooldown: 0.79, targets: 4, chains: 1, desc: '伤害 +4，弹跳 +1' },
+      { damage: 27, cooldown: 0.73, targets: 5, chains: 1, desc: '弹跳 +1，冷却缩短' },
+      { damage: 33, cooldown: 0.67, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
+      { damage: 40, cooldown: 0.6, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
     ],
   },
 

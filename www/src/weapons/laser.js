@@ -95,7 +95,7 @@ export class Laser extends WeaponBase {
     const ps = player.stats;
     const count = Math.min(MAX_BEAMS, 1 + this.mod('beamsAdd', 0));
     const pierce = Math.min(MAX_PIERCE, s.pierce + this.mod('pierceAdd', 0));
-    const tick = this.def.tick * ps.cooldownMul;
+    const tick = this.dv('tick') * ps.cooldownMul; // T-083：纯光 0.1（伤害按间隔折算，每秒伤害不变）
     const dmg = s.dps * tick * ps.damageMul;
     const w = s.width * this.mod('widthMul', 1);
     const range = this.range;
@@ -152,8 +152,14 @@ export class Laser extends WeaponBase {
       // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
       b.focusT = (b.focusT || 0) + dt;
       const rampMax = this.def.rampMax * this.mod('rampMaxMul', 1);
-      const ramp = s.ramp ? Math.min(rampMax, 1 + this.def.rampRate * this.mod('rampRateMul', 1) * b.focusT) : 1;
-      // 光专精「灼星」（ES-SPEC-01）：满专注后这一束直伤 ×focusFullMul
+      const rate = this.def.rampRate * this.mod('rampRateMul', 1);
+      // T-083 灼星：到顶（rampMax）之后每秒再 +rampTail 倍、不封顶；画面亮度 / 粗细按 rampMax 封顶（vramp）
+      const tail = this.mod('rampTail', 0);
+      const knee = (rampMax - 1) / rate;
+      const ramp = !s.ramp ? 1 : tail > 0 && b.focusT > knee ? rampMax + tail * (b.focusT - knee) : Math.min(rampMax, 1 + rate * b.focusT);
+      const vramp = Math.min(ramp, rampMax);
+      b.ramp = ramp; // 测试读取
+      // 旧灼星的满专注直伤 ×focusFullMul（T-083 取消，mod 不再给；留着兼容别的来源）
       const fullMul = s.ramp && ramp >= rampMax - 1e-6 ? this.mod('focusFullMul', 1) : 1;
 
       // 结算伤害：目标 + 光束上穿透的敌人（光束不击退，数字用小号避免刷屏）
@@ -185,10 +191,10 @@ export class Laser extends WeaponBase {
       const ang = Math.atan2(uy, ux);
       const flicker = 0.88 + fxRand() * 0.24;
       const sx = len / BEAM_TEX_W;
-      const rw = w * (1 + (ramp - 1) * 0.18); // 专注越久光束越粗
+      const rw = w * (1 + (vramp - 1) * 0.18); // 专注越久光束越粗（到顶封顶）
       // 起手强化仅用于纯光显示，专注升高后收敛。rw 仍按原值参与挡弹。
-      const shine = this.id === 'laser' && !this.fused && !this.fusion ? Math.max(0, 1 - (ramp - 1) / 3) : 0;
-      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + .08 * shine + (ramp - 1) * 0.08));
+      const shine = this.id === 'laser' && !this.fused && !this.fusion ? Math.max(0, 1 - (vramp - 1) / 3) : 0;
+      b.bloom.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 2.4 * flicker).setAlpha(Math.min(0.55, 0.3 + .08 * shine + (vramp - 1) * 0.08));
       // 第六轮评审：纯光白芯 2.3 → 3.25、金色中层 4.4 → 6（×1.41 / ×1.36），融合光束不变
       const pure = this.id === 'laser' && !this.fused && !this.fusion;
       b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker * (1 + .15 * shine) * (pure ? 1.36 : 1)).setAlpha(0.95);
@@ -201,7 +207,7 @@ export class Laser extends WeaponBase {
         art.draw(b, px, py, ang, len, dist, rw, this.time, this.mod('pullWidth', 120) * ps.areaMul);
       }
       if (fxRand() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
-      if (i === 0 && this.spec && s.ramp) this.drawFocusGems(px, py, ux, uy, dist, (ramp - 1) / Math.max(0.001, rampMax - 1), fullMul > 1);
+      if (i === 0 && this.spec && s.ramp) this.drawFocusGems(px, py, ux, uy, dist, (vramp - 1) / Math.max(0.001, rampMax - 1), ramp >= rampMax - 1e-6);
       if (fireCone) this.drawFire(b, t, ang);
       if (this.mod('bladeRing', 0) > 0) this.drawRing(b, t, dt);
       if (this.mod('frostRing', false)) this.drawFrost(b, t, dt);

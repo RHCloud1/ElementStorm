@@ -25,7 +25,8 @@ const STATS = [
 const fmtStat = (v, unit) => (unit === '%' ? `${Math.round(v * 100)}%` : `${+(+v).toFixed(2)}${unit ? ' ' + unit : ''}`);
 export function statDiff(id, level) {
   const def = WEAPONS[id];
-  const a = def && def.levels[level - 2], b = def && def.levels[level - 1];
+  const L = def && (def.pureLevels || def.levels); // T-083：升级卡对应的都是没融合的技能
+  const a = L && L[level - 2], b = L && L[level - 1];
   if (!a || !b) return [];
   const out = [];
   for (const [k, label, unit] of STATS) {

@@ -148,8 +148,20 @@ export class WeaponBase {
     return r && r[key] !== undefined ? r[key] : fallback;
   }
 
+  // T-083：纯技能（没有融合 / 吸收）读 def.pureLevels 和 def.pure 覆盖值；融合照旧读 levels / def，融合系数不变
+  get pure() {
+    return !this.fusion && !this.fused && !this.triad;
+  }
+
   get stats() {
-    return this.def.levels[this.level - 1];
+    const L = this.def.pureLevels && this.pure ? this.def.pureLevels : this.def.levels;
+    return L[this.level - 1];
+  }
+
+  // 技能级常数（tick / range / bounceRange …）：纯技能优先 def.pure
+  dv(key) {
+    const p = this.def.pure;
+    return p && this.pure && p[key] !== undefined ? p[key] : this.def[key];
   }
 
   get palette() {

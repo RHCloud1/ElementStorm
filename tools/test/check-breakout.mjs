@@ -185,7 +185,7 @@ try {
       B.dir = move ? { x: 1, y: 0 } : { x: 0, y: 0 };
       let frozenFrames = 0, frames = 0, escape = null, hitsAt = [];
       let last = c0;
-      for (let f = 0; f < 240; f++) {
+      for (let f = 0; f < 450; f++) { // 15 秒：主动冰冷却 32 秒，期间冰狼再冲几轮
         if (f === 21 && variant !== 'none' && variant !== 'guard') { gs.actives.cd = 0; gs.actives.trigger(); } // 0.7 秒：冲刺途中按主动
         B.step(1);
         const list = gs.enemies.list.filter((e) => !e.dead);
@@ -208,7 +208,7 @@ try {
   R.scenes = {};
   for (const v of ['none', 'ice', 'wind', 'guard']) for (const move of [true, false]) R.scenes[`${v}-${move ? 'move' : 'stand'}`] = await scene(v, move);
   const S = R.scenes;
-  // 原地站立：主动 / 磐心都不能把 8 秒里的后半段变成免伤（3 秒之后还要挨打）
+  // 原地站立：主动 / 磐心都不能把 15 秒变成免伤（3 秒之后还要挨打）
   for (const v of ['none', 'ice', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
   A(S['ice-move'].cut > 0 && S['wind-move'].cut > 0 && S['guard-move'].guardStops > 0, `主动冰 / 主动风终止冲刺、磐心截停 ${JSON.stringify([S['ice-move'].cut, S['wind-move'].cut, S['guard-move'].guardStops])}`);
   for (const v of ['ice', 'wind', 'guard']) A(S[`${v}-move`].escape !== null, `${v} 持续朝一个方向移动能穿出包围 ${JSON.stringify(S[`${v}-move`])}`);

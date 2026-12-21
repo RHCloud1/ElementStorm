@@ -111,11 +111,11 @@ const measure = () => page.evaluate(async () => {
     const { TRAITS } = await import('./src/config/elements.js');
     r.arcMul = gs.combat.traits.arcMul;
     const clear = () => { gs.enemies.pool.forEachActive((e) => { e.dead = true; gs.enemies.pool.release(e); }); gs.enemies.grid.clear(); };
-    const jump = (ch, k) => { clear(); ch._hit.clear(); const B = ch.def.bounceRange * p.stats.areaMul; const e = mk(B * k, 0); return !!ch.nextTarget(p.x, p.y) && ch.nextTarget(p.x, p.y) === e; };
+    const jump = (ch, k) => { clear(); ch._hit.clear(); const B = ch.dv('bounceRange') * p.stats.areaMul; const e = mk(B * k, 0); return !!ch.nextTarget(p.x, p.y) && ch.nextTarget(p.x, p.y) === e; };
     let ch = fresh('chain');
     r.jump = { in106: jump(ch, 1.06), out109: jump(ch, 1.09), in99: jump(ch, 0.99) };
     clear(); ch._hit.clear();
-    const F = ch.def.range * p.stats.areaMul; const fe = mk(F * 1.03, 0);
+    const F = ch.dv('range') * p.stats.areaMul; const fe = mk(F * 1.03, 0);
     r.firstOut = ch.firstTarget() === fe;
     ch.fuse('ice', pairByKey('ice+thunder'));
     r.jumpFusion = { in106: jump(ch, 1.06), out109: jump(ch, 1.09) };
