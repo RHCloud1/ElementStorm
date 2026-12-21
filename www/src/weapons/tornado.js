@@ -219,7 +219,7 @@ export class Tornado extends WeaponBase {
           if (o !== e && !o.dead && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < st.near * st.near) s++;
         }
         if (e.burnTime > 0 || e.poison > 0 || e.wet > 0 || e.chill > 0 || e.shock > 0) s += st.statusW;
-        for (const o of aims) if (o !== t && (o.aimX - e.x) ** 2 + (o.aimY - e.y) ** 2 < st.split * st.split) s *= 0.4; // 分路
+        for (const o of aims) if (o !== t && (o.aimX - e.x) ** 2 + (o.aimY - e.y) ** 2 < st.split * st.split) s = 0; // 分路：别的风已经瞄着这一团就不选（没有别的目标时保持原来散开的方向）
         const dx = e.x - t.x, dy = e.y - t.y;
         if (dx * hx + dy * hy < -20) s *= 0.3; // 身后的怪：不太值得掉头
         if (s > bestS) { bestS = s; best = e; }
