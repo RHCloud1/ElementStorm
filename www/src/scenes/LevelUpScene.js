@@ -477,7 +477,7 @@ export class LevelUpScene extends Phaser.Scene {
     for (const para of String(text).split('\n')) {
       let cur = '';
       for (const t of para.match(/[A-Za-z0-9.+\-×%/~]+|\s+|[\s\S]/g) || []) {
-        if (Wd(cur + t) <= width) {
+        if (Wd(cur + t) <= width || (cur && /^[，。、；：）」』！？…%]$/.test(t))) { // 标点不放行首（允许略超一点）
           cur += t;
           continue;
         }
