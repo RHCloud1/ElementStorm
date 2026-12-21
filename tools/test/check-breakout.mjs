@@ -210,8 +210,8 @@ try {
   for (const v of ['none', 'ice', 'wind', 'guard']) for (const move of [true, false]) R.scenes[`${v}-${move ? 'move' : 'stand'}`] = await scene(v, move);
   const S = R.scenes;
   // 原地站立：主动 / 磐心都不能把 15 秒变成免伤（3 秒之后还要挨打）
-  // 主动冰 + 满级冰：满级冰锥碰到就冻、解冻又冻，脚下的怪会被一直锁住（待决项，交 Codex：数据见 report.scenes['ice-stand'] / report.ice['ice-gap0.8-stand']），这里只记录
-  for (const v of ['none', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
+  // 主动冰 + 满级冰：原版会把脚下的怪一直锁住（report.ice['ice-orig-stand'] 15 秒 0 损血）；冻结外推 160（现默认）把冻住的怪推出冰锥环，锁被打破
+  for (const v of ['none', 'ice', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
   A(S['ice-move'].cut > 0 && S['wind-move'].cut > 0 && S['guard-move'].guardStops > 0, `主动冰 / 主动风终止冲刺、磐心截停 ${JSON.stringify([S['ice-move'].cut, S['wind-move'].cut, S['guard-move'].guardStops])}`);
   for (const v of ['ice', 'wind', 'guard']) A(S[`${v}-move`].escape !== null, `${v} 持续朝一个方向移动能穿出包围 ${JSON.stringify(S[`${v}-move`])}`);
 
