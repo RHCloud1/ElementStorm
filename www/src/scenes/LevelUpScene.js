@@ -511,9 +511,9 @@ export class LevelUpScene extends Phaser.Scene {
     const maxLines = Math.max(1, Math.floor((h - 100) / LINE_H));
     const probe = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '26px' }).setVisible(false);
     const lines = v.stats.map((s) => ({ text: s, stat: true }));
-    if (v.desc) for (const l of this.wrapLines(probe, v.desc, TEXT_W)) lines.push({ text: l });
+    if (v.desc) for (const l of this.wrapLines(probe, v.desc, TEXT_W - 26)) lines.push({ text: l }); // 留一个标点的余量（标点不放行首）
     probe.setFontSize(24);
-    let hint = v.hint ? this.wrapLines(probe, v.hint, TEXT_W) : [];
+    let hint = v.hint ? this.wrapLines(probe, v.hint, TEXT_W - 24) : [];
     let overflow = hint.length > 1;
     hint = hint.slice(0, 1);
     const room = maxLines - hint.length;
