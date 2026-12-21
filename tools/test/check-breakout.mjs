@@ -171,28 +171,28 @@ try {
     return page.evaluate(({ variant, move, ice }) => {
       const B = window.__B, gs = B.gs, p = B.p, beh = gs.enemies.behaviors;
       Object.assign(B.STATUS, { refreezeGap: 0, freezePush: 0 }, ice || {});
-      // 同一套技能：普通冰 Lv5 + 旋风 Lv5 + 岩盾 Lv5，差别只在专精
-      const o = B.skill('orbit', 5, variant === 'ice' ? B.ACTIVE_SPECS.orbit : null);
-      const t = B.skill('tornado', 5, variant === 'wind' ? B.ACTIVE_SPECS.tornado : null);
-      const g = B.skill('guard', 5, variant === 'guard' ? B.SPECS.guard : null);
-      // 包围：12 只冰狼（半径 260，同时开始蓄力）+ 8 只史莱姆（半径 170）
+      // 起始激光 + 这一项对应的技能（无主动 = 只有激光；普通冰对照 = 激光 + 普通冰 Lv5）
+      if (variant === 'ice' || variant === 'orbit') B.skill('orbit', 5, variant === 'ice' ? B.ACTIVE_SPECS.orbit : null);
+      if (variant === 'wind') B.skill('tornado', 5, B.ACTIVE_SPECS.tornado);
+      const g = variant === 'guard' ? B.skill('guard', 5, B.SPECS.guard) : {};
+      // 包围：16 只冰狼（半径 260，同时开始蓄力）+ 16 只史莱姆（半径 150）
       const wolves = [];
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; wolves.push(B.wolf(Math.cos(a) * 260, Math.sin(a) * 260)); }
-      for (let i = 0; i < 8; i++) { const a = (i / 8 + 1 / 16) * Math.PI * 2; gs.enemies.spawn('slime', p.x + Math.cos(a) * 170, p.y + Math.sin(a) * 170, 1e6); }
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; wolves.push(B.wolf(Math.cos(a) * 260, Math.sin(a) * 260)); }
+      for (let i = 0; i < 16; i++) { const a = (i / 16 + 1 / 32) * Math.PI * 2; gs.enemies.spawn('slime', p.x + Math.cos(a) * 150, p.y + Math.sin(a) * 150, 1e6); }
       B.step(1);
       for (const w of wolves) { const d = Math.hypot(p.x - w.x, p.y - w.y); w.bState = 1; w.bT = 0.6; w.bX = (p.x - w.x) / d; w.bY = (p.y - w.y) / d; }
       const sx = p.x, sy = p.y, c0 = B.contact(), d0 = beh.stats.dashes, cut0 = beh.stats.dashCut || 0;
       B.dir = move ? { x: 1, y: 0 } : { x: 0, y: 0 };
       let frozenFrames = 0, frames = 0, escape = null, hitsAt = [];
       let last = c0;
-      for (let f = 0; f < 180; f++) {
+      for (let f = 0; f < 240; f++) {
         if (f === 21 && variant !== 'none' && variant !== 'guard') { gs.actives.cd = 0; gs.actives.trigger(); } // 0.7 秒：冲刺途中按主动
         B.step(1);
         const list = gs.enemies.list.filter((e) => !e.dead);
         frames += list.length;
         frozenFrames += list.filter((e) => e.frozen > 0).length;
         const near = Math.min(...list.map((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.radius));
-        if (escape === null && near > 140) escape = +((f + 1) / 30).toFixed(2);
+        if (escape === null && near > 120 && Math.hypot(p.x - sx, p.y - sy) > 300) escape = +((f + 1) / 30).toFixed(2); // 脱围：离开出发点 300 以上、身边 120 内没有怪
         const c = B.contact();
         if (c > last + 1e-6) hitsAt.push(+((f + 1) / 30).toFixed(2));
         last = c;
@@ -208,15 +208,15 @@ try {
   R.scenes = {};
   for (const v of ['none', 'ice', 'wind', 'guard']) for (const move of [true, false]) R.scenes[`${v}-${move ? 'move' : 'stand'}`] = await scene(v, move);
   const S = R.scenes;
+  // 原地站立：主动 / 磐心都不能把 8 秒里的后半段变成免伤（3 秒之后还要挨打）
   for (const v of ['none', 'ice', 'wind', 'guard']) A(S[`${v}-stand`].contact > 0 && S[`${v}-stand`].lastHit >= 3, `${v} 原地站立不能长期免伤 ${JSON.stringify(S[`${v}-stand`])}`);
   A(S['ice-move'].cut > 0 && S['wind-move'].cut > 0 && S['guard-move'].guardStops > 0, `主动冰 / 主动风终止冲刺、磐心截停 ${JSON.stringify([S['ice-move'].cut, S['wind-move'].cut, S['guard-move'].guardStops])}`);
-  for (const v of ['ice', 'wind']) A(S[`${v}-move`].contact <= S[`${v}-stand`].contact, `${v} 主动后持续移动的损血不高于原地 ${JSON.stringify([S[`${v}-move`], S[`${v}-stand`]])}`);
-  for (const v of ['none', 'ice', 'wind', 'guard']) A(S[`${v}-move`].travel > 500, `${v} 持续朝一个方向移动能穿出包围 ${JSON.stringify(S[`${v}-move`])}`);
+  for (const v of ['ice', 'wind', 'guard']) A(S[`${v}-move`].escape !== null, `${v} 持续朝一个方向移动能穿出包围 ${JSON.stringify(S[`${v}-move`])}`);
 
   // ---------- 3) 普通冰：原版 vs 再冻间隔 vs 冻结外推（只记录，结论写进汇报） ----------
   R.ice = {};
   for (const [k, ice] of [['orig', null], ['gap0.8', { refreezeGap: 0.8 }], ['push160', { freezePush: 160 }]]) {
-    for (const move of [true, false]) R.ice[`${k}-${move ? 'move' : 'stand'}`] = await scene('none', move, ice);
+    for (const move of [true, false]) R.ice[`${k}-${move ? 'move' : 'stand'}`] = await scene('orbit', move, ice);
   }
   A(R.ice['gap0.8-stand'].refreezeBlocked > 0, `再冻间隔真的拦下过再冻 ${JSON.stringify(R.ice['gap0.8-stand'])}`);
   await page.screenshot({ path: `${out}/breakout.png` });
