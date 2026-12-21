@@ -41,7 +41,15 @@ const fresh = async () => {
     B.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     B.step = (n = 1, draw = false) => { for (let i = 0; i < n; i++) { B.t += 1000 / 30; game.scene.update(B.t, 1000 / 30); if (draw) B.render(); } };
     B.skill = (id, lv, spec) => { const w = gs.weapons; if (!w.owned.has(id)) w.add(id); const i = w.owned.get(id); i.level = lv; if (spec) i.specWith(spec); return i; };
-    B.dummy = (dx, dy, hp) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.maxHp = e.hp = hp; e.speed = 0; e.kbResist = 1; return e; };
+    B.dummy = (dx, dy, hp) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1); e.maxHp = e.hp = hp; e.speed = 0; e.kbResist = 1; e.homeX = e.x; e.homeY = e.y; return e; };
+    // 木桩不会自己走：没被吸住 / 控制时按史莱姆速度（70）走回原位，模拟真实敌人追着玩家回来（否则会被黑洞拖出射程再也打不到）
+    B.walkHome = (e, dt = 1 / 30) => {
+      if (e.dead || e.harmlessT > 0 || e.frozen > 0 || e.stun > 0) return;
+      const dx = e.homeX - e.x, dy = e.homeY - e.y, d = Math.hypot(dx, dy);
+      if (d < 1) return;
+      const k = Math.min(1, (70 * dt) / d);
+      e.x += dx * k; e.y += dy * k;
+    };
   });
 };
 
@@ -61,6 +69,7 @@ const single = async (kind, hp, dist, boss = false) => {
     let lastTicks = 0;
     for (let f = 0; f < 30 * 400 && !e.dead && e.hp > 0; f++) {
       B.step(1);
+      B.walkHome(e);
       if (boss && f === 0) e.boss = true; // 首领标记放在进网格之后（首领减免按 boss 标记结算）
       t = (f + 1) / 30;
       if (first === null && e.hp < hp0) first = +t.toFixed(2);
@@ -102,8 +111,8 @@ try {
     const ramps = {};
     for (let f = 1; f <= 30 * 9; f++) { B.step(1); if (f % 30 === 0) ramps[f / 30] = +laser.beams[0].ramp.toFixed(2); }
     r.starCurve = ramps; // 期望：第 7 秒 6，第 8 秒 6.15，第 9 秒 6.3
-    a.dead = true; gs.enemies.pool.release(a);
-    const b = B.dummy(-100, 0, 1e9);
+    const b = B.dummy(-100, 0, 1e9); // 先生成新目标再清旧目标（对象池会把旧对象复用成新目标）
+    gs.combat.kill(a);
     B.step(3);
     r.switchRamp = +laser.beams[0].ramp.toFixed(2); // 换目标：重置到约 1
     gs.enemies.releaseAll();
@@ -121,7 +130,7 @@ try {
     for (let i = 0; i < 8; i++) pack.push(B.dummy(220 + (i % 3) * 14, -20 + Math.floor(i / 3) * 14, 5000));
     const sum0 = pack.reduce((s, e) => s + e.hp, 0);
     vo.timer = 0;
-    for (let f = 0; f < 30 * 6; f++) B.step(1);
+    for (let f = 0; f < 30 * 6; f++) { B.step(1); for (const e of pack) B.walkHome(e); }
     r.voidPack = { dealt: Math.round(sum0 - pack.reduce((s, e) => s + Math.max(0, e.hp), 0)), ticks: vo.ticks || 0 };
     return r;
   });
@@ -179,10 +188,9 @@ try {
     gs.weapons.owned.get('laser').update = () => {};
     const g = B.skill('guard', 5);
     const e = B.dummy(40, 0, 1e9);
-    e.def = { ...e.def, stunImmune: true };
     g.pulseT = 0.01;
     const h0 = e.hp;
-    B.step(30 * 24);
+    for (let f = 0; f < 30 * 24; f++) { B.step(1); e.x = e.homeX; e.y = e.homeY; e.kbX = 0; e.kbY = 0; } // 木桩钉在贴身位置（三段全中）
     return { pulse: g.stats.pulse, damage: g.stats.damage, dps: +((h0 - e.hp) / 24).toFixed(2), x: Math.round(e.x - B.p.x) };
   });
   A(R.earth.pulse === 2.4 && R.earth.damage === 27, `纯土 2.4 秒 / 每击 27 ${JSON.stringify(R.earth)}`);
