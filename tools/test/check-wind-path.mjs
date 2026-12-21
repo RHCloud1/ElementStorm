@@ -12,7 +12,9 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
 
+// 第一次开一局；之后不再回菜单重开（手动推进后切场景偶尔卡住），在同一局里重置：清敌人、技能换回 Lv1 激光、重设种子
 const fresh = async () => {
+  if (await page.evaluate(() => !!window.__B)) { await page.evaluate(() => window.__B.reset()); return; }
   await page.evaluate(() => { const g = window.__ES; g.loop.wake(); const sm = g.scene; for (const k of ['LevelUp', 'GameOver', 'Hud', 'Game', 'ActiveTip']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.start('Menu'); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
   await page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); Energy.canStart = () => true; window.__ES.scene.getScene('Menu').startStage(1, true, 'laser'); });
@@ -37,6 +39,19 @@ const fresh = async () => {
     const B = (window.__B = { t: 0, gs, p, WEAPONS });
     B.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     B.step = (n = 1, draw = false) => { for (let i = 0; i < n; i++) { B.t += 1000 / 30; game.scene.update(B.t, 1000 / 30); if (draw) B.render(); } };
+    B.reset = () => {
+      gs.enemies.releaseAll();
+      for (const i of gs.weapons.owned.values()) if (i.destroy) i.destroy();
+      gs.weapons.owned.clear();
+      gs.weapons.consumed.clear();
+      gs.weapons.add('laser');
+      gs.weapons.owned.get('laser').update = () => {};
+      gs.actives.cd = 0;
+      p.x !== undefined && p.sprite && p.sprite.setPosition(B.x0, B.y0);
+      Rng.seed(8401);
+    };
+    B.x0 = p.x;
+    B.y0 = p.y;
     B.dummy = (dx, dy) => { const e = gs.enemies.spawn('slime', p.x + dx, p.y + dy, 1e6); e.speed = 0; e.kbResist = 1; return e; };
   });
 };
