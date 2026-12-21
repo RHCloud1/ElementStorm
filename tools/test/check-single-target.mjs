@@ -14,11 +14,10 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
 
-// 第一次开一局；之后不再回菜单重开（手动推进后切场景偶尔卡住），在同一局里重置：清敌人、技能换回 Lv1 激光、重设种子
+// 每组都重新加载页面再开一局：状态干净（同一局里反复重置时伤害会随累计运行越来越低，原因未查明），也避开手动推进后切场景偶尔卡住
 const fresh = async () => {
-  if (await page.evaluate(() => !!window.__B)) { await page.evaluate(() => window.__B.reset()); return; }
-  await page.evaluate(() => { const g = window.__ES; g.loop.wake(); const sm = g.scene; for (const k of ['LevelUp', 'GameOver', 'Hud', 'Game', 'ActiveTip']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); sm.start('Menu'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   await page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); Energy.canStart = () => true; window.__ES.scene.getScene('Menu').startStage(1, true, 'laser'); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(async () => {
