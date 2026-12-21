@@ -204,7 +204,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 ### 6.2b 普通专精（ES-SPEC-01）
 - 配置在 `config/specs.js`，键是技能 id，`mods` 走 `WeaponBase.mod()` 的专精层（顺序：融合 → 觉醒 → 专精 → 共鸣）。技能类里用 `this.mod('xxx', 默认)` 读，`this.spec` 不为空表示已专精。
 - 条件（`UpgradeSystem.specChoices`）：非起始技能、满级、未融合、不是合成技能、没专精过。专精后 `fusionChoices` 跳过它（主体 / 材料都不行）。
-- 选卡：专精卡和融合卡一起进 `draft` 的同一个候选位，`groupFusion` 合成一张卡（`pairs` 里 kind 可能是 `fusion` 也可能是 `spec`）；`LevelUpScene.openSpec` 是确认页，列出 `forfeits`（本局放弃的配方）。
+- 选卡：专精卡和融合卡一起进 `draft` 的同一个候选位，`groupFusion` 合成一张卡（`pairs` 里 kind 可能是 `fusion` 也可能是 `spec`）；`LevelUpScene.inspect`（底部面板详情，`openSpec` 是旧名字）写名额、是否主动、`forfeits`（本局放弃的配方，超过 5 种可展开），点「确认专精」才生效。
 - 存档：快照里每个技能的 `spec` 字段（值是技能 id）；有内部状态的（土岩甲层数）放 `saveState`。
 - 新增 / 改一个专精：改 `config/specs.js` → 技能类里读 mod → `check-spec.mjs` 加机制用例。
 
@@ -220,7 +220,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 ### 6.3b 觉醒路线（攻势 / 守势）
 - 数据在 `config/mains.js`：`route`（原两档觉醒的方向）+ `alt`（另一条，`offer: false` 可停发新卡但仍能读档）。只用 `routesOf / awakenDef / defaultRoute / offeredRoutes` 取定义。
-- 流程：第一次觉醒出二选一卡（带 `routes`）→ `LevelUpScene` 原地选形态 → `UpgradeSystem.applyAwaken` 重查后写入 `inst.route` 并 `awakenWith`。
+- 流程：第一次觉醒出二选一卡（带 `routes`）→ `LevelUpScene.openRoutes`（底部面板两个方向 → 详情带二觉预告 → 确认） → `UpgradeSystem.applyAwaken` 重查后写入 `inst.route` 并 `awakenWith`。
 - 形态有储能 / 冷却时实现 `saveState() / loadState(st)`，`run-save` 会存（防读档套利）。
 - 新增一条路线：在 `alt.awaken` 写两档 mods → 技能类里用 `this.mod()` 读 → `check-forms` 加用例。
 
@@ -322,6 +322,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - Phaser 3.60+ 的 TileSprite：`tileSprite.texture` 是它自己生成的画布（键是 UUID），原贴图在 `displayTexture`。测试里读地面 / 雾用的贴图要读 `displayTexture.key`；`setTexture()` 照常可用。
 - Phaser 的 `removeInteractive()` 要到下一帧才真正移除，紧接着 `setInteractive()` 会被一起清掉。要换热区就直接改 `obj.input.hitArea` / `hitAreaCallback`。
 - Phaser 对 touchcancel 也发 pointerup（`pointer.wasCanceled = true`）。按钮成交前要检查它。
+- 升级界面（T-081）的控件都走 `LevelUpScene.bindTap`（同一指针按下抬起、滑出 / 移动 / 第二根手指作废、换层后 300 ms 内不收）。测试点控件读 `s.hits[id]`（游戏坐标中心 + 宽高：`card0` `more` `roll` `skip` `load` `undo` `row0` `back` `ok` `next` `block`），面板内容读 `s.sheet`（`kind` `rows` `ok` `desc` `after`），程序调用用 `choose / inspect / manage / openMore / back`。旧的 `toolButtons / setMode / useOn` 已删。
 - `waitForFunction` 的条件要能区分新旧状态：12-16 check-build 等共鸣文字时写成「包含'电'」，旧文字本来就有，等于没等。
 - CI 帧率低时暂停页、HUD 文字要下一帧甚至几百毫秒后才出现：断言前用 `waitForFunction(…, { timeout: 3000 })` 等，不要固定等 100～400 ms。
 - 合并协作者分支：先在临时 `ci/*` 分支上合并、`gh workflow run check.yml --ref ci/...` 跑绿，再推 main，最后删临时分支（协作者自己的分支不删）。直接 `git merge` 进 main 可能被本机权限拦下，需要用户明确同意。

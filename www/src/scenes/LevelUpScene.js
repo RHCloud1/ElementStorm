@@ -378,7 +378,7 @@ export class LevelUpScene extends Phaser.Scene {
       const a = this.pressed;
       if (!a || a.id !== id || a.pid !== p.id) return;
       this.dropPress();
-      if (this.picked || this.jam || this.time.now - this.openedAt < ACCEPT_DELAY) return;
+      if (p.wasCanceled || this.picked || this.jam || this.time.now - this.openedAt < ACCEPT_DELAY) return; // touchcancel 也发 pointerup
       fn();
     });
   }

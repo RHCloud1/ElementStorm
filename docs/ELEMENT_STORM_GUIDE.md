@@ -645,7 +645,7 @@ Demo 的模块编号（M01～M10，第二部分 §5）继续用。蓝图里有�
 | | ES-SET-01 | M07 | 设置：特效强度、震动、伤害数字 → `systems/settings.js`（界面是功能占位，交给 Codex） | — |
 | **B 局内构筑** ✅ REVIEW | ES-RES-01 | M01/M03 | 元素共鸣框架（6 阶，HUD 显示）→ `config/resonance.js` `systems/resonance.js`；点数来源含觉醒 +1；各阶正式效果待设计（RES_TIERS） | A |
 | | ES-RELIC-01 | M12 | 遗物框架 + 第一批 6 个；精英宝箱改三选一 → `config/relics.js` `systems/relics.js`（数值试验值） | ES-CORE-02 |
-| | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 → `UpgradeSystem` + 升级界面工具栏（每局次数试验值 2 / 1 / 2，待天赋线） | — |
+| | ES-DRAFT-02 | M02/M07 | 刷新、锁定、放逐、跳过 → `UpgradeSystem` + 升级界面底栏（每局次数试验值 2 / 1 / 2，待天赋线）。T-081 起底栏是「更多 / 换一批 / 跳过」，锁定 / 放逐改名「下次保留 / 本局排除」，放进「更多」面板，可撤销 | — |
 | | ES-DRAFT-03 ✅ REVIEW（2026-12-15 接入） | M02/M07 | [融合卡「本局屏蔽」](art/element-review-04.md) 点选一组后立刻补位，本局刷新及续局均不再出现，保留两种材料和其他配方 | ES-DRAFT-02 |
 | | ES-ACT-01 ✅ REVIEW（2026-12-15 接入） | M06/M07 | [可选主动分支](art/element-review-04.md) 风守破阵、冰攻全局冻结与首次教学；做成风 / 冰普通专精的二选一（和长风 / 凝霜），每局一个主动，HUD 按钮 + 教学（可重看）→ `config/specs.js ACTIVE_SPECS`、`systems/actives.js`、`scenes/ActiveTipScene.js` | D4 |
 | | ES-VFX-04 | M06 | [天雷优先级与主目标增伤、岩甲分层、连续吸积环](art/element-review-04.md)；**天雷选目标 + 主目标 1.65 已接入（2026-12-15）**，岩甲 / 吸积环画面未接 | — |
