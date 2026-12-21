@@ -7,15 +7,20 @@
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
 const errs = [];
-page.on('pageerror', (e) => errs.push(String(e.stack || e)));
-page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+let page = null;
+const newPage = async () => {
+  if (page) await page.close();
+  page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+  page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+};
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
 
 // 每组都重新加载页面再开一局：状态干净（同一局里反复重置时伤害会随累计运行越来越低，原因未查明），也避开手动推进后切场景偶尔卡住
 const fresh = async () => {
+  await newPage();
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   await page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); Energy.canStart = () => true; window.__ES.scene.getScene('Menu').startStage(1, true, 'laser'); });
@@ -96,8 +101,6 @@ const single = async (kind, hp, dist, boss = false) => {
 };
 
 try {
-  await page.goto(url);
-  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
 
   // ---------- 1) 光 / 灼星 / 暗 单体 ----------
   R.single = [];
@@ -202,9 +205,11 @@ try {
     const g = B.skill('guard', 5);
     const e = B.dummy(40, 0, 1e9);
     g.pulseT = 0.01;
-    const h0 = e.hp;
+    let sum = 0, hits = 0;
+    const real = g.hit.bind(g);
+    g.hit = (t, amount, ...a) => { if (t === e) { sum += amount; hits++; } return real(t, amount, ...a); }; // 只算震地本身（不含土的元素累积「崩裂」等按最大生命的部分）
     for (let f = 0; f < 30 * 24; f++) { B.step(1); e.x = e.homeX; e.y = e.homeY; e.kbX = 0; e.kbY = 0; } // 木桩钉在贴身位置（三段全中）
-    return { pulse: g.stats.pulse, damage: g.stats.damage, dps: +((h0 - e.hp) / 24).toFixed(2), x: Math.round(e.x - B.p.x) };
+    return { pulse: g.stats.pulse, damage: g.stats.damage, dps: +(sum / 24).toFixed(2), hits };
   });
   A(R.earth.pulse === 2.4 && R.earth.damage === 27, `纯土 2.4 秒 / 每击 27 ${JSON.stringify(R.earth)}`);
 
