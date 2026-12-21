@@ -3,10 +3,23 @@ import { FONT } from '../config/game.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
 
-export function showStormTitle(s) {
+// Draw and repaint the same outline on press so rounded corners survive interaction.
+export function panel(s, width, height, fill, opacity, radius = 18) {
+  const g = s.add.graphics();
+  g.setStrokeStyle = (weight, color, alpha) => {
+    g.clear().fillStyle(fill, opacity).fillRoundedRect(-width/2,-height/2,width,height,radius);
+    g.lineStyle(weight,color,alpha).strokeRoundedRect(-width/2,-height/2,width,height,radius);
+    return g;
+  };
+  return g;
+}
+
+export function showStormTitle(s, backdrop) {
+  const menu = s.children.list.slice(s.children.list.indexOf(backdrop)+1);
   const root = s.add.container(0, 0).setDepth(9000);
   const add = o => { root.add(o); return o; };
-  add(s.add.image(360, 640, 'storm-title').setDisplaySize(720, 1280).setInteractive());
+  const painting = add(s.add.image(360,640,'storm-title').setDisplaySize(720,1280));
+  const shield = s.add.zone(360,640,720,1280).setDepth(8999).setInteractive();
   const fx = Settings.fxMul;
   const rays = add(s.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
   const glow = (x,y,color,w,h) => add(s.add.image(x,y,'glow').setDisplaySize(w,h)
@@ -34,8 +47,7 @@ export function showStormTitle(s) {
   const button = add(s.add.container(360,1070));
   const border = s.add.graphics();
   for (const [w,h,color] of [[218,55,0xffdf91],[215,52,0x412449],[207,45,0xffcd6d],[205,43,0xffe1a0]]) {
-    border.fillStyle(color).fillPoints([{x:-w,y:0},{x:-w+37,y:-h},{x:w-37,y:-h},
-      {x:w,y:0},{x:w-37,y:h},{x:-w+37,y:h}],true);
+    border.fillStyle(color).fillRoundedRect(-w,-h,2*w,2*h,h-23);
   }
   for (const x of [-158,158]) {
     border.fillStyle(0x99602d).fillTriangle(x-8,0,x,-14,x+8,0).fillTriangle(x-8,0,x,14,x+8,0);
@@ -89,9 +101,37 @@ export function showStormTitle(s) {
     if(closing) return;
     closing=true;
     Sound.play('pick');
-    s.tweens.add({targets:root,alpha:0,duration:330,onComplete:()=>{
-      stop(); s.events.off('shutdown',stop); root.destroy();
-    }});
+    // Keep the hit shield up until the last row settles. No click-through to a stage.
+    const fast = fx < .4 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const move = (target, props, duration, delay=0) => s.tweens.add({
+      targets:target, ...props, duration, delay, ease:'Cubic.easeOut',
+    });
+    const w = painting.scaleX, h = painting.scaleY;
+    move(button,{alpha:0,y:fast?1070:1110},150);
+    move(glint,{alpha:0},110);
+    move(title,{alpha:0,y:fast?124:74},190);
+    move(trim,{alpha:0},140);
+    move(painting,{scaleX:w*(fast?1:1.09),scaleY:h*(fast?1:1.09)},520);
+    if (!fast) {
+      const burst = glow(437,589,0xffcb76,90,90);
+      move(burst,{displayWidth:880,displayHeight:880,alpha:0},460);
+    }
+    // Card tweens may still be pending if Start was pressed during boot.
+    for(const item of menu){
+      const i = s.cards.indexOf(item);
+      const card = i>=0 && item.type==='Container';
+      if(card) s.tweens.killTweensOf(item);
+      const alpha = card ? (item.input ? 1 : .92) : item.alpha;
+      const y = item.y;
+      const delay = fast ? 0 : card ? 240+i*47 : y<196 ? 120 : y<340 ? 180 : 224;
+      item.setAlpha(0);
+      if(!fast) item.y += card ? 48 : y<196 ? -16 : 20;
+      move(item,{y,alpha},fast?180:285,delay);
+    }
+    s.tweens.add({targets:root,alpha:0,duration:fast?175:385,delay:fast?0:45,ease:'Sine.easeInOut'});
+    s.time.delayedCall(fast?190:720,()=>{
+      stop(); s.events.off('shutdown',stop); shield.destroy(); root.destroy();
+    });
   });
 }
 
@@ -101,6 +141,14 @@ export function landscape(s, index) {
   if(!s.textures.exists(key)){
     const tex=s.textures.createCanvas(key,260,126);
     const ctx=tex.context;
+    ctx.beginPath();
+    ctx.moveTo(18,0);
+    ctx.lineTo(260,0);
+    ctx.lineTo(260,126);
+    ctx.lineTo(18,126);
+    ctx.arcTo(0,126,0,108,18);
+    ctx.arcTo(0,0,18,0,18);
+    ctx.clip();
     ctx.drawImage(s.textures.get('storm-worlds').getSourceImage(),
       index%2*512+4,Math.floor(index/2)*384+38,500,284,0,0,260,126);
     const shade=ctx.createLinearGradient(0,0,260,0);

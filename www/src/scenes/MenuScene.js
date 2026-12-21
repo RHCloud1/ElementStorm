@@ -1,4 +1,4 @@
-import { showStormTitle, landscape } from './StormTitle.js';
+import { showStormTitle, landscape, panel } from './StormTitle.js';
 // 主菜单 + 选关（P3.2，用户：做成本地存档，每次进去可以接着上次的玩；做点关卡）。
 // 上方：标题、持有金币；有进行中的一局时显示"继续"大按钮（读 Save.run，进游戏后 run-save.js 恢复）。
 // 下方：关卡卡片（每页 5 关；7 个主题，第 8 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
@@ -57,7 +57,7 @@ export class MenuScene extends Phaser.Scene {
     for (const k in MAIN_ELEMENTS) this.names[k] = MAIN_ELEMENTS[k].name; // 光 / 暗（深渊的元素环境）
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
-    this.add.image(cx,640,'storm-title').setDisplaySize(720,1280).setAlpha(.21);
+    const backdrop = this.add.image(cx,640,'storm-title').setDisplaySize(720,1280).setAlpha(.21);
     this.add.rectangle(cx,49,720,98,0x070e20,.8);
     this.add.rectangle(cx,98,660,1,0xf6d593,.55);
     this.add.text(cx,142,'风 暴 远 征',{
@@ -109,7 +109,7 @@ export class MenuScene extends Phaser.Scene {
       this.dailyBtn.on('pointerup', () => { Sound.play('pick'); this.openDaily(); });
     }
 
-    this.makeMainRow(cx, 236);
+    this.makeMainRow(cx, 234);
     this.makeCharRow(cx, 304); // 角色（ES-CHAR-01）
     let top = 344;
     const snap = Save.run;
@@ -144,7 +144,7 @@ export class MenuScene extends Phaser.Scene {
     if (data && data.energyShort) this.showEnergyShort(data.energyShort);
     if (!this.registry.get('storm-entered') && !data?.energyShort) {
       this.registry.set('storm-entered',true);
-      showStormTitle(this);
+      showStormTitle(this, backdrop);
     }
   }
 
@@ -223,7 +223,7 @@ export class MenuScene extends Phaser.Scene {
     const el = ELEMENTS[m.el] || MAIN_ELEMENTS[m.el];
     const color = el.color;
     const c = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, CARD_W, 74, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
+    const bg = panel(this, CARD_W, 68, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
     const t1 = this.add.text(-CARD_W / 2 + 24, 0, '起始元素', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const t2 = this.add.text(-CARD_W / 2 + 136, 0, `${el.name} · ${def.name}`, {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: cssOf(color),
@@ -231,7 +231,7 @@ export class MenuScene extends Phaser.Scene {
     const total = MAIN_WEAPONS.length;
     const open = MAIN_WEAPONS.filter((m) => isMainUnlocked(m, Save)).length;
     const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${total}) ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent }).setOrigin(1, 0.5);
-    c.add([bg, t1, t2, t3]).setSize(CARD_W, 74).setInteractive({ useHandCursor: true });
+    c.add([bg, t1, t2, t3]).setSize(CARD_W, 68).setInteractive({ useHandCursor: true });
     this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('WeaponSelect'); } });
   }
 
@@ -242,7 +242,7 @@ export class MenuScene extends Phaser.Scene {
     const ch = CHARACTERS[id];
     const W = CARD_W / 2 - 6;
     const c = this.add.container(x - CARD_W / 4 - 3, y);
-    const bg = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, ch.color, 0.7);
+    const bg = panel(this, W, 54, HEX.uiPanel, 0.95, 14).setStrokeStyle(2, ch.color, 0.7);
     const t1 = this.add.text(-W / 2 + 18, 0, '角色', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const t2 = this.add.text(-W / 2 + 80, 0, ch.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: cssOf(ch.color) }).setOrigin(0, 0.5);
     const open = CHARACTER_IDS.filter((k) => isCharUnlocked(k, Save)).length;
@@ -252,7 +252,7 @@ export class MenuScene extends Phaser.Scene {
     // 专精预选（D16）：只决定局内选卡页排序，空着也能开局
     const pref = specDef(Save.data.specPref);
     const s2 = this.add.container(x + CARD_W / 4 + 3, y);
-    const bg2 = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, pref ? HEX.uiAccent : HEX.uiBorder, 0.7);
+    const bg2 = panel(this, W, 54, HEX.uiPanel, 0.95, 14).setStrokeStyle(2, pref ? HEX.uiAccent : HEX.uiBorder, 0.7);
     const u1 = this.add.text(-W / 2 + 18, 0, '专精', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const u2 = this.add.text(-W / 2 + 80, 0, pref ? pref.name : '未预选', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: pref ? CSS.uiAccent : CSS.uiDim }).setOrigin(0, 0.5);
     const u3 = this.add.text(W / 2 - 16, 0, '›', { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
@@ -264,7 +264,7 @@ export class MenuScene extends Phaser.Scene {
     const st = stageAt(snap.stage);
     const c = this.add.container(x, y);
     const glow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(5, 1.3).setAlpha(0.22);
-    const bg = this.add.rectangle(0, 0, CARD_W, 110, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
+    const bg = panel(this, CARD_W, 110, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
     const t1 = this.add.text(-CARD_W / 2 + 32, -22, '继续上一局', {
       fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(0, 0.5).setPadding(12).setShadow(0, 0, CSS.gold, 10, false, true);
@@ -311,10 +311,10 @@ export class MenuScene extends Phaser.Scene {
     const accent = st.accent;
     const c = this.add.container(x, y);
     const best = Save.best(st.n);
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x091426, 0.99).setStrokeStyle(2, open ? accent : HEX.uiBorder, open ? 0.9 : 0.5);
-    const stripe = this.add.rectangle(left + 3, 0, 6, CARD_H - 2, open ? accent : HEX.uiBorder, 1);
+    const bg = panel(this, CARD_W, CARD_H, 0x091426, 0.99).setStrokeStyle(2, open ? accent : HEX.uiBorder, open ? 0.9 : 0.5);
+    const stripe = this.add.rectangle(left + 2, 0, 4, CARD_H - 42, open ? accent : HEX.uiBorder, 1);
     const vista = landscape(this,(st.n-1)%7).setAlpha(open ? 1 : .66);
-    const plate = this.add.rectangle(left+32,-36,48,40,0x091426,.88).setStrokeStyle(1,accent,.7);
+    const plate = panel(this,48,40,0x091426,.88,10).setPosition(left+32,-36).setStrokeStyle(1,accent,.7);
     const num = this.add.text(left + 32, -36, String(st.n).padStart(2,'0'), {
       fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: open ? cssOf(accent) : CSS.uiDim,
     }).setOrigin(0.5).setPadding(16);
