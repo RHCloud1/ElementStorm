@@ -357,6 +357,9 @@ export const WEAPONS = {
     hitInterval: 0.5,        // 同一个敌人被旋风再次命中的间隔
     airTime: 0.8,            // 击飞浮空时间
     landMul: 0.4,            // 落地伤害 = 命中伤害 × 0.4（旋风以控制为主，伤害偏低）
+    // T-084（Codex 12-21，试验 REVIEW）：纯风的路径。每 every 秒在前方 ahead 处、半径 look 内找目标，有限转向（每次最多 turn 弧度）；
+    // 分数 = 邻近敌人数（near 内）+ 带状态的加 statusW；两股风选的点相距 split 以内时后一股打折（分路）；附近没怪保持原方向。融合旋风仍走直线
+    pure: { steer: { every: 0.4, turn: 0.6, ahead: 110, look: 240, near: 80, statusW: 1.5, split: 140, maxCand: 24 } },
     levels: [
       { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
       { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0, push: 210, desc: '冷却缩短' },

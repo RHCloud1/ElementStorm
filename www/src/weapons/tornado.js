@@ -173,6 +173,9 @@ export class Tornado extends WeaponBase {
     t.extended = 0;
     t.caught = t.caught || new Set();
     t.caught.clear();
+    t.steerT = undefined; // T-084 路径：对象池复用要清
+    t.aimX = undefined;
+    t.aimY = undefined;
     // 漩涡（spawnAhead）：生成在前方一段距离，吸力中心不要在玩家身上（用户：吸过来的怪让角色扣血，负收益）
     const ahead = this.mod('spawnAhead', 0);
     t.cx = player.x + Math.cos(t.heading) * ahead;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
@@ -187,6 +190,53 @@ export class Tornado extends WeaponBase {
     for (const o of t.parts) o.setVisible(true);
     t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
     return t;
+  }
+
+  /**
+   * T-084 纯风路径（试验）：每股风每 st.every 秒重新找一次目标（不是每帧全场扫描：只查前方一块邻域，候选最多 maxCand 个），
+   * 有限转向；优先带状态的密集敌群；两股风的目标点太近时后一股打折，自然分路；前方没怪就保持原方向。
+   * 转向只改 heading：前进中心线 (cx, cy) 从当前点换方向接着走，不会瞬移。统计：steerTurns / steerIdle（测试读取）
+   */
+  steerAll(dt, st) {
+    const { grid } = this.ctx;
+    const aims = [];
+    this.pool.forEachActive((t) => {
+      t.steerT = (t.steerT ?? st.every * 0.5) - dt;
+      if (t.aimX !== undefined && t.life > 0) aims.push(t);
+      if (t.steerT > 0) return;
+      t.steerT = st.every;
+      const hx = Math.cos(t.heading), hy = Math.sin(t.heading);
+      const ax = t.x + hx * st.ahead, ay = t.y + hy * st.ahead;
+      const cand = grid.queryCircle(ax, ay, st.look, this._steer || (this._steer = []));
+      let best = null, bestS = 0;
+      const n = Math.min(cand.length, st.maxCand);
+      for (let i = 0; i < n; i++) {
+        const e = cand[i];
+        if (e.dead) continue;
+        let s = 1;
+        for (let j = 0; j < n; j++) {
+          const o = cand[j];
+          if (o !== e && !o.dead && (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < st.near * st.near) s++;
+        }
+        if (e.burnTime > 0 || e.poison > 0 || e.wet > 0 || e.chill > 0 || e.shock > 0) s += st.statusW;
+        for (const o of aims) if (o !== t && (o.aimX - e.x) ** 2 + (o.aimY - e.y) ** 2 < st.split * st.split) s *= 0.4; // 分路
+        const dx = e.x - t.x, dy = e.y - t.y;
+        if (dx * hx + dy * hy < -20) s *= 0.3; // 身后的怪：不太值得掉头
+        if (s > bestS) { bestS = s; best = e; }
+      }
+      if (!best) { this.steerIdle = (this.steerIdle || 0) + 1; return; } // 空场：保持原方向
+      t.aimX = best.x;
+      t.aimY = best.y;
+      if (!aims.includes(t)) aims.push(t);
+      const want = Math.atan2(best.y - t.y, best.x - t.x);
+      let dA = want - t.heading;
+      dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+      const turn = Math.max(-st.turn, Math.min(st.turn, dA));
+      if (Math.abs(turn) > 0.01) {
+        t.heading += turn; // 中心线 (cx, cy) 不动，从这里换方向接着走
+        this.steerTurns = (this.steerTurns || 0) + 1;
+      }
+    });
   }
 
   // 吸怪的龙卷风（漩涡 / Lv5）结束时：把吸住的怪往远离玩家的方向抛出去（用户），抛飞期间也不造成碰撞伤害
@@ -246,6 +296,8 @@ export class Tornado extends WeaponBase {
     const d = this.def;
     const s = this.stats;
     const near = this._near;
+    const steer = this.dv('steer');
+    if (steer) this.steerAll(dt, steer);
     this.pool.forEachActive((t) => {
       t.life -= dt;
       // 直线推进 + 垂直方向轻微摆动
