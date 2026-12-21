@@ -102,7 +102,7 @@ const checkGroup = (L, label) => {
     if (!inside(c.card, { x: 0, y: 330, w: W, h: H - 330 })) problems.push(`${tag}：卡片越出屏幕 ${JSON.stringify(c.card)}`);
     for (const key of ['title', 'tag', 'desc', 'hint', 'chip']) if (c[key] && !inside(c[key], c.card)) problems.push(`${tag}：${key} 越出卡片`);
     if (c.tag && c.tag.x + c.tag.w > c.card.x + c.card.w - 10) problems.push(`${tag}：标签越出`);
-    for (const key of ['hint', 'chip']) if (c[key] && hit(c.desc, c[key])) problems.push(`${tag}：正文和 ${key} 重叠`);
+    for (const key of ['hint', 'chip']) if (c[key] && (c.lines || [c.desc]).some((r) => hit(r, c[key]))) problems.push(`${tag}：正文和 ${key} 重叠`); // T-081：「详情 ›」和最后一行同排，按行查
     if (c.hint && c.chip && hit(c.hint, c.chip)) problems.push(`${tag}：提示和详情重叠`);
     if (hit(c.title, c.desc)) problems.push(`${tag}：标题和正文重叠`);
     maxDescLines = Math.max(maxDescLines, c.descText ? c.descText.split('\n').length : 0);

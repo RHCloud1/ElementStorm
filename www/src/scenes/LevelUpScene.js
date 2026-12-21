@@ -731,7 +731,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.layout.push({
       name: v.name, kind: c.kind, tagText: tag ? tag.text : null, descText: m.lines.map((L) => L.text).join('\n'), hintText: m.hint, icon: iconKind,
       card: { x: cx - CARD_W / 2, y: y - h / 2, w: CARD_W, h },
-      title: abs(title, 0, 0.5), tag: tag && abs(tag, 1, 0.5), desc: union(descObjs), hint: abs(hint, 0, 0),
+      title: abs(title, 0, 0.5), tag: tag && abs(tag, 1, 0.5), desc: union(descObjs), lines: descObjs.map((o) => abs(o, 0, 0)), hint: abs(hint, 0, 0),
       chip: chip && { x: chip.x - chip.width, y: chip.y - chip.height / 2, w: chip.width, h: chip.height },
     });
     // 进场：上移淡入 290 ms，逐卡错开 46 ms
