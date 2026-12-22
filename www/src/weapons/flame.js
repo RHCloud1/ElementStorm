@@ -92,6 +92,8 @@ export class FirePuffs {
   }
 }
 
+const NEAR_BACK = 4; // 贴身段允许落后主角中心的像素（怪叠在主角身上时会来回晃一点）
+
 export class Flame extends WeaponBase {
   constructor(ctx) {
     super(ctx, 'flame');
@@ -203,18 +205,34 @@ export class Flame extends WeaponBase {
     this.tickT = s.tick * player.stats.cooldownMul * this.mod('tickMul', 1);
     const dmg = s.damage * player.stats.damageMul;
     this.newCast();
-    this.hitCone(ox, oy, this.angle, L, half, dmg);
+    const once = twin ? new Set() : null;
+    this.hitCone(ox, oy, this.angle, L, half, dmg, once);
     if (this.hasElement('ice')) blockCone(this.ctx.scene, ox, oy, this.angle, L, half); // 冰：冰火喷射挡子弹
-    if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg);
+    if (twin) this.hitCone(ox2, oy2, a2, L, half, dmg, once);
   }
 
-  hitCone(ox, oy, angle, L, half, dmg) {
+  /**
+   * 扇形命中（T-100）。喷口画在身前 14 像素、偏上 8 像素，站在主角和喷口之间的怪落在扇形背后，以前一直打不到：
+   * 补一段「主角中心 → 喷口」的判定，怪的身体碰到这一段、并且不在主角背后就算命中。远端、两侧、正后方的范围都不变。
+   * once：双向喷射时两股火共用，补的这一段同一只怪每跳只算一次。
+   */
+  hitCone(ox, oy, angle, L, half, dmg, once = null) {
+    const { player } = this.ctx;
+    const mx = ox - player.x, my = oy - player.y, m2 = mx * mx + my * my || 1;
+    const ca = Math.cos(angle), sa = Math.sin(angle);
     for (const e of this.ctx.grid.queryCircle(ox, oy, L + 20, this._near)) {
       if (e.dead) continue;
       const dist = Math.hypot(e.x - ox, e.y - oy);
       if (dist > L + e.radius * 0.5) continue;
       const slack = Math.atan2(e.radius, Math.max(dist, 1)); // 体型大的敌人擦边也算
-      if (Math.abs(angDiff(Math.atan2(e.y - oy, e.x - ox), angle)) > half + slack) continue;
+      if (Math.abs(angDiff(Math.atan2(e.y - oy, e.x - ox), angle)) > half + slack) {
+        const ex = e.x - player.x, ey = e.y - player.y;
+        if (ex * ca + ey * sa < -NEAR_BACK) continue; // 背后
+        const k = Math.max(0, Math.min(1, (ex * mx + ey * my) / m2));
+        if (Math.hypot(ex - mx * k, ey - my * k) > e.radius) continue;
+        if (once && once.has(e.serial)) continue; // 这一跳已经被另一股打过
+      }
+      if (once) once.add(e.serial);
       this.hit(e, dmg * this.heat(e), ox, oy, 0, { small: true });
     }
   }

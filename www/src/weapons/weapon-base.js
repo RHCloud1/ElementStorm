@@ -188,6 +188,7 @@ export class WeaponBase {
     o.color = this.palette.text;
     o.small = extra?.small || false;
     o.noTrait = extra?.noTrait || false;
+    o.pctHp = extra?.pctHp;                   // 这一击的最大生命百分比伤害（不传 = 融合配方的 pctHp）
     o.rawKnock = extra?.rawKnock || false;   // 击退不再 × 元素击退倍率（岩盾按像素算好的击退）
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。

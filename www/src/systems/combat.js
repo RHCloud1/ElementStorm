@@ -142,7 +142,7 @@ export class Combat {
       this.damage(e, amount, o);
     }
     // 暗的特色：最大生命百分比伤害（暗系融合 / 真空射线，mod pctHp；精英一半、Boss 四分之一）
-    const pct = w.mod ? w.mod('pctHp', 0) : 0;
+    const pct = opts.pctHp ?? (w.mod ? w.mod('pctHp', 0) : 0);
     if (pct > 0 && !e.dead) this.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: MAIN_ELEMENTS.void.text, weapon: w });
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
     if (!e.dead) {

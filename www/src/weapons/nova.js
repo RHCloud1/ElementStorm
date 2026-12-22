@@ -45,6 +45,7 @@ export class Nova extends WeaponBase {
         this.round = (this.round || 0) + 1; // 叠浪（T-008）：轮次 / 本轮第几道 / 本轮总道数
         this.seq = 0;
         this.roundWaves = this.queue;
+        this.tideHits = this.mod('ebb', null) ? new Map() : null; // 退潮：本轮被浪打中的怪（serial → 敌人）
       }
       if (this.queue > 0) {
         this.gapTimer -= dt;
@@ -62,6 +63,7 @@ export class Nova extends WeaponBase {
       }
     }
     this.updateWaves(dt);
+    if (this.ebbs) this.updateEbb(dt);
   }
 
   emit(echo = false) {
@@ -79,6 +81,7 @@ export class Nova extends WeaponBase {
     w.round = this.round || 0;
     w.seq = echo ? 4 : (this.seq = (this.seq || 0) + 1);
     w.total = this.roundWaves || 1;
+    w.tideHits = this.tideHits;
     (w.seen || (w.seen = new Set())).clear(); // T-007：每道浪自己记已经结算过的敌人（按 serial，对象池复用也不串）
     if (echo) { // 近浪：更紧、更亮，半径 / 伤害打折，击退不减
       w.maxR *= this.mod('echoRadius', 0.65);
@@ -151,6 +154,7 @@ export class Nova extends WeaponBase {
         }
         w.seen.add(e.serial);
         this.surgeHit(w, e, px, py);
+        if (w.tideHits && !e.dead) w.tideHits.set(e.serial, e);
         // 深渊潮汐（暗水）：被冲到的敌人陷入深渊减速
         const ns = this.mod('novaSlow', 0);
         if (ns > 0 && !e.dead) {
@@ -162,9 +166,66 @@ export class Nova extends WeaponBase {
       if (k >= 1) {
         if (w.cone && this.mod('crestBurst', 0) > 0) this.crest(w, px, py);
         w.fire.setVisible(false);
+        if (w.tideHits && !w.echo && w.seq >= w.total && w.tideHits.size) this.startEbb(w);
+        w.tideHits = null;
         this.pool.release(w);
       }
     });
+  }
+
+  /**
+   * 暗水 · 深渊潮汐的退潮（负责人 12-23 选定；数值在 config/fusions.js void+water 的 mods.ebb，REVIEW）：
+   * 每轮最后一道浪到头 delay 秒后，本轮被浪打中的怪在 time 秒内被拽向主角，停在 ring（× 范围）那一圈；圈内的不动。
+   * @module M03
+   * @feature ES-FUSE-11
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 每轮最多一次；每只最多拽 maxMove（精英一半，首领和冲刺中的不动）；绝不拽进圈内；退潮不产生新浪、不触发叠浪；百分比伤害只在停住时结算一次
+   * @depends M04/hit（opts.pctHp）
+   * @verify tools/test/check-ebb.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  startEbb(w) {
+    const C = this.mod('ebb', null);
+    (this.ebbs || (this.ebbs = [])).push({ t: -C.delay, hits: w.tideHits, r0: w.maxR, dmg: w.dmg * C.mul, C });
+  }
+
+  updateEbb(dt) {
+    const { player, combat } = this.ctx;
+    const g = this.ebbG || (this.ebbG = this.ctx.scene.add.graphics().setDepth(DEPTH.effect - 1).setBlendMode(ADD));
+    g.clear();
+    for (let i = this.ebbs.length - 1; i >= 0; i--) {
+      const b = this.ebbs[i], C = b.C;
+      const was = Math.max(0, b.t);
+      b.t += dt;
+      if (b.t <= 0) continue;
+      const step = Math.min(b.t, C.time) - was;
+      const ring = C.ring * player.stats.areaMul;
+      const live = (e, serial) => !e.dead && e.serial === serial;
+      for (const [serial, e] of b.hits) {
+        if (!live(e, serial) || e.boss || e.dashing) continue;
+        const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy);
+        if (d <= ring) continue;
+        const v = Math.min(d - ring, (C.maxMove * (e.elite ? 0.5 : 1) * step) / C.time);
+        e.kbX = e.kbY = 0; // 浪的击退余势到此为止，不然和退潮互相抵消
+        e.x += (dx / d) * v;
+        e.y += (dy / d) * v;
+      }
+      const k = Math.min(1, b.t / C.time);
+      const r = Math.max(ring, b.r0 + (ring - b.r0) * k * k);
+      const f = Math.min(1, k * 4);
+      g.lineStyle(22, this.palette.accent, 0.22 * f).strokeCircle(player.x, player.y, r);
+      g.lineStyle(7, this.palette.color, 0.7 * f).strokeCircle(player.x, player.y, r);
+      g.lineStyle(2, this.palette.core, 0.9 * f).strokeCircle(player.x, player.y, r - 5);
+      if (k < 1) continue;
+      this.ebbs.splice(i, 1);
+      this.ebbCount = (this.ebbCount || 0) + 1; // 测试脚本读取
+      combat.shockwave(player.x, player.y, ring, this.palette.core);
+      this.newCast();
+      for (const [serial, e] of b.hits) if (live(e, serial)) this.hit(e, b.dmg, player.x, player.y, 0, { small: true, pctHp: C.pct });
+    }
+    if (!this.ebbs.length) g.clear();
   }
 
   /**
@@ -382,6 +443,8 @@ export class Nova extends WeaponBase {
   // 被融合消耗时清理画面上的残留对象
   destroy() {
     if (this.surgeG) this.surgeG.clear();
+    if (this.ebbG) this.ebbG.clear();
+    this.ebbs = null;
     this.tideWaves = [];
     this.tidePools = [];
     this.tideJets = [];
