@@ -20,13 +20,13 @@ const open = async () => {
   page.on('pageerror', (e) => errs.push(String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   await page.goto(url);
-  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { trial: true, stage: 1, main: 'flame', seed: 5 }));
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.player; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.player; }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => {
     const g = window.__ES, gs = g.scene.getScene('Game');
     g.loop.sleep();
-    gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.encounters.update = () => {}; gs.openLevelUp = () => {};
+    gs.spawner.update = () => {}; gs.bosses.update = () => {}; if (gs.encounters) gs.encounters.update = () => {}; gs.openLevelUp = () => {};
     gs.player.takeDamage = () => false;
     let t = performance.now();
     window.step = (s) => { for (let i = 0; i < Math.round(s * 60); i++) { t += 1000 / 60; g.scene.update(t, 1000 / 60); } };
