@@ -12,17 +12,22 @@
  */
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errs = [], R = {};
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
-const open = async () => {
+const browsers = [];
+const open = async () => { // 每页一个浏览器：并行时谁都不在后台
+  const browser = await launch();
+  browsers.push(browser);
   const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
   page.on('pageerror', (e) => errs.push(String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { trial: true, stage: 1, main: 'flame', seed: 5 }));
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.player; }, null, { timeout: 20000, polling: 100 });
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'flame'));
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.player; }, null, { timeout: 20000, polling: 100 }).catch(async (err) => {
+    throw new Error(`${err.message} ${await page.evaluate(() => JSON.stringify(window.__ES.scene.scenes.filter((x) => x.sys.settings.status > 1 && x.sys.settings.status < 8).map((x) => [x.sys.settings.key, x.sys.settings.status])))}`);
+  });
   await page.evaluate(() => {
     const g = window.__ES, gs = g.scene.getScene('Game');
     g.loop.sleep();
@@ -121,5 +126,5 @@ try {
   A(Math.abs(f['0,0'] - f['44,0']) <= 1, `贴身和正面命中次数一样 ${f['0,0']} / ${f['44,0']}`);
   A(f.behind[0] > 5 && f.behind[3] === 0, `背后的打不到 ${f.behind}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
-await browser.close();
+await Promise.all(browsers.map((x) => x.close()));
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
