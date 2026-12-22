@@ -5,7 +5,7 @@
 import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS, DRAFT_STARVE } from '../config/upgrades.js';
 import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
-import { PAIRS, TRIADS, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
+import { PAIRS, TRIADS, TRIAD_SWITCH, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/elements.js';
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -330,7 +330,7 @@ export class UpgradeSystem {
 
   // 三元素融合候选（ES-TRI-01）：组合技（两两融合主体 / 合成技能）+ 第三个元素的满级技能 → 终极技，和融合 / 专精共用一格
   triadChoices(out) {
-    if (!DEBUG_PANEL) return; // 负责人 12-21：三元素先不做 → 正式版不出卡（代码保留，测试版照常；开放时删掉这行）
+    if (!TRIAD_SWITCH.on) return; // 负责人 12-23：三元素从所有版本拿掉，代码保留（开关在 config/fusions.js）
     const w = this.weapons;
     for (const t of TRIADS) {
       if (this.blockedPairs.has(t.key)) continue;
