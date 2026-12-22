@@ -55,7 +55,8 @@ export function forkBolt(g, pts, width, color) {
 const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
 // 融合火焰的内焰颜色（外焰仍是火色）
 const SOUL = { void: 0xb04dff, ice: 0x8fdcff, poison: 0xa6ee2c };
-const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
+const FIRE_WIND = { band: 0xff5a22, leaf: 0xff6a2a, tip: 0xffb04a };
+const OUTER_WIND = { band: 0x35dc72, leaf: 0x35dc72, tip: 0xb8ff9a }; // 融合旋风外圈：实色的绿
 
 /**
  * @module M06
@@ -107,6 +108,7 @@ export class ElementArt {
     this.body.clear();
     this.rim.clear();
     this.floorAdd.clear();
+    this.hues.clear();
     const p = game.player;
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
@@ -118,7 +120,7 @@ export class ElementArt {
       // 旋风融合（负责人 12-24）：旋风本体是另一种元素的颜色，外圈风线保留绿色；火焰旋风的内圈螺带用火色，地火照旧
       if (p.alive && w.fusion && (w.id === 'tornado' || w.id === 'tempest')) {
         const fire = w.id === 'tornado' && w.mod('trailFire', 0);
-        w.pool.forEachActive(s => { if (fire) this.wind(s, FIRE_WIND); this.wind(s, GALE_WIND, 1.2, 2.6); });
+        w.pool.forEachActive(s => { if (fire) this.wind(s, FIRE_WIND); this.wind(s, OUTER_WIND, 1.2, 3, this.hues.ink); });
         continue;
       }
       if (p.alive && w.fused && w.id === 'flame') {
@@ -305,8 +307,8 @@ export class ElementArt {
   }
 
   // size / lineW：外圈风线用更大的半径、更细的线，叠在融合旋风外面
-  wind(s, c = GALE_WIND, size = 1, lineW = 4.5) {
-    const g = this.rim, t = this.t;
+  wind(s, c = GALE_WIND, size = 1, lineW = 4.5, g = this.rim) {
+    const t = this.t;
     const r = s.body.scaleY * 55 * size, h = (r / size) * 2.18;
     const k = min(1,(s.maxLife-s.life)*4,s.life/.35);
     const count = this.q > .5 ? 5 : 3;

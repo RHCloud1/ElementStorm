@@ -51,7 +51,7 @@ export const PAIRS = [
   { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴：范围内敌人持续潮湿（可被风扩散），不停劈向范围内的敌人，连续被劈会眩晕', mods: {} },
   // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
   // 炎链（用户 12-12：火的主要效果就是爆炸，电火电到的就会爆炸）→ 每个被电到的敌人都炸开：半径 60 → 90、爆炸伤害 0.45 → 0.7
-  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xbfa6ff }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
+  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xffe0a0, boltEdge: 0x7a5cff }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
   { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
   // 暗（虚空主武器）：第一版（用户 2026-12-12：组合要完善，不能有落单的技能，先有再改）
   // 暗系融合第二版（用户 12-12：暗的攻击形态不算特别好，融合时以其他元素的形态为主；除了光暗其他暗相关技能都不太好）→
