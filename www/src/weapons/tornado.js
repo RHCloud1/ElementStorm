@@ -160,6 +160,15 @@ export class Tornado extends WeaponBase {
         base = Math.atan2(e.y - player.y, e.x - player.x);
       }
     }
+    // 融合后保留的纯旋风：优先朝融合旋风没去的方向（夹角 ≥ 60°）最近的敌人放，两种颜色不叠在一起；那边没怪就照旧
+    if (this.avoidOf && this.avoidOf.lastBase !== undefined) {
+      let far = Infinity;
+      for (const e of enemies.list) {
+        const a = Math.atan2(e.y - player.y, e.x - player.x), d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+        if (d < far && Math.cos(a - this.avoidOf.lastBase) < 0.5) { far = d; base = a; }
+      }
+    }
+    this.lastBase = base;
     const s = this.stats;
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * this.def.spread;

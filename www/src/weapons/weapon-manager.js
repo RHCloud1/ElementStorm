@@ -50,7 +50,7 @@ export const REGISTRY = {
  * @feature ES-FUSE-12
  * @owner Claude（负责人直接点名）
  * @status REVIEW
- * @contract 只对 host 是旋风的配方生效；和融合旋风各自计命中间隔（e.galeNext / e.tornadoNext）；虚空龙卷旁边的纯旋风不往外推，不拆散它聚的怪
+ * @contract 只对 host 是旋风的配方生效；和融合旋风各自计命中间隔（e.galeNext / e.tornadoNext）；虚空龙卷旁边的纯旋风不往外推，不拆散它聚的怪；和融合旋风错开半拍、错开方向
  * @depends M03/Tornado, M04/ledger（伤害记在「旋风」名下）
  * @verify tools/test/check-wind-keep.mjs
  * @evidence pending
@@ -62,6 +62,8 @@ function keepGale(w, ctx) {
   if (!w.gale) {
     const gale = (w.gale = new Tornado(ctx));
     gale.nextKey = 'galeNext';
+    gale.timer = (w.timer || 0) + 0.9; // 晚半个冷却放（旋风 Lv5 冷却 1.8 秒），和融合旋风错开
+    gale.avoidOf = w;
     (w.absorbed || (w.absorbed = [])).push(gale);
     const destroy = w.destroy;
     w.destroy = function () { destroy.call(w); gale.destroy(); };
