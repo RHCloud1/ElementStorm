@@ -29,14 +29,10 @@ function angDiff(a, b) {
 
 // 三层扇形火光（外层主色淡、中层主色、内层高光色），边缘柔和起伏。灼热射线（光火）也用它画目标身后的火焰扇形。
 export function drawFireCone(g, ox, oy, angle, L, half, time, pal, alphaMul = 1) {
-  // 多层由宽到窄叠出来，边缘是渐淡的，不是一条硬边
   const layers = [
-    [1.0, 1.0, pal.color, 0.04],
-    [0.95, 0.88, pal.color, 0.05],
-    [0.89, 0.76, pal.color, 0.06],
-    [0.8, 0.62, pal.color, 0.07],
-    [0.66, 0.48, pal.core, 0.09],
-    [0.52, 0.34, pal.core, 0.13],
+    [1.0, 1.0, pal.color, 0.1],
+    [0.8, 0.7, pal.color, 0.16],
+    [0.55, 0.42, pal.core, 0.24],
   ];
   const n = 22;
   for (const [lk, hk, color, alpha] of layers) {
