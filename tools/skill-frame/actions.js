@@ -46,7 +46,7 @@ export function makeActions(win) {
     // 同一个元素的五级候选（火）：只摆画面，数据是正式候选改目标等级
     fiveLevels(from = 1) { return A.open((all) => { const c = all.find((x) => x.kind === 'weapon' && x.id === 'flame'); return [from, from + 1, from + 2].filter((l) => l <= 5).map((l) => ({ ...c, level: l, isNew: l === 1 })); }); },
     passives() { return A.open((all) => all.filter((x) => x.kind === 'passive').slice(0, 3)); },
-    group() { return A.open((all) => { const pairs = all.filter((x) => x.kind === 'fusion' || x.kind === 'spec'); return [{ kind: 'group', id: 'group', name: '融合与专精', desc: '两项满级技能可融合，或专精一项', color: 0xffcf82, icon: '融', pairs }, ...all.filter((x) => x.kind === 'weapon' || x.kind === 'passive').slice(0, 2)]; }); },
+    group() { return A.open((all) => { const pairs = all.filter((x) => x.kind === 'fusion' || x.kind === 'spec'); return [g().upgrades.groupFusion(pairs), ...all.filter((x) => x.kind === 'weapon' || x.kind === 'passive').slice(0, 2)]; }); },
   };
   return A;
 }
