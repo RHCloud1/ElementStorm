@@ -68,15 +68,17 @@ const sim = async (page, job) => {
       if (share) { cat.hole = (cat.hole || 0) + mine * share; cat[k] = (cat[k] || 0) + mine * (1 - share); } else cat[k] = (cat[k] || 0) + mine;
       over[k] = (over[k] || 0) + ov; void h0;
     };
-    let t = performance.now(), n = 0, alive = 0, held = 0, clear = null; const T = job.scene === 'hp100k' || job.scene === 'boss' ? 30 : 15, cum = [];
+    let t = performance.now(), n = 0, alive = 0, held = 0, clear = null; const T = job.scene === 'hp100k' || job.scene === 'boss' ? 30 : 15, cum = []; let lastT = -1, still = 0, stopped = null;
     while (gs.run.time < T) {
+      // 游戏时间停了（例如首领倒下进结算）就结束，并记下原因，不空转
+      if (gs.run.time === lastT) { if (++still > 120) { const b = gs.bosses.boss; stopped = { at: +gs.run.time.toFixed(2), over: !!gs.over, hp: p.hp, boss: b ? { dead: b.dead, hp: Math.round(b.hp) } : null, scenes: g.scene.scenes.filter((x) => x.sys.settings.status > 1 && x.sys.settings.status < 8).map((x) => `${x.sys.settings.key}:${x.sys.settings.status}`) }; break; } } else { still = 0; lastT = gs.run.time; }
       frame++; hole = null; t += 1000 / 60; g.scene.update(t, 1000 / 60);
       if (++n % 60 === 0) cum.push(Math.round(total));
       let live = 0; for (const e of gs.enemies.list) if (!e.dead) { live++; if (n % 6 === 0) { alive++; if (e.frozen > 0 || e.stun > 0 || e.airborne > 0) held++; } }
       if (!live) { clear = +gs.run.time.toFixed(2); break; }
     }
     const sec = clear || gs.run.time, r = gs.lab.report();
-    return { clear, dps: Math.round(total / sec), kills: r.kills, hurt: r.hurtSum, held: +(held / Math.max(1, alive)).toFixed(2), cat: Object.fromEntries(Object.entries(cat).map(([k, v]) => [k, Math.round(v / sec)])),
+    return { clear, stopped, dps: Math.round(total / sec), kills: r.kills, hurt: r.hurtSum, held: +(held / Math.max(1, alive)).toFixed(2), cat: Object.fromEntries(Object.entries(cat).map(([k, v]) => [k, Math.round(v / sec)])),
       over: Math.round(Object.values(over).reduce((a, b) => a + b, 0)), gain: Math.round(gain / sec), rep: Math.max(0, ...Object.values(rep)), depth: maxDepth, cum };
   }, job);
 };
@@ -99,11 +101,11 @@ try {
   }
   // PART=第几份/共几份：按场景拆开并行跑（每份 = 部分场景 × 全部配装 × 全部种子）
   const [part, parts] = (process.env.PART || '0/1').split('/').map(Number), names = [...new Set(jobs.map((j) => j.scene + (j.move ? ':move' : '')))];
-  const mine = names.filter((_, i) => i % parts === part);
+  const mine = process.env.SCENES ? process.env.SCENES.split(',') : names.filter((_, i) => i % parts === part);
   jobs.splice(0, jobs.length, ...jobs.filter((j) => mine.includes(j.scene + (j.move ? ':move' : ''))));
   const rows = []; let k = 0;
   await Promise.all(pages.map(async (page) => { while (k < jobs.length) { const j = jobs[k++]; rows.push({ kind: j.kind, scene: j.scene + (j.move ? ':move' : ''), seed: j.seed, ...(await sim(page, j)) }); } }));
-  fs.writeFileSync(`${out}/breakdown-${PAIR}${parts > 1 ? `-${part}` : ''}.json`, JSON.stringify({ pair: PAIR, name: m.name, rows }));
+  fs.writeFileSync(`${out}/breakdown-${PAIR}${process.env.SCENES ? `-${process.env.SCENES.replace(/\W/g, '_')}` : parts > 1 ? `-${part}` : ''}.json`, JSON.stringify({ pair: PAIR, name: m.name, rows }));
   report = { pair: PAIR, name: m.name, scenes: mine, jobs: rows.length };
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await Promise.all(browsers.map((b) => b.close()));
