@@ -92,23 +92,25 @@ try {
   A(u.snap.id === 'magnetar' && Math.abs(u.snap.res - 321) < 1 && u.snap.over && u.snap.speed === 1.15, `快照续局 ${JSON.stringify(u.snap)}`);
   A(!u.old && !u.locked && u.buy && u.owned && /磁/.test(u.hud) && /磁脉冲/.test(u.report), `旧档、招募、HUD、战报 ${JSON.stringify([u.old, u.locked, u.buy, u.owned, u.hud, u.report])}`);
 
-  // 5 分钟拾取对照：沿半径 420 的圆走，路边每秒固定掉 6 枚经验（离路线 0～380）
+  // 5 分钟拾取对照：随机游走（同一种子），怪死在玩家身边 60～320，每秒固定掉 3 枚经验。只比较拾取，不含「升级更快 → 杀得更快」
   const pace = async (id) => {
     await start(id);
     return page.evaluate(() => {
       const B = window.__B, { gs, p, c } = B;
-      const x0 = p.x, y0 = p.y, marks = {};
+      const marks = {};
       let got = 0, over = 0, seed = 1;
       const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const add = gs.xp.add.bind(gs.xp);
       gs.xp.add = (v) => { got += v; add(v); };
-      let ang = 0;
+      let ang = 0, turn = 0, dropped = 0;
       for (let f = 1; f <= 30 * 300; f++) {
-        if (f % 5 === 0) { const a = ang + rnd() * 0.8, d = 420 + (rnd() - 0.5) * 760; gs.xp.drop(x0 + Math.cos(a) * d, y0 + Math.sin(a) * d, 2); }
-        ang += p.stats.moveSpeed / 30 / 420;
-        B.step(1, x0 + Math.cos(ang) * 420 - p.x, y0 + Math.sin(ang) * 420 - p.y);
+        if (f % 30 === 0) turn = (rnd() - 0.5) * 2.4; // 每秒换一次转向
+        ang += turn / 30;
+        if (f % 10 === 0) { const a = rnd() * Math.PI * 2, d = 60 + rnd() * 260; gs.xp.drop(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 2); dropped += 2; }
+        const v = p.stats.moveSpeed / 30;
+        B.step(1, Math.cos(ang) * v, Math.sin(ang) * v);
         if (c.overT > 0) over++;
-        if (f % 1800 === 0) marks[f / 1800] = { lv: gs.run.level, xp: Math.round(got) };
+        if (f % 1800 === 0) marks[f / 1800] = { lv: gs.run.level, xp: Math.round(got), of: dropped, left: gs.xp.pool.size };
       }
       return { marks, overShare: +(over / 9000).toFixed(3), stats: c.stats.pulses ? { pulses: c.stats.pulses, gems: c.stats.gems, overloads: c.stats.overloads } : null };
     });
