@@ -188,7 +188,7 @@ export class Tornado extends WeaponBase {
     const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, 0.6) : HEX.gale;
     t.body.setTint(bodyColor);
     t.body2.setTint(bodyColor);
-    t.base.setTint(pal.color);     // 风的绿色
+    t.base.setTint(this.fused && this.mod('trailFire', 0) ? ELEMENTS.fire.color : pal.color); // 风的绿色；火焰旋风用火色
     t.halo.setTint(pal.accent);
     for (const o of t.parts) o.setVisible(true);
     t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
