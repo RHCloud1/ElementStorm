@@ -16,7 +16,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   const shot = (n) => page.screenshot({ path: `${out}/frame-${n}.png`, timeout: 20000 });
   const frames = () => page.evaluate(() => window.__A.levelUp().layout.map((l) => l.frame));
-  const bar = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); const b = window.__ES.scene.getScene('Hud').skillBar; return { mode: b.mode, starter: b.starterInfo?.frame, slots: b.slots.filter((s) => s && s.id).map((s) => `${s.id}:${s.frame.replace('hud-frame-', '')}:${s.badge}`) }; });
+  const bar = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); const f0 = window.__ES.loop.frame, t0 = Date.now(); while (window.__ES.loop.frame < f0 + 4 && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 30)); const b = window.__ES.scene.getScene('Hud').skillBar; return { mode: b.mode, starter: b.starterInfo?.frame, slots: b.slots.filter((s) => s && s.id).map((s) => `${s.id}:${s.frame.replace('hud-frame-', '')}:${s.badge}`) }; });
   const eq = (a, b, msg) => A(JSON.stringify(a) === JSON.stringify(b), `${msg} ${JSON.stringify(a)}`);
   await page.goto(`http://127.0.0.1:${PORT}/www/index.html`);
   await page.evaluate(async () => { const m = await import('/tools/skill-frame/actions.js'); window.__A = m.makeActions(window); await window.__A.enter(); });

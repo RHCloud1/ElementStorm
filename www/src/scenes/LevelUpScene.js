@@ -195,8 +195,8 @@ export class LevelUpScene extends Phaser.Scene {
       const g = ctx.createLinearGradient(0, 0, w, h * 0.36);
       // 12-24 负责人：底色太深 → 整体提亮，并带一点等级色（没有等级的卡带元素色）
       const tint = frame === null ? hue : frame;
-      g.addColorStop(0, css(mixHex(0x3a4f78, tint, 0.2)));
-      g.addColorStop(1, css(mixHex(0x283a5e, tint, 0.1)));
+      g.addColorStop(0, css(mixHex(0x1c2a48, tint, frame === 0xffffff ? 0.3 : 0.38)));
+      g.addColorStop(1, css(mixHex(0x22325a, tint, 0.2)));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       // 左侧元素色光晕（椭圆 44% × 125%，中心 7% 50%）
