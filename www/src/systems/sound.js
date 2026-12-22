@@ -9,7 +9,7 @@
 // 这里照这个思路：variant 随机变体 + detune、duck（最近 0.6 秒内同名声音越多音量越低）、压缩器、混响发送。
 import { Save } from './save.js';
 import { fxRand } from '../core/rng.js';
-import { renderElectric, ELECTRIC_STYLES } from './electric-voice.js';
+import { renderElectric, ELECTRIC_STYLES, ELECTRIC_VOL } from './electric-voice.js';
 
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
@@ -100,9 +100,8 @@ class SoundFx {
         const wet = c.createGain();
         wet.gain.value = 0.5;
         this.reverb.connect(wet).connect(this.master);
-        const v0 = this.v; this.v = 0; // 静音预热：把电音色的变体算好
+        // 静音预热：把电音色的变体算好
         for (const k of ['zap', 'arc', 'thunder']) this.electric(k, 0, 0);
-        this.v = v0;
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
     } catch (e) { /* 忽略 */ }
@@ -174,7 +173,7 @@ class SoundFx {
   }
 
   // 电音色：同一种声音备 4 个变体随机挑，再随机一点音高。返回 false = 用旧写法
-  electric(kind, vol, rev) {
+  electric(kind, rev, k = 1) {
     if (!ELECTRIC_STYLES[this.elec]) return false;
     const c = this.ctx, key = this.elec + kind;
     const bufs = this.elecBufs[key] || (this.elecBufs[key] = Array.from({ length: 4 }, () => {
@@ -186,7 +185,7 @@ class SoundFx {
     const src = c.createBufferSource(), g = c.createGain();
     src.buffer = bufs[(fxRand() * bufs.length) | 0];
     src.playbackRate.value = rnd(0.95, 1.06);
-    g.gain.value = vol * this.v;
+    g.gain.value = ELECTRIC_VOL[this.elec][kind] * this.v * k;
     src.connect(g);
     this.out(g, rev);
     src.start();
@@ -255,7 +254,7 @@ class SoundFx {
       // ---- 电 ----
       // 连锁：击穿、断续复燃、低中频冲击。避开下滑的单音。
       case 'zap': {
-        if (this.electric('zap', 0.3, 0.1)) break;
+        if (this.electric('zap', 0.1)) break;
         const gap = rnd(0.018, 0.031);
         this.noise(0.105, { vol: 0.31, freq: 5200, to: 850, rev: 0.12 });
         // 断续电流拖尾：不扫音高，末端再跳一次火花。
@@ -270,7 +269,7 @@ class SoundFx {
         break;
       }
       // arc：反应 / 感电的小电弧，很轻
-      case 'arc': if (this.electric('arc', 0.11, 0)) break; this.crackle(3, 0.045, { vol: 0.12, freq: [1500, 4200], q: 1, len: [0.025, 0.05] }); break;
+      case 'arc': if (this.electric('arc', 0)) break; this.crackle(3, 0.045, { vol: 0.12, freq: [1500, 4200], q: 1, len: [0.025, 0.05] }); break;
       case 'sear':
         this.noise(0.34, { vol: 0.067, filter: 'bandpass', freq: 2150, q: 0.55, attack: 0.012 });
         this.crackle(3, 0.18, { vol: 0.15, freq: [700, 2900], q: 0.8, len: [0.025, 0.07] });
@@ -279,7 +278,7 @@ class SoundFx {
       case 'thunder': {
         const v = (fxRand() * 3) | 0;
         const big = arg !== 'small';
-        if (!this.electric('thunder', 0.42, 0.35)) {
+        if (!this.electric('thunder', 0.35)) {
           this.noise(0.15, { vol: 0.42, freq: 4900 + v * 350, to: 480, rev: 0.35 });
           this.noise(0.37, { vol: 0.56, freq: 1050, to: 160, delay: 0.034, rev: 0.4 });
           this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });

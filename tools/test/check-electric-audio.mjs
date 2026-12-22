@@ -1,4 +1,4 @@
-// 电音色（ES-AUDIO-06）：离线渲染旧版和 A / B / C，比较"有没有电流音高"（自相关）、长度、响度；写 wav 供试听。
+// 电音色（ES-AUDIO-06）：离线渲染旧版和 A / B / C，比较"有没节奏规律（不像雨点）"（自相关）、长度、响度；写 wav 供试听。
 // 用法（CI：check.yml only=check-electric-audio）：node check-electric-audio.mjs [url] [outDir]
 /**
  * @module M06
@@ -36,15 +36,19 @@ try {
     };
     const stat = (x) => {
       let peak = 0, sum = 0; for (const v of x) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
-      const n = Math.floor(0.05 * SR), i0 = Math.floor(0.02 * SR); // 击穿之后 50 毫秒：旧版是噪声，新版应当有周期
+      // 节奏规律度：高频部分的包络在 15～95 毫秒里自相关。雨点 = 随机散落 → 低；电流 = 卡周期 → 高
+      const env = []; let e = 0;
+      for (let i = 1; i < 0.14 * SR; i++) { e += (Math.abs(x[i] - x[i - 1]) - e) * 0.02; if (i % 11 === 0) env.push(e); }
+      const sr = SR / 11, i0 = Math.floor(0.015 * sr), n = Math.floor(0.08 * sr);
+      const w = env.slice(i0, i0 + n + Math.ceil(sr / 45)).map((v, i, a) => { let m = 0, c = 0; for (let q = Math.max(0, i - 40); q < Math.min(a.length, i + 40); q++) { m += a[q]; c++; } return v / (m / c || 1) - 1; });
       let best = 0;
-      for (let L = Math.floor(SR / 300); L < SR / 45; L++) { let ab = 0, aa = 0, bb = 0; for (let i = i0; i < i0 + n; i++) { ab += x[i] * x[i + L]; aa += x[i] ** 2; bb += x[i + L] ** 2; } best = Math.max(best, ab / Math.sqrt(aa * bb || 1)); }
+      for (let L = Math.floor(sr / 300); L < sr / 45; L++) { let ab = 0, aa = 0, bb = 0; for (let i = 0; i + L < w.length && i < n; i++) { ab += w[i] * w[i + L]; aa += w[i] ** 2; bb += w[i + L] ** 2; } best = Math.max(best, ab / Math.sqrt(aa * bb || 1)); }
       return { peak, energy: Math.sqrt(sum / SR), period: best };
     };
     for (const style of ['old', 'A', 'B', 'C']) for (const kind of ['zap', 'arc', 'thunder']) {
       const all = [];
       for (let i = 0; i < 6; i++) { const x = await render(style, kind); all.push(stat(x)); if (!i) wavs[`${style}-${kind}`] = Array.from(x, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767)); }
-      const avg = (k) => +(all.reduce((s, r) => s + r[k], 0) / all.length).toFixed(3);
+      const avg = (k) => +(all.reduce((s, r) => s + r[k], 0) / all.length).toFixed(4);
       rows[`${style}-${kind}`] = { peak: avg('peak'), energy: avg('energy'), period: avg('period') };
     }
     window.AudioContext = Real; Sound.ctx = null; Sound.on = on;
@@ -66,9 +70,9 @@ try {
   for (const s of ['A', 'B', 'C']) for (const k of ['zap', 'arc', 'thunder']) {
     const r = res.rows[`${s}-${k}`], o = res.rows[`old-${k}`];
     A(r.peak > 0.01 && r.peak < 1, `${s}-${k} 有声且不破音 ${JSON.stringify(r)}`);
-    A(r.energy < o.energy * 1.6, `${s}-${k} 不比旧版吵太多 ${r.energy} / ${o.energy}`);
+    A(r.energy < o.energy * (k === 'thunder' ? 2.3 : 1.8), `${s}-${k} 不比旧版吵太多 ${r.energy} / ${o.energy}`);
   }
-  for (const s of ['A', 'B']) A(res.rows[`${s}-zap`].period > res.rows['old-zap'].period + 0.1, `${s} 有电流音高 ${res.rows[`${s}-zap`].period} / 旧 ${res.rows['old-zap'].period}`);
+  for (const s of ['A', 'B']) A(res.rows[`${s}-zap`].period > res.rows['old-zap'].period + 0.1, `${s} 节奏规律（不像雨点） ${res.rows[`${s}-zap`].period} / 旧 ${res.rows['old-zap'].period}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

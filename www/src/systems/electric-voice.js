@@ -21,7 +21,7 @@ export const ELECTRIC_STYLES = {
 // snap 开头击穿 [起始秒, 音量]；sub 低频冲击 [频率, 到, 音量, 秒]
 const P = {
   A: {
-    zap: { len: 0.3, f0: [112, 128], buzz: 0.55, tau: 0.1, drop: 0.22, spark: 0.45, every: 3, snap: [[0, 1], [0.026, 0.5]], sub: [150, 62, 0.5, 0.09] },
+    zap: { len: 0.3, f0: [112, 128], buzz: 0.85, tau: 0.11, drop: 0.12, spark: 0.35, every: 1, snap: [[0, 1]], sub: [150, 62, 0.5, 0.09] },
     arc: { len: 0.09, f0: [205, 245], buzz: 0.4, tau: 0.03, drop: 0.15, spark: 0.3, every: 4, snap: [[0, 0.8]], sub: null },
     thunder: { len: 0.42, f0: [92, 104], buzz: 0.6, tau: 0.13, drop: 0.25, spark: 0.5, every: 2, snap: [[0, 1], [0.017, 0.8], [0.043, 0.6]], sub: [120, 42, 0.9, 0.24] },
   },
@@ -35,6 +35,13 @@ const P = {
     arc: { len: 0.06, f0: [240, 280], buzz: 0.2, tau: 0.02, drop: 0, spark: 0, every: 9, snap: [[0, 0.9]], sub: [240, 110, 0.35, 0.04] },
     thunder: { len: 0.36, f0: [100, 112], buzz: 0.3, tau: 0.07, drop: 0.1, spark: 0.25, every: 4, snap: [[0, 1], [0.012, 1], [0.031, 0.7]], sub: [130, 36, 1, 0.3] },
   },
+};
+
+// 播放音量：按离线渲染的响度对齐旧版（check-electric-audio.mjs），负责人试听后再调
+export const ELECTRIC_VOL = {
+  A: { zap: 0.27, arc: 0.11, thunder: 0.15 },
+  B: { zap: 0.15, arc: 0.05, thunder: 0.15 },
+  C: { zap: 0.18, arc: 0.11, thunder: 0.12 },
 };
 
 export function renderElectric(style, kind, sr, rand) {
@@ -71,7 +78,8 @@ export function renderElectric(style, kind, sr, rand) {
     }
   };
   for (const [at, v] of p.snap) chirp(at, 7200 + rand() * 1200, 260, 0.014, v);
-  for (let k = p.every; k / f0 < p.len * 0.85; k += p.every) chirp(k / f0, 5200 + rand() * 900, 700, 0.006, p.spark * Math.exp(-k / f0 / (p.tau * 1.6)));
+  const sf = 5200 + rand() * 900; // 同一声里的火花是同一个触点：音高固定、卡着周期
+  for (let k = p.every; k / f0 < p.len * 0.85; k += p.every) chirp(k / f0, sf, 700, 0.006, p.spark * Math.exp(-k / f0 / (p.tau * 1.6)));
   if (p.sub) {
     const [f1, f2, v, d] = p.sub, m = Math.min(n, Math.floor(d * sr));
     let ph = 0;
