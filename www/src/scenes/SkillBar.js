@@ -16,7 +16,12 @@ export const HUD_ELEMENT_FRAME = { fire: 0, water: 1, ice: 2, thunder: 3, wind: 
 // 其余 35 种查 T-031 融合图集；都没有才用两个元素图对半拼（占位）
 export const HUD_FUSION_ART = FUSION_SOLO_ART;
 
-const SVG_KEYS = ['base', 'frame-normal', 'frame-max', 'frame-fusion', 'frame-special', 'frame-active', 'frame-starter', 'slot-empty', 'slot-locked'];
+const SVG_KEYS = ['base', 'frame-normal', 'frame-max', 'frame-fusion', 'frame-special', 'frame-active', 'frame-starter', 'slot-empty', 'slot-locked',
+  // T-099 等级色外框（tools/art/level_frames.py 生成）：frame-lv1～5、起始 frame-starter-lv1～5、融合 / 专精红框
+  'frame-lv1', 'frame-lv2', 'frame-lv3', 'frame-lv4', 'frame-lv5', 'frame-starter-lv1', 'frame-starter-lv2', 'frame-starter-lv3', 'frame-starter-lv4', 'frame-starter-lv5',
+  'frame-fusion-red', 'frame-special-red', 'frame-active-red'];
+const LEVEL_FRAMES = true; // false = 换回 Codex hud-v3 的银 / 金 / 青 / 源元素色框
+const lvFrame = (inst) => Math.max(1, Math.min(5, inst.level));
 const BADGE_KEYS = ['badge-level', 'badge-gold', 'badge-cyan', 'badge-fusion', 'badge-awaken-1', 'badge-awaken-2'];
 // 被动图标（Codex hud-v5，四张；其余被动先用文字）：被动 id → 文件名
 export const PASSIVE_ICON = { vitality: 'life', power: 'power', area: 'area', haste: 'haste' };
@@ -48,7 +53,7 @@ export function loadHudAssets(scene) {
   L.spritesheet(FUSION_ATLAS.key, 'assets/hud/fusions.png', { frameWidth: FUSION_ATLAS.cell, frameHeight: FUSION_ATLAS.cell });
   L.spritesheet('hud-resources', 'assets/hud/resources.png', { frameWidth: 128, frameHeight: 128 }); // T-047 资源图标：精华 / 结晶 / 风暴之心 / 晶核（StudyScene RES_FRAME）
   // 框按 2 倍显示尺寸栅格化（无尽副格 60 → 128；起始菱形 112 → 256），角标 64×44
-  for (const k of SVG_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'frame-starter' ? { width: 256, height: 256 } : { width: 128, height: 128 });
+  for (const k of SVG_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k.startsWith('frame-starter') ? { width: 256, height: 256 } : { width: 128, height: 128 });
   for (const k of BADGE_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'badge-level' ? { width: 64, height: 64 } : { width: 128, height: 88 });
   // T-024B：v4 顶栏、清场胶囊、主动圆钮、摇杆（docs/art/hud-v4，按约 2 倍显示尺寸栅格化）
   const V4 = { stats: [520, 112], kills: [72, 72], coin: [68, 68], pause: [120, 120], 'xp-track': [1376, 52], 'xp-fill': [1152, 24],
@@ -255,22 +260,23 @@ export class SkillBar {
     if (inst.fusion) {
       parts.push(...this.fusionImage(inst, d));
       const k = this.fusionKeys(inst);
-      frame = k.frame; badge = k.badge;
+      frame = LEVEL_FRAMES ? 'hud-frame-fusion-red' : k.frame; badge = k.badge;
       info.kind = 'fusion'; info.fusion = inst.fusion.key; info.icon = fusionIconKind(sc, inst.fusion.key);
     } else {
       parts.push(this.elementImage(info.el, d));
       if (inst.spec) {
-        frame = inst.spec.active ? 'hud-frame-active' : 'hud-frame-special';
+        frame = (inst.spec.active ? 'hud-frame-active' : 'hud-frame-special') + (LEVEL_FRAMES ? '-red' : '');
         badge = inst.spec.active ? 'hud-badge-cyan' : 'hud-badge-gold';
         info.kind = inst.spec.active ? 'active' : 'spec';
       } else {
         const max = inst.level >= 5;
-        frame = max ? 'hud-frame-max' : 'hud-frame-normal';
+        frame = LEVEL_FRAMES ? 'hud-frame-lv' + lvFrame(inst) : max ? 'hud-frame-max' : 'hud-frame-normal';
         info.kind = max ? 'max' : 'lv' + inst.level;
         info.level = inst.level;
       }
     }
     parts.push(sc.add.image(0, 0, frame).setDisplaySize(S, S));
+    info.frame = frame;
     if (badge) {
       parts.push(sc.add.image(0, S * 0.38, badge).setDisplaySize(S * 0.61, S * 0.42));
       info.badge = badge.replace(/^hud-badge-/, '').replace(/@.*/, '');
@@ -298,10 +304,11 @@ export class SkillBar {
     // 圆形暗底代替方形 base
     const parts = [sc.add.circle(0, 0, S * 0.4, 0x070e21, 0.95)];
     parts.push(this.elementImage(elKey(main.def), S * 0.73));
-    parts.push(sc.add.image(0, 0, 'hud-frame-starter').setDisplaySize(S, S));
+    const frame = LEVEL_FRAMES ? 'hud-frame-starter-lv' + lvFrame(main) : 'hud-frame-starter';
+    parts.push(sc.add.image(0, 0, frame).setDisplaySize(S, S));
     if (main.awaken > 0) parts.push(sc.add.image(0, S * 0.38, main.awaken >= 2 ? 'hud-badge-awaken-2' : 'hud-badge-awaken-1').setDisplaySize(S * 0.61, S * 0.42));
     box.add(parts);
-    return { id: main.id, awaken: main.awaken || 0, el: elKey(main.def) };
+    return { id: main.id, frame, awaken: main.awaken || 0, el: elKey(main.def) };
   }
 
   fill(main, list, st) {

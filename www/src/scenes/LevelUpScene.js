@@ -14,6 +14,7 @@ import { WEAPONS } from '../config/weapons.js';
 import { HUD_ELEMENT_FRAME, PASSIVE_ICON, fusionIcon } from './SkillBar.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Rng } from '../core/rng.js';
+import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
 
 // T-033：普通升级卡的「选前 → 选后」基础值（config/weapons.js 相邻两档，不乘研修 / 天赋 / 融合）。按这个顺序最多列 4 项
 const STATS = [
@@ -185,14 +186,17 @@ export class LevelUpScene extends Phaser.Scene {
     return key;
   }
 
-  cardTex(hue, h) {
-    return this.bake(`lvc-${hue.toString(16)}-${h}`, CARD_W, h, (ctx, w) => {
+  // hue = 元素色（左侧光晕、局部强调）；frame = 等级色外框（T-099），null = 没有等级的卡，沿用元素 / 语义色细框
+  cardTex(hue, h, frame = null) {
+    return this.bake(`lvc-${hue.toString(16)}-${frame === null ? 'x' : frame.toString(16)}-${h}`, CARD_W, h, (ctx, w) => {
       rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
       ctx.save();
       ctx.clip();
       const g = ctx.createLinearGradient(0, 0, w, h * 0.36);
-      g.addColorStop(0, '#182640');
-      g.addColorStop(1, '#101a2d');
+      // 12-24 负责人：底色太深 → 整体提亮，并带一点等级色（没有等级的卡带元素色）
+      const tint = frame === null ? hue : frame;
+      g.addColorStop(0, css(mixHex(0x1c2a48, tint, frame === 0xffffff ? 0.3 : 0.38)));
+      g.addColorStop(1, css(mixHex(0x22325a, tint, 0.2)));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       // 左侧元素色光晕（椭圆 44% × 125%，中心 7% 50%）
@@ -213,9 +217,35 @@ export class LevelUpScene extends Phaser.Scene {
       ctx.fillStyle = css(hue);
       ctx.fillRect(0, h * 0.25, 4, h * 0.5);
       ctx.restore();
-      rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = css(mixHex(hue, 0x22314c, 0.5));
+      if (frame !== null) {
+        ctx.save(); // 框里侧的一圈柔光（裁在卡内）
+        rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
+        ctx.clip();
+        rr(ctx, 4, 4, w - 8, h - 8, CARD_R - 3);
+        ctx.shadowColor = css(frame);
+        ctx.shadowBlur = 30;
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = css(frame);
+        ctx.stroke();
+        ctx.restore();
+        rr(ctx, 4, 4, w - 8, h - 8, CARD_R - 3);
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = css(frame);
+      } else {
+        rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = css(mixHex(hue, 0x22314c, 0.5));
+      }
+      ctx.stroke();
+    });
+  }
+
+  // 按下 / 选中时叠在外框里侧的亮边：不改框色，等级仍看得出
+  edgeTex(w, h) {
+    return this.bake(`lve-${w}-${h}`, w, h, (ctx) => {
+      rr(ctx, 8, 8, w - 16, h - 16, CARD_R - 7);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
       ctx.stroke();
     });
   }
@@ -240,13 +270,13 @@ export class LevelUpScene extends Phaser.Scene {
     });
   }
 
-  boxTex(w, h) {
-    return this.bake(`lvr-${w}-${h}`, w, h, (ctx) => {
+  boxTex(w, h, frame = null) {
+    return this.bake(`lvr-${w}-${h}-${frame === null ? 'x' : frame.toString(16)}`, w, h, (ctx) => {
       rr(ctx, 1, 1, w - 2, h - 2, 20);
       ctx.fillStyle = 'rgba(7,14,28,0.6)';
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(113,143,163,0.24)';
+      ctx.lineWidth = frame === null ? 2 : 4;
+      ctx.strokeStyle = frame === null ? 'rgba(113,143,163,0.24)' : css(frame);
       ctx.stroke();
     });
   }
@@ -359,12 +389,23 @@ export class LevelUpScene extends Phaser.Scene {
     else out.push(this.add.image(0, 0, 'hud-elements', HUD_ELEMENT_FRAME[elOf(inst.id)] ?? 0).setDisplaySize(s, s));
     for (const o of out) o.setPosition(x, y);
     const badge = inst.fusion ? '融' : inst.spec ? '精' : String(inst.level);
+    const ring = ownedFrame(inst); // 等级色圆角框（T-099）
+    out.push(this.add.image(x, y, this.ringTex(Math.round(s), ring)));
     const r = Math.max(11, s * 0.2);
     const bx = x + s * 0.36, by = y + s * 0.36;
-    out.push(this.add.circle(bx, by, r, 0x091224, 1).setStrokeStyle(2, 0x8396b9, 1));
+    out.push(this.add.circle(bx, by, r, 0x091224, 1).setStrokeStyle(2, ring, 1));
     out.push(this.add.text(bx, by, badge, { fontFamily: FONT, fontSize: Math.round(r * 1.3) + 'px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5));
     if (list) list.push(...out);
     return out;
+  }
+
+  ringTex(s, frame) {
+    return this.bake(`lvq-${s}-${frame.toString(16)}`, s, s, (ctx) => {
+      rr(ctx, 2, 2, s - 4, s - 4, s * 0.2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = css(frame);
+      ctx.stroke();
+    });
   }
 
   // ---------------- 触控：同一指针在同一控件按下、抬起 ----------------
@@ -682,7 +723,8 @@ export class LevelUpScene extends Phaser.Scene {
     const v = m.view;
     const left = -CARD_W / 2;
     const card = this.add.container(cx, y);
-    const items = [this.add.image(0, 0, this.cardTex(hue, h))];
+    const frame = choiceFrame(c);
+    const items = [this.add.image(0, 0, this.cardTex(hue, h, frame))];
     const icons = [];
     const iconKind = this.cardIcon(c, left + 20 + ICON / 2, 0, ICON, icons);
     items.push(...icons);
@@ -693,10 +735,11 @@ export class LevelUpScene extends Phaser.Scene {
     const titleY = -blockH / 2 + TITLE_H / 2;
     const right = CARD_W / 2 - 24;
     if (v.tag) {
-      tag = this.add.text(right - 10, titleY, v.tag, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: css(v.tag === '已保留' ? 0xffdb92 : hue) }).setOrigin(1, 0.5);
+      tag = this.add.text(right - 10, titleY, v.tag, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: v.tag === '已保留' ? '#ffdb92' : frame === null ? css(hue) : '#0a1222' }).setOrigin(1, 0.5);
       tagBox = this.add.graphics();
-      tagBox.fillStyle(0x060b15, 0.4).fillRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
-      tagBox.lineStyle(2, hue, 0.3).strokeRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
+      const solid = frame !== null && v.tag !== '已保留'; // 有等级的卡：标签是等级色实心块、深色字
+      tagBox.fillStyle(solid ? frame : 0x060b15, solid ? 1 : 0.4).fillRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
+      if (!solid) tagBox.lineStyle(2, hue, 0.3).strokeRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
       items.push(tagBox, tag);
     }
     const title = this.add.text(left + TEXT_X, titleY, v.name, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0, 0.5);
@@ -708,7 +751,7 @@ export class LevelUpScene extends Phaser.Scene {
     const descObjs = [];
     for (const L of m.lines) {
       const k = L.stat ? L.text.lastIndexOf('→ ') : -1;
-      const a = this.add.text(left + TEXT_X, ly, k >= 0 ? L.text.slice(0, k + 2) : L.text, { fontFamily: FONT, fontSize: '26px', color: '#d7e1f2' });
+      const a = this.add.text(left + TEXT_X, ly, k >= 0 ? L.text.slice(0, k + 2) : L.text, { fontFamily: FONT, fontSize: '26px', color: '#eaf0fb' });
       descObjs.push(a);
       if (k >= 0) descObjs.push(this.add.text(a.x + a.width, ly, L.text.slice(k + 2), { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: css(hue) }));
       ly += LINE_H;
@@ -716,16 +759,18 @@ export class LevelUpScene extends Phaser.Scene {
     items.push(...descObjs);
     let hint = null;
     if (m.hint) {
-      hint = this.add.text(left + TEXT_X, ly + 2, m.hint, { fontFamily: FONT, fontSize: '24px', color: '#b5c4da' });
+      hint = this.add.text(left + TEXT_X, ly + 2, m.hint, { fontFamily: FONT, fontSize: '24px', color: '#d0dbec' });
       items.push(hint);
     }
-    const flash = this.add.image(0, 0, this.cardTex(hue, h)).setBlendMode(ADD).setAlpha(0);
-    items.push(flash);
+    const flash = this.add.image(0, 0, this.cardTex(hue, h, frame)).setBlendMode(ADD).setAlpha(0);
+    const edge = this.add.image(0, 0, this.edgeTex(CARD_W, h)).setAlpha(0);
+    items.push(flash, edge);
     card.add(items);
     card.setSize(CARD_W, h);
-    this.bindTap(card, 'card' + i, () => this.tapCard(c, i), (on) => card.setScale(on ? 0.98 : 1));
+    this.bindTap(card, 'card' + i, () => this.tapCard(c, i), (on) => { card.setScale(on ? 0.98 : 1); edge.setAlpha(on ? 0.6 : 0); });
     this.cardLayer.push(card);
     card.flash = flash;
+    card.edge = edge;
     this.cardObjs[i] = card;
     this.hits['card' + i] = { x: cx, y, w: CARD_W, h, enabled: true };
     // 「详情 ›」：独立控件（不选卡），只在文字放不下时出现
@@ -746,7 +791,7 @@ export class LevelUpScene extends Phaser.Scene {
       return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 };
     };
     this.layout.push({
-      name: v.name, kind: c.kind, tagText: tag ? tag.text : null, descText: m.lines.map((L) => L.text).join('\n'), hintText: m.hint, icon: iconKind,
+      name: v.name, kind: c.kind, frame, tagText: tag ? tag.text : null, descText: m.lines.map((L) => L.text).join('\n'), hintText: m.hint, icon: iconKind,
       card: { x: cx - CARD_W / 2, y: y - h / 2, w: CARD_W, h },
       title: abs(title, 0, 0.5), tag: tag && abs(tag, 1, 0.5), desc: union(descObjs), lines: descObjs.map((o) => abs(o, 0, 0)), hint: abs(hint, 0, 0),
       chip: chip && { x: chip.x - chip.width, y: chip.y - chip.height / 2, w: chip.width, h: chip.height },
@@ -785,6 +830,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.pressed = null;
     Sound.play('pick');
     if (card && card.flash) {
+      card.edge.setAlpha(1);
       this.tweens.add({ targets: card.flash, alpha: 0.35, duration: PICK_MS });
       this.tweens.add({ targets: card, scale: 1.035, duration: PICK_MS });
     }
@@ -944,7 +990,8 @@ export class LevelUpScene extends Phaser.Scene {
       const col = o.grid ? k % 2 : 0;
       if (o.grid && col === 1) y -= rh + 14;
       const c = this.add.container(SHEET_PAD + col * (rw + 16) + rw / 2, 0);
-      c.add(this.add.image(0, 0, this.boxTex(Math.round(rw), rh)));
+      const frame = r.inst ? ownedFrame(r.inst) : r.card ? choiceFrame(r.card) : null;
+      c.add(this.add.image(0, 0, this.boxTex(Math.round(rw), rh, frame)));
       const icons = [];
       const isz = o.grid ? 60 : 78;
       if (r.inst) this.skillIcon(r.inst, -rw / 2 + 18 + isz / 2, 0, isz, icons);
@@ -967,7 +1014,7 @@ export class LevelUpScene extends Phaser.Scene {
       const id = 'row' + k;
       if (r.fn) this.bindTap(c, id, r.fn, (on) => c.setScale(on ? 0.985 : 1));
       const ry = y + rh / 2;
-      const ro = { name: r.name, sub: r.sub || null, go: r.go || null, subText: sub ? sub.text : null, box: { x: c.x - rw / 2, y: 0, w: rw, h: rh } };
+      const ro = { name: r.name, sub: r.sub || null, go: r.go || null, subText: sub ? sub.text : null, frame, box: { x: c.x - rw / 2, y: 0, w: rw, h: rh } };
       plan.push([c, ry, (top) => { ro.box.y = top + ry - rh / 2; reg(id, { x: c.x, y: top + ry, w: rw, h: rh, enabled: !!r.fn, name: r.name }); }]);
       rowObjs.push(ro);
       objs.push(c);
@@ -982,7 +1029,7 @@ export class LevelUpScene extends Phaser.Scene {
       const c = this.add.container(W / 2, 0);
       const icons = [];
       if (o.body.card) this.cardIcon(o.body.card, -bw / 2 + 18 + 39, 0, 78, icons);
-      c.add([this.add.image(0, 0, this.boxTex(bw, bh)), ...icons, t]);
+      c.add([this.add.image(0, 0, this.boxTex(bw, bh, o.body.card ? choiceFrame(o.body.card) : null)), ...icons, t]);
       plan.push([c, y + bh / 2]);
       objs.push(c);
       y += bh + 16;

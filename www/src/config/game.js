@@ -22,8 +22,8 @@ export const COLORS = {
 };
 
 // 技能等级底色（用户：Lv1～Lv5 白 绿 蓝 紫 橙，融合技能红色，一眼看出技能几级）——升级卡片图标和 HUD 技能栏共用
-export const LEVEL_COLORS = [0xe8e6f0, 0x3ee07a, 0x3a86ff, 0xa45cff, 0xff9a2e];
-export const FUSED_COLOR = 0xff3b3b;
+export const LEVEL_COLORS = [0xffffff, 0x2dff74, 0x35a0ff, 0xc25cff, 0xffa31a]; // 12-24 负责人：原来不够醒目，整体提亮提纯
+export const FUSED_COLOR = 0xff4040;
 // 技能栏角标底色（T-019）：普通满级仍是橙色 Lv5；自动专精金色「精」、主动专精青色「主」、融合红色「融」（颜色待 Codex 定）
 export const SPEC_COLOR = 0xffd23d;
 export const ACTIVE_COLOR = 0x45e0ff;

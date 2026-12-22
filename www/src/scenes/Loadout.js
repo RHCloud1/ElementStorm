@@ -3,6 +3,7 @@ import { PASSIVES } from '../config/upgrades.js';
 import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { ownedFrame } from '../config/skill-frame.js';
 
 const colorOf = n => '#' + n.toString(16).padStart(6, '0');
 const elName = id => (ELEMENTS[id] || MAIN_ELEMENTS[id])?.name || '';
@@ -51,6 +52,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
     const x = 54 + (i % 3) * 206, cy = y + 96 + Math.floor(i / 3) * 60;
     const col = inst.palette.color;
     panel.fillStyle(col, 0.12).fillRoundedRect(x, cy - 24, 198, 48, 9);
+    panel.lineStyle(3, ownedFrame(inst), 1).strokeRoundedRect(x, cy - 24, 198, 48, 9); // 等级色外框（T-099）
     const fusion = inst.fusion;
     const src = fusion ? fusion.els.map(elName).join('') : '';
     label(scene, x + 9, cy, fusion?.name || inst.def.name, 23, colorOf(inst.palette.core || col), 116, true);
