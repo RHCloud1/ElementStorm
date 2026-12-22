@@ -48,7 +48,7 @@ def mix(*parts):
         for j, v in enumerate(x): out[o + j] += v * g
     out = [math.tanh(v * 1.1) for v in out]; pk = max(map(abs, out)); return [v / pk * 0.95 for v in out]
 
-def main(src, dst):
+def main(src, dst, every=''):
     R = {n: load(f'{src}/{n}.wav') for n in ('zap', 'hiss', 'arc', 'clap', 'oga')}
     spark = lambda hp=500, rate=1.0, dur=0.12, tau=0.03: cut(R['oga'], 0.12, dur, tau, hp, rate)
     Z = [(0.0, 1.0), (6.95, 1.0), (0.0, 1.13)]; A = [(11.5, 1.0), (16.7, 1.0), (26.15, 1.0)]; RS = [(0.047, 0.081), (0.062, 0.09), (0.038, 0.105)]
@@ -65,6 +65,8 @@ def main(src, dst):
             sets['D'].setdefault('thunder', []).append(mix(*crack, (0, 0.9, cut(R['zap'], zt, 1.0, 0.24, 140)), (0.03, 0.55, cut(R['clap'], 0.1, 1.9, 0.5, 70, 1 - 0.08 * i))))
             sets['E'].setdefault('thunder', []).append(mix(*crack, (0, 0.8, cut(R['arc'], at, 0.6, 0.2, 350)), (0.02, 0.6, cut(R['zap'], zt, 0.8, 0.2, 180))))
             sets['F'].setdefault('thunder', []).append(mix(*crack, (0, 1.0, cut(R['clap'], 0.1, 2.4, 0.7, 60, 1 - 0.08 * i))))
+    # 负责人 12-23 选定：出手 / 小火花用 D 劈裂，落雷用 F 炸雷。第三个参数写 all 时三套全部输出（试听用）
+    if every != 'all': sets = {'D': {'zap': sets['D']['zap'], 'arc': sets['D']['arc'], 'thunder': sets['F']['thunder']}}
     want = {'zap': 0.010, 'arc': 0.0011, 'thunder': 0.024}  # 目标响度（能量，经过 0.6 总音量）
     man = {}
     for s, kinds in sets.items():
