@@ -205,7 +205,7 @@ export class Reactions {
     const gap = wd && wd.conductGap !== undefined ? wd.conductGap : r.gap; // 雷霆风暴：0 = 每道雷都传导
     const c = this.combat;
     if (!this.areaOk(e)) return; // 预算用完：目标本身的增伤照常（mul），不往外传
-    const now = c.scene.time.now / 1000;
+    const now = this.status.clock; // 游戏时间（T-089：以前用场景时钟，同一输入在不同帧率下会差一两次传导）
     const near = this.grid.queryCircle(e.x, e.y, radius, this._near);
     let n = 0;
     for (const o of near) {

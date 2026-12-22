@@ -59,6 +59,8 @@ export class DebugScene extends Phaser.Scene {
     L.add(this.add.text(cx, 36, '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
     L.add(this.add.text(cx, 70, '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
+    this.btn(GAME_WIDTH - 88, 38, 150, 44, '实验场 ›', { color: HEX.gold, on: !!this.gs.lab }, () => { this.scene.start('Lab'); }, '19px'); // T-089
+
     // 觉醒版 3 × 3
     let y = 104;
     L.add(this.add.text(24, y, '觉醒版（满级 + 两档觉醒；有攻/守两条路线的，再点切换）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
@@ -173,7 +175,7 @@ export class DebugScene extends Phaser.Scene {
     if (t.width > w - 18) t.setScale((w - 18) / t.width);
     parts.push(t);
     c.add(parts).setSize(w, h).setInteractive({ useHandCursor: true }).setAlpha(dim ? 0.28 : 1);
-    c.on('pointerup', () => { fn(); this.draw(); });
+    c.on('pointerup', () => { fn(); if (this.sys.isActive()) this.draw(); });
     this.layer.add(c);
     return c;
   }

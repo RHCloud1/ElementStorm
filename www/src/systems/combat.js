@@ -162,6 +162,7 @@ export class Combat {
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
     this.traits.stunMul = 1;
+    if (this.scene.terrain && !opts.echo) this.scene.terrain.onHit(x, y, e, element, second); // 元素地块（T-090）：只有技能直接命中会触发
     this.hitSrc = prevSrc;
   }
 

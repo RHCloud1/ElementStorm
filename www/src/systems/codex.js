@@ -96,6 +96,7 @@ export class CodexTracker {
   }
 
   hit(cat, id, name) {
+    if (this.gs.trial) return; // 训练场 / 实验场不写图鉴（以前只挡了轮询，反应和击杀还会写进去）
     if (!Codex.discover(cat, id)) return;
     this.found.push({ cat, id, name });
     if (this.gs.onDiscover) this.gs.onDiscover(`图鉴新发现：${name}`);

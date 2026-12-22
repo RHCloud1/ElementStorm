@@ -6,6 +6,7 @@ import { WeaponSelectScene } from './scenes/WeaponSelectScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { DebugScene } from './scenes/DebugScene.js';
+import { LabScene } from './scenes/LabScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { ActiveTipScene } from './scenes/ActiveTipScene.js';
 import { SpecPrefScene } from './scenes/SpecPrefScene.js';
@@ -32,7 +33,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
@@ -42,6 +43,7 @@ window.__ES = game;
 window.__esBack = () => {
   const sm = game.scene;
   const on = (k) => sm.isActive(k);
+  if (on('Lab')) { sm.getScene('Lab').close(); return true; }
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('LevelUp')) {
