@@ -131,6 +131,7 @@ export class Meteor extends WeaponBase {
     combat.shockwave(m.x, m.y, m.r, pal.color);
     combat.burst(m.x, m.y, pal.core, 10, 'spark', { speed: 340, life: 320, scale: 1 });
     combat.burst(m.x, m.y, pal.color, 10, 'ember', { speed: 220, life: 650, scale: 1.1 });
+    if (this.fusion) combat.burst(m.x, m.y, 0xc98a3d, 9, 'shard', { speed: 260, life: 480, scale: 0.28 }); // 土：碎石
     scene.cameras.main.shake(80, 0.0035);
     this.dropGround(m.x, m.y, m.r * 0.85, dmg * this.def.groundMul, s.ground);
   }

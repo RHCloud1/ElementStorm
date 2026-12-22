@@ -51,7 +51,7 @@ export const PAIRS = [
   { els: ['thunder', 'water'], host: 'chain', result: 'storm', name: '雷霆风暴', desc: '自身周围形成雷暴：范围内敌人持续潮湿（可被风扩散），不停劈向范围内的敌人，连续被劈会眩晕', mods: {} },
   // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
   // 炎链（用户 12-12：火的主要效果就是爆炸，电火电到的就会爆炸）→ 每个被电到的敌人都炸开：半径 60 → 90、爆炸伤害 0.45 → 0.7
-  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xffe0a0 }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
+  { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xffe0a0, boltEdge: 0x7a5cff }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
   { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
   // 暗（虚空主武器）：第一版（用户 2026-12-12：组合要完善，不能有落单的技能，先有再改）
   // 暗系融合第二版（用户 12-12：暗的攻击形态不算特别好，融合时以其他元素的形态为主；除了光暗其他暗相关技能都不太好）→
@@ -62,7 +62,7 @@ export const PAIRS = [
   // 在视界里累计停留 1.1 秒冻结（精英 / 首领走冻结条），坍缩时碎冰把冻住的怪弹开；黑洞存在期间吸走半径 390 内敌方可拦截的飞行道具（不画范围圈）。配方键不变。
   { els: ['void', 'ice'],     host: 'voidorb', name: '极寒奇点', desc: '黑洞带着极寒：聚怪的同时把附近敌人的飞行道具吸走，敌人在里面待久了会冻住，坍缩时碎冰弹开，伤害 ×2.2',
     mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, freezeStay: 1.1, absorbR: 390, shatterKnock: 240 }, dual: true, dmgMul: 2.2 },
-  { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 ×2.2', mods: { pctHp: 0.02, targetsAdd: 1 }, dmgMul: 2.2 },
+  { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 ×2.2', mods: { pctHp: 0.02, targetsAdd: 1, boltColor: 0xa02cff, boltCore: 0xa6b4ff }, dmgMul: 2.2 }, // 外层暗紫、内芯电蓝（负责人 12-24：两种颜色都留）
   // 旧版暗水（保留）：{ els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 ×2.2', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
   // 暗水 · 退潮（负责人 12-23 选定，docs/design-fusion-claude.md 一.3 路线 A；数值 REVIEW）：浪照常推开，本轮最后一道浪到头后 delay 秒，
   // 把本轮被打中的怪往回拽到离主角 ring 的一圈（每只最多 maxMove，精英一半，首领不动），停住时结算 mul 倍浪伤 + pct 最大生命。百分比只在这里算

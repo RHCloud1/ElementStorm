@@ -12,6 +12,7 @@
 import { DEPTH } from '../config/game.js';
 import { Settings } from './settings.js';
 import { FxPorts } from './fx-ports.js';
+import { FusionHues } from './fusion-hues.js';
 
 const { cos, sin, PI, min, max } = Math;
 const TAU = PI * 2;
@@ -52,7 +53,10 @@ export function forkBolt(g, pts, width, color) {
 }
 
 const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
-const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
+// 融合火焰的内焰颜色（外焰仍是火色）
+const SOUL = { void: 0xb04dff, ice: 0x8fdcff, poison: 0xa6ee2c };
+const FIRE_WIND = { band: 0xff5a22, leaf: 0xff6a2a, tip: 0xffb04a };
+const OUTER_WIND = { band: 0xa9ffe6, leaf: 0x7bffdf, tip: 0xf2fff9 }; // 融合旋风外圈：普通旋风的薄荷白绿（负责人 12-24：纯绿像毒）
 
 /**
  * @module M06
@@ -77,6 +81,7 @@ export class ElementArt {
     this.scene = scene;
     this.layers = new Map();
     this.patches = [];
+    this.hues = new FusionHues(this); // 融合技能补第二种颜色（ES-VFX-27）
     this.ports = new FxPorts(this); // Claude：Codex 试映特效移植（systems/fx-ports.js）
   }
 
@@ -103,16 +108,28 @@ export class ElementArt {
     this.body.clear();
     this.rim.clear();
     this.floorAdd.clear();
+    this.hues.clear();
     const p = game.player;
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
     this.q = Settings.fxMul;
+    if (game.combat) this.hues.edgeArcs(game.combat);
     for (const w of game.weapons.owned.values()) {
       // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
       if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }
       if (p.alive && w.fusion && w.mod('tide', false)) { this.ports.tide(w); continue; }
-      // 火焰旋风（负责人 12-23）：和普通旋风同一套螺带画法，换成火色；地火照旧
-      if (p.alive && w.fusion && w.id === 'tornado' && w.mod('trailFire', 0)) { w.pool.forEachActive(s => this.wind(s, FIRE_WIND)); continue; }
+      // 旋风融合（负责人 12-24）：旋风本体是另一种元素的颜色，外圈风线保留绿色；火焰旋风的内圈螺带用火色，地火照旧
+      if (p.alive && w.fusion && (w.id === 'tornado' || w.id === 'tempest')) {
+        const fire = w.id === 'tornado' && w.mod('trailFire', 0);
+        w.pool.forEachActive(s => { if (fire) this.wind(s, FIRE_WIND); this.wind(s, OUTER_WIND, 1.2, 3, this.hues.ink); });
+        continue;
+      }
+      if (p.alive && w.fused && w.id === 'flame') {
+        this.jet(w, p, w.angle, 0, SOUL[w.fused]);
+        if (w.mod('twinCone', false)) this.jet(w, p, w.angle + PI, 11, SOUL[w.fused]);
+        continue;
+      }
+      if (p.alive && w.fusion) this.hues.draw(w, game);
       if (!p.alive || w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
       this.detail = this.q > .8 && w.level >= 3;
       switch (w.id) {
@@ -136,7 +153,21 @@ export class ElementArt {
     }
   }
 
-  jet(w, p, a, offset) {
+  // 火焰序列帧的灰度版，染成别的元素色当内焰。第一次用到时在内存里转一份，不占安装包
+  soulTexture() {
+    const tx = this.scene.textures;
+    if (tx.exists('soul-stream')) return;
+    const src = tx.get('fire-stream').getSourceImage(), c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    const q = c.getContext('2d', { willReadFrequently: true });
+    q.drawImage(src, 0, 0);
+    const im = q.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) d[i] = d[i + 1] = d[i + 2] = min(255, 70 + d[i + 1] * .62 + d[i + 2] * .3);
+    q.putImageData(im, 0, 0);
+    tx.addSpriteSheet('soul-stream', c, { frameWidth: 256, frameHeight: 256 });
+  }
+
+  jet(w, p, a, offset, soul = 0) {
     const u = cos(a), v = sin(a);
     const x = p.x + 14 * u, y = p.y - 8 + 14 * v;
     const length = w.length;
@@ -145,6 +176,14 @@ export class ElementArt {
     this.image('fire-stream', x, y, DEPTH.shadow + .8)
       .setFrame(frame).setOrigin(0, .5).setRotation(a)
       .setDisplaySize(length, length * 2 * sin(w.half));
+    // 根部一团暖光，把喷口和地面接起来
+    this.image('glow', x + 16 * u, y + 16 * v, DEPTH.shadow + .75, true, 'fire-root').setTint(0xff7a26).setAlpha(.5).setScale(.62);
+    if (soul) {
+      this.soulTexture();
+      this.image('soul-stream', x, y, DEPTH.shadow + .85, false, 'soul-stream')
+        .setFrame((frame + 9) % 24).setOrigin(0, .5).setRotation(a).setTint(soul).setAlpha(.92)
+        .setDisplaySize(length * .74, length * 1.25 * sin(w.half));
+    }
     if (this.q < .5) return;
     const n = this.detail ? 22 : 10;
     for (let i = 0; i < n; i++) {
@@ -153,7 +192,7 @@ export class ElementArt {
       const r = length * (.37 + f * .63);
       const X = x + r * cos(b), Y = y + r * sin(b);
       const heat = sin(PI * f);
-      line(this.rim, X, Y, X + 9 * cos(b), Y + 9 * sin(b), 1.4 + heat, 0xff9625, heat * .88);
+      line(this.rim, X, Y, X + 9 * cos(b), Y + 9 * sin(b), 1.4 + heat, soul && i % 2 ? soul : 0xff9625, heat * .88);
     }
   }
 
@@ -268,16 +307,17 @@ export class ElementArt {
     }
   }
 
-  wind(s, c = GALE_WIND) {
-    const g = this.rim, t = this.t;
-    const r = s.body.scaleY * 55, h = r * 2.18;
+  // size / lineW：外圈风线用更大的半径、更细的线，叠在融合旋风外面
+  wind(s, c = GALE_WIND, size = 1, lineW = 4.5, g = this.rim) {
+    const t = this.t;
+    const r = s.body.scaleY * 55 * size, h = (r / size) * 2.18;
     const k = min(1,(s.maxLife-s.life)*4,s.life/.35);
     const count = this.q > .5 ? 5 : 3;
     for (let i = 0; i < count; i++) {
       const f = (t * .83 + i/count) % 1, d = r * (.18 + f*.82);
       const x = s.body.x + r * .12*sin(t*5+f*6), y = s.body.y - f*h;
       const a = t*8 + i*2.4, alpha = sin(PI*f)*k;
-      g.lineStyle(4.5,c.band,alpha).beginPath();
+      g.lineStyle(lineW,c.band,alpha).beginPath();
       for (let j=0;j<=19;j++) {
         const u = a+j*.23;
         const X=x+d*cos(u),Y=y+d*(.21*sin(u)-.34*cos(u)) - j*.8;

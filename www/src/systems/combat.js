@@ -354,7 +354,8 @@ export class Combat {
   // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），
   // 避免逐段画线时接头处重叠变亮（像螺丝拧在一起）。三层：外层宽柔光 + 中层主色 + 白热细芯，200ms 淡出。
   // sfx：'thunder' 落雷（天雷 / 雷暴 / Boss）、'zap' 闪电出手、'arc' 小电弧；不传按粗细选（12-14 用户：闪电声音分几种、多了不能吵）
-  bolt(x1, y1, x2, y2, color, core, width = 1, sfx) {
+  // edge：再缠一条另一种颜色的细电弧（炎链：橙色主电 + 电紫细弧）
+  bolt(x1, y1, x2, y2, color, core, width = 1, sfx, edge = 0) {
     Sound.play(sfx || (width >= 1.4 ? 'thunder' : width >= 0.9 ? 'zap' : 'arc'));
     const g = this.bolts.obtain();
     if (!g) return;
@@ -366,6 +367,10 @@ export class Combat {
     this.ribbon(g, pts, 5.5 * width, core, 1);
     this.ribbon(g, pts, 2.2 * width, 0xffffff, 1);
     forkBolt(g, pts, width, color);
+    if (edge) { // 发光层里会被橙光冲白：交给 FusionHues 的实色层画
+      const list = this.edgeArcs || (this.edgeArcs = []);
+      if (list.length < 28) list.push({ pts: this.boltPath(x1, y1, x2, y2), color: edge, width, at: this.scene.run.time });
+    }
     g.setAlpha(1);
     this.scene.tweens.add({
       targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',

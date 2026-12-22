@@ -273,7 +273,7 @@ export class Flame extends WeaponBase {
 
   drawCone(ox, oy, L, half) {
     this.cone.clear();
-    if (this.fused || this.fusion) drawFireCone(this.cone, ox, oy, this.angle, L, half, this.time, this.palette);
+    // 融合火焰也由 ElementArt 画（外焰火色 + 内焰另一元素的颜色）
   }
 
   spawnPuff(ox, oy, L, half) {
@@ -281,7 +281,7 @@ export class Flame extends WeaponBase {
   }
 
   updatePuffs(dt) {
-    this.puffs.update(dt, this.palette, this.fused || this.fusion ? 1 : .18);
+    this.puffs.update(dt, this.palette, this.fused || this.fusion ? .3 : .18);
   }
 
   // 腐炎喷射（火毒融合）：喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），持续 trailLife 秒

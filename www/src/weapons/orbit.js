@@ -155,7 +155,7 @@ export class Orbit extends WeaponBase {
       this.drips = this.ctx.combat.emitter('ember', P.color, { speed: 15, life: 500, scale: 0.5, gravityY: 90 });
     }
     const pulse = 1 + Math.sin(this.time * 6 + a * 3) * 0.08;
-    s.setTint(0xc8f27a); // 冰锥本身染成淡毒绿（毒冰）
+    s.setTint(0xa9e4ff); // 冰锥保留冰蓝，毒绿在外面的雾和光里（负责人 12-24：两种颜色都留）
     s.halo.setTint(P.color);
     s.mist.setPosition(x, y).setTint(P.color).setScale((hitR * 4.4 * pulse) / 128).setAlpha(0.42); // 发光毒雾团
     s.tox.setPosition(x, y).setTint(P.color).setScale((hitR * 2.8 * pulse) / 128).setAlpha(0.8);
