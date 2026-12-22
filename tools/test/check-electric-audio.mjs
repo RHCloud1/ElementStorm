@@ -5,15 +5,14 @@
  * @feature ES-AUDIO-06.t
  * @owner Claude（主要开发者）
  * @status REVIEW
- * @contract 见 systems/electric-voice.js
- * @depends systems/sound, systems/electric-voice
+ * @contract 见 config/electric-clips.js
+ * @depends systems/sound, config/electric-clips
  * @verify 本文件
  * @evidence pending
  * @completed pending
  */
-import fs from 'node:fs';
 import { chromium } from 'playwright';
-const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || '.';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage(), errs = [], R = {};
 const A = (ok, m) => { if (!ok) errs.push('ASSERT: ' + m); };
@@ -23,56 +22,41 @@ try {
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
   const res = await page.evaluate(async () => {
     const { Sound } = await import('./src/systems/sound.js');
-    const { renderElectric } = await import('./src/systems/electric-voice.js');
-    const SR = 44100, rows = {}, wavs = {}, Real = window.AudioContext, on = Sound.on;
-    const render = async (style, kind) => {
-      const c = new OfflineAudioContext(1, SR * 0.6, SR);
-      Object.defineProperty(c, 'state', { value: 'running' });
-      window.AudioContext = function () { return c; };
-      Sound.ctx = null; Sound.elecBufs = {}; Sound.last = {}; Sound.recent = {}; Sound.rumbleAt = 1e9; // 余雷新旧一样，不比
-      Sound.on = true; Sound.elec = style; Sound.unlock();
-      Sound.voice(kind, undefined, 0);
-      return (await c.startRendering()).getChannelData(0);
-    };
-    const stat = (x) => {
-      let peak = 0, sum = 0; for (const v of x) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
-      // 节奏规律度：高频部分的包络在 15～95 毫秒里自相关。雨点 = 随机散落 → 低；电流 = 卡周期 → 高
-      const env = []; let e = 0;
-      for (let i = 1; i < 0.14 * SR; i++) { e += (Math.abs(x[i] - x[i - 1]) - e) * 0.02; if (i % 11 === 0) env.push(e); }
-      const sr = SR / 11, i0 = Math.floor(0.015 * sr), n = Math.floor(0.08 * sr);
-      const w = env.slice(i0, i0 + n + Math.ceil(sr / 45)).map((v, i, a) => { let m = 0, c = 0; for (let q = Math.max(0, i - 40); q < Math.min(a.length, i + 40); q++) { m += a[q]; c++; } return v / (m / c || 1) - 1; });
-      let best = 0;
-      for (let L = Math.floor(sr / 300); L < sr / 45; L++) { let ab = 0, aa = 0, bb = 0; for (let i = 0; i + L < w.length && i < n; i++) { ab += w[i] * w[i + L]; aa += w[i] ** 2; bb += w[i + L] ** 2; } best = Math.max(best, ab / Math.sqrt(aa * bb || 1)); }
-      return { peak, energy: Math.sqrt(sum / SR), period: best };
-    };
-    for (const style of ['old', 'A', 'B', 'C']) for (const kind of ['zap', 'arc', 'thunder']) {
+    const { ELECTRIC_CLIPS } = await import('./src/config/electric-clips.js');
+    const SR = 48000, rows = {}, def = Sound.elec;
+    Sound.on = true;
+    // 每个素材单独离线渲染（含总音量），量起音、响度、低频占比
+    const c0 = new OfflineAudioContext(1, 1, SR);
+    for (const [s, kinds] of Object.entries(ELECTRIC_CLIPS)) for (const [k, list] of Object.entries(kinds)) {
       const all = [];
-      for (let i = 0; i < 6; i++) { const x = await render(style, kind); all.push(stat(x)); if (!i) wavs[`${style}-${kind}`] = Array.from(x, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767)); }
-      const avg = (k) => +(all.reduce((s, r) => s + r[k], 0) / all.length).toFixed(4);
-      rows[`${style}-${kind}`] = { peak: avg('peak'), energy: avg('energy'), period: avg('period') };
+      for (const [f, vol] of list) {
+        const r = await fetch(`./assets/sfx/${f}`), x = (await c0.decodeAudioData(await r.arrayBuffer())).getChannelData(0);
+        let pk = 0, sum = 0, lp = 0, lo = 0; for (const v of x) { pk = Math.max(pk, Math.abs(v)); sum += v * v; lp += (v - lp) * 0.0195; lo += lp * lp; } // 150 Hz 低通
+        all.push({ attackMs: (x.findIndex((v) => Math.abs(v) > 0.5 * pk) / SR) * 1000, energy: Math.sqrt(sum / SR) * vol * 0.6, low: lo / sum, len: x.length / SR, end: Math.abs(x[x.length - 1]) });
+      }
+      rows[`${s}-${k}`] = Object.fromEntries(Object.keys(all[0]).map((q) => [q, +Math.max(...all.map((a) => a[q])).toFixed(4)]));
     }
-    window.AudioContext = Real; Sound.ctx = null; Sound.on = on;
-    const seq = () => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-    const a = renderElectric('A', 'zap', SR, seq()), b = renderElectric('A', 'zap', SR, seq());
-    const t0 = performance.now(); for (const k of ['zap', 'arc', 'thunder']) for (let i = 0; i < 4; i++) renderElectric('A', k, 48000, seq());
-    return { rows, wavs, same: a.every((v, i) => v === b[i]), ends: [a[0], a[a.length - 1]], warmMs: +(performance.now() - t0).toFixed(1) };
+    // 限流：模拟一次五连跳 + 六个小火花，数真正响了几声
+    Sound.unlock(); for (let i = 0; i < 40 && Sound.ctx.state !== 'running'; i++) { await Sound.ctx.resume(); await new Promise((r) => setTimeout(r, 50)); }
+    await Sound.loadElectric(); await new Promise((r) => setTimeout(r, 1500));
+    const burst = (style) => {
+      Sound.elec = style; Sound.last = {}; Sound.recent = {}; Sound.trace = []; let t = 100; Sound.clock = () => t;
+      const ev = []; for (let h = 0; h < 5; h++) ev.push([h * 0.06, 'zap']); for (let h = 0; h < 6; h++) ev.push([0.08 + h * 0.07, 'arc']);
+      for (const [d, n] of ev.sort((a, b) => a[0] - b[0])) { t = 100 + d; Sound.play(n); }
+      const n = (k) => Sound.trace.filter((e) => e.name === k && e.r === 'play').length, out = { zap: n('zap'), arc: n('arc') };
+      Sound.trace = null; Sound.clock = null; return out;
+    };
+    const loaded = Object.fromEntries(Object.entries(Sound.elecBufs.D || {}).map(([k, v]) => [k, v.length]));
+    return { def, rows, state: Sound.ctx.state, loaded, now: burst('D'), old: burst('old') };
   });
-  for (const [k, d] of Object.entries(res.wavs)) {
-    const b = Buffer.alloc(44 + d.length * 2);
-    b.write('RIFF', 0); b.writeUInt32LE(36 + d.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
-    b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(d.length * 2, 40);
-    d.forEach((v, i) => b.writeInt16LE(v, 44 + i * 2));
-    fs.writeFileSync(`${out}/electric-${k}.wav`, b);
+  Object.assign(R, res);
+  A(res.def === 'D' && res.loaded.zap === 3 && res.loaded.arc === 3 && res.loaded.thunder === 2, `默认音色素材都加载了 ${JSON.stringify(res.loaded)}`);
+  for (const [k, r] of Object.entries(res.rows)) {
+    A(r.attackMs < 8, `${k} 起音干脆 ${r.attackMs} ms`);
+    A(r.end < 0.01, `${k} 结尾无爆音 ${r.end}`);
+    if (!k.endsWith('thunder')) A(r.low < 0.1, `${k} 没有鼓点一样的低频 ${r.low}`);
   }
-  Object.assign(R, { rows: res.rows, same: res.same, ends: res.ends, warmMs: res.warmMs });
-  A(res.same, '同样的随机源波形一样');
-  A(res.ends.every((v) => Math.abs(v) < 0.02), `首尾无爆音 ${res.ends}`);
-  for (const s of ['A', 'B', 'C']) for (const k of ['zap', 'arc', 'thunder']) {
-    const r = res.rows[`${s}-${k}`], o = res.rows[`old-${k}`];
-    A(r.peak > 0.01 && r.peak < 1, `${s}-${k} 有声且不破音 ${JSON.stringify(r)}`);
-    A(r.energy < o.energy * (k === 'thunder' ? 2.3 : 1.8), `${s}-${k} 不比旧版吵太多 ${r.energy} / ${o.energy}`);
-  }
-  for (const s of ['A', 'B']) A(res.rows[`${s}-zap`].period > res.rows['old-zap'].period + 0.1, `${s} 节奏规律（不像雨点） ${res.rows[`${s}-zap`].period} / 旧 ${res.rows['old-zap'].period}`);
+  A(res.now.zap === 1 && res.now.arc <= 2, `一次出手一声 ${JSON.stringify(res.now)} / 旧 ${JSON.stringify(res.old)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
