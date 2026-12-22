@@ -199,6 +199,7 @@ export class StatusSystem {
 
   // 传染（毒的特性）：中毒的敌人死亡时，毒传给周围最多 spreadMax 只（带一半层数），抛出带高光的毒滴
   contagion(e) {
+    if (this.isCarried(e, 'poison')) return; // 风携带来的毒不再传（T-086）
     const t = TRAITS.poison;
     const c = this.combat;
     const stacks = Math.max(1, Math.ceil(e.poison / 2));
