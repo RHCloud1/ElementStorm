@@ -185,7 +185,7 @@ export class Tornado extends WeaponBase {
     t.cy = player.y + Math.sin(t.heading) * ahead;
     t.x = t.cx;
     t.y = t.cy;
-    const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, this.mod('trailFire', 0) ? 0.92 : 0.6) : HEX.gale;
+    const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, 0.6) : HEX.gale;
     t.body.setTint(bodyColor);
     t.body2.setTint(bodyColor);
     t.base.setTint(this.fused && this.mod('trailFire', 0) ? ELEMENTS.fire.color : pal.color); // 风的绿色；火焰旋风用火色
@@ -373,7 +373,7 @@ export class Tornado extends WeaponBase {
       const swap = 0.5 + 0.5 * Math.sin(this.time * 16 + t.seed);       // 两层交替 → 旋转感
       const squeeze = 1 + Math.sin(this.time * 9 + t.seed) * 0.05;
       const by = t.y + t.radius * 0.35;
-      const opacity = this.fused ? k : k * .54; // 为纯风的上升螺带留出暗部
+      const opacity = this.fused && !this.mod('trailFire', 0) ? k : k * .54; // 为纯风 / 火焰旋风的上升螺带留出暗部
       t.body.setPosition(t.x + sway, by).setScale(fsc * squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * swap));
       t.body2.setPosition(t.x + sway, by).setScale(fsc / squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * (1 - swap)));
       t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.7 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.3 * grow))
