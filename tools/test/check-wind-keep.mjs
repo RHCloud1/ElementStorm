@@ -37,7 +37,7 @@ try {
       for (const x of p ? p.els.map((e) => id[e]) : ['tornado']) { w.add(x); w.owned.get(x).level = 5; }
       if (p) w.fuse('tornado', id[p.els.find((e) => id[e] !== 'tornado')], p);
       const inst = [...w.owned.values()][0];
-      if (!keep && p) inst.gale = { resMods: null }; // 对照：不建纯旋风
+      if (!keep && p) inst.gale = { resMods: null, pool: { size: 0, forEachActive() {} } }; // 对照：不建纯旋风
       const mobs = [];
       for (let i = 0; i < 12; i++) { const a = i * 0.524, d = 110 + (i % 3) * 45; const e = g.enemies.spawn('slime', g.player.x + Math.cos(a) * d, g.player.y + Math.sin(a) * d, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = 1e7; mobs.push([e, e.x, e.y]); }
       let maxGale = 0, both = 0;
@@ -46,7 +46,7 @@ try {
         B.step(1);
         if (keep && p) { maxGale = Math.max(maxGale, inst.gale.pool.size); if (inst.gale.pool.size && inst.pool && inst.pool.size) both++; }
       }
-      const src = Object.fromEntries([...g.ledger.src].map(([k, v]) => [k, Math.round(v.eff)]));
+      const src = Object.fromEntries([...g.combat.ledger.src].map(([k, v]) => [k, Math.round(v.eff)]));
       r.total = Object.values(src).reduce((a, b) => a + b, 0); r.src = src; r.name = p && p.name; r.maxGale = maxGale; r.both = both;
       if (keep && p) {
         r.slots = w.skillCount(); r.pushMul = inst.gale.mod('pushMul', 1); r.pull = inst.mod('pull', 0);
