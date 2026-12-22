@@ -20,7 +20,10 @@ try {
   const shot = async (name, clip = { x: 160, y: 380, width: 480, height: 420 }) => { await page.waitForTimeout(350); await page.screenshot({ path: `${out}/event-${name}.png`, clip, timeout: 20000 }); };
   await page.waitForTimeout(3500); // 开局横幅
   for (const k of kinds) {
-    await page.evaluate((k) => window.__A.select(k), k);
+    await page.evaluate(async (k) => { window.__A.select(k); await window.__A.painted(false); window.__A.near(80); }, k);
+    await shot(`${k}-drawn`);
+    await page.evaluate(async (k) => { window.__A.reset(); await window.__A.painted(true); }, k);
+    A(await page.evaluate(() => { const a = window.__ES.scene.getScene('Game').encounters.active.art; return !!(a.crystal || a.lid); }), `${k} 用的是原画版`);
     await shot(`${k}-idle`);
     await page.evaluate(() => window.__A.near(80));
     await shot(`${k}-near`);

@@ -28,6 +28,7 @@ export function makeActions(win) {
       if (e.active) e.clear();
       e.spawn(A.kind, p.x + dx, p.y + dy);
     },
+    async painted(on) { const { EVENT_ART } = await load('systems/event-art/painted.js'); EVENT_ART.painted = on; A.place(); },
     select(kind) { A.kind = kind; A.place(); },
     // 走到离事件点 d 的地方（刚好在触发圈外）
     near(d = 90) { const gs = g(), a = gs.encounters.active; if (a) gs.player.sprite.setPosition(a.x - d, a.y + 6); },
@@ -57,6 +58,8 @@ export function makePanel(frame, panel) {
   const btn = (label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = async () => { try { if (!A) { A = makeActions(win()); await A.enter(); A.place(); } await fn(); log.textContent = label; } catch (e) { log.textContent = String(e); } }; panel.append(b); };
   btn('进入场景 / 元素祭坛', () => A.select('altar'));
   btn('诅咒宝箱', () => A.select('cursed'));
+  btn('切到原画版', () => A.painted(true));
+  btn('切到程序版', () => A.painted(false));
   btn('走近（圈外一步）', () => A.near());
   btn('触发', () => A.trigger());
   btn('重置', () => A.reset());

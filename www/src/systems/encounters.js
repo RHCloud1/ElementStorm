@@ -18,11 +18,9 @@ import { DEPTH, FONT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
-import { AltarView } from './event-art/altar.js';
-import { CursedChestView } from './event-art/chest.js';
+import { eventView, eventTrigger } from './event-art/painted.js'; // 事件点的画面（T-093～095）
 import { EventPointer } from './event-art/pointer.js';
 
-const VIEWS = { altar: AltarView, cursed: CursedChestView }; // 事件点的画面（Claude 美术 T-093～095）；没有的用原来的占位圈
 
 const elOf = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: HEX.uiAccent };
 
@@ -52,8 +50,8 @@ export class Encounters {
     if (a.life <= 0) { this.clear(); return; }
     if (d <= ENCOUNTER.radius) {
       this.pending = a.kind;
-      const V = VIEWS[a.kind];
-      if (V) V.trigger(this.gs, a.x, a.y, ENCOUNTER.radius, DEPTH.effect);
+      const fire = eventTrigger(a.kind);
+      if (fire) fire(this.gs, a.x, a.y, ENCOUNTER.radius, DEPTH.effect);
       this.clear();
       return;
     }
@@ -80,7 +78,7 @@ export class Encounters {
     const def = ENCOUNTERS[kind];
     const sc = this.gs;
     const name = sc.add.text(0, ENCOUNTER.radius + 18, def.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5).setStroke('#000000', 4);
-    const V = VIEWS[kind];
+    const V = eventView(sc, kind);
     const art = V ? new V(sc, x, y, ENCOUNTER.radius, name) : null;
     const view = art ? art.box.setDepth(DEPTH.gem + 1) : this.placeholder(def, x, y, name);
     this.active = { kind, x, y, life: ENCOUNTER.life, view, art };
