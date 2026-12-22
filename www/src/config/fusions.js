@@ -63,7 +63,11 @@ export const PAIRS = [
   { els: ['void', 'ice'],     host: 'voidorb', name: '极寒奇点', desc: '黑洞带着极寒：聚怪的同时把附近敌人的飞行道具吸走，敌人在里面待久了会冻住，坍缩时碎冰弹开，伤害 ×2.2',
     mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, freezeStay: 1.1, absorbR: 390, shatterKnock: 240 }, dual: true, dmgMul: 2.2 },
   { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 ×2.2', mods: { pctHp: 0.02, targetsAdd: 1 }, dmgMul: 2.2 },
-  { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 ×2.2', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
+  // 旧版暗水（保留）：{ els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 ×2.2', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
+  // 暗水 · 退潮（负责人 12-23 选定，docs/design-fusion-claude.md 一.3 路线 A；数值 REVIEW）：浪照常推开，本轮最后一道浪到头后 delay 秒，
+  // 把本轮被打中的怪往回拽到离主角 ring 的一圈（每只最多 maxMove，精英一半，首领不动），停住时结算 mul 倍浪伤 + pct 最大生命。百分比只在这里算
+  { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '水波先把敌人推开，再退潮把它们拽回身前一圈，等下一轮浪一起打；退潮造成最大生命 6% 伤害（首领减弱），被冲到的敌人减速 40%，伤害 ×2.2',
+    mods: { ebb: { delay: 0.2, time: 0.35, ring: 170, maxMove: 120, mul: 0.5, pct: 0.06 }, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
   { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 ×2.4', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.15 }, dmgMul: 2.4 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
@@ -178,6 +182,9 @@ export function pairByKey(key) {
  * @evidence pending
  * @completed pending
  */
+// 三元素总开关（负责人 12-23：从游戏里拿掉，代码保留，以后可能启用）。false = 所有版本（含测试版、试玩页）都不出卡；要启用改成 true。
+// 用对象是为了让 check-triad 能临时打开，保证这套代码一直可用。已经合成终极技的旧存档照常读取
+export const TRIAD_SWITCH = { on: false };
 export const TRIADS = [
   { key: 'fire+thunder+wind', els: ['fire', 'thunder', 'wind'], from: ['fire+wind', 'thunder+wind'], name: '天灾风暴',
     desc: '燃烧又带电的龙卷风：沿途留下火焰地面，命中放出电弧，数量 +1、范围 ×1.25，伤害再 ×1.35',

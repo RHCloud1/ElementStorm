@@ -51,6 +51,9 @@ export function forkBolt(g, pts, width, color) {
   }
 }
 
+const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
+const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
+
 /**
  * @module M06
  * @feature ES-VFX-09.b
@@ -108,6 +111,8 @@ export class ElementArt {
       // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
       if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }
       if (p.alive && w.fusion && w.mod('tide', false)) { this.ports.tide(w); continue; }
+      // 火焰旋风（负责人 12-23）：和普通旋风同一套螺带画法，换成火色；地火照旧
+      if (p.alive && w.fusion && w.id === 'tornado' && w.mod('trailFire', 0)) { w.pool.forEachActive(s => this.wind(s, FIRE_WIND)); continue; }
       if (!p.alive || w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
       this.detail = this.q > .8 && w.level >= 3;
       switch (w.id) {
@@ -263,7 +268,7 @@ export class ElementArt {
     }
   }
 
-  wind(s) {
+  wind(s, c = GALE_WIND) {
     const g = this.rim, t = this.t;
     const r = s.body.scaleY * 55, h = r * 2.18;
     const k = min(1,(s.maxLife-s.life)*4,s.life/.35);
@@ -272,7 +277,7 @@ export class ElementArt {
       const f = (t * .83 + i/count) % 1, d = r * (.18 + f*.82);
       const x = s.body.x + r * .12*sin(t*5+f*6), y = s.body.y - f*h;
       const a = t*8 + i*2.4, alpha = sin(PI*f)*k;
-      g.lineStyle(4.5,0x7bffdf,alpha).beginPath();
+      g.lineStyle(4.5,c.band,alpha).beginPath();
       for (let j=0;j<=19;j++) {
         const u = a+j*.23;
         const X=x+d*cos(u),Y=y+d*(.21*sin(u)-.34*cos(u)) - j*.8;
@@ -282,8 +287,8 @@ export class ElementArt {
       if (this.q > .5) {
         const X=x+d*cos(a),Y=y+d*(.21*sin(a)-.34*cos(a));
         const u=cos(a+1)*10,v=sin(a+1)*10;
-        g.fillStyle(0x80ff9a,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X-v*.44,Y+u*.44);
-        g.fillStyle(0xd5ff96,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X+v*.28,Y-u*.28);
+        g.fillStyle(c.leaf,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X-v*.44,Y+u*.44);
+        g.fillStyle(c.tip,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X+v*.28,Y-u*.28);
       }
     }
   }

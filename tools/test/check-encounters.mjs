@@ -92,7 +92,8 @@ try {
   });
   const cu = R.chest.after.curses[0];
   A(R.chest.ui.cards.length === 3 && R.chest.ui.cards[0].relic && R.chest.after.relics.length === 1 && R.chest.after.curses.length === 1, `宝箱给遗物 + 诅咒 ${JSON.stringify(R.chest)}`);
-  A(cu !== 'frail' || Math.abs(R.chest.after.maxHp - R.chest.hp0 * 0.85) < 1e-6, `虚弱：最大生命 ×0.85 ${JSON.stringify(R.chest)}`);
+  const relicHp = R.chest.after.relics[0] === 'glass' ? 0.6 : 1; // 随机抽到「玻璃之心」时它自己也减生命
+  A(cu !== 'frail' || Math.abs(R.chest.after.maxHp - R.chest.hp0 * 0.85 * relicHp) < 1e-6, `虚弱：最大生命 ×0.85 ${JSON.stringify(R.chest)}`);
   A(cu !== 'swarm' || Math.abs(R.chest.after.rate - 1.2) < 1e-9, `招引：刷怪 ×1.2 ${JSON.stringify(R.chest)}`);
   A(cu !== 'dull' || Math.abs(R.chest.after.cd - 1.1) < 1e-9, `迟钝：冷却 ×1.1 ${JSON.stringify(R.chest)}`);
 

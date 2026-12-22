@@ -26,6 +26,8 @@ const { sin, cos, PI, min, max, hypot } = Math;
 const T = PI * 2;
 const cl = (x) => max(0, min(1, x));
 
+const SNOW_ALPHA = 0.42; // 极寒奇点黑洞前的雪花：半透明，看得见后面的黑洞（负责人 12-23）
+
 export class FxPorts {
   constructor(art) {
     this.art = art;
@@ -518,16 +520,17 @@ export class FxPorts {
         this.gem(P, d * cos(a), d * 0.86 * sin(a), k * (18 + 6 * cos(t * 4 + j)), a + PI * 0.5, k);
       }
       const frost = cl((u - 1.02) / 0.86);
+      const veil = frost * SNOW_ALPHA;
       if (frost > 0) {
         P.save().rotate(-u * 0.45);
         for (let j = 0; j < 6; j++) {
           P.rotate(PI / 3);
           const h = 92 * (r / 159) * frost * k;
-          P.line(0, 0, 0, h, 3, '#7eeaff', frost);
-          for (const side of [-1, 1]) for (const m of [0.3, 0.54, 0.72]) P.line(0, h * m, side * h * 0.14, h * (m + 0.17), 1.8, '#c8f8ff', frost);
+          P.line(0, 0, 0, h, 3, '#7eeaff', veil);
+          for (const side of [-1, 1]) for (const m of [0.3, 0.54, 0.72]) P.line(0, h * m, side * h * 0.14, h * (m + 0.17), 1.8, '#c8f8ff', veil);
         }
         P.restore();
-        this.gem(P, 0, 0, 42 * k * (r / 159), u * 0.54, frost);
+        this.gem(P, 0, 0, 42 * k * (r / 159), u * 0.54, veil);
       }
       if (u > life - 0.4) { const z = cl((u - (life - 0.4)) * 3); P.glow(0, 0, 90, '#8dceff', z).star(0, 0, 90 * z, '#ffffff', z); }
       P.restore();
