@@ -51,6 +51,9 @@ export function forkBolt(g, pts, width, color) {
   }
 }
 
+const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
+const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
+
 /**
  * @module M06
  * @feature ES-VFX-09.b
@@ -62,9 +65,6 @@ export function forkBolt(g, pts, width, color) {
  * @evidence tools/art/element-textures.mjs，Chrome 预览
  * @completed pending
  */
-const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
-const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
-
 export class ElementArt {
   constructor(scene) {
     // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
