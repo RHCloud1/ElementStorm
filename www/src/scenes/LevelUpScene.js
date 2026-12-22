@@ -193,8 +193,10 @@ export class LevelUpScene extends Phaser.Scene {
       ctx.save();
       ctx.clip();
       const g = ctx.createLinearGradient(0, 0, w, h * 0.36);
-      g.addColorStop(0, '#182640');
-      g.addColorStop(1, '#101a2d');
+      // 12-24 负责人：底色太深 → 整体提亮，并带一点等级色（没有等级的卡带元素色）
+      const tint = frame === null ? hue : frame;
+      g.addColorStop(0, css(mixHex(0x3a4f78, tint, 0.2)));
+      g.addColorStop(1, css(mixHex(0x283a5e, tint, 0.1)));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       // 左侧元素色光晕（椭圆 44% × 125%，中心 7% 50%）
@@ -216,8 +218,18 @@ export class LevelUpScene extends Phaser.Scene {
       ctx.fillRect(0, h * 0.25, 4, h * 0.5);
       ctx.restore();
       if (frame !== null) {
-        rr(ctx, 3, 3, w - 6, h - 6, CARD_R - 2);
-        ctx.lineWidth = 5;
+        ctx.save(); // 框里侧的一圈柔光（裁在卡内）
+        rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
+        ctx.clip();
+        rr(ctx, 4, 4, w - 8, h - 8, CARD_R - 3);
+        ctx.shadowColor = css(frame);
+        ctx.shadowBlur = 30;
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = css(frame);
+        ctx.stroke();
+        ctx.restore();
+        rr(ctx, 4, 4, w - 8, h - 8, CARD_R - 3);
+        ctx.lineWidth = 7;
         ctx.strokeStyle = css(frame);
       } else {
         rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
@@ -723,10 +735,11 @@ export class LevelUpScene extends Phaser.Scene {
     const titleY = -blockH / 2 + TITLE_H / 2;
     const right = CARD_W / 2 - 24;
     if (v.tag) {
-      tag = this.add.text(right - 10, titleY, v.tag, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: css(v.tag === '已保留' ? 0xffdb92 : hue) }).setOrigin(1, 0.5);
+      tag = this.add.text(right - 10, titleY, v.tag, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: v.tag === '已保留' ? '#ffdb92' : frame === null ? css(hue) : '#0a1222' }).setOrigin(1, 0.5);
       tagBox = this.add.graphics();
-      tagBox.fillStyle(0x060b15, 0.4).fillRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
-      tagBox.lineStyle(2, hue, 0.3).strokeRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
+      const solid = frame !== null && v.tag !== '已保留'; // 有等级的卡：标签是等级色实心块、深色字
+      tagBox.fillStyle(solid ? frame : 0x060b15, solid ? 1 : 0.4).fillRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
+      if (!solid) tagBox.lineStyle(2, hue, 0.3).strokeRoundedRect(right - tag.width - 20, titleY - 18, tag.width + 20, 36, 10);
       items.push(tagBox, tag);
     }
     const title = this.add.text(left + TEXT_X, titleY, v.name, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0, 0.5);
@@ -738,7 +751,7 @@ export class LevelUpScene extends Phaser.Scene {
     const descObjs = [];
     for (const L of m.lines) {
       const k = L.stat ? L.text.lastIndexOf('→ ') : -1;
-      const a = this.add.text(left + TEXT_X, ly, k >= 0 ? L.text.slice(0, k + 2) : L.text, { fontFamily: FONT, fontSize: '26px', color: '#d7e1f2' });
+      const a = this.add.text(left + TEXT_X, ly, k >= 0 ? L.text.slice(0, k + 2) : L.text, { fontFamily: FONT, fontSize: '26px', color: '#eaf0fb' });
       descObjs.push(a);
       if (k >= 0) descObjs.push(this.add.text(a.x + a.width, ly, L.text.slice(k + 2), { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: css(hue) }));
       ly += LINE_H;
@@ -746,7 +759,7 @@ export class LevelUpScene extends Phaser.Scene {
     items.push(...descObjs);
     let hint = null;
     if (m.hint) {
-      hint = this.add.text(left + TEXT_X, ly + 2, m.hint, { fontFamily: FONT, fontSize: '24px', color: '#b5c4da' });
+      hint = this.add.text(left + TEXT_X, ly + 2, m.hint, { fontFamily: FONT, fontSize: '24px', color: '#d0dbec' });
       items.push(hint);
     }
     const flash = this.add.image(0, 0, this.cardTex(hue, h, frame)).setBlendMode(ADD).setAlpha(0);

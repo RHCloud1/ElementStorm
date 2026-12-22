@@ -7,7 +7,7 @@ const PORT = 18707;
 const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: '../..', stdio: 'ignore' });
 const errs = [], R = {};
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
-const [WHITE, GREEN, BLUE, PURPLE, ORANGE] = [0xe8e6f0, 0x3ee07a, 0x3a86ff, 0xa45cff, 0xff9a2e], RED = 0xff3b3b;
+const [WHITE, GREEN, BLUE, PURPLE, ORANGE] = [0xffffff, 0x2dff74, 0x35a0ff, 0xc25cff, 0xffa31a], RED = 0xff4040;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   await new Promise((r) => setTimeout(r, 1200));
