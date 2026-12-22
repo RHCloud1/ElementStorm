@@ -178,6 +178,9 @@ export function pairByKey(key) {
  * @evidence pending
  * @completed pending
  */
+// 三元素总开关（负责人 12-23：从游戏里拿掉，代码保留，以后可能启用）。false = 所有版本（含测试版、试玩页）都不出卡；要启用改成 true。
+// 用对象是为了让 check-triad 能临时打开，保证这套代码一直可用。已经合成终极技的旧存档照常读取
+export const TRIAD_SWITCH = { on: false };
 export const TRIADS = [
   { key: 'fire+thunder+wind', els: ['fire', 'thunder', 'wind'], from: ['fire+wind', 'thunder+wind'], name: '天灾风暴',
     desc: '燃烧又带电的龙卷风：沿途留下火焰地面，命中放出电弧，数量 +1、范围 ×1.25，伤害再 ×1.35',

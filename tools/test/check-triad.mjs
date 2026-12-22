@@ -56,6 +56,10 @@ try {
   R.storm = { built: await build(['tornado', 'flame'], 'fire+wind') };
   R.storm.beforeThird = await triadState();
   await build(['chain']);
+  // 总开关默认关：条件全满足也不出卡；下面临时打开，验证保留的代码还能用
+  R.off = { on: await page.evaluate(async () => (await import('./src/config/fusions.js')).TRIAD_SWITCH.on), cands: (await triadState()).cands };
+  A(R.off.on === false && R.off.cands.length === 0, `三元素默认关闭、不出卡 ${JSON.stringify(R.off)}`);
+  await page.evaluate(async () => { (await import('./src/config/fusions.js')).TRIAD_SWITCH.on = true; });
   R.storm.before = await triadState();
   R.storm.apply = await applyTriad();
   R.storm.after = await triadState();
