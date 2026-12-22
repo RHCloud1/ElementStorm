@@ -7,7 +7,7 @@ const PORT = 18707;
 const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: '../..', stdio: 'ignore' });
 const errs = [], R = {};
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
-const [WHITE, GREEN, BLUE, PURPLE, ORANGE] = [0xe8e6f0, 0x3ee07a, 0x3a86ff, 0xa45cff, 0xff9a2e], RED = 0xff3b3b;
+const [WHITE, GREEN, BLUE, PURPLE, ORANGE] = [0xffffff, 0x2dff74, 0x35a0ff, 0xc25cff, 0xffa31a], RED = 0xff4040;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   await new Promise((r) => setTimeout(r, 1200));
@@ -16,7 +16,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   const shot = (n) => page.screenshot({ path: `${out}/frame-${n}.png`, timeout: 20000 });
   const frames = () => page.evaluate(() => window.__A.levelUp().layout.map((l) => l.frame));
-  const bar = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); const b = window.__ES.scene.getScene('Hud').skillBar; return { mode: b.mode, starter: b.starterInfo?.frame, slots: b.slots.filter((s) => s && s.id).map((s) => `${s.id}:${s.frame.replace('hud-frame-', '')}:${s.badge}`) }; });
+  const bar = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); const f0 = window.__ES.loop.frame, t0 = Date.now(); while (window.__ES.loop.frame < f0 + 4 && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 30)); const b = window.__ES.scene.getScene('Hud').skillBar; return { mode: b.mode, starter: b.starterInfo?.frame, slots: b.slots.filter((s) => s && s.id).map((s) => `${s.id}:${s.frame.replace('hud-frame-', '')}:${s.badge}`) }; });
   const eq = (a, b, msg) => A(JSON.stringify(a) === JSON.stringify(b), `${msg} ${JSON.stringify(a)}`);
   await page.goto(`http://127.0.0.1:${PORT}/www/index.html`);
   await page.evaluate(async () => { const m = await import('/tools/skill-frame/actions.js'); window.__A = m.makeActions(window); await window.__A.enter(); });
