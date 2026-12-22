@@ -14,14 +14,19 @@
  */
 import { ENCOUNTER, ENCOUNTERS, CURSES } from '../config/encounters.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { DEPTH, GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { DEPTH, FONT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
+import { eventView, eventTrigger } from './event-art/painted.js'; // 事件点的画面（T-093～095）
+import { EventPointer } from './event-art/pointer.js';
+
 
 const elOf = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: HEX.uiAccent };
 
 export class Encounters {
+  get arrow() { return this.pointer.g; } // 测试脚本读取
+
   constructor(gs) {
     this.gs = gs;
     this.t = ENCOUNTER.firstAt;
@@ -29,7 +34,7 @@ export class Encounters {
     this.pending = null;  // 已触发、等 GameScene 打开界面的事件
     this.curses = [];     // 本局诅咒 id
     this.count = 0;       // 本局刷过几个（轮换种类）
-    this.arrow = gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1);
+    this.pointer = new EventPointer(gs, gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1)); // 屏外指引（T-095）
   }
 
   update(dt) {
@@ -45,11 +50,14 @@ export class Encounters {
     if (a.life <= 0) { this.clear(); return; }
     if (d <= ENCOUNTER.radius) {
       this.pending = a.kind;
+      const fire = eventTrigger(a.kind);
+      if (fire) fire(this.gs, a.x, a.y, ENCOUNTER.radius, DEPTH.effect);
       this.clear();
       return;
     }
+    if (a.art) a.art.update(dt, d);
     a.view.setAlpha(a.life < 8 ? 0.4 + 0.6 * Math.abs(Math.sin(a.life * 5)) : 1);
-    this.drawArrow(a);
+    this.pointer.update(dt, a);
   }
 
   // 种类轮换：祭坛 → 宝箱 → 祭坛 …；遗物满了 / 没有可给的遗物就只刷祭坛
@@ -69,6 +77,17 @@ export class Encounters {
     }
     const def = ENCOUNTERS[kind];
     const sc = this.gs;
+    const name = sc.add.text(0, ENCOUNTER.radius + 18, def.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5).setStroke('#000000', 4);
+    const V = eventView(sc, kind);
+    const art = V ? new V(sc, x, y, ENCOUNTER.radius, name) : null;
+    const view = art ? art.box.setDepth(DEPTH.gem + 1) : this.placeholder(def, x, y, name);
+    this.active = { kind, x, y, life: ENCOUNTER.life, view, art };
+    this.count++;
+    return this.active;
+  }
+
+  placeholder(def, x, y, name) {
+    const sc = this.gs;
     const view = sc.add.container(x, y).setDepth(DEPTH.gem + 1);
     const g = sc.add.graphics();
     g.fillStyle(def.color, 0.16).fillCircle(0, 0, ENCOUNTER.radius);
@@ -76,36 +95,16 @@ export class Encounters {
     g.fillStyle(0x0b1020, 0.9).fillCircle(0, 0, 30);
     g.lineStyle(3, def.color, 1).strokeCircle(0, 0, 30);
     const t = sc.add.text(0, 0, def.icon, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
-    const name = sc.add.text(0, ENCOUNTER.radius + 18, def.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5).setStroke('#000000', 4);
     view.add([g, t, name]);
     sc.tweens.add({ targets: g, scale: { from: 0.94, to: 1.04 }, yoyo: true, repeat: -1, duration: 700 });
-    this.active = { kind, x, y, life: ENCOUNTER.life, view };
-    this.count++;
-    return this.active;
+    return view;
   }
 
   clear() {
     if (this.active) this.active.view.destroy();
     this.active = null;
-    this.arrow.clear();
+    this.pointer.reset();
     this.t = randRange(ENCOUNTER.interval[0], ENCOUNTER.interval[1]);
-  }
-
-  // 屏幕外：屏幕边缘画一个指向事件点的三角
-  drawArrow(a) {
-    const g = this.arrow;
-    g.clear();
-    const cam = this.gs.cameras.main;
-    const v = cam.worldView;
-    if (v.contains(a.x, a.y)) return;
-    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    const dx = a.x - (v.x + v.width / 2), dy = a.y - (v.y + v.height / 2);
-    const k = Math.min((GAME_WIDTH / 2 - 40) / Math.abs(dx || 1e-6), (GAME_HEIGHT / 2 - 160) / Math.abs(dy || 1e-6));
-    const x = cx + dx * k, y = cy + dy * k;
-    const ang = Math.atan2(dy, dx);
-    const pt = (r, t) => ({ x: x + Math.cos(ang + t) * r, y: y + Math.sin(ang + t) * r });
-    const def = ENCOUNTERS[a.kind];
-    g.fillStyle(def.color, 0.95).fillTriangle(pt(22, 0).x, pt(22, 0).y, pt(16, 2.4).x, pt(16, 2.4).y, pt(16, -2.4).x, pt(16, -2.4).y);
   }
 
   // 触发后的卡片（GameScene.openEncounter 用）：{ title, subtitle, cards, pick(card) }
