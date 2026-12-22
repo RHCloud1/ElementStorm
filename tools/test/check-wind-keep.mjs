@@ -39,15 +39,16 @@ try {
       const inst = [...w.owned.values()][0];
       if (!keep && p) inst.gale = { resMods: null, pool: { size: 0, forEachActive() {} } }; // 对照：不建纯旋风
       const mobs = [];
-      for (let i = 0; i < 12; i++) { const a = i * 0.524, d = 110 + (i % 3) * 45; const e = g.enemies.spawn('slime', g.player.x + Math.cos(a) * d, g.player.y + Math.sin(a) * d, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = 1e7; mobs.push([e, e.x, e.y]); }
+      for (let i = 0; i < 12; i++) { const a = i * 0.524, d = 110 + (i % 3) * 45; const e = g.enemies.spawn('slime', g.player.x + Math.cos(a) * d, g.player.y + Math.sin(a) * d, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = 2000; mobs.push([e, e.x, e.y]); }
       let maxGale = 0, both = 0;
       for (let i = 0; i < secs * 30; i++) {
         if (i % 30 === 0) for (const [e, x, y] of mobs) { e.x = x; e.y = y; } // 每秒归位：量的是输出，不是谁把怪吹跑了
+        for (const [e] of mobs) e.hp = e.maxHp; // 2000 血、每帧回满：百分比伤害不会被超大血量放大，也打不死
         B.step(1);
         if (keep && p) { maxGale = Math.max(maxGale, inst.gale.pool.size); if (inst.gale.pool.size && inst.pool && inst.pool.size) both++; }
       }
       const src = Object.fromEntries([...g.combat.ledger.src].map(([k, v]) => [k, Math.round(v.eff)]));
-      r.total = Object.values(src).reduce((a, b) => a + b, 0); r.src = src; r.name = p && p.name; r.maxGale = maxGale; r.both = both;
+      r.alive = mobs.filter(([e]) => !e.dead).length; r.total = Object.values(src).reduce((a, b) => a + b, 0); r.src = src; r.name = p && p.name; r.maxGale = maxGale; r.both = both;
       if (keep && p) {
         r.slots = w.skillCount(); r.pushMul = inst.gale.mod('pushMul', 1); r.pull = inst.mod('pull', 0);
         const snap = JSON.parse(JSON.stringify(snapshot(g))); restore(g, snap); B.step(3);
@@ -64,7 +65,7 @@ try {
   R.pure = (await page.evaluate(() => window.__B.run(null, false, 20))).total;
   for (const k of keys) {
     const off = await page.evaluate((x) => window.__B.run(x, false, 20), k), on = await page.evaluate((x) => window.__B.run(x, true, 20), k);
-    R[k] = { name: on.name, off: off.total, on: on.total, gain: +(on.total / off.total).toFixed(2), gale: on.src['旋风'] || 0, maxGale: on.maxGale };
+    R[k] = { name: on.name, off: off.total, on: on.total, gain: +(on.total / off.total).toFixed(2), gale: on.src['旋风'] || 0, maxGale: on.maxGale, alive: [off.alive, on.alive], src: on.src };
     A(on.maxGale >= 1 && on.src['旋风'] > 0, `${on.name} 纯旋风没有输出 ${JSON.stringify(on.src)}`);
     A(!off.src['旋风'], `${on.name} 对照组不该有纯旋风`);
     A(on.maxGale <= 4, `${on.name} 纯旋风数量 ${on.maxGale}`);
