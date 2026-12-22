@@ -48,7 +48,7 @@ try {
   await page.evaluate(() => { window.__A.select('cursed'); window.__A.gray(true); });
   await shot('crowd-gray', { x: 0, y: 200, width: 720, height: 800 });
   await page.evaluate(() => { window.__A.gray(false); });
-  for (let i = 0; i < 7; i++) { await page.evaluate(([i, k]) => { window.__A.kind = k; window.__A.corner(i); }, [i, i % 2 ? 'cursed' : 'altar']); await page.waitForTimeout(900); // 等淡入走完 await shot(`corner-${i}`, { x: 0, y: 0, width: 720, height: 1280 }); }
+  for (let i = 0; i < 7; i++) { await page.evaluate(([i, k]) => { window.__A.kind = k; window.__A.corner(i); }, [i, i % 2 ? 'cursed' : 'altar']); await page.waitForTimeout(900); await shot(`corner-${i}`, { x: 0, y: 0, width: 720, height: 1280 }); }
   R.arrow = await page.evaluate(async () => { const gs = window.__ES.scene.getScene('Game'); gs.encounters.clear(); return gs.encounters.arrow.commandBuffer.length; });
   A(R.arrow === 0, '事件消失后没有残影');
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
