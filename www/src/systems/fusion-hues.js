@@ -1,4 +1,5 @@
 // 融合技能的第二种颜色（负责人 12-24：「无论怎么融合，成型后颜色还是能丰富一些，尽量有位置保留原本的颜色」）。
+// 光融合（激光类）不在这里：负责人 12-24 要求回退，之后单独做美术。
 // 主体照旧用各自的演出；这里只在外圈 / 线条 / 核心补上缺的那种元素色。
 /**
  * @module M06
@@ -6,7 +7,7 @@
  * @owner Claude（负责人直接点名）
  * @status REVIEW
  * @contract 只画、只读武器现有位置；不改判定、不取逻辑随机数、不进存档；低特效档减少线条数量但两种颜色都在
- * @depends M06/ElementArt, 各武器的 beams / shards / pool / waves / walls / spikes / meteors
+ * @depends M06/ElementArt, 各武器的 shards / pool / waves / walls / spikes / meteors
  * @verify tools/test/fusion-gallery.mjs（截图）、tools/test/smoke.mjs、tools/test/check-perf.mjs
  * @evidence pending
  * @completed pending
@@ -14,9 +15,8 @@
 import { HEX } from '../config/palette.js';
 import { DEPTH } from '../config/game.js';
 
-const { cos, sin, PI, min, hypot, floor } = Math;
+const { cos, sin, PI, min, hypot } = Math;
 const TAU = PI * 2;
-const GOLD = 0xffb81f, GOLD_HI = 0xffe27a;
 const SEA = HEX.water, SEA_HI = 0xa8dcff;
 const LEAF = HEX.wind, LEAF_HI = 0xb8ffc8;
 const CLAY = 0xe09a3e, CLAY_HI = 0xffd08a;
@@ -64,7 +64,6 @@ export class FusionHues {
   draw(w, game) {
     const p = game.player;
     switch (w.id) {
-      case 'laser': if (w.fused) this.goldStrands(w); break;
       case 'orbit': if (w.fused === 'water') this.tideRing(w, p); else if (w.fused === 'poison') this.venomTails(w, p); break;
       case 'trail': if (w.fused === 'void') this.soulBog(w); break;
       case 'nova': if (w.fused === 'void') this.abyssRing(w); break;
@@ -74,30 +73,6 @@ export class FusionHues {
       case 'storm': this.rainRing(w, p); break;
       case 'meteor': if (w.fusion) this.rockRing(w); break;
       default: break;
-    }
-  }
-
-  // 光融合：两股金线缠着光束，枪口和命中点留金色（光束本身是另一种元素的颜色）
-  goldStrands(w) {
-    const g = this.ink, t = this.art.t;
-    for (const b of w.beams) {
-      if (!b.inner.visible) continue;
-      const { x, y, rotation: a } = b.inner;
-      const len = min(900, b.inner.displayWidth), ux = cos(a), uy = sin(a);
-      const amp = min(18, 8 + b.outer.scaleY * 5);
-      const n = min(this.art.q > 0.5 ? 72 : 36, Math.max(8, floor(len / 8)));
-      for (let s = 0; s < 2; s++) {
-        for (const [lw, color, alpha] of [[3.6, GOLD, 0.95], [1.3, GOLD_HI, 1]]) {
-          g.lineStyle(lw, color, alpha).beginPath();
-          for (let i = 0; i <= n; i++) {
-            const d = (len * i) / n, off = amp * min(1, d / 26) * sin(d * 0.045 - t * 11 + s * PI);
-            const X = x + ux * d - uy * off, Y = y + uy * d + ux * off;
-            if (i) g.lineTo(X, Y); else g.moveTo(X, Y);
-          }
-          g.strokePath();
-        }
-      }
-      dashes(g, b.hot.x, b.hot.y, 23, 3, 1.3, t * 5, 3, GOLD, 0.95);
     }
   }
 
