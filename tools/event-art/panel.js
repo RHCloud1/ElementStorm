@@ -34,7 +34,7 @@ export function makeActions(win) {
     trigger() { const gs = g(), a = gs.encounters.active; if (a) gs.player.sprite.setPosition(a.x, a.y); },
     reset() { for (const k of ['LevelUp', 'Pause']) if (win.__ES.scene.isActive(k)) win.__ES.scene.stop(k); if (g().sys.isPaused()) g().scene.resume(); A.place(); },
     corner(i) { const c = [[-900, -1300], [900, -1300], [900, 1300], [-900, 1300], [900, 0], [900, 420], [420, 0]][i]; A.place(c[0], c[1]); },
-    async fx(id) { const { Settings } = await load('systems/settings.js'); Settings.set ? Settings.set('fx', id) : (Settings.fx = id); },
+    async fx(id) { const { Settings } = await load('systems/settings.js'); Settings.setFx(id); },
     // 密集敌弹 + 经验晶体 + 普通宝箱，对照辨识度
     crowd() {
       const gs = g(), p = gs.player;

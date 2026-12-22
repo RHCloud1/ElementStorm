@@ -19,8 +19,9 @@ import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { AltarView } from './event-art/altar.js';
+import { CursedChestView } from './event-art/chest.js';
 
-const VIEWS = { altar: AltarView }; // 事件点的画面（Claude 美术 T-093～095）；没有的用原来的占位圈
+const VIEWS = { altar: AltarView, cursed: CursedChestView }; // 事件点的画面（Claude 美术 T-093～095）；没有的用原来的占位圈
 
 const elOf = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: HEX.uiAccent };
 
