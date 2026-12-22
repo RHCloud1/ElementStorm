@@ -55,7 +55,7 @@ try {
     B.step(2);
     r.slow = { a: +b.slowMul.toFixed(2), out: outE.slowMul, bat: bat.slowMul };
     b.x = t.x + t.r + 30; B.step(14); r.leave = b.slowMul; // 离开冰面恢复
-    const w = B.mk(t.x, t.y - 40, 'wolf'); w.speed = 100; B.step(1); w.bState = 2; w.bT = 0.3; w.dashing = true; w.dashPX = null; w.bX = 0; w.bY = 1; const y0 = w.y; B.step(6); r.dash = +((w.y - y0) / 6 * 60).toFixed(0); // 冲刺 640 不减速
+    const w = B.mk(t.x - 80, t.y - 40, 'wolf'); /* 旁边没有别的怪，免得推挤影响测速 */ w.speed = 100; B.step(1); w.bState = 2; w.bT = 0.3; w.dashing = true; w.dashPX = null; w.bX = 0; w.bY = 1; const y0 = w.y; B.step(6); r.dash = +((w.y - y0) / 6 * 60).toFixed(0); // 冲刺 640 不减速
     w.dead = true; gs.enemies.pool.release(w);
     B.step(180); r.thaw = { state: t.state, left: t.left };
     b.x = t.x; B.step(1); ch.hit(b, 1, 0, 0, 0, { noTrait: true }); r.again = T.stats.shocks - n;
