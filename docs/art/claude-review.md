@@ -47,6 +47,7 @@
 1. 「进入场景 / 元素祭坛」或「诅咒宝箱」：事件点出现在玩家右上方。固定种子 930，不刷怪、不会自动消失。
 2. 「走近」：停在触发圈外一步，看晶面依次亮、锁扣震动。
 3. 「触发」：走进去，直接弹选卡。选完回到战斗时，播放光点收拢 / 封印碎裂。
+   「切到原画版 / 切到程序版」可随时对照，默认原画版。
 4. 「密集怪、敌弹、经验、普通宝箱」：对照辨识度，配合「灰度」和「特效：低 / 高」。
 5. 「屏外指引」七个位置：四角、正右、右下按钮旁、刚出屏边。摇杆可以自己走，看淡入淡出。
 6. 「重置」回到初始。
@@ -63,13 +64,14 @@
 
 ## 改动文件
 
-- 新增 `www/src/systems/event-art/`：`common.js`、`altar.js`、`chest.js`、`pointer.js`
+- 新增 `www/src/systems/event-art/`：`common.js`、`altar.js`、`chest.js`、`pointer.js`、`painted.js`（原画版）
+- 新增 `www/assets/event/` 五张运行图，`BootScene.js` 预加载
 - `www/src/systems/encounters.js`：只换画面。「坛」「咒」占位圈的代码保留，没有对应画面时才用
 - 新增 `tools/event-art/`、`tools/test/event-art-shots.mjs`
 
 ## 已知限制和未测
 
-- 祭坛和宝箱目前是程序绘制的图形。新的交接规范要求复杂主体用原画，已在 PROJECT_REPORT 第四节申请；拿到原画后替换主体，动态效果保留。
+- 祭坛和宝箱主体已换成 Codex 原画（`docs/art/event-objects-v1.png`、`event-chest-layers.png`），范围纹、触发动画和指引沿用原来的。运行图共约 250 KB，由 `tools/art/event_objects.py` 生成。
 - 选卡一弹出战斗就暂停，所以触发动画要等选完回来才放。这样不拖延选卡；如果想在弹出前看到，要另加约 0.4 秒延迟，请负责人定。
 - 怪站在事件点上会盖住它，层级和原来的占位圈一样。
 - 没测真机、刘海屏和帧耗时。
