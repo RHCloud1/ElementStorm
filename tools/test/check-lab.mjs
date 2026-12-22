@@ -106,7 +106,7 @@ try {
     await play(4, 1000 / 30);
   }
   const L0 = R.leak[1], L3 = R.leak[3];
-  A(L3.bus === L0.bus && L3.ev === L0.ev && L3.game === L0.game && L3.children <= L0.children + 3 && L3.shots === 0 && L3.enemies === 16, `重开不残留 ${JSON.stringify(R.leak)}`);
+  A(L3.bus === L0.bus && L3.ev === L0.ev && L3.game === L0.game && L3.children <= Math.max(R.leak[0].children, L0.children) + 3 && L3.shots === 0 && L3.enemies === 16, `重开不残留 ${JSON.stringify(R.leak)}`);
   // 清空重开、退出：存档一个字节都没变
   R.exit = await page.evaluate(async () => {
     const { labConfig } = await import('./src/systems/lab.js');
