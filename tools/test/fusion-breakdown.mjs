@@ -97,10 +97,14 @@ try {
     for (const scene of ['hp2k', 'hp20k', 'hp100k', 'boss', 'elites', 'clusters', 'charge']) jobs.push({ kind, scene, seed, weapons });
     for (const scene of ['elites', 'clusters', 'charge']) jobs.push({ kind, scene, seed, weapons, move: true });
   }
+  // PART=第几份/共几份：按场景拆开并行跑（每份 = 部分场景 × 全部配装 × 全部种子）
+  const [part, parts] = (process.env.PART || '0/1').split('/').map(Number), names = [...new Set(jobs.map((j) => j.scene + (j.move ? ':move' : '')))];
+  const mine = names.filter((_, i) => i % parts === part);
+  jobs.splice(0, jobs.length, ...jobs.filter((j) => mine.includes(j.scene + (j.move ? ':move' : ''))));
   const rows = []; let k = 0;
   await Promise.all(pages.map(async (page) => { while (k < jobs.length) { const j = jobs[k++]; rows.push({ kind: j.kind, scene: j.scene + (j.move ? ':move' : ''), seed: j.seed, ...(await sim(page, j)) }); } }));
-  fs.writeFileSync(`${out}/breakdown-${PAIR}.json`, JSON.stringify({ pair: PAIR, name: m.name, rows }));
-  report = { pair: PAIR, name: m.name, jobs: rows.length };
+  fs.writeFileSync(`${out}/breakdown-${PAIR}${parts > 1 ? `-${part}` : ''}.json`, JSON.stringify({ pair: PAIR, name: m.name, rows }));
+  report = { pair: PAIR, name: m.name, scenes: mine, jobs: rows.length };
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await Promise.all(browsers.map((b) => b.close()));
 console.log(JSON.stringify({ errors: [...new Set(errs)], report }));
