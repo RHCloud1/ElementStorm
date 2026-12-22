@@ -14,12 +14,13 @@
  */
 import { ENCOUNTER, ENCOUNTERS, CURSES } from '../config/encounters.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { DEPTH, GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { DEPTH, FONT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { AltarView } from './event-art/altar.js';
 import { CursedChestView } from './event-art/chest.js';
+import { EventPointer } from './event-art/pointer.js';
 
 const VIEWS = { altar: AltarView, cursed: CursedChestView }; // 事件点的画面（Claude 美术 T-093～095）；没有的用原来的占位圈
 
@@ -34,6 +35,7 @@ export class Encounters {
     this.curses = [];     // 本局诅咒 id
     this.count = 0;       // 本局刷过几个（轮换种类）
     this.arrow = gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1);
+    this.pointer = new EventPointer(gs, this.arrow); // 屏外指引（T-095）
   }
 
   update(dt) {
@@ -56,7 +58,7 @@ export class Encounters {
     }
     if (a.art) a.art.update(dt, d);
     a.view.setAlpha(a.life < 8 ? 0.4 + 0.6 * Math.abs(Math.sin(a.life * 5)) : 1);
-    this.drawArrow(a);
+    this.pointer.update(dt, a);
   }
 
   // 种类轮换：祭坛 → 宝箱 → 祭坛 …；遗物满了 / 没有可给的遗物就只刷祭坛
@@ -102,25 +104,8 @@ export class Encounters {
   clear() {
     if (this.active) this.active.view.destroy();
     this.active = null;
-    this.arrow.clear();
+    this.pointer.reset();
     this.t = randRange(ENCOUNTER.interval[0], ENCOUNTER.interval[1]);
-  }
-
-  // 屏幕外：屏幕边缘画一个指向事件点的三角
-  drawArrow(a) {
-    const g = this.arrow;
-    g.clear();
-    const cam = this.gs.cameras.main;
-    const v = cam.worldView;
-    if (v.contains(a.x, a.y)) return;
-    const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2;
-    const dx = a.x - (v.x + v.width / 2), dy = a.y - (v.y + v.height / 2);
-    const k = Math.min((GAME_WIDTH / 2 - 40) / Math.abs(dx || 1e-6), (GAME_HEIGHT / 2 - 160) / Math.abs(dy || 1e-6));
-    const x = cx + dx * k, y = cy + dy * k;
-    const ang = Math.atan2(dy, dx);
-    const pt = (r, t) => ({ x: x + Math.cos(ang + t) * r, y: y + Math.sin(ang + t) * r });
-    const def = ENCOUNTERS[a.kind];
-    g.fillStyle(def.color, 0.95).fillTriangle(pt(22, 0).x, pt(22, 0).y, pt(16, 2.4).x, pt(16, 2.4).y, pt(16, -2.4).x, pt(16, -2.4).y);
   }
 
   // 触发后的卡片（GameScene.openEncounter 用）：{ title, subtitle, cards, pick(card) }
