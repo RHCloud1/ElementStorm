@@ -41,7 +41,7 @@ const sim = async (page, job) => {
       if (++n % 6 === 0) for (const e of gs.enemies.list) { if (e.dead) continue; alive++; if (e.frozen > 0 || e.stun > 0 || e.airborne > 0) held++; if (Math.hypot(e.x - p.x, e.y - p.y) < 130) near++; }
     }
     const r = gs.lab.report();
-    return { dps: r.dps, dealt: r.dealt, targets: r.targets, kills: r.kills, clearAt: r.clearAt, first: r.firstDealt, hurts: r.hurts, hurtSum: r.hurtSum, firstHurt: r.firstHurt, held: +(held / Math.max(1, alive)).toFixed(2), near: +(near / Math.max(1, alive)).toFixed(2), blocked: gs.shotsIntercepted || 0 };
+    return { dps: r.dps, dealt: r.dealt, targets: r.targets, kills: r.kills, clearAt: r.clearAt, first: r.firstDealt, hurts: r.hurts, hurtSum: r.hurtSum, firstHurt: r.firstHurt, held: +(held / Math.max(1, alive)).toFixed(2), near: +(near / Math.max(1, alive)).toFixed(2), blocked: (gs.shotsIntercepted || 0) + (gs.shotsBlocked || 0) };
   }, job);
 };
 let result = {};
@@ -59,8 +59,9 @@ try {
     const dual = p.ids.map((id) => ({ id, level: 5, formVer: 2 }));
     const fused = p.result ? [{ id: p.result, level: 5, pairKey: p.key, result: true, formVer: 2 }] : [{ id: p.host, level: 5, fused: p.fused, pairKey: p.key, formVer: 2 }];
     for (const scene of ['single', 'clusters', 'charge']) { jobs.push({ key: p.key, kind: 'dual', scene, weapons: dual }); jobs.push({ key: p.key, kind: 'fused', scene, weapons: fused }); }
+    for (const [kind, w] of [['dual', dual], ['fused', fused]]) for (const scene of ['clusters', 'charge']) jobs.push({ key: p.key, kind, scene, move: true, weapons: w }); // 路径类（毒）站着不动没有意义
     if (FOCUS.includes(p.key)) {
-      for (const [kind, w] of [['dual', dual], ['fused', fused]]) { jobs.push({ key: p.key, kind, scene: 'single', boss: true, weapons: w }); for (const scene of ['clusters', 'charge']) jobs.push({ key: p.key, kind, scene, move: true, weapons: w }); }
+      for (const [kind, w] of [['dual', dual], ['fused', fused]]) { jobs.push({ key: p.key, kind, scene: 'single', boss: true, weapons: w }); }
       for (const i of [0, 1]) for (const scene of ['single', 'clusters', 'charge']) jobs.push({ key: p.key, kind: 'spec:' + p.ids[i], scene, weapons: dual.map((d, k) => (k === i ? { ...d, spec: d.id } : d)) });
     }
   }
@@ -68,11 +69,11 @@ try {
   let k = 0;
   await Promise.all(pages.map(async (page) => { while (k < jobs.length) { const j = jobs[k++]; const r = await sim(page, j); rows.push({ key: j.key, kind: j.kind, scene: j.scene + (j.boss ? ':boss' : '') + (j.move ? ':move' : ''), ...r }); } }));
   const get = (key, kind, scene) => rows.find((r) => r.key === key && r.kind === kind && r.scene === scene);
-  let md = '| 配方 | 名字 | 单体每秒 双技→融合 | 两团 清完或击杀 双→融 | 两团命中 双→融 | 突进场 受击伤害 双→融 | 突进场 击杀 双→融 | 控制占比 双→融 | 拦弹 双→融 |\n|---|---|---|---|---|---|---|---|---|\n';
+  let md = '| 配方 | 名字 | 单体每秒 双技→融合 | 两团 清完或击杀 双→融 | 两团命中 双→融 | 突进场 受击伤害 双→融 | 突进场 击杀 双→融 | 控制占比 双→融 | 拦弹 双→融 | 移动两团 双→融 | 移动突进 受击/击杀 双→融 |\n|---|---|---|---|---|---|---|---|---|---|---|\n';
   const c = (r) => (r.clearAt !== null ? `${r.clearAt.toFixed(1)} 秒` : `${r.kills}/32`);
   for (const p of meta.pairs) {
-    const [a, b] = ['dual', 'fused'].map((x) => ({ s: get(p.key, x, 'single'), c: get(p.key, x, 'clusters'), h: get(p.key, x, 'charge') }));
-    md += `| ${p.key} | ${p.name} | ${a.s.dps} → ${b.s.dps} | ${c(a.c)} → ${c(b.c)} | ${a.c.targets} → ${b.c.targets} | ${a.h.hurtSum} → ${b.h.hurtSum} | ${a.h.kills} → ${b.h.kills} | ${a.h.held} → ${b.h.held} | ${a.h.blocked} → ${b.h.blocked} |\n`;
+    const [a, b] = ['dual', 'fused'].map((x) => ({ s: get(p.key, x, 'single'), c: get(p.key, x, 'clusters'), h: get(p.key, x, 'charge'), m: get(p.key, x, 'clusters:move'), q: get(p.key, x, 'charge:move') }));
+    md += `| ${p.key} | ${p.name} | ${a.s.dps} → ${b.s.dps} | ${c(a.c)} → ${c(b.c)} | ${a.c.targets} → ${b.c.targets} | ${a.h.hurtSum} → ${b.h.hurtSum} | ${a.h.kills} → ${b.h.kills} | ${a.h.held} → ${b.h.held} | ${a.h.blocked} → ${b.h.blocked} | ${c(a.m)} → ${c(b.m)} | ${a.q.hurtSum}/${a.q.kills} → ${b.q.hurtSum}/${b.q.kills} |\n`;
   }
   fs.writeFileSync(`${out}/fusion-baseline.md`, md);
   result = { jobs: rows.length, focus: rows.filter((r) => FOCUS.includes(r.key)).sort((x, y) => (x.key + x.scene + x.kind).localeCompare(y.key + y.scene + y.kind)), specs: meta.specs };
