@@ -3,6 +3,8 @@
 | 名称 | 版本 | 来源 | 许可 | 位置 |
 |---|---|---|---|---|
 | Phaser | 3.90.0 | npm `phaser@3.90.0`（sha512 已校验） | MIT | `www/lib/phaser.min.js`、`www/lib/PHASER-LICENSE.md` |
+| SSE Library: ELECTRICITY / WEATHER（电弧、电火花、电气闪电、雷声录音） | — | archive.org `SSE_Library_ELECTRICITY`、`SSE_Library_WEATHER`（USC Cinema / Sunset Editorial） | CC0 1.0 | 剪辑叠加后 `www/assets/sfx/electric-*.wav`（`tools/audio/electric_clips.py`） |
+| Electricity Sound Effects（spark.wav） | — | opengameart.org `electricity-sound-effects-0` | CC0 1.0 | 同上 |
 
 ## 项目自有素材
 
