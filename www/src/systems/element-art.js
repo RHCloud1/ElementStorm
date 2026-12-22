@@ -113,6 +113,7 @@ export class ElementArt {
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
     this.q = Settings.fxMul;
+    if (game.combat) this.hues.edgeArcs(game.combat);
     for (const w of game.weapons.owned.values()) {
       // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
       if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }

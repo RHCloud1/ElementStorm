@@ -367,7 +367,10 @@ export class Combat {
     this.ribbon(g, pts, 5.5 * width, core, 1);
     this.ribbon(g, pts, 2.2 * width, 0xffffff, 1);
     forkBolt(g, pts, width, color);
-    if (edge) for (const [w, a] of [[9, 0.5], [3.5, 1]]) this.ribbon(g, this.boltPath(x1, y1, x2, y2), w * width, edge, a);
+    if (edge) { // 发光层里会被橙光冲白：交给 FusionHues 的实色层画
+      const list = this.edgeArcs || (this.edgeArcs = []);
+      if (list.length < 28) list.push({ pts: this.boltPath(x1, y1, x2, y2), color: edge, width, at: this.scene.run.time });
+    }
     g.setAlpha(1);
     this.scene.tweens.add({
       targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',

@@ -45,6 +45,22 @@ export class FusionHues {
     this.ground.clear();
   }
 
+  // 闪电外面缠的另一种颜色细弧（combat.bolt 的 edge）：0.22 秒淡出
+  edgeArcs(combat) {
+    const list = combat.edgeArcs;
+    if (!list || !list.length) return;
+    const g = this.ink;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const e = list[i], k = 1 - (this.art.t - e.at) / 0.22, p = e.pts;
+      if (k <= 0 || k > 1) { list.splice(i, 1); continue; }
+      for (const [w, c, a] of [[5, e.color, 0.9], [1.6, 0xd8ccff, 1]]) {
+        g.lineStyle(w * e.width, c, a * k).beginPath().moveTo(p[0], p[1]);
+        for (let j = 2; j < p.length; j += 2) g.lineTo(p[j], p[j + 1]);
+        g.strokePath();
+      }
+    }
+  }
+
   draw(w, game) {
     const p = game.player;
     switch (w.id) {
@@ -205,8 +221,15 @@ export class FusionHues {
     w.pool.forEachActive((f) => {
       const k = min(1, f.life / 0.6, (f.maxLife - f.life) / 0.2);
       if (i++ % 2 || k <= 0) return; // 毒斑很密，隔一个画一个
-      g.fillStyle(VIOLET, 0.3 * k).fillCircle(f.x, f.y, f.r * 0.42);
-      dashes(g, f.x, f.y, f.r * 0.6, 2, 1.7, t * 2 + f.seed, 2.6, 0xb860ff, 0.75 * k);
+      for (const q of [0.4, 0.3, 0.2, 0.1]) g.fillStyle(VIOLET, 0.1 * k).fillCircle(f.x, f.y, f.r * q); // 由外到内渐浓，边缘是软的
+      for (let j = 0; j < 2; j++) { // 两条向内卷的漩纹
+        g.lineStyle(2.4, 0xb860ff, 0.8 * k).beginPath();
+        for (let n = 0; n <= 12; n++) {
+          const a = t * 2 + f.seed + j * PI + n * 0.24, r = f.r * (0.62 - n * 0.04);
+          if (n) g.lineTo(f.x + cos(a) * r, f.y + sin(a) * r); else g.moveTo(f.x + cos(a) * r, f.y + sin(a) * r);
+        }
+        g.strokePath();
+      }
     });
   }
 }
