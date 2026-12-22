@@ -36,7 +36,8 @@
 | 规则 | 说明 |
 |---|---|
 | **只有用户说「构建」才打包** | 平时只 commit 和 push。打包走 GitHub Actions：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=true`，版本号每次加一，每次出正式版和测试版两个 APK。 |
-| **直接推 `main`** | 主要开发者（Claude）不开分支，不开 PR。小步提交。设计指导 §7 / §10 的分支 / PR 流程只适用于其他协作者（目前是 Codex：主责声音、美术、特效、交互体验和玩法设计；Claude 主责功能实现和系统逻辑）。分工明确的功能不要重复做。 |
+| **Claude 美术例外（优先）** | 美术、素材、视觉试作和相应渲染代码只推 `art/claude-review`，与功能提交隔离。每次交 Codex 拉取运行，负责人试玩认可、回归通过后才合入对应版本。未验收不进 main 或发布包。见 PROJECT_REPORT.md 美术队列。 |
+| **常规功能直接推 `main`** | 除美术及任务单另指定的分支外，主要开发者（Claude）常规功能不开分支，不开 PR。小步提交。设计指导 §7 / §10 的分支 / PR 流程只适用于其他协作者（目前是 Codex：主责声音、美术、特效、交互体验和玩法设计；Claude 主责功能实现和系统逻辑）。分工明确的功能不要重复做。 |
 | **协作者的分支只在用户同意后合并** | 有新内容先告诉用户，用户说可以再合并进 main；合并后不删分支。 |
 | **代码入口写完成声明** | 设计指导 §7：每个交付单元的实现入口写 JSDoc（`@module` `@feature ES-…` `@owner` `@status IN_PROGRESS→REVIEW→DONE` `@contract` `@depends` `@verify` `@evidence` `@completed`）。用户实机验收前停在 REVIEW。`git grep -n '@feature ES-'` 能找到全部。 |
 | **本机不跑 node / Gradle / JDK** | 开发服务器只有 1 vCPU / 1.9G 内存，跑过会卡死。所有 JS 测试都在 CI 里跑（见 §4）。Python 脚本可以本机跑。 |

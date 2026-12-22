@@ -49,7 +49,7 @@ Codex · 2026-12-21 · 核对主线 d4bdbaf 的 [PAIRS](../../www/src/config/fus
 | 风冰 | 暴雪旋风 | ice+wind | weapons/tornado | 卷雪与冻结传播 |
 | 风光 | 疾风射线 | light+wind | weapons/laser | 让状态传递更清晰 |
 | 电冰 | 冰链 | ice+thunder | weapons/chain | 寒意沿跳点递进 |
-| 暗火 | 冥焰喷射 | fire+void | weapons/flame | 优先，暗焰与灼烧分层 |
+| 暗火 | 冥焰喷射 | fire+void | weapons/flame | 已有本地对照试稿，未认可，暂停；先讨论融合理由和吸引强度 |
 | 暗电 | 虚空雷链 | thunder+void | weapons/chain | 优先，电弧跳点体现暗核 |
 | 暗水 | 深渊潮汐 | void+water | weapons/nova | 优先，暗潮回流与减速反馈 |
 | 暗风 | 虚空龙卷 | void+wind | weapons/tornado | 风柱吸入与释放 |
@@ -61,7 +61,7 @@ Codex · 2026-12-21 · 核对主线 d4bdbaf 的 [PAIRS](../../www/src/config/fus
 
 ## 接下来
 
-先做冥焰喷射、虚空雷链、深渊潮汐、冰火两重天的原版与试作对照。逐个确认，避免改动共用宿主导致其他组合退化。验收至少对比未融合双技、当前融合、候选新版，记录低档、群怪、敌弹可读性。参考 [A 稿](fusion-a-v1.md)、[B 稿](fusion-b-v1.md)、[首批试映](fusion-review-01.md)。
+上次停在冥焰喷射，本地试稿不计完成。下一组建议暗电「虚空雷链」，先讨论再试作，随后是深渊潮汐、冰火两重天。逐个确认，避免改动共用宿主导致其他组合退化。验收至少对比未融合双技、当前融合、候选新版，记录低档、群怪、敌弹可读性。参考 [A 稿](fusion-a-v1.md)、[B 稿](fusion-b-v1.md)、[首批试映](fusion-review-01.md)。
 
 ## 三元素单列 · 等负责人决定
 
