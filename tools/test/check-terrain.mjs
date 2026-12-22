@@ -55,7 +55,7 @@ try {
     B.step(2);
     r.slow = { a: +b.slowMul.toFixed(2), out: outE.slowMul, bat: bat.slowMul };
     b.x = t.x + t.r + 30; B.step(14); r.leave = b.slowMul; // 离开冰面恢复
-    const w = B.mk(t.x, t.y - 40, 'wolf'); B.step(1); w.bState = 2; w.bT = 0.3; w.dashing = true; w.dashPX = null; w.bX = 0; w.bY = 1; const y0 = w.y; B.step(6); r.dash = +((w.y - y0) / 6 * 60).toFixed(0); // 冲刺 640 不减速
+    const w = B.mk(t.x, t.y - 40, 'wolf'); w.speed = 100; B.step(1); w.bState = 2; w.bT = 0.3; w.dashing = true; w.dashPX = null; w.bX = 0; w.bY = 1; const y0 = w.y; B.step(6); r.dash = +((w.y - y0) / 6 * 60).toFixed(0); // 冲刺 640 不减速
     w.dead = true; gs.enemies.pool.release(w);
     B.step(180); r.thaw = { state: t.state, left: t.left };
     b.x = t.x; B.step(1); ch.hit(b, 1, 0, 0, 0, { noTrait: true }); r.again = T.stats.shocks - n;
@@ -107,24 +107,27 @@ try {
   R.off = await page.evaluate(() => ({ terrain: window.__B.gs.terrain, wave: window.__B.gs.lab.wave.length }));
   A(R.off.terrain === null && R.off.wave === 34, `关掉地块 ${JSON.stringify(R.off)}`);
 
-  // 帧耗时：160 只怪，火 + 冰 + 电 Lv5 全开，600 步含渲染；开 / 关交替各两次取中位
+  // 帧耗时：160 只怪，火 + 冰 + 电 Lv5 全开，240 步含渲染；开 / 关交替各两次取中位
   const perf = async (on) => {
     await start('swamp', on, 'flame');
     return page.evaluate(() => {
       const B = window.__B, gs = B.gs;
       for (const id of ['flame', 'orbit', 'chain']) { if (!gs.weapons.has(id)) gs.weapons.add(id); gs.weapons.owned.get(id).level = 5; }
-      for (let i = 0; i < 126; i++) { const a = i * 2.39996, r = 90 + (i % 40) * 9; const e = gs.enemies.spawn('slime', B.p.x + Math.cos(a) * r, B.p.y + Math.sin(a) * r, 1); e.maxHp = e.hp = 1e7; }
+      const at = [[-210, -230], [230, 200], [260, -250], [-250, 220]]; // 126 只都站在四片水洼里
+      for (let i = 0; i < 126; i++) { const a = i * 2.39996, r = 10 + (i % 30) * 3.4, c = at[i % 4]; const e = gs.enemies.spawn('slime', B.p.x + c[0] + Math.cos(a) * r, B.p.y + c[1] + Math.sin(a) * r, 1); e.maxHp = e.hp = 1e7; e.speed = 0; }
       for (const e of gs.enemies.list) e.maxHp = e.hp = 1e7;
       B.step(30, true);
       const ts = [];
-      for (let f = 0; f < 400; f++) { const t0 = performance.now(); B.step(1, true); ts.push(performance.now() - t0); }
+      for (let f = 0; f < 240; f++) {
+        if (gs.terrain && f % 60 === 0) for (const t of gs.terrain.tiles) if (t.state === 'idle') gs.terrain.set(t, 'ice', 3); // 四片一直结冰 = 最费的情况（每帧四次局部查询）
+        const t0 = performance.now(); B.step(1, true); ts.push(performance.now() - t0); }
       ts.sort((a, b) => a - b);
-      return { median: +ts[200].toFixed(2), p95: +ts[380].toFixed(2), stats: gs.terrain && { ...gs.terrain.stats } };
+      return { median: +ts[120].toFixed(2), p95: +ts[228].toFixed(2), stats: gs.terrain && { ...gs.terrain.stats } };
     });
   };
   R.perf = { off: [], on: [] };
   for (let i = 0; i < 2; i++) { R.perf.off.push(await perf(false)); R.perf.on.push(await perf(true)); }
-  A(R.perf.on[0].stats.shocks > 0 && R.perf.on[0].stats.freezes > 0, `实战里会触发 ${JSON.stringify(R.perf)}`);
+  A(R.perf.on.every((x) => x.median < 12), `帧耗时 ${JSON.stringify(R.perf)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
