@@ -72,7 +72,10 @@ const pose = (page, o) => page.evaluate((o) => {
   gs.run.time = o.time;
   if (o.xp) { gs.run.xpNext = o.xp[1]; gs.run.xp = o.xp[0]; } else gs.run.xp = 0; // 固定 6/10、2/4，不改升级曲线（只摆这一帧）
   if (o.cd) gs.actives.cd = gs.actives.cfg.act.cd * 0.5;
-  return new Promise((res) => setTimeout(() => {
+  // 等 300 毫秒，并且 HUD 真的又画过几帧（测试机卡到几帧每秒时，只等固定时间会读到旧数字）
+  const loop = window.__ES.loop, f0 = loop.frame, t0 = Date.now();
+  const drawn = () => new Promise((ok) => { const w = () => ((Date.now() - t0 >= 300 && loop.frame - f0 >= 4) || Date.now() - t0 > 20000 ? ok() : setTimeout(w, 30)); w(); });
+  return new Promise((res) => drawn().then(() => {
     const t = h.timeText;
     res({
       kills: h.killText.text, killW: Math.round(h.killText.displayWidth), gold: h.goldText.text, time: t.text, timeX: Math.round(t.x), timeW: Math.round(t.displayWidth),
@@ -82,7 +85,7 @@ const pose = (page, o) => page.evaluate((o) => {
       pause: [h.pauseBtn.x, h.pauseBtn.y], clear: [h.clearBtn.x, h.clearBtn.y], act: [h.actBtn.x, h.actBtn.y], topDy: h.topDy, barDy: h.barDy,
       plateY: h.skillBar.layout.plate.y, stick: [h.gs.inputCtl.base.texture?.key || 'circle', h.gs.inputCtl.knob.texture?.key || 'circle'],
     });
-  }, 300));
+  }));
 }, o);
 
 for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
