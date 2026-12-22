@@ -12,7 +12,7 @@ function crystal(g, x, y, h, w, lean, lit) {
   const L1 = [x - w + k(up), up], M1 = [x - w * 0.25 + k(up), up + h * 0.07], R1 = [x + w + k(up), up];
   const L0 = [x - w * 0.8 + k(lo), lo], M0 = [x - w * 0.2 + k(lo), lo + h * 0.06], R0 = [x + w * 0.8 + k(lo), lo];
   const on = (i) => clamp01(lit * 6 - i);
-  const face = (pts, base, i) => poly(g, pts, mix(base, WHITE, on(i) * 0.75));
+  const face = (pts, base, i) => poly(g, pts, mix(base, WHITE, on(i) * 0.45));
   face([L0, M0, bot], 0x173266, 0);
   face([M0, R0, bot], 0x245a9c, 1);
   face([L1, M1, M0, L0], 0x2a62ad, 2);
