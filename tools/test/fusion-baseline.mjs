@@ -35,7 +35,7 @@ const sim = async (page, job) => {
     g.loop.sleep();
     gs.shotsBlocked = gs.shotsIntercepted = 0; // 场景实例复用，重开时这两个计数不会自己清零
     if (job.boss) for (const e of gs.enemies.list) e.boss = true;
-    if (job.move) gs.inputCtl.getDirection = () => ({ x: Math.cos(gs.run.time * 0.7), y: Math.sin(gs.run.time * 0.7) });
+    if (job.move) gs.inputCtl.getDirection = () => (gs.run.time < 1 ? { x: 0, y: 0 } : { x: Math.cos(gs.run.time * 0.7), y: Math.sin(gs.run.time * 0.7) }); // 前 1 秒站着：接手前可能已经实时跑了几帧，不站着就每次不一样
     let t = performance.now(), n = 0, alive = 0, held = 0, near = 0;
     while (gs.run.time < 15 && !(gs.lab.s.clearAt !== null)) {
       t += 1000 / 60; g.scene.update(t, 1000 / 60);
