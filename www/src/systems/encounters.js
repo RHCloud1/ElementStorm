@@ -27,6 +27,8 @@ const VIEWS = { altar: AltarView, cursed: CursedChestView }; // 事件点的画�
 const elOf = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: HEX.uiAccent };
 
 export class Encounters {
+  get arrow() { return this.pointer.g; } // 测试脚本读取
+
   constructor(gs) {
     this.gs = gs;
     this.t = ENCOUNTER.firstAt;
@@ -34,8 +36,7 @@ export class Encounters {
     this.pending = null;  // 已触发、等 GameScene 打开界面的事件
     this.curses = [];     // 本局诅咒 id
     this.count = 0;       // 本局刷过几个（轮换种类）
-    this.arrow = gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1);
-    this.pointer = new EventPointer(gs, this.arrow); // 屏外指引（T-095）
+    this.pointer = new EventPointer(gs, gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1)); // 屏外指引（T-095）
   }
 
   update(dt) {

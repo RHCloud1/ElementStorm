@@ -19,6 +19,7 @@ function icon(g, kind, x, y, c, hi) {
 }
 
 export class EventPointer {
+  // g：HUD 还没起来时先用战斗场景的 Graphics
   constructor(gs, g) {
     this.gs = gs;
     this.g = g;
@@ -27,8 +28,21 @@ export class EventPointer {
     this.alpha = 0;
   }
 
+  // 屏边暗角画在 HUD 场景里，会把战斗场景的东西压暗 → 指引画到 HUD：暗角之上、按钮之下。HUD 重开后重新建
+  layer() {
+    const hud = this.gs.scene.get('Hud');
+    if (this.g.scene === hud && this.g.active) return this.g;
+    if (!hud || !hud.sys.isActive()) return this.g;
+    const shade = hud.children.list.find((o) => o.texture && o.texture.key === 'vignette');
+    if (!shade) return this.g;
+    if (this.g.active) this.g.clear();
+    this.g = hud.add.graphics();
+    hud.children.moveAbove(this.g, shade);
+    return this.g;
+  }
+
   reset() {
-    this.g.clear();
+    if (this.g.active) this.g.clear();
     this.x = null;
     this.alpha = 0;
   }
@@ -45,7 +59,8 @@ export class EventPointer {
 
   // a：事件点；dt 用来平滑
   update(dt, a) {
-    const g = this.g;
+    const g = this.layer();
+    if (!g.active) return;
     g.clear();
     const v = this.gs.cameras.main.worldView;
     if (!(v.width > 0)) return;
