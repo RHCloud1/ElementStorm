@@ -362,7 +362,7 @@ export const WEAPONS = {
     pure: { steer: { every: 0.4, turn: 0.6, ahead: 110, look: 240, near: 80, statusW: 1.5, split: 140, maxCand: 24 },
       // T-086（负责人 12-22 同意，REVIEW）：每股风从直接命中的敌人身上带走一种技能直接打上的状态，带 time 秒，同类刷新、过期才换；
       // 之后命中的新敌人每只挂一次：灼烧最多 burnMax 层、毒 1 层、潮湿、寒冷只减速；keep = 挂上后的最短秒数。不带感电
-      carry: { time: 1.5, burnMax: 2, keep: 2 } },
+      carryStatus: { time: 1.5, burnMax: 2, keep: 2 } },
     levels: [
       { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
       { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0, push: 210, desc: '冷却缩短' },

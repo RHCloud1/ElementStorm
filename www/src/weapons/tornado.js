@@ -341,7 +341,7 @@ export class Tornado extends WeaponBase {
     const near = this._near;
     const steer = this.dv('steer');
     if (steer) this.steerAll(dt, steer);
-    const carry = this.dv('carry'); // T-086
+    const carry = this.dv('carryStatus'); // T-086（def.carry 是漩涡的拖拽比例，别混）
     this.pool.forEachActive((t) => {
       t.life -= dt;
       // 直线推进 + 垂直方向轻微摆动

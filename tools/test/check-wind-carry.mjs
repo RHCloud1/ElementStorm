@@ -44,7 +44,7 @@ try {
     const B = window.__B, st = B.st, r = {};
     const tor = B.add('tornado');
     tor.update = () => {};
-    const cfg = tor.dv('carry');
+    const cfg = tor.dv('carryStatus');
     const wind = () => { const t = tor.spawn(0, 1); t.x = t.cx = B.p.x; return t; };
     // 直接走命中流程（和 updateTornados 里同一顺序）
     const strike = (t, e) => { const s = tor.carryTake(t, e, cfg); tor.carrying = t; tor.hit(e, 5, t.x, t.y, 0); tor.carrying = null; if (!s) tor.carryGive(t, e); };
@@ -103,7 +103,7 @@ try {
     r.two = [a.carry && a.carry.kind, b.carry && b.carry.kind];
     // 融合后没有携带
     tor.fuse('fire', B.PAIRS.find((x) => x.els.includes('fire') && x.els.includes('wind')));
-    r.fused = tor.dv('carry') || null;
+    r.fused = tor.dv('carryStatus') || null;
     return r;
   });
   const r = R.rules;
@@ -122,8 +122,8 @@ try {
     await fresh();
     return page.evaluate((mode) => {
       const B = window.__B, gs = B.gs;
-      const keep = B.WEAPONS.tornado.pure.carry;
-      if (mode === 'off') delete B.WEAPONS.tornado.pure.carry;
+      const keep = B.WEAPONS.tornado.pure.carryStatus;
+      if (mode === 'off') delete B.WEAPONS.tornado.pure.carryStatus;
       const flame = B.add('flame'), tor = B.add('tornado');
       if (mode === 'fusion') { gs.weapons.fuse('tornado', 'flame', B.PAIRS.find((x) => x.els.includes('fire') && x.els.includes('wind'))); }
       void flame;
@@ -138,14 +138,14 @@ try {
         burn += outside.filter((e) => e.burnTime > 0).length / outside.length;
       }
       times.sort((a, b) => a - b);
-      B.WEAPONS.tornado.pure.carry = keep;
+      B.WEAPONS.tornado.pure.carryStatus = keep;
       return { mode, outside: Math.round(hp0 - outside.reduce((s, e) => s + e.hp, 0)), inside: Math.round(in0 - inside.reduce((s, e) => s + e.hp, 0)), burnCover: +(burn / 300).toFixed(3),
         gives: tor.carryGives || 0, picks: tor.carryPicks || 0, median: +times[150].toFixed(2), p95: +times[285].toFixed(2) };
     }, mode);
   };
   R.off = await scene('off');
   R.on = await scene('on');
-  await page.screenshot({ path: `${out}/wind-carry.png` });
+  await page.screenshot({ path: `${out}/wind-carry.png`, timeout: 10000 }).catch(() => {}); // 循环睡着时偶尔截不到，不影响断言
   R.fusion = await scene('fusion');
   A(R.on.gives > 0 && R.on.outside > R.off.outside && R.on.burnCover > R.off.burnCover, `扇形外收益 ${JSON.stringify([R.off, R.on])}`);
   A(R.on.outside < R.fusion.outside, `不超过火焰旋风 ${JSON.stringify([R.on, R.fusion])}`);
