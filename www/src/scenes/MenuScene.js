@@ -1,3 +1,4 @@
+import { showStormTitle, landscape, panel } from './StormTitle.js';
 // 主菜单 + 选关（P3.2，用户：做成本地存档，每次进去可以接着上次的玩；做点关卡）。
 // 上方：标题、持有金币；有进行中的一局时显示"继续"大按钮（读 Save.run，进游戏后 run-save.js 恢复）。
 // 下方：关卡卡片（每页 5 关；7 个主题，第 8 关起"噩梦"循环），显示元素环境、出没的怪、最好成绩；未解锁的变暗。
@@ -56,21 +57,23 @@ export class MenuScene extends Phaser.Scene {
     for (const k in MAIN_ELEMENTS) this.names[k] = MAIN_ELEMENTS[k].name; // 光 / 暗（深渊的元素环境）
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
     this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
-    this.add.image(cx, 130, 'logo').setScale(0.82).setAlpha(0.28); // 徽标（tools/art sprites.logo）做标题背景
-    this.add.image(cx, 130, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(4, 1.4).setAlpha(0.16);
-    this.add.text(cx, 130, '元 素 风 暴', {
-      fontFamily: FONT, fontSize: '72px', fontStyle: 'bold', color: CSS.uiAccent,
-    }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.uiAccent, 24, false, true);
+    const backdrop = this.add.image(cx,640,'storm-title').setDisplaySize(720,1280).setAlpha(.21);
+    this.add.rectangle(cx,49,720,98,0x070e20,.8);
+    this.add.rectangle(cx,98,660,1,0xf6d593,.55);
+    this.add.text(cx,142,'风 暴 远 征',{
+      fontFamily:'"KaiTi",serif',fontSize:'51px',fontStyle:'bold',color:'#ffe2a3',
+    }).setOrigin(.5).setShadow(0,3,'#080d20',8,true,true);
+    this.add.text(cx,182,'E X P E D I T I O N',{fontFamily:'serif',fontSize:'15px',color:'#eac384'}).setOrigin(.5);
     // 金币
-    const gold = this.add.text(GAME_WIDTH - 28, 52, String(Save.gold), {
+    const gold = this.add.text(GAME_WIDTH - 28, 31, String(Save.gold), {
       fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
-    this.add.image(GAME_WIDTH - 28 - gold.width - 20, 52, 'coin').setScale(1);
+    this.add.image(GAME_WIDTH - 28 - gold.width - 20, 31, 'coin').setScale(1);
     // 风暴晶核（D17）：蓝紫色，和金币分开显示；图标 Codex resources-01（T-047 / T-050 交接）
-    this.coresText = this.add.text(GAME_WIDTH - 28, 92, String(Save.cores), {
+    this.coresText = this.add.text(GAME_WIDTH - 28, 71, String(Save.cores), {
       fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#b9a4ff',
     }).setOrigin(1, 0.5).setStroke(CSS.void, 5);
-    if (this.textures.exists('hud-resources')) this.coresIcon = this.add.image(GAME_WIDTH - 28 - this.coresText.width - 20, 92, 'hud-resources', RES_FRAME.cores).setDisplaySize(32, 32);
+    if (this.textures.exists('hud-resources')) this.coresIcon = this.add.image(GAME_WIDTH - 28 - this.coresText.width - 20, 71, 'hud-resources', RES_FRAME.cores).setDisplaySize(32, 32);
 
     // 音效开关（左上）
     const sfx = this.add.text(28, 52, `音效 ${Sound.on ? '开' : '关'}`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
@@ -93,7 +96,7 @@ export class MenuScene extends Phaser.Scene {
     sb.on('pointerup', () => { Sound.play('pick'); this.scene.start('Study'); });
     // 灾变（ES-DIFF-01）：第 1 关通关后开放，勾选负面条件换主线金币加成；放第二行左边（顶栏右边是金币，放不下）
     if (calamityOpen(Save)) {
-      this.calBtn = this.add.text(28, 92, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
+      this.calBtn = this.add.text(28, 118, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim })
         .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
       this.calBtn.on('pointerup', () => { Sound.play('pick'); this.openCalamity(); });
       this.calLabel();
@@ -101,12 +104,12 @@ export class MenuScene extends Phaser.Scene {
     // 每日挑战（ES-MODE-01）：同样第 1 关通关后开放，放灾变下面（右边是标题）
     if (Daily.open(Save)) {
       const r = Daily.record(Save, Daily.key(Energy.now()));
-      this.dailyBtn = this.add.text(28, 132, r.cleared ? '每日 ✓' : '每日挑战', { fontFamily: FONT, fontSize: '24px', color: r.cleared ? CSS.uiDim : CSS.gold })
+      this.dailyBtn = this.add.text(28, 163, r.cleared ? '每日 ✓' : '每日挑战', { fontFamily: FONT, fontSize: '24px', color: r.cleared ? CSS.uiDim : CSS.gold })
         .setOrigin(0, 0.5).setPadding(10).setInteractive({ useHandCursor: true });
       this.dailyBtn.on('pointerup', () => { Sound.play('pick'); this.openDaily(); });
     }
 
-    this.makeMainRow(cx, 236);
+    this.makeMainRow(cx, 234);
     this.makeCharRow(cx, 304); // 角色（ES-CHAR-01）
     let top = 344;
     const snap = Save.run;
@@ -119,7 +122,7 @@ export class MenuScene extends Phaser.Scene {
     // 主线元素能量（T-013）：放在「选择关卡」右边，数值 + 下一点倒计时（满了不显示），每秒刷新
     if (ENERGY.enabled) {
       this.energyText = this.add.text(pick.x + pick.width + 24, top + 17, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#8fe6ff' }).setOrigin(0, 0.5);
-      const tick = () => { const v = Energy.value; const t = Energy.nextIn(); this.energyText.setText(`能量 ${v}/${ENERGY.max}${t > 0 ? ` · ${mmss(t)}` : ''}`); };
+      const tick = () => { const v = Energy.value; const t = Energy.nextIn(); this.energyText.setText(`能量 ${v}/${ENERGY.max}${t > 0 ? ` · ${mmss(t)}` : ''}`); this.energyText.setScale(Math.min(1, (435 - this.energyText.x) / this.energyText.width)); };
       tick();
       this.time.addEvent({ delay: 1000, loop: true, callback: tick });
       this.noteRevisit();
@@ -127,6 +130,11 @@ export class MenuScene extends Phaser.Scene {
     this.makeSoloEntry(cx + CARD_W / 2, top + 16);
     this.listTop = top + 46;
     this.cards = [];
+    if (!snap) {
+      const trim = this.add.graphics().lineStyle(1.5,0xe5c188,.62);
+      trim.lineBetween(144,1192,320,1192).lineBetween(400,1192,576,1192);
+      for (const x of [334,360,386]) this.add.rectangle(x,1192,x===360?14:6,x===360?14:6,0xefcd91).setAngle(45);
+    }
     const unlocked = Save.unlocked;
     this.maxPage = Math.floor((unlocked - 1) / PER_PAGE);
     this.page = Math.min(this.maxPage, Math.floor((Math.min(Save.data.lastStage || 1, unlocked) - 1) / PER_PAGE));
@@ -134,6 +142,10 @@ export class MenuScene extends Phaser.Scene {
     this.picked = false;
     // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
     if (data && data.energyShort) this.showEnergyShort(data.energyShort);
+    if (!this.registry.get('storm-entered') && !data?.energyShort) {
+      this.registry.set('storm-entered',true);
+      showStormTitle(this, backdrop);
+    }
   }
 
   // T-013 首测观察：耗尽后第二天又打开游戏记一次回访
@@ -211,7 +223,7 @@ export class MenuScene extends Phaser.Scene {
     const el = ELEMENTS[m.el] || MAIN_ELEMENTS[m.el];
     const color = el.color;
     const c = this.add.container(x, y);
-    const bg = this.add.rectangle(0, 0, CARD_W, 74, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
+    const bg = panel(this, CARD_W, 68, HEX.uiPanel, 0.95).setStrokeStyle(2, color, 0.8);
     const t1 = this.add.text(-CARD_W / 2 + 24, 0, '起始元素', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const t2 = this.add.text(-CARD_W / 2 + 136, 0, `${el.name} · ${def.name}`, {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: cssOf(color),
@@ -219,7 +231,7 @@ export class MenuScene extends Phaser.Scene {
     const total = MAIN_WEAPONS.length;
     const open = MAIN_WEAPONS.filter((m) => isMainUnlocked(m, Save)).length;
     const t3 = this.add.text(CARD_W / 2 - 24, 0, `更换 (${open}/${total}) ›`, { fontFamily: FONT, fontSize: '24px', color: CSS.uiAccent }).setOrigin(1, 0.5);
-    c.add([bg, t1, t2, t3]).setSize(CARD_W, 74).setInteractive({ useHandCursor: true });
+    c.add([bg, t1, t2, t3]).setSize(CARD_W, 68).setInteractive({ useHandCursor: true });
     this.tapper(c, () => { if (!this.picked) { this.picked = true; this.scene.start('WeaponSelect'); } });
   }
 
@@ -230,7 +242,7 @@ export class MenuScene extends Phaser.Scene {
     const ch = CHARACTERS[id];
     const W = CARD_W / 2 - 6;
     const c = this.add.container(x - CARD_W / 4 - 3, y);
-    const bg = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, ch.color, 0.7);
+    const bg = panel(this, W, 54, HEX.uiPanel, 0.95, 14).setStrokeStyle(2, ch.color, 0.7);
     const t1 = this.add.text(-W / 2 + 18, 0, '角色', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const t2 = this.add.text(-W / 2 + 80, 0, ch.name, { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: cssOf(ch.color) }).setOrigin(0, 0.5);
     const open = CHARACTER_IDS.filter((k) => isCharUnlocked(k, Save)).length;
@@ -240,7 +252,7 @@ export class MenuScene extends Phaser.Scene {
     // 专精预选（D16）：只决定局内选卡页排序，空着也能开局
     const pref = specDef(Save.data.specPref);
     const s2 = this.add.container(x + CARD_W / 4 + 3, y);
-    const bg2 = this.add.rectangle(0, 0, W, 54, HEX.uiPanel, 0.95).setStrokeStyle(2, pref ? HEX.uiAccent : HEX.uiBorder, 0.7);
+    const bg2 = panel(this, W, 54, HEX.uiPanel, 0.95, 14).setStrokeStyle(2, pref ? HEX.uiAccent : HEX.uiBorder, 0.7);
     const u1 = this.add.text(-W / 2 + 18, 0, '专精', { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5);
     const u2 = this.add.text(-W / 2 + 80, 0, pref ? pref.name : '未预选', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: pref ? CSS.uiAccent : CSS.uiDim }).setOrigin(0, 0.5);
     const u3 = this.add.text(W / 2 - 16, 0, '›', { fontFamily: FONT, fontSize: '22px', color: CSS.uiAccent }).setOrigin(1, 0.5);
@@ -252,7 +264,7 @@ export class MenuScene extends Phaser.Scene {
     const st = stageAt(snap.stage);
     const c = this.add.container(x, y);
     const glow = this.add.image(0, 0, 'glow').setTint(HEX.gold).setBlendMode(ADD).setScale(5, 1.3).setAlpha(0.22);
-    const bg = this.add.rectangle(0, 0, CARD_W, 110, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
+    const bg = panel(this, CARD_W, 110, HEX.uiPanel2, 1).setStrokeStyle(3, HEX.gold, 1);
     const t1 = this.add.text(-CARD_W / 2 + 32, -22, '继续上一局', {
       fontFamily: FONT, fontSize: '38px', fontStyle: 'bold', color: CSS.gold,
     }).setOrigin(0, 0.5).setPadding(12).setShadow(0, 0, CSS.gold, 10, false, true);
@@ -299,23 +311,26 @@ export class MenuScene extends Phaser.Scene {
     const accent = st.accent;
     const c = this.add.container(x, y);
     const best = Save.best(st.n);
-    const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, HEX.uiPanel, open ? 0.95 : 0.55).setStrokeStyle(2, open ? accent : HEX.uiBorder, open ? 0.9 : 0.5);
-    const stripe = this.add.rectangle(left + 3, 0, 6, CARD_H - 2, open ? accent : HEX.uiBorder, 1);
-    const num = this.add.text(left + 62, 0, String(st.n), {
-      fontFamily: FONT, fontSize: '54px', fontStyle: 'bold', color: open ? cssOf(accent) : CSS.uiDim,
+    const bg = panel(this, CARD_W, CARD_H, 0x091426, 0.99).setStrokeStyle(2, open ? accent : HEX.uiBorder, open ? 0.9 : 0.5);
+    const stripe = this.add.rectangle(left + 2, 0, 4, CARD_H - 42, open ? accent : HEX.uiBorder, 1);
+    const vista = landscape(this,(st.n-1)%7).setAlpha(open ? 1 : .66);
+    const plate = panel(this,48,40,0x091426,.88,10).setPosition(left+32,-36).setStrokeStyle(1,accent,.7);
+    const num = this.add.text(left + 32, -36, String(st.n).padStart(2,'0'), {
+      fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: open ? cssOf(accent) : CSS.uiDim,
     }).setOrigin(0.5).setPadding(16);
     if (open) num.setShadow(0, 0, cssOf(accent), 12, false, true);
-    const title = this.add.text(left + 120, -38, st.title, {
+    const title = this.add.text(left + 187, open ? -38 : -18, st.title, {
       fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: open ? CSS.uiText : CSS.uiDim,
     }).setOrigin(0, 0.5);
-    const parts = [bg, stripe, num, title];
+    const parts = [bg, vista, stripe, plate, num, title];
+    if (!open) title.setColor('#e2e6f5');
     if (open) {
-      parts.push(this.add.text(left + 120, 2, `元素环境：${biasText(st.elementBias, this.names)}`, {
+      parts.push(this.add.text(left + 187, 2, `元素环境：${biasText(st.elementBias, this.names)}`, {
         fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: cssOf(accent),
       }).setOrigin(0, 0.5));
       const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
-      parts.push(this.add.text(left + 120, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
-        fontFamily: FONT, fontSize: '20px', color: CSS.uiDim,
+      parts.push(this.add.text(left + 187, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
+        fontFamily: FONT, fontSize: '20px', color: '#bbc8dd',
       }).setOrigin(0, 0.5));
       const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
       let right = CARD_W / 2 - 20;
@@ -335,8 +350,19 @@ export class MenuScene extends Phaser.Scene {
         c.energyCost = cost; // 测试读取
       }
     } else {
-      parts.push(this.add.text(left + 120, 20, `通关第 ${st.n - 1} 关解锁`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5));
-      parts.push(this.add.text(CARD_W / 2 - 40, 0, '锁', { fontFamily: FONT, fontSize: '34px', color: CSS.uiDim }).setOrigin(0.5));
+      parts.push(this.add.text(left + 187, 20, `通关第 ${st.n - 1} 关解锁`, { fontFamily: FONT, fontSize: '22px', color: CSS.uiDim }).setOrigin(0, 0.5));
+      parts.push(this.add.graphics().setPosition(288,0)
+        .lineStyle(3,0xb3bfd9).beginPath().arc(0,-3,8,Math.PI,2*Math.PI).strokePath()
+        .fillStyle(0xb3bfd9).fillRoundedRect(-12,-4,24,18,4)
+        .fillStyle(0x091426).fillCircle(0,3,3).fillRect(-1,3,2,6));
+    }
+    const limit = (text, width) => {
+      if (text.width > width) text.setScale(width/text.width);
+    };
+    for (const obj of parts) {
+      if (obj.type !== 'Text' || obj.originX !== 0) continue;
+      const end = obj === title ? Math.min(310,...parts.filter(t=>t.type==='Text' && t.originX===1).map(t=>t.x-t.width-12)) : 315;
+      limit(obj,end-obj.x);
     }
     c.add(parts).setSize(CARD_W, CARD_H);
     if (open) {
@@ -344,7 +370,7 @@ export class MenuScene extends Phaser.Scene {
       this.tapper(c, () => this.startStage(st.n), bg, accent);
     }
     c.setAlpha(0);
-    this.tweens.add({ targets: c, alpha: open ? 1 : 0.7, duration: 240, delay: 60 + i * 60 });
+    this.tweens.add({ targets: c, alpha: open ? 1 : 0.92, duration: 240, delay: 60 + i * 60 });
     return c;
   }
 
@@ -376,9 +402,10 @@ export class MenuScene extends Phaser.Scene {
     const open = this.soloOpen();
     const best = Save.data.soloBest || 0;
     const label = open ? `无尽挑战${best ? `（最佳 ${formatTime(best)}）` : ''} ›` : '无尽挑战 · 通关第 1 关开放';
-    const t = this.add.text(right, y, label, { fontFamily: FONT, fontSize: open ? '23px' : '20px', fontStyle: open ? 'bold' : 'normal', color: open ? CSS.uiAccent : CSS.uiDim, padding: { x: 8, y: 10 } })
+    const t = this.add.text(right, y, label, { fontFamily: FONT, fontSize: open ? '21px' : '19px', fontStyle: open ? 'bold' : 'normal', color: open ? CSS.uiAccent : CSS.uiDim, padding: { x: 8, y: 10 } })
       .setOrigin(1, 0.5);
     if (open) t.setInteractive({ useHandCursor: true }).on('pointerup', () => this.startSolo());
+    if (t.width > 248) t.setScale(248/t.width);
     this.soloEntry = { open, text: label }; // 测试脚本读取
   }
 
