@@ -47,7 +47,7 @@ try {
     return PAIRS.filter((x) => !x.reserved).map((x) => ({ key: x.key, name: x.name }));
   });
   const box = { x: 15, y: 245, width: 360, height: 360 };
-  const jobs = list.filter((_, i) => i % parts === part).map((x) => ({ ...x, at: [30, 40, 50] }));
+  const jobs = list.filter((_, i) => i % parts === part).map((x) => ({ ...x, at: x.key.includes("wind") ? [50, 65, 80] : [30, 40, 50] }));
   if (part === 0) for (const [n, key] of [['纯火', null], ['冥焰', 'fire+void'], ['冰火', 'fire+ice']]) for (const [d, a] of [['右', 0], ['上', -Math.PI / 2]]) jobs.push({ key, name: `${n} ${d}`, aim: a, at: [20], big: true });
   for (const j of jobs) {
     await page.evaluate(([k, a]) => window.__gal.setup(k, a ?? undefined), [j.key, j.aim]);

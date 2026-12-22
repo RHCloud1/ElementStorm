@@ -43,6 +43,35 @@ export const REGISTRY = {
   tempest: Tempest,
 };
 
+/**
+ * 风融合保留原旋风（负责人 12-24 提议，试玩中）：旋风和别的元素融合 / 合成后，原来那股满级纯旋风照样放，融合旋风是额外的。
+ * 第一次更新时才建（融合、合成、读档续局都走同一处），放进 absorbed：跟着融合技能更新，吃同一份玩家属性、共鸣和词缀倍率，不占技能格。
+ * @module M03
+ * @feature ES-FUSE-12
+ * @owner Claude（负责人直接点名）
+ * @status REVIEW
+ * @contract 只对 host 是旋风的配方生效；和融合旋风各自计命中间隔（e.galeNext / e.tornadoNext）；虚空龙卷旁边的纯旋风不往外推，不拆散它聚的怪；和融合旋风错开半拍、错开方向
+ * @depends M03/Tornado, M04/ledger（伤害记在「旋风」名下）
+ * @verify tools/test/check-wind-keep.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const KEEP_GALE = true;
+function keepGale(w, ctx) {
+  if (!KEEP_GALE || !w.fusion || w.fusion.host !== 'tornado') return;
+  if (!w.gale) {
+    const gale = (w.gale = new Tornado(ctx));
+    gale.nextKey = 'galeNext';
+    gale.timer = (w.timer || 0) + 0.9; // 晚半个冷却放（旋风 Lv5 冷却 1.8 秒），和融合旋风错开
+    gale.avoidOf = w;
+    (w.absorbed || (w.absorbed = [])).push(gale);
+    const destroy = w.destroy;
+    w.destroy = function () { destroy.call(w); gale.destroy(); };
+  }
+  w.gale.level = w.level;
+  w.gale.resMods = w.mod('pull', 0) > 0 ? { ...w.resMods, pushMul: 0 } : w.resMods;
+}
+
 export class WeaponManager {
   constructor(ctx) {
     this.ctx = ctx;
@@ -135,6 +164,7 @@ export class WeaponManager {
       const base = w.affix ? p.stats : null;
       if (base) p.stats = w.affixStats(base);
       try {
+        keepGale(w, this.ctx);
         w.update(dt);
         if (w.absorbed) for (const a of w.absorbed) a.update(dt); // 被吸收的技能继续生效
       } finally {

@@ -55,8 +55,7 @@ export function forkBolt(g, pts, width, color) {
 const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
 // 融合火焰的内焰颜色（外焰仍是火色）
 const SOUL = { void: 0xb04dff, ice: 0x8fdcff, poison: 0xa6ee2c };
-const FIRE_WIND = { band: 0xff5a22, leaf: 0xff6a2a, tip: 0xffb04a };
-const OUTER_WIND = { band: 0xa9ffe6, leaf: 0x7bffdf, tip: 0xf2fff9 }; // 融合旋风外圈：普通旋风的薄荷白绿（负责人 12-24：纯绿像毒）
+const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
 
 /**
  * @module M06
@@ -115,15 +114,12 @@ export class ElementArt {
     this.q = Settings.fxMul;
     if (game.combat) this.hues.edgeArcs(game.combat);
     for (const w of game.weapons.owned.values()) {
+      if (p.alive && w.gale) w.gale.pool.forEachActive(s => this.wind(s)); // 风融合保留的纯旋风：普通旋风的画法
       // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
       if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }
       if (p.alive && w.fusion && w.mod('tide', false)) { this.ports.tide(w); continue; }
-      // 旋风融合（负责人 12-24）：旋风本体是另一种元素的颜色，外圈风线保留绿色；火焰旋风的内圈螺带用火色，地火照旧
-      if (p.alive && w.fusion && (w.id === 'tornado' || w.id === 'tempest')) {
-        const fire = w.id === 'tornado' && w.mod('trailFire', 0);
-        w.pool.forEachActive(s => { if (fire) this.wind(s, FIRE_WIND); this.wind(s, OUTER_WIND, 1.2, 3, this.hues.ink); });
-        continue;
-      }
+      // 火焰旋风（负责人 12-23）：和普通旋风同一套螺带画法，换成火色；地火照旧。旋风融合不叠绿线（负责人 12-24：绿色和很多颜色混在一起不好看）
+      if (p.alive && w.fusion && w.id === 'tornado' && w.mod('trailFire', 0)) { w.pool.forEachActive(s => this.wind(s, FIRE_WIND)); continue; }
       if (p.alive && w.fused && w.id === 'flame') {
         this.jet(w, p, w.angle, 0, SOUL[w.fused]);
         if (w.mod('twinCone', false)) this.jet(w, p, w.angle + PI, 11, SOUL[w.fused]);

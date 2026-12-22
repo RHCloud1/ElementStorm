@@ -42,6 +42,7 @@ export class Tornado extends WeaponBase {
   constructor(ctx, id = 'tornado') {
     super(ctx, id); // 暴风雨（weapons/tempest.js）复用龙卷风的全部逻辑
     this.timer = 0.5;
+    this.nextKey = 'tornadoNext'; // 敌人身上记「下次能被命中的时间」的字段；融合后保留的纯旋风用另一个（weapon-manager.js keepGale）
     this.time = 0;
     const scene = ctx.scene;
     // 池里是普通对象（逻辑位置 x/y + 几个显示对象），显示对象的可见性自己管
@@ -159,6 +160,15 @@ export class Tornado extends WeaponBase {
         base = Math.atan2(e.y - player.y, e.x - player.x);
       }
     }
+    // 融合后保留的纯旋风：优先朝融合旋风没去的方向（夹角 ≥ 60°）最近的敌人放，两种颜色不叠在一起；那边没怪就照旧
+    if (this.avoidOf && this.avoidOf.lastBase !== undefined) {
+      let far = Infinity;
+      for (const e of enemies.list) {
+        const a = Math.atan2(e.y - player.y, e.x - player.x), d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+        if (d < far && Math.cos(a - this.avoidOf.lastBase) < 0.5) { far = d; base = a; }
+      }
+    }
+    this.lastBase = base;
     const s = this.stats;
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * this.def.spread;
@@ -185,7 +195,7 @@ export class Tornado extends WeaponBase {
     t.cy = player.y + Math.sin(t.heading) * ahead;
     t.x = t.cx;
     t.y = t.cy;
-    const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, this.mod('trailFire', 0) ? 0.92 : 0.6) : HEX.gale;
+    const bodyColor = this.fused ? mixHex(HEX.gale, (ELEMENTS[this.fused] || MAIN_ELEMENTS[this.fused]).color, 0.6) : HEX.gale;
     t.body.setTint(bodyColor);
     t.body2.setTint(bodyColor);
     t.base.setTint(this.fused && this.mod('trailFire', 0) ? ELEMENTS.fire.color : pal.color); // 风的绿色；火焰旋风用火色
@@ -373,7 +383,7 @@ export class Tornado extends WeaponBase {
       const swap = 0.5 + 0.5 * Math.sin(this.time * 16 + t.seed);       // 两层交替 → 旋转感
       const squeeze = 1 + Math.sin(this.time * 9 + t.seed) * 0.05;
       const by = t.y + t.radius * 0.35;
-      const opacity = this.fused ? k : k * .54; // 为纯风的上升螺带留出暗部
+      const opacity = this.fused && !this.mod('trailFire', 0) ? k : k * .54; // 为纯风 / 火焰旋风的上升螺带留出暗部
       t.body.setPosition(t.x + sway, by).setScale(fsc * squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * swap));
       t.body2.setPosition(t.x + sway, by).setScale(fsc / squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * (1 - swap)));
       t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.7 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.3 * grow))
@@ -424,8 +434,8 @@ export class Tornado extends WeaponBase {
       // 命中：伤害 + 击飞 + 往周围吹开（从龙卷风中心往外；风的击退倍率 ×1.5）。漩涡不吹（要把怪聚在一起）
       const push = t.pull > 0 ? 0 : (s.push ?? d.push) * this.mod('pushMul', 1);
       for (const e of grid.queryCircle(t.x, t.y, t.radius, near)) {
-        if (e.dead || this.time < e.tornadoNext) continue;
-        e.tornadoNext = this.time + d.hitInterval;
+        if (e.dead || this.time < e[this.nextKey]) continue;
+        e[this.nextKey] = this.time + d.hitInterval;
         this.gust(t, e);
         const isSource = carry ? this.carryTake(t, e, carry) : false;
         this.carrying = carry ? t : null; // 扩散反应用它和这股风的携带去重

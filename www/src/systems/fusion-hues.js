@@ -18,7 +18,6 @@ import { DEPTH } from '../config/game.js';
 const { cos, sin, PI, min, hypot } = Math;
 const TAU = PI * 2;
 const SEA = HEX.water, SEA_HI = 0xa8dcff;
-const LEAF = HEX.wind, LEAF_HI = 0xb8ffc8;
 const CLAY = 0xe09a3e, CLAY_HI = 0xffd08a;
 const VENOM = 0x9be22a, VIOLET = HEX.voidEl;
 const NOVA_R = 118; // wave 贴图里圆环的半径（nova.js WAVE_TEX_RADIUS）
@@ -69,7 +68,6 @@ export class FusionHues {
       case 'nova': if (w.fused === 'void') this.abyssRing(w); break;
       case 'guard': if (w.fused) this.spikes(w, p); break;
       case 'mudslide': this.crest(w); break;
-      case 'sandstorm': this.gusts(w); break;
       case 'storm': this.rainRing(w, p); break;
       case 'meteor': if (w.fusion) this.rockRing(w); break;
       default: break;
@@ -129,27 +127,6 @@ export class FusionHues {
           if (i) g.lineTo(X, Y); else g.moveTo(X, Y);
         }
         g.strokePath();
-      }
-    });
-  }
-
-  // 沙尘暴：沙墙里穿过的绿色风线
-  gusts(w) {
-    const g = this.ink, t = this.art.t, step = this.art.q > 0.5 ? 1 : 2;
-    w.walls.forEachActive((v) => {
-      for (let i = 0; i < v.segs.length; i += step) {
-        const s = v.segs[i].lit, f = (t * 1.1 + i * 0.37) % 1, k = min(1, s.alpha * 2.4) * sin(PI * f);
-        if (k <= 0.02) continue;
-        const o = -40 + f * 80, wide = 34 + (i % 3) * 9;
-        for (const [lw, color, alpha, drop] of [[3, LEAF, 0.8, 0], [1.3, LEAF_HI, 0.8, 5]]) {
-          g.lineStyle(lw, color, alpha * k).beginPath();
-          for (let j = 0; j <= 12; j++) { // 平滑的风弧，末端微微卷起
-            const u = j / 12, along = o + (u - 0.5) * 2 * wide, side = drop + 11 * sin(u * PI * 1.5 + i) * (i % 2 ? 1 : -1);
-            const X = s.x + v.ux * along - v.uy * side, Y = s.y + v.uy * along + v.ux * side;
-            if (j) g.lineTo(X, Y); else g.moveTo(X, Y);
-          }
-          g.strokePath();
-        }
       }
     });
   }
