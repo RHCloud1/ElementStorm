@@ -29,10 +29,14 @@ function angDiff(a, b) {
 
 // 三层扇形火光（外层主色淡、中层主色、内层高光色），边缘柔和起伏。灼热射线（光火）也用它画目标身后的火焰扇形。
 export function drawFireCone(g, ox, oy, angle, L, half, time, pal, alphaMul = 1) {
+  // 多层由宽到窄叠出来，边缘是渐淡的，不是一条硬边
   const layers = [
-    [1.0, 1.0, pal.color, 0.1],
-    [0.8, 0.7, pal.color, 0.16],
-    [0.55, 0.42, pal.core, 0.24],
+    [1.0, 1.0, pal.color, 0.04],
+    [0.95, 0.88, pal.color, 0.05],
+    [0.89, 0.76, pal.color, 0.06],
+    [0.8, 0.62, pal.color, 0.07],
+    [0.66, 0.48, pal.core, 0.09],
+    [0.52, 0.34, pal.core, 0.13],
   ];
   const n = 22;
   for (const [lk, hk, color, alpha] of layers) {
@@ -273,7 +277,7 @@ export class Flame extends WeaponBase {
 
   drawCone(ox, oy, L, half) {
     this.cone.clear();
-    if (this.fused || this.fusion) drawFireCone(this.cone, ox, oy, this.angle, L, half, this.time, this.palette);
+    // 融合火焰也由 ElementArt 画（外焰火色 + 内焰另一元素的颜色）
   }
 
   spawnPuff(ox, oy, L, half) {
@@ -281,7 +285,7 @@ export class Flame extends WeaponBase {
   }
 
   updatePuffs(dt) {
-    this.puffs.update(dt, this.palette, this.fused || this.fusion ? 1 : .18);
+    this.puffs.update(dt, this.palette, this.fused || this.fusion ? .3 : .18);
   }
 
   // 腐炎喷射（火毒融合）：喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），持续 trailLife 秒
