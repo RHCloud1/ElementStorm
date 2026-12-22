@@ -46,8 +46,13 @@ try {
       const n = (k) => Sound.trace.filter((e) => e.name === k && e.r === 'play').length, out = { zap: n('zap'), arc: n('arc') };
       Sound.trace = null; Sound.clock = null; return out;
     };
+    // 连劈四道（间隔 0.4 秒）：第 1、4 道是完整雷声，中间两道是短劈裂
+    Sound.elec = 'D'; Sound.fullAt = -9; const kinds = [], orig = Sound.electric;
+    Sound.electric = function (k) { kinds.push(k); return orig.call(this, k); };
+    for (let i = 0; i < 4; i++) Sound.voice('thunder', undefined, 100 + i * 0.41);
+    delete Sound.electric;
     const loaded = Object.fromEntries(Object.entries(Sound.elecBufs.D || {}).map(([k, v]) => [k, v.length]));
-    return { def, rows, state: Sound.ctx.state, loaded, now: burst('D'), old: burst('old') };
+    return { def, rows, state: Sound.ctx.state, loaded, kinds, now: burst('D'), old: burst('old') };
   });
   Object.assign(R, res);
   A(res.def === 'D' && res.loaded.zap === 3 && res.loaded.arc === 3 && res.loaded.thunder === 2, `默认音色素材都加载了 ${JSON.stringify(res.loaded)}`);
@@ -56,6 +61,7 @@ try {
     A(r.end < 0.01, `${k} 结尾无爆音 ${r.end}`);
     if (!k.endsWith('thunder')) A(r.low < 0.1, `${k} 没有鼓点一样的低频 ${r.low}`);
   }
+  A(res.kinds.join() === 'thunder,zap,zap,thunder', `连续落雷 1.2 秒内只有一道完整雷声 ${res.kinds}`);
   A(res.now.zap === 1 && res.now.arc <= 2, `一次出手一声 ${JSON.stringify(res.now)} / 旧 ${JSON.stringify(res.old)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();

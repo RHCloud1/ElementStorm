@@ -9,7 +9,7 @@
 // 这里照这个思路：variant 随机变体 + detune、duck（最近 0.6 秒内同名声音越多音量越低）、压缩器、混响发送。
 import { Save } from './save.js';
 import { fxRand } from '../core/rng.js';
-import { ELECTRIC_CLIPS, ELECTRIC_GAP, ELECTRIC_DUCK, ARC_AFTER } from '../config/electric-clips.js';
+import { ELECTRIC_CLIPS, ELECTRIC_GAP, ELECTRIC_DUCK, ARC_AFTER, RUMBLE_GAP } from '../config/electric-clips.js';
 
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
@@ -35,7 +35,7 @@ class SoundFx {
     //   clock：函数时限流和压低按它给的时间（秒）算，回放手动推进逻辑时用游戏时间；换时钟前清空 last / recent
     this.trace = null;
     this.clock = null;
-    // 电音色：D / E / F 见 config/electric-clips.js，old = 旧合成音。试听页（tools/audio/electric.html）可以改，存在本机
+    // 电音色：D 见 config/electric-clips.js，old = 旧合成音。试听页（tools/audio/electric.html）可以改，存在本机
     this.elec = 'D';
     this.elecBufs = {};
     try { this.elec = localStorage.getItem('es-electric') || 'D'; } catch (e) { /* 忽略 */ }
@@ -292,7 +292,8 @@ class SoundFx {
       case 'thunder': {
         const v = (fxRand() * 3) | 0;
         const big = arg !== 'small';
-        if (this.electric('thunder')) break; // 录音自带余雷
+        const full = now - (this.fullAt ?? -9) > RUMBLE_GAP;
+        if (this.electric(full ? 'thunder' : 'zap')) { if (full) this.fullAt = now; break; } // 录音自带余雷
         {
           this.noise(0.15, { vol: 0.42, freq: 4900 + v * 350, to: 480, rev: 0.35 });
           this.noise(0.37, { vol: 0.56, freq: 1050, to: 160, delay: 0.034, rev: 0.4 });
