@@ -37,6 +37,7 @@ try {
       const p = key && PAIRS.find((x) => x.key === key), base = snapshot(g);
       const w = !p ? { id: 'flame', level: 5, formVer: 2 } : p.result ? { id: p.result, level: 5, formVer: 2, pairKey: key, result: true } : { id: p.host, level: 5, formVer: 2, pairKey: key, fused: p.els.find((e) => (e !== G.el[p.host])) };
       base.weapons = [w]; restore(g, base);
+      if (w.id === 'trail') g.inputCtl.getDirection = () => ({ x: Math.cos(g.run.time * 2), y: Math.sin(g.run.time * 2) }); // 毒沼要走动才有
       for (const c of g.children.list) if (c.type === 'Text') c.setVisible(false);
       if (aim === undefined) for (let i = 0; i < 9; i++) { const e = g.enemies.spawn('slime', g.player.x + Math.cos(i * 0.7 - 1.4) * (90 + (i % 3) * 30), g.player.y + Math.sin(i * 0.7 - 1.4) * (90 + (i % 3) * 30), 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = 1e9; }
       else { const f = g.weapons.owned.get('flame'); f.aim = () => { f.want = aim; }; f.angle = f.want = aim; }

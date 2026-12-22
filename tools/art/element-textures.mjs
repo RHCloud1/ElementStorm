@@ -151,14 +151,14 @@ try {
         const fine=noise(11*x-16*t,drift*13+roll*1.8,16);
         const curl=noise(22*x-32*t,drift*25+fine*1.7,32);
         // 根部（靠喷口三成）边缘用噪声打散、慢慢淡出，不留两条直线（负责人 12-24）
-        const root=1-sat(x*3);
+        const root=1-sat(x*2.2);
         const v=abs(drift)/(.032+.8*x)+root*(.34*fine+.3*p2);
         const f=(.44*roll+.27*fine+.12*curl+.15*p1)*(.26+1.15*x);
         const heat=1.18-.89*x-.76*v+f-.43*max(0,(x-.67)*3);
         const h=sat(heat)*5.999,b=floor(h),m=h-b;
         const k=(j*W+i)*4;
         for(let n=0;n<4;n++)p.data[k+n]=colors[b][n]*(1-m)+colors[b+1][n]*m;
-        p.data[k+3]*=sat(x*16)*sat((.985-hypot(x,y*.53))*14)*sat((1.22-v)*(4-2.7*root))*sat((.98-abs(y))*16);
+        p.data[k+3]*=sat(x*16)*sat((.985-hypot(x,y*.53))*14)*sat((1.22-v)*(4-3.2*root))*sat((.98-abs(y))*16);
       }
       sheet.putImageData(p,(frame%6)*W,floor(frame/6)*H);
     }
