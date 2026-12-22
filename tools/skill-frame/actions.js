@@ -28,13 +28,15 @@ export function makeActions(win) {
       const { snapshot } = await load('systems/run-save.js');
       const snap = JSON.parse(JSON.stringify(snapshot(g())));
       A.close();
-      win.__ES.scene.stop('Hud');
-      const old = g().weapons;
-      g().scene.start('Game', { resume: snap });
+      const old = g().weapons, sm = win.__ES.scene;
+      sm.stop('Hud');
+      sm.stop('Game');
+      sm.start('Game', { resume: snap });
       await wait(() => g()?.sys.isActive() && g().weapons && g().weapons !== old && win.__ES.scene.isActive('Hud'));
       await new Promise((r) => setTimeout(r, 600));
     },
-    close() { const sm = win.__ES.scene; for (const k of ['LevelUp', 'Pause', 'ActiveTip']) if (sm.isActive(k)) sm.stop(k); if (sm.isPaused('Game')) sm.resume('Game'); },
+    close() { const sm = win.__ES.scene; if (g()?.xp) g().xp.pending = 0; // 没选就关：清掉待选次数，不然马上又弹
+      for (const k of ['LevelUp', 'Pause', 'ActiveTip']) if (sm.isActive(k)) sm.stop(k); if (sm.isPaused('Game')) sm.resume('Game'); },
     // 打开正式升级界面；pick = 过滤要摆出来的候选
     async open(pick) {
       A.close();
