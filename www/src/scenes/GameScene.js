@@ -45,6 +45,7 @@ import { rand, fxRand, Rng, newSeed } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
 import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
+import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
@@ -63,6 +64,7 @@ export class GameScene extends Phaser.Scene {
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
     this.trial = !this.resumeSnap && !!(data && data.trial); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
+    this.labCfg = DEBUG_PANEL && this.trial && data && data.lab ? data.lab : null; // 实验场（T-089，只在测试版）：场景预设 + 种子 + 配装，systems/lab.js
     // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
     this.solo = this.resumeSnap ? this.resumeSnap.run?.endlessMode === 'solo' : !this.trial && !!(data && data.endless === 'solo');
     if (this.solo) this.stageN = 1;
@@ -156,9 +158,9 @@ export class GameScene extends Phaser.Scene {
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
-    this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
+    this.upgrades.onActive = (cfg) => { if (this.labCfg) return; if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
-    this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
+    this.talentInfo = this.labCfg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
     this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
@@ -202,7 +204,9 @@ export class GameScene extends Phaser.Scene {
     // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
     if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
     if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
-    Save.setLast(this.stageN, this.mainWeapon);
+    if (!this.labCfg) Save.setLast(this.stageN, this.mainWeapon);
+    this.terrain = null; // 元素地块（T-090）：目前只有实验场会建
+    this.lab = this.labCfg ? new Lab(this, this.labCfg) : null;
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -228,7 +232,8 @@ export class GameScene extends Phaser.Scene {
   // 每帧：逻辑（step）+ 性能记录（ES-PERF-03）
   update(time, deltaMs) {
     const t0 = performance.now();
-    this.step(time, deltaMs);
+    if (this.lab) this.lab.frame(time, deltaMs); // 实验场按固定步长推进：同一配置的结果不随帧率变
+    else this.step(time, deltaMs);
     if (this.perf) this.perf.frame(deltaMs, performance.now() - t0);
   }
 
@@ -258,6 +263,7 @@ export class GameScene extends Phaser.Scene {
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
+    if (this.terrain) this.terrain.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);
     this.bosses.update(dt);
@@ -701,7 +707,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）

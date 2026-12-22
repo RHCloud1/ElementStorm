@@ -115,19 +115,14 @@ function replayTriad(inst, s, warn) {
   if (!t || !inst.triWith(t, s.triEl || t.els.find((el) => !(inst.fusion && inst.fusion.els.includes(el))))) warn.push(`三元素融合 ${s.triad} 在这个版本里不存在，按组合技恢复`);
 }
 
-export function restore(gs, snap) {
-  const warn = [];
-  gs.restoreWarnings = warn;
-  const run = gs.run;
-  Object.assign(run, snap.run);
-  if (snap.rng !== undefined) Rng.setState(snap.rng);
-  gs.xp.pending = snap.pending || 0;
+// 按快照里的技能列表重建（续局和实验场 T-089 共用）：先清掉现有技能
+export function rebuildWeapons(gs, list, warn = []) {
   const w = gs.weapons;
   // 先清掉开局自带的主武器，按存档重建
   for (const inst of w.owned.values()) inst.destroy();
   w.owned.clear();
   w.consumed.clear();
-  for (const s of snap.weapons) {
+  for (const s of list) {
     // 先按稳定配方 ID 找；没有（旧档）再按序号；有 ID 但这个版本没有这条配方 → 不套用、提示
     let pair = null;
     if (s.pairKey) {
@@ -167,10 +162,21 @@ export function restore(gs, snap) {
     }
   }
   // 技能词缀（ES-AFFIX-01）：技能都重建完再套（三种重建路径共用）
-  for (const s of snap.weapons) {
+  for (const s of list) {
     const inst = s.affix && w.owned.get(s.key || s.id);
     if (inst && !inst.setAffix(s.affix, s.affixMode)) warn.push(`${inst.def.name} 的词缀 ${s.affix} 在这个版本里不存在，按没有词缀恢复`);
   }
+}
+
+export function restore(gs, snap) {
+  const warn = [];
+  gs.restoreWarnings = warn;
+  const run = gs.run;
+  Object.assign(run, snap.run);
+  if (snap.rng !== undefined) Rng.setState(snap.rng);
+  gs.xp.pending = snap.pending || 0;
+  const w = gs.weapons;
+  rebuildWeapons(gs, snap.weapons, warn);
   for (const el of snap.consumed) w.consumed.add(el);
   gs.upgrades.passives = new Map(snap.passives);
   gs.relics.restoring = true; // 恢复时不再记构筑路径
