@@ -28,15 +28,15 @@ export const FUSION_DMG_MUL = 2;   // 默认融合伤害倍数（各组合可以
 // 每组的补偿思路：材料被消耗 → 把材料的关键效果做进主体（mods）+ 伤害倍数，让融合后 ≥ 原来两者之和
 export const PAIRS = [
   // 风（旋风本体伤害低，融合给 ×3）
-  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '燃烧的龙卷风：伤害 ×3.4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
-  { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
+  { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '保留原来的旋风，另外再加：燃烧的龙卷风：伤害 ×3.4、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.15 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
+  { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '保留原来的旋风，另外再加：带电的龙卷风：伤害 ×3，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3 },
   // 暴风雨（用户 12-14：风水做成暴风雨，全图挂潮湿；龙卷风改成范围内随机刷）：合成新技能 tempest（weapons/tempest.js）
-  { els: ['wind', 'water'],   host: 'tornado', result: 'tempest', name: '暴风雨', desc: '整张地图下起暴风雨：所有敌人一直潮湿（配合电的传导、冰的冻结）；身边一大片范围内不停随机刮起龙卷风，卷到的敌人被击飞吹开', mods: {} },
+  { els: ['wind', 'water'],   host: 'tornado', result: 'tempest', name: '暴风雨', desc: '保留原来的旋风，另外再加：整张地图下起暴风雨：所有敌人一直潮湿（配合电的传导、冰的冻结）；身边一大片范围内不停随机刮起龙卷风，卷到的敌人被击飞吹开', mods: {} },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
   // 12-14 被暴风雨取代（代码保留：tornado.js 的 pull / carry / fling / spawnAhead）
   // { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.4, pull: 210, carry: 1, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 240, fling: 1100 }, dmgMul: 3 },
   // 暴雪旋风：唯一能扩散冻结的（spreadFreeze）
-  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
+  { els: ['wind', 'ice'],     host: 'tornado', name: '暴雪旋风', desc: '保留原来的旋风，另外再加：怪受风暴影响更久（浮空 ×1.8、持续 ×1.3），伤害 ×3、叠寒冷冻结；唯一能把冻结扩散出去的', mods: { radiusMul: 1.2, airTimeMul: 1.8, lifeMul: 1.3, spreadFreeze: true }, dmgMul: 3 },
   // 光风：疾风射线（12-12 第三版，用户：颜色没问题，效果就是附带攻击特效，旋转的叶子不好看、特效改回原来的）→
   // 去掉旋转风刃（bladeRing 代码保留），回到普通光束外观（风的绿色）；效果 = 本局学过的所有元素效果每 0.5 秒挂给光束上被击中的所有目标，
   // 穿透 +3，光束路径上的灼烧 / 中毒 / 潮湿扩散给被击中的目标，伤害 ×2.4
@@ -68,7 +68,7 @@ export const PAIRS = [
   // 把本轮被打中的怪往回拽到离主角 ring 的一圈（每只最多 maxMove，精英一半，首领不动），停住时结算 mul 倍浪伤 + pct 最大生命。百分比只在这里算
   { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '水波先把敌人推开，再退潮把它们拽回身前一圈，等下一轮浪一起打；退潮造成最大生命 6% 伤害（首领减弱），被冲到的敌人减速 40%，伤害 ×2.2',
     mods: { ebb: { delay: 0.2, time: 0.35, ring: 170, maxMove: 120, mul: 0.5, pct: 0.06 }, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
-  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 ×2.4', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.15 }, dmgMul: 2.4 },
+  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '保留原来的旋风，另外再加：黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 ×2.4', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.15 }, dmgMul: 2.4 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；
@@ -111,7 +111,7 @@ export const PAIRS = [
     mods: { widthMul: 1.3, burnBonus: 1.3, fireCone: true, coneLength: 170, coneHalf: 0.45, coneMul: 0.4, coneBurn: 0.3, coneBurnTime: 1.5 }, dmgMul: 3.6 },
   // ---- 第一版补全（用户 2026-12-12：土和毒、水和毒、电和毒、电和土……不能落单，先有再改） ----
   // 毒
-  { els: ['wind', 'poison'], host: 'tornado', name: '瘴气旋风', desc: '裹着毒雾的龙卷风：卷到的敌人叠中毒（易伤、死亡传染），数量 +1、范围 ×1.2，伤害 ×3',
+  { els: ['wind', 'poison'], host: 'tornado', name: '瘴气旋风', desc: '保留原来的旋风，另外再加：裹着毒雾的龙卷风：卷到的敌人叠中毒（易伤、死亡传染），数量 +1、范围 ×1.2，伤害 ×3',
     mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 3 },
   // 旧版水毒（保留）：{ els: ['water', 'poison'], host: 'trail', name: '腐沼', desc: '毒沼范围 ×1.5、持续 ×1.4，踩到的敌人中毒 + 潮湿（配合电），伤害 ×2', mods: { radiusMul: 1.5, lifeMul: 1.4 }, dmgMul: 2 },
   // 水毒 · 蚀潮（Codex 首批融合试映 T-010）：水波每 2.25 秒一轮，约 1.55 秒扩到半径 248，轻推并施加潮湿、中毒；命中处留下毒潭（间距 ≥ 94，每轮最多 4 处，
@@ -132,7 +132,7 @@ export const PAIRS = [
   { els: ['void', 'poison'], host: 'trail', name: '蚀魂毒沼', desc: '黑紫色的毒沼：每次结算额外造成最大生命 0.6% 伤害（越厚的怪越疼），毒沼更宽，伤害 ×2', mods: { pctHp: 0.006, radiusMul: 1.2 }, dmgMul: 2 },
   // 土
   // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
-  { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
+  { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '保留原来的旋风，另外再加：从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
   // 电土：原第一版"磁岩链"（每跳眩晕击退，用户：好奇怪）→ 合成新技能 雷岩柱（避雷岩柱）
   { els: ['thunder', 'earth'], host: 'chain', result: 'rodpillar', name: '雷岩柱', desc: '在敌群中升起避雷岩柱：升起时震伤并眩晕周围的敌人，之后不断引雷劈向周围最多 3 个敌人（潮湿的优先，可触发传导），最多同时 3 根', mods: {} },
   // 光土：裂地光束（用户 12-12：光土的不好；原"岩爆射线"目标周围岩爆）→ 光束在地上烧出裂缝，每 0.8 秒整条线爆出岩刺：

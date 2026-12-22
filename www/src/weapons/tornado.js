@@ -42,6 +42,7 @@ export class Tornado extends WeaponBase {
   constructor(ctx, id = 'tornado') {
     super(ctx, id); // 暴风雨（weapons/tempest.js）复用龙卷风的全部逻辑
     this.timer = 0.5;
+    this.nextKey = 'tornadoNext'; // 敌人身上记「下次能被命中的时间」的字段；融合后保留的纯旋风用另一个（weapon-manager.js keepGale）
     this.time = 0;
     const scene = ctx.scene;
     // 池里是普通对象（逻辑位置 x/y + 几个显示对象），显示对象的可见性自己管
@@ -424,8 +425,8 @@ export class Tornado extends WeaponBase {
       // 命中：伤害 + 击飞 + 往周围吹开（从龙卷风中心往外；风的击退倍率 ×1.5）。漩涡不吹（要把怪聚在一起）
       const push = t.pull > 0 ? 0 : (s.push ?? d.push) * this.mod('pushMul', 1);
       for (const e of grid.queryCircle(t.x, t.y, t.radius, near)) {
-        if (e.dead || this.time < e.tornadoNext) continue;
-        e.tornadoNext = this.time + d.hitInterval;
+        if (e.dead || this.time < e[this.nextKey]) continue;
+        e[this.nextKey] = this.time + d.hitInterval;
         this.gust(t, e);
         const isSource = carry ? this.carryTake(t, e, carry) : false;
         this.carrying = carry ? t : null; // 扩散反应用它和这股风的携带去重
