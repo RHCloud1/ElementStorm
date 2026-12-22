@@ -105,6 +105,23 @@ try {
     await shot('darkice-fly', fx);
     S.darkice.opened = await page.evaluate(() => { const V = window.__vfx; const vo = window.__ES.scene.getScene('Game').weapons.owned.get('voidorb'); let ball = null; const ok = V.until(() => { vo.pool.forEachActive((b) => { ball = b; }); return ball && !ball.flying; }, 90); V.tick(8); return ok; });
     await shot('darkice-open', fx);
+    await page.evaluate(() => { const V = window.__vfx, vo = window.__ES.scene.getScene('Game').weapons.owned.get('voidorb'); let b0 = null; vo.pool.forEachActive((b) => { b0 = b; }); if (b0) b0.life = 5; V.tick(75); });
+    await shot('darkice-snow', fx); // 黑洞前的雪花：半透明
+    // ---- 火焰旋风 vs 普通旋风：同一种旋风外观，颜色不同 ----
+    S.wind = {};
+    for (const [name, key] of [['wind', null], ['firewind', 'fire+wind']]) {
+      await page.evaluate((fx) => window.__vfx.setup(fx), fx);
+      S.wind[name] = await page.evaluate((key) => {
+        const V = window.__vfx;
+        V.foe(120, -150); V.foe(150, -110);
+        const tor = V.weapon('tornado', 5);
+        if (key) tor.fuse('fire', V.pairByKey(key));
+        const ok = V.until(() => { let n = 0; tor.pool.forEachActive(() => { n++; }); return n > 0; }, 200);
+        V.tick(20);
+        return ok;
+      }, key);
+      await shot(name, fx);
+    }
     // ---- 破阵风暴（主动）----
     await page.evaluate((fx) => window.__vfx.setup(fx), fx);
     S.gale = await page.evaluate(() => {
