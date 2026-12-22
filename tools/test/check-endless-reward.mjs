@@ -69,6 +69,17 @@ const dieAt = (sec) => page.evaluate((sec) => {
   gs.update(0, 1000 / 30);
   return { over: run.over, tier: run.endlessTier, heart: (run.endlessMat || {}).heart || 0, snap: window.__ES.__Save.data.run };
 }, sec);
+// 等结算页；超时把现场（场景、是否暂停、时钟、帧号走没走）写进错误里
+const probe = () => page.evaluate(() => { const g = window.__ES, gs = g.scene.getScene('Game'); return { frame: g.loop.frame, fps: +g.loop.actualFps.toFixed(1), running: g.loop.running, hidden: document.hidden, now: Math.round(gs.time.now), clockPaused: gs.time.paused, timers: gs.time._active.length, pendingTimers: gs.time._pendingInsertion.length, active: gs.sys.isActive(), paused: gs.sys.isPaused(), over: gs.run.over, scenes: g.scene.getScenes(false).filter((x) => x.sys.isActive() || x.sys.isPaused()).map((x) => x.sys.settings.key + ':' + x.sys.settings.status) }; });
+const gameOverUp = async () => {
+  const p0 = await probe();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 40000) { // 测试机偶尔只有 4 帧 / 秒，Phaser 低帧率下按平滑后的小步长走，0.7 秒的弹出延迟要很久（12-22 抓到过：10 秒只走了 40 帧）
+    if (await page.evaluate(() => window.__ES.scene.getScene('GameOver')?.sys.isActive())) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('GameOver timeout ' + JSON.stringify([p0, await probe()]));
+};
 const toMenu = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').toMenu(); });
   await menuUp();
@@ -88,7 +99,7 @@ try {
   report.marks = marks;
   report.wDuring = await wallet();
   report.death20 = await dieAt(1200);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await gameOverUp();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/endless-reward-gameover.png` });
   report.gameOver = await page.evaluate(() => {
@@ -135,7 +146,7 @@ try {
   report.resumed = await at(2401);
   // 最终死亡 → 离开结算页 → 入账
   await dieAt(2410);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await gameOverUp();
   const wPre = await wallet();
   await toMenu();
   const wPost = await wallet();
@@ -147,7 +158,7 @@ try {
   const w2a = await wallet();
   await at(600);
   await dieAt(610);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await gameOverUp();
   await toMenu();
   const w2b = await wallet();
   report.second = { cores: w2b.cores - w2a.cores, essence: w2b.mat.essence - w2a.mat.essence, crystal: w2b.mat.crystal - w2a.mat.crystal, gold: w2b.gold - w2a.gold };
@@ -157,7 +168,7 @@ try {
   const w3a = await wallet();
   await at(300);
   await dieAt(305);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await gameOverUp();
   await page.evaluate(() => window.__ES.__Save.flush());
   await page.reload();
   await menuUp();
@@ -217,7 +228,7 @@ try {
   await calm();
   report.legacy.after = await at(12 * 60 + 6);
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await gameOverUp();
   await toMenu();
   const w5b = await wallet();
   report.legacy.gold = w5b.gold - w5a.gold;
