@@ -56,7 +56,7 @@ const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
 // 融合火焰的内焰颜色（外焰仍是火色）
 const SOUL = { void: 0xb04dff, ice: 0x8fdcff, poison: 0xa6ee2c };
 const FIRE_WIND = { band: 0xff5a22, leaf: 0xff6a2a, tip: 0xffb04a };
-const OUTER_WIND = { band: 0x35dc72, leaf: 0x35dc72, tip: 0xb8ff9a }; // 融合旋风外圈：实色的绿
+const OUTER_WIND = { band: 0xa9ffe6, leaf: 0x7bffdf, tip: 0xf2fff9 }; // 融合旋风外圈：普通旋风的薄荷白绿（负责人 12-24：纯绿像毒）
 
 /**
  * @module M06
