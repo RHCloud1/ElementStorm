@@ -200,7 +200,7 @@ A(D.p90 === 0.05 && D.p80 === 0.15, `abyssal: 剩 90% 生命 +5%、剩 80% +15%�
 A(Math.abs(D.snapRes - 0.35) < 1e-9, `abyssal: 快照里的加成 0.35（${D.snapRes}）`);
 A(D.report && D.report.text.includes('深渊'), 'abyssal: 战报有角色统计');
 const I = report.ui || {};
-A(I.rows && I.rows.length === 4 && I.picked === true && I.saved === 'frostknight', 'ui: 选择界面 4 个角色，选中写存档');
+A(I.rows && I.rows.length === 5 && I.picked === true && I.saved === 'frostknight', 'ui: 选择界面 5 个角色，选中写存档');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();

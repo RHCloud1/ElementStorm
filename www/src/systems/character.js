@@ -15,9 +15,15 @@
  * @completed pending
  */
 import { CHARACTERS } from '../config/characters.js';
+import { DEPTH, PLAYER_BASE } from '../config/game.js';
+import { Settings } from './settings.js';
+import { Sound } from './sound.js';
 import { HEX } from '../config/palette.js';
 import { ELEMENTS } from '../config/elements.js';
 import { rand } from '../core/rng.js';
+
+// 弧线弯曲方向：只影响画面，按位置取一个固定的 0～1，不用逻辑随机数
+const rand0 = (v) => { const s = Math.sin(v * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
 export class CharacterSystem {
   constructor(gs, id) {
@@ -29,12 +35,13 @@ export class CharacterSystem {
     this.boltT = 0;
     this.gainAt = -1e9;      // 寒霜骑士：上次得到霜甲的时间
     this.time = 0;
-    this.stats = { overloads: 0, bolts: 0, blocks: 0, gained: 0, peak: 0 };
+    this.stats = { overloads: 0, bolts: 0, blocks: 0, gained: 0, peak: 0, pulses: 0, gems: 0, coins: 0 };
     this.offs = [];
     const p = gs.player;
     this.lastX = p.x;
     this.lastY = p.y;
     gs.upgrades.charMods = () => this.mods();
+    if (this.id === 'magnetar') this.fx = gs.add.graphics().setDepth(DEPTH.player + 1).setBlendMode(Phaser.BlendModes.ADD);
     if (this.id === 'frostknight') {
       const d = this.def;
       const bus = gs.bus;
@@ -63,6 +70,7 @@ export class CharacterSystem {
       return [(s) => { s.moveSpeed *= d.speedMul; if (this.overT > 0) s.cooldownMul *= d.cdMul; }];
     }
     if (this.id === 'frostknight') return [(s) => { s.maxHp += d.hpAdd; }];
+    if (this.id === 'magnetar') return [(s) => { s.pickupRadius *= d.pickup / PLAYER_BASE.pickupRadius; if (this.overT > 0) s.moveSpeed *= d.overSpeed; }];
     if (this.id === 'abyssal') return [(s) => { s.maxHp *= d.hpMul; s.damageMul += this.res; }];
     return [];
   }
@@ -90,6 +98,8 @@ export class CharacterSystem {
           gs.combat.flash(p.x, p.y, 220, HEX.thunder, 0.8, 300);
         }
       }
+    } else if (this.id === 'magnetar') {
+      this.updateMagnet(dt);
     } else if (this.id === 'abyssal') {
       const missing = Math.max(0, 1 - p.hp / p.stats.maxHp);
       const bonus = Math.round(Math.min(d.perMissing, missing * d.perMissing) / d.step) * d.step; // 按 step 分档（就近），档位变了才重算属性
@@ -101,6 +111,93 @@ export class CharacterSystem {
     }
     this.lastX = p.x;
     this.lastY = p.y;
+  }
+
+  // ---- 拾荒者·磁环（T-087）----
+  get pulseRadius() {
+    const d = this.def;
+    return Math.min(d.pulseMax, d.pulseR + Math.floor(this.gs.run.level / 5) * d.pulseStep);
+  }
+
+  updateMagnet(dt) {
+    const gs = this.gs;
+    const p = gs.player;
+    const d = this.def;
+    if (this.overT > 0) {
+      this.overT -= dt;
+      if (this.overT <= 0) { this.overT = 0; gs.upgrades.recalcPlayer(); }
+    }
+    const moved = Math.hypot(p.x - this.lastX, p.y - this.lastY);
+    if (p.alive && moved > 0 && moved < 200) { // 瞬移 / 复活不算；站着不涨
+      this.res += moved;
+      if (this.res >= d.every) { this.res -= d.every; this.pulse(); }
+    }
+    this.drawMagnet(dt);
+  }
+
+  // 脉冲：只吸经验和金币；一次新吸够 overAt 枚经验晶体才过载（重复触发只刷新时间，不叠加）
+  pulse() {
+    const gs = this.gs;
+    const p = gs.player;
+    const d = this.def;
+    const r = this.pulseRadius;
+    const gems = gs.xp.pullNear(p.x, p.y, r);
+    const coins = gs.coins.pullNear(p.x, p.y, r);
+    this.stats.pulses++;
+    this.stats.gems += gems.length;
+    this.stats.coins += coins.length;
+    this.ring = { t: 0, r };
+    const max = Settings.fxMul > 0.5 ? 14 : 6;
+    this.arcs = gems.slice(0, max).map((g) => ({ x: g.x, y: g.y, t: 0, bend: (rand0(g.x + g.y) - 0.5) * 90 }));
+    if (gems.length + coins.length > 0) Sound.play('whoosh');
+    if (gems.length >= d.overAt) {
+      const fresh = this.overT <= 0;
+      this.overT = d.overTime;
+      this.stats.overloads++;
+      if (fresh) gs.upgrades.recalcPlayer();
+    }
+  }
+
+  // 悬浮磁芯（越满越亮）、蓝紫脉冲圈、晶体飞来的弧线
+  drawMagnet(dt) {
+    const g = this.fx;
+    const p = this.gs.player;
+    const d = this.def;
+    g.clear();
+    if (!p.alive) return;
+    const k = Math.min(1, this.res / d.every);
+    const a = this.time * (1.6 + 2.4 * k);
+    for (const s of [0, Math.PI]) {
+      const x = p.x + Math.cos(a + s) * 34, y = p.y - 26 + Math.sin(a + s) * 11;
+      const z = 5 + 2 * k;
+      g.fillStyle(s ? 0x6fa8ff : 0xb08bff, 0.55 + 0.4 * k).fillTriangle(x, y - z * 1.5, x - z, y, x + z, y).fillTriangle(x, y + z * 1.5, x - z, y, x + z, y);
+    }
+    if (this.overT > 0) g.lineStyle(3, 0xb08bff, 0.5).strokeCircle(p.x, p.y, 34 + Math.sin(this.time * 14) * 3);
+    if (this.ring) {
+      this.ring.t += dt;
+      const u = this.ring.t / 0.42;
+      if (u >= 1) this.ring = null;
+      else {
+        const r = this.ring.r * (1 - (1 - u) ** 3);
+        g.lineStyle(10 * (1 - u) + 2, 0x6f7bff, 0.28 * (1 - u)).strokeCircle(p.x, p.y, r);
+        g.lineStyle(2, 0xc9b6ff, 0.8 * (1 - u)).strokeCircle(p.x, p.y, r);
+      }
+    }
+    if (this.arcs && this.arcs.length) {
+      for (const c of this.arcs) {
+        c.t += dt;
+        const u = c.t / 0.3;
+        if (u >= 1) continue;
+        const dx = p.x - c.x, dy = p.y - c.y, L = Math.hypot(dx, dy) || 1;
+        g.lineStyle(2, 0x9fb4ff, 0.7 * (1 - u)).beginPath().moveTo(c.x, c.y);
+        for (let i = 1; i <= 8; i++) {
+          const v = i / 8, b = Math.sin(v * Math.PI) * c.bend;
+          g.lineTo(c.x + dx * v - (dy / L) * b, c.y + dy * v + (dx / L) * b);
+        }
+        g.strokePath();
+      }
+      this.arcs = this.arcs.filter((c) => c.t < 0.3);
+    }
   }
 
   // 雷行者超载：劈最近的敌人
@@ -138,6 +235,7 @@ export class CharacterSystem {
     if (!d.resource) return '';
     if (this.id === 'thunderwalker') return this.overT > 0 ? `${d.name} · 超载 ${this.overT.toFixed(1)}s` : `${d.name} · 电能 ${Math.floor(this.res)}%`;
     if (this.id === 'frostknight') return `${d.name} · 霜甲 ${this.res}/${d.resource.max}`;
+    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${this.overT.toFixed(1)}s` : `${d.name} · 磁能 ${Math.floor((this.res / d.every) * 100)}%`;
     if (this.id === 'abyssal') return `${d.name} · 深渊 +${Math.round(this.res * 100)}%`;
     return '';
   }
@@ -148,6 +246,7 @@ export class CharacterSystem {
     let text = '';
     if (this.id === 'thunderwalker') text = `超载 ${s.overloads} 次，闪电 ${s.bolts} 道`;
     else if (this.id === 'frostknight') text = `霜甲获得 ${s.gained} 层，抵挡 ${s.blocks} 次`;
+    else if (this.id === 'magnetar') text = `磁脉冲 ${s.pulses} 次，吸来经验 ${s.gems} 枚、金币 ${s.coins} 枚，过载 ${s.overloads} 次`;
     else if (this.id === 'abyssal') text = `最高深渊加成 +${Math.round(s.peak * 100)}%`;
     return { id: this.id, name: d.name, text };
   }
@@ -166,6 +265,7 @@ export class CharacterSystem {
   destroy() {
     for (const off of this.offs) off();
     this.offs = [];
+    if (this.fx) { this.fx.destroy(); this.fx = null; }
     if (this.gs.player.charAbsorb) this.gs.player.charAbsorb = null;
   }
 }

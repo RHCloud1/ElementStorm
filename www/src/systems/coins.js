@@ -70,6 +70,17 @@ export class CoinSystem {
     });
   }
 
+  // 磁脉冲（T-087）：同 xp.pullNear
+  pullNear(x, y, r) {
+    const got = [];
+    this.pool.forEachActive((c) => {
+      if (c.speed > 0 || (c.bx - x) ** 2 + (c.by - y) ** 2 > r * r) return;
+      c.speed = 200;
+      got.push(c);
+    });
+    return got;
+  }
+
   releaseAll() {
     this.pool.forEachActive((c) => { c.glow.setVisible(false); this.pool.release(c); });
   }

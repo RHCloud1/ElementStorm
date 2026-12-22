@@ -90,6 +90,8 @@ export class EnemyManager {
     e.chill = 0;
     e.chillTime = 0;
     e.frozen = 0;
+    e.spreadMask = 0;  // 哪些状态是传播来的（T-086，status.js SPREAD_BIT）
+    e.windChillT = 0;  // 风携带的寒意：只减速、不叠冻
     e.thawAt = null;   // 上次解冻的状态时钟（T-082 再冻间隔）
     e.airborne = 0;
     e.poison = 0;

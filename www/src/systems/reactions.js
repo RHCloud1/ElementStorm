@@ -224,7 +224,7 @@ export class Reactions {
     const out = this._kinds;
     out.length = 0;
     const freeze = !!(opts && opts.weapon && opts.weapon.mod && opts.weapon.mod('spreadFreeze', false));
-    for (const k of all) if (SPREADABLE.has(k) || (freeze && k === 'chill')) out.push(k);
+    for (const k of all) if (!this.status.isCarried(e, k) && (SPREADABLE.has(k) || (freeze && k === 'chill'))) out.push(k); // 风携带来的状态不再扩散（T-086）
     return out;
   }
 
@@ -239,7 +239,10 @@ export class Reactions {
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
-      for (const k of kinds) this.status.copy(e, o, k);
+      // T-086：这股风已经用携带给过状态的目标，扩散不再重复给（伤害照旧）；扩散给过的记下来，携带也不再给
+      const wind = opts.weapon && opts.weapon.carrying;
+      if (!wind || !wind.given.has(o.serial)) for (const k of kinds) this.status.copy(e, o, k);
+      if (wind) wind.swirled.add(o.serial);
       c.spreadFx.emit(e, o, color);
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;

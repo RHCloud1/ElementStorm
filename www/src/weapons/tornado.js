@@ -13,6 +13,8 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
 
+const CARRY_COLOR = { burn: HEX.fire, poison: HEX.poison, wet: HEX.water, chill: HEX.ice };
+
 const ADD = Phaser.BlendModes.ADD;
 const BLADE_TEX_RADIUS = 40;   // blade 贴图（96）里风臂的半径
 const FUNNEL_TOP_W = 96;       // tornado 贴图（112×144）漏斗顶部宽度
@@ -176,6 +178,7 @@ export class Tornado extends WeaponBase {
     t.steerT = undefined; // T-084 路径：对象池复用要清
     t.aimX = undefined;
     t.aimY = undefined;
+    this.resetCarry(t);
     // 漩涡（spawnAhead）：生成在前方一段距离，吸力中心不要在玩家身上（用户：吸过来的怪让角色扣血，负收益）
     const ahead = this.mod('spawnAhead', 0);
     t.cx = player.x + Math.cos(t.heading) * ahead;   // 直线前进的中心线位置（实际位置 = 中心线 + 左右摆动）
@@ -190,6 +193,45 @@ export class Tornado extends WeaponBase {
     for (const o of t.parts) o.setVisible(true);
     t.dust = this.ctx.combat.emitter('spark', this.fused ? pal.accent : pal.color, { speed: 80, life: 420, scale: 0.75 });
     return t;
+  }
+
+  // ---- T-086 携带状态（只有纯风）----
+  resetCarry(t) {
+    t.carry = null;
+    (t.given || (t.given = new Set())).clear();     // 这股风用携带给过状态的敌人（serial）
+    (t.swirled || (t.swirled = new Set())).clear(); // 这股风用扩散给过状态的敌人
+  }
+
+  /**
+   * 命中前调用：e 身上有技能直接打上的状态 → 带走一种（没带东西时才换；同类只刷新时间），传播来的状态不算来源（不递归）。
+   * 两股风同时在场时优先带不一样的。返回 true = e 就是来源，不再挂给它
+   */
+  carryTake(t, e, cfg) {
+    const st = this.ctx.combat.status;
+    const kinds = st.nativeKinds(e, this._kinds || (this._kinds = []));
+    let kind = t.carry && t.carry.kind;
+    if (!kinds.length || (kind && !kinds.includes(kind))) return false;
+    if (!kind) {
+      const others = [];
+      this.pool.forEachActive((o) => { if (o !== t && o.carry) others.push(o.carry.kind); });
+      kind = kinds.find((k) => !others.includes(k)) || kinds[0];
+      this.carryPicks = (this.carryPicks || 0) + 1; // 测试读取
+    }
+    const time = (left) => Math.max(cfg.keep, left);
+    t.carry = kind === 'burn' ? { kind, per: e.burnPer, layers: Math.min(cfg.burnMax, e.burnStacks), time: time(e.burnTime), src: e.burnSrc }
+      : kind === 'poison' ? { kind, per: e.poisonPer, layers: 1, time: time(e.poisonTime), src: e.poisonSrc }
+        : { kind, per: 0, layers: 1, time: time(kind === 'wet' ? e.wet : 0), src: null };
+    t.carry.t = cfg.time;
+    return true;
+  }
+
+  // 命中后调用（先挂会让这一击自己把它扩散出去）：带着的状态挂给没给过的敌人，每只一次
+  carryGive(t, e) {
+    const c = t.carry;
+    if (!c || e.dead || t.given.has(e.serial) || t.swirled.has(e.serial)) return;
+    t.given.add(e.serial);
+    this.ctx.combat.status.carryTo(e, c);
+    this.carryGives = (this.carryGives || 0) + 1; // 测试读取
   }
 
   /**
@@ -273,6 +315,7 @@ export class Tornado extends WeaponBase {
     t.trailT = 0;
     t.life = t.maxLife = 1.4;
     t.child = true;
+    this.resetCarry(t);
     t.cx = p.x;
     t.cy = p.y;
     t.x = p.x;
@@ -298,6 +341,7 @@ export class Tornado extends WeaponBase {
     const near = this._near;
     const steer = this.dv('steer');
     if (steer) this.steerAll(dt, steer);
+    const carry = this.dv('carry'); // T-086
     this.pool.forEachActive((t) => {
       t.life -= dt;
       // 直线推进 + 垂直方向轻微摆动
@@ -343,6 +387,16 @@ export class Tornado extends WeaponBase {
         t.dust.emitParticleAt(t.x + sway + (fxRand() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
       }
 
+      if (t.carry) {
+        t.carry.t -= dt;
+        if (t.carry.t <= 0) t.carry = null;
+        else if (fxRand() < 0.35) { // 少量对应颜色的粒子提示带着什么
+          const a = fxRand() * Math.PI * 2;
+          combat.emitter('ember', CARRY_COLOR[t.carry.kind], { speed: 60, life: 420, scale: 0.8 })
+            .emitParticleAt(t.x + Math.cos(a) * t.radius * 0.7, by - fxRand() * t.radius, 1);
+        }
+      }
+
       if (this.hasElement('ice')) blockCircle(this.ctx.scene, t.x, t.y, t.radius); // 冰：龙卷风挡子弹
       // 漩涡（mod carry）：卷在里面的敌人跟着漩涡走、不造成碰撞伤害
       if (this.mod('carry', 0) > 0) {
@@ -373,7 +427,11 @@ export class Tornado extends WeaponBase {
         if (e.dead || this.time < e.tornadoNext) continue;
         e.tornadoNext = this.time + d.hitInterval;
         this.gust(t, e);
+        const isSource = carry ? this.carryTake(t, e, carry) : false;
+        this.carrying = carry ? t : null; // 扩散反应用它和这股风的携带去重
         this.hit(e, t.dmg, t.x, t.y, push);
+        this.carrying = null;
+        if (carry && !isSource) this.carryGive(t, e);
         if (!e.dead) combat.status.knockup(e, d.airTime * this.mod('airTimeMul', 1), t.dmg * d.landMul, skillLabel(this));
       }
 

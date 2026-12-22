@@ -52,6 +52,18 @@ export class XpSystem {
     });
   }
 
+  // 磁脉冲（T-087）：吸住半径内还没被吸的经验球，返回新吸到的（道具磁铁 / 基础拾取已经吸住的不算）
+  pullNear(x, y, r) {
+    const got = [];
+    this.pool.forEachActive((g) => {
+      if (g.magnet || (g.x - x) ** 2 + (g.y - y) ** 2 > r * r) return;
+      g.magnet = true;
+      g.speed = MAGNET_START_SPEED;
+      got.push(g);
+    });
+    return got;
+  }
+
   update(dt) {
     const p = this.player;
     const pickR = p.stats.pickupRadius;

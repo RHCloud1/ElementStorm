@@ -29,6 +29,14 @@ export const CHARACTERS = {
     resource: { name: '深渊' },
     perMissing: 0.7, hpMul: 0.85, step: 0.05,
   },
+  // T-087（负责人 12-22 同意；docs/design-t085-magnet.md 周期方案，数值 REVIEW）：pickup 基础拾取半径（磁石 / 天赋照常乘在它上面，不影响脉冲）；
+  // 每实际移动 every 像素放一次脉冲，半径 pulseR，每 5 级 +pulseStep，最多 pulseMax；一次新吸到 overAt 枚经验晶体 → 加速 overSpeed 持续 overTime 秒（不叠加）
+  magnetar: {
+    name: '拾荒者·磁环', color: 0xa88bff, icon: '磁', forSale: true,
+    desc: '拾取范围更大。每走一段路自动放出磁脉冲，吸来附近的经验和金币；一次吸到 12 枚经验晶体时，移速 +15%，持续 2 秒',
+    resource: { name: '磁能' },
+    pickup: 150, every: 600, pulseR: 300, pulseStep: 20, pulseMax: 450, overAt: 12, overSpeed: 1.15, overTime: 2,
+  },
 };
 
 export const CHARACTER_IDS = Object.keys(CHARACTERS);

@@ -30,6 +30,10 @@ const AURA_COLOR = {
   soak: HEX.waterCore,      // 浸透
 };
 
+// 状态来源标记（T-086）：e.spreadMask 里有这一位 = 身上的这种状态是传播来的（扩散 / 传染 / 风携带），不是技能直接打上的
+const SPREAD_BIT = { burn: 1, poison: 2, wet: 4, chill: 8 };
+const CARRIED = 4; // 左移 4 位 = 风携带来的（连原扩散也不能再拿它当来源，避免递归）
+
 export class StatusSystem {
   constructor(combat) {
     this.combat = combat;
@@ -44,6 +48,66 @@ export class StatusSystem {
     this.flameCores = combat.emitter('ember', HEX.fireCore, { speed: 20, life: 320, scale: 0.6, gravityY: -260 });
   }
 
+  // T-086：挂状态时记来源。传播（this.spreading）只在目标原来没有这种状态时标记；技能直接打上就清掉标记（变回原生）
+  origin(e, kind, had) {
+    const bit = SPREAD_BIT[kind];
+    if (this.spreading && had) return;
+    e.spreadMask &= ~(bit | (bit << CARRIED));
+    if (this.spreading) e.spreadMask |= bit;
+  }
+
+  // 传播期间挂的状态都算传播产物
+  asSpread(fn) {
+    const prev = this.spreading;
+    this.spreading = true;
+    try { fn(); } finally { this.spreading = prev; }
+  }
+
+  // 这种状态是不是风携带来的
+  isCarried(e, kind) {
+    return !!(e.spreadMask & (SPREAD_BIT[kind] << CARRIED));
+  }
+
+  // 身上由技能直接打上的状态（风携带只从这里取，传播产物不算）
+  nativeKinds(e, out) {
+    out.length = 0;
+    const m = e.spreadMask;
+    if (e.burnTime > 0 && !(m & SPREAD_BIT.burn)) out.push('burn');
+    if (e.poison > 0 && !(m & SPREAD_BIT.poison)) out.push('poison');
+    if (e.wet > 0 && !(m & SPREAD_BIT.wet)) out.push('wet');
+    if ((e.chill > 0 || e.frozen > 0) && !(m & SPREAD_BIT.chill)) out.push('chill');
+    return out;
+  }
+
+  /**
+   * T-086 纯风携带：把 c = { kind, per, layers, time, src } 挂给 e，算传播产物。
+   * 灼烧补到 c.layers 层（不往上加）、毒 +1 层、潮湿照常（能接传导）、寒冷只减速（windChillT，不进寒冷层数，攒不出冻结）。
+   * 已经有这种状态时不改记账来源
+   */
+  carryTo(e, c) {
+    if (e.dead) return;
+    const combat = this.combat;
+    const prev = combat.hitSrc;
+    const had = c.kind === 'burn' ? e.burnTime > 0 : c.kind === 'poison' ? e.poison > 0 : c.kind === 'wet' ? e.wet > 0 : true;
+    combat.hitSrc = c.src;
+    this.asSpread(() => {
+      if (c.kind === 'burn') {
+        const src = e.burnTime > 0 ? e.burnSrc : c.src;
+        this.burn(e, c.per, c.time);
+        e.burnStacks = Math.max(e.burnStacks, c.layers);
+        e.burnDps = e.burnPer * e.burnStacks;
+        e.burnSrc = src;
+      } else if (c.kind === 'poison') {
+        const src = e.poison > 0 ? e.poisonSrc : c.src;
+        this.poisonStack(e, c.per, Math.max(c.time, e.poisonTime), TRAITS.poison.maxStacks);
+        e.poisonSrc = src;
+      } else if (c.kind === 'wet') this.wet(e, c.time);
+      else if (c.kind === 'chill' && !e.dashing) e.windChillT = Math.max(e.windChillT, c.time);
+    });
+    if (!had) e.spreadMask |= SPREAD_BIT[c.kind] << CARRIED;
+    combat.hitSrc = prev;
+  }
+
   // 事件总线：挂上状态（ES-CORE-02）。叠层类（灼烧 / 寒冷 / 中毒）每叠一层发一次，其余只在新挂上时发
   emit(e, kind) {
     const bus = this.combat.bus;
@@ -52,6 +116,7 @@ export class StatusSystem {
 
   burn(e, dps, time) {
     if (e.dead) return;
+    this.origin(e, 'burn', e.burnTime > 0);
     if (!(e.burnTime > 0)) this.emit(e, 'burn');
     if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc; // 记账：灼烧跳伤算给挂上它的技能
     e.burnPer = Math.max(e.burnPer, dps);
@@ -63,6 +128,7 @@ export class StatusSystem {
   // 灼烧叠一层（火的特性）：每层 dps 取最大值，层数到上限后只刷新时间
   burnStack(e, dpsPerStack, time, maxStacks) {
     if (e.dead) return;
+    this.origin(e, 'burn', e.burnTime > 0);
     if (this.combat.hitSrc) e.burnSrc = this.combat.hitSrc;
     e.burnPer = Math.max(e.burnPer, dpsPerStack);
     e.burnStacks = Math.min(maxStacks, e.burnStacks + 1);
@@ -73,6 +139,7 @@ export class StatusSystem {
 
   wet(e, time = STATUS.wetTime * this.wetMul) {
     if (e.dead) return;
+    this.origin(e, 'wet', e.wet > 0);
     if (!(e.wet > 0)) this.emit(e, 'wet');
     e.wet = Math.max(e.wet, time);
   }
@@ -86,6 +153,7 @@ export class StatusSystem {
   // 寒冷叠一层，叠满冻结。T-082：冲刺中免疫（不攒层，冲刺结束要新的命中才能冻）
   chill(e, stacks = 1) {
     if (e.dead || e.frozen > 0 || e.dashing) return;
+    this.origin(e, 'chill', e.chill > 0);
     e.chill = Math.min(STATUS.chillMaxStacks, e.chill + stacks);
     e.chillTime = STATUS.chillTime * this.chillMul;
     this.emit(e, 'chill');
@@ -110,6 +178,7 @@ export class StatusSystem {
   // 中毒叠一层（毒的特性）：每层 dps 取最大值，层数上限内叠加，刷新持续时间；中毒的敌人受到的伤害提高（易伤，见 combat.damage）
   poisonStack(e, dpsPerStack, time, maxStacks) {
     if (e.dead) return;
+    this.origin(e, 'poison', e.poison > 0);
     if (this.combat.hitSrc) e.poisonSrc = this.combat.hitSrc; // 记账：中毒跳伤算给挂上它的技能
     e.poisonPer = Math.max(e.poisonPer, dpsPerStack);
     e.poison = Math.min(maxStacks, e.poison + 1);
@@ -137,7 +206,7 @@ export class StatusSystem {
     let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
-      for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time * this.poisonMul, t.maxStacks);
+      this.asSpread(() => { for (let k = 0; k < stacks; k++) this.poisonStack(o, e.poisonPer, t.time * this.poisonMul, t.maxStacks); });
       c.spreadFx.emit(e, o, HEX.poison, true);
       if (++n >= t.spreadMax) break;
     }
@@ -255,8 +324,12 @@ export class StatusSystem {
     return out;
   }
 
-  // 把 from 身上的某个状态复制给 to（扩散）
+  // 把 from 身上的某个状态复制给 to（扩散）；复制出来的算传播产物（T-086）
   copy(from, to, kind) {
+    this.asSpread(() => this.copyRaw(from, to, kind));
+  }
+
+  copyRaw(from, to, kind) {
     if (kind === 'burn') this.burn(to, from.burnPer, Math.max(from.burnTime, 2));
     else if (kind === 'wet') this.wet(to);
     else if (kind === 'chill') this.chill(to, 1);
@@ -312,6 +385,7 @@ export class StatusSystem {
       if (e.stun > 0) e.stun -= dt;
       if (e.wet > 0) e.wet -= dt;
       if (e.shock > 0) e.shock -= dt;
+      if (e.windChillT > 0) e.windChillT -= dt; // 风带来的寒意（T-086）：只减速
       if (e.chillTime > 0) {
         e.chillTime -= dt;
         if (e.chillTime <= 0) e.chill = 0;
@@ -352,7 +426,7 @@ export class StatusSystem {
 
       // 减速：韧性 slowResist 让精英 / Boss 的减速打折
       const sr = 1 - e.slowResist;
-      e.slowMul = e.frozen > 0 || e.airborne > 0 || e.stun > 0 ? 0 : e.chill > 0 ? 1 - STATUS.chillSlow * sr : 1;
+      e.slowMul = e.frozen > 0 || e.airborne > 0 || e.stun > 0 ? 0 : e.chill > 0 || e.windChillT > 0 ? 1 - STATUS.chillSlow * sr : 1;
       if (e.fieldSlowT > 0) {          // 领域减速（由 aura.js 每次结算时刷新）
         e.fieldSlowT -= dt;
         e.slowMul *= 1 - e.fieldSlow * sr;
