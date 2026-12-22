@@ -33,6 +33,7 @@ const sim = async (page, job) => {
   return page.evaluate((job) => {
     const g = window.__ES, gs = g.scene.getScene('Game'), p = gs.player;
     g.loop.sleep();
+    gs.shotsBlocked = gs.shotsIntercepted = 0; // 场景实例复用，重开时这两个计数不会自己清零
     if (job.boss) for (const e of gs.enemies.list) e.boss = true;
     if (job.move) gs.inputCtl.getDirection = () => ({ x: Math.cos(gs.run.time * 0.7), y: Math.sin(gs.run.time * 0.7) });
     let t = performance.now(), n = 0, alive = 0, held = 0, near = 0;
