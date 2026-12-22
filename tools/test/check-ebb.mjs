@@ -122,7 +122,8 @@ try {
   A(e.free.max > 200 && e.free.end <= e.C.ring + 8 && e.free.min >= 120, `推开再收拢，不拽到身边 ${JSON.stringify(e.free)}`);
   A(e.waves1 === 1 && e.one.ebbs === 1 && Math.abs(e.one.d - e.C.ring) <= 3, `一道浪 ${JSON.stringify(e.one)}`);
   A(e.reuse.d === 300 && e.reuse.same && e.left === 0, `复用的怪 ${JSON.stringify(e.reuse)}`);
-  for (const k of ['0,0', '8,0', '-8,0']) A(f[k] >= 10, `贴身 ${k} 命中 ${f[k]}`);
+  for (const k of ['0,0', '8,0']) A(f[k] >= 10, `贴身 ${k} 命中 ${f[k]}`);
+  A(f['-8,0'] >= 8, `身后 8 像素：转过身来就能打到 ${f['-8,0']}`); // 背后不算命中，要先转半圈，少几下
   A(Math.abs(f['0,0'] - f['160,0']) <= 1, `贴身和正面命中次数一样 ${f['0,0']} / ${f['160,0']}`); // 44,0 那只要先从正下方转过来，少几下，不拿来比
   A(f.behind[0] > 5 && f.behind[3] === 0, `背后的打不到 ${f.behind}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }

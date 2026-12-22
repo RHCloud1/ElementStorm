@@ -38,6 +38,8 @@ const run = (key, twin) => page.evaluate(async ({ key, twin }) => {
   if (key) f.fuse(key.split('+').find((x) => x !== 'fire'), pairByKey(key));
   if (twin) { const mod = f.mod.bind(f); f.mod = (k, d) => (k === 'twinCone' ? true : mod(k, d)); }
   let cone = false;
+  const upd = f.update.bind(f); // 怪叠在一起会互相推开：火焰结算前放回原位，只量判定范围
+  f.update = (dt) => { for (const r of rows) { r.e.x = r.x; r.e.y = r.y; r.e.kbX = r.e.kbY = 0; } upd(dt); };
   const hc = f.hitCone.bind(f), hit = f.hit.bind(f), dmg = gs.combat.damage.bind(gs.combat);
   let rows = [];
   const row = (e) => rows.find((r) => r.e === e && r.serial === e.serial);
@@ -57,7 +59,7 @@ const run = (key, twin) => page.evaluate(async ({ key, twin }) => {
     const at = { n0: along(0), n8: along(8), n14: along(14), n16: along(16), n22: along(22), mid: polar(120, 0), edgeIn: polar(120, half + slack * 0.5), edgeOut: polar(120, half + slack + 0.2),
       far: polar(L - 4, 0), farOut: polar(L + 24, 0), back10: along(-10), back16: along(-16), back40: along(-40), back120: polar(-120, 0) };
     rows = Object.entries(at).map(([name, [x, y]]) => { const e = gs.enemies.spawn('slime', p.x + x, p.y + y, 1); e.maxHp = e.hp = 1e9; e.speed = 0; e.kbResist = 1; e.radius = 14; return { name, e, serial: e.serial, x: p.x + x, y: p.y + y, direct: 0, pool: 0, burn: 0 }; });
-    for (let i = 0; i < 180; i++) { for (const r of rows) { r.e.x = r.x; r.e.y = r.y; r.e.kbX = r.e.kbY = 0; } t += 1000 / 60; g.scene.update(t, 1000 / 60); }
+    for (let i = 0; i < 180; i++) { t += 1000 / 60; g.scene.update(t, 1000 / 60); }
     out[dir] = Object.fromEntries(rows.map((r) => [r.name, [r.direct, r.pool, r.burn]]));
   }
   if (key === 'fire+ice') { // 拦弹：扇形里的打碎，贴身段和背后的照旧不拦
