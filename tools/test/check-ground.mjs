@@ -74,7 +74,8 @@ async function stub(page) {
 
 // 主角放到 (x, y)，等镜头和地面跟上
 async function moveTo(page, x, y) {
-  await page.evaluate(([x, y]) => { const p = window.__ES.scene.getScene('Game').player; p.sprite.x = x; p.sprite.y = y; }, [x, y]);
+  await page.evaluate(([x, y]) => { const p = window.__ES.scene.getScene('Game').player; p.sprite.x = x; p.sprite.y = y; window.__f0 = window.__ES.loop.frame; }, [x, y]);
+  await page.waitForFunction(() => window.__ES.loop.frame > window.__f0 + 2, null, { timeout: 20000, polling: 50 }); // 机器慢时 200 毫秒里可能一帧都没跑
   await page.waitForTimeout(200);
 }
 

@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>电音效试听</title>
+<!-- 电音色试听页（ES-AUDIO-06）：部署试玩页时放到 www/ 同级根目录，用的是游戏里同一份 sound.js，不进安装包 -->
+<style>body{font:16px/1.6 system-ui;background:#14151a;color:#e8e6e1;margin:0 auto;padding:20px;max-width:560px}section{border:1px solid #34363f;border-radius:10px;padding:14px;margin:14px 0}section.on{border-color:#b99cff}h2{font-size:17px;margin:0 0 10px}button{font:inherit;color:inherit;background:#262832;border:0;border-radius:8px;padding:12px 14px;margin:4px 4px 0 0;min-height:44px}button.use{background:#5a3fa8}a{color:#b99cff}p{color:#aaa8a2;margin:6px 0}</style>
+<h1 style="font-size:20px">电音效试听</h1><p>先把手机调到平时玩的音量。「连续战斗」最接近实际：连锁弹跳、小火花和落雷混着响 5 秒。「落雷」先是单独一道，再连劈三道。</p><div id="list"></div><p id="msg"></p><p><a href="./">回到游戏</a></p>
+<script type="module">
+import { Sound } from './src/systems/sound.js';
+import { ELECTRIC_STYLES } from './src/config/electric-clips.js';
+const styles = { ...ELECTRIC_STYLES, old: '旧版（像雨点的那个）' }, list = document.getElementById('list');
+let timers = [];
+const stop = () => { timers.forEach(clearTimeout); timers = []; };
+const at = (ms, k, arg) => timers.push(setTimeout(() => Sound.play(k, arg), ms));
+const saved = () => { try { const v = localStorage.getItem('es-electric'); return v === 'old' ? v : 'D'; } catch (e) { return 'D'; } };
+const play = async (s, what) => {
+  stop(); Sound.on = true; Sound.unlock(); if (Sound.ctx.state !== 'running') await Sound.ctx.resume();
+  Sound.elec = s; await Sound.loadElectric(s); Sound.last = {}; Sound.recent = {};
+  if (what === 'zap') { at(0, 'zap'); at(700, 'zap'); }
+  if (what === 'arc') for (let i = 0; i < 5; i++) at(i * 250, 'arc');
+  if (what === 'thunder') { at(0, 'thunder'); at(3000, 'thunder'); at(3400, 'thunder'); at(3800, 'thunder'); }
+  if (what === 'mix') for (let t = 0; t < 5000; t += 900) { for (let h = 0; h < 5; h++) at(t + h * 60, 'zap'); for (let h = 0; h < 6; h++) at(t + 80 + h * 70, 'arc'); if (t % 1800 === 0) at(t + 600, 'thunder'); }
+};
+const draw = () => {
+  list.replaceChildren(...Object.entries(styles).map(([s, name]) => {
+    const el = document.createElement('section'); el.className = saved() === s ? 'on' : '';
+    const h = document.createElement('h2'); h.textContent = name; el.append(h);
+    for (const [k, t] of [['zap', '连锁'], ['arc', '小电弧'], ['thunder', '落雷'], ['mix', '连续战斗']]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => play(s, k); el.append(b); }
+    const u = document.createElement('button'); u.className = 'use'; u.textContent = saved() === s ? '游戏里正在用' : '游戏里用这个';
+    u.onclick = () => { try { localStorage.setItem('es-electric', s); } catch (e) { /* 忽略 */ } document.getElementById('msg').textContent = '已设好，回到游戏就是这个音色'; draw(); };
+    el.append(u); return el;
+  }));
+};
+draw();
+</script></html>
