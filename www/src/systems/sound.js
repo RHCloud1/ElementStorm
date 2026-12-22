@@ -9,6 +9,7 @@
 // 这里照这个思路：variant 随机变体 + detune、duck（最近 0.6 秒内同名声音越多音量越低）、压缩器、混响发送。
 import { Save } from './save.js';
 import { fxRand } from '../core/rng.js';
+import { ELECTRIC_CLIPS, ELECTRIC_GAP, ELECTRIC_DUCK, ARC_AFTER, RUMBLE_GAP } from '../config/electric-clips.js';
 
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
@@ -34,6 +35,11 @@ class SoundFx {
     //   clock：函数时限流和压低按它给的时间（秒）算，回放手动推进逻辑时用游戏时间；换时钟前清空 last / recent
     this.trace = null;
     this.clock = null;
+    // 电音色：D 见 config/electric-clips.js，old = 旧合成音。试听页（tools/audio/electric.html）可以改，存在本机
+    this.elec = 'D';
+    this.elecBufs = {};
+    try { this.elec = localStorage.getItem('es-electric') || 'D'; } catch (e) { /* 忽略 */ }
+    if (this.elec !== 'old' && !ELECTRIC_CLIPS[this.elec]) this.elec = 'D';
     try {
       const unlock = () => this.unlock();
       window.addEventListener('pointerdown', unlock, { passive: true });
@@ -95,6 +101,7 @@ class SoundFx {
         const wet = c.createGain();
         wet.gain.value = 0.5;
         this.reverb.connect(wet).connect(this.master);
+        this.loadElectric();
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
     } catch (e) { /* 忽略 */ }
@@ -165,6 +172,37 @@ class SoundFx {
     src.stop(t + dur + 0.02);
   }
 
+  // 电音色素材：解锁声音后后台加载当前这一套（约 0.5 MB），没好之前用旧合成音
+  async loadElectric(style = this.elec) {
+    const set = ELECTRIC_CLIPS[style], c = this.ctx;
+    if (!set || !c || this.elecBufs[style]) return;
+    const bufs = (this.elecBufs[style] = {});
+    await Promise.all(Object.entries(set).map(async ([kind, list]) => {
+      try {
+        const got = await Promise.all(list.map(async ([f, vol]) => {
+          const r = await fetch(new URL(`../../assets/sfx/${f}`, import.meta.url));
+          if (!r.ok) throw new Error(`${f} ${r.status}`);
+          return { buf: await c.decodeAudioData(await r.arrayBuffer()), vol };
+        }));
+        bufs[kind] = got;
+      } catch (e) { /* 加载失败：这一种继续用旧合成音 */ }
+    }));
+  }
+
+  // 播一段录音：变体随机挑、音高随机一点。返回 false = 没有素材，用旧合成音
+  electric(kind) {
+    const list = this.elecBufs[this.elec] && this.elecBufs[this.elec][kind];
+    if (!list) return false;
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), { buf, vol } = list[(fxRand() * list.length) | 0];
+    src.buffer = buf;
+    src.playbackRate.value = rnd(0.94, 1.07);
+    g.gain.value = vol * this.v;
+    src.connect(g);
+    this.out(g, 0);
+    src.start();
+    return true;
+  }
+
   // 噼啪：count 个极短的带通噪声脉冲随机散布在 span 秒内（电火花 / 碎石 / 冰裂）
   crackle(count, span, { vol = 0.1, freq = [2500, 6000], q = 2, len = [0.008, 0.025], delay = 0, rev = 0 } = {}) {
     for (let i = 0; i < count; i++) {
@@ -180,7 +218,10 @@ class SoundFx {
     }
     const now = this.ctx.currentTime;
     const t = this.clock ? this.clock() : now; // 限流用的时间（平时就是音频时钟）
-    if (t - (this.last[name] ?? -9) < (MIN_GAP[name] ?? 0.05)) {
+    // 电：一次出手只响一声完整的劈裂，连锁的后续弹跳和劈裂余响里的小火花不再叠上去（叠多了就是一片噪声）
+    const el = this.elec !== 'old' && ELECTRIC_GAP[name];
+    const masked = el && name === 'arc' && t - Math.max(this.last.zap ?? -9, this.last.thunder ?? -9) < ARC_AFTER;
+    if (masked || t - (this.last[name] ?? -9) < (el || (MIN_GAP[name] ?? 0.05))) {
       if (tr) tr.push({ name, r: 'gap', t });
       return;
     }
@@ -188,7 +229,7 @@ class SoundFx {
     // 密集压低：最近 DUCK_WINDOW 秒内同名响过几次
     const r = (this.recent[name] || (this.recent[name] = []));
     while (r.length && t - r[0] > DUCK_WINDOW) r.shift();
-    this.v = 1 / (1 + (DUCK[name] ?? 0) * r.length);
+    this.v = 1 / (1 + ((el ? ELECTRIC_DUCK[name] : DUCK[name]) ?? 0) * r.length);
     r.push(t);
     if (tr) tr.push({ name, r: 'play', t, v: +this.v.toFixed(3) });
     try {
@@ -227,6 +268,7 @@ class SoundFx {
       // ---- 电 ----
       // 连锁：击穿、断续复燃、低中频冲击。避开下滑的单音。
       case 'zap': {
+        if (this.electric('zap')) break;
         const gap = rnd(0.018, 0.031);
         this.noise(0.105, { vol: 0.31, freq: 5200, to: 850, rev: 0.12 });
         // 断续电流拖尾：不扫音高，末端再跳一次火花。
@@ -241,7 +283,7 @@ class SoundFx {
         break;
       }
       // arc：反应 / 感电的小电弧，很轻
-      case 'arc': this.crackle(3, 0.045, { vol: 0.12, freq: [1500, 4200], q: 1, len: [0.025, 0.05] }); break;
+      case 'arc': if (this.electric('arc')) break; this.crackle(3, 0.045, { vol: 0.12, freq: [1500, 4200], q: 1, len: [0.025, 0.05] }); break;
       case 'sear':
         this.noise(0.34, { vol: 0.067, filter: 'bandpass', freq: 2150, q: 0.55, attack: 0.012 });
         this.crackle(3, 0.18, { vol: 0.15, freq: [700, 2900], q: 0.8, len: [0.025, 0.07] });
@@ -250,9 +292,13 @@ class SoundFx {
       case 'thunder': {
         const v = (fxRand() * 3) | 0;
         const big = arg !== 'small';
-        this.noise(0.15, { vol: 0.42, freq: 4900 + v * 350, to: 480, rev: 0.35 });
-        this.noise(0.37, { vol: 0.56, freq: 1050, to: 160, delay: 0.034, rev: 0.4 });
-        this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });
+        const full = now - (this.fullAt ?? -9) > RUMBLE_GAP;
+        if (this.electric(full ? 'thunder' : 'zap')) { if (full) this.fullAt = now; break; } // 录音自带余雷
+        {
+          this.noise(0.15, { vol: 0.42, freq: 4900 + v * 350, to: 480, rev: 0.35 });
+          this.noise(0.37, { vol: 0.56, freq: 1050, to: 160, delay: 0.034, rev: 0.4 });
+          this.crackle(5, 0.08, { vol: 0.16, freq: [1800, 5200], q: 2, rev: 0.3 });
+        }
         if (big && now - (this.rumbleAt ?? -9) > 0.45) {
           this.rumbleAt = now;
           const len = [1.0, 1.3, 0.85][v];
