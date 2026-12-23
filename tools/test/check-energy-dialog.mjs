@@ -41,6 +41,7 @@ try {
     Save.record(1, { time: 400, kills: 10, cleared: true, stars: 1 });
     window.__T = 2e12;
     Energy.clock = () => window.__T;
+    Energy.useFree(1); // 今天那次免费用掉了，再打要 10 点
     const e = Energy.data(); e.value = 9; e.at = window.__T - (ENERGY.regenMs - 2000); e.last = e.at; e.gap = null; // 再过 2 秒到 10
     Save.flush();
   });

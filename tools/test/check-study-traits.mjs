@@ -259,16 +259,17 @@ try {
       S.data.study = { ...(S.data.study || {}), [el]: 10 };
       S.data.studyBreak = { ...(S.data.studyBreak || {}), [el]: 1 };
       S.data.materials = { essence: 0, crystal: 0, heart: 0 };
+      S.data.shards = { [el]: 140 + 160 + 180 + 200 + 220 }; // Lv11～15 正好够
       S.data.gold = 100000;
       s.render();
-      const row = () => { const x = s.rows.find((q) => q.el === el); return { lv: x.level, br: x.breaks, mul: +x.traitMul.toFixed(4), next: x.next.kind + ':' + x.next.label, enabled: x.next.enabled, effect: x.next.effect, gold: S.gold, crystal: S.data.materials.crystal }; };
+      const row = () => { const x = s.rows.find((q) => q.el === el); return { lv: x.level, br: x.breaks, mul: +x.traitMul.toFixed(4), next: x.next.kind + ':' + x.next.label, enabled: x.next.enabled, effect: x.next.effect, gold: S.gold, crystal: S.data.materials.crystal, shard: S.shards(el) }; };
       const out = { lv10: row() };
       out.short = [s.buy(el), row()];                       // 结晶 0：不扣
       S.data.materials.crystal = 8;
       out.break2 = [s.buy(el), row()];                      // 结晶 8 → 5
-      out.lv11 = [s.buy(el), row()];                        // 300 金 + 结晶 1
+      out.lv11 = [s.buy(el), row()];                        // 300 金 + 碎片 140
       S.data.gold = 0;
-      out.noGold = [s.buy(el), row()];                      // 金币不够：结晶不扣
+      out.noGold = [s.buy(el), row()];                      // 金币不够：碎片不扣
       S.data.gold = 100000;
       for (let i = 0; i < 4; i++) s.buy(el);
       out.lv15 = row();
@@ -306,9 +307,9 @@ for (const el of GROUPS) {
   A(x.lv10.mul === 1 && x.lv10.next === 'break:第二次突破' && x.lv10.enabled, `${el} Lv10：倍率 1、第二次突破可用（${JSON.stringify(x.lv10)}）`);
   A(x.short[0] === false && x.short[1].crystal === 0 && x.short[1].gold === 100000 && x.short[1].br === 1, `${el} 结晶不够：不扣任何东西`);
   A(x.break2[0] && x.break2[1].br === 2 && x.break2[1].crystal === 5, `${el} 第二次突破扣结晶 3`);
-  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === m11 && x.lv11[1].crystal === 4 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 ${m11}、扣 300 金 + 结晶 1（${JSON.stringify(x.lv11[1])}）`);
-  A(x.noGold[0] === false && x.noGold[1].lv === 11 && x.noGold[1].crystal === 4, `${el} 金币不够：结晶不扣`);
-  A(x.lv15.lv === 15 && x.lv15.mul === m15 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 ${m15}、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
+  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === m11 && x.lv11[1].crystal === 5 && x.lv11[1].shard === 760 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 ${m11}、扣 300 金 + 碎片 140（${JSON.stringify(x.lv11[1])}）`);
+  A(x.noGold[0] === false && x.noGold[1].lv === 11 && x.noGold[1].shard === 760, `${el} 金币不够：碎片不扣`);
+  A(x.lv15.lv === 15 && x.lv15.shard === 0 && x.lv15.mul === m15 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 ${m15}、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
   A(x.final[0] === false && x.final[1].lv === 15, `${el} 最终突破不扣材料`);
 }
 const R = report.run || {};

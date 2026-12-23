@@ -253,9 +253,9 @@ try {
   await shot('farm-stages');
   R.study = await page.evaluate(async () => {
     const S = window.__S, d = S.data;
-    d.study = { fire: 5, ice: 10, water: 7 }; d.studyBreak = { fire: 1, ice: 2, water: 1 }; d.shards = { fire: 45, ice: 89, water: 300 }; d.gold = 2000; d.materials = { essence: 99, crystal: 9, heart: 0 };
+    d.study = { fire: 5, ice: 10, water: 7 }; d.studyBreak = { fire: 1, ice: 2, water: 1 }; d.shards = { fire: 65, ice: 139, water: 300 }; d.gold = 2000; d.materials = { essence: 99, crystal: 9, heart: 0 };
     const r = { f1: S.studyStep('fire').ok, f2: S.studyStep('fire').reason, i1: S.studyStep('ice').reason };
-    d.shards.ice = 90; r.i2 = S.studyStep('ice').ok;
+    d.shards.ice = 140; r.i2 = S.studyStep('ice').ok;
     return { ...r, lv: { ...d.study }, shards: { ...d.shards }, gold: d.gold, mat: { ...d.materials } };
   });
   const U = R.study;
@@ -265,7 +265,7 @@ try {
   await shot('farm-study');
   R.detail = await page.evaluate(() => { const s = window.__ES.scene.getScene('Study'); const d = s.select('water'); return { cost: d.cost, sources: d.sources, afford: d.afford, row: s.rows.find((r) => r.el === 'fire').button }; });
   await shot('farm-study-detail');
-  A(R.detail.cost[1].key === 'shard' && R.detail.cost[1].need === 60 && R.detail.cost[1].have === 300 && R.detail.afford && R.detail.sources[0].maps.length === 2 && /碎片 50/.test(R.detail.row), `研修详情写碎片和来源 ${JSON.stringify(R.detail)}`);
+  A(R.detail.cost[1].key === 'shard' && R.detail.cost[1].need === 90 && R.detail.cost[1].have === 300 && R.detail.afford && R.detail.sources[0].maps.length === 2 && /碎片 75/.test(R.detail.row), `研修详情写碎片和来源 ${JSON.stringify(R.detail)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

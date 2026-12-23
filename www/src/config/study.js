@@ -27,8 +27,8 @@ export const BREAKS = [
   { at: 10, cost: { crystal: 3 }, name: '第二次突破', opens: '开放元素特性和 Lv11～15', trait: true },
   { at: 15, cost: { heart: 3 }, name: '最终突破', opens: '解锁该元素专属演出', final: true, ready: false }, // 演出做好后 ready: true
 ];
-export const TIER2 = { from: 6, to: 10, gold: 250, shard: [40, 50, 60, 70, 80], per: 0.01, cap: 0.15 };
-export const TIER3 = { from: 11, to: 15, gold: 300, shard: [90, 100, 110, 120, 130] };
+export const TIER2 = { from: 6, to: 10, gold: 250, shard: [60, 75, 90, 105, 120], per: 0.01, cap: 0.15 };
+export const TIER3 = { from: 11, to: 15, gold: 300, shard: [140, 160, 180, 200, 220] };
 // Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用。base：有基础秒数的（研修页写秒数），没有的写百分比；
 // 名字带上生效条件（光只对精英 / 首领的主光束直击、暗只对普通小怪），不能读成全伤害
 export const STUDY_TRAITS = {
