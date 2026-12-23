@@ -125,7 +125,7 @@ try {
   });
   await shot('intel-banner');
   A(R.enter.intel === 'swarm' && R.enter.stage === 'swarm' && R.enter.table === 'swarm', `第 2 关第一次是虫潮 ${JSON.stringify(R.enter)}`);
-  A(/敌情 · 虫潮/.test(R.enter.lines[0]) && /怕 火、水、电、毒：受到的伤害 \+30%/.test(R.enter.lines[1]), `横幅 ${JSON.stringify(R.enter.lines)}`);
+  A(/敌情 · 虫潮/.test(R.enter.lines[0]) && /怕 火、水、电、毒：受到的伤害 \+50%/.test(R.enter.lines[1]), `横幅 ${JSON.stringify(R.enter.lines)}`);
 
   // 每张图、每一类真刷 90 秒：dead = 刷出来的立刻打死（看总数），live = 都不打死（看同时几只）
   R.dash = await page.evaluate(async () => {
@@ -169,7 +169,7 @@ try {
   A(R.dash.every((r) => r.early === 0 && r.live <= 2 && r.total <= 9 && r.elite === 0), `开局突进怪：20 秒内 0、同时 ≤2、总共 ≤9、精英不是 ${JSON.stringify(R.dash.filter((r) => r.early || r.live > 2 || r.total > 9 || r.elite))}`);
   A(R.dash.filter((r) => r.id === 'rush').every((r) => r.total >= 3) && R.dash.filter((r) => ['swarm', 'armor'].includes(r.id)).every((r) => r.total === 0), `突袭有几只会突进的，虫潮、重甲没有 ${JSON.stringify(R.dash.map((r) => [r.n, r.id, r.total]))}`);
 
-  // 怕的元素 ×1.3（怪自己的抗性不算）；精英、平常的怪、对象池复用的都不带。重甲：加厚、放大、一字排开
+  // 怕的元素 ×1.5（怪自己的抗性不算）；精英、平常的怪、对象池复用的都不带。重甲：加厚、放大、一字排开
   R.fear = await page.evaluate(async () => {
     const { gs } = window.__B, I = await import('./src/config/intel.js'), { stageAt } = await import('./src/config/stages.js'), { ENEMIES } = await import('./src/config/enemies.js');
     const sp = gs.spawner, c = gs.combat, p = gs.player, bias = c.elementBias, r = {};
@@ -185,6 +185,10 @@ try {
       const e = fill(id, 5, 24).find((x) => x.typeId === 'slime');
       return [e.typeId, e.sizeMul, hit(e, 'light'), hit(e, 'ice'), hit(e, 'fire')];
     });
+    // 突袭：场上够多了先不来，少了再来；虫潮不管
+    const wave = (id, have) => { fill(id, 40, 0); for (let i = 0; i < have; i++) gs.enemies.spawn('slime', p.x + 500, p.y + 300, 1); sp.acc = 3; sp.seg = null; sp.update(1 / 30, 40); return gs.enemies.count - have; };
+    const crowd = I.INTEL.rush.crowd;
+    r.crowd = [wave('rush', crowd), wave('rush', crowd - 2) > 0, wave('swarm', crowd) > 0];
     gs.enemies.releaseAll();
     const plain = gs.enemies.spawn('leech', p.x + 200, p.y, 1), elite = gs.bosses.makeElite('leech', { x: p.x - 200, y: p.y }, []);
     r.plain = [hit(plain, 'water'), hit(elite, 'water')];
@@ -193,10 +197,11 @@ try {
     return r;
   });
   const F = R.fear, gap = F.armor.length === 3 && [Math.abs(F.armor[1][0] - F.armor[0][0]) + Math.abs(F.armor[1][1] - F.armor[0][1]), Math.abs(F.armor[2][0] - F.armor[1][0]) + Math.abs(F.armor[2][1] - F.armor[1][1])];
-  A(F.swarm.join() === '130,169,130,100,100', `虫潮怕火水电毒：水蛭抗水也算 1 ×1.3、电 1.3 ×1.3 ${JSON.stringify(F.swarm)}`);
-  A(JSON.stringify(F.warm.map((w) => w.slice(1))) === '[[1,130,100,100],[1,100,130,100]]', `重甲、突袭前 20 秒是平常的小怪，也怕 ${JSON.stringify(F.warm)}`);
+  A(F.swarm.join() === '150,195,150,100,100', `虫潮怕火水电毒：水蛭抗水也算 1 ×1.5、电 1.3 ×1.5 ${JSON.stringify(F.swarm)}`);
+  A(JSON.stringify(F.warm.map((w) => w.slice(1))) === '[[1,150,100,100],[1,100,150,100]]', `重甲、突袭前 20 秒是平常的小怪，也怕 ${JSON.stringify(F.warm)}`);
+  A(JSON.stringify(F.crowd) === '[0,true,true]', `突袭场上满了先不来 ${JSON.stringify(F.crowd)}`);
   A(F.plain.join() === '50,50', `平常的怪、精英照旧 ${JSON.stringify(F.plain)}`);
-  A(F.armorHit.join() === '130,130' && gap && gap.join() === '70,70' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 70 ${JSON.stringify(F.armor)}`);
+  A(F.armorHit.join() === '150,150' && gap && gap.join() === '70,70' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 70 ${JSON.stringify(F.armor)}`);
 
   // 快照、隔天续局、旧快照
   R.snap = await page.evaluate(async () => {
