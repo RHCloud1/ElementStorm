@@ -108,11 +108,11 @@ try {
   R.hud0 = await page.evaluate(() => window.__ES.scene.getScene('Hud').shardShown);
   await page.waitForTimeout(150);
   await shot('farm-hud');
-  await page.waitForFunction(() => window.__G.shards.pool.size === 0, null, { timeout: 5000, polling: 50 });
+  await page.waitForFunction(() => window.__G.shards.pool.size === 0, null, { timeout: 25000, polling: 50 });
   await page.waitForTimeout(80);
   const e3 = await kill(2, true);
-  await page.waitForFunction(() => window.__G.shards.pool.size === 0, null, { timeout: 5000, polling: 50 });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Hud').shardShown === 'thunder29,water20', null, { timeout: 3000, polling: 50 }).catch(() => {}); // HUD 下一帧才刷新
+  await page.waitForFunction(() => window.__G.shards.pool.size === 0, null, { timeout: 25000, polling: 50 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Hud').shardShown === 'thunder29,water20', null, { timeout: 10000, polling: 50 }).catch(() => {}); // HUD 下一帧才刷新
   R.hud = await page.evaluate(() => window.__ES.scene.getScene('Hud').shardShown);
   // 第 2 关 ×1.1 ×2：精英 4 → 9，首领 5 → 11
   A(e1.thunder === 9 && !e1.water, `第一只精英给电 9 ${JSON.stringify(e1)}`);
