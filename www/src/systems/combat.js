@@ -5,7 +5,7 @@
 import { SpreadFx } from './spread-fx.js';
 import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
-import { forkBolt } from './element-art.js';
+import { Lightning } from './lightning.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
 import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS, MATERIALS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
@@ -55,7 +55,7 @@ export class Combat {
     this.rings = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 30);
     this.spreadFx = new SpreadFx(scene);
     this.streaks = new Pool(() => scene.add.image(0, 0, 'beam').setOrigin(0, 0.5).setDepth(DEPTH.effect).setBlendMode(ADD), 24);
-    this.bolts = new Pool(() => scene.add.graphics().setDepth(DEPTH.effect).setBlendMode(ADD), 40);
+    this.bolts = new Pool(() => new Lightning(scene).setDepth(DEPTH.effect).setBlendMode(ADD), 40);
     this.reactionTexts = new Pool(() => scene.add.text(0, 0, '', {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff',
       stroke: '#0a0814', strokeThickness: 5,
@@ -351,8 +351,7 @@ export class Combat {
     this.reactionLabels = (this.reactionLabels || 0) + 1; // 测试脚本读取（实际飘出的字数）
   }
 
-  // 闪电：中点位移法生成自然的折线路径，再把每一层画成一整条连续的"带子"（两端收细），
-  // 避免逐段画线时接头处重叠变亮（像螺丝拧在一起）。三层：外层宽柔光 + 中层主色 + 白热细芯，200ms 淡出。
+  // 闪电：中点位移法生成自然的折线路径，画法（柔边渐变光带、分叉、两端光团）见 systems/lightning.js，220ms 淡出。
   // sfx：'thunder' 落雷（天雷 / 雷暴 / Boss）、'zap' 闪电出手、'arc' 小电弧；不传按粗细选（12-14 用户：闪电声音分几种、多了不能吵）
   // edge：再缠一条另一种颜色的细电弧（炎链：橙色主电 + 电紫细弧）
   bolt(x1, y1, x2, y2, color, core, width = 1, sfx, edge = 0) {
@@ -360,20 +359,14 @@ export class Combat {
     const g = this.bolts.obtain();
     if (!g) return;
     const pts = this.boltPath(x1, y1, x2, y2);
-    g.clear();
-    // 用户 12-12：闪电亮度偏低 → 外层 0.14 → 0.24、中层 0.5 → 0.8、芯更粗，再加一条白热中线
-    this.ribbon(g, pts, 30 * width, color, 0.24);
-    this.ribbon(g, pts, 13 * width, color, 0.8);
-    this.ribbon(g, pts, 5.5 * width, core, 1);
-    this.ribbon(g, pts, 2.2 * width, 0xffffff, 1);
-    forkBolt(g, pts, width, color);
+    g.bolt(pts, width, color, core, sfx === 'thunder' || width >= 1.4);
     if (edge) { // 发光层里会被橙光冲白：交给 FusionHues 的实色层画
       const list = this.edgeArcs || (this.edgeArcs = []);
       if (list.length < 28) list.push({ pts: this.boltPath(x1, y1, x2, y2), color: edge, width, at: this.scene.run.time });
     }
     g.setAlpha(1);
     this.scene.tweens.add({
-      targets: g, alpha: 0, duration: 200, ease: 'Quad.easeIn',
+      targets: g, alpha: 0, duration: 220, ease: 'Quad.easeIn',
       onComplete: () => this.bolts.release(g),
     });
   }
@@ -397,28 +390,6 @@ export class Combat {
       disp *= 0.5;
     }
     return pts;
-  }
-
-  // 沿折线画一条宽度 w 的实心带子（每个点取前后两段的平均法线，两端收细），一次填充没有重叠
-  ribbon(g, pts, w, color, alpha) {
-    const n = pts.length / 2;
-    const left = [];
-    const right = [];
-    for (let i = 0; i < n; i++) {
-      const pi = Math.max(0, i - 1) * 2;
-      const ni = Math.min(n - 1, i + 1) * 2;
-      const tx = pts[ni] - pts[pi];
-      const ty = pts[ni + 1] - pts[pi + 1];
-      const tl = Math.hypot(tx, ty) || 1;
-      const t = i / (n - 1);
-      const half = (w / 2) * (0.35 + 0.65 * Math.sqrt(Math.sin(Math.PI * t)));
-      const nx = (-ty / tl) * half;
-      const ny = (tx / tl) * half;
-      left.push({ x: pts[i * 2] + nx, y: pts[i * 2 + 1] + ny });
-      right.push({ x: pts[i * 2] - nx, y: pts[i * 2 + 1] - ny });
-    }
-    g.fillStyle(color, alpha);
-    g.fillPoints(left.concat(right.reverse()), true);
   }
 
   // 一次性光斑（爆炸闪光、死亡闪光）

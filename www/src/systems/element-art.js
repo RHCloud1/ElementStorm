@@ -34,24 +34,6 @@ function star(g, x, y, size, color, alpha, a = 0) {
   }
 }
 
-// 只在真实电弧的折点分叉，长度受主干限制，避免误导玩家多命中一个目标。
-export function forkBolt(g, pts, width, color) {
-  const q = Settings.fxMul;
-  if (width < .9) return;
-  const n = pts.length - 2;
-  const x = pts[n], y = pts[n + 1];
-  star(g, x, y, min(44, 27 * width), 0xe7cdff, .93, x * .03);
-  if (q < .5) return;
-  const step = q > .8 ? 6 : 12;
-  for (let i = 2; i < n; i += step) {
-    const a = Math.atan2(pts[i+1] - pts[i-1], pts[i] - pts[i-2]) + (i % 4 ? 1.1 : -1.1);
-    const len = min(29, Math.hypot(x - pts[0], y - pts[1]) * .28) * width;
-    const X = pts[i] + cos(a) * len, Y = pts[i+1] + sin(a) * len;
-    line(g, pts[i], pts[i+1], X, Y, 3, color, .9);
-    line(g, X, Y, X + cos(a - .9) * len * .7, Y + sin(a - .9) * len * .7, 1.2, WHITE, .68);
-  }
-}
-
 const GALE_WIND = { band: 0x7bffdf, leaf: 0x80ff9a, tip: 0xd5ff96 };
 // 融合火焰的内焰颜色（外焰仍是火色）
 const SOUL = { void: 0xb04dff, ice: 0x8fdcff, poison: 0xa6ee2c };
