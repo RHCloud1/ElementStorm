@@ -18,7 +18,8 @@ import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
 import { fxRand } from '../core/rng.js';
 
-const SEG = 14;         // 一条火流沿长度分几段
+const SEG = 20;         // 一条火流沿长度分几段
+const ROWS = 6;         // 横向分几条（只有一条时，弯得急的地方每小块的两半对不齐，会出鱼鳞纹）
 const REACH = 0.26;     // 从手边烧到末端要多久（秒）
 const BEND = 1.25;      // 大于 1：靠近手的一截更跟手，越远越滞后
 const CARRY = 0.45;     // 主角走动时，火有多少留在原地（0 = 整条跟着走）
@@ -41,6 +42,7 @@ const wrap = (d) => { while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; r
 const each = (fn) => Array.from({ length: SEG + 1 }, (_, k) => fn(k / SEG));
 const AGE = each((k) => REACH * k ** BEND);          // 每段是多久以前喷出来的
 const SPREAD = each((k) => min(1, 1.25 * k + 0.1));  // 序列帧里有火的部分占多宽（根部窄、末端占满），只画这一块
+const CUT = new Float64Array((SEG + 1) * 6), SPOT = []; // 画的时候临时用
 
 class FlameStream {
   constructor(flames) {
@@ -77,7 +79,7 @@ class FlameStream {
     }
     log.set([t, x, y, a], this.head * 4);
     let i = this.head, next = i, left = this.n, prev = a;
-    const room = 0.8 * (length / SEG) / (wide / 2); // 相邻两段最多错开多少，免得内侧折叠
+    const room = 0.65 * (length / SEG) / (wide / 2); // 相邻两段最多错开多少，免得内侧折叠
     for (let k = 0; k <= SEG; k++) {
       const at = t - AGE[k];
       while (left > 1 && log[i * 4] > at) { next = i; i = (i + HIST - 1) % HIST; left--; }
@@ -108,24 +110,30 @@ class FlameStream {
   // 沿着弯过来的火流铺一层序列帧。long / wide 是相对整条火流的长、宽
   lay(key, frame, depth, long = 1, wide = 1, alpha = 1, tint = 0xffffff) {
     let rope = this.ropes[key];
-    if (!rope) rope = this.ropes[key] = this.flames.scene.add.rope(0, 0, key, frame, SEG + 1).setDepth(depth);
+    if (!rope) rope = this.ropes[key] = this.flames.scene.add.rope(0, 0, key, frame, ROWS * (SEG + 2) - 1).setDepth(depth);
     rope.setVisible(true).setFrame(frame);
     const { u0, u1, v0, v1 } = rope.frame, mid = (v0 + v1) / 2, half = (v1 - v0) / 2;
-    const { vertices: V, uv: U, alphas: O, colors: C } = rope, c = this._c || (this._c = []);
-    const a0 = this.dir[0];
+    const { vertices: V, uv: U, alphas: O, colors: C } = rope;
+    // 每段横切面：中心、半宽方向、变淡多少（离新方向越远、越是没有补充的老火越淡）、老火在哪一侧
     for (let k = 0; k <= SEG; k++) {
-      const s = k / SEG, w = SPREAD[k], i = k * 4;
-      this.at(s * long, 0, c);
-      const h = this.wide / 2 * wide * w, x = -h * sin(c[2]), y = h * cos(c[2]);
-      V[i] = c[0] - x; V[i + 1] = c[1] - y;
-      V[i + 2] = c[0] + x; V[i + 3] = c[1] + y;
-      U[i] = U[i + 2] = u0 + (u1 - u0) * s;
-      U[i + 1] = mid - half * w; U[i + 3] = mid + half * w;
-      // 离新方向越远（越是没有补充的老火）越淡，离开的那一侧更淡
-      const off = a0 - c[2], thin = smooth(abs(off) / 1.1), o = alpha * (1 - THIN * thin);
-      O[k * 2] = o * (off > 0 ? 1 - 0.4 * thin : 1);
-      O[k * 2 + 1] = o * (off < 0 ? 1 - 0.4 * thin : 1);
-      C[k * 2] = C[k * 2 + 1] = cool(tint, thin);
+      const [x, y, a] = this.at((k / SEG) * long, 0, SPOT), h = this.wide / 2 * wide * SPREAD[k], off = this.dir[0] - a;
+      const c = k * 6;
+      CUT[c] = x; CUT[c + 1] = y;
+      CUT[c + 2] = -h * sin(a); CUT[c + 3] = h * cos(a);
+      CUT[c + 4] = smooth(abs(off) / 1.1); CUT[c + 5] = off > 0 ? -1 : 1;
+    }
+    let i = 0;
+    const put = (k, v) => { // v：-1～1，横切面上的位置
+      const c = k * 6, thin = CUT[c + 4];
+      V[i * 2] = CUT[c] + CUT[c + 2] * v; V[i * 2 + 1] = CUT[c + 1] + CUT[c + 3] * v;
+      U[i * 2] = u0 + (u1 - u0) * k / SEG; U[i * 2 + 1] = mid + half * SPREAD[k] * v;
+      O[i] = alpha * (1 - THIN * thin) * (1 - 0.4 * thin * max(0, v * CUT[c + 5]));
+      C[i++] = cool(tint, thin);
+    };
+    for (let j = 0; j < ROWS; j++) {
+      const v = (j / ROWS) * 2 - 1, w = v + 2 / ROWS;
+      if (j) { put(SEG, v); put(0, v); } // 跳到下一条（面积为零的三角形，看不见）
+      for (let k = 0; k <= SEG; k++) { put(k, v); put(k, w); }
     }
     rope.dirty = false;
   }
