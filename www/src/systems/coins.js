@@ -9,6 +9,7 @@ import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const COLLECT_R = 34;
+const PULL = { start: 200, accel: 1500, max: 1100 };
 
 export class CoinSystem {
   constructor(scene, player, run) {
@@ -22,6 +23,8 @@ export class CoinSystem {
       return c;
     }, 80);
     this.pool.name = 'coins';
+    this.auto = null; // 磁环：同 xp.auto，金币一掉出来就往主角飞
+    this.onEat = null;
     this.time = 0;
   }
 
@@ -35,7 +38,7 @@ export class CoinSystem {
       c.by = y + Math.sin(a) * d;
       c.value = value;
       c.t = 0;
-      c.speed = 0;
+      c.speed = this.auto ? this.auto.start : 0;
       c.seed = fxRand() * 6;
       c.glow.setVisible(true);
       c.setPosition(c.bx, c.by).setScale(count > 3 ? 1.1 : 0.9);
@@ -46,13 +49,14 @@ export class CoinSystem {
     this.time += dt;
     const p = this.player;
     const pr = p.stats.pickupRadius;
+    const { start, accel, max } = this.auto || PULL;
     this.pool.forEachActive((c) => {
       c.t += dt;
       const dx = p.x - c.bx;
       const dy = p.y - c.by;
       const d = Math.hypot(dx, dy) || 1;
       if (p.alive && (c.speed > 0 || d < pr)) {
-        c.speed = Math.min(1100, (c.speed || 200) + 1500 * dt);
+        c.speed = Math.min(max, (c.speed || start) + accel * dt);
         const step = Math.min(d, c.speed * dt);
         c.bx += (dx / d) * step;
         c.by += (dy / d) * step;
@@ -66,6 +70,7 @@ export class CoinSystem {
         if (!this.run.trial) Save.addGold(c.value); // 训练场不产资源（D17）
         c.glow.setVisible(false);
         this.pool.release(c);
+        if (this.onEat) this.onEat();
       }
     });
   }
@@ -75,7 +80,7 @@ export class CoinSystem {
     const got = [];
     this.pool.forEachActive((c) => {
       if (c.speed > 0 || (c.bx - x) ** 2 + (c.by - y) ** 2 > r * r) return;
-      c.speed = 200;
+      c.speed = PULL.start;
       got.push(c);
     });
     return got;

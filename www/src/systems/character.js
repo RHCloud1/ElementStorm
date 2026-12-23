@@ -41,6 +41,10 @@ export class CharacterSystem {
     this.lastX = p.x;
     this.lastY = p.y;
     gs.upgrades.charMods = () => this.mods();
+    if (this.def.full) { // 磁环：全图经验和金币自动飞来（金币系统在角色之后建，GameScene 里接上）
+      gs.xp.auto = this.def.fly;
+      gs.xp.onEat = () => this.eat();
+    }
     if (this.id === 'magnetar') this.fx = gs.add.graphics().setDepth(DEPTH.player + 1).setBlendMode(Phaser.BlendModes.ADD);
     if (this.id === 'frostknight') {
       const d = this.def;
@@ -70,7 +74,7 @@ export class CharacterSystem {
       return [(s) => { s.moveSpeed *= d.speedMul; if (this.overT > 0) s.cooldownMul *= d.cdMul; }];
     }
     if (this.id === 'frostknight') return [(s) => { s.maxHp += d.hpAdd; }];
-    if (this.id === 'magnetar') return [(s) => { s.pickupRadius *= d.pickup / PLAYER_BASE.pickupRadius; if (this.overT > 0) s.moveSpeed *= d.overSpeed; }];
+    if (this.id === 'magnetar') return [(s) => { if (!d.full) s.pickupRadius *= d.pickup / PLAYER_BASE.pickupRadius; if (this.overT > 0) s.moveSpeed *= d.overSpeed; }];
     if (this.id === 'abyssal') return [(s) => { s.maxHp *= d.hpMul; s.damageMul += this.res; }];
     return [];
   }
@@ -113,7 +117,11 @@ export class CharacterSystem {
     this.lastY = p.y;
   }
 
-  // ---- 拾荒者·磁环（T-087）----
+  // ---- 拾荒者·磁环（T-087；12-24 起全图自动吸，characters.js full）----
+  get charge() {
+    return Math.min(1, this.res / (this.def.full ? this.def.need : this.def.every)); // 旧快照的磁能按走路算，数字大很多
+  }
+
   get pulseRadius() {
     const d = this.def;
     return Math.min(d.pulseMax, d.pulseR + Math.floor(this.gs.run.level / 5) * d.pulseStep);
@@ -128,11 +136,24 @@ export class CharacterSystem {
       if (this.overT <= 0) { this.overT = 0; gs.upgrades.recalcPlayer(); }
     }
     const moved = Math.hypot(p.x - this.lastX, p.y - this.lastY);
-    if (p.alive && moved > 0 && moved < 200) { // 瞬移 / 复活不算；站着不涨
+    if (!d.full && p.alive && moved > 0 && moved < 200) { // 瞬移 / 复活不算；站着不涨
       this.res += moved;
       if (this.res >= d.every) { this.res -= d.every; this.pulse(); }
     }
     this.drawMagnet(dt);
+  }
+
+  // 全图自动吸：吃到一枚经验晶体攒一点磁能，攒满过载；过载期间不攒
+  eat() {
+    const d = this.def;
+    this.stats.gems++;
+    if (this.overT > 0 || ++this.res < d.need) return;
+    this.res = 0;
+    this.overT = d.overTime;
+    this.stats.overloads++;
+    this.ring = { t: 0, r: 150 };
+    this.gs.upgrades.recalcPlayer();
+    Sound.play('whoosh');
   }
 
   // 脉冲：只吸经验和金币；一次新吸够 overAt 枚经验晶体才过载（重复触发只刷新时间，不叠加）
@@ -165,7 +186,7 @@ export class CharacterSystem {
     const d = this.def;
     g.clear();
     if (!p.alive) return;
-    const k = Math.min(1, this.res / d.every);
+    const k = this.charge;
     const a = this.time * (1.6 + 2.4 * k);
     for (const s of [0, Math.PI]) {
       const x = p.x + Math.cos(a + s) * 34, y = p.y - 26 + Math.sin(a + s) * 11;
@@ -235,7 +256,7 @@ export class CharacterSystem {
     if (!d.resource) return '';
     if (this.id === 'thunderwalker') return this.overT > 0 ? `${d.name} · 超载 ${this.overT.toFixed(1)}s` : `${d.name} · 电能 ${Math.floor(this.res)}%`;
     if (this.id === 'frostknight') return `${d.name} · 霜甲 ${this.res}/${d.resource.max}`;
-    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${this.overT.toFixed(1)}s` : `${d.name} · 磁能 ${Math.floor((this.res / d.every) * 100)}%`;
+    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${this.overT.toFixed(1)}s` : `${d.name} · 磁能 ${Math.floor(this.charge * 100)}%`;
     if (this.id === 'abyssal') return `${d.name} · 深渊 +${Math.round(this.res * 100)}%`;
     return '';
   }
@@ -246,7 +267,7 @@ export class CharacterSystem {
     let text = '';
     if (this.id === 'thunderwalker') text = `超载 ${s.overloads} 次，闪电 ${s.bolts} 道`;
     else if (this.id === 'frostknight') text = `霜甲获得 ${s.gained} 层，抵挡 ${s.blocks} 次`;
-    else if (this.id === 'magnetar') text = `磁脉冲 ${s.pulses} 次，吸来经验 ${s.gems} 枚、金币 ${s.coins} 枚，过载 ${s.overloads} 次`;
+    else if (this.id === 'magnetar') text = `${d.full ? '' : `磁脉冲 ${s.pulses} 次，`}吸来经验 ${s.gems} 枚、金币 ${s.coins} 枚，过载 ${s.overloads} 次`;
     else if (this.id === 'abyssal') text = `最高深渊加成 +${Math.round(s.peak * 100)}%`;
     return { id: this.id, name: d.name, text };
   }

@@ -162,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
+    this.upgrades.autoPickup = !!this.xp.auto; // 磁环不用捡经验 → 不出「磁石」卡、地上不刷磁铁
     this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
@@ -184,6 +185,8 @@ export class GameScene extends Phaser.Scene {
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
+    this.coins.auto = this.xp.auto; // 磁环：金币也自己飞来
+    this.coins.onEat = this.xp.auto && (() => this.character.stats.coins++);
     this.combat.onKill((e) => {
       if (e.boss) { this.run.bossKills++; this.coins.drop(e.x, e.y, GOLD.bossValue, GOLD.bossCoins); }
       else if (e.elite) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);

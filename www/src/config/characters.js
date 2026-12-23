@@ -37,11 +37,15 @@ export const CHARACTERS = {
   },
   // T-087（负责人 12-22 同意；docs/design-t085-magnet.md 周期方案，数值 REVIEW）：pickup 基础拾取半径（磁石 / 天赋照常乘在它上面，不影响脉冲）；
   // 每实际移动 every 像素放一次脉冲，半径 pulseR，每 5 级 +pulseStep，最多 pulseMax；一次新吸到 overAt 枚经验晶体 → 加速 overSpeed 持续 overTime 秒（不叠加）
+  // 负责人 12-24：「自动吸附全图的经验，也就是一击杀就能吃到经验，无限距离；现在这个更像是个满级磁铁，而不是那个磁铁道具」→ full：
+  //   经验和金币一掉出来就飞向主角，不看距离（fly：起步速度 / 加速度 / 最高速度，屏幕边上约 0.4 秒到手）；每吃满 need 枚经验晶体过载一次，过载期间不攒。
+  //   full 改成 false = 上面 T-087 的脉冲方案，代码都留着
   magnetar: {
     name: '拾荒者·磁环', color: 0xa88bff, icon: '磁', forSale: true,
+    full: true, fly: { start: 900, accel: 4000, max: 2400 }, need: 40,
     robe: { hue: 262, sat: 0.2, light: 1.38, lift: 0.09 },
-    brief: ['走着走着就把经验和', '金币吸过来，吸得多', '还会加速'],
-    desc: '拾取范围更大。每走一段路自动放出磁脉冲，吸来附近的经验和金币；一次吸到 12 枚经验晶体时，移速 +15%，持续 2 秒',
+    brief: ['打死的怪不管多远，', '经验和金币都会', '自己飞过来'],
+    desc: '不用捡经验：不管多远，怪一死，经验和金币就自己飞到身上。每吃满 40 枚经验晶体，移速 +15%，持续 2 秒',
     resource: { name: '磁能' },
     pickup: 150, every: 600, pulseR: 300, pulseStep: 20, pulseMax: 450, overAt: 12, overSpeed: 1.15, overTime: 2,
   },
