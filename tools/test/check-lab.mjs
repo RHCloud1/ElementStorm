@@ -93,7 +93,11 @@ try {
     A(a.wave === b.wave && JSON.stringify(a.report) === JSON.stringify(b.report) && a.report.dealt > 0, `${scene} 两次一致 ${JSON.stringify([a.report, b.report])}`);
     A(load === R.cfg.load, `${scene} 配装还原 ${load} / ${R.cfg.load}`);
   }
-  A(R.twice.charge.firstHurt !== null && R.twice.charge.total === 16 && R.twice.clusters.total === 32, `突进场有受击记录 ${JSON.stringify(R.twice)}`);
+  A(R.twice.charge.total === 16 && R.twice.clusters.total === 32, `怪的数量对 ${JSON.stringify(R.twice)}`);
+  // 受击记录：上面那套配装会在怪碰到人之前清完，换成空配装（只有一级起始技能）跑一遍突进场
+  await start({ ...cfg, scene: 'charge', load: null });
+  R.weak = (await play(10, 1000 / 30)).report;
+  A(R.weak.firstHurt !== null && R.weak.hurts > 0 && R.weak.hurtSum > 0, `突进场有受击记录 ${JSON.stringify(R.weak)}`);
   // 重开不残留
   R.leak = [];
   for (let i = 0; i < 4; i++) {
