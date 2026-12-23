@@ -231,7 +231,7 @@ export function redDot(s, x, y) {
 export function toast(s, text, y = 740) {
   if (s.toastT) s.toastT.destroy();
   const t = (s.toastT = s.add.text(GAME_WIDTH / 2, y, text, {
-    fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: '#fff3d8', backgroundColor: '#101830', padding: { x: 24, y: 14 },
+    fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: '#fff3d8', backgroundColor: '#101830', padding: { x: 24, y: 14 }, align: 'center', lineSpacing: 6,
   }).setOrigin(0.5).setDepth(120));
   fit(t, 660);
   s.time.delayedCall(1800, () => { if (s.toastT === t) { t.destroy(); s.toastT = null; } });

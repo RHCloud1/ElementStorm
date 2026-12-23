@@ -57,7 +57,7 @@ export class StudyScene extends Phaser.Scene {
       this.add.text(x, 254, MAT_USE[m], { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5);
     });
     const firstAt = MAT_KEYS.map((m) => `${MATERIALS[m].short} ${firstTierMinute(m)} 分钟起`).join('、');
-    this.sourceText = this.add.text(cx, 284, `突破材料：无尽挑战按坚持时长发放（${firstAt}）　碎片：主线地图掉`, { fontFamily: FONT, fontSize: '18px', color: '#c9d4ee' }).setOrigin(0.5);
+    this.sourceText = this.add.text(cx, 284, `突破材料打无尽拿：${firstAt}　　碎片打主线地图拿`, { fontFamily: FONT, fontSize: '18px', color: '#c9d4ee' }).setOrigin(0.5);
     if (this.sourceText.width > GAME_WIDTH - 80) this.sourceText.setScale((GAME_WIDTH - 80) / this.sourceText.width);
     this.msgText = this.add.text(cx, 330, 'Lv1～5 每级伤害 +2%，Lv6～10 每级 +1%，要用这个元素的碎片；点一行看详情再确认', { fontFamily: FONT, fontSize: '18px', color: CSS.uiDim }).setOrigin(0.5);
     if (this.msgText.width > GAME_WIDTH - 60) this.msgText.setScale((GAME_WIDTH - 60) / this.msgText.width);

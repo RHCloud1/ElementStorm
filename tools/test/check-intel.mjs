@@ -185,8 +185,8 @@ try {
     hud.showDiscovery = (t) => { said.push(t); show(t); };
     gs.player.takeDamage = () => {};
     const r = { intel: gs.run.intel, table: gs.spawner.table[0].intel };
-    step(60);
-    return { ...r, seg: gs.spawner.seg.wave, said };
+    step(150);
+    return { ...r, t: +gs.run.time.toFixed(2), seg: gs.spawner.seg.wave, said };
   });
   A(R.resume.intel === 'swarm' && R.resume.table === 'swarm', `隔天续局不变 ${JSON.stringify(R.resume)}`);
   A(R.resume.seg === 'armor' && R.resume.said.some((t) => /重甲来了/.test(t)), `中段那一波有提示 ${JSON.stringify(R.resume)}`);

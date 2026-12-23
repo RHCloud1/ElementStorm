@@ -169,7 +169,10 @@ export function farmPanel(s) {
   const { layer, cx, top } = dialogFrame(s, h, '今日材料');
   layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍\n碎片用在「研修」：元素升 6 级以后每级都要`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
   const names = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el]);
-  const say = (got) => Object.entries(got).map(([el, n]) => `${names(el).name}碎片 +${n}`).join('　');
+  const say = (got) => {
+    const a = Object.entries(got).map(([el, n]) => `${names(el).name}碎片 +${n}`), w = a.length > 5 ? 4 : 5; // 多了分两三行，别缩成蚂蚁字
+    return Array.from({ length: Math.ceil(a.length / w) }, (_, i) => a.slice(i * w, i * w + w).join('　')).join('\n');
+  };
   // 领完刷新这一页，下面主界面的红点和出战按钮也跟着变
   const claim = (list) => {
     const sum = {};
@@ -188,8 +191,8 @@ export function farmPanel(s) {
     row.add(name);
     if (m.intel) row.add(intelChip(s, -212 + name.displayWidth + 12, -22, m.intel, 18));
     m.els.forEach((el, i) => row.add([
-      s.add.image(-196 + i * 132, 21, shardTex(s, el)).setDisplaySize(34, 34).setAlpha(m.open ? 1 : 0.5),
-      fit(text(s, -174 + i * 132, 21, `${names(el).name}碎片 ${Save.shards(el)}`, 19, m.open ? names(el).text || cssOf(names(el).color) : CSS.uiDim).setOrigin(0, 0.5), 104),
+      s.add.image(-196 + i * 138, 21, shardTex(s, el)).setDisplaySize(32, 32).setAlpha(m.open ? 1 : 0.5),
+      fit(text(s, -178 + i * 138, 21, `${names(el).name}碎片 ${Save.shards(el)}`, 18, m.open ? names(el).text || cssOf(names(el).color) : CSS.uiDim).setOrigin(0, 0.5), 98),
     ]));
     const btn = (x, w, label, sub, color, fn) => {
       const b = darkButton(s, x, 0, w, 70, label, { sub, size: 25, color });

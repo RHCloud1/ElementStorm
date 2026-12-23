@@ -320,18 +320,19 @@ const shardRun = (s, mul) => (F.clear + (elitesIn(s.time) / 2) * F.elite + (s.bo
 const shardClaim = (s) => F.clear * s.lootMul * F.freeMul;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const NEED = { lv10: { shard: sum(T2.shard), gold: T2.gold * 5 }, lv15: { shard: sum(T2.shard) + sum(T3.shard), gold: T2.gold * 5 + T3.gold * 5 } };
-// 七张图都通关过；每天先打有目标元素的免费局，再花能量打目标里最缺的；star3：没打的图直接领
+// 七张图都通关过；每一局挑最缺的那种元素，有免费的先打免费的，都没有免费了再花能量；star3：没打的图直接领
 function farmDays(daily, targets, star3) {
   const have = {}, hit = {};
   let gold = 0;
-  const useful = cfg.stages.filter((s) => s.els.some((el) => targets.includes(el)));
   const worth = (s) => (s.els.filter((el) => targets.includes(el)).length * shardRun(s, 1)) / (s.time / 60 + ASSUME.menuOverheadMin);
   for (let d = 1; d <= 120; d++) {
     const free = new Set(cfg.stages.map((s) => s.n));
     let left = daily, energy = cfg.ENERGY.max;
     for (;;) {
-      const f = useful.filter((s) => free.has(s.n)).sort((a, b) => worth(b) - worth(a))[0];
-      const s = f || useful.slice().sort((a, b) => Math.min(...a.els.filter((el) => targets.includes(el)).map((el) => have[el] || 0)) - Math.min(...b.els.filter((el) => targets.includes(el)).map((el) => have[el] || 0)))[0];
+      const lack = targets.slice().sort((a, b) => (have[a] || 0) - (have[b] || 0));
+      const pickBest = (list) => list.sort((a, b) => worth(b) - worth(a))[0];
+      const f = lack.map((el) => pickBest(cfg.stages.filter((s) => s.els.includes(el) && free.has(s.n)))).find(Boolean);
+      const s = f || pickBest(cfg.stages.filter((x) => x.els.includes(lack[0])));
       const min = s.time / 60 + ASSUME.menuOverheadMin;
       if (left < min * 0.6) break;
       let mul = F.freeMul;

@@ -91,6 +91,9 @@ function own(T, a, b) {
   return out;
 }
 
+// [a, b) 里原表换挡的时间点也切开：两头对上了，中间也对得上
+const cuts = (T, a, b) => [a, ...T.map((s) => s.time).filter((t) => t > a && t < b), b];
+
 // 这一类怪的一段：每秒总血量、总经验跟原来的表一样
 function cast(T, a, b, kind, types) {
   const mix = perSpawn(types);
@@ -112,12 +115,14 @@ export function applyIntel(stage, id) {
   if (!INTEL[id] || !kinds) return stage;
   const T = stage.spawn, [w0, w1] = waveAt(stage), next = INTEL[id].counter;
   const calm = kinds[id].filter(([e]) => !isDasher(e));
+  const run = (a, b, kind, types) => { const c = cuts(T, a, b); return c.slice(1).map((t, i) => cast(T, c[i], t, kind, types)); };
+  const wave = run(w0, w1, next, kinds[next]);
+  wave[0].wave = next; // 进到这一段时提示一次
   const spawn = [
-    cast(T, 0, DASH.from, id, calm),
-    cast(T, DASH.from, 55, id, kinds[id]),
-    cast(T, 55, OPEN, id, kinds[id]),
+    ...run(0, DASH.from, id, calm),
+    ...run(DASH.from, OPEN, id, kinds[id]),
     ...own(T, OPEN, w0),
-    { ...cast(T, w0, w1, next, kinds[next]), wave: next },
+    ...wave,
     ...own(T, w1, Infinity),
   ];
   return { ...stage, intel: id, spawn };

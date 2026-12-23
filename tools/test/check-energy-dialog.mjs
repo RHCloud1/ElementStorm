@@ -27,7 +27,7 @@ const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive() && window.__ES.scene.getScene('Menu').cards, null, { timeout: 20000, polling: 100 });
-const info = () => page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { open: !!m.energyDialog, info: m.energyShortInfo, go: !!(m.energyGoBtn && m.energyGoBtn.visible), timers: m.energyTimers || 0, text: m.energyDialog ? m.energyDialog.list.find((o) => o.type === 'Text' && o.text.includes('关需要'))?.text : null, game: !!window.__ES.scene.getScene('Game')?.sys.isActive(), value: window.__EN.value }; });
+const info = () => page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { open: !!m.energyDialog, info: m.energyShortInfo, go: !!(m.energyGoBtn && m.energyGoBtn.visible), timers: m.energyTimers || 0, text: m.energyDialog ? m.energyDialog.list.find((o) => o.type === 'Text' && o.text.includes('点能量才掉碎片'))?.text : null, game: !!window.__ES.scene.getScene('Game')?.sys.isActive(), value: window.__EN.value }; });
 const at = (lx, ly) => page.evaluate(([lx, ly]) => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (lx * c.width) / 720, y: c.top + (ly * c.height) / 1280 }; }, [lx, ly]);
 
 try {
