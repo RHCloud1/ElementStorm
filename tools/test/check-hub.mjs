@@ -6,6 +6,7 @@
 //   袍子      四个招募角色各有自己的颜色（和原图不同、互相不同），进游戏的主角也是那个颜色
 //   返回键    弹窗 → 关弹窗；关卡列表 / 商城 / 研修 / 专精 → 回进来的那一页；主界面 → 交给外壳
 //   旧毛病    能量不够弹窗出现过一次后，再回主界面不会自己又弹出来
+//   刘海屏    模拟刘海和手势条，顶栏 / 底栏都让开
 // 用法（CI：tools/test/ci.sh）：node check-hub.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 hub-*.png
 /**
  * @module M12
@@ -282,6 +283,18 @@ try {
   await home();
   R.stale = await menu();
   A(!R.stale.energy && R.stale.view === 'home', `回主界面不重复弹能量不足 ${JSON.stringify(R.stale)}`);
+
+  // ---- 刘海 60 + 手势条 44（逻辑像素）：顶栏整个在刘海下面，底栏文字整个在手势条上面 ----
+  await page.evaluate(() => { window.__ES_SAFE = { top: 60, bottom: 44 }; window.__ES.scene.getScene('Menu').scene.restart(); });
+  await page.waitForTimeout(100);
+  await home();
+  await shot('home-notch');
+  await checkTexts('刘海屏主界面', 'Menu');
+  R.notch = await page.evaluate(() => {
+    const m = window.__ES.scene.getScene('Menu'), y = (o) => o.getWorldTransformMatrix().ty;
+    return { gear: Math.round(y(m.gearBtn) - 29), nav: Math.round(Math.max(...Object.values(m.navBtns).map((c) => Math.max(...c.list.filter((o) => o.type === 'Text').map((t) => t.getBounds().bottom))))) };
+  });
+  A(R.notch.gear >= 60 && R.notch.nav <= 1280 - 44, `刘海 / 手势条不挡按钮 ${JSON.stringify(R.notch)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); await shot('error').catch(() => {}); }
 
 async function checkPanel(name) {
