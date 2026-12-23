@@ -6,7 +6,7 @@
 // 技能摘要；长说明详情。只有确认才调用 onPick（界面不改构筑，写入都在 M02 UpgradeSystem）。
 // 触控：所有控件都要同一根手指在同一个控件上按下、抬起才算；滑出、移动过远、第二根手指、换层都作废；打开 / 换层后 ACCEPT_DELAY 内不接受。
 // 设计稿按 360 × 640 逻辑尺寸，画布 720 × 1280（×2）。测试读 this.layout（卡面）/ this.sheet（面板）/ this.hits（控件位置）。
-import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, LEVEL_COLORS } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { ROUTE_NAMES } from '../config/mains.js';
 import { DRAFT_TOOLS, PASSIVES } from '../config/upgrades.js';
@@ -195,8 +195,10 @@ export class LevelUpScene extends Phaser.Scene {
       const g = ctx.createLinearGradient(0, 0, w, h * 0.36);
       // 12-24 负责人：底色太深 → 整体提亮，并带一点等级色（没有等级的卡带元素色）
       const tint = frame === null ? hue : frame;
-      g.addColorStop(0, css(mixHex(0x1c2a48, tint, frame === 0xffffff ? 0.3 : 0.38)));
-      g.addColorStop(1, css(mixHex(0x22325a, tint, 0.2)));
+      // Lv1 白：混白会发亮发紫，改用中性深灰（负责人：白底太亮，要有点灰）；外框仍是白色
+      const white = frame === LEVEL_COLORS[0];
+      g.addColorStop(0, white ? '#474b54' : css(mixHex(0x1c2a48, tint, 0.38)));
+      g.addColorStop(1, white ? '#383c46' : css(mixHex(0x22325a, tint, 0.2)));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       // 左侧元素色光晕（椭圆 44% × 125%，中心 7% 50%）
@@ -222,7 +224,7 @@ export class LevelUpScene extends Phaser.Scene {
         rr(ctx, 1, 1, w - 2, h - 2, CARD_R);
         ctx.clip();
         rr(ctx, 4, 4, w - 8, h - 8, CARD_R - 3);
-        ctx.shadowColor = css(frame);
+        ctx.shadowColor = frame === LEVEL_COLORS[0] ? '#7d828d' : css(frame);
         ctx.shadowBlur = 30;
         ctx.lineWidth = 7;
         ctx.strokeStyle = css(frame);
