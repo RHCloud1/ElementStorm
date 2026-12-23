@@ -82,7 +82,7 @@ try {
     // 电「余震」：一排 12 只，弹跳 7+2=9 跳后分叉打剩下的
     const ch = give('chain');
     const line = [];
-    for (let i = 0; i < 12; i++) line.push(sp(90 + i * 55, 200));
+    for (let i = 0; i < 12; i++) line.push(sp(60, 60 + i * 45)); // 竖着排，都在屏幕里（只打看得见的怪）
     gs.update(0, 33); // 生成的怪下一帧才进网格
     ch._hit.clear();
     const f0 = ch.forkHits || 0;
