@@ -129,7 +129,7 @@ export class Flame extends WeaponBase {
   aim() {
     const { player, grid } = this.ctx;
     const L = this.length;
-    const near = grid.queryCircle(player.x, player.y, L, this._near);
+    const near = grid.queryCircle(player.x, player.y, L, this._near).filter((e) => !e.dead && inView(player, e)); // 只朝看得见的怪喷
     if (near.length === 0) {
       this.want = Math.atan2(player.facingY, player.facingX);
       return;
