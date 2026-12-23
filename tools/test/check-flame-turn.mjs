@@ -43,7 +43,7 @@ try {
     const gs = (F.gs = () => game.scene.getScene('Game'));
     F.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     F.tick = (sec) => { for (let i = Math.round(sec * 60); i > 0; i--) { F.t += DT; game.scene.update(F.t, DT); } };
-    // 重开一局，只留一把火：opt = { old 旧画法, fuse 融合配方, twin 双向, fx 画质, foes 靶子 }
+    // 重开一局，只留一把火：opt = { old 旧画法, fuse 融合配方, twin 双向, fx 画质, foes 靶子, walk 一直往右走 }
     F.setup = (opt = {}) => {
       Settings.setFx(opt.fx || 'high');
       game.scene.stop('Hud');
@@ -60,6 +60,8 @@ try {
       if (opt.twin) { const mod = w.mod; w.mod = function (k, d) { return k === 'twinCone' ? true : mod.call(this, k, d); }; }
       if (opt.old && g.elementArt.flames) g.elementArt.flames.able = false;
       w.aim = () => { w.want = F.want; };
+      const go = opt.walk ? { x: 1, y: 0 } : { x: 0, y: 0 };
+      g.inputCtl.getDirection = () => go;
       w.angle = w.want = F.want = -Math.PI / 4;
       F.w = w;
       F.hits = 0; F.dealt = 0;
@@ -105,6 +107,7 @@ try {
     { name: '旧 90°', opt: { old: true }, deg: 90 }, { name: '新 90°', opt: {}, deg: 90 },
     { name: '旧 180°', opt: { old: true }, deg: 180 }, { name: '新 180°', opt: {}, deg: 180 },
     { name: '新 小幅 25°', opt: {}, deg: 25 }, { name: '新 双向', opt: { twin: true }, deg: 90 }, { name: '新 冥焰（火暗）', opt: { fuse: 'fire+void' }, deg: 120 },
+    { name: '新 边走边转', opt: { walk: true }, deg: 90 },
     { name: '新 低画质', opt: { fx: 'low' }, deg: 120 },
   ].filter((r) => isNew || r.opt.old);
   const cells = [];

@@ -29,12 +29,18 @@ const PER_RAD = 16;     // 整条火转过 1 弧度留几团余火
 const KINDS = 4;        // fire-lick 的行 / 列
 const STAGES = 10;
 
-const { sin, cos, abs, min, max, floor, sqrt, hypot, atan2, exp, PI } = Math;
+const { sin, cos, abs, min, max, floor, hypot, atan2, exp, PI } = Math;
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-// 火冷下来往暗红走（只变淡的话，黄色叠在深蓝地面上会发青绿）。c 是原来的颜色，k = 0～1
-const cool = (c, k) => ((c >> 16) << 16) | (((c >> 8 & 255) * (1 - 0.55 * k)) << 8) | ((c & 255) * (1 - 0.6 * k));
+// 冷下来，k = 0～1。火色往暗红走（只变淡的话，黄色叠在深蓝地面上会发青绿）；染过的内焰只压暗，不变色
+const cool = (c, k) => {
+  if (c === 0xffffff) return 0xff0000 | ((255 - 140 * k) << 8) | (255 - 153 * k);
+  const m = 1 - 0.4 * k;
+  return (((c >> 16) * m) << 16) | (((c >> 8 & 255) * m) << 8) | ((c & 255) * m);
+};
 const wrap = (d) => { while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; return d; };
-const spread = (k) => min(1, 1.25 * k + 0.1); // 序列帧里有火的部分占多宽（根部窄、末端占满），只画这一块
+const each = (fn) => Array.from({ length: SEG + 1 }, (_, k) => fn(k / SEG));
+const AGE = each((k) => REACH * k ** BEND);          // 每段是多久以前喷出来的
+const SPREAD = each((k) => min(1, 1.25 * k + 0.1));  // 序列帧里有火的部分占多宽（根部窄、末端占满），只画这一块
 
 class FlameStream {
   constructor(flames) {
@@ -73,11 +79,11 @@ class FlameStream {
     let i = this.head, next = i, left = this.n, prev = a;
     const room = 0.8 * (length / SEG) / (wide / 2); // 相邻两段最多错开多少，免得内侧折叠
     for (let k = 0; k <= SEG; k++) {
-      const at = t - REACH * (k / SEG) ** BEND;
+      const at = t - AGE[k];
       while (left > 1 && log[i * 4] > at) { next = i; i = (i + HIST - 1) % HIST; left--; }
       const p = i * 4, q = next * 4, span = log[q] - log[p];
       const f = span > 0 ? max(0, min(1, (at - log[p]) / span)) : 1;
-      const m = room / spread(k / SEG);
+      const m = room / SPREAD[k];
       const d = log[p + 3] + (log[q + 3] - log[p + 3]) * f;
       old[k] = cut ? 0 : dir[k];
       dir[k] = prev = prev + max(-m, min(m, d - prev));
@@ -108,7 +114,7 @@ class FlameStream {
     const { vertices: V, uv: U, alphas: O, colors: C } = rope, c = this._c || (this._c = []);
     const a0 = this.dir[0];
     for (let k = 0; k <= SEG; k++) {
-      const s = k / SEG, w = spread(s), i = k * 4;
+      const s = k / SEG, w = SPREAD[k], i = k * 4;
       this.at(s * long, 0, c);
       const h = this.wide / 2 * wide * w, x = -h * sin(c[2]), y = h * cos(c[2]);
       V[i] = c[0] - x; V[i + 1] = c[1] - y;
