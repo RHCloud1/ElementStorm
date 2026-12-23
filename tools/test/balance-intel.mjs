@@ -1,8 +1,9 @@
 // 敌情实测（ES-INTEL-01，负责人 2026-12-24：「数量多血量少的怪为主，开局就应该选 aoe；怪少血厚就可以选光暗」「带突进的怪不能大量刷 不然难度太高」）：
 // 同一个种子、同一个机器人、同一套选卡，把每个起始元素放进 原刷怪表 / 虫潮 / 重甲 / 突袭 四种开局各打 100 秒，回答三个问题：
 //   1. 选对元素是不是更快（90 秒时的等级、击杀、打掉的血）；2. 选错是不是只慢一点（不会暴毙）；3. 突袭会不会比原来难太多（掉血、死亡率）。
-// 机器人：绕圈（半径 120、速度 60%）+ 预警圈里往外跑；升级先拿起始技能的升级卡，没有就拿第一张；选卡不暂停。首领、精英照常。
-// 用法（GitHub Actions balance.yml，groups=intel）：node balance-intel.mjs [url] [outDir] [seeds=6] [ids=laser] [stage=2] → intel-<id>.json / intel-<id>.md
+// 机器人（像真人那样边躲边打）：全速跑，每 0.1 秒看 16 个方向，挑 0.4 秒后离怪最远的那个，不危险的时候去捡经验；预警圈里往外跑。
+//   升级先拿起始技能的升级卡，没有就拿第一张；选卡不暂停。首领、精英照常。bot=circle：绕圈（半径 120、速度 60%，不躲普通怪），当「站着不太动」的下限看。
+// 用法（GitHub Actions balance.yml，groups=intel / intel-circle）：node balance-intel.mjs [url] [outDir] [seeds=6] [ids=laser] [stage=2] [bot=kite] → intel-<id>.json / intel-<id>.md
 /**
  * @module M10
  * @feature ES-BAL-11
@@ -21,6 +22,7 @@ const out = process.argv[3] || '.';
 const SEEDS = +(process.argv[4] || 6);
 const IDS = (process.argv[5] || 'laser').split(',').map((s) => s.trim()).filter(Boolean);
 const STAGE = +(process.argv[6] || 2);
+const BOT = process.argv[7] || 'kite';
 const LIMIT = 100;
 const KINDS = ['base', 'swarm', 'armor', 'rush'];
 fs.mkdirSync(out, { recursive: true });
@@ -61,7 +63,7 @@ async function runOne(id, kind, seed) {
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
   }, { id, kind, seed, stage: STAGE });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
-  return page.evaluate(async ({ limit, id }) => {
+  return page.evaluate(async ({ limit, id, bot }) => {
     const { isDasher } = await import('./src/config/intel.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.scene.pause();
@@ -78,12 +80,43 @@ async function runOne(id, kind, seed) {
     p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) hurt += Math.min(amount, hp0); return ok; };
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
-    let dealt = 0;
+    let dealt = 0, xpOut = 0, firstLv = null;
+    gs.combat.onKill((e) => { xpOut += e.xpValue || 0; });
     const dmg = gs.combat.damage.bind(gs.combat);
     gs.combat.damage = (e, v, o) => { const h0 = Math.max(0, e.hp); const r = dmg(e, v, o); dealt += Math.max(0, h0 - Math.max(0, e.hp)); return r; };
     const pick = (c) => (c.pairs ? c.pairs[0] : c.routes && c.routes.length > 1 ? { ...c, routes: undefined, route: c.routes[0].id, awaken: c.routes[0].cfg } : c);
     const dt = 1 / 30, marks = {};
-    let near = 0, frames = 0;
+    let near = 0, frames = 0, aliveHp = 0;
+    // 边躲边打：看 0.4 秒后的位置，离怪越近代价越大；顺路捡经验
+    const full = p.stats.moveSpeed || p.stats.speed || 200;
+    let cur = 0, wait = 0;
+    const kite = () => {
+      if (wait-- > 0) return dir;
+      wait = 2;
+      const near = [];
+      gs.enemies.pool.forEachActive((e) => { if (!e.dead && Math.abs(e.x - p.x) < 340 && Math.abs(e.y - p.y) < 340) near.push(e); });
+      const gems = [];
+      gs.xp.pool.forEachActive((g) => { const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < 420) gems.push(g); });
+      let best = 1e18, pickK = -1;
+      for (let k = -1; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2, s = k < 0 ? 0 : full * 0.4;
+        const x = p.x + Math.cos(a) * s, y = p.y + Math.sin(a) * s;
+        let c = k === cur ? 0 : 0.0004; // 少来回抖
+        for (const e of near) {
+          const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, (e.speed || 60) * 0.4);
+          const ex = e.x + (dx / d) * m, ey = e.y + (dy / d) * m;
+          const gap = Math.max(6, Math.hypot(ex - x, ey - y) - (e.radius || 20) - 20);
+          c += 1 / (gap * gap);
+        }
+        for (const q of gs.bosses.slams) { if (q.t < 0) continue; const d = Math.hypot(x - q.x, y - q.y); if (d < q.slam.radius + 30) c += 1; }
+        for (const g of gems) c -= 0.006 / (Math.hypot(g.x - x, g.y - y) + 90);
+        if (c < best) { best = c; pickK = k; }
+      }
+      cur = pickK;
+      if (pickK < 0) return { x: 0, y: 0 };
+      const a = (pickK / 16) * Math.PI * 2;
+      return { x: Math.cos(a), y: Math.sin(a) };
+    };
     while (run.time < limit && end === null) {
       const dx = p.x - ox, dy = p.y - oy, d = Math.hypot(dx, dy) || 1, radial = (120 - d) / 120;
       let mx = -dy / d + (dx / d) * radial, my = dx / d + (dy / d) * radial, speed = 0.6;
@@ -92,12 +125,13 @@ async function runOne(id, kind, seed) {
       for (const s of gs.bosses.slams) { if (s.t < 0) continue; const vx = p.x - s.x, vy = p.y - s.y, dd = Math.hypot(vx, vy); if (dd < s.slam.radius + 40) { danger = true; if (dd > 1) { ex += vx / dd; ey += vy / dd; } else ex += 1; } }
       if (danger) { mx = ex; my = ey; speed = 1; }
       const m = Math.hypot(mx, my) || 1;
-      dir = { x: (mx / m) * speed, y: (my / m) * speed };
+      dir = bot === 'kite' ? kite() : { x: (mx / m) * speed, y: (my / m) * speed };
       gs.snapT = 1e9;
       window.__gameUpdate.call(gs, 0, dt * 1000);
       while (gs.relicPending > 0) { gs.relicPending--; const cards = gs.relics.offer(3); if (cards.length) gs.relics.add(cards[0].id); else gs.xp.pending++; }
       let guard = 0;
       while (gs.xp.pending > 0 && guard++ < 20) {
+        if (firstLv === null) firstLv = +run.time.toFixed(1);
         const ch = u.choices(3);
         if (!ch.length) { gs.xp.pending = 0; break; }
         const own = ch.find((c) => c.id === id) || ch[0]; // 起始技能自己的升级 / 专精 / 觉醒卡优先
@@ -105,26 +139,26 @@ async function runOne(id, kind, seed) {
       }
       gs.xp.pending = 0;
       let n = 0;
-      gs.enemies.pool.forEachActive((e) => { if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
+      gs.enemies.pool.forEachActive((e) => { if (e.dead) return; if (run.time < 90) aliveHp += e.hp; if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
       near += n; frames++;
-      for (const t of [30, 60, 90]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), alive: gs.enemies.count };
+      for (const t of [30, 60, 90]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
     }
     Math.random = window.__realRandom;
-    return { death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
-  }, { limit: LIMIT, id });
+    return { firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
+  }, { limit: LIMIT, id, bot: BOT });
 }
 
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
 for (const id of IDS) {
   const samples = [];
   for (const kind of KINDS) for (let seed = 1; seed <= SEEDS; seed++) samples.push({ id, kind, seed, ...(await runOne(id, kind, seed)) });
-  let md = `| 起始 | 开局 | 死亡 | 30 秒等级 | 60 秒等级 | 90 秒等级 | 90 秒击杀 | 打掉的血 | 掉血 | 身边怪数 | 刷出 / 突进怪 |\n|---|---|---|---|---|---|---|---|---|---|---|\n`;
+  let md = `| 起始 | 开局 | 死亡 | 30 秒等级 | 60 秒等级 | 90 秒等级 | 90 秒击杀 | 杀出的经验 | 场上剩的血（平均） | 第一次升级 | 掉血 | 身边怪数 | 刷出 / 突进怪 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const kind of KINDS) {
     const L = samples.filter((s) => s.kind === kind), at = (t, k) => med(L.map((s) => s.marks[t]?.[k]));
-    md += `| ${id} | ${kind} | ${L.filter((s) => s.death !== null).length}/${L.length} | ${at(30, 'lv')} | ${at(60, 'lv')} | ${at(90, 'lv')} | ${at(90, 'kills')} | ${at(90, 'dealt')} | ${med(L.map((s) => s.hurt))} | ${med(L.map((s) => s.near))} | ${med(L.map((s) => s.spawned))} / ${med(L.map((s) => s.dashers))} |\n`;
+    md += `| ${id} | ${kind} | ${L.filter((s) => s.death !== null).length}/${L.length} | ${at(30, 'lv')} | ${at(60, 'lv')} | ${at(90, 'lv')} | ${at(90, 'kills')} | ${at(90, 'xp')} | ${med(L.map((s) => s.aliveHp))} | ${med(L.map((s) => s.firstLv))} | ${med(L.map((s) => s.hurt))} | ${med(L.map((s) => s.near))} | ${med(L.map((s) => s.spawned))} / ${med(L.map((s) => s.dashers))} |\n`;
   }
   console.log(md);
-  fs.writeFileSync(`${out}/intel-${id}.json`, JSON.stringify({ stage: STAGE, seeds: SEEDS, samples, errors: errs }, null, 1));
+  fs.writeFileSync(`${out}/intel-${id}.json`, JSON.stringify({ stage: STAGE, bot: BOT, seeds: SEEDS, samples, errors: errs }, null, 1));
   fs.writeFileSync(`${out}/intel-${id}.md`, md);
 }
 await browser.close();
