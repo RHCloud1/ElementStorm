@@ -18,7 +18,6 @@ import { intelFor } from '../config/intel.js';
 import { stageAt } from '../config/stages.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
-import { fxRand } from '../core/rng.js';
 import { Energy } from './energy.js';
 import { Save } from './save.js';
 import { Settings } from './settings.js';
@@ -104,7 +103,8 @@ export class ShardDrops {
     for (let i = 0; i < k; i++) {
       const s = this.pool.obtain();
       if (!s) return;
-      const a = -Math.PI / 2 + (i - (k - 1) / 2) * 0.62 + (fxRand() - 0.5) * 0.3, d = 54 + fxRand() * 34;
+      const j = (i * 0.618 + 0.3) % 1; // 散开得不整齐，但每次一样：飞到的时间（拾取声）可以复现
+      const a = -Math.PI / 2 + (i - (k - 1) / 2) * 0.62 + (j - 0.5) * 0.3, d = 54 + ((j * 2.7) % 1) * 34;
       const part = Math.floor(n / k) + (i < n % k ? 1 : 0);
       Object.assign(s, { t: -i * 0.03, x0: x, y0: y, dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.7, el, n: part, speed: PULL.start });
       s.setTexture(shardTex(this.gs, el)).setDisplaySize(34, 34).setPosition(x, y).setAlpha(1);
