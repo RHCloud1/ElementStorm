@@ -9,7 +9,6 @@ const styles = { ...ELECTRIC_STYLES, old: '旧版（像雨点的那个）' }, li
 let timers = [];
 const stop = () => { timers.forEach(clearTimeout); timers = []; };
 const at = (ms, k, arg) => timers.push(setTimeout(() => Sound.play(k, arg), ms));
-const saved = () => { try { const v = localStorage.getItem('es-electric'); return v === 'old' ? v : 'D'; } catch (e) { return 'D'; } };
 const play = async (s, what) => {
   stop(); Sound.on = true; Sound.unlock(); if (Sound.ctx.state !== 'running') await Sound.ctx.resume();
   Sound.elec = s; await Sound.loadElectric(s); Sound.last = {}; Sound.recent = {};
@@ -20,12 +19,10 @@ const play = async (s, what) => {
 };
 const draw = () => {
   list.replaceChildren(...Object.entries(styles).map(([s, name]) => {
-    const el = document.createElement('section'); el.className = saved() === s ? 'on' : '';
+    const el = document.createElement('section'); el.className = s === 'D' ? 'on' : '';
     const h = document.createElement('h2'); h.textContent = name; el.append(h);
     for (const [k, t] of [['zap', '连锁'], ['arc', '小电弧'], ['thunder', '落雷'], ['mix', '连续战斗']]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => play(s, k); el.append(b); }
-    const u = document.createElement('button'); u.className = 'use'; u.textContent = saved() === s ? '游戏里正在用' : '游戏里用这个';
-    u.onclick = () => { try { localStorage.setItem('es-electric', s); } catch (e) { /* 忽略 */ } document.getElementById('msg').textContent = '已设好，回到游戏就是这个音色'; draw(); };
-    el.append(u); return el;
+    const u = document.createElement('p'); u.textContent = s === 'D' ? '游戏里用的是这个' : '只供对比，游戏里不用'; el.append(u); return el;
   }));
 };
 draw();

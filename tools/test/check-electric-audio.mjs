@@ -18,6 +18,10 @@ const page = await browser.newPage(), errs = [], R = {};
 const A = (ok, m) => { if (!ok) errs.push('ASSERT: ' + m); };
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 try {
+  // 本机存过「旧版」、第一次下载又失败：游戏里仍要用上新录音
+  await page.addInitScript(() => { try { localStorage.setItem('es-electric', 'old'); } catch (e) { /* 忽略 */ } });
+  let failed = 0;
+  await page.route('**/electric-D-zap1.wav', (r) => (failed++ ? r.continue() : r.abort()));
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
   const res = await page.evaluate(async () => {
@@ -54,7 +58,8 @@ try {
     const loaded = Object.fromEntries(Object.entries(Sound.elecBufs.D || {}).map(([k, v]) => [k, v.length]));
     return { def, rows, state: Sound.ctx.state, loaded, kinds, now: burst('D'), old: burst('old') };
   });
-  Object.assign(R, res);
+  Object.assign(R, res, { zap1Requests: failed });
+  A(failed >= 2, `下载失败后会重试 ${failed}`);
   A(res.def === 'D' && res.loaded.zap === 3 && res.loaded.arc === 3 && res.loaded.thunder === 2, `默认音色素材都加载了 ${JSON.stringify(res.loaded)}`);
   for (const [k, r] of Object.entries(res.rows)) {
     A(r.attackMs < 8, `${k} 起音干脆 ${r.attackMs} ms`);
