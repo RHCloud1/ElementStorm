@@ -10,6 +10,7 @@ import { DEPTH } from '../config/game.js';
 import { ELEMENTS, TRAITS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_NODES = 60;
@@ -55,12 +56,12 @@ export class Toxnet extends WeaponBase {
     this.draw(dt);
   }
 
-  // 毒电针：范围内挑 seeds 个（没中毒的优先，其次层数少的）
+  // 毒电针：范围内（只挑屏幕里的）挑 seeds 个（没中毒的优先，其次层数少的）
   seed() {
     const { player, grid, combat } = this.ctx;
     const d = this.def;
-    const R = d.range * player.stats.areaMul;
-    const cand = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead);
+    const R = d.range * this.reach;
+    const cand = grid.queryCircle(player.x, player.y, R, this._near).filter((e) => !e.dead && inView(player, e));
     if (cand.length === 0) return;
     cand.sort((a, b) => (a.poison || 0) - (b.poison || 0) || rand() - 0.5);
     const dmg = this.stats.seedDamage * player.stats.damageMul;
@@ -83,19 +84,19 @@ export class Toxnet extends WeaponBase {
   weave() {
     const { player, grid, combat } = this.ctx;
     const d = this.def;
-    const R = d.range * player.stats.areaMul;
-    const LD = d.linkDist * player.stats.areaMul;
+    const R = d.range * this.reach;
+    const LD = d.linkDist * this.reach;
     const nodes = this._nodes;
     nodes.length = 0;
     for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
-      if (!e.dead && e.poison > 0) nodes.push(e);
+      if (!e.dead && e.poison > 0 && inView(player, e)) nodes.push(e);
       if (nodes.length >= MAX_NODES) break;
     }
     const links = this.links;
     links.length = 0;
     // 系绳：主角 ↔ 最近的中毒敌人
     let near = null;
-    let nd = (d.tether * player.stats.areaMul) ** 2;
+    let nd = (d.tether * this.reach) ** 2;
     for (const e of nodes) {
       const q = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (q < nd) { nd = q; near = e; }

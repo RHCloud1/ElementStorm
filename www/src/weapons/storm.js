@@ -33,7 +33,7 @@ export class Storm extends WeaponBase {
     const d = this.def;
     const s = this.stats;
     this.time += dt;
-    const R = s.radius * player.stats.areaMul;
+    const R = s.radius * this.area;
     const on = player.alive;
     for (const o of [this.cloud, this.ringA, this.ringB, this.edge]) o.setVisible(on);
     if (!on) return;

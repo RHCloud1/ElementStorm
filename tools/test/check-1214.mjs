@@ -81,7 +81,7 @@ report.hole = await page.evaluate(() => {
   const first = mk(px + 150, py);
   for (let i = 0; i < 10; i++) mk(px + 400 + (Math.random() - 0.5) * 40, py + (Math.random() - 0.5) * 40);
   // 在单独那只怪附近放两只"见证者"：一只在视界内（30 像素），一只在视界外（视界 + 50）
-  const h = v.stats.radius * gs.player.stats.areaMul * v.def.horizon;
+  const h = v.stats.radius * v.area * v.def.horizon;
   const inside = mk(px + 150, py + 30);
   const outside = mk(px + 150, py + h + 50);
   const out0 = { x: outside.x, y: outside.y };

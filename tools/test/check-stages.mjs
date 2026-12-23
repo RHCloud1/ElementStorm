@@ -110,10 +110,14 @@ R.clear = await page.evaluate(() => {
   for (let i = 0; i < 30; i++) gs.update(0, 33);
   const b = gs.bosses.boss;
   if (!b) return { error: 'no boss' };
+  const mob = gs.enemies.spawn('slime', gs.player.x + 300, gs.player.y + 300, 1e6); mob.speed = 0;
   gs.combat.damage(b, b.hp + 1, {});
   gs.update(0, 33);
+  const held = { sweep: gs.run.sweep, victory: gs.run.victory, left: gs.enemies.count > 0 }; // 首领死了还有怪：不通关（ES-SWEEP-01）
+  while (gs.enemies.count > 0) { const e = gs.enemies.list.find((x) => !x.dead); gs.combat.damage(e, e.hp + 1, {}); }
+  gs.update(0, 33);
   const save = JSON.parse(localStorage.getItem('es.save'));
-  return { victory: gs.run.victory, over: gs.run.over, unlocked: save.unlocked, best1: save.best[1], reward: gs.reward, run: save.run };
+  return { held, victory: gs.run.victory, over: gs.run.over, unlocked: save.unlocked, best1: save.best[1], reward: gs.reward, run: save.run };
 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/stage-clear.png` });

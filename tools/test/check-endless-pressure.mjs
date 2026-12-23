@@ -160,9 +160,9 @@ try {
   a.p20 = await page.evaluate((sw0) => {
     const gs = window.__ES.scene.getScene('Game');
     const at = gs.run.endlessAt || 0;
-    // 怪群那一帧刷出来的：同一时刻、同类型、离玩家距离相同
+    // 怪群那一帧刷出来的：同一时刻、同类型、方向是 20° 的整数倍（贴着屏幕边一圈，离玩家远近不一）
     const groups = {};
-    for (const r of window.__log) { const d = Math.round(Math.hypot(r.x, r.y)); const k = r.t.toFixed(3) + '|' + r.id + '|' + d; (groups[k] = groups[k] || []).push(r); }
+    for (const r of window.__log) { const g = Math.atan2(r.y, r.x) * 9 / Math.PI; if (Math.abs(g - Math.round(g)) > 0.01) continue; const k = r.t.toFixed(3) + '|' + r.id; (groups[k] = groups[k] || []).push(r); }
     const rings = Object.entries(groups).filter(([, v]) => v.length >= 10).map(([k, v]) => {
       const angs = v.map((r) => Math.atan2(r.y, r.x)).sort((p, q) => p - q);
       let gap = 0;

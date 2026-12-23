@@ -5,7 +5,7 @@
 // 12-13 新 Boss 的技能：ring 环形 / 螺旋弹幕、bolts 天雷预警圈、blink 瞬移、pull 引力、chill 弹幕减速、enrage 狂暴（多阶段）。
 // HUD 读取 this.boss（血条）、this.warnT 和 this.nextBossId（"BOSS 来袭"预告）。
 import { ELITE, BOSS, BOSS_SKILLS, TENACITY } from '../config/bosses.js';
-import { ENEMIES, enemyHpMul, enemyDmgMul } from '../config/enemies.js';
+import { ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
@@ -27,7 +27,7 @@ export class BossDirector {
     this.bossIndex = 0;
     this.boss = null;
     this.schedule = null;     // 关卡制：[{ at, id, final }]（GameScene 设置）；null = 每 BOSS.every 秒按 BOSS.order 循环
-    this.bossFinal = false;   // 当前 Boss 是不是关底 Boss（击败 = 通关）
+    this.bossFinal = false;   // 当前 Boss 是不是关底 Boss（击败 = 进入清场阶段，剩下的怪打完通关）
     this.warnT = 0;
     this.slams = [];
     this.shots = [];
@@ -70,8 +70,8 @@ export class BossDirector {
     const { run } = this.ctx;
     const t = run.time;
 
-    // 精英
-    if (t >= this.eliteFrom) {
+    // 精英（清场阶段不再刷新的）
+    if (t >= this.eliteFrom && !run.sweep) {
       this.eliteT -= dt;
       if (this.eliteT <= 0) {
         this.eliteT = randRange(ELITE.interval[0], ELITE.interval[1]) * (this.eliteMul || 1); // 灾变「精英频出」
@@ -103,14 +103,20 @@ export class BossDirector {
 
   // affixIds：指定词缀（成对精英轮换用）；不给 = 按关卡随机
   spawnElite(affixIds) {
-    const { spawner, enemies, run } = this.ctx;
+    const { spawner, run } = this.ctx;
     const { seg } = spawner.segmentAt(run.time);
     let type = spawner.pickType(seg);
     // 金属重装精英（ES-ACID-01）：开了金属混入的关卡里，精英有 METAL.eliteChance 换成铁甲重卫
     if (spawner.metalShare > 0 && rand() < METAL.eliteChance) type = METAL.elite;
-    const p = spawner.ringPoint();
+    const p = spawner.ringPoint(0, 0, SPAWN.elite);
+    return this.makeElite(type, p, affixIds);
+  }
+
+  // 在 p 处放一只精英（刷新用；清场阶段读档时也用它把剩下的精英放回来）
+  makeElite(type, p, affixIds) {
+    const { enemies, run } = this.ctx;
     const e = enemies.spawn(type, p.x, p.y, enemyHpMul(run.time) * ELITE.hpMul, enemyDmgMul(run.time) * ELITE.dmgMul);
-    if (!e) return;
+    if (!e) return null;
     e.elite = true;
     e.sizeMul = ELITE.sizeMul;
     e.radius *= ELITE.sizeMul;
@@ -123,6 +129,7 @@ export class BossDirector {
     e.frostFreeze = ten.frostFreeze;
     e.rim.setVisible(true);
     if (this.affixes) this.affixes.apply(e, affixIds); // 精英词缀（ES-ELITE-01）
+    return e;
   }
 
   spawnBoss(id = this.nextBossId) {
@@ -130,7 +137,7 @@ export class BossDirector {
     if (!id) return;
     this.bossFinal = this.nextBossFinal;
     this.bossIndex++;
-    const p = spawner.ringPoint();
+    const p = spawner.ringPoint(0, 0, SPAWN.boss);
     const hpMul = enemyHpMul(run.time) * (this.press ? this.press.bossHpMul(this.bossIndex - 1) : 1);
     const e = enemies.spawn(id, p.x, p.y, hpMul, enemyDmgMul(run.time));
     if (!e) return;
@@ -481,7 +488,7 @@ export class BossDirector {
     if (e.elite && this.affixes) this.affixes.onKill(e); // 分裂词缀
     if (e === this.boss) {
       this.boss = null;
-      if (this.bossFinal) this.ctx.run.victory = true; // 关底 Boss 被击败 → 通关（GameScene 结算）
+      if (this.bossFinal) this.ctx.run.sweep = true; // 关底首领被击败 → 清场阶段：不再出新怪，剩下的全打完才通关（systems/sweep.js）
       this.clearAttacks();
       for (let i = 0; i < BOSS.gemCount; i++) {
         const a = rand() * Math.PI * 2;

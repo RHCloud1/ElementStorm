@@ -26,6 +26,7 @@ import { ResonanceSystem } from '../systems/resonance.js';
 import { CodexTracker } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
+import { heroTex } from '../systems/hero-art.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
@@ -33,6 +34,7 @@ import { ENDLESS, FIRSTS } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EndlessPressure } from '../systems/endless-pressure.js';
 import { FirstTips } from '../systems/first-tips.js';
+import { Sweep } from '../systems/sweep.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 import { EliteAffixes } from '../systems/affixes.js';
@@ -113,7 +115,8 @@ export class GameScene extends Phaser.Scene {
       clears: 0,        // 本局一键清场次数（价格逐次上涨）
       clearCd: 0,       // 清场冷却
       bossKills: 0,
-      victory: false,   // 击败关底 Boss 时由 bosses.js 置 true
+      sweep: false,     // 关底首领已击败、正在清剩下的怪（bosses.js 置 true，systems/sweep.js）
+      victory: false,   // 剩下的怪也清完了 → 通关
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
     };
@@ -160,6 +163,7 @@ export class GameScene extends Phaser.Scene {
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (this.labCfg) return; if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
+    this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
     this.talentInfo = this.labCfg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
@@ -178,6 +182,7 @@ export class GameScene extends Phaser.Scene {
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
+    this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
     this.coins = new CoinSystem(this, this.player, this.run);
@@ -250,12 +255,12 @@ export class GameScene extends Phaser.Scene {
     const dir = this.inputCtl.getDirection();
     this.player.update(dt, dir);
 
-    this.spawner.update(dt, run.time);
+    if (!run.sweep) this.spawner.update(dt, run.time); // 清场阶段不再出新怪
     this.enemies.update(dt);
     this.relics.update(dt);
     this.bosses.affixes.update(dt);
     this.resonance.update(dt);
-    if (this.encounters) this.encounters.update(dt);
+    if (this.encounters && (!run.sweep || this.encounters.active)) this.encounters.update(dt); // 清场阶段：场上已有的事件点还能走进去，不出新的
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);
     this.actives.update(dt);
@@ -271,6 +276,7 @@ export class GameScene extends Phaser.Scene {
     this.coins.update(dt);
     this.updateAmbient(dt);
     if (run.clearCd > 0) run.clearCd -= dt;
+    this.sweep.update();
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
@@ -286,7 +292,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (run.victory) {
-      this.endRun(true); // 关底 Boss 被击败
+      this.endRun(true); // 关底首领和剩下的怪都清完了
       return;
     }
     // 进行中一局的快照（继续游戏）；宝箱掉落 / 被捡的那一帧立刻写盘（T-040）
@@ -335,6 +341,7 @@ export class GameScene extends Phaser.Scene {
     const run = this.run;
     if (!run.victory || run.endless) return false;
     run.victory = false;
+    run.sweep = false; // 继续刷怪
     run.over = false;
     run.endless = true;
     run.endlessMode = 'continue'; // 通关续战（和独立无尽分开记纪录，T-012）

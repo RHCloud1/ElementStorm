@@ -163,23 +163,27 @@ try {
     gs.weapons.owned.get('laser').update = () => {};
     const ch = B.skill('chain', 5);
     const r = { range: ch.dv('range'), bounce: ch.dv('bounceRange'), cd: ch.stats.cooldown, dmg: ch.stats.damage };
-    // 屏幕内 550 远（竖直方向，屏幕半高 640）先打；屏幕外 400（水平，半宽 360）后打
-    const off = B.dummy(400, 0, 1e9), on = B.dummy(0, 550, 1e9);
+    // 屏幕外 400（水平，半宽 360）在射程内也不打；屏幕内 460 远（竖直方向，屏幕半高 640）打得到
+    const off = B.dummy(400, 0, 1e9);
+    B.step(1);
+    ch._hit.clear();
+    r.offOnly = ch.firstTarget() === off;
+    const on = B.dummy(0, 460, 1e9);
     B.step(1);
     ch._hit.clear();
     r.firstPick = ch.firstTarget() === on ? 'onscreen' : ch.firstTarget() === off ? 'offscreen' : 'none';
     gs.enemies.releaseAll();
-    // 远端首击：一只 580 外（屏幕内）
-    const far = B.dummy(0, -580, 1e9);
+    // 远端首击：一只 460 外（屏幕内）
+    const far = B.dummy(0, -460, 1e9);
     ch.timer = 0;
     const h0 = far.hp;
     let t = null;
     for (let f = 0; f < 60 && t === null; f++) { B.step(1); if (far.hp < h0) t = +((f + 1) / 30).toFixed(2); }
     r.farFirstHit = t;
     gs.enemies.releaseAll();
-    // 实际跳数：一串 10 只（间距 200）
+    // 实际跳数：竖着一串 10 只（间距 184，都在屏幕里）
     const line = [];
-    for (let i = 0; i < 10; i++) line.push(B.dummy(120 + i * 200 * 0.7, (i % 2) * 140, 1e9));
+    for (let i = 0; i < 10; i++) line.push(B.dummy((i % 2) * 140, -560 + i * 120, 1e9));
     let hits = 0;
     const real = ch.hit.bind(ch);
     ch.hit = (...a) => { hits++; return real(...a); };
@@ -193,8 +197,8 @@ try {
     return r;
   });
   const C = R.chain;
-  A(C.range === 600 && C.bounce === 220 && C.cd === 0.6 && C.dmg === 40, `纯电 600 / 220 / 0.6 秒 / 40 ${JSON.stringify(C)}`);
-  A(C.firstPick === 'onscreen' && C.farFirstHit !== null, `电优先屏幕内、远端 580 首击 ${JSON.stringify(C)}`);
+  A(C.range === 480 && C.bounce === 220 && C.cd === 0.6 && C.dmg === 40, `纯电 480 / 220 / 0.6 秒 / 40 ${JSON.stringify(C)}`);
+  A(!C.offOnly && C.firstPick === 'onscreen' && C.farFirstHit !== null, `电只打屏幕内、远端 460 首击 ${JSON.stringify(C)}`);
   A(C.perCast <= 14.01, `每次施放命中不超过 2 链 × 7 ${C.perCast}`);
 
   // ---------- 4) 土：实测每秒伤害（一只贴身木桩，三段全中） ----------

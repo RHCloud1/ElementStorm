@@ -116,7 +116,7 @@ for (const tag of ['360x640', '390x844']) {
   const r = report[tag] || {};
   const a = (r.a && r.a.cards) || [];
   const items = (d) => (d || '').split(/\n|　/);
-  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc).join('|') === '伤害 15 → 19|范围 230 → 250' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值，最多两项（${a[0] && a[0].desc}）`);
+  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc).join('|') === '伤害 15 → 19|范围 220 → 235' && a[0].icon === 'skill', `${tag} 水 Lv3→4：配置相邻两档基础值，最多两项（${a[0] && a[0].desc}）`);
   A(a[1] && a[1].tag === '查看 ›' && a[1].desc.includes('融合') && a[1].desc.includes('腾出 1 格') && a[1].icon === 'fusion', `${tag} 多配方分组入口只写种数和代价方向（${a[1] && a[1].tag} / ${a[1] && a[1].desc}）`);
   A(a[2] && a[2].tag === '新被动' && a[2].hint === '不占技能格' && a[2].icon === 'passive', `${tag} 新被动：不占技能格、被动图标`);
   A(r.a && r.a.cap && r.a.cap.includes('在场已满'), `${tag} 满格原因单独说明（${r.a && r.a.cap}）`);

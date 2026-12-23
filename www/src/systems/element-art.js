@@ -258,7 +258,7 @@ export class ElementArt {
   }
 
   ice(w, p) {
-    const r = w.stats.orbit * p.stats.areaMul * w.mod('orbitMul', 1);
+    const r = w.stats.orbit * w.area * w.mod('orbitMul', 1);
     const flash = w.novaImg?.visible ? w.novaImg.alpha : 0;
     const t = this.t, x = p.x, y = p.y;
     const span = r * (1.96 + .09 * flash);
@@ -316,12 +316,13 @@ export class ElementArt {
       line(this.rim,s.x-7,s.y+3,s.x+2,s.y-6,2.4,0xffb646,.88);
       line(this.rim,s.x+2,s.y-6,s.x+7,s.y-4,1.6,0xffdd8c,.85);
     }
+    const half = 12 * w.def.spikeScale; // 刺底半宽，跟着岩刺大小走
     w.spikes.forEachActive(s => {
       if (s.t < 0) return;
       const x = s.x, y = s.y, k = s.alpha;
       const h = s.displayHeight*.83, lean = (s.flipX ? -1 : 1)*h*.21;
-      this.body.fillStyle(0x723c23,k).fillTriangle(x-12,y,x+lean,y-h,x+1,y-3);
-      this.body.fillStyle(0xd88738,k).fillTriangle(x+12,y,x+lean,y-h,x+1,y-3);
+      this.body.fillStyle(0x723c23,k).fillTriangle(x-half,y,x+lean,y-h,x+1,y-3);
+      this.body.fillStyle(0xd88738,k).fillTriangle(x+half,y,x+lean,y-h,x+1,y-3);
       line(this.rim,x+lean,y-h,x+1,y-3,1.7,0xffcd65,k);
       if (this.q > .5) {
         line(this.floor,x-16,y+3,x,y-1,2.6,0xffa833,k);

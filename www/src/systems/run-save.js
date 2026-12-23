@@ -2,7 +2,7 @@
 // 下次打开游戏在主菜单点"继续"就用 restore() 把这一局的构筑和进度恢复出来。
 // 存：关卡、主武器、时间 / 击杀 / 等级 / 经验 / 待选升级、本局金币 / 复活 / 清场次数、技能（等级、融合）、被消耗的元素、
 //     属性被动、生命、碰撞减伤、Boss 进度、场上没捡的宝箱（T-040：相对位置 + 剩余寿命 + 遗物标记）。
-//     不存场上的怪和其他掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）。
+//     不存场上的怪和其他掉落物（恢复后重新刷怪；正在打的 Boss 会马上重新出现）；只有关底首领死后的清场阶段存剩下的怪（systems/sweep.js）。
 import { PAIRS, pairByKey, triadByKey } from '../config/fusions.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { awakenDef, defaultRoute } from '../config/mains.js';
@@ -52,6 +52,7 @@ export function snapshot(gs) {
       calamity: run.calamity, // 灾变条目（ES-DIFF-01），旧快照没有 = 无
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
+      sweep: run.sweep || undefined, // 关底首领已击败、正在清场
       energyDone: run.energyDone || undefined, energyCost: run.energyCost || undefined, // T-013：本局已扣 / 已登记过能量（续局不再扣）
     },
     endlessT: gs.endlessT,
@@ -72,6 +73,7 @@ export function snapshot(gs) {
     contactDR: gs.player.contactDR || 0,
     bossIndex: bd.boss && !bd.boss.dead ? bd.bossIndex - 1 : bd.bossIndex, // 正在打的 Boss 恢复后重新出现
     eliteT: bd.eliteT,
+    sweep: gs.sweep ? gs.sweep.saveState() : undefined, // 清场阶段剩下的怪；旧快照没有 = 不在清场
   };
 }
 
@@ -204,6 +206,7 @@ export function restore(gs, snap) {
   p.contactDR = snap.contactDR || 0;
   gs.bosses.bossIndex = snap.bossIndex || 0;
   if (snap.eliteT !== undefined) gs.bosses.eliteT = snap.eliteT;
+  if (gs.sweep) gs.sweep.loadState(snap.sweep);
   if (run.endless) {
     gs.setupEndlessBosses(Math.max(60, (snap.bossIndex || 0) + 60));
     gs.endlessT = snap.endlessT ?? 60;

@@ -117,7 +117,7 @@ export class FxPorts {
   // ---------------- 冰 · 普通与专精共用冰阵（element-review-06 / frostSeal）----------------
   ice(w, p) {
     const art = this.art;
-    const r = w.stats.orbit * p.stats.areaMul * w.mod('orbitMul', 1);
+    const r = w.stats.orbit * w.area * w.mod('orbitMul', 1);
     const t = w.time || 0;
     const age = t - (w.lastImpact ?? -99);
     const P = this.pen.begin(DEPTH.shadow + 0.6);

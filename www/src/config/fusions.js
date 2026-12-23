@@ -52,7 +52,7 @@ export const PAIRS = [
   // { els: ['thunder', 'water'], host: 'chain', name: '水雷链', desc: '每跳潮湿敌人（可触发传导），弹跳 +3', mods: { targetsAdd: 3 }, dual: true },
   // 炎链（用户 12-12：火的主要效果就是爆炸，电火电到的就会爆炸）→ 每个被电到的敌人都炸开：半径 60 → 90、爆炸伤害 0.45 → 0.7
   { els: ['thunder', 'fire'],  host: 'chain', name: '炎链', desc: '伤害 ×2.4，被电到的每个敌人都会爆炸（范围伤害 + 点燃周围），弹跳 +2', mods: { targetsAdd: 2, bounceBurst: 90, burstMul: 0.7, boltColor: 0xff7a1a, boltCore: 0xffe0a0, boltEdge: 0x7a5cff }, dual: true, dmgMul: 2.4 }, // 闪电橙色（用户）
-  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×2.2，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 2.2, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
+  { els: ['thunder', 'light'], host: 'laser', name: '闪电束', desc: '射程 ×1.6，同时照射 3 个目标，伤害 ×1.6', mods: { rangeMul: 1.6, beamsAdd: 2, noTrait: true }, dmgMul: 1.6 },
   // 暗（虚空主武器）：第一版（用户 2026-12-12：组合要完善，不能有落单的技能，先有再改）
   // 暗系融合第二版（用户 12-12：暗的攻击形态不算特别好，融合时以其他元素的形态为主；除了光暗其他暗相关技能都不太好）→
   // 主体换成另一个元素的技能，暗加上最大生命百分比伤害（pctHp，每次命中；精英一半 / Boss 四分之一）+ 一个暗的特点；颜色主体色 + 暗紫点缀
@@ -88,7 +88,7 @@ export const PAIRS = [
   // 冰土 冻土（用户：范围减速 + 多次击中冻结）：岩盾 ← 霜棱环。身边常驻冻土减速；震地变冰震（更大、更频繁，叠寒冷 3 次冻结）；仍然挡伤害
   // 用户 2026-12-12：冻土频率略微降低、太强 → pulseMul 0.5→0.65（满级岩盾 3.2 秒 → 冰震约每 1.6 秒 改为约每 2.1 秒）
   { els: ['ice', 'earth'], host: 'guard', name: '冻土', desc: '身边冻土让敌人减速 40%；震地变冰震（范围略大、约每 2 秒一次），多次被震叠满寒冷冻结；碰撞减伤照常',
-    mods: { quakeRadiusMul: 1.12, pulseMul: 0.65, frostAura: 135, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
+    mods: { quakeRadiusMul: 1.12, pulseMul: 0.65, frostAura: 150, frostSlow: 0.4, quakeChill: 1 }, dual: true, dmgMul: 1.6 }, // 每次冰震叠 2 层寒冷，被震 2 次冻结
   // 冰火两重天（第一版）：领域每次结算先冰后火——冰打在灼烧的敌人身上触发融化 ×2，随后火又重新点燃，持续融化
   { els: ['ice', 'fire'], host: 'flame', name: '冰火两重天', desc: '冰火交织的喷射：冰命中灼烧的敌人触发融化（×2），随后再次点燃，持续融化；叠寒冷冻结，火焰更长，伤害 ×1.6',
     mods: { lengthMul: 1.15 }, dual: true, dmgMul: 1.6 },

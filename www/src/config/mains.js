@@ -39,8 +39,8 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'nova', route: 'defense', el: 'water', tag: '范围 · 击退 · 潮湿', unlock: { stage: 2 },
     awaken: [
-      { name: '连绵潮汐', desc: '每轮多一道水波，范围 ×1.2，伤害 ×1.2', mods: { wavesAdd: 1, radiusMul: 1.2 }, dmgMul: 1.2 },
-      { name: '怒涛', desc: '击退 ×1.6、范围 ×1.15，伤害 ×1.6', mods: { knockMul: 1.6, radiusMul: 1.15 }, dmgMul: 1.6 },
+      { name: '连绵潮汐', desc: '每轮多一道水波，范围 ×1.12，伤害 ×1.2', mods: { wavesAdd: 1, radiusMul: 1.12 }, dmgMul: 1.2 },
+      { name: '怒涛', desc: '击退 ×1.6、范围 ×1.08，伤害 ×1.6', mods: { knockMul: 1.6, radiusMul: 1.08 }, dmgMul: 1.6 },
     ],
     // 设计指导 §2 水的攻势（框架）
     alt: { route: 'offense', offer: false, awaken: [

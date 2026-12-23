@@ -16,6 +16,7 @@ import { GameOverScene } from './scenes/GameOverScene.js';
 import { CodexScene } from './scenes/CodexScene.js';
 import { TalentScene } from './scenes/TalentScene.js';
 import { CharacterSelectScene } from './scenes/CharacterSelectScene.js';
+import { ShopScene } from './scenes/ShopScene.js';
 import { installSettingsHooks } from './systems/settings.js';
 
 installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
@@ -33,7 +34,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene, ShopScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
@@ -52,9 +53,16 @@ window.__esBack = () => {
   }
   if (on('GameOver')) return true; // 必须在界面里选
   if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
-  if (on('CharacterSelect')) { sm.getScene('CharacterSelect').scene.start('Menu'); return true; }
-  if (on('Codex') || on('Talent')) { sm.getScene(on('Codex') ? 'Codex' : 'Talent').scene.start('Menu'); return true; }
-  if (on('WeaponSelect')) { sm.getScene('WeaponSelect').scene.start('Menu'); return true; }
-  if (on('Menu') && sm.getScene('Menu').settingsLayer) { sm.getScene('Menu').closeSettings(); return true; }
+  // 局外各页：先关弹窗，再回进来的那一页（ES-HUB-01）
+  for (const k of ['Shop', 'CharacterSelect']) {
+    if (!on(k)) continue;
+    const s = sm.getScene(k);
+    if (s.panel) s.closeBuy(); else s.scene.start('Menu');
+    return true;
+  }
+  if (on('Study')) { sm.getScene('Study').back(); return true; }
+  if (on('SpecPref')) { const s = sm.getScene('SpecPref'); s.scene.start(s.from); return true; }
+  for (const k of ['Codex', 'Talent', 'WeaponSelect']) if (on(k)) { sm.getScene(k).scene.start('Menu'); return true; }
+  if (on('Menu')) return sm.getScene('Menu').back();
   return false;
 };

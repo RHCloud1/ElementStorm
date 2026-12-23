@@ -8,6 +8,7 @@ import { ELEMENTS } from '../config/elements.js';
 import { WET_PRIORITY } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 
 export class ChainLightning extends WeaponBase {
   constructor(ctx) {
@@ -227,20 +228,17 @@ export class ChainLightning extends WeaponBase {
     this.skyCount = (this.skyCount || 0) + 1; // 测试脚本读取
   }
 
-  // 离玩家最近且还没被这一轮闪电打过的敌人
+  // 离玩家最近且还没被这一轮闪电打过的敌人。只打屏幕里的（负责人 12-24：还没看到怪就已经死了）
   firstTarget() {
     const { player, enemies } = this.ctx;
     let best = null;
-    const range = this.dv('range') * player.stats.areaMul; // 范围加成对所有技能生效
+    const range = this.dv('range') * this.reach;
     let bestD = Infinity;
-    // T-083：索敌 600 会超出屏幕半宽，优先屏幕内（可见）的目标，屏幕内没有再打屏幕外的
-    const view = this.ctx.scene.cameras.main.worldView;
     for (const e of enemies.list) {
-      if (e.dead || this._hit.has(e)) continue;
+      if (e.dead || this._hit.has(e) || !inView(player, e)) continue;
       const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (d0 > range * range) continue;
-      let d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
-      if (!view.contains(e.x, e.y)) d += 1e12;
+      const d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
       if (d < bestD) {
         bestD = d;
         best = e;
@@ -250,11 +248,12 @@ export class ChainLightning extends WeaponBase {
   }
 
   nextTarget(x, y) {
-    const near = this.ctx.grid.queryCircle(x, y, this.dv('bounceRange') * this.ctx.player.stats.areaMul * this.ctx.combat.traits.arcMul, this._near); // arcMul：电研修特性（T-044）
+    const { player, grid, combat } = this.ctx;
+    const near = grid.queryCircle(x, y, this.dv('bounceRange') * this.reach * combat.traits.arcMul, this._near); // arcMul：电研修特性（T-044）
     let best = null;
     let bestD = Infinity;
     for (const e of near) {
-      if (e.dead || this._hit.has(e)) continue;
+      if (e.dead || this._hit.has(e) || !inView(player, e)) continue;
       const d0 = (e.x - x) ** 2 + (e.y - y) ** 2;
       const d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
       if (d < bestD) {

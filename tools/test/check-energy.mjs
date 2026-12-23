@@ -44,12 +44,15 @@ const die = async () => {
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
   return page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return { line: go.energyLine ? go.energyLine.text : null }; });
 };
+// 关卡卡片在「全部关卡」页（ES-HUB-01：默认进主界面）
+const stages = async () => { await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.cards = null; m.scene.start('Menu', { view: 'stages' }); }); await menuUp(); };
 const toMenu = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Game').toMenu(); }); await menuUp(); };
 
 try {
   await page.goto(url);
   await menuUp();
   await page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); const { Save } = await import('./src/systems/save.js'); window.__EN = Energy; window.__S = Save; Save.data.gold = 50000; });
+  await stages();
   report.fresh = await page.evaluate(() => ({ value: window.__EN.value, card1: window.__ES.scene.getScene('Menu').cards[0].energyCost }));
 
   // 第一关首通前：不扣、不返
@@ -59,7 +62,7 @@ try {
   report.s1.menu = await val();
 
   // 第一关首通 → 第一关重玩 10、第二关首战免费
-  await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.restart(); }); // 场景复用实例：清掉旧卡片再等新的
+  await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/energy-menu.png` });
@@ -124,7 +127,7 @@ try {
   });
 
   // 不够 10 点：说明 + 免费挑战无尽；新关首战免费照样能进
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); e.last = e.at; e.gap = null; window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.restart(); }); // 场景复用实例：清掉旧卡片再等新的
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); e.last = e.at; e.gap = null; window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   report.short = await page.evaluate(() => {
     const m = window.__ES.scene.getScene('Menu');

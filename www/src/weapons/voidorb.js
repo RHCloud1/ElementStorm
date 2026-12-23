@@ -13,6 +13,7 @@ import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
@@ -69,11 +70,11 @@ export class VoidOrb extends WeaponBase {
 
   nearest() {
     const { player, enemies } = this.ctx;
-    const range = this.dv('range') * player.stats.areaMul;
+    const range = this.dv('range') * this.reach;
     let best = null;
     let bestD = range * range;
     for (const e of enemies.list) {
-      if (e.dead) continue;
+      if (e.dead || !inView(player, e)) continue;
       const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -94,7 +95,7 @@ export class VoidOrb extends WeaponBase {
       const e = list[(rand() * list.length) | 0];
       if (e.dead) continue;
       const d = Math.hypot(e.x - player.x, e.y - player.y);
-      if (d < HOLE_MIN || d > this.dv('range')) continue;
+      if (d < HOLE_MIN || d > this.dv('range') || !inView(player, e)) continue;
       const n = grid.queryCircle(e.x, e.y, 120, tmp).length;
       if (n > bestN) { bestN = n; best = e; }
     }

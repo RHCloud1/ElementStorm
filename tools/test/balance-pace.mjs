@@ -148,8 +148,9 @@ for (const id of IDS) {
             P.gems.push(n); P.ground.push(+(v * p.stats.xpMul / run.xpNext).toFixed(1));
             P.nextMark += 30;
           }
+          if (P.bossKill === null && run.sweep) P.bossKill = +run.time.toFixed(1); // 关底首领死 → 清场（ES-SWEEP-01），清完才算通关
           if (P.end) {
-            if (P.end.victory) P.bossKill = +run.time.toFixed(1); else P.death = +run.time.toFixed(1);
+            if (P.end.victory) P.bossKill = P.bossKill ?? +run.time.toFixed(1); else P.death = +run.time.toFixed(1);
             return true;
           }
           if (run.time >= P.limit) return true;

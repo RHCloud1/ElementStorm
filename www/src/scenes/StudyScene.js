@@ -13,6 +13,7 @@ import { STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, study
 import { MATERIALS, firstTierMinute } from '../config/endless.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
+import { pageBackdrop, takeOpts } from './hub-kit.js';
 
 const TOP = 352;
 const ROW_H = 98;
@@ -28,13 +29,17 @@ export class StudyScene extends Phaser.Scene {
     super('Study');
   }
 
+  init(data) {
+    this.from = takeOpts(this, data).from || 'Menu'; // 从哪一页进来的，返回回哪一页
+  }
+
   create() {
     const cx = GAME_WIDTH / 2;
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
+    pageBackdrop(this);
     this.add.text(cx, 64, '元 素 研 修', { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
     const back = this.add.text(20, 64, '‹ 返回', { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, padding: { x: 16, y: 12 } })
       .setOrigin(0, 0.5).setDepth(60).setInteractive({ useHandCursor: true }); // 盖在详情遮罩上面：详情开着时返回 = 关详情
-    this.press(back, () => { if (this.detail) this.closeDetail(); else this.scene.start('Menu'); });
+    this.press(back, () => { this.back(); });
     this.wallet = this.add.text(cx, 122, '', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
     // 材料库存 + 来源（T-015：研究院先显示三种材料与来源）
     const g = this.add.graphics();
@@ -59,6 +64,11 @@ export class StudyScene extends Phaser.Scene {
     this.detailLayer = [];
     this.lockUntil = 0;
     this.render();
+  }
+
+  // 返回：先关详情，再回进来的那一页（安卓返回键也走这里）
+  back() {
+    if (this.detail) this.closeDetail(); else this.scene.start(this.from);
   }
 
   // 按下和抬起都在同一个对象上才算一次点击（滑出去 / 取消不算）

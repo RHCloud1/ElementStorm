@@ -6,6 +6,7 @@ import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const BLOBS = 13;
@@ -47,6 +48,7 @@ export class Mudslide extends WeaponBase {
     const { player, enemies } = this.ctx;
     const bins = new Array(8).fill(0);
     for (const e of enemies.list) {
+      if (e.dead || !inView(player, e)) continue;
       const dx = e.x - player.x;
       const dy = e.y - player.y;
       if (dx * dx + dy * dy > 500 * 500) continue;
@@ -87,7 +89,7 @@ export class Mudslide extends WeaponBase {
     const { player, grid, combat } = this.ctx;
     const d = this.def;
     const area = player.stats.areaMul;
-    const travel = d.travel * area;
+    const travel = d.travel * this.reach;
     const dmg = this.stats.damage * player.stats.damageMul;
     this.waves.forEachActive((w) => {
       w.dist += d.speed * dt;

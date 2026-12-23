@@ -55,7 +55,7 @@ export class Orbit extends WeaponBase {
   // 冰潮环：寒潮——一圈快速扩散的冰波，范围内敌人先潮湿、再吃冰元素命中 → 冻结反应
   frostNova(player) {
     const { grid, combat, scene } = this.ctx;
-    const R = this.mod('novaRadius', 220) * player.stats.areaMul;
+    const R = this.mod('novaRadius', 220) * this.area;
     const dmg = this.stats.damage * player.stats.damageMul * 0.6;
     for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
       if (e.dead) continue;
@@ -82,8 +82,8 @@ export class Orbit extends WeaponBase {
     const st = this.stats;
     const ps = player.stats;
     const count = Math.min(MAX_SHARDS, st.count + ps.projectileBonus + this.mod('countAdd', 0));
-    const orbit = st.orbit * ps.areaMul * this.mod('orbitMul', 1);
-    const scale = 1.15 * Math.sqrt(ps.areaMul) * this.mod('sizeMul', 1);
+    const orbit = st.orbit * this.area * this.mod('orbitMul', 1);
+    const scale = this.def.shardScale * Math.sqrt(this.area) * this.mod('sizeMul', 1);
     const hitR = this.def.shardRadius * scale;
     const dmg = st.damage * ps.damageMul;
     this.time += dt;
@@ -241,7 +241,7 @@ export class Orbit extends WeaponBase {
     }
     this.lanceT -= dt;
     if (this.lanceT > 0 || !player.alive || count < 2) return;
-    const R = this.mod('lanceRange', 320) * player.stats.areaMul;
+    const R = this.mod('lanceRange', 320) * this.area;
     let best = null;
     let bestD = R;
     for (const e of grid.queryCircle(player.x, player.y, R, this._near)) {
@@ -260,7 +260,7 @@ export class Orbit extends WeaponBase {
   shatter(x, y, ang, dmg) {
     const { grid, combat } = this.ctx;
     const n = this.mod('fanCount', 5);
-    const len = this.mod('fanLen', 170) * this.ctx.player.stats.areaMul;
+    const len = this.mod('fanLen', 170) * this.area;
     const spread = 0.9;
     const cand = grid.queryCircle(x, y, len + 20, this._near).filter((e) => !e.dead);
     const used = new Set();

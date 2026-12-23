@@ -11,6 +11,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
 import { Sound } from '../systems/sound.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 import { timeToContact } from '../core/math.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -118,7 +119,7 @@ export class Flame extends WeaponBase {
   }
 
   get length() {
-    return this.stats.length * this.ctx.player.stats.areaMul * this.mod('lengthMul', 1);
+    return this.stats.length * this.area * this.mod('lengthMul', 1);
   }
 
   get half() {
@@ -129,7 +130,7 @@ export class Flame extends WeaponBase {
   aim() {
     const { player, grid } = this.ctx;
     const L = this.length;
-    const near = grid.queryCircle(player.x, player.y, L, this._near);
+    const near = grid.queryCircle(player.x, player.y, L, this._near).filter((e) => !e.dead && inView(player, e)); // 只朝看得见的怪喷
     if (near.length === 0) {
       this.want = Math.atan2(player.facingY, player.facingX);
       return;
@@ -380,7 +381,7 @@ export class Flame extends WeaponBase {
         const aim = this.mod('expEmberThreat', 0) ? this.threatAngle(player, grid) : this.angle;
         this.emberArc = {
           x: player.x, y: player.y - 8, a: aim, half: this.mod('emberHalf', 0.873),
-          r: this.stats.length * player.stats.areaMul * this.mod('emberDist', 0.5),
+          r: this.stats.length * this.area * this.mod('emberDist', 0.5),
           life: this.mod('emberLife', 1.6), maxLife: this.mod('emberLife', 1.6),
           seen: new Map(), hit: new Set(),
         };

@@ -98,16 +98,17 @@ export class FusionHues {
   // 土融合：地刺保留（冻土是冰刺 → 补土黄；毒 / 暗是土刺 → 补毒绿 / 紫）
   spikes(w, p) {
     const g = this.ink, f = this.ground, t = this.art.t;
+    const m = w.def.spikeScale;
     const [c, hi] = w.fused === 'ice' ? [CLAY, CLAY_HI] : w.fused === 'poison' ? [0x7fd01c, 0xd2ff6a] : w.fused === 'void' ? [VIOLET, 0xd9a6ff] : [w.palette.accent, w.palette.core];
     w.spikes.forEachActive((s) => {
       if (s.t < 0) return;
       const k = s.alpha, h = s.displayHeight * 0.8;
-      f.fillStyle(c, 0.5 * k).fillEllipse(s.x, s.y + 2, 38, 16);
-      g.fillStyle(c, 0.85 * k).fillTriangle(s.x + 1, s.y - h, s.x + 9, s.y - 1, s.x + 2, s.y - 3); // 一侧刺面染成第二种颜色，另一侧保留原色
+      f.fillStyle(c, 0.5 * k).fillEllipse(s.x, s.y + 2, 38 * m, 16 * m);
+      g.fillStyle(c, 0.85 * k).fillTriangle(s.x + 1, s.y - h, s.x + 9 * m, s.y - 1, s.x + 2, s.y - 3); // 一侧刺面染成第二种颜色，另一侧保留原色
       g.lineStyle(1.6, hi, 0.95 * k).lineBetween(s.x + 1, s.y - h, s.x + 2, s.y - 3);
     });
     if (w.fused === 'ice') { // 冻土的冰阵常驻：阵边转一圈土黄断弧
-      const r = w.mod('frostAura', 135) * p.stats.areaMul;
+      const r = w.mod('frostAura', 150) * w.area;
       dashes(f, p.x, p.y, r + 4, 8, 0.42, t * 0.35, 5, 0xc98a3d, 0.85);
       dashes(f, p.x, p.y, r - 12, 8, 0.2, -t * 0.5, 2.4, CLAY_HI, 0.85);
     }
@@ -133,7 +134,7 @@ export class FusionHues {
 
   // 雷霆风暴：闪电圈里侧的蓝色水环
   rainRing(w, p) {
-    const g = this.art.floorAdd, t = this.art.t, R = w.stats.radius * p.stats.areaMul;
+    const g = this.art.floorAdd, t = this.art.t, R = w.stats.radius * w.area;
     dashes(g, p.x, p.y, R * 0.86, 4, 1.15, -t * 1.1, 10, SEA, 0.36);
     dashes(g, p.x, p.y, R * 0.86 + 5, 4, 0.9, -t * 1.1 + 0.15, 2.2, SEA_HI, 0.7);
     dashes(g, p.x, p.y, R * 0.55, 3, 0.9, t * 1.4, 4, SEA, 0.4);

@@ -83,7 +83,7 @@ try {
   report.offscreen = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const p = gs.player;
-    const far = gs.enemies.spawn('slime', p.x + 700, p.y, 1e6); far.speed = 0;
+    const far = gs.enemies.spawn('slime', p.x + 600, p.y, 1e6); far.speed = 0;
     const near = gs.enemies.spawn('slime', p.x + 100, p.y, 1e6); near.speed = 0;
     gs.update(0, 16);
     const r = { far: far.visible, near: near.visible, count: gs.enemies.offscreen };

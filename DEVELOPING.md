@@ -117,11 +117,13 @@ www/
       enemies.js / bosses.js / stages.js   怪物数值与抗性 / Boss 技能 / 关卡主题与刷怪表、元素环境
       upgrades.js / pickups.js / economy.js 被动、道具、金币与价格
       palette.js        自动生成（tools/art/palette.py），不要手改
-    core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js、rng.js（逻辑 / 表现随机）
+    core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js、rng.js（逻辑 / 表现随机）、view.js（屏幕范围：inView / edgeDist）
     entities/player.js  属性重算、受伤、护盾、contactDR
     systems/            各管一件事（下面详述）
     weapons/            每个技能一个类，继承 WeaponBase
-    scenes/             Boot / Menu / WeaponSelect / Game / Hud / LevelUp / Pause / GameOver / Debug
+    scenes/             Boot / Menu / Shop / CharacterSelect / WeaponSelect / SpecPref / Study / Talent / Codex / Game / Hud / LevelUp / Pause / GameOver / Debug
+      MenuScene.js      主界面（ES-HUB-01，默认）+ 关卡列表（start('Menu', { view: 'stages' })）：开局、能量不足、确认弹窗；画面在 HomeView / StageView，
+                        弹窗在 hub-panels，公共零件在 hub-kit（底图、钱包条、金按钮、弹窗底板），运行时画的图标在 hub-icons；商城 ShopScene 和角色页共用 WalletScene 的确认框
       PauseScene.js     T-032 两个页签：本局技能（格子复用 SkillBar，select(key) 原位展开说明 + ledger 占比）/ 战斗设置；tap() = 同对象按下松开才成交，放弃二次确认
       HudScene.js       顶栏（v4）、清场 / 主动 / 暂停按钮；bindTap = 按下松开同一热区才成交（T-029），hitButton 给摇杆排除用同一形状；
                         松开事件转给摇杆（T-036）；安全区挪位 topDy / bottomShift
@@ -187,7 +189,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - `noTrait`：不施加元素特性。
   - `rawKnock`：击退已经按像素算好，不再乘元素击退倍率。
   - `stunMul`：土的眩晕倍数。
-- 范围类数值要乘 `player.stats.areaMul`，冷却乘 `player.stats.cooldownMul`（范围加成对所有技能生效）。
+- 范围：大小类（半径、宽度、特效）乘 `this.area`，射程 / 索敌距离乘 `this.reach`；冷却乘 `player.stats.cooldownMul`。`area` 按技能自己的 `def.areaGrow`（默认 1）吃「技能范围」加成，`reach` 只吃一半（`REACH_GROW`）。画特效也用 `w.area`，不要直接读 `player.stats.areaMul`，否则画面和判定对不上。
+- 只打看得见的怪：选目标用 `core/view.js` 的 `inView(player, e)`，往外飞 / 照的东西用 `edgeDist(ux, uy)` 截在屏幕边（负责人 12-24：还没看到怪就已经死了）。测试里的靶子也要摆在屏幕内（横向 ±360、纵向 ±640）。
 - 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
 - 可以直接继承别的技能复用逻辑。例：`Tempest extends Tornado`，构造时传 `super(ctx, 'tempest')`。
@@ -263,6 +266,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 怪物数值和元素抗性（`elementMul`）在 `config/enemies.js`。行为写在怪物的 `behavior: { type: ranged | exploder | charger | blink, … }` 字段里，执行在 `behaviors.js`；没有这个字段就是普通追击。
 - Boss 技能在 `config/bosses.js BOSS_SKILLS`，类型有 `ring`、`bolts`、`blink`、`pull`、`chill`、`enrage`，执行在 `systems/bosses.js`。
 - 关卡在 `config/stages.js`：地面贴图、氛围粒子、刷怪表、倍率、Boss 时间表、`elementBias`。
+- 刷怪位置：`config/enemies.js SPAWN`——贴着屏幕边外 60 像素刷（精英 90、首领 150），走远了超过 320 像素就挪回边上（`Spawner.edgePoint` / `recycle`）。
+- 通关：关底首领倒下后停止刷怪，**清完场上的怪才算通关**（`systems/sweep.js`，ES-SWEEP-01）；HUD 首领血条换成「剩下的敌人」。
 - 新怪要有元素抗性或弱点，并在开局横幅里预告。
 
 ### 6.8 测试面板（只在测试版）

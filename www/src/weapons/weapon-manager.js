@@ -160,15 +160,16 @@ export class WeaponManager {
   update(dt) {
     const p = this.ctx.player;
     for (const w of this.owned.values()) {
-      // 技能词缀（ES-AFFIX-01）：这个技能更新期间玩家属性换成带词缀倍率的那份（中途 recalc 过就不换回旧的）
-      const base = w.affix ? p.stats : null;
-      if (base) p.stats = w.affixStats(base);
+      // 技能词缀（ES-AFFIX-01）和范围成长：这个技能更新期间玩家属性换成它自己的那份（中途 recalc 过就不换回旧的）
+      const base = p.stats;
+      const own = w.ownStats(base);
+      p.stats = own;
       try {
         keepGale(w, this.ctx);
         w.update(dt);
         if (w.absorbed) for (const a of w.absorbed) a.update(dt); // 被吸收的技能继续生效
       } finally {
-        if (base && p.stats === w._afStats) p.stats = base;
+        if (p.stats === own) p.stats = base;
       }
     }
   }

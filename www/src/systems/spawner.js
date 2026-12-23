@@ -1,6 +1,6 @@
-// 刷怪：按刷怪表（关卡的 spawn，默认 SPAWN_TABLE）在屏幕外的圆环上生成敌人；把跑太远的敌人挪到玩家前方。
-import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN_MARGIN, RECYCLE_FACTOR } from '../config/enemies.js';
-import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
+// 刷怪：按刷怪表（关卡的 spawn，默认 SPAWN_TABLE）贴着屏幕边外面一圈生成敌人；把跑太远的敌人挪到玩家前方。
+import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
+import { HALF_W, HALF_H, edgeDist } from '../core/view.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
@@ -15,8 +15,6 @@ export class Spawner {
     this.rateMul = 1;         // 关卡刷怪倍率
     this.waveMul = 1;         // 无尽高压波 / 喘息期（systems/endless-pressure.js）
     this.press = null;        // 无尽压力分段：按份额把普通刷怪换成远程 / 金属 / 突进怪
-    this.ringRadius = Math.hypot(GAME_WIDTH / 2, GAME_HEIGHT / 2) + SPAWN_MARGIN;
-    enemies.recycleDist = this.ringRadius * RECYCLE_FACTOR;
     enemies.onRecycle = (e) => this.recycle(e);
   }
 
@@ -59,16 +57,25 @@ export class Spawner {
     return seg.types[0][0];
   }
 
-  // 圆环上的随机点；biasX/biasY 不为 0 时偏向该方向（玩家前方）
-  ringPoint(biasX = 0, biasY = 0) {
-    let angle = rand() * Math.PI * 2;
+  // 屏幕边外面 margin 像素那一圈上的随机点；biasX/biasY 不为 0 时偏向该方向（玩家前方）
+  ringPoint(biasX = 0, biasY = 0, margin = SPAWN.margin) {
+    const p = this.player;
     if (biasX !== 0 || biasY !== 0) {
-      angle = Math.atan2(biasY, biasX) + randRange(-0.9, 0.9);
+      const a = Math.atan2(biasY, biasX) + randRange(-0.9, 0.9);
+      return this.edgePoint(a, margin);
     }
-    return {
-      x: this.player.x + Math.cos(angle) * this.ringRadius,
-      y: this.player.y + Math.sin(angle) * this.ringRadius,
-    };
+    const w = HALF_W + margin, h = HALF_H + margin;
+    const ends = rand() < SPAWN.ends;            // 上下两边 / 左右两边
+    const side = rand() < 0.5 ? -1 : 1;
+    const k = rand() * 2 - 1;                    // 沿着这条边的位置
+    return ends ? { x: p.x + k * w, y: p.y + side * h } : { x: p.x + side * w, y: p.y + k * h };
+  }
+
+  // 从主角朝 angle 方向看过去，屏幕边外面 margin 像素处的点
+  edgePoint(angle, margin = SPAWN.margin) {
+    const ux = Math.cos(angle), uy = Math.sin(angle);
+    const d = edgeDist(ux, uy, margin);
+    return { x: this.player.x + ux * d, y: this.player.y + uy * d };
   }
 
   spawnFrom(seg, hpMul) {
@@ -77,8 +84,8 @@ export class Spawner {
     if (this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
     else if (this.press) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
     const def = ENEMIES[typeId];
-    const pt = this.ringPoint();
     const n = def.group || 1;
+    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 ? SPAWN.groupPad : 0));
     for (let i = 0; i < n; i++) {
       if (this.enemies.count >= this.enemies.pool.max) return;
       const ox = n > 1 ? randRange(-40, 40) : 0;
@@ -94,7 +101,7 @@ export class Spawner {
 
   recycle(e) {
     const p = this.player;
-    const pt = this.ringPoint(p.facingX, p.facingY);
+    const pt = this.ringPoint(p.facingX, p.facingY, e.boss ? SPAWN.boss : e.elite ? SPAWN.elite : SPAWN.margin);
     e.x = pt.x;
     e.y = pt.y;
     e.kbX = 0;
