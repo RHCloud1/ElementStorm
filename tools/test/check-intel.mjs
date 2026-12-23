@@ -185,10 +185,9 @@ try {
       const e = fill(id, 5, 24).find((x) => x.typeId === 'slime');
       return [e.typeId, e.sizeMul, hit(e, 'light'), hit(e, 'ice'), hit(e, 'fire')];
     });
-    // 突袭：场上够多了先不来，少了再来；虫潮不管
-    const wave = (id, have) => { fill(id, 40, 0); for (let i = 0; i < have; i++) gs.enemies.spawn('slime', p.x + 500, p.y + 300, 1); sp.acc = 3; sp.seg = null; sp.update(1 / 30, 40); return gs.enemies.count - have; };
-    const crowd = I.INTEL.rush.crowd;
-    r.crowd = [wave('rush', crowd), wave('rush', crowd - 2) > 0, wave('swarm', crowd) > 0];
+    // 开局场上满 CROWD 只先不来，少了再来；90 秒以后、原来的刷怪表不管
+    const wave = (id, t, have) => { gs.enemies.releaseAll(); sp.table = id ? I.applyIntel(stageAt(2), id).spawn : stageAt(2).spawn; for (let i = 0; i < have; i++) gs.enemies.spawn('slime', p.x + 500, p.y + 300, 1); sp.acc = 3; sp.seg = null; sp.update(1 / 30, t); return gs.enemies.count - have; };
+    r.crowd = [...I.INTEL_IDS.flatMap((id) => [wave(id, 10, I.CROWD), wave(id, 40, I.CROWD)]), ...I.INTEL_IDS.flatMap((id) => [wave(id, 40, I.CROWD - 1) > 0, wave(id, 100, I.CROWD) > 0]), wave(null, 40, I.CROWD) > 0];
     gs.enemies.releaseAll();
     const plain = gs.enemies.spawn('leech', p.x + 200, p.y, 1), elite = gs.bosses.makeElite('leech', { x: p.x - 200, y: p.y }, []);
     r.plain = [hit(plain, 'water'), hit(elite, 'water')];
@@ -199,7 +198,7 @@ try {
   const F = R.fear, gap = F.armor.length === 3 && [Math.abs(F.armor[1][0] - F.armor[0][0]) + Math.abs(F.armor[1][1] - F.armor[0][1]), Math.abs(F.armor[2][0] - F.armor[1][0]) + Math.abs(F.armor[2][1] - F.armor[1][1])];
   A(F.swarm.join() === '150,195,150,100,100', `虫潮怕火水电毒：水蛭抗水也算 1 ×1.5、电 1.3 ×1.5 ${JSON.stringify(F.swarm)}`);
   A(JSON.stringify(F.warm.map((w) => w.slice(1))) === '[[1,150,100,100],[1,100,150,100]]', `重甲、突袭前 20 秒是平常的小怪，也怕 ${JSON.stringify(F.warm)}`);
-  A(JSON.stringify(F.crowd) === '[0,true,true]', `突袭场上满了先不来 ${JSON.stringify(F.crowd)}`);
+  A(F.crowd.slice(0, 6).every((n) => n === 0) && F.crowd.slice(6).every(Boolean), `开局场上满了先不来、90 秒后照旧 ${JSON.stringify(F.crowd)}`);
   A(F.plain.join() === '50,50', `平常的怪、精英照旧 ${JSON.stringify(F.plain)}`);
   A(F.armorHit.join() === '150,150' && gap && gap.join() === '70,70' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 70 ${JSON.stringify(F.armor)}`);
 

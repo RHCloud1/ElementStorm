@@ -4,7 +4,7 @@ import { HALF_W, HALF_H, edgeDist } from '../core/view.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
-import { DASH, OPEN, THICK_SIZE, isDasher } from '../config/intel.js';
+import { CROWD, DASH, OPEN, THICK_SIZE, isDasher } from '../config/intel.js';
 
 export class Spawner {
   constructor(scene, enemies, player) {
@@ -52,7 +52,7 @@ export class Spawner {
     this.dmgMul = enemyDmgMul(t);
     while (this.acc >= 1) {
       this.acc -= 1;
-      if (seg.crowd && this.enemies.count >= seg.crowd) continue; // 突袭：场上够多了先不来
+      if (seg.fears && t < OPEN && this.enemies.count >= CROWD) continue; // 敌情的开局：场上够多了先不来
       this.spawnFrom(seg, hpMul);
     }
   }
