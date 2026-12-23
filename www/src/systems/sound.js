@@ -35,13 +35,14 @@ class SoundFx {
     //   clock：函数时限流和压低按它给的时间（秒）算，回放手动推进逻辑时用游戏时间；换时钟前清空 last / recent
     this.trace = null;
     this.clock = null;
-    // 电音色：D 见 config/electric-clips.js，old = 旧合成音。试听页（tools/audio/electric.html）可以改，存在本机
+    // 电音色：D 见 config/electric-clips.js，old = 旧合成音，只给试听页（tools/audio/electric.html）对比用。
+    // 不读本机存的选择：音色已由负责人选定，以前在试听页点过「旧版」的手机会一直停在旧声音上（12-23）
     this.elec = 'D';
     this.elecBufs = {};
-    try { this.elec = localStorage.getItem('es-electric') || 'D'; } catch (e) { /* 忽略 */ }
-    if (this.elec !== 'old' && !ELECTRIC_CLIPS[this.elec]) this.elec = 'D';
+    this.elecRaw = {};
     try {
       const unlock = () => this.unlock();
+      for (const list of Object.values(ELECTRIC_CLIPS[this.elec])) for (const [f] of list) this.clipBytes(f).catch(() => {}); // 一进游戏就先下载，开打时已经就绪
       window.addEventListener('pointerdown', unlock, { passive: true });
       window.addEventListener('touchstart', unlock, { passive: true });
       document.addEventListener('visibilitychange', () => {
@@ -172,7 +173,23 @@ class SoundFx {
     src.stop(t + dur + 0.02);
   }
 
-  // 电音色素材：解锁声音后后台加载当前这一套（约 0.5 MB），没好之前用旧合成音
+  // 下载一个录音文件；网络不好时隔 1、2、4、8、16 秒重试，还不行才放弃
+  clipBytes(f) {
+    return this.elecRaw[f] || (this.elecRaw[f] = (async () => {
+      for (let i = 0; ; i++) {
+        try {
+          const r = await fetch(new URL(`../../assets/sfx/${f}`, import.meta.url));
+          if (!r.ok) throw new Error(`${f} ${r.status}`);
+          return await r.arrayBuffer();
+        } catch (e) {
+          if (i >= 5) { delete this.elecRaw[f]; throw e; }
+          await new Promise((ok) => setTimeout(ok, 1000 * 2 ** i));
+        }
+      }
+    })());
+  }
+
+  // 电音色素材：解锁声音后解码当前这一套（约 0.5 MB），没好之前用旧合成音
   async loadElectric(style = this.elec) {
     const set = ELECTRIC_CLIPS[style], c = this.ctx;
     if (!set || !c || this.elecBufs[style]) return;
@@ -180,9 +197,7 @@ class SoundFx {
     await Promise.all(Object.entries(set).map(async ([kind, list]) => {
       try {
         const got = await Promise.all(list.map(async ([f, vol]) => {
-          const r = await fetch(new URL(`../../assets/sfx/${f}`, import.meta.url));
-          if (!r.ok) throw new Error(`${f} ${r.status}`);
-          return { buf: await c.decodeAudioData(await r.arrayBuffer()), vol };
+          return { buf: await c.decodeAudioData((await this.clipBytes(f)).slice(0)), vol };
         }));
         bufs[kind] = got;
       } catch (e) { /* 加载失败：这一种继续用旧合成音 */ }
