@@ -247,7 +247,7 @@ report.thunder = await page.evaluate(async () => {
   await window.__only('chain', 'thunder.defense', 1);
   const c = gs.weapons.owned.get('chain');
   const px = gs.player.x, py = gs.player.y;
-  for (let i = 0; i < 18; i++) window.__slime(px + 240 + (i % 6) * 35, py - 60 + Math.floor(i / 6) * 50);
+  for (let i = 0; i < 18; i++) window.__slime(px + 190 + (i % 6) * 30, py - 60 + Math.floor(i / 6) * 50); // 都在屏幕里（只打看得见的怪）
   c.timer = 0;
   step(1);
   const res = { stored: c.chargeStored || 0, charge: c.charge || 0 };
@@ -262,7 +262,7 @@ report.thunder = await page.evaluate(async () => {
   res.chargeAfter = c.charge || 0; // 放电不充能
   // 没人靠近：2 秒后自己放掉
   gs.enemies.releaseAll();
-  for (let i = 0; i < 6; i++) window.__slime(px + 260 + i * 30, py);
+  for (let i = 0; i < 6; i++) window.__slime(px + 190 + i * 30, py);
   c.charge = 1; c.chargeT = 2;
   step(20);
   res.heldAfter0_6s = c.charge;
