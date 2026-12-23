@@ -20,7 +20,8 @@ const R = {};
 const touch = async (type, p) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: p.x, y: p.y, id: 1 }] }); await page.waitForTimeout(60); };
 const tap = async (p) => { await touch('touchStart', p); await touch('touchEnd', p); };
 const toPage = (g) => page.evaluate((g) => { const r = window.__ES.canvas.getBoundingClientRect(); const s = window.__ES.scale; return { x: r.left + g.x * r.width / s.gameSize.width, y: r.top + g.y * r.height / s.gameSize.height }; }, g);
-const ready = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.time.now - s.openedAt > 480; }, null, { timeout: 8000, polling: 50 });
+// 过了防误触延迟、卡片也淡入完了才点（检查机一帧几百毫秒时，动画会落后于计时，全透明的卡点不到）
+const ready = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.time.now - s.openedAt > 480 && s.cardObjs.every((o) => !o.active || o.alpha > 0.9); }, null, { timeout: 8000, polling: 50 });
 const tapId = async (id) => {
   await ready();
   const h = await page.evaluate((id) => window.__ES.scene.getScene('LevelUp').hits[id] || null, id);
