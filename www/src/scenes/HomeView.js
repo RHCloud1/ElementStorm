@@ -187,7 +187,7 @@ export function drawStagePanel(s) {
   const line = [];
   if (id) {
     const chip = intelChip(s, left + 182, 38, id, 20), fitAt = left + 182 + chip.w + 10;
-    line.push(chip, text(s, fitAt, 38, '宜', 20, '#bbc8dd', false).setOrigin(0, 0.5), ...elementRow(s, fitAt + 26, 38, INTEL[id].fit, 28, 2));
+    line.push(chip, text(s, fitAt, 38, '适合', 20, '#bbc8dd', false).setOrigin(0, 0.5), ...elementRow(s, fitAt + 46, 38, INTEL[id].fit, 28, 2));
   } else line.push(fit(text(s, left + 182, 38, open ? `关底：${boss}` : `通关第 ${n - 1} 关解锁`, 20, open ? '#bbc8dd' : '#ffc9a8', false).setOrigin(0, 0.5), room - 104));
   s.stageIntel = id; // 测试读取
   const all = text(s, PW / 2 - 18, 38, '全部关卡 ›', 18, CSS.gold).setOrigin(1, 0.5);

@@ -252,7 +252,7 @@ try {
   await tapOn('Menu', 's.fightBtn');
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && g.run.energyDone; }, null, { timeout: 15000, polling: 50 });
   R.fight = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { stage: g.stage.n, energy: window.__EN.value, hero: g.player.sprite.texture.key, h: Math.round(g.player.sprite.displayHeight) }; });
-  A(R.fight.stage === picked && picked === 5 && R.fight.energy === e0 - 10, `出战开第 ${picked} 关 ${JSON.stringify(R.fight)}，原 ${e0}`);
+  A(R.fight.stage === picked && picked === 5 && R.fight.energy === e0, `出战开第 ${picked} 关（今天免费，不扣能量）${JSON.stringify(R.fight)}，原 ${e0}`);
 
   A(R.fight.hero === 'w-player-thunderwalker' && Math.abs(R.fight.h - 86) <= 6, `战场上的主角是换了袍子的雷行者 ${JSON.stringify(R.fight)}`);
   await page.waitForTimeout(600);
