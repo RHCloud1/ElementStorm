@@ -4,7 +4,7 @@
 //   - 会突进的怪（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 DASH.from 秒都不出；OPEN 秒内场上最多 DASH.max 只、
 //     每 DASH.gap 秒最多来一只，精英也不用它们（spawner.js draw）。
 //   - 每秒刷出来的总血量和原来的刷怪表一样（× tough 微调），只是换成很多只薄的或几只厚的；经验也补成一样多，所以选错只是慢一点。
-//   - 重甲开头 DASH.from 秒先掺一半史莱姆：一级技能打不动厚怪，全是厚怪的话一级都升不了就倒了（实测，见 docs/design-loot-loop.md）。
+//   - 重甲从第 WARM 秒才上，之前还是这张图平常的小怪：一级技能打不动厚怪，一开场就是厚怪的话，选错元素一级都升不了（实测，见 docs/design-loot-loop.md）。
 //   - 没通关过的关用固定的一类（FIRST，第 1 关保持原样）；通关以后按日期轮换，同一天同一张图大家一样。
 //   - 只给主线：独立无尽、每日挑战、训练场都不用。
 /**
@@ -31,6 +31,7 @@ export const INTEL_IDS = Object.keys(INTEL);
 
 export const OPEN = 90;                          // 开局多少秒是这一类怪
 export const WAVE = { at: 0.55, gap: 60, last: 35 }; // 中段那一波：关底时间的 55%，离前一个首领至少 gap 秒，持续多少秒
+export const WARM = 20;                          // 重甲：第几秒开始上厚怪
 export const DASH = { from: 20, max: 2, gap: 8 };    // 会突进的怪：开局前 from 秒不出，之后场上最多 max 只、每 gap 秒最多来一只
 
 // 没通关过的关第一次遇到哪一类（按地图顺序；null = 保持原来的刷怪表）
@@ -115,14 +116,12 @@ export function applyIntel(stage, id) {
   const kinds = CAST[stage.key];
   if (!INTEL[id] || !kinds) return stage;
   const T = stage.spawn, [w0, w1] = waveAt(stage), next = INTEL[id].counter;
-  let calm = kinds[id].filter(([e]) => !isDasher(e));
-  if (id === 'armor') calm = [['slime', 3, 3], ...calm.map(([e, k]) => [e, k, 1])]; // 垫一垫
+  const calm = kinds[id].filter(([e]) => !isDasher(e));
   const run = (a, b, kind, types) => { const c = cuts(T, a, b); return c.slice(1).map((t, i) => cast(T, c[i], t, kind, types)); };
   const wave = run(w0, w1, next, kinds[next]);
   wave[0].wave = next; // 进到这一段时提示一次
   const spawn = [
-    ...run(0, DASH.from, id, calm),
-    ...run(DASH.from, OPEN, id, kinds[id]),
+    ...(id === 'armor' ? [...own(T, 0, WARM), ...run(WARM, OPEN, id, kinds[id])] : [...run(0, DASH.from, id, calm), ...run(DASH.from, OPEN, id, kinds[id])]),
     ...own(T, OPEN, w0),
     ...wave,
     ...own(T, w1, Infinity),
