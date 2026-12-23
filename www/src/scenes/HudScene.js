@@ -8,7 +8,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { INTEL, WEAK } from '../config/intel.js';
+import { INTEL } from '../config/intel.js';
 import { Save } from '../systems/save.js';
 import { shardTex } from '../systems/shard-art.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
@@ -324,7 +324,7 @@ export class HudScene extends Phaser.Scene {
     // 有敌情（ES-INTEL-01）：先写开局来哪一类怪、怕什么元素；没有的照旧写出没的怪
     const it = INTEL[st.intel];
     const lines = it
-      ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((WEAK - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
+      ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((it.weak - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
       : [[`出没：${foes}`, CSS.uiDim, 23], [tips.join('　'), '#ffd166', 23]];
     this.stageLines = lines.map(([str]) => str); // 测试脚本读取
     const more = lines.map(([str, color, size], i) => this.add.text(GAME_WIDTH / 2, y + 118 + i * 38, str, {

@@ -52,6 +52,7 @@ export class Spawner {
     this.dmgMul = enemyDmgMul(t);
     while (this.acc >= 1) {
       this.acc -= 1;
+      if (seg.crowd && this.enemies.count >= seg.crowd) continue; // 突袭：场上够多了先不来
       this.spawnFrom(seg, hpMul);
     }
   }
@@ -128,8 +129,8 @@ export class Spawner {
       const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
       const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
       const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul * (seg.thick || 1), this.dmgMul || 1);
-      if (!e || !seg.fit) continue;
-      e.fears = seg.fit;                     // 敌情：怕的元素（combat.damage ×WEAK）
+      if (!e || !seg.fears) continue;
+      e.fears = seg.fears;                   // 敌情：怕哪几种元素（combat.damage × weak）
       if (seg.xpMul) e.xpValue *= seg.xpMul; // 换了怪，给的总经验不变
       if (seg.thick > 1) { e.sizeMul = THICK_SIZE; e.radius *= THICK_SIZE; }
     }

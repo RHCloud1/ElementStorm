@@ -3,7 +3,7 @@
 //   1. 选对元素是不是更快（90 秒时的等级、击杀、打掉的血）；2. 选错是不是只慢一点（不会暴毙）；3. 突袭会不会比原来难太多（掉血、死亡率）。
 // 机器人（像真人那样边躲边打）：每 0.2 秒看 16 个方向，不让怪贴到身上，又把最近的怪留在起始技能打得到的距离（REACH），顺路捡经验；预警圈里往外跑。
 //   升级先拿起始技能的升级卡，没有就拿第一张；选卡不暂停。首领、精英照常。bot=circle：绕圈（半径 120、速度 60%，不躲普通怪），当「站着不太动」的下限看。
-// ids 里可以写 laser.armor+rush 只测这几类（省时间）。
+// ids 里可以写 laser.armor+rush 只测这几类（省时间）；后面加 @thick=2@weak=1.5 临时换这一类的数值（config/intel.js INTEL 里的字段），调数用。
 // 用法（GitHub Actions balance.yml，groups=intel / intel-circle）：node balance-intel.mjs [url] [outDir] [seeds=6] [ids=laser] [stage=2] [bot=kite] → intel-<id>.json / intel-<id>.md
 /**
  * @module M10
@@ -36,7 +36,7 @@ page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto(url);
 await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
 
-async function runOne(id, kind, seed) {
+async function runOne(id, kind, seed, tweak) {
   await page.evaluate(() => {
     const sm = window.__ES.scene;
     for (const k of ['LevelUp', 'Pause', 'ActiveTip', 'GameOver', 'Hud', 'Game']) { const sc = sm.getScene(k); if (sc && (sc.sys.isActive() || sc.sys.isPaused())) sm.stop(k); }
@@ -44,10 +44,11 @@ async function runOne(id, kind, seed) {
   });
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
   await page.waitForTimeout(60);
-  await page.evaluate(async ({ id, kind, seed, stage }) => {
+  await page.evaluate(async ({ id, kind, seed, stage, tweak }) => {
     const { Rng } = await import('./src/core/rng.js');
     const { Save } = await import('./src/systems/save.js');
-    const { applyIntel } = await import('./src/config/intel.js');
+    const { applyIntel, INTEL } = await import('./src/config/intel.js');
+    if (kind !== 'base') for (const [k, v] of tweak) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -64,7 +65,7 @@ async function runOne(id, kind, seed) {
       return r;
     };
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
-  }, { id, kind, seed, stage: STAGE });
+  }, { id, kind, seed, stage: STAGE, tweak });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
   return page.evaluate(async ({ limit, id, bot, reach }) => {
     const { isDasher } = await import('./src/config/intel.js');
@@ -155,17 +156,18 @@ async function runOne(id, kind, seed) {
 
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
 for (const spec of IDS) {
-  const [id, only] = spec.split('.'), KINDS = only ? only.split('+') : ALL_KINDS;
+  const [what, ...tw] = spec.split('@'), tweak = tw.map((s) => { const [k, v] = s.split('='); return [k, +v]; });
+  const [id, only] = what.split('.'), tag = tw.length ? '@' + tw.join('@') : '', KINDS = only ? only.split('+') : ALL_KINDS;
   const samples = [];
-  for (const kind of KINDS) for (let seed = 1; seed <= SEEDS; seed++) samples.push({ id, kind, seed, ...(await runOne(id, kind, seed)) });
+  for (const kind of KINDS) for (let seed = 1; seed <= SEEDS; seed++) samples.push({ id, kind, seed, tag, ...(await runOne(id, kind, seed, tweak)) });
   let md = `| 起始 | 开局 | 死亡 | 30 秒等级 | 60 秒等级 | 90 秒等级 | 90 秒击杀 | 杀出的经验 | 场上剩的血（平均） | 第一次升级 | 掉血 | 身边怪数 | 刷出 / 突进怪 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const kind of KINDS) {
     const L = samples.filter((s) => s.kind === kind), at = (t, k) => med(L.map((s) => s.marks[t]?.[k]));
     md += `| ${id} | ${kind} | ${L.filter((s) => s.death !== null).length}/${L.length} | ${at(30, 'lv')} | ${at(60, 'lv')} | ${at(90, 'lv')} | ${at(90, 'kills')} | ${at(90, 'xp')} | ${med(L.map((s) => s.aliveHp))} | ${med(L.map((s) => s.firstLv))} | ${med(L.map((s) => s.hurt))} | ${med(L.map((s) => s.near))} | ${med(L.map((s) => s.spawned))} / ${med(L.map((s) => s.dashers))} |\n`;
   }
   console.log(md);
-  fs.writeFileSync(`${out}/intel-${id}${only ? '-' + only : ''}.json`, JSON.stringify({ stage: STAGE, bot: BOT, seeds: SEEDS, samples, errors: errs }, null, 1));
-  fs.writeFileSync(`${out}/intel-${id}${only ? '-' + only : ''}.md`, md);
+  fs.writeFileSync(`${out}/intel-${id}${only ? '-' + only : ''}${tag}.json`, JSON.stringify({ stage: STAGE, bot: BOT, seeds: SEEDS, samples, errors: errs }, null, 1));
+  fs.writeFileSync(`${out}/intel-${id}${only ? '-' + only : ''}${tag}.md`, md);
 }
 await browser.close();
 if (errs.length) { console.log(JSON.stringify(errs)); process.exit(1); }

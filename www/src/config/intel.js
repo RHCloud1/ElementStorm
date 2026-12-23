@@ -4,7 +4,7 @@
 //   - 会突进的怪（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 DASH.from 秒都不出；OPEN 秒内场上最多 DASH.max 只、
 //     每 DASH.gap 秒最多来一只，精英也不用它们（spawner.js draw）。
 //   - 每秒刷出来的总血量和原来的刷怪表一样（× tough 微调），只是换成很多只薄的或几只厚的；经验也补成一样多，所以选错只是慢一点。
-//   - 敌情那几段出来的怪「怕」适合的那几种元素：受到的伤害 ×WEAK（怪自己的抗性不低于 1 再乘，水蛭平时抗水、虫潮里也怕水）。
+//   - 敌情那几段出来的怪「怕」适合的那几种元素：受到的伤害 ×weak（怪自己的抗性不低于 1 再乘，水蛭平时抗水、虫潮里也怕水）。
 //     只靠怪的搭配，选对选错的差别小到看不出来（实测），所以写成一条明确的规则；小怪吃得到，精英和首领不吃。
 //   - 重甲、突袭从第 WARM 秒才上，之前还是这张图平常的小怪（也吃「怕」）：一级技能打不动厚怪、也拦不住四面来的快怪，
 //     一开场就上的话，选错元素一级都升不了，暗、水起步二三十秒就被围死（实测，见 docs/design-loot-loop.md）。
@@ -24,17 +24,17 @@
 import { ENEMIES } from './enemies.js';
 import { THEMES } from './stages.js';
 
-// fit：这一类怪怕的元素；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；
-// thick：单只血量再乘多少（只数按比例减少，个头按 THICK_SIZE 放大）；spread：一队拉开、隔多远一只（不写 = 抱团）；warm：第几秒才上（不写 = 一开场）
-const WARM = 20;
+// fit：这一类怪怕的元素；weak：怕的元素伤害倍数；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；
+// thick：单只血量再乘多少（只数按比例减少，个头按 THICK_SIZE 放大）；spread：一队拉开、隔多远一只（不写 = 抱团）；warm：第几秒才上（不写 = 一开场）；
+// crowd：场上已经有这么多只怪就先不来了（打得动的人碰不到，打不动的人不会被快怪淹没）
+const WARM = 20, WEAK = 1.3;
 export const INTEL = {
-  swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], counter: 'armor', tough: 1 },
-  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（半径约 50）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
-  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], counter: 'armor', tough: 0.55, warm: WARM },
+  swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], weak: WEAK, counter: 'armor', tough: 1 },
+  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], weak: WEAK, counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（半径约 50）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
+  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], weak: WEAK, counter: 'armor', tough: 0.55, warm: WARM, crowd: 120 },
 };
 export const INTEL_IDS = Object.keys(INTEL);
 
-export const WEAK = 1.3;                         // 怕的元素：伤害倍数
 export const THICK_SIZE = 1.18;                  // 加厚的怪画大一点
 export const OPEN = 90;                          // 开局多少秒是这一类怪
 export const WAVE = { at: 0.55, gap: 60, last: 35 }; // 中段那一波：关底时间的 55%，离前一个首领至少 gap 秒，持续多少秒
@@ -111,7 +111,7 @@ function cast(T, a, b, kind, types) {
   const x = flow(a), y = flow(b - 0.01);
   return {
     time: a, span: b - a, rate: (x.hp * I.tough) / mix.hp, rateEnd: (y.hp * I.tough) / mix.hp, types,
-    intel: kind, fit: I.fit, thick, spread: I.spread, xpMul: +(x.xp / I.tough / (mix.xp / mix.hp)).toFixed(3),
+    intel: kind, fears: I, thick, spread: I.spread, crowd: I.crowd, xpMul: +(x.xp / I.tough / (mix.xp / mix.hp)).toFixed(3),
   };
 }
 
@@ -126,12 +126,12 @@ export function waveAt(stage) {
 export function applyIntel(stage, id) {
   const kinds = CAST[stage.key];
   if (!INTEL[id] || !kinds) return stage;
-  const T = stage.spawn, [w0, w1] = waveAt(stage), { fit, counter, warm = 0 } = INTEL[id];
+  const T = stage.spawn, [w0, w1] = waveAt(stage), { counter, warm = 0 } = INTEL[id];
   const run = (a, b, kind) => { const c = cuts(T, a, b); return c.slice(1).map((t, i) => cast(T, c[i], t, kind, kinds[kind])); };
   const wave = run(w0, w1, counter);
   wave[0].wave = counter; // 进到这一段时提示一次
   const spawn = [
-    ...own(T, 0, warm).map((s) => ({ ...s, fit })), // 平常的小怪，也怕
+    ...own(T, 0, warm).map((s) => ({ ...s, fears: INTEL[id] })), // 平常的小怪，也怕
     ...run(warm, OPEN, id),
     ...own(T, OPEN, w0),
     ...wave,
