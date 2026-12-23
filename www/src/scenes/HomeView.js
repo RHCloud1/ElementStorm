@@ -53,7 +53,7 @@ function canRecruit() {
 export function drawHome(s) {
   const safe = safeInsets(s.game);
   const dt = safeShift(safe.top, SAFE_RESERVE.top), db = safeShift(safe.bottom, 24);
-  s.homeY = { stage: 906 - db, action: 1025 - db };
+  s.homeY = { stage: 899 - db, action: 1026 - db };
   s.airBox = s.add.container(0, 0);
   const shade = s.add.graphics();
   shade.fillGradientStyle(0x060a1c, 0x060a1c, 0x060a1c, 0x060a1c, 0.92, 0.92, 0, 0).fillRect(0, 0, W, 240);
@@ -145,7 +145,7 @@ function drawHero(s, box, db) {
   }
   const zone = s.add.zone(HERO.x, HERO.y, 270, 210).setInteractive({ useHandCursor: true });
   zone.on('pointerup', () => s.go('CharacterSelect'));
-  const c = s.add.container(HERO.x + 58, 806 - db / 2);
+  const c = s.add.container(HERO.x + 58, 802 - db / 2);
   const name = text(s, 0, 0, ch.name, 24, '#fff3d8').setOrigin(0.5);
   const w = Math.max(200, name.width + 116);
   const seal = s.add.graphics();

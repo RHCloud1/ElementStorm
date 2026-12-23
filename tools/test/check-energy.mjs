@@ -127,7 +127,7 @@ try {
   });
 
   // 不够 10 点：说明 + 免费挑战无尽；新关首战免费照样能进
-  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); e.last = e.at; e.gap = null; window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.restart(); }); // 场景复用实例：清掉旧卡片再等新的
+  await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); e.last = e.at; e.gap = null; window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   report.short = await page.evaluate(() => {
     const m = window.__ES.scene.getScene('Menu');

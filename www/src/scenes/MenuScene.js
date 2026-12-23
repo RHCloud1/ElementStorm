@@ -86,8 +86,9 @@ export class MenuScene extends Phaser.Scene {
   // 这一关开战要多少能量：{ cost, enough, label, color }
   costOf(n) {
     const cost = Energy.costFor(n), enough = cost <= Energy.value;
-    const retry = n === 1 && !(Save.best(1) && Save.best(1).cleared);
-    return { cost, enough, label: cost > 0 ? `能量 ${cost}` : retry ? '免费重试' : '首战免费', color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' };
+    const b1 = n === 1 && Save.best(1); // 第 1 关通关前不限次数
+    const free = n > 1 ? '首战免费' : b1 && !b1.cleared ? '免费重试' : '免费';
+    return { cost, enough, label: cost > 0 ? `能量 ${cost}` : free, color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' };
   }
 
   // 主界面 ↔ 全部关卡
