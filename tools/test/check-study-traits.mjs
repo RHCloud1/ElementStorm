@@ -249,7 +249,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
 
   // ---------- 研修页：Lv10 → 突破 → Lv11 → Lv15 ----------
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Study'));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Study'); }); // 花括号：start 返回整个场景，别传回来
   await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000, polling: 100 });
   report.ladder = {};
   for (const el of GROUPS) {

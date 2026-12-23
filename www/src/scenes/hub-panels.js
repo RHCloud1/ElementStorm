@@ -182,7 +182,7 @@ export function farmPanel(s) {
     s.farmClaimed();
     s.openFarm();
     Sound.play('coin');
-    toast(s, say(sum), 640);
+    toast(s, say(sum));
   };
   s.farmRows = maps.map((m, k) => {
     const row = s.add.container(cx, top + 170 + RH / 2 + k * RH);

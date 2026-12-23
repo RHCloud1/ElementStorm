@@ -148,7 +148,7 @@ try {
     sm.getScene('Game').toMenu();
   });
   await menuUp();
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Codex', { tab: 'fusions' }));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Codex', { tab: 'fusions' }); }); // 花括号：start 返回整个场景，别传回来
   await page.waitForFunction(() => window.__ES.scene.getScene('Codex')?.sys.isActive(), null, { timeout: 10000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/meta-codex.png` });
@@ -163,7 +163,7 @@ try {
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/meta-research.png` });
-  await page.evaluate(() => window.__ES.scene.getScene('Codex').scene.start('Talent'));
+  await page.evaluate(() => { window.__ES.scene.getScene('Codex').scene.start('Talent'); }); // 花括号：start 返回整个场景，别传回来
   await page.waitForFunction(() => window.__ES.scene.getScene('Talent')?.sys.isActive(), null, { timeout: 10000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/meta-talents.png` });

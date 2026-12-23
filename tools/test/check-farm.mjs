@@ -260,7 +260,7 @@ try {
   });
   const U = R.study;
   A(U.f1 && U.f2 === '碎片不够' && U.i1 === '碎片不够' && U.i2 && U.lv.fire === 6 && U.lv.ice === 11 && U.shards.fire === 5 && U.shards.ice === 0 && U.gold === 2000 - 250 - 300 && U.mat.essence === 99 && U.mat.crystal === 9, `研修用碎片、不够不扣 ${JSON.stringify(U)}`);
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Study'));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Study'); }); // 花括号：start 返回整个场景，别传回来
   await active('Study');
   await shot('farm-study');
   R.detail = await page.evaluate(() => { const s = window.__ES.scene.getScene('Study'); const d = s.select('water'); return { cost: d.cost, sources: d.sources, afford: d.afford, row: s.rows.find((r) => r.el === 'fire').button }; });
