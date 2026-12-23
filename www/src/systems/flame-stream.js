@@ -22,10 +22,10 @@ const SEG = 14;         // 一条火流沿长度分几段
 const REACH = 0.26;     // 从手边烧到末端要多久（秒）
 const BEND = 1.25;      // 大于 1：靠近手的一截更跟手，越远越滞后
 const CARRY = 0.45;     // 主角走动时，火有多少留在原地（0 = 整条跟着走）
-const THIN = 0.5;       // 还在老方向上的那截变淡多少
+const THIN = 0.72;      // 还在老方向上、没有补充的那截变淡多少
 const HIST = 64;        // 记多少帧喷口的位置和方向（120 帧 / 秒时够 0.5 秒）
 const LICKS = 48;       // 场上最多几团余火
-const PER_RAD = 15;     // 整条火转过 1 弧度留几团余火
+const PER_RAD = 16;     // 整条火转过 1 弧度留几团余火
 const KINDS = 4;        // fire-lick 的行 / 列
 const STAGES = 10;
 
@@ -118,7 +118,7 @@ class FlameStream {
       U[i] = U[i + 2] = u0 + (u1 - u0) * s;
       U[i + 1] = mid - half * w; U[i + 3] = mid + half * w;
       // 离新方向越远（越是没有补充的老火）越淡，离开的那一侧更淡
-      const off = a0 - c[2], thin = smooth(abs(off) / 1.3), o = alpha * (1 - THIN * thin);
+      const off = a0 - c[2], thin = smooth(abs(off) / 1.1), o = alpha * (1 - THIN * thin);
       O[k * 2] = o * (off > 0 ? 1 - 0.4 * thin : 1);
       O[k * 2 + 1] = o * (off < 0 ? 1 - 0.4 * thin : 1);
     }
@@ -184,14 +184,14 @@ export class FlameStreams {
     p.vx = v * cos(a);
     p.vy = v * sin(a);
     p.age = 0;
-    p.life = 0.42 + 0.34 * fxRand();
+    p.life = 0.45 + 0.35 * fxRand();
     p.kind = floor(fxRand() * KINDS);
     p.spin = (fxRand() - 0.5) * 1.8;
-    p.size = length * (0.24 + 0.2 * s) * (0.85 + 0.4 * fxRand()) / p.frame.width;
+    p.size = length * (0.3 + 0.26 * s) * (0.85 + 0.4 * fxRand()) / p.frame.width;
     const tinted = soul && fxRand() < 0.5;
     p.setTexture(tinted ? this.grey('fire-lick', 'soul-lick') : 'fire-lick', p.kind * STAGES);
     if (tinted) p.setTint(soul); else p.clearTint();
-    p.setPosition(c[0], c[1]).setRotation(a + (fxRand() - 0.5) * 0.9).setScale(p.size).setAlpha(0).setFlipY(fxRand() < 0.5);
+    p.setPosition(c[0], c[1]).setRotation(a + (fxRand() - 0.5) * 0.9).setScale(p.size * 0.7).setAlpha(1).setFlipY(fxRand() < 0.5);
   }
 
   // 序列帧的灰度版，染成别的元素色用。第一次用到时在内存里转一份，不占安装包
@@ -231,8 +231,8 @@ export class FlameStreams {
       p.y += (p.vy - 34 * k) * dt; // 越烧越往上飘
       p.rotation += p.spin * dt;
       p.setFrame(p.kind * STAGES + floor(k * STAGES))
-        .setScale(p.size * (1 + 0.16 * k))
-        .setAlpha(min(1, p.age / 0.05) * (1 - 0.55 * smooth((k - 0.55) / 0.45)));
+        .setScale(p.size * (min(1, 0.7 + p.age * 5) + 0.2 * k))
+        .setAlpha(0.95 * (1 - 0.6 * smooth(k)));
     });
   }
 }

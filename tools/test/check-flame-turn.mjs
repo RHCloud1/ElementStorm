@@ -20,14 +20,14 @@ import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+const page = await browser.newPage({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2 });
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
-const clip = { x: 0, y: 140, width: 360, height: 360 }; // 以主角为中心的一块（屏幕像素是游戏像素的一半）
-const png = async () => { await page.evaluate(() => window.__fx.render()); return (await page.screenshot({ clip })).toString('base64'); };
+const clip = { x: 0, y: 140, width: 360, height: 360 }; // 以主角为中心的一块
+const snap = async (type = 'jpeg') => { await page.evaluate(() => window.__fx.render()); return `data:image/${type};base64,` + (await page.screenshot({ clip, type, ...(type === 'jpeg' ? { quality: 90 } : {}) })).toString('base64'); };
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
@@ -69,7 +69,7 @@ try {
         g.events.on('update', () => pos.forEach(([e, x, y]) => { e.x = x; e.y = y; e.kbX = e.kbY = 0; }));
         const hit = w.hit; w.hit = function (e, d, ...x) { F.hits++; F.dealt += d; return hit.call(this, e, d, ...x); };
       }
-      F.tick(0.6);
+      F.tick(1.6); // 开场转向留下的余火先烧完
       return !!g.elementArt.flames;
     };
     F.turn = (deg) => { F.want = F.w.angle + (deg * Math.PI) / 180; F.w.aimT = 0; };
@@ -84,11 +84,11 @@ try {
   // 1) 不转时和旧画法一样
   const isNew = await page.evaluate(() => window.__fx.setup());
   R.still = await page.evaluate(() => window.__fx.look());
-  const a = await png();
+  const a = await snap('png');
   await page.evaluate(() => { const g = window.__fx.gs(); if (g.elementArt.flames) { g.elementArt.flames.able = false; g.elementArt.update(g); } });
-  const b = await png();
+  const b = await snap('png');
   R.same = await page.evaluate(async ([a, b]) => {
-    const px = async (s) => { const im = new Image(); im.src = 'data:image/png;base64,' + s; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const q = c.getContext('2d'); q.drawImage(im, 0, 0); return q.getImageData(0, 0, c.width, c.height).data; };
+    const px = async (s) => { const im = new Image(); im.src = s; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const q = c.getContext('2d'); q.drawImage(im, 0, 0); return q.getImageData(0, 0, c.width, c.height).data; };
     const [p, q] = [await px(a), await px(b)];
     let sum = 0, big = 0, lit = 0;
     for (let i = 0; i < p.length; i += 4) { const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); sum += d; if (d > 20) big++; if (q[i] > 150 && q[i + 2] < 120) lit++; }
@@ -96,7 +96,7 @@ try {
   }, [a, b]);
   if (isNew) {
     A(R.still.licks === 0 && Math.abs(R.still.root - R.still.tip) < 1e-3, `不转时没有余火、不弯 ${JSON.stringify(R.still)}`);
-    A(R.same.lit > 3000 && R.same.big < R.same.lit * 0.02, `不转时和旧画法是同一张画 ${JSON.stringify(R.same)}`);
+    A(R.same.lit > 12000 && R.same.big < R.same.lit * 0.02, `不转时和旧画法是同一张画 ${JSON.stringify(R.same)}`);
   }
 
   // 2) 各种转向，每个时刻截一格
@@ -116,7 +116,7 @@ try {
       await page.evaluate(([sec, first, deg]) => { if (first) window.__fx.turn(deg); else window.__fx.tick(sec); }, [t - now, t === 0, r.deg]);
       now = t;
       log.push({ t, ...(await page.evaluate(() => window.__fx.look())) });
-      pics.push(await png());
+      pics.push(await snap());
     }
     cells.push({ name: r.name, pics });
     R[r.name] = log;
@@ -139,10 +139,16 @@ try {
     for (const old of [true, false]) R.dmg.push(await page.evaluate((old) => { const F = window.__fx; F.setup({ old, foes: true }); for (const d of [90, 180, -60, 140]) { F.turn(d); F.tick(1); } return [F.hits, Math.round(F.dealt)]; }, old));
     A(R.dmg[0][0] > 20 && JSON.stringify(R.dmg[0]) === JSON.stringify(R.dmg[1]), `新旧画法打到的次数和伤害一样 ${JSON.stringify(R.dmg)}`);
   }
-  const sheet = await browser.newPage({ viewport: { width: 120 + TIMES.length * 204, height: 34 + cells.length * 204 } });
-  await sheet.setContent(`<body style="margin:0;background:#111;color:#fff;font:15px sans-serif"><div style="display:flex;height:30px"><div style="width:116px"></div>${TIMES.map((t) => `<div style="width:204px">${t} 秒</div>`).join('')}</div>${cells.map((c) => `<div style="display:flex;height:204px"><div style="width:116px">${c.name}</div>${c.pics.map((p) => `<img width=200 height=200 style="margin-right:4px" src="data:image/png;base64,${p}">`).join('')}</div>`).join('')}</body>`);
-  await sheet.waitForTimeout(400);
-  await sheet.screenshot({ path: `${out}/flame-turn-sheet.png` });
+  // 拼图：全部情况的小图，和三行放大图
+  const draw = async (file, rows, pick, size) => {
+    const w = size + 4, sheet = await browser.newPage({ viewport: { width: 120 + pick.length * w, height: 34 + rows.length * w } });
+    await sheet.setContent(`<body style="margin:0;background:#111;color:#fff;font:15px sans-serif"><div style="display:flex;height:30px"><div style="width:116px"></div>${pick.map((i) => `<div style="width:${w}px">${TIMES[i]} 秒</div>`).join('')}</div>${rows.map((c) => `<div style="display:flex;height:${w}px"><div style="width:116px">${c.name}</div>${pick.map((i) => `<img width=${size} height=${size} style="margin-right:4px" src="${c.pics[i]}">`).join('')}</div>`).join('')}</body>`);
+    await sheet.waitForTimeout(400);
+    await sheet.screenshot({ path: `${out}/${file}` });
+    await sheet.close();
+  };
+  await draw('flame-turn-sheet.png', cells, TIMES.map((t, i) => i), 200);
+  await draw('flame-turn-zoom.png', cells.filter((c) => /90|冥焰/.test(c.name)), [2, 3, 5, 6], 440);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, R }, null, 1));
