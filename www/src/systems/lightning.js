@@ -90,10 +90,11 @@ export class Lightning extends Phaser.GameObjects.Image {
   // 一道光：外晕 → 主色 → 亮芯色 → 白，四层都是柔边
   glow(pts, width, color, core, k = 1) {
     const soft = relax(pts, 6), mid = relax(pts, 1);
-    this.strip(soft, 92 * width, HALO, color, 0.62 * k, 34 * width);
-    this.strip(mid, 34 * width, BODY, color, k, 10 * width);
-    this.strip(pts, Math.max(5, 15 * width), BODY, core, k);
-    this.strip(pts, Math.max(3, 7 * width), CORE, WHITE, k);
+    const thin = Math.min(1, width / 0.9) ** 2; // 小电弧（传导）常常几十条叠在一起：光晕和亮芯收弱，免得糊成一片白
+    this.strip(soft, 92 * width, HALO, color, 0.62 * k * thin, 34 * width);
+    this.strip(mid, 34 * width, BODY, color, k * (0.45 + 0.55 * thin), 10 * width);
+    this.strip(pts, Math.max(4, 15 * width), BODY, core, k * (0.3 + 0.7 * thin));
+    this.strip(pts, Math.max(2.4, 7 * width), CORE, WHITE, k * (0.55 + 0.45 * thin));
   }
 
   // 整道闪电：主干、折点分叉、击中点光团（sky = 从天上劈下来，起点不画光团）
@@ -101,20 +102,24 @@ export class Lightning extends Phaser.GameObjects.Image {
     this.clear();
     this.glow(pts, width, color, core);
     const n = pts.length - 2, x = pts[n], y = pts[n + 1];
-    this.dot(x, y, 58 * width, color, 0.9);
-    this.dot(x, y, 24 * width, core, 1);
-    this.dot(x, y, 12 * width, WHITE, 1);
-    if (!sky) this.dot(pts[0], pts[1], 30 * width, color, 0.7);
+    const d = Math.min(1, width / 0.9) ** 2;
+    this.dot(x, y, 58 * width, color, 0.9 * d);
+    this.dot(x, y, 24 * width, core, d);
+    this.dot(x, y, 12 * width, WHITE, d);
+    if (!sky) this.dot(pts[0], pts[1], 30 * width, color, 0.7 * d);
     const q = Settings.fxMul;
     if (width < 0.9 || q < 0.5) return this;
     // 只在真实电弧的折点分叉，长度受主干限制，避免误导玩家多命中一个目标
     const step = q > 0.8 ? 6 : 12, max = Math.min(29, Math.hypot(x - pts[0], y - pts[1]) * 0.28) * width;
     for (let i = 2; i < n; i += step) {
       const a = Math.atan2(pts[i + 1] - pts[i - 1], pts[i] - pts[i - 2]) + (i % 4 ? 1.1 : -1.1);
-      const X = pts[i] + Math.cos(a) * max, Y = pts[i + 1] + Math.sin(a) * max;
-      const f = [pts[i], pts[i + 1], X, Y, X + Math.cos(a - 0.9) * max * 0.7, Y + Math.sin(a - 0.9) * max * 0.7];
-      this.strip(f, 15, BODY, color, 0.9);
-      this.strip(f, 4.5, CORE, WHITE, 0.85);
+      const h = Math.abs(pts[i] * 0.37 + pts[i + 1] * 0.61) % 1; // 按位置取长短和弯向，不整齐划一
+      if (h < 0.22) continue;
+      const len = max * (0.35 + 0.65 * h), b = a + (h > 0.6 ? 0.8 : -0.8);
+      const X = pts[i] + Math.cos(a) * len, Y = pts[i + 1] + Math.sin(a) * len;
+      const f = [pts[i], pts[i + 1], X, Y, X + Math.cos(b) * len * 0.7, Y + Math.sin(b) * len * 0.7];
+      this.strip(f, 10, BODY, color, 0.75, 8);
+      this.strip(f, 2.6, CORE, WHITE, 0.6, 8);
     }
     return this;
   }
