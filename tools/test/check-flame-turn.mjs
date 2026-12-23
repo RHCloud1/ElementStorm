@@ -43,7 +43,7 @@ try {
     const gs = (F.gs = () => game.scene.getScene('Game'));
     F.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     F.tick = (sec) => { for (let i = Math.round(sec * 60); i > 0; i--) { F.t += DT; game.scene.update(F.t, DT); } };
-    // 重开一局，只留一把火：opt = { old 旧画法, fuse 融合配方, twin 双向, fx 画质, foes 靶子, walk 一直往右走 }
+    // 重开一局，只留一把火：opt = { old 旧画法, fuse 融合配方, twin 双向, fx 画质, foes 靶子, walk 一直往右走, fight 真打：正常刷怪、火自己挑方向 }
     F.setup = (opt = {}) => {
       Settings.setFx(opt.fx || 'high');
       game.scene.stop('Hud');
@@ -51,7 +51,8 @@ try {
       F.t += 1000; game.scene.update(F.t, DT); game.scene.update(F.t += DT, DT);
       const g = gs(), w = g.weapons.owned.get('flame');
       game.scene.stop('Hud');
-      g.spawner.update = () => {}; g.bosses.update = () => {}; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; g.xp.add = () => {};
+      if (!opt.fight) g.spawner.update = () => {};
+      g.bosses.update = () => {}; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; g.xp.add = () => {};
       g.enemies.releaseAll();
       g.player.takeDamage = () => false;
       g.children.list.filter((o) => o.type === 'Text').forEach((o) => o.setVisible(false)); // 开场的关卡名
@@ -59,10 +60,11 @@ try {
       if (opt.fuse) { const p = pairByKey(opt.fuse); w.fuse(p.els.find((e) => e !== 'fire'), p); }
       if (opt.twin) { const mod = w.mod; w.mod = function (k, d) { return k === 'twinCone' ? true : mod.call(this, k, d); }; }
       if (opt.old && g.elementArt.flames) g.elementArt.flames.able = false;
-      w.aim = () => { w.want = F.want; };
+      if (!opt.fight) w.aim = () => { w.want = F.want; };
       const go = opt.walk ? { x: 1, y: 0 } : { x: 0, y: 0 };
       g.inputCtl.getDirection = () => go;
       w.angle = w.want = F.want = -Math.PI / 4;
+      if (opt.fight) { g.run.time = 150; w.level = 3; }
       F.w = w;
       F.hits = 0; F.dealt = 0;
       if (opt.foes) {
@@ -71,7 +73,7 @@ try {
         g.events.on('update', () => pos.forEach(([e, x, y]) => { e.x = x; e.y = y; e.kbX = e.kbY = 0; }));
         const hit = w.hit; w.hit = function (e, d, ...x) { F.hits++; F.dealt += d; return hit.call(this, e, d, ...x); };
       }
-      F.tick(1.9); // 开场转向留下的余火先烧完
+      F.tick(opt.fight ? 7 : 1.9); // 开场转向留下的余火先烧完
       return !!g.elementArt.flames;
     };
     F.turn = (deg) => { F.want = F.w.angle + (deg * Math.PI) / 180; F.w.aimT = 0; };
@@ -141,6 +143,17 @@ try {
     R.dmg = [];
     for (const old of [true, false]) R.dmg.push(await page.evaluate((old) => { const F = window.__fx; F.setup({ old, foes: true }); for (const d of [90, 180, -60, 140]) { F.turn(d); F.tick(1); } return [F.hits, Math.round(F.dealt)]; }, old));
     A(R.dmg[0][0] > 20 && JSON.stringify(R.dmg[0]) === JSON.stringify(R.dmg[1]), `新旧画法打到的次数和伤害一样 ${JSON.stringify(R.dmg)}`);
+  }
+  // 真打连拍：每 0.12 秒一张
+  if (isNew) {
+    await page.evaluate(() => window.__fx.setup({ fight: true }));
+    const shots = [];
+    for (let i = 0; i < 16; i++) { shots.push(await snap()); await page.evaluate(() => window.__fx.tick(0.12)); }
+    const sheet = await browser.newPage({ viewport: { width: 4 * 464, height: 4 * 464 } });
+    await sheet.setContent(`<body style="margin:0;background:#111;display:grid;grid-template-columns:repeat(4,460px);gap:4px">${shots.map((p) => `<img width=460 height=460 src="${p}">`).join('')}</body>`);
+    await sheet.waitForTimeout(400);
+    await sheet.screenshot({ path: `${out}/flame-fight.png` });
+    await sheet.close();
   }
   // 拼图：全部情况的小图，和三行放大图
   const draw = async (file, rows, pick, size) => {
