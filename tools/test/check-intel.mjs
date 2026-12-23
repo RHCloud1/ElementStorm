@@ -178,7 +178,8 @@ try {
   const snap = R.snap;
   R.snap = snap.run.intel;
   await page.evaluate(() => { window.__S.record(2, { time: 480, kills: 1, cleared: true, stars: 1 }); window.__now += 864e5; });
-  await start({ resume: { ...snap, run: { ...snap.run, time: 299 } } });
+  const w0 = R.tables.rows.find((r) => r.stage === '潮渊沼泽').wave[0];
+  await start({ resume: { ...snap, run: { ...snap.run, time: w0 - 1 } } });
   R.resume = await page.evaluate(() => {
     const { gs, step } = window.__B, hud = window.__ES.scene.getScene('Hud'), said = [];
     const show = hud.showDiscovery.bind(hud);

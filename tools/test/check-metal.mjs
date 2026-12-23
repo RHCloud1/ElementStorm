@@ -72,7 +72,7 @@ try {
     r.slime = +(h - s.hp).toFixed(3);
     // 混入
     gs.enemies.releaseAll();
-    const seg = gs.spawner.segmentAt(10).seg;
+    const seg = gs.spawner.segmentAt(100).seg; // 开局 90 秒是敌情那一类怪（ES-INTEL-01），不混金属怪
     gs.spawner.metalSpawned = 0;
     for (let i = 0; i < 200; i++) gs.spawner.spawnFrom(seg, 1);
     r.share = gs.spawner.metalShare;
