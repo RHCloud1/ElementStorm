@@ -1,13 +1,17 @@
 // 选择起始元素（用户 12-12：所有元素都可以作为开局自带的技能，选了以后永久生效；推关解锁）。
-// 从主菜单"起始元素"那一行进入；点已解锁的一行 = 装备（写进存档，之后每局开局都带它）并回主菜单；未解锁的显示解锁条件。
-// 每行：元素字 + 元素 · 技能名 + 玩法标签 + 两档专属觉醒的名字。列表和解锁条件在 config/mains.js。
+// 从主界面底栏「技能」进入（右上角还能去专精预选、元素研修）；点已解锁的一行 = 装备（写进存档，之后每局开局都带它）并回主菜单；未解锁的显示解锁条件。
+// 每行：元素图标 + 元素 · 技能名 + 玩法标签 + 两档专属觉醒的名字。列表和解锁条件在 config/mains.js。
 // pick(id, force) 也给测试脚本直接调用（force 跳过解锁检查）。
-import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { GAME_WIDTH, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { MAIN_WEAPONS, isMainUnlocked, unlockText, equippedMain } from '../config/mains.js';
 import { Save } from '../systems/save.js';
+import { Sound } from '../systems/sound.js';
+import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { hubIcon } from './hub-icons.js';
+import { pageBackdrop } from './hub-kit.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const ROW_W = 660;
@@ -25,8 +29,7 @@ export class WeaponSelectScene extends Phaser.Scene {
 
   create() {
     const cx = GAME_WIDTH / 2;
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
-    this.add.image(cx, GAME_HEIGHT / 2, 'vignette').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.9);
+    pageBackdrop(this);
     this.add.image(cx, 120, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.4, 1.1).setAlpha(0.16);
     this.add.text(cx, 120, '起 始 元 素', {
       fontFamily: FONT, fontSize: '54px', fontStyle: 'bold', color: CSS.uiAccent,
@@ -40,6 +43,14 @@ export class WeaponSelectScene extends Phaser.Scene {
     const back = this.add.text(28, 52, '‹ 返回', { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0, 0.5).setPadding(12)
       .setInteractive({ useHandCursor: true });
     back.on('pointerup', () => { if (!this.picked) this.scene.start('Menu'); });
+    // 和技能有关的另外两页也从这里进，返回回到这一页
+    const link = (right, label, key) => {
+      const t = this.add.text(right, 52, `${label} ›`, { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: CSS.gold, padding: { x: 10, y: 12 } }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+      t.on('pointerup', () => { if (!this.picked) { this.picked = true; Sound.play('pick'); this.scene.start(key, { from: 'WeaponSelect' }); } });
+      return t;
+    };
+    this.studyLink = link(GAME_WIDTH - 18, '元素研修', 'Study');
+    this.specLink = link(this.studyLink.x - this.studyLink.width - 14, '专精预选', 'SpecPref');
 
     const equipped = equippedMain(Save);
     const top = 250;
@@ -60,12 +71,8 @@ export class WeaponSelectScene extends Phaser.Scene {
       .setStrokeStyle(equipped ? 3 : 2, equipped ? el.color : HEX.uiBorder, open ? 1 : 0.5);
     const parts = [bg];
     if (open) parts.push(this.add.image(left + 56, 0, 'glow').setTint(color).setBlendMode(ADD).setScale(1.1).setAlpha(0.25));
-    parts.push(this.add.circle(left + 56, 0, 34, HEX.void, 1).setStrokeStyle(3, color, 1));
-    const icon = this.add.text(left + 56, 0, open ? el.name : '锁', {
-      fontFamily: FONT, fontSize: open ? '34px' : '28px', fontStyle: 'bold', color: open ? cssOf(color) : CSS.uiDim,
-    }).setOrigin(0.5).setPadding(12);
-    if (open) icon.setShadow(0, 0, cssOf(color), 12, false, true);
-    parts.push(icon);
+    parts.push(this.add.image(left + 56, 0, 'hud-elements', HUD_ELEMENT_FRAME[m.el]).setDisplaySize(84, 84).setAlpha(open ? 1 : 0.35));
+    if (!open) parts.push(this.add.image(left + 56, 0, hubIcon(this, 'lock')).setDisplaySize(44, 44));
     parts.push(this.add.text(left + 110, -26, `${el.name} · ${def.name}`, {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: open ? CSS.uiText : CSS.uiDim,
     }).setOrigin(0, 0.5));

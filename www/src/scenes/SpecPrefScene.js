@@ -1,7 +1,7 @@
 // 专精预选（Codex D16 docs/design-review-modes.md，ES-MODE-02）：局外标记一个本局想玩的方向（存档 specPref = 专精键），
 // 局内这个专精出现时在融合 / 专精选卡页置顶。只影响排序，不影响掉率；空着也能开局；局内满级并确认后才占名额。
 // 和起始元素冲突（起始技能不出专精卡）时提示。界面是功能占位（交给 Codex）。
-import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { GAME_WIDTH, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { Sound } from '../systems/sound.js';
 import { Save } from '../systems/save.js';
@@ -9,6 +9,7 @@ import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { equippedMain, routesOf } from '../config/mains.js';
+import { pageBackdrop, takeOpts } from './hub-kit.js';
 
 const ROW_W = 660;
 const ROW_H = 74;
@@ -19,16 +20,20 @@ export class SpecPrefScene extends Phaser.Scene {
     super('SpecPref');
   }
 
+  init(data) {
+    this.from = takeOpts(this, data).from || 'Menu'; // 从哪一页进来的，返回 / 选完回哪一页
+  }
+
   create() {
     const cx = GAME_WIDTH / 2;
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
+    pageBackdrop(this);
     this.add.text(cx, 90, '专 精 预 选', { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
     this.add.text(cx, 146, '预选只改变排序：这个方向在选卡页排最前面，不影响出现概率、不占名额。\n闯关只能专精一项（无尽两项），局内满级并确认后才算数。', {
       fontFamily: FONT, fontSize: '21px', color: CSS.uiDim, align: 'center', lineSpacing: 6,
     }).setOrigin(0.5);
     const back = this.add.text(20, 52, '‹ 返回', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim, padding: { x: 14, y: 10 } })
       .setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
-    back.on('pointerup', () => this.scene.start('Menu'));
+    back.on('pointerup', () => this.scene.start(this.from));
     const starter = equippedMain(Save);
     const opts = [{ key: null, name: '不预选', desc: '满级时照常出现所有可用的专精', color: HEX.uiBorder }];
     for (const [id, c] of [...Object.entries(SPECS), ...Object.entries(ACTIVE_SPECS)]) {
@@ -57,6 +62,6 @@ export class SpecPrefScene extends Phaser.Scene {
     Save.data.specPref = key || null;
     Save.markDirty();
     Sound.play('pick');
-    this.scene.start('Menu');
+    this.scene.start(this.from);
   }
 }

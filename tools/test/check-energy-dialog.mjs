@@ -44,7 +44,7 @@ try {
     const e = Energy.data(); e.value = 9; e.at = window.__T - (ENERGY.regenMs - 2000); e.last = e.at; e.gap = null; // 再过 2 秒到 10
     Save.flush();
   });
-  await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.cards = null; m.scene.restart(); });
+  await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.cards = null; m.scene.start('Menu', { view: 'stages' }); });
   await menuUp();
 
   // ---- 打开：9 点，没有继续按钮 ----

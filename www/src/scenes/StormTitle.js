@@ -14,12 +14,8 @@ export function panel(s, width, height, fill, opacity, radius = 18) {
   return g;
 }
 
-export function showStormTitle(s, backdrop) {
-  const menu = s.children.list.slice(s.children.list.indexOf(backdrop)+1);
-  const root = s.add.container(0, 0).setDepth(9000);
-  const add = o => { root.add(o); return o; };
-  const painting = add(s.add.image(360,640,'storm-title').setDisplaySize(720,1280));
-  const shield = s.add.zone(360,640,720,1280).setDepth(8999).setInteractive();
+// 画里的活气：法杖星光、日蚀、火光、冰光、闪电、飞尘。标题和主界面共用（主界面 level 小一些），返回停掉它的函数
+export function stormAir(s, add, level = 1) {
   const fx = Settings.fxMul;
   const rays = add(s.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
   const glow = (x,y,color,w,h) => add(s.add.image(x,y,'glow').setDisplaySize(w,h)
@@ -28,6 +24,59 @@ export function showStormTitle(s, backdrop) {
   const eclipse = glow(360,401,0xff7630,270,200);
   const fire = glow(80,510,0xff5515,350,530);
   const ice = glow(650,480,0x309bff,350,540);
+  const dust = add(s.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
+  const start = s.time.now;
+  const tick = now => {
+    const t = (now-start)*.001;
+    star.alpha = .65+.34*Math.sin(3*t);
+    eclipse.alpha = .17+.11*Math.sin(1.5*t);
+    fire.alpha = .19+.09*Math.sin(4*t);
+    ice.alpha = .23+.1*Math.cos(2*t);
+    rays.clear();
+    const phase = t%5.4;
+    if (phase < .4 && fx > .4) {
+      const a = Math.pow(Math.cos(phase*12),4)*(1-phase/.4);
+      for (const k of [1,-1]) {
+        let x=360+k*225, y=k>0?210:314;
+        for(let i=1;i<13;i++){
+          const u=x-k*(9+15*Math.sin(i*22+Math.floor(phase*8))), v=y+11;
+          rays.lineStyle(8,0xa841ff,a*.35).lineBetween(x,y,u,v);
+          rays.lineStyle(2,0xdddfff,a).lineBetween(x,y,u,v);
+          if(i%4===0) rays.lineStyle(1,0xb3aaff,a).lineBetween(u,v,u+k*17,v+21);
+          x=u; y=v;
+        }
+      }
+    }
+    dust.clear();
+    for (let i=0;i<100*fx*level;i++) {
+      const k=i%2?1:-1, p=(i*.618+t*(.12+(i%7)*.018))%1;
+      const x=360+k*(120+165*Math.sin(p*3.14)+(i*37%115)+15*Math.cos(10*p+i));
+      const y=785-620*p+40*Math.sin(i*6+p*8);
+      const a=Math.sin(Math.PI*p);
+      dust.lineStyle(1+i%3,k>0?0x8feeff:0xffb34b,a).lineBetween(x,y,x+4*Math.cos(p*7+i),y+3+i%8);
+    }
+    for(let i=0;i<22;i++){
+      const angle=t*.9+i*2.4;
+      const x=360+Math.cos(angle)*(50+i%4*6),y=401+Math.sin(angle)*17-(x-360)*.24;
+      dust.fillStyle(0xffc669,.55+.4*Math.sin(i+t*2)).fillCircle(x,y,1+i%2);
+    }
+  };
+  s.events.on('update',tick);
+  const stop = () => { s.events.off('update',tick); s.events.off('shutdown',stop); };
+  s.events.once('shutdown',stop);
+  return stop;
+}
+
+// enter(fast)：标题收起时怎么把下面的界面请出来（主界面自己有一套从四边滑入的动画）
+export function showStormTitle(s, enter) {
+  const root = s.add.container(0, 0).setDepth(9000);
+  const add = o => { root.add(o); return o; };
+  const painting = add(s.add.image(360,640,'storm-title').setDisplaySize(720,1280));
+  const shield = s.add.zone(360,640,720,1280).setDepth(8999).setInteractive();
+  const fx = Settings.fxMul;
+  const stopAir = stormAir(s, add);
+  const glow = (x,y,color,w,h) => add(s.add.image(x,y,'glow').setDisplaySize(w,h)
+    .setTint(color).setBlendMode(Phaser.BlendModes.ADD));
   const label = (y, text, size) => add(s.add.text(360,y,text,{
     fontFamily: '"STKaiti","KaiTi","Songti SC",serif', fontSize:size+'px',fontStyle:'bold',
     color:'#fff3cf', stroke:'#291631',strokeThickness:5,padding:{x:14,y:14}
@@ -54,44 +103,8 @@ export function showStormTitle(s, backdrop) {
   }
   button.add([border,s.add.text(0,0,'开始游戏',{fontFamily:FONT,fontSize:'44px',fontStyle:'bold',color:'#412544'}).setOrigin(.5)]);
   const glint = glow(360,1016,0xffda83,155,24);
-  const dust = add(s.add.graphics().setBlendMode(Phaser.BlendModes.ADD));
   const start = s.time.now;
-  const tick = now => {
-    const t = (now-start)*.001;
-    star.alpha = .65+.34*Math.sin(3*t);
-    eclipse.alpha = .17+.11*Math.sin(1.5*t);
-    fire.alpha = .19+.09*Math.sin(4*t);
-    ice.alpha = .23+.1*Math.cos(2*t);
-    glint.x = 360+176*Math.sin(t*1.3);
-    rays.clear();
-    const phase = t%5.4;
-    if (phase < .4 && fx > .4) {
-      const a = Math.pow(Math.cos(phase*12),4)*(1-phase/.4);
-      for (const k of [1,-1]) {
-        let x=360+k*225, y=k>0?210:314;
-        for(let i=1;i<13;i++){
-          const u=x-k*(9+15*Math.sin(i*22+Math.floor(phase*8))), v=y+11;
-          rays.lineStyle(8,0xa841ff,a*.35).lineBetween(x,y,u,v);
-          rays.lineStyle(2,0xdddfff,a).lineBetween(x,y,u,v);
-          if(i%4===0) rays.lineStyle(1,0xb3aaff,a).lineBetween(u,v,u+k*17,v+21);
-          x=u; y=v;
-        }
-      }
-    }
-    dust.clear();
-    for (let i=0;i<100*fx;i++) {
-      const k=i%2?1:-1, p=(i*.618+t*(.12+(i%7)*.018))%1;
-      const x=360+k*(120+165*Math.sin(p*3.14)+(i*37%115)+15*Math.cos(10*p+i));
-      const y=785-620*p+40*Math.sin(i*6+p*8);
-      const a=Math.sin(Math.PI*p);
-      dust.lineStyle(1+i%3,k>0?0x8feeff:0xffb34b,a).lineBetween(x,y,x+4*Math.cos(p*7+i),y+3+i%8);
-    }
-    for(let i=0;i<22;i++){
-      const angle=t*.9+i*2.4;
-      const x=360+Math.cos(angle)*(50+i%4*6),y=401+Math.sin(angle)*17-(x-360)*.24;
-      dust.fillStyle(0xffc669,.55+.4*Math.sin(i+t*2)).fillCircle(x,y,1+i%2);
-    }
-  };
+  const tick = now => { glint.x = 360+176*Math.sin((now-start)*.0013); };
   s.events.on('update',tick);
   const stop = () => s.events.off('update',tick);
   s.events.once('shutdown',stop);
@@ -116,21 +129,10 @@ export function showStormTitle(s, backdrop) {
       const burst = glow(437,589,0xffcb76,90,90);
       move(burst,{displayWidth:880,displayHeight:880,alpha:0},460);
     }
-    // Card tweens may still be pending if Start was pressed during boot.
-    for(const item of menu){
-      const i = s.cards.indexOf(item);
-      const card = i>=0 && item.type==='Container';
-      if(card) s.tweens.killTweensOf(item);
-      const alpha = card ? (item.input ? 1 : .92) : item.alpha;
-      const y = item.y;
-      const delay = fast ? 0 : card ? 240+i*47 : y<196 ? 120 : y<340 ? 180 : 224;
-      item.setAlpha(0);
-      if(!fast) item.y += card ? 48 : y<196 ? -16 : 20;
-      move(item,{y,alpha},fast?180:285,delay);
-    }
+    enter(fast);
     s.tweens.add({targets:root,alpha:0,duration:fast?175:385,delay:fast?0:45,ease:'Sine.easeInOut'});
     s.time.delayedCall(fast?190:720,()=>{
-      stop(); s.events.off('shutdown',stop); shield.destroy(); root.destroy();
+      stop(); stopAir(); s.events.off('shutdown',stop); shield.destroy(); root.destroy();
     });
   });
 }

@@ -1,0 +1,172 @@
+// 主界面上的弹窗（ES-HUB-01）：设置、灾变、每日挑战、无尽挑战。都放在 s.settingsLayer（同时只开一个，返回键 / 关闭 → s.closeSettings()）。
+// 规则和数值全在 config 里，这里只写给玩家看、改勾选；开局走 MenuScene.startDaily / startSolo。
+import { FONT } from '../config/game.js';
+import { HEX, CSS } from '../config/palette.js';
+import { stageAt } from '../config/stages.js';
+import { WEAPONS } from '../config/weapons.js';
+import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { isMainUnlocked, mainDef } from '../config/mains.js';
+import { CALAMITIES, calamityOf } from '../config/calamity.js';
+import { DAILY } from '../config/daily.js';
+import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
+import { RUN_CAPS } from '../config/upgrades.js';
+import { Save } from '../systems/save.js';
+import { Energy } from '../systems/energy.js';
+import { Daily } from '../systems/daily.js';
+import { Sound } from '../systems/sound.js';
+import { formatTime } from '../core/math.js';
+import { drawSettingsRow } from './SettingsRow.js';
+import { RES_FRAME } from './SkillBar.js';
+import { panel } from './StormTitle.js';
+import { endlessBanner } from './hub-icons.js';
+import { GOLD, NIGHT, fit, tapper, goldTitle, goldButton, dialogFrame, closeText } from './hub-kit.js';
+
+const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color });
+
+// 音效 / 特效强度 / 震动 / 伤害数字
+export function settingsPanel(s) {
+  const { layer, cx, top } = dialogFrame(s, 400, '设 置');
+  s.settingsRow = drawSettingsRow(s, cx, top + 180, 600);
+  for (const c of Object.values(s.settingsRow)) layer.add(c);
+  closeText(s, layer, cx, top + 348, () => s.closeSettings());
+  return layer;
+}
+
+// 灾变勾选（ES-DIFF-01）：点条目切换，存进 Save.data.calamity，下一局主线开局时生效
+export function calamityPanel(s) {
+  const rowH = 92;
+  const h = 250 + CALAMITIES.length * rowH;
+  const { layer, cx, top } = dialogFrame(s, h, '灾 变', { color: 0xff9a6b, titleColor: '#ffb08a' });
+  const sum = text(s, cx, top + 104, '', 21, CSS.uiDim).setAlign('center').setLineSpacing(4).setOrigin(0.5);
+  layer.add(sum);
+  const sel = new Set(calamityOf(Save.data.calamity).ids);
+  const rows = CALAMITIES.map((c, i) => {
+    const y = top + 188 + i * rowH;
+    const row = s.add.container(cx, y);
+    const bg = panel(s, 612, rowH - 12, 0x182240, 1, 14);
+    const name = text(s, -286, -14, '', 28, CSS.uiText, true).setOrigin(0, 0.5);
+    row.add([bg, name, text(s, -286, 20, c.desc, 20, CSS.uiDim).setOrigin(0, 0.5), text(s, 286, 0, `+${c.pts} 点`, 24, '#ff9a6b', true).setOrigin(1, 0.5)]);
+    row.setSize(612, rowH - 12).setInteractive({ useHandCursor: true });
+    tapper(row, () => {
+      if (sel.has(c.id)) sel.delete(c.id); else sel.add(c.id);
+      Save.data.calamity = CALAMITIES.filter((x) => sel.has(x.id)).map((x) => x.id);
+      Save.markDirty();
+      Sound.play('pick');
+      draw();
+    });
+    layer.add(row);
+    return { c, bg, name };
+  });
+  const draw = () => {
+    for (const r of rows) {
+      const on = sel.has(r.c.id);
+      r.name.setText(`${on ? '☑' : '☐'} ${r.c.name}`).setColor(on ? '#ffd0b8' : CSS.uiText);
+      r.bg.setStrokeStyle(2, on ? 0xff9a6b : HEX.uiBorder, 1);
+    }
+    const cal = calamityOf([...sel]);
+    sum.setText(cal.pts ? `难度 ${cal.pts} 点 · 主线结算金币 +${Math.round((cal.goldMul - 1) * 100)}%\n只作用于主线关卡，下一局开局时生效` : '勾选负面条件，主线结算金币按难度点加成\n只作用于主线关卡，下一局开局时生效');
+    s.calLabel();
+  };
+  draw();
+  closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
+  return layer;
+}
+
+// 每日挑战（ES-MODE-01）：今天的关卡 / 起始元素 / 灾变 / 奖励 / 今日最佳 + 开始
+export function dailyPanel(s) {
+  const h = 700;
+  const key = Daily.key(Energy.now());
+  const d = Daily.of(key);
+  const r = Daily.record(Save, key);
+  const st = stageAt(d.stage);
+  const m = mainDef(d.main);
+  const el = m && (MAIN_ELEMENTS[m.el] || ELEMENTS[m.el]);
+  const cal = calamityOf(d.calamity);
+  const [, mo, da] = key.split('-').map(Number);
+  const { layer, cx, top } = dialogFrame(s, h, `每日挑战 · ${mo}月${da}日`);
+  const rows = [
+    ['关卡', `第 ${d.stage} 关 · ${st.title}`],
+    ['起始元素', `${el ? el.name : ''} · ${WEAPONS[d.main].name}${m && !isMainUnlocked(m, Save) ? '（未解锁，试玩）' : ''}`],
+    ['灾变', `${cal.names.join('、')}（${cal.pts} 点）`],
+    ['奖励', r.claimed ? '今日已领' : `当天第一次通关 +${DAILY.reward} 金币`],
+    ['今日最佳', r.best ? `${formatTime(r.best)}${r.cleared ? ' · 已通关' : ''}` : '还没挑战'],
+  ];
+  s.dailyRows = rows; // 测试脚本读取
+  rows.forEach(([k, v], i) => {
+    const y = top + 134 + i * 62;
+    if (i % 2 === 0) layer.add(panel(s, 612, 58, 0x182240, 0.9, 12).setStrokeStyle(1, HEX.uiBorder, 0.4).setPosition(cx, y));
+    layer.add([text(s, cx - 286, y, k, 24, CSS.uiDim).setOrigin(0, 0.5), fit(text(s, cx + 286, y, v, 26, CSS.uiText, true).setOrigin(1, 0.5), 440)]);
+  });
+  layer.add(text(s, cx, top + 472, '今天所有人的关卡、起始元素、灾变和随机种子都一样\n不耗能量 · 不能复活 · 不记主线进度', 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
+  const go = goldButton(s, cx, top + 570, 380, 88, '开始挑战', { size: 36 });
+  go.setInteractive({ useHandCursor: true });
+  tapper(go, () => { s.closeSettings(); s.startDaily(); });
+  layer.add(go);
+  closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
+  return layer;
+}
+
+/**
+ * 无尽挑战（D18 / T-012）：说明 + 最佳纪录 + 坚持奖励 + 开始；第 1 关没通关时同一页写清开放条件，按钮灰掉。
+ * s.soloInfo / s.soloGo 给测试脚本读取。
+ */
+export function endlessPanel(s) {
+  const open = s.soloOpen(), best = Save.data.soloBest || 0;
+  const h = 912, w = 672, BH = 216;
+  const { layer, cx, top } = dialogFrame(s, h, '', { w, color: 0xb08cff });
+  layer.add(s.add.image(cx, top + BH / 2 + 1, endlessBanner(s, w - 4, BH, '#101830')));
+  layer.add([goldTitle(s, cx, top + 92, '无 尽 挑 战', 54), text(s, cx, top + 158, best ? `最佳纪录 ${formatTime(best)}` : '还没有纪录', 26, best ? CSS.gold : '#d8e0f2', true).setOrigin(0.5).setStroke('#0a0d20', 5)]);
+  const rules = [
+    '从 1 级开始一直打，没有终点，怪会越来越强',
+    `最多带 ${RUN_CAPS.endless.elements} 个元素、专精 ${RUN_CAPS.endless.specs} 项；每 ${ENDLESS.bossEvery / 60} 分钟来一个首领`,
+    '用当前的角色和起始元素，不耗能量',
+  ];
+  rules.forEach((t, i) => layer.add([
+    s.add.rectangle(cx - 296, top + 246 + i * 38, 8, 8, GOLD).setAngle(45),
+    fit(text(s, cx - 278, top + 246 + i * 38, t, 23, CSS.uiText).setOrigin(0, 0.5), 570),
+  ]));
+  layer.add(text(s, cx - 304, top + 376, '坚持得越久，拿得越多', 25, CSS.gold, true).setOrigin(0, 0.5));
+  layer.add(fit(text(s, cx + 304, top + 377, `每分钟金币 ${ENDLESS.goldBase} → ${ENDLESS.goldCap}，加一个宝箱`, 19, CSS.uiDim).setOrigin(1, 0.5), 330));
+  for (let k = 1; k <= 6; k++) {
+    const x = cx + ((k - 1) % 3 - 1) * 206, y = top + 452 + Math.floor((k - 1) / 3) * 108;
+    const c = s.add.container(x, y);
+    c.add([panel(s, 196, 98, 0x182240, 0.95, 14).setStrokeStyle(1.5, 0x5a6cb0, 0.7), text(s, 0, -29, `${k * TIER_EVERY} 分钟`, 20, '#c9d6ee', true).setOrigin(0.5)]);
+    const add = Object.entries(tierReward(k));
+    add.forEach(([m, n], i) => {
+      const dx = (i - (add.length - 1) / 2) * 92;
+      c.add([s.add.image(dx - 20, 14, 'hud-resources', RES_FRAME[m]).setDisplaySize(44, 44), text(s, dx + 6, 15, `×${n}`, 21, CSS.uiText, true).setOrigin(0, 0.5)]);
+    });
+    layer.add(c);
+  }
+  const names = `${MATERIALS.essence.name}、${MATERIALS.crystal.name}、${MATERIALS.heart.name}`;
+  const first = Object.entries(FIRSTS).find(([at, f]) => f.cores && !(Save.data.endlessFirsts || {})[at]);
+  layer.add(text(s, cx, top + 652, `${names}用来在「研修」里突破元素${first ? `\n第一次坚持到 ${first[0]} 分钟，再送 ${first[1].cores} 枚风暴晶核` : ''}`, 20, '#b9c6de').setAlign('center').setLineSpacing(6).setOrigin(0.5));
+  const go = goldButton(s, cx, top + 756, 420, 96, open ? '开始无尽' : '还没开放', { size: 40, sub: open ? '' : '通关第 1 关后开放', dim: !open });
+  if (open) {
+    go.setInteractive({ useHandCursor: true });
+    tapper(go, () => { s.closeSettings(); s.startSolo(); });
+  }
+  layer.add(go);
+  closeText(s, layer, cx, top + h - 52, () => s.closeSettings());
+  s.soloGo = go;
+  s.soloInfo = { open, best, rules }; // 测试脚本读取
+  return layer;
+}
+
+// 确认框（放弃进行中的一局等）
+export function confirmPanel(s, str, onYes, onNo) {
+  const { layer, cx, top } = dialogFrame(s, 320, '', { w: 608 });
+  layer.add(s.add.text(cx, top + 108, str, {
+    fontFamily: FONT, fontSize: '28px', color: CSS.uiText, align: 'center', lineSpacing: 8, wordWrap: { width: 520, useAdvancedWrap: true },
+  }).setOrigin(0.5));
+  const mk = (x, label, color, hex, fn) => {
+    const b = s.add.container(x, top + 238);
+    b.add([panel(s, 226, 82, NIGHT, 1, 20).setStrokeStyle(2, hex, 1), text(s, 0, 0, label, 30, color, true).setOrigin(0.5)]).setSize(226, 82).setInteractive({ useHandCursor: true });
+    tapper(b, fn);
+    layer.add(b);
+    return b;
+  };
+  layer.yes = mk(cx - 134, '确定', '#ff8b9a', HEX.hp, onYes);
+  layer.no = mk(cx + 134, '取消', CSS.gold, GOLD, onNo);
+  return layer;
+}

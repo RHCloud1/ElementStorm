@@ -1,0 +1,197 @@
+// 主界面和局外各页共用的零件（ES-HUB-01）：底图、返回键、钱包条、标题字、金色主按钮、弹窗底板、提示、点击手感。
+import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { HEX, CSS } from '../config/palette.js';
+import { ENERGY } from '../config/energy.js';
+import { Save } from '../systems/save.js';
+import { Energy } from '../systems/energy.js';
+import { Sound } from '../systems/sound.js';
+import { RES_FRAME } from './SkillBar.js';
+import { panel } from './StormTitle.js';
+import { hubIcon } from './hub-icons.js';
+
+export const GOLD = 0xf0cd8a;   // 金边
+export const NIGHT = 0x0a1226;  // 面板底色
+const SERIF = '"STKaiti","KaiTi","Songti SC",serif';
+
+export const cssOf = (hex) => '#' + hex.toString(16).padStart(6, '0');
+export const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// 场景参数只用一次：Phaser 不带参数 start 时会沿用上一次的参数（能量弹窗、关卡页会自己又冒出来）
+export function takeOpts(s, data) {
+  s.sys.settings.data = {};
+  return data || {};
+}
+
+// 太宽就等比缩小
+export function fit(t, width) {
+  if (t.width > width) t.setScale(width / t.width);
+  return t;
+}
+
+// 按下缩一点、抬起触发；滑出去不算
+export function tapper(c, fn, bg, color) {
+  let armed = false;
+  c.on('pointerdown', () => { armed = true; c.setScale(0.98); if (bg) bg.setStrokeStyle(3, color, 1); });
+  c.on('pointerout', () => { armed = false; c.setScale(1); if (bg) bg.setStrokeStyle(2, color, 0.9); });
+  c.on('pointerup', () => {
+    c.setScale(1);
+    if (armed) fn();
+    armed = false;
+  });
+}
+
+// 局外各页的底图：标题那张画压暗，和主界面是同一个世界
+export function pageBackdrop(s) {
+  s.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 1).setOrigin(0, 0);
+  return s.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'storm-title').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setAlpha(0.21);
+}
+
+// 页头暗条 + 细金线
+export function pageHeader(s) {
+  s.add.rectangle(GAME_WIDTH / 2, 47, GAME_WIDTH, 94, 0x070e20, 0.8);
+  s.add.rectangle(GAME_WIDTH / 2, 94, 660, 1, 0xf6d593, 0.55);
+}
+
+export function goldTitle(s, x, y, text, size) {
+  const t = s.add.text(x, y, text, {
+    fontFamily: SERIF, fontSize: size + 'px', fontStyle: 'bold', color: '#fff3cf', stroke: '#291631', strokeThickness: Math.max(3, Math.round(size / 20)), padding: { x: 14, y: 14 },
+  }).setOrigin(0.5).setShadow(0, 3, '#0a0d28', 9, true, true);
+  const g = t.context.createLinearGradient(0, 14, 0, 14 + size * 1.1);
+  g.addColorStop(0, '#fffefa');
+  g.addColorStop(0.56, '#fff3c8');
+  g.addColorStop(1, '#ffac46');
+  t.setFill(g);
+  return t;
+}
+
+export function backButton(s, fn, y = 44) {
+  const b = s.add.text(12, y, '‹ 返回', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#d9e2f5', padding: { x: 14, y: 14 } })
+    .setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+  b.on('pointerup', () => { Sound.play('pick'); fn(); });
+  return b;
+}
+
+const CAP = { energy: [214, 0x5cc8ff], gold: [170, 0xf0c060], cores: [178, 0xa98bff] };
+
+/**
+ * 钱包条：从 left 往右排几个胶囊（energy / gold / cores）。返回 { box, energyText, goldText, coresText, refresh() }；
+ * 能量胶囊下面有一行「多久后 +1」。onCores 给了的话晶核胶囊带「＋」，点了进去凝炼。
+ */
+export function walletBar(s, left, items, { y = 44, onCores = null } = {}) {
+  const box = s.add.container(0, 0);
+  const out = { box };
+  let x = left;
+  for (const k of items) {
+    if (k === 'energy' && !ENERGY.enabled) continue;
+    const [w, color] = CAP[k];
+    const c = s.add.container(x + w / 2, y);
+    const icon = k === 'energy' ? s.add.image(0, 0, hubIcon(s, 'bolt')).setDisplaySize(36, 36)
+      : k === 'gold' ? s.add.image(0, 0, 'coin').setDisplaySize(30, 30)
+        : s.add.image(0, 0, 'hud-resources', RES_FRAME.cores).setDisplaySize(38, 38);
+    const t = s.add.text(-w / 2 + 48, 0, '', {
+      fontFamily: FONT, fontSize: k === 'energy' ? '21px' : '24px', fontStyle: 'bold', color: k === 'gold' ? CSS.gold : k === 'cores' ? '#c9b8ff' : '#a9ecff',
+    }).setOrigin(0, 0.5);
+    c.add([panel(s, w, 46, NIGHT, 0.84, 23).setStrokeStyle(1.5, color, 0.75), icon.setPosition(-w / 2 + 25, 0), t]);
+    out[k + 'Text'] = t;
+    if (k === 'energy') {
+      out.next = s.add.text(0, 35, '', { fontFamily: FONT, fontSize: '16px', color: '#a9c4dc' }).setOrigin(0.5).setStroke('#070b1c', 4);
+      c.add(out.next);
+    }
+    if (k === 'cores' && onCores) {
+      const plus = s.add.graphics();
+      plus.fillStyle(0x7a55ff, 1).fillCircle(w / 2 - 22, 0, 14).fillStyle(0xffffff, 1).fillRect(w / 2 - 29, -1.5, 14, 3).fillRect(w / 2 - 23.5, -7, 3, 14);
+      c.add(plus);
+      c.setSize(w, 60).setInteractive({ useHandCursor: true });
+      tapper(c, onCores);
+    }
+    out[k + 'Room'] = w - 60 - (k === 'cores' && onCores ? 28 : 0);
+    box.add(c);
+    x += w + 10;
+  }
+  out.refresh = () => {
+    if (out.energyText) {
+      const left = Energy.nextIn();
+      fit(out.energyText.setScale(1).setText(`能量 ${Energy.value}/${ENERGY.max}`), out.energyRoom);
+      out.next.setText(left > 0 ? `${mmss(left)} 后 +1` : '');
+    }
+    if (out.goldText) fit(out.goldText.setScale(1).setText(String(Save.gold)), out.goldRoom);
+    if (out.coresText) fit(out.coresText.setScale(1).setText(String(Save.cores)), out.coresRoom);
+  };
+  out.refresh();
+  if (out.energyText) s.time.addEvent({ delay: 1000, loop: true, callback: out.refresh });
+  return out;
+}
+
+// 金色主按钮（和标题「开始游戏」同一套画法）；dim = 灰掉不能点
+export function goldButton(s, x, y, w, h, label, { sub = '', size = 42, dim = false } = {}) {
+  const c = s.add.container(x, y);
+  const g = s.add.graphics();
+  const rings = dim ? [[0, 0x7b86a6], [3, 0x161c30], [10, 0x59637f], [12, 0x6d7896]] : [[0, 0xffdf91], [3, 0x412449], [10, 0xffcd6d], [12, 0xffe1a0]];
+  for (const [k, color] of rings) g.fillStyle(color).fillRoundedRect(-w / 2 + k, -h / 2 + k, w - 2 * k, h - 2 * k, Math.max(8, h / 2 - k - 22));
+  if (!dim) {
+    g.fillStyle(0xfff3cf, 0.55).fillRoundedRect(-w / 2 + 16, -h / 2 + 15, w - 32, h * 0.26, 10);
+    for (const k of [-1, 1]) {
+      const d = k * (w / 2 - 44);
+      g.fillStyle(0x99602d).fillTriangle(d - 8, 0, d, -14, d + 8, 0).fillTriangle(d - 8, 0, d, 14, d + 8, 0);
+    }
+  }
+  const t = s.add.text(0, sub ? -13 : 0, label, { fontFamily: FONT, fontSize: size + 'px', fontStyle: 'bold', color: dim ? '#1b2136' : '#412544' }).setOrigin(0.5);
+  c.add([g, fit(t, w - 130)]);
+  c.label = t;
+  if (sub) {
+    c.sub = fit(s.add.text(0, 24, sub, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: dim ? '#232b45' : '#7d4322' }).setOrigin(0.5), w - 110);
+    c.add(c.sub);
+  }
+  return c.setSize(w, h);
+}
+
+// 深色次要按钮
+export function darkButton(s, x, y, w, h, label, { sub = '', size = 30, color = GOLD } = {}) {
+  const c = s.add.container(x, y);
+  const bg = panel(s, w, h, 0x141d38, 0.96, Math.min(24, h / 2 - 4)).setStrokeStyle(2, color, 0.9);
+  const t = s.add.text(0, sub ? -14 : 0, label, { fontFamily: FONT, fontSize: size + 'px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5);
+  c.add([bg, fit(t, w - 24)]);
+  c.bg = bg;
+  c.label = t;
+  if (sub) {
+    c.sub = fit(s.add.text(0, 22, sub, { fontFamily: FONT, fontSize: '18px', color: '#b9c6de' }).setOrigin(0.5), w - 20);
+    c.add(c.sub);
+  }
+  return c.setSize(w, h);
+}
+
+// 弹窗底板：遮罩（挡住下面的点击）+ 圆角面板 + 标题。返回 { layer, cx, cy, top, w }
+export function dialogFrame(s, h, title, { w = 672, color = GOLD, titleColor = CSS.gold } = {}) {
+  const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2, top = cy - h / 2;
+  const layer = s.add.container(0, 0).setDepth(100);
+  layer.add([
+    s.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.84).setOrigin(0, 0).setInteractive(),
+    panel(s, w, h, 0x101830, 0.99, 22).setStrokeStyle(2, color, 0.9).setPosition(cx, cy),
+  ]);
+  if (title) layer.add(s.add.text(cx, top + 50, title, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: titleColor }).setOrigin(0.5));
+  return { layer, cx, cy, top, w };
+}
+
+export function closeText(s, layer, x, y, fn) {
+  const t = s.add.text(x, y, '关闭', { fontFamily: FONT, fontSize: '30px', color: CSS.uiText, padding: { x: 40, y: 14 } }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+  t.on('pointerup', fn);
+  layer.add(t);
+  return t;
+}
+
+export function redDot(s, x, y) {
+  const g = s.add.graphics();
+  g.fillStyle(0x1a0c1c, 1).fillCircle(x, y, 11).fillStyle(0xff4d5e, 1).fillCircle(x, y, 8.5).fillStyle(0xffffff, 0.8).fillCircle(x - 3, y - 3, 2.4);
+  return g;
+}
+
+// 一行提示，1.8 秒后消失
+export function toast(s, text, y = 740) {
+  if (s.toastT) s.toastT.destroy();
+  const t = (s.toastT = s.add.text(GAME_WIDTH / 2, y, text, {
+    fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: '#fff3d8', backgroundColor: '#101830', padding: { x: 24, y: 14 },
+  }).setOrigin(0.5).setDepth(120));
+  fit(t, 660);
+  s.time.delayedCall(1800, () => { if (s.toastT === t) { t.destroy(); s.toastT = null; } });
+  return t;
+}

@@ -215,13 +215,13 @@ for (const n of [6, 7]) {
   await page.screenshot({ path: `${out}/stage${n}.png` });
 }
 
-// 6) 主菜单第二页（第 6～10 关）
+// 6) 关卡列表第二页（第 8～14 关）
 await page.evaluate(async () => {
   const { Save } = await import('./src/systems/save.js');
   Save.data.unlocked = 8; Save.data.run = null;
-  const gs = window.__ES.scene.getScene('Game'); gs.run.over = true; gs.scene.stop('Hud'); gs.scene.start('Menu');
+  const gs = window.__ES.scene.getScene('Game'); gs.run.over = true; gs.scene.stop('Hud'); gs.scene.start('Menu', { view: 'stages' });
 });
-await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive() && window.__ES.scene.getScene('Menu').view === 'stages', null, { timeout: 20000 });
 await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.page = 1; m.drawPage(); });
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${out}/menu-page2.png` });
@@ -256,7 +256,7 @@ A(report.broodmother && report.broodmother.maxPools > 0, '腐沼毒母应放毒�
 A(report.voideye && report.voideye.stats.pulls > 0 && report.voideye.stats.rings > 0, '虚空之眼应放引力和螺旋弹');
 A(report.stage6 && report.stage6.ground === 'ground_blight' && report.stage6.seen.includes('毒蛛') && report.stage6.final === 'broodmother', '第 6 关');
 A(report.stage7 && report.stage7.ground === 'ground_abyss' && report.stage7.seen.includes('暗影') && report.stage7.final === 'voideye', '第 7 关');
-A(report.menu && report.menu.maxPage >= 1, '主菜单应有第二页');
+A(report.menu && report.menu.maxPage >= 1, '关卡列表应有第二页');
 
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
