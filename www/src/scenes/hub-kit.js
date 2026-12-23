@@ -14,6 +14,15 @@ export const NIGHT = 0x0a1226;  // 面板底色
 const SERIF = '"STKaiti","KaiTi","Songti SC",serif';
 
 export const cssOf = (hex) => '#' + hex.toString(16).padStart(6, '0');
+
+// 深色底上看得清的文字色：太暗的元素色（雷紫、暗紫）往白里调，调到够亮为止；本来就亮的不动
+export function readable(hex) {
+  let c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+  const lum = () => 0.2126 * (c[0] / 255) ** 2.2 + 0.7152 * (c[1] / 255) ** 2.2 + 0.0722 * (c[2] / 255) ** 2.2;
+  for (let i = 0; i < 8 && lum() < 0.26; i++) c = c.map((v) => v + (255 - v) * 0.12);
+  return cssOf((Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]));
+}
+
 export const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // 场景参数只用一次：Phaser 不带参数 start 时会沿用上一次的参数（能量弹窗、关卡页会自己又冒出来）
@@ -79,7 +88,7 @@ const CAP = { energy: [214, 0x5cc8ff], gold: [170, 0xf0c060], cores: [178, 0xa98
  */
 export function walletBar(s, left, items, { y = 44, onCores = null } = {}) {
   const box = s.add.container(0, 0);
-  const out = { box };
+  const out = { box, get text() { return `金币 ${Save.gold}　晶核 ${Save.cores}`; } }; // text：测试脚本读取
   let x = left;
   for (const k of items) {
     if (k === 'energy' && !ENERGY.enabled) continue;
@@ -158,6 +167,23 @@ export function darkButton(s, x, y, w, h, label, { sub = '', size = 30, color = 
     c.add(c.sub);
   }
   return c.setSize(w, h);
+}
+
+// 状态小胶囊：using 使用中（绿）/ own 可以换上（金）/ price 晶核价格（紫，old = 划掉的原价）
+export function stateTag(s, x, y, w, kind, { label = '', price = 0, old = 0 } = {}) {
+  const c = s.add.container(x, y);
+  const [fill, line, color] = { using: [0x16302a, 0x6fd6a0, '#9fe8b8'], own: [0x2a2416, 0xf0c060, CSS.gold], price: [0x2b1f57, 0xa98bff, '#ffffff'] }[kind];
+  const t = (str, size, col) => s.add.text(0, 0, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: 'bold', color: col });
+  c.add(panel(s, w, 46, fill, 1, 23).setStrokeStyle(1.5, line, 0.9));
+  if (kind !== 'price') return c.add(t(label || (kind === 'using' ? '使用中' : '换上'), 21, color).setOrigin(0.5));
+  const num = t(String(price), 27, color).setOrigin(0, 0.5), was = old ? t(String(old), 18, '#a99cd6').setOrigin(0, 0.5) : null;
+  let left = -(42 + num.width + (was ? 10 + was.width : 0)) / 2;
+  c.add([s.add.image(left + 18, 0, 'hud-resources', RES_FRAME.cores).setDisplaySize(38, 38), num.setX(left += 42)]);
+  if (was) {
+    was.setPosition(left + num.width + 10, 2);
+    c.add([was, s.add.rectangle(was.x + was.width / 2, 2, was.width + 6, 2, 0xa99cd6)]);
+  }
+  return c;
 }
 
 // 弹窗底板：遮罩（挡住下面的点击）+ 圆角面板 + 标题。返回 { layer, cx, cy, top, w }

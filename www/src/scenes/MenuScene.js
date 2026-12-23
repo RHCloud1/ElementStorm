@@ -136,10 +136,13 @@ export class MenuScene extends Phaser.Scene {
     s.exhausted = (s.exhausted || 0) + 1;
     s.lastExhaustDay = today();
     Save.markDirty();
-    const { layer, cx, cy } = dialogFrame(this, 500, '元素能量不足', { w: 640, color: 0x5cc8ff, titleColor: '#8fe6ff' });
+    const { layer, cx, cy } = dialogFrame(this, 470, '元素能量不足', { w: 640, color: 0x5cc8ff, titleColor: '#8fe6ff' });
     this.energyDialog = layer;
-    const t2 = this.add.text(cx, cy - 98, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    layer.add(t2);
+    const t2 = this.add.text(cx, cy - 86, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+    // 还差多少一眼看得出的进度条；够了就换成「继续挑战」
+    const bar = this.add.graphics();
+    const barText = this.add.text(cx, cy + 32, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setStroke('#0a1226', 5);
+    layer.add([t2, bar, barText]);
     let done = false;
     const once = (fn) => () => { if (done) return; done = true; fn(); };
     const mk = (x, y, w, label, color, fn) => {
@@ -158,6 +161,10 @@ export class MenuScene extends Phaser.Scene {
       const ready = v >= cost;
       const per = Math.round(ENERGY.regenMs / 60000);
       t2.setText(`第 ${n} 关需要 ${cost} 点，现在 ${v}/${ENERGY.max}\n${ready ? '能量够了，点「继续挑战」开战' : `每 ${per} 分钟恢复 1 点，约 ${mmss(wait)} 后可以开战`}\n独立无尽、训练场和没打过的新关卡不耗能量`);
+      bar.clear().setVisible(!ready).fillStyle(0x0a1226, 1).fillRoundedRect(cx - 230, cy + 15, 460, 34, 17).fillStyle(0x2f8fd8, 1);
+      if (v > 0) bar.fillRoundedRect(cx - 227, cy + 18, Math.max(28, 454 * Math.min(1, v / Math.max(1, cost))), 28, 14);
+      bar.lineStyle(2, 0x5cc8ff, 0.9).strokeRoundedRect(cx - 230, cy + 15, 460, 34, 17);
+      barText.setText(`${v} / ${cost}`).setVisible(!ready);
       if (ready !== go.visible) {
         go.setVisible(ready);
         if (ready) go.setInteractive({ useHandCursor: true }); else go.disableInteractive();
@@ -177,12 +184,12 @@ export class MenuScene extends Phaser.Scene {
     this.energyTimers = (this.energyTimers || 0) + 1;
     this.game.events.on('visible', refresh); // 切回前台立刻刷新
     this.events.once('shutdown', close);
-    const go = this.energyGoBtn = mk(cx, cy + 14, 420, `继续挑战第 ${n} 关`, HEX.gold, once(() => { s.resumed = (s.resumed || 0) + 1; Save.markDirty(); close(); this.startStage(n); }));
+    const go = this.energyGoBtn = mk(cx, cy + 32, 420, `继续挑战第 ${n} 关`, HEX.gold, once(() => { s.resumed = (s.resumed || 0) + 1; Save.markDirty(); close(); this.startStage(n); }));
     go.setVisible(false).disableInteractive();
     const solo = this.soloOpen();
     this.energyCancel = once(() => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); }); // 「取消」和安卓返回键
-    this.energyCancelBtn = mk(solo ? cx + 145 : cx, cy + 140, 260, '取消', 0xc9d4ee, this.energyCancel);
-    this.energyEndlessBtn = solo ? mk(cx - 145, cy + 140, 260, '免费挑战无尽', HEX.uiAccent, once(() => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); })) : null;
+    this.energyCancelBtn = mk(solo ? cx + 145 : cx, cy + 146, 260, '取消', 0xc9d4ee, this.energyCancel);
+    this.energyEndlessBtn = solo ? mk(cx - 145, cy + 146, 260, '免费挑战无尽', HEX.uiAccent, once(() => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); })) : null;
     refresh();
   }
 
@@ -203,7 +210,7 @@ export class MenuScene extends Phaser.Scene {
   startSolo(force = false) {
     if (this.picked || !this.soloOpen()) return false;
     if (Save.run && !force) {
-      this.confirm('开始无尽挑战会放弃进行中的一局，确定吗？', () => { Save.setRun(null, true); this.startSolo(true); });
+      this.confirm('开始无尽挑战会放弃进行中的一局\n确定吗？', () => { Save.setRun(null, true); this.startSolo(true); });
       return false;
     }
     if (force && Save.run) Save.setRun(null, true);
@@ -222,7 +229,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     if (Save.run && !force) {
-      this.confirm(`开始新的一局会放弃进行中的一局（第 ${Save.run.stage} 关），确定吗？`, () => {
+      this.confirm(`开始新的一局会放弃进行中的一局\n（第 ${Save.run.stage} 关），确定吗？`, () => {
         Save.setRun(null, true);
         this.startStage(n, true, main);
       });
@@ -238,7 +245,7 @@ export class MenuScene extends Phaser.Scene {
   startDaily(force = false) {
     if (this.picked || !Daily.open(Save)) return false;
     if (Save.run && !force) {
-      this.confirm('开始每日挑战会放弃进行中的一局，确定吗？', () => { Save.setRun(null, true); this.startDaily(true); });
+      this.confirm('开始每日挑战会放弃进行中的一局\n确定吗？', () => { Save.setRun(null, true); this.startDaily(true); });
       return false;
     }
     if (force && Save.run) Save.setRun(null, true);

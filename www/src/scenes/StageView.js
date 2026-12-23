@@ -11,7 +11,7 @@ import { Save } from '../systems/save.js';
 import { formatTime } from '../core/math.js';
 import { landscape, panel } from './StormTitle.js';
 import { hubIcon } from './hub-icons.js';
-import { cssOf, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton } from './hub-kit.js';
+import { cssOf, readable, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton } from './hub-kit.js';
 
 const CARD_W = 660;
 const CARD_H = 128;
@@ -75,7 +75,7 @@ function stageCard(s, x, y, st, open, i) {
   const vista = landscape(s, (st.n - 1) % 7).setAlpha(open ? 1 : 0.6);
   const plate = panel(s, 48, 40, 0x091426, 0.88, 10).setPosition(left + 32, -36).setStrokeStyle(1, accent, 0.7);
   const num = s.add.text(left + 32, -36, String(st.n).padStart(2, '0'), {
-    fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: open ? cssOf(accent) : CSS.uiDim,
+    fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: open ? readable(accent) : CSS.uiDim,
   }).setOrigin(0.5).setPadding(16);
   if (open) num.setShadow(0, 0, cssOf(accent), 12, false, true);
   const title = s.add.text(left + 187, open ? -38 : -18, st.title, {
@@ -84,7 +84,7 @@ function stageCard(s, x, y, st, open, i) {
   const parts = [bg, vista, stripe, plate, num, title];
   if (open) {
     parts.push(s.add.text(left + 187, 2, `元素环境：${biasText(st.elementBias, s.names)}`, {
-      fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: cssOf(accent),
+      fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: readable(accent),
     }).setOrigin(0, 0.5));
     const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
     parts.push(s.add.text(left + 187, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {

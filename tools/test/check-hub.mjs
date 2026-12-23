@@ -2,7 +2,8 @@
 //   新档      五个底栏入口都在；每日 / 灾变 / 无尽没开放，点了只提示条件；出战 → 第 1 关
 //   老档      左右翻关卡（能看到下一个没解锁的，按钮灰掉）、出战开选中的那关并扣能量；底栏逐个进、返回回到主界面
 //   续局      「继续上一局」接着打；「新的一局」先确认，取消不丢进度
-//   商城      招募（扣晶核、换上新角色）、凝炼（扣金币）、去研修再返回还是商城
+//   商城      招募（扣晶核、换上新角色）、已有的角色点一下换上、凝炼（扣金币）、去研修再返回还是商城
+//   袍子      四个招募角色各有自己的颜色（和原图不同、互相不同），进游戏的主角也是那个颜色
 //   返回键    弹窗 → 关弹窗；关卡列表 / 商城 / 研修 / 专精 → 回进来的那一页；主界面 → 交给外壳
 //   旧毛病    能量不够弹窗出现过一次后，再回主界面不会自己又弹出来
 // 用法（CI：tools/test/ci.sh）：node check-hub.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 hub-*.png
@@ -12,7 +13,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends scenes/MenuScene, scenes/HomeView, scenes/StageView, scenes/hub-panels, scenes/ShopScene, main.js __esBack
+ * @depends scenes/MenuScene, scenes/HomeView, scenes/StageView, scenes/hub-panels, scenes/ShopScene, systems/hero-art, main.js __esBack
  * @verify 本文件
  * @evidence pending
  * @completed pending
@@ -127,8 +128,9 @@ try {
     await tapOn('Menu', `s.navBtns.${id}`);
     await up(scene);
     await settle();
+    if (scene === 'WeaponSelect') await page.waitForTimeout(300); // 九行依次淡入
     await shot(name);
-    if (scene === 'Shop') await checkTexts('商城', 'Shop');
+    await checkTexts({ Shop: '商城', CharacterSelect: '角色页', WeaponSelect: '技能页' }[scene], scene);
     A(await back() === true, `${name}：返回键处理了`);
     await home();
   }
@@ -190,7 +192,34 @@ try {
   await page.waitForFunction(() => window.__ES.scene.getScene('Shop').cards?.[0].own, null, { timeout: 8000, polling: 50 });
   R.bought = { purse: await purse(), char: await page.evaluate(() => window.__S.data.lastChar) };
   A(R.buyPanel === '招募 雷行者' && R.bought.purse.join() === '2680,4' && R.bought.char === 'thunderwalker', `商城招募：扣 30 晶核、换上新角色 ${JSON.stringify(R.bought)}`);
+  // 已经有的角色在商城里点一下就换上
+  await page.evaluate(() => { window.__S.data.lastChar = 'wanderer'; window.__ES.scene.getScene('Shop').scene.restart(); });
+  await page.waitForTimeout(100);
+  await up('Shop');
   await settle();
+  await tapOn('Shop', 's.cards[0].box');
+  await page.waitForTimeout(200);
+  R.equip = await page.evaluate(() => ({ char: window.__S.data.lastChar, panel: !!window.__ES.scene.getScene('Shop').panel, purse: window.__S.cores }));
+  A(R.equip.char === 'thunderwalker' && !R.equip.panel && R.equip.purse === 4, `商城里换上已有的角色 ${JSON.stringify(R.equip)}`);
+  await settle();
+  // 袍子颜色：每张换色图和原图、和别的角色都明显不同（比左上帽子那块布料的平均色）
+  R.robes = await page.evaluate(async () => {
+    const { heroTex } = await import('./src/systems/hero-art.js');
+    const s = window.__ES.scene.getScene('Shop'), out = {};
+    for (const id of ['wanderer', 'thunderwalker', 'frostknight', 'abyssal', 'magnetar']) {
+      const src = s.textures.get(heroTex(s, id)).getSourceImage(), c = document.createElement('canvas');
+      c.width = src.width; c.height = src.height;
+      const q = c.getContext('2d');
+      q.drawImage(src, 0, 0);
+      const d = q.getImageData(40, 24, 20, 14).data, sum = [0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { n++; for (let k = 0; k < 3; k++) sum[k] += d[i + k]; }
+      out[id] = sum.map((v) => Math.round(v / n));
+    }
+    return out;
+  });
+  const cols = Object.values(R.robes);
+  A(cols.every((a, i) => cols.every((b, j) => i === j || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 60)), `五个角色的袍子颜色分得清 ${JSON.stringify(R.robes)}`);
   await tapOn('Shop', 's.convertBtns[1]');
   await page.waitForTimeout(100);
   b = await btn(0);
@@ -215,8 +244,12 @@ try {
   const e0 = await page.evaluate(() => window.__EN.value);
   await tapOn('Menu', 's.fightBtn');
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && g.run.energyDone; }, null, { timeout: 15000, polling: 50 });
-  R.fight = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { stage: g.stage.n, energy: window.__EN.value }; });
+  R.fight = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { stage: g.stage.n, energy: window.__EN.value, hero: g.player.sprite.texture.key, h: Math.round(g.player.sprite.displayHeight) }; });
   A(R.fight.stage === picked && picked === 5 && R.fight.energy === e0 - 10, `出战开第 ${picked} 关 ${JSON.stringify(R.fight)}，原 ${e0}`);
+
+  A(R.fight.hero === 'w-player-thunderwalker' && Math.abs(R.fight.h - 86) <= 6, `战场上的主角是换了袍子的雷行者 ${JSON.stringify(R.fight)}`);
+  await page.waitForTimeout(600);
+  await shot('battle');
 
   // ---- 续局 ----
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.run.time = 93; g.saveAndQuit(); });

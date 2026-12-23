@@ -131,11 +131,14 @@ export function endlessPanel(s) {
     const x = cx + ((k - 1) % 3 - 1) * 206, y = top + 452 + Math.floor((k - 1) / 3) * 108;
     const c = s.add.container(x, y);
     c.add([panel(s, 196, 98, 0x182240, 0.95, 14).setStrokeStyle(1.5, 0x5a6cb0, 0.7), text(s, 0, -29, `${k * TIER_EVERY} 分钟`, 20, '#c9d6ee', true).setOrigin(0.5)]);
-    const add = Object.entries(tierReward(k));
-    add.forEach(([m, n], i) => {
-      const dx = (i - (add.length - 1) / 2) * 92;
-      c.add([s.add.image(dx - 20, 14, 'hud-resources', RES_FRAME[m]).setDisplaySize(44, 44), text(s, dx + 6, 15, `×${n}`, 21, CSS.uiText, true).setOrigin(0, 0.5)]);
-    });
+    // 一格里有两样时图标小一点，按实际宽度从左往右排，整组居中
+    const add = Object.entries(tierReward(k)).map(([m, n]) => [m, text(s, 0, 15, `×${n}`, 20, CSS.uiText, true).setOrigin(0, 0.5)]);
+    const d = add.length > 1 ? 36 : 44, sep = 12;
+    let dx = -(add.reduce((w, [, t]) => w + d + 3 + t.width, 0) + sep * (add.length - 1)) / 2;
+    for (const [m, t] of add) {
+      c.add([s.add.image(dx + d / 2, 14, 'hud-resources', RES_FRAME[m]).setDisplaySize(d, d), t.setX(dx + d + 3)]);
+      dx += d + 3 + t.width + sep;
+    }
     layer.add(c);
   }
   const names = `${MATERIALS.essence.name}、${MATERIALS.crystal.name}、${MATERIALS.heart.name}`;

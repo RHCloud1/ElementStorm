@@ -12,13 +12,15 @@ export const CHARACTERS = {
   },
   thunderwalker: {
     name: '雷行者', color: HEX.thunder, icon: '雷', forSale: true, // D17：晶核招募（旧：unlock { stage: 1 }，旧档迁移时按它补成已拥有）
-    brief: ['跑动攒电，满了超载：', '出招更快，还会', '自动劈雷'], // 商城卡片用的短介绍（手动分行）
+    robe: { hue: 218, sat: 1, light: 1.12 },                          // 袍子颜色（systems/hero-art.js），等单独原画
+    brief: ['跑动攒电，满了就', '超载：出招更快，', '还自动劈雷'], // 商城卡片用的短介绍（手动分行，每行最多 9 个字）
     desc: '移动积累电能，满了进入超载：技能冷却 -25%，每 0.5 秒向附近敌人劈一道闪电，持续 5 秒。移速 +8%',
     resource: { name: '电能', max: 100 },
     perPx: 1 / 12, overload: 5, cdMul: 0.75, boltEvery: 0.5, boltRange: 320, boltDmg: 14, boltPerLevel: 0.15, speedMul: 1.08,
   },
   frostknight: {
     name: '寒霜骑士', color: HEX.ice, icon: '霜', forSale: true, // 旧：unlock { stage: 2 }
+    robe: { hue: 194, sat: 0.66, light: 1.34, lift: 0.07 },
     brief: ['冻住敌人得到霜甲，', '挨打时抵掉一次，', '并震出寒潮'],
     desc: '冻住敌人时获得一层霜甲（最多 4 层），受到伤害时消耗一层完全抵挡，并震出寒潮让周围敌人叠两层寒冷。技能命中有 10% 几率叠一层寒冷。最大生命 +20',
     resource: { name: '霜甲', max: 4 },
@@ -26,6 +28,7 @@ export const CHARACTERS = {
   },
   abyssal: {
     name: '深渊使徒', color: HEX.voidEl, icon: '渊', forSale: true, // 旧：unlock { stage: 3 }
+    robe: { hue: 348, sat: 0.82, light: 0.86 },
     brief: ['血越少伤害越高：', '半血 +35%，', '最高 +70%'],
     desc: '生命越低，伤害越高。半血时 +35%，最高 +70%。最大生命 −15%', // T-063（Codex D20）统一文案，公式不变
     detail: '伤害加成 = 已损失生命比例 × 70%，按 5% 一档就近取值：剩 90% 生命 +5%、剩 80% +15%、半血 +35%、接近 0 时 +70%；回血后加成跟着降', // 角色页 / 图鉴详情用
@@ -36,6 +39,7 @@ export const CHARACTERS = {
   // 每实际移动 every 像素放一次脉冲，半径 pulseR，每 5 级 +pulseStep，最多 pulseMax；一次新吸到 overAt 枚经验晶体 → 加速 overSpeed 持续 overTime 秒（不叠加）
   magnetar: {
     name: '拾荒者·磁环', color: 0xa88bff, icon: '磁', forSale: true,
+    robe: { hue: 262, sat: 0.2, light: 1.38, lift: 0.09 },
     brief: ['走着走着就把经验和', '金币吸过来，吸得多', '还会加速'],
     desc: '拾取范围更大。每走一段路自动放出磁脉冲，吸来附近的经验和金币；一次吸到 12 枚经验晶体时，移速 +15%，持续 2 秒',
     resource: { name: '磁能' },

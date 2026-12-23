@@ -9,8 +9,29 @@ import { CHARACTERS } from '../config/characters.js';
 import { CORES } from '../config/economy.js';
 import { equippedMain } from '../config/mains.js';
 import { panel } from './StormTitle.js';
+import { takeOpts, tapper, goldButton, darkButton, toast } from './hub-kit.js';
 
 export class WalletScene extends Phaser.Scene {
+  // note：重画页面后要显示的一句提示（招募成功 / 换上角色）
+  init(data) {
+    this.note = takeOpts(this, data).note || '';
+  }
+
+  // 子类 create() 开头 / 结尾各调一次
+  open() {
+    this.panel = this.toastT = null; // 场景重开会复用实例
+    this.openedAt = this.game.loop.time;
+  }
+
+  greet() {
+    if (this.note) this.toast(this.note);
+  }
+
+  // 页面刚换出来的一瞬间不接点击：在确认框上连点两下时，第二下不会点到新页面上
+  fresh() {
+    return this.game.loop.time - this.openedAt < 300;
+  }
+
   refreshWallet() {}
 
   // T-018：单独凝炼先确认（消耗、获得、兑换后双币余额、单向提示）；金币不够时按钮禁用。招募补差仍是招募面板的一次确认
@@ -44,24 +65,24 @@ export class WalletScene extends Phaser.Scene {
       .setOrigin(0.5, 0).setDepth(41);
     if (text.width > W - 2 * PAD) text.setScale((W - 2 * PAD) / text.width);
     layer.push(text);
-    const btns = buttons.map((d) => {
-      const b = this.add.text(cx, 0, d.text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: d.on ? CSS.uiAccent : CSS.uiDim, backgroundColor: '#1a1f33', padding: { x: 28, y: 12 } })
-        .setOrigin(0.5, 0).setDepth(41);
-      if (b.width > W - 2 * PAD) b.setScale((W - 2 * PAD) / b.width);
-      if (d.on) b.setInteractive({ useHandCursor: true }).on('pointerup', d.fn);
-      layer.push(b);
+    // 第一个是主按钮（金色大按钮，不能点时灰掉），其余是深色小按钮
+    const btns = buttons.map((d, i) => {
+      const b = i ? darkButton(this, cx, 0, 300, 62, d.text, { size: 26, color: 0xc4cfe6 }) : goldButton(this, cx, 0, 480, 84, d.text, { size: 31, dim: !d.on });
+      if (d.on) tapper(b.setInteractive({ useHandCursor: true }), d.fn);
+      layer.push(b.setDepth(41));
       return b;
     });
-    const bh = btns.reduce((h, b) => h + b.displayHeight, 0) + GAP * (btns.length - 1);
+    const bh = btns.reduce((h, b) => h + b.height, 0) + GAP * (btns.length - 1);
     const H = PAD + text.displayHeight + TEXT_GAP + bh + PAD;
     const top = Math.max(20, (GAME_HEIGHT - H) / 2);
     // 面板底板量完内容再建，depth 40 在正文 / 按钮（41）下面
     layer.push(panel(this, W, H, 0x101830, 1, 22).setStrokeStyle(2, color, 1).setPosition(cx, top + H / 2).setDepth(40));
     text.setY(top + PAD);
     let y = top + PAD + text.displayHeight + TEXT_GAP;
-    for (const b of btns) { b.setY(y); y += b.displayHeight + GAP; }
-    const box = (o) => { const r = o.getBounds(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
-    const bounds = { panel: { top: Math.round(top), bottom: Math.round(top + H), left: cx - W / 2, right: cx + W / 2 }, text: box(text), buttons: btns.map(box) };
+    for (const b of btns) { b.setY(y + b.height / 2); y += b.height + GAP; }
+    const rect = (l, t, w, h) => ({ top: Math.round(t), bottom: Math.round(t + h), left: Math.round(l), right: Math.round(l + w) });
+    const r = text.getBounds();
+    const bounds = { panel: { top: Math.round(top), bottom: Math.round(top + H), left: cx - W / 2, right: cx + W / 2 }, text: rect(r.x, r.y, r.width, r.height), buttons: btns.map((b) => rect(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height)) };
     return { layer, bounds };
   }
 
@@ -78,9 +99,15 @@ export class WalletScene extends Phaser.Scene {
   }
 
   toast(text) {
-    if (this.toastT) this.toastT.destroy();
-    this.toastT = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 90, text, { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, backgroundColor: '#1a1f33', padding: { x: 16, y: 10 } }).setOrigin(0.5).setDepth(50);
-    this.time.delayedCall(1800, () => { if (this.toastT) { this.toastT.destroy(); this.toastT = null; } });
+    toast(this, text, GAME_HEIGHT - 74);
+  }
+
+  // 换上一个已经拥有的角色（商城里直接换，角色页是选中后回主界面）
+  equip(id) {
+    Save.data.lastChar = id;
+    Save.markDirty();
+    Sound.play('pick');
+    this.scene.restart({ note: `换上了 ${CHARACTERS[id].name}` });
   }
 
   // 没拥有的角色：招募 / 按差额凝炼并招募 / 试用 / 取消
@@ -125,7 +152,7 @@ export class WalletScene extends Phaser.Scene {
     Sound.play('levelup');
     Save.data.lastChar = id;
     Save.markDirty();
-    this.scene.restart();
+    this.scene.restart({ note: `${CHARACTERS[id].name} 加入，已经换上` });
     return true;
   }
 

@@ -31,12 +31,13 @@ import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Talents } from '../systems/talents.js';
 import { Settings } from '../systems/settings.js';
+import { heroTex } from '../systems/hero-art.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { formatTime } from '../core/math.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast } from './hub-kit.js';
 
 const CX = W / 2;
 const NAV_H = 184;
@@ -172,11 +173,11 @@ export function drawStagePanel(s) {
   const title = text(s, left + 182, -38, st.title, 31, CSS.uiText).setOrigin(0, 0.5);
   fit(title, PW / 2 - 30 - stars.width - (left + 182));
   const room = PW / 2 - 16 - (left + 182);
-  const bias = fit(text(s, left + 182, 2, `元素环境：${biasText(st.elementBias, s.names)}`, 20, cssOf(st.accent)).setOrigin(0, 0.5), room);
+  const bias = fit(text(s, left + 182, 2, `元素环境：${biasText(st.elementBias, s.names)}`, 20, readable(st.accent)).setOrigin(0, 0.5), room);
   const boss = ENEMIES[st.bosses[st.bosses.length - 1].id].name;
   const line = fit(text(s, left + 182, 38, open ? `关底：${boss}` : `通关第 ${n - 1} 关解锁`, 20, open ? '#bbc8dd' : '#ffc9a8', false).setOrigin(0, 0.5), room - 104);
   const all = text(s, PW / 2 - 18, 38, '全部关卡 ›', 18, CSS.gold).setOrigin(1, 0.5);
-  card.add([bg, vista, plate, text(s, left + 34, -36, String(n).padStart(2, '0'), 23, cssOf(st.accent)).setOrigin(0.5), title, stars, bias, line, all]);
+  card.add([bg, vista, plate, text(s, left + 34, -36, String(n).padStart(2, '0'), 23, readable(st.accent)).setOrigin(0.5), title, stars, bias, line, all]);
   card.setSize(PW, PH).setInteractive({ useHandCursor: true });
   tapper(card, () => s.openView('stages'), bg, st.accent);
   box.add(card);
@@ -210,7 +211,7 @@ export function drawAction(s) {
   }
   s.contBtn = s.fightBtn = null;
   if (snap) {
-    const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : `第 ${stageAt(snap.stage).n} 关${snap.run.endless ? ' · 无尽' : ''}`;
+    const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? '每日挑战' : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
     s.contBtn = goldButton(s, 254, 0, 440, 100, '继续上一局', { size: 40, sub: `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}` });
     s.fightBtn = darkButton(s, 592, 0, 200, 92, open ? '新的一局' : '未解锁', { sub: open ? `第 ${n} 关 · ${cost.label}` : `通关第 ${n - 1} 关解锁`, color: open ? GOLD : 0x7b86a6 });
     s.contBtn.setInteractive({ useHandCursor: true });
@@ -255,7 +256,7 @@ function drawNav(s, box) {
   cell(0, 'shop', pic(hubIcon(s, 'shop'), undefined, 88, 88), '商城', buy ? '可招募新角色' : '招募 · 凝炼晶核', () => s.go('Shop'), { dot: buy, color: buy ? CSS.gold : undefined });
 
   const own = CHARACTER_IDS.filter((k) => isCharUnlocked(k, Save)).length;
-  cell(1, 'chars', pic('w-player', undefined, 58, 91, -40), '角色', `已有 ${own}/${CHARACTER_IDS.length}`, () => s.go('CharacterSelect'));
+  cell(1, 'chars', pic(heroTex(s, equippedChar(Save)), undefined, 58, 91, -40), '角色', `已有 ${own}/${CHARACTER_IDS.length}`, () => s.go('CharacterSelect'));
 
   const cleared = Object.values(Save.data.best || {}).filter((b) => b && b.cleared).length;
   const ring = s.add.graphics();
@@ -264,7 +265,7 @@ function drawNav(s, box) {
   cell(2, 'stages', mid, '关卡', cleared ? `已通关 ${cleared} 关` : '从第 1 关开始', () => s.openView('stages'), { lift: 12 });
 
   const main = equippedMain(Save), el = mainDef(main).el, E = ELEMENTS[el] || MAIN_ELEMENTS[el];
-  cell(3, 'skills', pic('hud-elements', HUD_ELEMENT_FRAME[el], 88, 88), '技能', `${E.name} · ${WEAPONS[main].name}`, () => s.go('WeaponSelect'), { color: cssOf(E.color) });
+  cell(3, 'skills', pic('hud-elements', HUD_ELEMENT_FRAME[el], 88, 88), '技能', `${E.name} · ${WEAPONS[main].name}`, () => s.go('WeaponSelect'), { color: readable(E.color) });
 
   // 独立无尽（D18 / T-012）：第 1 关首通后永久开放
   const solo = s.soloOpen(), best = Save.data.soloBest || 0;

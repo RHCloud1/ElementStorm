@@ -26,6 +26,7 @@ import { ResonanceSystem } from '../systems/resonance.js';
 import { CodexTracker } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
+import { heroTex } from '../systems/hero-art.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
@@ -160,6 +161,7 @@ export class GameScene extends Phaser.Scene {
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
+    this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
     this.talentInfo = Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
