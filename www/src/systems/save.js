@@ -26,6 +26,7 @@ function fresh() {
     charFirstUsed: false, // 首次招募折扣用掉了没有（历史免费解锁不算）
     // v4（D18 §4 无尽时长奖励，T-014；systems/endless-rewards.js）
     materials: { essence: 0, crystal: 0, heart: 0 }, // 研究院库存：元素精华 / 共鸣结晶 / 风暴之心（钱包只显示金币和晶核）
+    shards: {},           // 元素碎片 { 元素: 数量 }（ES-FARM-01，config/farm.js）：主线掉落，研修 6 级以后用
     endlessFirsts: {},    // 无尽首次达成 { 分钟: 达成时间 }（全档一次，独立 / 续战共享；外观类只存标记）
     endlessPending: null, // 无尽本局待领记录（最终死亡 / 确认退出时入账后清空）
     studyBreak: {},       // 研修突破（T-015）：元素 → 已完成的突破数 0～3（study[元素] 是等级 0～15）
@@ -206,7 +207,18 @@ class SaveStore {
     return true;
   }
 
-  // T-015 研修下一步（config/study.js studyNext）：普通升级或突破。未开放 / 演出未就绪 / 金币或材料不够 → 什么都不扣。
+  // 元素碎片（ES-FARM-01）
+  shards(el) {
+    return Math.floor((this.data.shards && this.data.shards[el]) || 0);
+  }
+
+  addShards(got) {
+    const s = this.data.shards || (this.data.shards = {});
+    for (const [el, n] of Object.entries(got)) if (n > 0) s[el] = (s[el] || 0) + n;
+    this.markDirty();
+  }
+
+  // T-015 研修下一步（config/study.js studyNext）：普通升级或突破。未开放 / 演出未就绪 / 金币、材料或碎片不够 → 什么都不扣。
   // 返回 { ok, step, reason }
   studyStep(el) {
     const step = studyNext(this, el);
@@ -215,6 +227,8 @@ class SaveStore {
     const c = step.cost;
     if ((c.gold || 0) > this.data.gold) return { ok: false, step, reason: '金币不够' };
     for (const m of ['essence', 'crystal', 'heart']) if ((c[m] || 0) > (mat[m] || 0)) return { ok: false, step, reason: '材料不够' };
+    if ((c.shard || 0) > this.shards(el)) return { ok: false, step, reason: '碎片不够' };
+    if (c.shard) this.data.shards[el] = this.shards(el) - c.shard;
     this.data.gold -= c.gold || 0;
     for (const m of ['essence', 'crystal', 'heart']) mat[m] = (mat[m] || 0) - (c[m] || 0);
     if (step.kind === 'break') {

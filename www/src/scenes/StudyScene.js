@@ -4,13 +4,16 @@
 // T-047（D19 §B）：行首用元素图标、材料用 Codex resources-01 图标。点一行只打开详情（不扣费）：前后值、花费 / 持有 / 缺口、
 //   材料首次产出分钟（config/endless.js firstTierMinute）、不能做的原因；详情里按「确认」才扣，扣完锁 0.4 秒防连点，
 //   按下和抬起要在同一个按钮上（长按 / 滑出不算）；返回先关详情。
+// ES-FARM-01（负责人 12-24）：Lv6～15 每级改用这个元素自己的碎片（主线地图掉）；行里写还有多少碎片，详情里写去哪张图拿。
 // 测试脚本：scene.rows（纯数据）、scene.buy(el)（直接做，不经详情）、scene.select(el) / scene.detail / scene.confirm() / scene.closeDetail()、scene.msg。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { Sound } from '../systems/sound.js';
 import { Save } from '../systems/save.js';
-import { STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, studyNext, studyTraitMul, studyTraitText, studyPreview, STUDY_TRAITS } from '../config/study.js';
+import { STUDY, STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, studyNext, studyTraitMul, studyTraitText, studyPreview, STUDY_TRAITS } from '../config/study.js';
 import { MATERIALS, firstTierMinute } from '../config/endless.js';
+import { mapsFor } from '../config/farm.js';
+import { shardTex } from '../systems/shard-art.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { pageBackdrop, takeOpts, goldTitle } from './hub-kit.js';
@@ -19,10 +22,10 @@ const TOP = 352;
 const ROW_H = 98;
 const MAT_KEYS = ['essence', 'crystal', 'heart'];
 const MAT_COLOR = { essence: '#8fd7ff', crystal: '#d4b8ff', heart: '#ff9a7a' };
-const MAT_USE = { essence: 'Lv5 突破 · Lv6～10', crystal: 'Lv10 突破 · Lv11～15', heart: '最终突破' };
+const MAT_USE = { essence: 'Lv5 突破', crystal: 'Lv10 突破', heart: '最终突破' };
 const LOCK_MS = 400; // 确认后多久不能再点
 const cssOf = (hex) => '#' + hex.toString(16).padStart(6, '0');
-const costText = (c) => [c.gold ? `${c.gold} 金` : '', ...MAT_KEYS.filter((m) => c[m]).map((m) => `${MATERIALS[m].short} ${c[m]}`)].filter(Boolean).join(' + ');
+const costText = (c) => [c.gold ? `${c.gold} 金` : '', c.shard ? `碎片 ${c.shard}` : '', ...MAT_KEYS.filter((m) => c[m]).map((m) => `${MATERIALS[m].short} ${c[m]}`)].filter(Boolean).join(' + ');
 
 export class StudyScene extends Phaser.Scene {
   constructor() {
@@ -54,9 +57,9 @@ export class StudyScene extends Phaser.Scene {
       this.add.text(x, 254, MAT_USE[m], { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5);
     });
     const firstAt = MAT_KEYS.map((m) => `${MATERIALS[m].short} ${firstTierMinute(m)} 分钟起`).join('、');
-    this.sourceText = this.add.text(cx, 284, `来源：无尽挑战按坚持时长发放（${firstAt}），不随机掉落、不能用金币换`, { fontFamily: FONT, fontSize: '18px', color: '#c9d4ee' }).setOrigin(0.5);
+    this.sourceText = this.add.text(cx, 284, `突破材料：无尽挑战按坚持时长发放（${firstAt}）　碎片：主线地图掉`, { fontFamily: FONT, fontSize: '18px', color: '#c9d4ee' }).setOrigin(0.5);
     if (this.sourceText.width > GAME_WIDTH - 80) this.sourceText.setScale((GAME_WIDTH - 80) / this.sourceText.width);
-    this.msgText = this.add.text(cx, 330, '伤害：Lv1～5 每级 +2%，Lv6～10 每级 +1%（封顶 +15%）；点一行看详情再确认', { fontFamily: FONT, fontSize: '18px', color: CSS.uiDim }).setOrigin(0.5);
+    this.msgText = this.add.text(cx, 330, 'Lv1～5 每级伤害 +2%，Lv6～10 每级 +1%，要用这个元素的碎片；点一行看详情再确认', { fontFamily: FONT, fontSize: '18px', color: CSS.uiDim }).setOrigin(0.5);
     if (this.msgText.width > GAME_WIDTH - 60) this.msgText.setScale((GAME_WIDTH - 60) / this.msgText.width);
     this.msg = null;
     this.layer = [];
@@ -122,16 +125,18 @@ export class StudyScene extends Phaser.Scene {
       const maxSub = 300;
       if (sub.width > maxSub) sub.setScale(maxSub / sub.width);
       if (head.width > maxSub + 20) head.setScale((maxSub + 20) / head.width);
-      const afford = step.enabled && (step.cost.gold || 0) <= Save.gold && MAT_KEYS.every((m) => (step.cost[m] || 0) <= (mat[m] || 0));
+      const afford = step.enabled && (step.cost.gold || 0) <= Save.gold && MAT_KEYS.every((m) => (step.cost[m] || 0) <= (mat[m] || 0)) && (step.cost.shard || 0) <= Save.shards(el);
       const label = step.kind === 'max' ? '已满' : !step.enabled ? '未开放' : `${step.kind === 'break' ? '突破 · ' : ''}${costText(step.cost)}`;
-      const btn = this.add.text(cx + 314, y, label, {
+      const own = lv >= STUDY.maxTier; // Lv5 起才用得上碎片，前面不写免得看花
+      const btn = this.add.text(cx + 314, y - (own ? 14 : 0), label, {
         fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: afford ? CSS.gold : CSS.uiDim, backgroundColor: step.kind === 'break' && step.enabled ? '#2a1e3a' : '#1a1630', padding: { x: 12, y: 10 },
       }).setOrigin(1, 0.5);
       if (btn.width > 200) btn.setScale(200 / btn.width);
+      const have = own ? [this.add.image(cx + 298, y + 27, shardTex(this, el)).setDisplaySize(28, 28), this.add.text(cx + 280, y + 27, `有碎片 ${Save.shards(el)}`, { fontFamily: FONT, fontSize: '18px', color: e.text || CSS.uiText }).setOrigin(1, 0.5)] : [];
       // 整行点开详情（不扣费）
       bg.setInteractive({ useHandCursor: true });
       this.press(bg, () => { if (!this.detail) this.select(el); });
-      this.layer.push(bg, icon, name, head, sub, btn);
+      this.layer.push(bg, icon, name, head, sub, btn, ...have);
       return { el, level: lv, breaks: studyBreaks(Save, el), bonus, traitMul, next: { kind: step.kind, label: step.label, cost: step.cost, enabled: step.enabled, reason: step.reason || null }, afford, button: btn.text };
     });
   }
@@ -145,9 +150,10 @@ export class StudyScene extends Phaser.Scene {
     const mat = Save.data.materials || {};
     const cost = [];
     if (step.cost.gold) cost.push({ key: 'gold', name: '金币', need: step.cost.gold, have: Save.gold });
+    if (step.cost.shard) cost.push({ key: 'shard', name: `${e.name}碎片`, need: step.cost.shard, have: Save.shards(el) });
     for (const m of MAT_KEYS) if (step.cost[m]) cost.push({ key: m, name: MATERIALS[m].name, need: step.cost[m], have: mat[m] || 0 });
     for (const c of cost) c.gap = Math.max(0, c.need - c.have);
-    const sources = cost.filter((c) => c.key !== 'gold').map((c) => ({ key: c.key, minute: firstTierMinute(c.key) }));
+    const sources = cost.filter((c) => c.key !== 'gold').map((c) => (c.key === 'shard' ? { key: 'shard', maps: mapsFor(el) } : { key: c.key, minute: firstTierMinute(c.key) }));
     const afford = step.enabled && cost.every((c) => c.gap === 0);
     const reason = step.kind === 'max' ? '已经全部完成' : !step.enabled ? step.reason || '未开放' : !afford ? `还差 ${cost.filter((c) => c.gap > 0).map((c) => `${c.name} ${c.gap}`).join('、')}` : null;
     const d = this.detail = { el, level: lv, kind: step.kind, label: step.label, lines, cost, sources, enabled: step.enabled, afford, reason };
@@ -180,14 +186,15 @@ export class StudyScene extends Phaser.Scene {
       T(72, y, '花费', { fontSize: '20px', color: CSS.uiDim });
       y += 38;
       for (const c of cost) {
-        if (c.key !== 'gold') L.push(...[this.resIcon(c.key, 100, y, 40)].filter(Boolean).map((o) => o.setDepth(52)));
+        if (c.key === 'shard') L.push(this.add.image(100, y, shardTex(this, el)).setDisplaySize(42, 42).setDepth(52));
+        else if (c.key !== 'gold') L.push(...[this.resIcon(c.key, 100, y, 40)].filter(Boolean).map((o) => o.setDepth(52)));
         else T(100, y, '金', { fontSize: '24px', fontStyle: 'bold', color: CSS.gold }, 0.5);
         T(132, y, `${c.name} ${c.need}　·　持有 ${c.have}${c.gap ? `　·　还差 ${c.gap}` : ''}`, { fontSize: '22px', color: c.gap ? '#ffb38a' : '#f2f5ff' });
         y += 46;
       }
     }
     for (const s of sources) {
-      T(72, y, `${MATERIALS[s.key].name}：无尽挑战 ${s.minute} 分钟起按时长产出`, { fontSize: '19px', color: '#c9d4ee' });
+      T(72, y, s.maps ? `${e.name}碎片：${s.maps.join('、')}，通关和打死精英、首领都给` : `${MATERIALS[s.key].name}：无尽挑战 ${s.minute} 分钟起按时长产出`, { fontSize: '19px', color: '#c9d4ee' });
       y += 32;
     }
     if (reason) T(72, Math.min(y + 8, top + h - 130), reason, { fontSize: '21px', color: '#ffb38a' });

@@ -48,6 +48,8 @@ import { METAL } from '../config/elements.js';
 import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
 import { Daily } from '../systems/daily.js';
+import { INTEL, applyIntel, intelFor } from '../config/intel.js';
+import { Farm, ShardDrops } from '../systems/farm.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -90,6 +92,9 @@ export class GameScene extends Phaser.Scene {
     this.stage = stageAt(this.stageN);
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
+    // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
+    const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
+    this.stage = applyIntel(this.stage, intel);
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
@@ -117,6 +122,8 @@ export class GameScene extends Phaser.Scene {
       victory: false,   // 剩下的怪也清完了 → 通关
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
+      intel: intel || undefined, // 敌情（ES-INTEL-01）
+      // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家（第一关用 T-035 新草地，见 config/world-art.js groundFor）
@@ -137,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.spawner.table = this.stage.spawn;
     this.spawner.rateMul = this.stage.spawnMul * this.calamity.spawnMul;
     this.spawner.metalShare = this.stageN >= METAL.fromStage ? METAL.share : 0; // 金属怪混入（ES-ACID-01）
+    this.spawner.onWave = (id) => this.onDiscover(`${INTEL[id].name}来了：${INTEL[id].desc}`); // 中段那一波
     this.behaviors = new Behaviors(this, this.player, this.combat);
     this.enemies.behaviors = this.behaviors;
     this.enemies.buildup = this.combat.buildup;
@@ -192,6 +200,8 @@ export class GameScene extends Phaser.Scene {
       else if (e.elite) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
       else if (rand() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
     });
+    this.shards = new ShardDrops(this); // 碎片掉落（ES-FARM-01）
+    this.combat.onKill((e) => Farm.onKill(this, e).forEach(([el, n]) => this.shards.drop(e.x, e.y, el, n)));
     // HUD 上的按钮区域不触发摇杆
     this.inputCtl.blocker = (x, y) => {
       const hud = this.scene.get('Hud');
@@ -271,6 +281,7 @@ export class GameScene extends Phaser.Scene {
     this.bosses.update(dt);
     this.behaviors.update(dt);
     this.coins.update(dt);
+    this.shards.update(dt);
     this.updateAmbient(dt);
     if (run.clearCd > 0) run.clearCd -= dt;
     this.sweep.update();
@@ -625,6 +636,7 @@ export class GameScene extends Phaser.Scene {
         gold: run.gold,
         stage: this.stage,
         reward: this.reward,
+        loot: run.loot, // 没通关时说明碎片带不走（ES-FARM-01）
         hasNext: victory && !this.daily, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
@@ -679,7 +691,8 @@ export class GameScene extends Phaser.Scene {
     const survive = Math.round(Math.floor(run.time / 60) * GOLD.perMinute * calMul);
     const clear = cleared ? Math.round(this.stage.reward * (first ? (this.stage.firstClearMul ?? 2) : 1) * calMul) : 0;
     const cores = cleared ? Save.grantFirstClear(this.stageN) : 0; // 首通风暴晶核（D17，前七关一次性）
-    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores, calamity: this.calamity.pts };
+    const loot = Farm.settle(this); // 元素碎片（ES-FARM-01）：通关才入账
+    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores, calamity: this.calamity.pts, loot };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();
@@ -706,8 +719,8 @@ export class GameScene extends Phaser.Scene {
     this.settle();
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
-    // T-013：主线重试 / 下一关能量不够 → 回主菜单弹「能量不足」（独立无尽、训练场不耗）
-    if (!this.trial && !this.solo && !this.daily && !Energy.canStart(stageN)) {
+    // T-013：主线重试 / 下一关能量不够 → 回主菜单说明这一局不掉碎片（今天选过「照样开战」就不再问；独立无尽、训练场不耗）
+    if (!this.trial && !this.solo && !this.daily && !Energy.canStart(stageN) && !Energy.noAsk) {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
