@@ -80,7 +80,7 @@ try {
         if (T.some((s, i) => (i ? s.time <= T[i - 1].time : s.time !== 0))) bad.push(`${tag} 段的时间不连续`);
         const near = (a, b, tol = 0.02) => Math.abs(a - b) <= tol * Math.max(1e-6, Math.abs(b));
         const tough = I.INTEL[id].tough;
-        for (const t of [0, 10, 19, 21, 40, 54]) { const a = flow(T, t), b = flow(st.spawn, t), k = id === 'armor' && t < I.WARM ? 1 : tough; if (!near(a.hp, b.hp * k, 0.05) || !near(a.xp, b.xp, 0.05)) bad.push(`${tag} 第 ${t} 秒 血 ${a.hp.toFixed(0)}/${b.hp.toFixed(0)} 经验 ${a.xp.toFixed(1)}/${b.xp.toFixed(1)}`); }
+        for (const t of [0, 10, 19, 21, 40, 54]) { const a = flow(T, t), b = flow(st.spawn, t), k = t < (I.INTEL[id].warm || 0) ? 1 : tough; if (!near(a.hp, b.hp * k, 0.05) || !near(a.xp, b.xp, 0.05)) bad.push(`${tag} 第 ${t} 秒 血 ${a.hp.toFixed(0)}/${b.hp.toFixed(0)} 经验 ${a.xp.toFixed(1)}/${b.xp.toFixed(1)}`); }
         for (const t of [91, w0 - 1, w1 + 1, st.bosses[st.bosses.length - 1].at, 700]) { const a = at(T, t), b = at(st.spawn, t); if (a.s.types !== b.s.types || !near(a.rate, b.rate)) bad.push(`${tag} 第 ${Math.round(t)} 秒和原来的表不一样 ${a.rate.toFixed(2)}/${b.rate.toFixed(2)}`); }
         const wave = at(T, w0 + 1).s;
         if (wave.wave !== I.INTEL[id].counter || wave.wave === id) bad.push(`${tag} 中段不是相反的一类 ${wave.wave}`);
@@ -181,6 +181,8 @@ try {
     const armor = fill('armor', 45, 1);
     r.armor = armor.map((e) => [Math.round(e.x - p.x), Math.round(e.y - p.y), +(e.maxHp / ENEMIES[e.typeId].hp).toFixed(2), +(e.radius / ENEMIES[e.typeId].radius).toFixed(2)]);
     r.armorHit = [hit(armor[0], 'light'), hit(armor[0], 'void')];
+    const warm = ['armor', 'rush'].map((id) => fill(id, 5, 24).find((e) => e.typeId === 'slime')); // 前 20 秒是平常的小怪，也怕
+    r.warm = warm.map((e) => [e.typeId, e.sizeMul, hit(e, 'light'), hit(e, 'ice'), hit(e, 'fire')]);
     gs.enemies.releaseAll();
     const plain = gs.enemies.spawn('leech', p.x + 200, p.y, 1), elite = gs.bosses.makeElite('leech', { x: p.x - 200, y: p.y }, []);
     r.plain = [hit(plain, 'water'), hit(elite, 'water')];
@@ -190,6 +192,7 @@ try {
   });
   const F = R.fear, gap = F.armor.length === 3 && [Math.abs(F.armor[1][0] - F.armor[0][0]) + Math.abs(F.armor[1][1] - F.armor[0][1]), Math.abs(F.armor[2][0] - F.armor[1][0]) + Math.abs(F.armor[2][1] - F.armor[1][1])];
   A(F.swarm.join() === '130,169,130,100,100', `虫潮怕火水电毒：水蛭抗水也算 1 ×1.3、电 1.3 ×1.3 ${JSON.stringify(F.swarm)}`);
+  A(JSON.stringify(F.warm.map((w) => w.slice(1))) === '[[1,130,100,100],[1,100,130,100]]', `重甲、突袭前 20 秒是平常的小怪，也怕 ${JSON.stringify(F.warm)}`);
   A(F.plain.join() === '50,50', `平常的怪、精英照旧 ${JSON.stringify(F.plain)}`);
   A(F.armorHit.join() === '130,130' && gap && gap.join() === '130,130' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 130 ${JSON.stringify(F.armor)}`);
 

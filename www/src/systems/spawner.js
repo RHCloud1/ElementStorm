@@ -128,9 +128,9 @@ export class Spawner {
       const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
       const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
       const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul * (seg.thick || 1), this.dmgMul || 1);
-      if (!e || !seg.intel) continue;
-      e.xpValue *= seg.xpMul; // 敌情：换了怪，给的总经验不变
-      e.fears = seg.fit;      // 怕的元素（combat.damage ×WEAK）
+      if (!e || !seg.fit) continue;
+      e.fears = seg.fit;                     // 敌情：怕的元素（combat.damage ×WEAK）
+      if (seg.xpMul) e.xpValue *= seg.xpMul; // 换了怪，给的总经验不变
       if (seg.thick > 1) { e.sizeMul = THICK_SIZE; e.radius *= THICK_SIZE; }
     }
   }
