@@ -80,7 +80,7 @@ try {
         if (T.some((s, i) => (i ? s.time <= T[i - 1].time : s.time !== 0))) bad.push(`${tag} 段的时间不连续`);
         const near = (a, b, tol = 0.02) => Math.abs(a - b) <= tol * Math.max(1e-6, Math.abs(b));
         const tough = I.INTEL[id].tough;
-        for (const t of [0, 10, 19, 21, 40, 54]) { const a = flow(T, t), b = flow(st.spawn, t); if (!near(a.hp, b.hp * tough, 0.05) || !near(a.xp / a.hp, b.xp / b.hp, 0.05)) bad.push(`${tag} 第 ${t} 秒 血 ${a.hp.toFixed(0)}/${b.hp.toFixed(0)} 经验 ${a.xp.toFixed(1)}/${b.xp.toFixed(1)}`); }
+        for (const t of [0, 10, 19, 21, 40, 54]) { const a = flow(T, t), b = flow(st.spawn, t); if (!near(a.hp, b.hp * tough, 0.05) || !near(a.xp, b.xp, 0.05)) bad.push(`${tag} 第 ${t} 秒 血 ${a.hp.toFixed(0)}/${b.hp.toFixed(0)} 经验 ${a.xp.toFixed(1)}/${b.xp.toFixed(1)}`); }
         for (const t of [91, w0 - 1, w1 + 1, st.bosses[st.bosses.length - 1].at, 700]) { const a = at(T, t), b = at(st.spawn, t); if (a.s.types !== b.s.types || !near(a.rate, b.rate)) bad.push(`${tag} 第 ${Math.round(t)} 秒和原来的表不一样 ${a.rate.toFixed(2)}/${b.rate.toFixed(2)}`); }
         const wave = at(T, w0 + 1).s;
         if (wave.wave !== I.INTEL[id].counter || wave.wave === id) bad.push(`${tag} 中段不是相反的一类 ${wave.wave}`);

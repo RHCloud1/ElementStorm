@@ -4,6 +4,7 @@
 //   - 会突进的怪（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 DASH.from 秒都不出；OPEN 秒内场上最多 DASH.max 只、
 //     每 DASH.gap 秒最多来一只，精英也不用它们（spawner.js draw）。
 //   - 每秒刷出来的总血量和原来的刷怪表一样（× tough 微调），只是换成很多只薄的或几只厚的；经验也补成一样多，所以选错只是慢一点。
+//   - 重甲开头 DASH.from 秒先掺一半史莱姆：一级技能打不动厚怪，全是厚怪的话一级都升不了就倒了（实测，见 docs/design-loot-loop.md）。
 //   - 没通关过的关用固定的一类（FIRST，第 1 关保持原样）；通关以后按日期轮换，同一天同一张图大家一样。
 //   - 只给主线：独立无尽、每日挑战、训练场都不用。
 /**
@@ -20,10 +21,10 @@
 import { ENEMIES } from './enemies.js';
 import { THEMES } from './stages.js';
 
-// fit：适合的起始元素；counter：中段那一波换成哪一类；tough：总血量再乘多少
+// fit：适合的起始元素；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；spread：一队拉开、隔多远一只（不写 = 抱团）
 export const INTEL = {
   swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], counter: 'armor', tough: 1 },
-  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 1 },
+  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, spread: 130 },
   rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], counter: 'armor', tough: 1 },
 };
 export const INTEL_IDS = Object.keys(INTEL);
@@ -99,7 +100,7 @@ function cast(T, a, b, kind, types) {
   const mix = perSpawn(types);
   const flow = (t) => { const { s, rate } = at(T, t), o = perSpawn(s.types); return { hp: rate * o.hp, xp: o.xp / o.hp }; };
   const x = flow(a), y = flow(b - 0.01);
-  return { time: a, span: b - a, rate: (x.hp * INTEL[kind].tough) / mix.hp, rateEnd: (y.hp * INTEL[kind].tough) / mix.hp, types, intel: kind, xpMul: +(x.xp / (mix.xp / mix.hp)).toFixed(3) };
+  return { time: a, span: b - a, rate: (x.hp * INTEL[kind].tough) / mix.hp, rateEnd: (y.hp * INTEL[kind].tough) / mix.hp, types, intel: kind, spread: INTEL[kind].spread, xpMul: +(x.xp / INTEL[kind].tough / (mix.xp / mix.hp)).toFixed(3) };
 }
 
 // 中段那一波的起止（秒）
@@ -114,7 +115,8 @@ export function applyIntel(stage, id) {
   const kinds = CAST[stage.key];
   if (!INTEL[id] || !kinds) return stage;
   const T = stage.spawn, [w0, w1] = waveAt(stage), next = INTEL[id].counter;
-  const calm = kinds[id].filter(([e]) => !isDasher(e));
+  let calm = kinds[id].filter(([e]) => !isDasher(e));
+  if (id === 'armor') calm = [['slime', 3, 3], ...calm.map(([e, k]) => [e, k, 1])]; // 垫一垫
   const run = (a, b, kind, types) => { const c = cuts(T, a, b); return c.slice(1).map((t, i) => cast(T, c[i], t, kind, types)); };
   const wave = run(w0, w1, next, kinds[next]);
   wave[0].wave = next; // 进到这一段时提示一次

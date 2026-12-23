@@ -119,11 +119,14 @@ export class Spawner {
       this.dashNext = this.t + DASH.gap;
     }
     const wide = squad > 1 ? Math.round(26 * Math.sqrt(n)) : 40; // 一队散开多宽
-    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 ? Math.max(SPAWN.groupPad, wide - 10) : 0));
+    const line = n > 1 && seg.spread;                            // 重甲：沿屏幕边一字排开，隔 spread 像素一只
+    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 && !line ? Math.max(SPAWN.groupPad, wide - 10) : 0));
+    const flat = Math.abs(pt.y - this.player.y) >= HALF_H;       // 从上下两边来
     for (let i = 0; i < n; i++) {
       if (this.enemies.count >= this.enemies.pool.max) return;
-      const ox = n > 1 ? randRange(-wide, wide) : 0;
-      const oy = n > 1 ? randRange(-wide, wide) : 0;
+      const k = line ? (i - (n - 1) / 2) * line : 0;
+      const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
+      const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
       const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul, this.dmgMul || 1);
       if (e && seg.xpMul) e.xpValue *= seg.xpMul; // 敌情：换了怪，给的总经验不变
     }
