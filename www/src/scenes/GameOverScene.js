@@ -9,6 +9,7 @@ import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
 import { RES_FRAME } from './SkillBar.js';
+import { fit } from './hub-kit.js';
 import { CALAMITY } from '../config/calamity.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -75,9 +76,9 @@ export class GameOverScene extends Phaser.Scene {
 
     // 通关解锁了新主武器
     if (rw && rw.unlocks && rw.unlocks.length) {
-      this.add.text(cx, panelY + 190, `解锁新的起始元素：${rw.unlocks.join('、')}（在主界面「技能」里更换）`, {
+      this.unlockText = fit(this.add.text(cx, panelY + 190, `解锁起始元素：${rw.unlocks.join('、')}（主界面「技能」里换）`, {
         fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
-      }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true);
+      }).setOrigin(0.5).setPadding(10).setShadow(0, 0, CSS.uiAccent, 10, false, true), 640); // 测试脚本读取
     }
     // T-014 无尽待领（定时金币 / 材料 / 首次奖励）：离开本页（不再复活）时入账，复活则接着累计
     // T-050：单独一行写清「待领」和入账时机、不能用于复活；首次奖励有名字时点这一行展开

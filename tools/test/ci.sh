@@ -39,16 +39,15 @@ json_ok() {
 }
 
 cd tools/test
-ALL="check-core check-hub check-sweep check-build check-meta check-chars chars-measure check-recruit-dialog ui-data-audit check-perf check-endless check-endless-reward check-endless-sync check-chest-resume check-endless-wallet check-result-layout regress-small check-drops check-endless-pressure check-study check-study-traits check-study-page check-energy check-energy-sync check-energy-dialog check-energy-clock check-first-tips check-exp check-elite check-ban check-spec check-active check-metal check-water check-ebb check-flame-near check-econ check-modes hud-samples check-tap check-pause check-draft-diff check-hud-v4 check-fusion-icons check-world-art check-ground check-impact check-impact-elements check-impact-audio check-impact-audio-live check-electric-audio check-restart-listeners vfx-review check-active-awaken element-mul-audit check-void-draft check-calamity check-triad check-encounters check-skill-affix check-daily check-draft-guard check-tool-touch check-select-ui check-breakout check-single-target check-wind-path check-wind-carry check-magnet check-title check-lab check-terrain check-numbers check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke"
+ALL="check-core check-stages check-hub check-sweep check-build check-meta check-chars chars-measure check-recruit-dialog ui-data-audit check-perf check-endless check-endless-reward check-endless-sync check-chest-resume check-endless-wallet check-result-layout regress-small check-drops check-endless-pressure check-study check-study-traits check-study-page check-energy check-energy-sync check-energy-dialog check-energy-clock check-first-tips check-exp check-elite check-ban check-spec check-active check-metal check-water check-ebb check-flame-near check-econ check-modes hud-samples check-tap check-pause check-draft-diff check-hud-v4 check-fusion-icons check-world-art check-ground check-impact check-impact-elements check-impact-audio check-impact-audio-live check-electric-audio check-restart-listeners vfx-review check-active-awaken element-mul-audit check-void-draft check-calamity check-triad check-encounters check-skill-affix check-daily check-draft-guard check-tool-touch check-select-ui check-breakout check-single-target check-wind-path check-wind-carry check-magnet check-title check-lab check-terrain check-numbers check-1213 check-1214 check-cards check-forms check-frame check-draft check-ledger check-pressure smoke"
 for t in ${ONLY:-$ALL}; do
 	echo "== $t"
+	if [ "$t" = check-fusions ]; then fusions; continue; fi
 	node "$t.mjs" "$url" "$out" > "$out/$t.json"
 	cat "$out/$t.json"
 	json_ok "$out/$t.json"
 done
 [ -n "${ONLY:-}" ] && { echo "ONLY=$ONLY PASSED"; exit 0; }
 echo "== check-fusions"
-node check-fusions.mjs "$url" "$out" > "$out/check-fusions.txt"
-cat "$out/check-fusions.txt"
-tail -1 "$out/check-fusions.txt" | grep -qx 'errors \[\]'
+fusions
 echo "ALL CHECKS PASSED"

@@ -25,7 +25,7 @@ const toPage = (g) => page.evaluate((g) => { const r = window.__ES.canvas.getBou
 const hit = (id) => page.evaluate((id) => window.__ES.scene.getScene('LevelUp').hits[id] || null, id);
 const at = async (id) => { const h = await hit(id); if (!h) throw Error('no control ' + id); return toPage(h); };
 // 等过防误触延迟和进场动画（按游戏时间）
-const ready = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.time.now - s.openedAt > 480; }, null, { timeout: 8000, polling: 50 });
+const ready = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.time.now - s.openedAt > 480 && s.cardObjs.every((o) => !o.active || o.alpha > 0.9); }, null, { timeout: 8000, polling: 50 });
 const tapId = async (id) => { await ready(); await tap(await at(id)); };
 // 打开升级界面：hand = 'only'（只有虚空升级）/ 'mixed'（虚空 + 一张被动 + 一张新技能）
 const openLevelUp = async (hand) => {

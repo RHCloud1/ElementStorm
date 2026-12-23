@@ -20,7 +20,7 @@ export const CHARACTERS = {
   },
   frostknight: {
     name: '寒霜骑士', color: HEX.ice, icon: '霜', forSale: true, // 旧：unlock { stage: 2 }
-    robe: { hue: 194, sat: 0.66, light: 1.34, lift: 0.07 },
+    robe: { hue: 192, sat: 0.9, light: 1.22, lift: 0.03 },
     brief: ['冻住敌人得到霜甲，', '挨打时抵掉一次，', '并震出寒潮'],
     desc: '冻住敌人时获得一层霜甲（最多 4 层），受到伤害时消耗一层完全抵挡，并震出寒潮让周围敌人叠两层寒冷。技能命中有 10% 几率叠一层寒冷。最大生命 +20',
     resource: { name: '霜甲', max: 4 },

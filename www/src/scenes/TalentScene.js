@@ -5,7 +5,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { Sound } from '../systems/sound.js';
 import { TALENT_LINES, TALENT_POINTS, MAX_RANK } from '../config/talents.js';
 import { Talents } from '../systems/talents.js';
-import { pageBackdrop } from './hub-kit.js';
+import { pageBackdrop, goldTitle } from './hub-kit.js';
 
 const TOP = 300;
 const ROW_H = 132;
@@ -18,7 +18,7 @@ export class TalentScene extends Phaser.Scene {
   create() {
     const cx = GAME_WIDTH / 2;
     pageBackdrop(this);
-    this.add.text(cx, 64, '天 赋', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
+    goldTitle(this, cx, 64, '天 赋', 46);
     const back = this.add.text(20, 64, '‹ 返回', { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, padding: { x: 16, y: 12 } })
       .setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
     back.on('pointerup', () => this.scene.start('Menu'));

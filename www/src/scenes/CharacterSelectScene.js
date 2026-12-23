@@ -19,15 +19,21 @@ const ROW_H = 200;
 const GAP = 10;
 const TOP = 208;
 
-// 按字换行（Phaser 自带换行按空格断，中文会断在数字和单位之间）
+// 一句一行、按字换行（Phaser 自带换行按空格断，中文会断在数字和单位之间）；数字 / 英文串不拆开，标点不落在行首
 function wrapChars(t, text, width) {
   const ctx = t.context;
   const lines = [];
-  let cur = '';
-  for (const ch of text.match(/[0-9A-Za-z.%+\-×]+|./gu) || []) { // 数字 / 英文串不拆开
-    if (cur && ctx.measureText(cur + ch).width > width) { lines.push(cur); cur = ch.trim() ? ch : ''; } else cur += ch;
+  for (const sentence of text.split('。')) {
+    const units = [];
+    for (const w of sentence.match(/[0-9A-Za-z.%+\-×−]+|./gu) || []) {
+      if (units.length && /^[，；：、）」！？]$/.test(w)) units[units.length - 1] += w; else units.push(w);
+    }
+    let cur = '';
+    for (const u of units) {
+      if (cur && ctx.measureText(cur + u).width > width) { lines.push(cur); cur = u.trim() ? u : ''; } else cur += u;
+    }
+    if (cur.trim()) lines.push(cur);
   }
-  if (cur) lines.push(cur);
   return lines.join('\n');
 }
 
@@ -64,10 +70,10 @@ export class CharacterSelectScene extends WalletScene {
       : open ? stateTag(this, right - 60, 38 - ROW_H / 2, 120, 'own')
         : stateTag(this, right - 76, 38 - ROW_H / 2, 152, 'price', { price, old: price < CORES.charPrice ? CORES.charPrice : 0 });
     const name = fit(this.add.text(tx, 38 - ROW_H / 2, c.name, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0, 0.5), (open ? 340 : 300));
-    const desc = this.add.text(tx, 70 - ROW_H / 2, ' ', { fontFamily: FONT, fontSize: '21px', color: '#ccd6ea', lineSpacing: 5 });
+    const desc = this.add.text(tx, 70 - ROW_H / 2, ' ', { fontFamily: FONT, fontSize: '20px', color: '#ccd6ea', lineSpacing: 5 });
     desc.setText(wrapChars(desc, c.desc, right - tx));
     const room = ROW_H - 70 - 12; // 说明顶部到卡片底边
-    if (desc.height > room) desc.setText(wrapChars(desc.setFontSize('19px').setLineSpacing(4), c.desc, right - tx));
+    if (desc.height > room) desc.setText(wrapChars(desc.setFontSize('18px').setLineSpacing(4), c.desc, right - tx));
     if (desc.height > room) desc.setScale(room / desc.height);
     box.add([bg, glow, hero, seal, icon, name, desc, tag]).setSize(ROW_W, ROW_H).setInteractive({ useHandCursor: true });
     tapper(box, () => { if (!this.fresh()) this.pick(id); }, bg, current ? GOLD : c.color);
