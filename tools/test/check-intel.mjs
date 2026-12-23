@@ -181,8 +181,10 @@ try {
     const armor = fill('armor', 45, 1);
     r.armor = armor.map((e) => [Math.round(e.x - p.x), Math.round(e.y - p.y), +(e.maxHp / ENEMIES[e.typeId].hp).toFixed(2), +(e.radius / ENEMIES[e.typeId].radius).toFixed(2)]);
     r.armorHit = [hit(armor[0], 'light'), hit(armor[0], 'void')];
-    const warm = ['armor', 'rush'].map((id) => fill(id, 5, 24).find((e) => e.typeId === 'slime')); // 前 20 秒是平常的小怪，也怕
-    r.warm = warm.map((e) => [e.typeId, e.sizeMul, hit(e, 'light'), hit(e, 'ice'), hit(e, 'fire')]);
+    r.warm = ['armor', 'rush'].map((id) => { // 前 20 秒是平常的小怪，也怕（对象池会复用，刷一次量一次）
+      const e = fill(id, 5, 24).find((x) => x.typeId === 'slime');
+      return [e.typeId, e.sizeMul, hit(e, 'light'), hit(e, 'ice'), hit(e, 'fire')];
+    });
     gs.enemies.releaseAll();
     const plain = gs.enemies.spawn('leech', p.x + 200, p.y, 1), elite = gs.bosses.makeElite('leech', { x: p.x - 200, y: p.y }, []);
     r.plain = [hit(plain, 'water'), hit(elite, 'water')];
