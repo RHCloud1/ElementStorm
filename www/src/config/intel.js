@@ -29,7 +29,7 @@ import { THEMES } from './stages.js';
 const WARM = 20;
 export const INTEL = {
   swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], counter: 'armor', tough: 1 },
-  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, thick: 1.6, spread: 130, warm: WARM },
+  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（半径约 50）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
   rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], counter: 'armor', tough: 0.55, warm: WARM },
 };
 export const INTEL_IDS = Object.keys(INTEL);
@@ -46,7 +46,7 @@ const FIRST = [null, 'swarm', 'armor', 'rush', 'armor', 'swarm', 'rush'];
 // 每张图三类敌情各出什么怪：[怪, 权重, 一队几只]。虫潮抱团来，突袭一只一只从四面来
 const CAST = {
   meadow: { swarm: [['slime', 3, 6], ['bat', 1, 6]], armor: [['beetle', 1, 3]], rush: [['bat', 6, 1], ['exploder', 1, 1]] },
-  marsh: { swarm: [['leech', 2, 8], ['slime', 1, 6]], armor: [['beetle', 1, 3], ['riveter', 1, 3]], rush: [['leech', 6, 1], ['exploder', 1, 1]] },
+  marsh: { swarm: [['leech', 2, 8], ['slime', 1, 6]], armor: [['beetle', 1, 3], ['riveter', 1, 3]], rush: [['leech', 3, 1], ['bat', 3, 1], ['exploder', 1, 1]] }, // 只有水蛭的话，水起步（水蛭抗水）一分钟升不了级
   lava: { swarm: [['bat', 1, 7], ['slime', 1, 6]], armor: [['riveter', 1, 3], ['beetle', 1, 3]], rush: [['bat', 6, 1], ['exploder', 1, 1]] },
   ice: { swarm: [['slime', 2, 6], ['bat', 1, 7]], armor: [['beetle', 1, 3], ['riveter', 1, 3]], rush: [['bat', 6, 1], ['wolf', 1, 1]] },
   storm: { swarm: [['bat', 1, 7], ['slime', 1, 6]], armor: [['gargoyle', 1, 3]], rush: [['bat', 6, 1], ['wisp', 1, 1]] },

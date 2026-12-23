@@ -196,7 +196,7 @@ try {
   A(F.swarm.join() === '130,169,130,100,100', `虫潮怕火水电毒：水蛭抗水也算 1 ×1.3、电 1.3 ×1.3 ${JSON.stringify(F.swarm)}`);
   A(JSON.stringify(F.warm.map((w) => w.slice(1))) === '[[1,130,100,100],[1,100,130,100]]', `重甲、突袭前 20 秒是平常的小怪，也怕 ${JSON.stringify(F.warm)}`);
   A(F.plain.join() === '50,50', `平常的怪、精英照旧 ${JSON.stringify(F.plain)}`);
-  A(F.armorHit.join() === '130,130' && gap && gap.join() === '130,130' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 130 ${JSON.stringify(F.armor)}`);
+  A(F.armorHit.join() === '130,130' && gap && gap.join() === '70,70' && F.armor.every((e) => e[2] === 1.6 && e[3] === 1.18), `重甲怕光暗、加厚 1.6、一字排开隔 70 ${JSON.stringify(F.armor)}`);
 
   // 快照、隔天续局、旧快照
   R.snap = await page.evaluate(async () => {
