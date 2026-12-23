@@ -181,13 +181,13 @@ export function drawStagePanel(s) {
   fit(title, PW / 2 - 30 - stars.width - (left + 182));
   const room = PW / 2 - 16 - (left + 182);
   const bias = fit(text(s, left + 182, 2, `元素环境：${biasText(st.elementBias, s.names)}`, 20, readable(st.accent)).setOrigin(0, 0.5), room);
-  // 第三行：今天开局来哪一类怪、适合的元素（ES-INTEL-01）；没有敌情的（第 1 关通关前）写关底
+  // 第三行：今天开局来哪一类怪、怕哪几种元素（ES-INTEL-01）；没有敌情的（第 1 关通关前）写关底
   const id = open ? intelFor(n, !!(best && best.cleared), Energy.today()) : null;
   const boss = ENEMIES[st.bosses[st.bosses.length - 1].id].name;
   const line = [];
   if (id) {
     const chip = intelChip(s, left + 182, 38, id, 20), fitAt = left + 182 + chip.w + 10;
-    line.push(chip, text(s, fitAt, 38, '适合', 20, '#bbc8dd', false).setOrigin(0, 0.5), ...elementRow(s, fitAt + 46, 38, INTEL[id].fit, 28, 2));
+    line.push(chip, text(s, fitAt, 38, '怕', 20, '#bbc8dd', false).setOrigin(0, 0.5), ...elementRow(s, fitAt + 25, 38, INTEL[id].fit, 28, 2));
   } else line.push(fit(text(s, left + 182, 38, open ? `关底：${boss}` : `通关第 ${n - 1} 关解锁`, 20, open ? '#bbc8dd' : '#ffc9a8', false).setOrigin(0, 0.5), room - 104));
   s.stageIntel = id; // 测试读取
   const all = text(s, PW / 2 - 18, 38, '全部关卡 ›', 18, CSS.gold).setOrigin(1, 0.5);

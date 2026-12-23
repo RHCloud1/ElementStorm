@@ -4,6 +4,8 @@
 //   - 会突进的怪（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 DASH.from 秒都不出；OPEN 秒内场上最多 DASH.max 只、
 //     每 DASH.gap 秒最多来一只，精英也不用它们（spawner.js draw）。
 //   - 每秒刷出来的总血量和原来的刷怪表一样（× tough 微调），只是换成很多只薄的或几只厚的；经验也补成一样多，所以选错只是慢一点。
+//   - 敌情那几段出来的怪「怕」适合的那几种元素：受到的伤害 ×WEAK（怪自己的抗性不低于 1 再乘，水蛭平时抗水、虫潮里也怕水）。
+//     只靠怪的搭配，选对选错的差别小到看不出来（实测），所以写成一条明确的规则；小怪吃得到，精英和首领不吃。
 //   - 重甲从第 WARM 秒才上，之前还是这张图平常的小怪：一级技能打不动厚怪，一开场就是厚怪的话，选错元素一级都升不了（实测，见 docs/design-loot-loop.md）。
 //   - 没通关过的关用固定的一类（FIRST，第 1 关保持原样）；通关以后按日期轮换，同一天同一张图大家一样。
 //   - 只给主线：独立无尽、每日挑战、训练场都不用。
@@ -21,14 +23,17 @@
 import { ENEMIES } from './enemies.js';
 import { THEMES } from './stages.js';
 
-// fit：适合的起始元素；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；spread：一队拉开、隔多远一只（不写 = 抱团）
+// fit：这一类怪怕的元素；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；
+// thick：单只血量再乘多少（只数按比例减少，个头按 THICK_SIZE 放大）；spread：一队拉开、隔多远一只（不写 = 抱团）
 export const INTEL = {
   swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], counter: 'armor', tough: 1 },
-  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, spread: 130 },
-  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], counter: 'armor', tough: 1 },
+  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], counter: 'swarm', tough: 0.8, thick: 1.6, spread: 130 },
+  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], counter: 'armor', tough: 0.8 },
 };
 export const INTEL_IDS = Object.keys(INTEL);
 
+export const WEAK = 1.3;                         // 怕的元素：伤害倍数
+export const THICK_SIZE = 1.18;                  // 加厚的怪画大一点
 export const OPEN = 90;                          // 开局多少秒是这一类怪
 export const WAVE = { at: 0.55, gap: 60, last: 35 }; // 中段那一波：关底时间的 55%，离前一个首领至少 gap 秒，持续多少秒
 export const WARM = 20;                          // 重甲：第几秒开始上厚怪
@@ -98,10 +103,15 @@ const cuts = (T, a, b) => [a, ...T.map((s) => s.time).filter((t) => t > a && t <
 
 // 这一类怪的一段：每秒总血量、总经验跟原来的表一样
 function cast(T, a, b, kind, types) {
+  const I = INTEL[kind], thick = I.thick || 1;
   const mix = perSpawn(types);
+  mix.hp *= thick;
   const flow = (t) => { const { s, rate } = at(T, t), o = perSpawn(s.types); return { hp: rate * o.hp, xp: o.xp / o.hp }; };
   const x = flow(a), y = flow(b - 0.01);
-  return { time: a, span: b - a, rate: (x.hp * INTEL[kind].tough) / mix.hp, rateEnd: (y.hp * INTEL[kind].tough) / mix.hp, types, intel: kind, spread: INTEL[kind].spread, xpMul: +(x.xp / INTEL[kind].tough / (mix.xp / mix.hp)).toFixed(3) };
+  return {
+    time: a, span: b - a, rate: (x.hp * I.tough) / mix.hp, rateEnd: (y.hp * I.tough) / mix.hp, types,
+    intel: kind, fit: I.fit, thick, spread: I.spread, xpMul: +(x.xp / I.tough / (mix.xp / mix.hp)).toFixed(3),
+  };
 }
 
 // 中段那一波的起止（秒）

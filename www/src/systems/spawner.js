@@ -4,7 +4,7 @@ import { HALF_W, HALF_H, edgeDist } from '../core/view.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
-import { DASH, OPEN, isDasher } from '../config/intel.js';
+import { DASH, OPEN, THICK_SIZE, isDasher } from '../config/intel.js';
 
 export class Spawner {
   constructor(scene, enemies, player) {
@@ -127,8 +127,11 @@ export class Spawner {
       const k = line ? (i - (n - 1) / 2) * line : 0;
       const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
       const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
-      const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul, this.dmgMul || 1);
-      if (e && seg.xpMul) e.xpValue *= seg.xpMul; // 敌情：换了怪，给的总经验不变
+      const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul * (seg.thick || 1), this.dmgMul || 1);
+      if (!e || !seg.intel) continue;
+      e.xpValue *= seg.xpMul; // 敌情：换了怪，给的总经验不变
+      e.fears = seg.fit;      // 怕的元素（combat.damage ×WEAK）
+      if (seg.thick > 1) { e.sizeMul = THICK_SIZE; e.radius *= THICK_SIZE; }
     }
   }
 
