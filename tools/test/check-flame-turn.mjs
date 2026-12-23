@@ -69,7 +69,7 @@ try {
         g.events.on('update', () => pos.forEach(([e, x, y]) => { e.x = x; e.y = y; e.kbX = e.kbY = 0; }));
         const hit = w.hit; w.hit = function (e, d, ...x) { F.hits++; F.dealt += d; return hit.call(this, e, d, ...x); };
       }
-      F.tick(1.6); // 开场转向留下的余火先烧完
+      F.tick(1.9); // 开场转向留下的余火先烧完
       return !!g.elementArt.flames;
     };
     F.turn = (deg) => { F.want = F.w.angle + (deg * Math.PI) / 180; F.w.aimT = 0; };
@@ -100,7 +100,7 @@ try {
   }
 
   // 2) 各种转向，每个时刻截一格
-  const TIMES = [0, 0.08, 0.16, 0.24, 0.32, 0.42, 0.55, 0.75, 1.1];
+  const TIMES = [0, 0.08, 0.16, 0.24, 0.32, 0.42, 0.55, 0.75, 1, 1.8];
   const ROWS = [
     { name: '旧 90°', opt: { old: true }, deg: 90 }, { name: '新 90°', opt: {}, deg: 90 },
     { name: '旧 180°', opt: { old: true }, deg: 180 }, { name: '新 180°', opt: {}, deg: 180 },
@@ -124,7 +124,7 @@ try {
     const end = log[log.length - 1], mid = log.find((x) => x.t === 0.16), peak = Math.max(...log.map((x) => x.licks));
     A(log.every((x) => Math.abs(x.root - x.aim) < 1e-3), `${r.name}：手边的火跟着瞄准方向`);
     A(Math.abs(mid.tip - mid.aim) > 0.3 * Math.min(1, r.deg / 60), `${r.name}：转到一半时末端还在老方向上 ${JSON.stringify(mid)}`);
-    A(Math.abs(end.tip - end.aim) < 1e-3 && end.licks <= 2, `${r.name}：最后摆正、余火烧完 ${JSON.stringify(end)}`);
+    A(Math.abs(end.tip - end.aim) < 1e-3 && end.licks === 0, `${r.name}：最后摆正、余火烧完 ${JSON.stringify(end)}`);
     A(peak >= (r.opt.fx === 'low' ? 3 : r.deg < 30 ? 2 : 8) && peak <= 48, `${r.name}：老位置留有余火（最多同时 ${peak} 团）`);
   }
   if (isNew) {
@@ -148,7 +148,7 @@ try {
     await sheet.close();
   };
   await draw('flame-turn-sheet.png', cells, TIMES.map((t, i) => i), 200);
-  await draw('flame-turn-zoom.png', cells.filter((c) => /90|冥焰/.test(c.name)), [2, 3, 5, 6], 440);
+  await draw('flame-turn-zoom.png', cells.filter((c) => /90|冥焰/.test(c.name)), [2, 4, 6, 7], 440);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, R }, null, 1));

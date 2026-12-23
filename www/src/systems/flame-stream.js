@@ -31,6 +31,8 @@ const STAGES = 10;
 
 const { sin, cos, abs, min, max, floor, sqrt, hypot, atan2, exp, PI } = Math;
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// 火冷下来往暗红走（只变淡的话，黄色叠在深蓝地面上会发青绿）。c 是原来的颜色，k = 0～1
+const cool = (c, k) => ((c >> 16) << 16) | (((c >> 8 & 255) * (1 - 0.55 * k)) << 8) | ((c & 255) * (1 - 0.6 * k));
 const wrap = (d) => { while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2; return d; };
 const spread = (k) => min(1, 1.25 * k + 0.1); // 序列帧里有火的部分占多宽（根部窄、末端占满），只画这一块
 
@@ -98,16 +100,12 @@ class FlameStream {
   }
 
   // 沿着弯过来的火流铺一层序列帧。long / wide 是相对整条火流的长、宽
-  lay(key, frame, depth, long = 1, wide = 1, alpha = 1, tint = 0) {
+  lay(key, frame, depth, long = 1, wide = 1, alpha = 1, tint = 0xffffff) {
     let rope = this.ropes[key];
-    if (!rope) {
-      rope = this.ropes[key] = this.flames.scene.add.rope(0, 0, key, frame, SEG + 1).setDepth(depth);
-      rope.tintOf = 0;
-    }
+    if (!rope) rope = this.ropes[key] = this.flames.scene.add.rope(0, 0, key, frame, SEG + 1).setDepth(depth);
     rope.setVisible(true).setFrame(frame);
-    if (tint && rope.tintOf !== tint) rope.setColors(rope.tintOf = tint);
     const { u0, u1, v0, v1 } = rope.frame, mid = (v0 + v1) / 2, half = (v1 - v0) / 2;
-    const { vertices: V, uv: U, alphas: O } = rope, c = this._c || (this._c = []);
+    const { vertices: V, uv: U, alphas: O, colors: C } = rope, c = this._c || (this._c = []);
     const a0 = this.dir[0];
     for (let k = 0; k <= SEG; k++) {
       const s = k / SEG, w = spread(s), i = k * 4;
@@ -121,6 +119,7 @@ class FlameStream {
       const off = a0 - c[2], thin = smooth(abs(off) / 1.1), o = alpha * (1 - THIN * thin);
       O[k * 2] = o * (off > 0 ? 1 - 0.4 * thin : 1);
       O[k * 2 + 1] = o * (off < 0 ? 1 - 0.4 * thin : 1);
+      C[k * 2] = C[k * 2 + 1] = cool(tint, thin);
     }
     rope.dirty = false;
   }
@@ -184,13 +183,13 @@ export class FlameStreams {
     p.vx = v * cos(a);
     p.vy = v * sin(a);
     p.age = 0;
-    p.life = 0.45 + 0.35 * fxRand();
+    p.life = 0.5 + 0.35 * fxRand();
     p.kind = floor(fxRand() * KINDS);
     p.spin = (fxRand() - 0.5) * 1.8;
-    p.size = length * (0.3 + 0.26 * s) * (0.85 + 0.4 * fxRand()) / p.frame.width;
+    p.size = length * (0.28 + 0.24 * s) * (0.8 + 0.4 * fxRand()) / p.frame.width;
     const tinted = soul && fxRand() < 0.5;
+    p.hue = tinted ? soul : 0xffffff;
     p.setTexture(tinted ? this.grey('fire-lick', 'soul-lick') : 'fire-lick', p.kind * STAGES);
-    if (tinted) p.setTint(soul); else p.clearTint();
     p.setPosition(c[0], c[1]).setRotation(a + (fxRand() - 0.5) * 0.9).setScale(p.size * 0.7).setAlpha(1).setFlipY(fxRand() < 0.5);
   }
 
@@ -232,7 +231,8 @@ export class FlameStreams {
       p.rotation += p.spin * dt;
       p.setFrame(p.kind * STAGES + floor(k * STAGES))
         .setScale(p.size * (min(1, 0.7 + p.age * 5) + 0.2 * k))
-        .setAlpha(0.95 * (1 - 0.6 * smooth(k)));
+        .setAlpha(0.92 - 0.5 * k)
+        .setTint(cool(p.hue, min(1, 0.15 + k)));
     });
   }
 }
