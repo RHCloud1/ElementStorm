@@ -7,6 +7,7 @@
 import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
+import { Lightning } from '../systems/lightning.js';
 import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -22,7 +23,7 @@ export class Storm extends WeaponBase {
     this.ringA = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD).setTint(ELEMENTS.thunder.color);
     this.ringB = scene.add.image(0, 0, 'wave').setDepth(DEPTH.shadow - 1).setBlendMode(ADD).setTint(ELEMENTS.water.color);
     this.sparks = ctx.combat.emitter('spark', ELEMENTS.thunder.core, { speed: 60, life: 260, scale: 0.6 });
-    this.edge = scene.add.graphics().setDepth(DEPTH.effect - 1).setBlendMode(ADD); // 边缘动态闪电
+    this.edge = new Lightning(scene).setDepth(DEPTH.effect - 1).setBlendMode(ADD); // 边缘动态闪电
     this.edgeT = 0;
     this._near = [];
   }
@@ -137,17 +138,14 @@ export class Storm extends WeaponBase {
         const r = R * (1 + (fxRand() - 0.5) * 0.09);
         pts.push(Math.cos(a) * r, Math.sin(a) * r);
       }
-      c.ribbon(g, pts, 26, k % 2 ? water.color : el.color, 0.2);
-      c.ribbon(g, pts, 9, el.color, 0.8);
-      c.ribbon(g, pts, 3, 0xffffff, 1);
+      g.glow(pts, 0.6, k % 2 ? water.color : el.color, el.core, 0.85);
     }
     // 向内的分叉
     const forks = 1 + (fxRand() < 0.5 ? 1 : 0);
     for (let f = 0; f < forks; f++) {
       const a = fxRand() * Math.PI * 2;
       const pts = c.boltPath(Math.cos(a) * R, Math.sin(a) * R, Math.cos(a + 0.3) * R * 0.62, Math.sin(a + 0.3) * R * 0.62);
-      c.ribbon(g, pts, 7, el.color, 0.45);
-      c.ribbon(g, pts, 2, 0xffffff, 0.85);
+      g.glow(pts, 0.35, el.color, el.core, 0.7);
     }
   }
 
