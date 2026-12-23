@@ -11,6 +11,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCone } from '../systems/shotblock.js';
 import { Sound } from '../systems/sound.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 import { timeToContact } from '../core/math.js';
 
 const ADD = Phaser.BlendModes.ADD;
