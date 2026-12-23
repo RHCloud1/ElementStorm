@@ -13,6 +13,7 @@ import { DEPTH } from '../config/game.js';
 import { Settings } from './settings.js';
 import { FxPorts } from './fx-ports.js';
 import { FusionHues } from './fusion-hues.js';
+import { FlameStreams } from './flame-stream.js';
 
 const { cos, sin, PI, min, max } = Math;
 const TAU = PI * 2;
@@ -64,6 +65,7 @@ export class ElementArt {
     this.patches = [];
     this.hues = new FusionHues(this); // 融合技能补第二种颜色（ES-VFX-27）
     this.ports = new FxPorts(this); // Claude：Codex 试映特效移植（systems/fx-ports.js）
+    this.flames = new FlameStreams(scene); // 会弯、转向时留余火的火流（负责人 12-23，systems/flame-stream.js）
   }
 
   // 每种纹理只创建可见峰值所需的显示对象。分层固定，避免逐帧触发深度排序。
@@ -93,7 +95,9 @@ export class ElementArt {
     const p = game.player;
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
+    this.spot = this.spot || [];
     this.q = Settings.fxMul;
+    this.flames.begin(this.t, this.q);
     if (game.combat) this.hues.edgeArcs(game.combat);
     for (const w of game.weapons.owned.values()) {
       if (p.alive && w.gale) w.gale.pool.forEachActive(s => this.wind(s)); // 风融合保留的纯旋风：普通旋风的画法
@@ -125,24 +129,11 @@ export class ElementArt {
         case 'trail': this.poison(w); this.ports.poisonSpec(w, game); break;
       }
     }
+    this.flames.end();
     if (p.alive && game.actives?.galeT > 0) this.ports.gale(game.actives, p);
     for (const { sprites, used } of this.layers.values()) {
       for (let i = used; i < sprites.length && sprites[i].visible; i++) sprites[i].setVisible(false);
     }
-  }
-
-  // 火焰序列帧的灰度版，染成别的元素色当内焰。第一次用到时在内存里转一份，不占安装包
-  soulTexture() {
-    const tx = this.scene.textures;
-    if (tx.exists('soul-stream')) return;
-    const src = tx.get('fire-stream').getSourceImage(), c = document.createElement('canvas');
-    c.width = src.width; c.height = src.height;
-    const q = c.getContext('2d', { willReadFrequently: true });
-    q.drawImage(src, 0, 0);
-    const im = q.getImageData(0, 0, c.width, c.height), d = im.data;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) d[i] = d[i + 1] = d[i + 2] = min(255, 70 + d[i + 1] * .62 + d[i + 2] * .3);
-    q.putImageData(im, 0, 0);
-    tx.addSpriteSheet('soul-stream', c, { frameWidth: 256, frameHeight: 256 });
   }
 
   jet(w, p, a, offset, soul = 0) {
@@ -150,25 +141,32 @@ export class ElementArt {
     const x = p.x + 14 * u, y = p.y - 8 + 14 * v;
     const length = w.length;
     const frame = (Math.floor(w.time * 32) + offset) % 24;
-    // 火流以喷口为原点，沿瞄准方向展开，残火落在扇区内部。
-    this.image('fire-stream', x, y, DEPTH.shadow + .8)
-      .setFrame(frame).setOrigin(0, .5).setRotation(a)
-      .setDisplaySize(length, length * 2 * sin(w.half));
+    // 火流以喷口为原点，沿瞄准方向展开，残火落在扇区内部。转向时会弯、会留余火（systems/flame-stream.js）
+    const wide = length * 2 * sin(w.half), flow = this.flames.able ? this.flames.of(w, offset ? 1 : 0) : null;
+    if (flow) {
+      flow.flow(x, y, a, length, wide, soul);
+      flow.lay('fire-stream', frame, DEPTH.shadow + .8);
+    } else {
+      this.image('fire-stream', x, y, DEPTH.shadow + .8)
+        .setFrame(frame).setOrigin(0, .5).setRotation(a).setDisplaySize(length, wide);
+    }
     // 根部一团暖光，把喷口和地面接起来
     this.image('glow', x + 16 * u, y + 16 * v, DEPTH.shadow + .75, true, 'fire-root').setTint(0xff7a26).setAlpha(.5).setScale(.62);
     if (soul) {
-      this.soulTexture();
-      this.image('soul-stream', x, y, DEPTH.shadow + .85, false, 'soul-stream')
-        .setFrame((frame + 9) % 24).setOrigin(0, .5).setRotation(a).setTint(soul).setAlpha(.92)
-        .setDisplaySize(length * .74, length * 1.25 * sin(w.half));
+      const key = this.flames.grey('fire-stream', 'soul-stream'), f = (frame + 9) % 24;
+      if (flow) flow.lay(key, f, DEPTH.shadow + .85, .74, .625, .92, soul);
+      else {
+        this.image(key, x, y, DEPTH.shadow + .85, false, key)
+          .setFrame(f).setOrigin(0, .5).setRotation(a).setTint(soul).setAlpha(.92).setDisplaySize(length * .74, wide * .625);
+      }
     }
     if (this.q < .5) return;
     const n = this.detail ? 22 : 10;
     for (let i = 0; i < n; i++) {
       const f = (w.time * (1.63 + i % 4 * .24) + i * .618) % 1;
-      const b = a + w.half * (.91 * sin(i * 9.1 + offset) + .08 * sin(i + w.time * 6));
-      const r = length * (.37 + f * .63);
-      const X = x + r * cos(b), Y = y + r * sin(b);
+      const s = w.half * (.91 * sin(i * 9.1 + offset) + .08 * sin(i + w.time * 6)), k = .37 + f * .63, r = length * k;
+      const [X, Y, d] = flow ? flow.at(k * cos(s), r * sin(s), this.spot) : [x + r * cos(a + s), y + r * sin(a + s), a];
+      const b = d + s;
       const heat = sin(PI * f);
       line(this.rim, X, Y, X + 9 * cos(b), Y + 9 * sin(b), 1.4 + heat, soul && i % 2 ? soul : 0xff9625, heat * .88);
     }

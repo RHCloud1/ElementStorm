@@ -44,6 +44,7 @@ export class BootScene extends Phaser.Scene {
       this.load.image(key, `assets/fx/${key}.png`);
     }
     this.load.spritesheet('fire-stream', 'assets/fx/fire-stream.png', { frameWidth: 256, frameHeight: 256 });
+    this.load.spritesheet('fire-lick', 'assets/fx/fire-lick.png', { frameWidth: 88, frameHeight: 88 }); // 余火：4 种 × 10 格烧尽（tools/art/fire_lick.py）
     this.load.spritesheet('venom-splash', 'assets/fx/venom-splash.png', { frameWidth: 128, frameHeight: 128 });
     // 战斗栏 v3（T-024A，Codex docs/art/hud-v3）：九元素图集 3×3（每格 192）、火焰旋风原画、框 / 角标 SVG（按 2 倍显示尺寸栅格化）
     loadHudAssets(this);

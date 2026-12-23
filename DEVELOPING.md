@@ -217,6 +217,12 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 画笔 `systems/fx-pen.js`：和试映同名的 `line / ball / glow / poly / star / ribbon / arc` + `save / restore / translate / rotate / scale`，可以逐行对照搬；`glow` 用 'glow' 贴图代替径向渐变；三层：`add()` 人物上方 ADD、`normal()` 人物上方普通、`floor()` 地面 ADD。
 - 移植代码放 `systems/fx-ports.js`，`ElementArt.update` 只负责分派（ElementArt 是 Codex 的文件，尽量少改）。数量按 `art.q`（特效档位）缩减。
 
+### 6.2d 火流（systems/flame-stream.js，ES-VFX-29）
+- 火要像气体，不能像一根跟着手转的棍子（负责人 12-23）：离手越远，画的是越早以前瞄的方向（末端晚 `REACH` 秒），用 Phaser 的 `Rope` 把 `fire-stream` 序列帧沿弯过来的火流铺开；火离开的地方按扫过的面积留余火（`fire-lick`，一行一种、从左到右烧尽）。
+- 不转、不走时必须和整张旋转的旧画法是同一张画（`check-flame-turn` 逐像素比）。只管画面：伤害、范围、转向速度在 `weapons/flame.js`，新旧画法打到的次数和伤害要一样。
+- 变淡的火要同时往暗红走（`cool()`）：黄色变淡后叠在深蓝地面上会发青绿。
+- 改余火贴图：改 `tools/art/fire_lick.py`（只用 Python 标准库）再运行一次。
+
 ### 6.3 起始元素与觉醒
 - 在 `config/mains.js` 配置。觉醒 mods 由 `WeaponBase.awakenWith` 合并：`xxxMul` 相乘，`xxxAdd` 相加，其他键直接覆盖；伤害倍数相乘。
 - 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在。
