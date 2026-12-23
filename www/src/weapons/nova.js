@@ -73,7 +73,7 @@ export class Nova extends WeaponBase {
     const s = this.stats;
     w.id = this.nextId++;
     w.t = 0;
-    w.maxR = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
+    w.maxR = s.radius * this.area * this.mod('radiusMul', 1);
     w.dmg = s.damage * player.stats.damageMul;
     w.kb = s.knockback * this.mod('knockMul', 1);
     w.drops = this.ctx.combat.emitter('ember', this.palette.accent, { speed: 90, life: 360, scale: 0.6 });
@@ -201,7 +201,7 @@ export class Nova extends WeaponBase {
       b.t += dt;
       if (b.t <= 0) continue;
       const step = Math.min(b.t, C.time) - was;
-      const ring = C.ring * player.stats.areaMul;
+      const ring = C.ring * this.area;
       const live = (e, serial) => !e.dead && e.serial === serial;
       for (const [serial, e] of b.hits) {
         if (!live(e, serial) || e.boss || e.dashing) continue;
@@ -249,7 +249,7 @@ export class Nova extends WeaponBase {
     const { player, grid, enemies } = this.ctx;
     const C = TIDE;
     const t = this.time;
-    const area = player.stats.areaMul;
+    const area = this.area;
     const waves = this.tideWaves || (this.tideWaves = []);
     let pools = this.tidePools || (this.tidePools = []);
     let jets = this.tideJets || (this.tideJets = []);
@@ -358,7 +358,7 @@ export class Nova extends WeaponBase {
         e.surgeRound = w.round;
         mul = [0, 1, 1.3, 1.7][n];
         k = single ? (n === 1 ? 0.55 : 1) : (w.seq >= w.total ? 1 : 0.22);
-        const R = this.stats.radius * this.ctx.player.stats.areaMul;
+        const R = this.stats.radius * this.area;
         e.surgeMark = single && n === 1 ? time + this.stats.cooldown + 0.45
           : !single && (w.seq < w.total || (this.spec && n === 3 && Math.hypot(e.x - px, e.y - py) <= R * this.mod('echoRadius', 0.65))) ? time + 0.65 : 0;
       }
@@ -417,7 +417,7 @@ export class Nova extends WeaponBase {
   // 破浪：扇形水波到头，在波峰三处炸开
   crest(w, px, py) {
     const { grid, combat, player } = this.ctx;
-    const R = this.mod('crestR', 60) * player.stats.areaMul;
+    const R = this.mod('crestR', 60) * this.area;
     const dmg = this.stats.damage * player.stats.damageMul * this.mod('crestBurst', 2.5);
     const done = new Set();
     for (const off of [-0.6, 0, 0.6]) {

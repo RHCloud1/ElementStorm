@@ -118,7 +118,7 @@ export class Flame extends WeaponBase {
   }
 
   get length() {
-    return this.stats.length * this.ctx.player.stats.areaMul * this.mod('lengthMul', 1);
+    return this.stats.length * this.area * this.mod('lengthMul', 1);
   }
 
   get half() {
@@ -380,7 +380,7 @@ export class Flame extends WeaponBase {
         const aim = this.mod('expEmberThreat', 0) ? this.threatAngle(player, grid) : this.angle;
         this.emberArc = {
           x: player.x, y: player.y - 8, a: aim, half: this.mod('emberHalf', 0.873),
-          r: this.stats.length * player.stats.areaMul * this.mod('emberDist', 0.5),
+          r: this.stats.length * this.area * this.mod('emberDist', 0.5),
           life: this.mod('emberLife', 1.6), maxLife: this.mod('emberLife', 1.6),
           seen: new Map(), hit: new Set(),
         };

@@ -1,13 +1,14 @@
 // 敌人管理：对象池、追踪玩家、互相推开、接触伤害、远处回收、受击闪白。
 // 伤害结算与死亡不在这里，见 systems/combat.js。
 import { Pool } from '../core/pool.js';
-import { ENEMIES, stageMods } from '../config/enemies.js';
+import { ENEMIES, stageMods, SPAWN } from '../config/enemies.js';
 import { TENACITY } from '../config/bosses.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { STATUS } from '../config/elements.js';
 import { rand, fxRand } from '../core/rng.js';
 import { artFor } from '../config/world-art.js';
+import { HALF_W, HALF_H } from '../core/view.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
@@ -42,8 +43,7 @@ export class EnemyManager {
     // 血条：只给受过伤、在屏幕内的敌人画；所有血条用同一个 Graphics 每帧重画（约百来个小矩形，开销很小）
     this.bars = scene.add.graphics().setDepth(DEPTH.hpBar);
     this.showBars = true; // 以后设置里可关闭（低端机）
-    this.recycleDist = 1000; // 由 spawner 设置
-    this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方
+    this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方的屏幕边
     this.behaviors = null;   // systems/behaviors.js（GameScene 设置）：远程 / 自爆 / 冲刺 / 瞬移
     this.dashGuard = null;   // (e, x0, y0) 冲刺怪每帧移动后调用（土专精「磐心」截停，weapons/guard.js 设置）
     this.buildup = null;     // systems/buildup.js（元素累积，Combat 创建后由 GameScene 设置）
@@ -208,6 +208,7 @@ export class EnemyManager {
     const view = this.scene.cameras.main.worldView;
     const vx0 = view.x - OFFSCREEN_MARGIN, vx1 = view.right + OFFSCREEN_MARGIN;
     const vy0 = view.y - OFFSCREEN_MARGIN, vy1 = view.bottom + OFFSCREEN_MARGIN;
+    const farX = HALF_W + SPAWN.recycle, farY = HALF_H + SPAWN.recycle; // 甩到这个范围外的怪挪回前方
     let off = 0;
     this.time = (this.time || 0) + dt;
     const t = this.time;
@@ -219,7 +220,7 @@ export class EnemyManager {
       const dy = py - e.y;
       const d = Math.hypot(dx, dy) || 1;
 
-      if (d > this.recycleDist && this.onRecycle) {
+      if (this.onRecycle && (e.boss ? d > SPAWN.bossRecycle : Math.abs(dx) > farX || Math.abs(dy) > farY)) {
         this.onRecycle(e);
       } else {
         let mx = dx / d;

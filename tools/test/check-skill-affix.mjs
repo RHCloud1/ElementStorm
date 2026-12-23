@@ -106,8 +106,8 @@ try {
   });
   const st = R.stats, b = st.base, near = (x, y) => Math.abs(x - y) < 1e-9;
   A(st.same, '更新完玩家属性换回原对象');
-  A(near(st.seen.flame.area, b.area * 1.3) && near(st.seen.flame.dmg, b.dmg) && near(st.seen.flame.cd, b.cd), `巨大化：范围 ×1.3 ${JSON.stringify(st)}`);
-  A(near(st.seen.nova.dmg, b.dmg * 1.45) && near(st.seen.nova.cd, b.cd * 1.2) && near(st.seen.nova.area, b.area), `蓄能：伤害 ×1.45 冷却 ×1.2 ${JSON.stringify(st)}`);
+  A(near(st.seen.flame.area, (1 + (b.area - 1) * 0.6) * 1.3) && near(st.seen.flame.dmg, b.dmg) && near(st.seen.flame.cd, b.cd), `巨大化：范围 ×1.3 ${JSON.stringify(st)}`);
+  A(near(st.seen.nova.dmg, b.dmg * 1.45) && near(st.seen.nova.cd, b.cd * 1.2) && near(st.seen.nova.area, 1 + (b.area - 1) * 0.6), `蓄能：伤害 ×1.45 冷却 ×1.2 ${JSON.stringify(st)}`);
   A(near(st.seen.laser.area, b.area) && near(st.seen.laser.dmg, b.dmg) && near(st.seen.chain.area, b.area), `没有倍率词缀的技能不变 ${JSON.stringify(st)}`);
 
   // 4) 回响：直接打 6 下 → combat.hit 8 次，追加的两次是 60%、不叠元素效果

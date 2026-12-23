@@ -1,5 +1,6 @@
 // 激光（主武器，光·黄色）：持续照射近处最近的敌人（单体为主），每 tick 秒结算一次；目标死了或跑出范围立刻转向下一个。
-// 纯激光不穿透（光束末端停在怪身上）；融合带穿透时射穿目标、命中延长线上最近的 pierce 个敌人，光束射到屏幕外。多重施法对激光无效。
+// 纯激光不穿透（光束末端停在怪身上）；融合带穿透时射穿目标、命中延长线上最近的 pierce 个敌人，光束射到屏幕边。多重施法对激光无效。
+// 负责人 12-24：满级后攻击距离过远、能直接打出屏幕 → 只照屏幕里的怪，穿透也到屏幕边为止；射程吃一半的范围加成（weapon-base.js reach）。
 // 和元素融合后以强化激光为主（config/fusions.js 的 PAIRS），读取的 mods：
 //   rangeMul 射程倍数 / beamsAdd 光束数 / pierceAdd 穿透数 / widthMul 粗细 / slowTarget 被照射目标减速比例
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推 / frozenBonus 打冻结目标的伤害倍数
@@ -26,6 +27,7 @@ import { TRAITS, ELEMENTS } from '../config/elements.js';
 import { SPREADABLE } from '../systems/reactions.js';
 import { WET_PRIORITY } from '../config/elements.js';
 import { fxRand } from '../core/rng.js';
+import { inView, edgeDist } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_BEAMS = 4;
@@ -33,6 +35,7 @@ const MAX_PIERCE = 6;
 const BEAM_TEX_W = 64;
 const MUZZLE_Y = -14;      // 光束从玩家胸口发出
 const FUSED_RANGE_MIN = 1.3; // 融合光束的最低射程倍数
+const VIEW_KEEP = 40;        // 已经锁定的目标走出屏幕这么远才放弃（新目标必须在屏幕里）
 
 export class Laser extends WeaponBase {
   constructor(ctx, id = 'laser') {
@@ -62,10 +65,10 @@ export class Laser extends WeaponBase {
   }
 
   get range() {
-    // 融合后的光束不管是什么元素至少 +30% 射程（用户）；闪电束自己 ×2.2
+    // 融合后的光束不管是什么元素至少 +30% 射程（用户）；闪电束自己 ×1.6
     // 未融合时也读 rangeMul（光的觉醒"余辉"射程 +20%）；所有光束射程都不超过闪电束（用户：其他射线攻击距离不能比电远）
     const rm = this.fused ? Math.max(FUSED_RANGE_MIN, this.mod('rangeMul', 1)) : this.mod('rangeMul', 1);
-    return (this.stats.range ?? this.def.range) * rm * this.ctx.player.stats.areaMul; // 范围加成对所有技能生效
+    return (this.stats.range ?? this.def.range) * rm * this.reach;
   }
 
   // 颜色随融合元素变化：变了才重新着色
@@ -118,7 +121,7 @@ export class Laser extends WeaponBase {
         continue;
       }
       let t = b.target;
-      if (!t || t.dead || (t.x - px) ** 2 + (t.y - py) ** 2 > keep2) {
+      if (!t || t.dead || (t.x - px) ** 2 + (t.y - py) ** 2 > keep2 || !inView(player, t, VIEW_KEEP)) {
         this.lock(b, null);
         t = this.pickTarget(range);
         this.lock(b, t);
@@ -146,8 +149,8 @@ export class Laser extends WeaponBase {
       const dist = Math.hypot(dx, dy) || 1;
       const ux = dx / dist;
       const uy = dy / dist;
-      // 光束末端停在目标身上；融合带穿透时射穿目标一直射到屏幕外
-      const len = pierce > 0 ? Math.max(dist, this.def.pierceReach) : dist;
+      // 光束末端停在目标身上；融合带穿透时射穿目标一直射到屏幕边
+      const len = pierce > 0 ? Math.max(dist, edgeDist(ux, uy, 20)) : dist;
 
       // 满级专注：对同一目标照射越久伤害越高（光束也越粗越亮）
       b.focusT = (b.focusT || 0) + dt;
@@ -376,7 +379,7 @@ export class Laser extends WeaponBase {
     const wetFirst = this.fused === 'thunder';
     const r2 = range * range;
     for (const e of enemies.list) {
-      if (e.dead || e._laserLock) continue;
+      if (e.dead || e._laserLock || !inView(player, e)) continue;
       const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (d0 > r2) continue;
       const d = wetFirst && e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0;
@@ -539,7 +542,8 @@ export class Laser extends WeaponBase {
     if (b.guarding) {
       b.guardT -= dt;
       const saved = b.saved;
-      const savedOk = saved && !saved.dead && saved.serial === b.savedSerial && (saved.x - px) ** 2 + (saved.y - py) ** 2 <= (range * 1.15) ** 2;
+      const savedOk = saved && !saved.dead && saved.serial === b.savedSerial && (saved.x - px) ** 2 + (saved.y - py) ** 2 <= (range * 1.15) ** 2
+        && inView(player, saved, VIEW_KEEP);
       if (savedOk) this.guardMark.setVisible(true).setPosition(saved.x, saved.y + saved.radius * 0.6).setScale(0.18).setAlpha(0.8);
       if (b.guardT > 0 && t && t === b.guardTarget && !t.dead && t.serial === b.guardSerial) return t;
       // 锁回原目标

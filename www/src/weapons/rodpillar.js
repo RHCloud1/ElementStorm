@@ -8,6 +8,7 @@ import { DEPTH } from '../config/game.js';
 import { ELEMENTS, WET_PRIORITY } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const PILLAR_H = 64 * 2.6; // spike 贴图高 64，放大 2.6 倍
@@ -45,7 +46,7 @@ export class Rodpillar extends WeaponBase {
   // 附近敌人最密集的位置：随机抽 12 只，看谁周围 120 内的敌人最多
   bestSpot() {
     const { player, grid } = this.ctx;
-    const cand = grid.queryCircle(player.x, player.y, this.def.range * player.stats.areaMul, this._near).filter((e) => !e.dead);
+    const cand = grid.queryCircle(player.x, player.y, this.def.range * this.reach, this._near).filter((e) => !e.dead && inView(player, e));
     if (cand.length === 0) return null;
     let best = cand[0];
     let bestN = -1;
@@ -109,8 +110,8 @@ export class Rodpillar extends WeaponBase {
     p.zapT -= dt;
     if (p.zapT <= 0 && p.t > 0.15 && out === 0) {
       p.zapT = d.zapEvery * player.stats.cooldownMul;
-      const R = d.zapRange * player.stats.areaMul;
-      const cand = grid.queryCircle(p.x, p.y, R, this._near).filter((e) => !e.dead);
+      const R = d.zapRange * this.reach;
+      const cand = grid.queryCircle(p.x, p.y, R, this._near).filter((e) => !e.dead && inView(player, e));
       cand.sort((a, b) => {
         const da = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
         const db = (b.x - p.x) ** 2 + (b.y - p.y) ** 2;

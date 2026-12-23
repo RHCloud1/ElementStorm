@@ -213,7 +213,7 @@ export class Guard extends WeaponBase {
     const R0 = this.mod('frostAura', 0);
     if (R0 <= 0) return;
     const { player, grid, scene } = this.ctx;
-    const R = R0 * player.stats.areaMul;
+    const R = R0 * this.area;
     // 玄冰阵（用户：那圈冰环不要了，改成地面上的冰刺）：范围内不断有小冰刺从地面冒出、停一会儿、缩回去（跟着主角）
     if (!this.iceSpikes) {
       this.iceSpikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy - 1).setBlendMode(ADD), 40);
@@ -295,7 +295,7 @@ export class Guard extends WeaponBase {
 
   radiusOf(i) {
     const { player } = this.ctx;
-    return this.stats.radius * player.stats.areaMul * this.mod('quakeRadiusMul', 1) * (1 + this.def.waveGrow * i);
+    return this.stats.radius * this.area * this.mod('quakeRadiusMul', 1) * (1 + this.def.waveGrow * i);
   }
 
   // 第 i 段震地：范围伤害（土的特性：眩晕 + 强击退）+ 一圈岩刺
@@ -414,7 +414,7 @@ export class Guard extends WeaponBase {
       if (tgt) {
         best = Math.atan2(tgt.y - player.y, tgt.x - player.x);
         const segsN = this.mod('ridgeSegs', 3);
-        const base = this.mod('ridgeStep', 70) * player.stats.areaMul;
+        const base = this.mod('ridgeStep', 70) * this.area;
         lockStep = Math.max(base * 0.4, Math.min(base * 1.5, td / (segsN + 1.2)));
         this.ridgeLocks = (this.ridgeLocks || 0) + 1;
       }
@@ -433,7 +433,7 @@ export class Guard extends WeaponBase {
   ridgeSeg(w) {
     const { player, grid, combat, scene } = this.ctx;
     if (!player.alive) return;
-    const area = player.stats.areaMul;
+    const area = this.area;
     const step = w.step || this.mod('ridgeStep', 70) * area;
     const cos = Math.cos(w.dir);
     const sin = Math.sin(w.dir);
@@ -491,7 +491,7 @@ export class Guard extends WeaponBase {
     // 冻土：冰晶柱（shard 贴图，细高、带一点发光）；其它：岩刺
     const ice = this.fused === 'ice';
     k.setTexture(ice ? 'shard' : 'spike');
-    k.base = ice ? 0.7 + fxRand() * 0.5 : 0.75 + fxRand() * 0.35;
+    k.base = (ice ? 0.7 + fxRand() * 0.5 : 0.75 + fxRand() * 0.35) * this.def.spikeScale;
     k.setPosition(x, y).setTint(ice ? (fxRand() < 0.5 ? ELEMENTS.ice.color : 0xd8f4ff) : this.mainColor)
       .setScale(k.base, 0.01).setAlpha(1).setFlipX(fxRand() < 0.5);
   }

@@ -161,15 +161,14 @@ export class EndlessPressure {
     const sp = gs.spawner;
     const { seg } = sp.segmentAt(gs.run.time);
     const type = sp.pickType(seg);
-    const r = sp.ringRadius * S.radius;
     const skip = Math.floor(rand() * S.count);
     const hpMul = enemyHpMul(gs.run.time), dmgMul = enemyDmgMul(gs.run.time);
     let n = 0;
     for (let i = 0; i < S.count; i++) {
       if ((i - skip + S.count) % S.count < S.gap) continue;
       if (gs.enemies.count >= gs.enemies.pool.max) break;
-      const a = (i / S.count) * Math.PI * 2;
-      if (gs.enemies.spawn(type, gs.player.x + Math.cos(a) * r, gs.player.y + Math.sin(a) * r, hpMul, dmgMul)) n++;
+      const pt = sp.edgePoint((i / S.count) * Math.PI * 2, S.margin);
+      if (gs.enemies.spawn(type, pt.x, pt.y, hpMul, dmgMul)) n++;
     }
     this.stats.swarms++;
     this.stats.swarmSpawned += n;

@@ -10,6 +10,7 @@ import { DEPTH } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
+import { inView, HALF_W, HALF_H } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const SEGS = 16;
@@ -52,7 +53,7 @@ export class Sandstorm extends WeaponBase {
     const { player, enemies } = this.ctx;
     const bins = new Array(8).fill(0);
     for (const e of enemies.list) {
-      if (e.dead) continue;
+      if (e.dead || !inView(player, e)) continue;
       const dx = e.x - player.x;
       const dy = e.y - player.y;
       if (dx * dx + dy * dy > 600 * 600) continue;
@@ -104,13 +105,14 @@ export class Sandstorm extends WeaponBase {
     const { player, grid, combat } = this.ctx;
     const d = this.def;
     const area = player.stats.areaMul;
-    const travel = d.travel * area;
     const L = d.length * area;
     const band = d.band * area;
     const dmg = this.stats.damage * player.stats.damageMul;
     this.walls.forEachActive((w) => {
       w.t += dt;
       w.dist += d.speed * dt;
+      // 整面墙扫出屏幕就散（以前会再往外跑几百像素，把还没露面的怪也扫了）
+      const travel = Math.min(d.travel * area, Math.abs(w.ux) * HALF_W + Math.abs(w.uy) * HALF_H + band);
       const k = w.dist / travel;
       const fade = Math.min(1, w.t / 0.25, (1 - k) / 0.15);
       // 沙墙中心线：起点 + 推进距离；沿墙方向 = 推进方向转 90°

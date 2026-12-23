@@ -234,7 +234,7 @@ report.menu = await page.evaluate(() => { const m = window.__ES.scene.getScene('
 // 断言：关键行为不对就记成错误（CI 据此判定失败）
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const E = report.earth;
-A(E && E.radii[2] <= 160, `岩盾满级第三段半径应 ≤ 160，实际 ${E && E.radii}`);
+A(E && E.radii[2] <= 170, `岩盾满级第三段半径应 ≤ 170（12-13 从 262 缩小；12-24 基础放大到 110 / 138 / 165），实际 ${E && E.radii}`);
 A(E && E.pushed[0].moved > E.pushed[2].moved, `贴身的应该比边缘的震得远：${JSON.stringify(E && E.pushed)}`);
 const D = report.debug;
 A(D && D.oneLitPairs === 8 && D.oneLitSkill, `选一个元素应高亮 8 个组合 + 元素技能：${D && D.oneLitPairs}`);

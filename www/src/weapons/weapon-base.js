@@ -13,6 +13,13 @@ import { SKILL_AFFIXES } from '../config/affixes.js';
 
 const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
+// 范围成长（负责人 12-24：满级后攻击距离过远、光能直接打出屏幕；冰和土的圈基础放大、成长减小。数值 REVIEW）。
+// 「法术范围」和遗物给的范围倍数，每个技能按自己的系数吃：
+//   def.areaGrow  技能大小（圈、扇形、水波的半径）吃多少，不写 = 全吃
+//   REACH_GROW    瞄准 / 投放距离（光束、闪电第一跳和弹跳、黑洞落点、播种……）统一只吃一半
+// 词缀「巨大化」写明范围 +30%，不打折
+export const REACH_GROW = 0.5;
+
 export class WeaponBase {
   constructor(ctx, id) {
     this.ctx = ctx;   // { scene, player, enemies, grid, combat }
@@ -96,7 +103,6 @@ export class WeaponBase {
     const count = this.copyCounts(a, mode);
     this.affix = { id: affixId, ...a, mode: a.countIds ? (count ? 'count' : 'cd') : undefined, area: a.areaMul || 1, dmg: a.damageMul || 1, cd: (a.cooldownMul || 1) * (a.copyCdMul && !count ? a.copyCdMul : 1) };
     this.affixMods = count ? { countAdd: a.countAdd } : null;
-    this._afBase = null;
     return true;
   }
 
@@ -114,13 +120,38 @@ export class WeaponBase {
     return (a.descCdBy && a.descCdBy[this.id]) || a.descCd;
   }
 
-  // 这个技能看到的玩家属性：共用属性 × 词缀倍率（按 player.stats 对象缓存，recalc 后自动重算）
-  affixStats(base) {
-    if (this._afBase === base) return this._afStats;
+  // 这个技能看到的玩家属性：共用属性 × 词缀倍率 × 自己的范围成长；没有要改的就直接用共用的那份。
+  // 用原型继承，没改到的属性实时读共用的
+  ownStats(base) {
     const a = this.affix;
-    this._afBase = base;
-    this._afStats = { ...base, areaMul: base.areaMul * a.area, damageMul: base.damageMul * a.dmg, cooldownMul: base.cooldownMul * a.cd };
-    return this._afStats;
+    if (!a && this.def.areaGrow === undefined) return base;
+    if (this._ownBase !== base) {
+      this._ownBase = base;
+      this._own = Object.create(base);
+    }
+    const s = this._own;
+    s.areaMul = this.grown(this.def.areaGrow ?? 1, base);
+    if (a) {
+      s.damageMul = base.damageMul * a.dmg;
+      s.cooldownMul = base.cooldownMul * a.cd;
+    }
+    return s;
+  }
+
+  // 共用的范围倍数按系数 k 打折，再乘自己的词缀。自己更新期间 player.stats 已经换成自己的那份，要取回共用的
+  grown(k, ps = this.ctx.player.stats) {
+    const base = ps === this._own ? this._ownBase : ps;
+    return (1 + (base.areaMul - 1) * k) * (this.affix ? this.affix.area : 1);
+  }
+
+  // 这个技能的大小倍数（画圈的代码也用它，别直接读 player.stats.areaMul，不然画的和打的不一样大）
+  get area() {
+    return this.grown(this.def.areaGrow ?? 1);
+  }
+
+  // 瞄准 / 投放距离的倍数
+  get reach() {
+    return this.grown(REACH_GROW);
   }
 
   // 被当作融合材料消耗时调用：清理画面上的残留对象（各技能按需覆盖）

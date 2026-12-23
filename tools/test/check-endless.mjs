@@ -42,7 +42,7 @@ try {
     gs.bosses.bossIndex = 0;
   });
   await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000 });
-  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); while (gs.enemies.count > 0) { const e = gs.enemies.list.find((x) => !x.dead); gs.combat.damage(e, e.hp + 1, {}); } }); // 剩下的怪也清掉才通关（ES-SWEEP-01）
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/endless-victory.png` });

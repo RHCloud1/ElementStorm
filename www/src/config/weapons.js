@@ -6,46 +6,47 @@
 // 平衡原则（用户）：范围越小伤害越高，范围越大伤害越低；激光单体伤害最高；连锁闪电是多目标不是 AOE，伤害可以高一些。
 export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
-  // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕外）。
+  // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕边）。
+  // 射程（负责人 12-24：完全满级后能直接打到屏幕外，削弱；REVIEW）：融合用的表 300～390 → 260～300，纯光 320～440 → 300～360，
+  // 「法术范围」只吃一半（weapon-base.js REACH_GROW），只照屏幕里的怪。满级 + 范围满级：纯光 660 → 450，融合光束 760 → 487
   laser: {
     name: '激光', icon: '光', element: null, main: true, mainElement: 'light',
     desc: '持续照射近处的敌人，单体伤害高',
-    range: 300,              // 攻击范围：怪要靠得比较近才开火
+    range: 260,              // 攻击范围：怪要靠得比较近才开火
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
     beamHalfWidth: 12,       // 穿透判定（仅融合）：敌人离光束中线多近算被射中（× 光束粗细）
-    pierceReach: 900,        // 融合带穿透时光束长度（射出屏幕）
     rampRate: 0.5,           // 满级"专注"：对同一目标每持续照射 1 秒，伤害 +50%（换目标清零）
     rampMax: 4,              // 专注伤害上限倍数（暂定，等有精英怪后再测要不要限制）
     levels: [
       // width 只是视觉（光束越来越粗）；实际效果 = 伤害 + 射程（用户：粗细做视觉就行，效果是增伤 + 增加一定范围）
-      { dps: 64,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 85,  range: 320, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +20' },
-      { dps: 104,  range: 340, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +20' },
-      { dps: 130, range: 360, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +20' },
-      { dps: 169, range: 390, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
+      { dps: 64,  range: 260, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 270, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +10' },
+      { dps: 104,  range: 280, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +10' },
+      { dps: 130, range: 290, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +10' },
+      { dps: 169, range: 300, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +10' },
     ],
-    // T-083（Codex 12-21，首轮试调 REVIEW）：纯光结算 0.2 → 0.1（每秒伤害不变）、满级射程 390 → 440，低级按 +30 补平；融合光束仍用上面的表
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯光结算 0.2 → 0.1（每秒伤害不变），射程比融合用的表长一些；融合光束仍用上面的表
     pure: { tick: 0.1 },
     pureLevels: [
-      { dps: 64,  range: 320, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 85,  range: 350, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +30' },
-      { dps: 104, range: 380, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +30' },
-      { dps: 130, range: 410, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +30' },
-      { dps: 169, range: 440, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +30' },
+      { dps: 64,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 315, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +15' },
+      { dps: 104, range: 330, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +15' },
+      { dps: 130, range: 345, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +15' },
+      { dps: 169, range: 360, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +15' },
     ],
   },
 
   // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
-  // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程 ×1.35；吸怪 / 穿透 / 百分比伤害来自融合 mods；
+  // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程比融合光束略长（525 → 400，负责人 12-24 射程削弱）；吸怪 / 穿透 / 百分比伤害来自融合 mods；
   // 光束更粗（width 2.4，用户：线太细），外观是吸积盘：黑芯 + 白黄高光 + 外层黑紫雾（laser.js）
   vacuum: {
     name: '真空射线', icon: '暗', element: null, mainElement: 'void', hidden: true,
     desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
-    range: 300, tick: 0.2, beamHalfWidth: 12, pierceReach: 900, rampRate: 0.5, rampMax: 4,
+    range: 300, tick: 0.2, beamHalfWidth: 12, rampRate: 0.5, rampMax: 4,
     levels: [
-      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
-      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
-      { dps: 340, range: 525, width: 2.4, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },
+      { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },
     ],
   },
 
@@ -54,7 +55,7 @@ export const WEAPONS = {
   voidorb: {
     name: '虚空', icon: '暗', element: null, main: true, mainElement: 'void',
     desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心',
-    range: 420,              // 索敌距离
+    range: 380,              // 索敌距离（融合用；420 → 380，负责人 12-24 射程削弱，REVIEW）
     speed: 150,              // 飞行速度（慢）
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
     pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
@@ -88,6 +89,7 @@ export const WEAPONS = {
   // 水电合成 · 雷霆风暴（只能通过融合获得）：自身周围风暴，不停向范围内随机敌人劈闪电（感电 + 潮湿），3 次内眩晕
   storm: {
     name: '雷霆风暴', icon: '电', element: 'thunder', hidden: true,
+    areaGrow: 0.6,           // 「法术范围」吃六成（满级 345 → 299，圈不再伸出屏幕；负责人 12-24，REVIEW）
     desc: '自身周围形成风暴，范围内敌人持续潮湿，不停劈向范围内的敌人，连续被劈会眩晕',
     marks: 3,                // 被劈满几次眩晕
     markTime: 2.5,           // 印记的有效时间
@@ -116,7 +118,7 @@ export const WEAPONS = {
     name: '泥石流', icon: '土', element: 'earth', hidden: true,
     desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速，并把敌人推离自己',
     speed: 300,              // 泥浪推进速度
-    travel: 480,             // 推进距离
+    travel: 420,             // 推进距离（480 → 420，负责人 12-24 射程削弱，REVIEW）
     halfAngle: 0.6,          // 扇形半角（弧度）
     band: 46,                // 泥浪前沿的厚度（命中判定）
     carry: 0.75,             // 被卷进泥浪的敌人跟着往外推的比例
@@ -136,7 +138,7 @@ export const WEAPONS = {
     name: '沙尘暴', icon: '土', element: 'earth', hidden: true,
     desc: '一堵沙墙扫过整个屏幕：砂石伤害并致盲（乱走、不造成碰撞伤害、受伤 +15%）',
     speed: 520,              // 沙墙推进速度
-    travel: 760,             // 每堵墙推进距离（两堵相反方向，合起来扫过整个屏幕）
+    travel: 760,             // 每堵墙最多推进这么远（两堵相反方向，合起来扫过整个屏幕；扫出屏幕就散，见 sandstorm.js）
     carry: 0.6,              // 被卷的敌人跟随沙墙的速度比例
     carryMax: 120,           // 每次最多把一只怪卷走多远（用户 12-12：击退太远 220 → 120）
     length: 980,             // 沙墙长度（垂直于推进方向，盖住屏幕宽度）
@@ -174,7 +176,7 @@ export const WEAPONS = {
   toxnet: {
     name: '毒雷网', icon: '电', element: 'thunder', hidden: true,
     desc: '毒电针让敌人中毒，中毒的敌人之间连成电网：持续电击、毒沿电网蔓延',
-    range: 460,              // 播种 / 结网范围
+    range: 400,              // 播种 / 结网范围（460 → 400，负责人 12-24 射程削弱，REVIEW）
     seedEvery: 0.7, seeds: 3, seedStacks: 3,
     pulse: 0.35,             // 结网结算间隔
     links: 2,                // 每个节点最多主动连几条
@@ -191,7 +193,7 @@ export const WEAPONS = {
   rodpillar: {
     name: '雷岩柱', icon: '电', element: 'thunder', hidden: true,
     desc: '敌群中升起避雷岩柱：升起时震晕周围，之后不断引雷劈向周围的敌人',
-    range: 420,              // 在多远内找敌群
+    range: 380,              // 在多远内找敌群（420 → 380，负责人 12-24 射程削弱，REVIEW）
     every: 2.2, maxPillars: 3, life: 6.5,
     raiseRadius: 95, stun: 0.6,
     zapEvery: 0.45, zapRange: 230, zapTargets: 3,
@@ -255,28 +257,32 @@ export const WEAPONS = {
     name: '岩盾', icon: '土', element: 'earth',
     desc: '减少受到的碰撞伤害，并定期震地（眩晕 + 击退），等级越高震得越多，满级三段',
     orbit: 46,               // 环绕石块半径（只是外观，数量 = 减伤档位）
-    ringSpikes: 9,           // 每段震地冒出的岩刺数量
+    ringSpikes: 11,          // 每段震地冒出的岩刺数量（圈变大了，9 → 11 才不显稀）
+    spikeScale: 1.3,         // 岩刺大小（负责人 12-24：模型调大；只是外观）
     waveGap: 0.3,            // 多段震地每段的间隔（秒）
     // 用户 12-13：震地范围太大、击飞太远 → 半径 100～125 → 75～90、每段扩大 0.55 → 0.3（满级第三段 262 → 144）；
     // 击退 240 → 220 且按距离衰减（core/math.js knockFalloff：中心 ×1.2 → 边缘 ×0.15），一次震地每只怪只退一次
-    waveGrow: 0.3,           // 每段比上一段半径大多少（倍）
+    // 负责人 12-24：圈又有点太小、满级范围加成后又不小 → 基础放大、成长减小（REVIEW）：
+    // 半径 75～90 → 96～110，每段扩大 0.3 → 0.25，「法术范围」只吃六成。满级第三段 144 → 165；范围也满级 216 → 214（不变）
+    areaGrow: 0.6,
+    waveGrow: 0.25,          // 每段比上一段半径大多少（倍）
     // 12-14（用户）：近距离击退增加、做成反比例函数：贴身的怪被推到第二环外（第二环半径 + reachPad），越远越不明显，边缘只有小眩晕
     reachPad: 14,
     levels: [
-      { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 75, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
-      { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 78, desc: '碰撞伤害 -16%，伤害 +4' },
-      { dr: 0.20, pulse: 3.6, waves: 2, damage: 27, radius: 82, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 86, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
-      { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 90, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 96, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 99, desc: '碰撞伤害 -16%，伤害 +4' },
+      { dr: 0.20, pulse: 3.6, waves: 2, damage: 27, radius: 102, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 106, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
+      { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 110, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯土震地间隔 ×0.75（满级 3.2 → 2.4）、每击同比例下调（36 → 27），每级每秒伤害不变；
     // 三段间隔 0.3、接触减伤不变。融合仍用上面的表
     pureLevels: [
-      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 75, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
-      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 78, desc: '碰撞伤害 -16%，伤害 +3' },
-      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 82, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 86, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
-      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 90, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 96, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 99, desc: '碰撞伤害 -16%，伤害 +3' },
+      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 102, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 106, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
+      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 110, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
   },
 
@@ -304,6 +310,7 @@ export const WEAPONS = {
   // 面积约为烈焰领域的 1/4，所以伤害约 2 倍（范围越小伤害越高）。length = 喷射距离，half = 扇形半角（弧度）
   flame: {
     name: '烈焰喷射', icon: '火', element: 'fire',
+    areaGrow: 0.6,           // 「法术范围」吃六成（满级 393 → 341；负责人 12-24 射程削弱，REVIEW）
     desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧',
     levels: [
       { damage: 6,  tick: 0.2,  length: 190, half: 0.45, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
@@ -331,14 +338,17 @@ export const WEAPONS = {
   nova: {
     name: '潮汐环', icon: '水', element: 'water',
     desc: '以自身为中心扩散水波，击退并使敌人潮湿',
+    // 负责人 12-24：满级后打得太远（完全觉醒 + 范围满级 559，屏幕半宽只有 360）→ 半径 200～270 → 195～250，
+    // 「法术范围」吃六成（满级 405 → 325），觉醒的范围加成也调小（config/mains.js）。REVIEW
+    areaGrow: 0.6,
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 10, cooldown: 2.6, radius: 200, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 13, cooldown: 2.4, radius: 215, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
-      { damage: 15, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 19, cooldown: 2.0, radius: 250, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
-      { damage: 24, cooldown: 1.8, radius: 270, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
+      { damage: 10, cooldown: 2.6, radius: 195, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 13, cooldown: 2.4, radius: 208, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
+      { damage: 15, cooldown: 2.2, radius: 220, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 19, cooldown: 2.0, radius: 235, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
     ],
   },
 
@@ -376,7 +386,7 @@ export const WEAPONS = {
   chain: {
     name: '连锁闪电', icon: '电', element: 'thunder',
     desc: '闪电击中最近的敌人并在敌人之间弹跳',
-    range: 420,              // 第一个目标的索敌距离（比激光远，是闪电的优势；屏幕半宽 360）
+    range: 400,              // 第一个目标的索敌距离（比激光远，是闪电的优势；屏幕半宽 360；420 → 400，负责人 12-24，REVIEW）
     bounceRange: 190,        // 每次弹跳的最大距离
     falloff: 0.88,           // 每弹跳一次伤害 ×0.88
     levels: [
@@ -387,9 +397,9 @@ export const WEAPONS = {
       { damage: 39, cooldown: 0.8, targets: 6, chains: 1, desc: '伤害 +6，弹跳 +1' },
       { damage: 48, cooldown: 0.72, targets: 7, chains: 2, desc: '同时释放 2 道闪电，弹跳 +1' },
     ],
-    // T-083（Codex 12-21，首轮试调 REVIEW）：纯电首次索敌 420 → 600（优先屏幕内）、跳跃 190 → 220、冷却 ×0.833（满级 0.72 → 0.6）、
+    // T-083（Codex 12-21，首轮试调 REVIEW）：纯电首次索敌 420 → 600 → 480（负责人 12-24 射程削弱；只打屏幕内）、跳跃 190 → 220、冷却 ×0.833（满级 0.72 → 0.6）、
     // 伤害同比例下调（满级 48 → 40），每级每秒伤害不变；双链、每链 7 个、去重、0.88 衰减不变。融合仍用上面的表
-    pure: { range: 600, bounceRange: 220 },
+    pure: { range: 480, bounceRange: 220 },
     pureLevels: [
       { damage: 19, cooldown: 0.96, targets: 3, chains: 1, desc: '闪电击中最近的敌人并弹跳 3 个目标' },
       { damage: 23, cooldown: 0.79, targets: 4, chains: 1, desc: '伤害 +4，弹跳 +1' },
@@ -406,13 +416,17 @@ export const WEAPONS = {
     hitInterval: 0.45,       // 同一个敌人被冰锥再次命中的间隔
     maxFreeze: 0.5,          // 满级后被冰锥打中的冻结秒数
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
+    // 负责人 12-24：圈有点太小、满级范围加成后又不小 → 冰锥和基础半径放大、成长减小（REVIEW）：
+    // 环绕半径 95～125 → 118～140，冰锥 1.15 倍 → 1.45 倍，「法术范围」只吃六成。满级 125 → 140；范围也满级 187 → 182（几乎不变）
+    areaGrow: 0.6,
+    shardScale: 1.45,        // 冰锥大小（贴图和命中半径一起）
     levels: [
       // 用户 12-12：冰有点弱 → 伤害 +15%（16/20/23/29/35 → 18/23/26/33/40），冰锥挡飞行道具（orbit.js blockShots）
-      { damage: 18, count: 2, orbit: 95,  spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
-      { damage: 23, count: 3, orbit: 95,  spin: 2.8, desc: '冰锥 +1，伤害 +5' },
-      { damage: 26, count: 3, orbit: 110, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
-      { damage: 33, count: 4, orbit: 110, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
-      { damage: 40, count: 5, orbit: 125, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
+      { damage: 18, count: 2, orbit: 118, spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
+      { damage: 23, count: 3, orbit: 118, spin: 2.8, desc: '冰锥 +1，伤害 +5' },
+      { damage: 26, count: 3, orbit: 130, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
+      { damage: 33, count: 4, orbit: 130, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
+      { damage: 40, count: 5, orbit: 140, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
     ],
   },
 };

@@ -156,7 +156,7 @@ R.buildup = await page.evaluate(() => {
   for (const [k, inst] of [...w.owned]) if (k !== 'laser') { inst.destroy(); w.owned.delete(k); }
   w.owned.get('laser').update = () => {};
   gs.bosses.update = () => {}; gs.spawner.update = () => {};
-  gs.run.over = false; gs.run.victory = false;
+  gs.run.over = false; gs.run.victory = false; gs.run.sweep = false;
   const px = gs.player.x, py = gs.player.y;
   const res = {};
   const fill = (e, el) => { let n = 0; while (n < 200 && e.bu[el] < 99 && e.buCd[el] <= 0) { bu.add(e, el, 1); n++; } if (e.buCd[el] <= 0) bu.add(e, el, 1); return n + 1; };

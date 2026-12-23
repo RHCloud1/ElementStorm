@@ -12,6 +12,7 @@ import { skillLabel } from '../systems/ledger.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
+import { inView, HALF_W, HALF_H } from '../core/view.js';
 
 const CARRY_COLOR = { burn: HEX.fire, poison: HEX.poison, wet: HEX.water, chill: HEX.ice };
 
@@ -146,7 +147,7 @@ export class Tornado extends WeaponBase {
     }
   }
 
-  // 朝最近的敌人方向放出（多个时散开），没有敌人就随机方向
+  // 朝最近的敌人方向放出（屏幕里的优先；多个时散开），没有敌人就随机方向
   spawn(i, count) {
     const t = this.pool.obtain();
     if (!t) return;
@@ -154,7 +155,7 @@ export class Tornado extends WeaponBase {
     let base = rand() * Math.PI * 2;
     let bestD = Infinity;
     for (const e of enemies.list) {
-      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
+      const d = (e.x - player.x) ** 2 + (e.y - player.y) ** 2 + (inView(player, e) ? 0 : 1e12);
       if (d < bestD) {
         bestD = d;
         base = Math.atan2(e.y - player.y, e.x - player.x);
@@ -250,7 +251,7 @@ export class Tornado extends WeaponBase {
    * 转向只改 heading：前进中心线 (cx, cy) 从当前点换方向接着走，不会瞬移。统计：steerTurns / steerIdle（测试读取）
    */
   steerAll(dt, st) {
-    const { grid } = this.ctx;
+    const { grid, player } = this.ctx;
     const aims = [];
     this.pool.forEachActive((t) => {
       t.steerT = (t.steerT ?? st.every * 0.5) - dt;
@@ -264,7 +265,7 @@ export class Tornado extends WeaponBase {
       const n = Math.min(cand.length, st.maxCand);
       for (let i = 0; i < n; i++) {
         const e = cand[i];
-        if (e.dead) continue;
+        if (e.dead || !inView(player, e)) continue;
         let s = 1;
         for (let j = 0; j < n; j++) {
           const o = cand[j];
@@ -289,6 +290,26 @@ export class Tornado extends WeaponBase {
         this.steerTurns = (this.steerTurns || 0) + 1;
       }
     });
+  }
+
+  // 走到屏幕边：不再往外跑（负责人 12-24：技能打太远，屏幕外的怪还没看到就死了），改成贴着屏幕边走；
+  // 不掉头往回，免得把怪往主角身上吹。带着怪走的（吸力）停在边上，到时间照常抛出去
+  hugEdge(t) {
+    const { player } = this.ctx;
+    const dx = t.cx - player.x, dy = t.cy - player.y;
+    let hx = Math.cos(t.heading), hy = Math.sin(t.heading);
+    const outX = Math.abs(dx) > HALF_W - 10 && dx * hx > 0;
+    const outY = Math.abs(dy) > HALF_H - 10 && dy * hy > 0;
+    if (!outX && !outY) return;
+    if (t.pull > 0) {
+      if (outX) t.cx = player.x + Math.sign(dx) * (HALF_W - 10);
+      if (outY) t.cy = player.y + Math.sign(dy) * (HALF_H - 10);
+      return;
+    }
+    if (outX && outY) { hx = Math.abs(hx) > Math.abs(hy) ? 0 : -Math.sign(dx); hy = hx === 0 ? -Math.sign(dy) : 0; } // 到了角上：沿另一条边往回走
+    else if (outX) { hx = 0; hy = Math.abs(hy) > 0.05 ? Math.sign(hy) : (Math.sin(t.seed) < 0 ? -1 : 1); }
+    else { hy = 0; hx = Math.abs(hx) > 0.05 ? Math.sign(hx) : (Math.sin(t.seed) < 0 ? -1 : 1); }
+    t.heading = Math.atan2(hy, hx);
   }
 
   // 吸怪的龙卷风（漩涡 / Lv5）结束时：把吸住的怪往远离玩家的方向抛出去（用户），抛飞期间也不造成碰撞伤害
@@ -361,6 +382,7 @@ export class Tornado extends WeaponBase {
       const vy = hy * t.speed;
       t.cx += vx * dt;
       t.cy += vy * dt;
+      this.hugEdge(t);
       const side = Math.sin((t.maxLife - t.life) * 5 + t.seed) * d.sway;
       t.x = t.cx - hy * side;
       t.y = t.cy + hx * side;

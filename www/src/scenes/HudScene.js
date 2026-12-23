@@ -550,21 +550,21 @@ export class HudScene extends Phaser.Scene {
     const bd = gs.bosses;
     const boss = bd && bd.boss;
     const showBoss = !!(boss && !boss.dead);
-    this.bossName.setVisible(showBoss);
-    this.bossBg.setVisible(showBoss);
-    this.bossFill.setVisible(showBoss);
-    this.bossInfo.setVisible(showBoss);
+    const sweep = !showBoss && gs.sweep && gs.sweep.on ? gs.sweep : null; // 关底首领已击败：同一条位置改显示剩下的敌人
+    for (const o of [this.bossName, this.bossBg, this.bossFill, this.bossInfo]) o.setVisible(showBoss || !!sweep);
     if (showBoss && this.shownBoss !== bd.bossIndex) {
       // 换了 Boss：名字 / 描边 / 属性行用 Boss 的元素色
       this.shownBoss = bd.bossIndex; // 用序号判断（敌人对象是池化复用的）
       const css = cssOf(boss.def.color ?? HEX.eyeEmber);
       this.bossName.setText(bd.bossName).setColor(css).setShadow(0, 0, css, 10, false, true);
       this.bossBg.setStrokeStyle(2, boss.def.color ?? HEX.eyeEmber, 0.8);
+      this.bossFill.setFillStyle(HEX.hp, 1);
       this.bossInfo.setText(elementLine(boss.def));
     }
     if (showBoss) {
       this.bossFill.scaleX = Math.max(0, boss.hp / boss.maxHp);
     }
+    if (sweep) this.updateSweep(sweep);
     this.drawBossBuildup(showBoss ? boss : null);
     const frost = showBoss && boss.frostMax > 0 ? boss.frost / boss.frostMax : 0;
     this.bossFrost.setVisible(frost > 0);
@@ -584,6 +584,23 @@ export class HudScene extends Phaser.Scene {
     if (this.lastHp !== null && p.hp < this.lastHp - 0.5) this.hurt.setAlpha(0.55);
     this.lastHp = p.hp;
     if (this.hurt.alpha > 0) this.hurt.setAlpha(Math.max(0, this.hurt.alpha - (deltaMs / 1000) * 1.8));
+  }
+
+  // 清场阶段（systems/sweep.js）：首领血条的位置显示「剩下的敌人」，打完通关
+  updateSweep(sweep) {
+    if (this.shownBoss !== 'sweep') {
+      this.shownBoss = 'sweep'; // 之后再出首领（通关续战）会重新写名字
+      this.shownLeft = -1;
+      this.bossName.setText('首领已击败').setColor('#ffd98a').setShadow(0, 0, '#ffb14a', 10, false, true);
+      this.bossBg.setStrokeStyle(2, HEX.gold, 0.8);
+      this.bossFill.setFillStyle(HEX.gold, 1);
+      this.showDiscovery('清掉剩下的敌人就通关');
+    }
+    const n = sweep.left;
+    if (n === this.shownLeft) return;
+    this.shownLeft = n;
+    this.bossFill.scaleX = Math.max(0, Math.min(1, n / Math.max(1, sweep.total)));
+    this.bossInfo.setText(`剩下的敌人 ${n}`);
   }
 
   // 底栏模式变化（开局 / 通关续打无尽）：清场、主动按钮挪到 hud-v2 §01 的位置，热区同一份坐标；性能文字放到底板上面

@@ -11,6 +11,7 @@ import { ELEMENTS } from '../config/elements.js';
 import { Tornado } from './tornado.js';
 import { Sound } from '../systems/sound.js';
 import { rand, fxRand } from '../core/rng.js';
+import { HALF_W } from '../core/view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RAIN_SLANT = -240;   // 雨丝的水平速度（往左斜）
@@ -76,10 +77,11 @@ export class Tempest extends Tornado {
     const d = this.def;
     const t = this.spawn(0, 1);
     if (!t) return;
-    const R = d.range * player.stats.areaMul;
+    const R = d.range * this.reach;
     const a = rand() * Math.PI * 2;
     const dist = d.minDist + Math.sqrt(rand()) * Math.max(0, R - d.minDist);
-    t.cx = t.x = player.x + Math.cos(a) * dist;
+    const w = HALF_W - 40; // 左右不刷到屏幕外
+    t.cx = t.x = player.x + Math.max(-w, Math.min(w, Math.cos(a) * dist));
     t.cy = t.y = player.y + Math.sin(a) * dist;
     t.heading = rand() * Math.PI * 2;
     t.speed = d.wander;

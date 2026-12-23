@@ -72,7 +72,7 @@ export const PRESSURE = {
   metal: ['riveter'],
   dash: ['wolf'],
   rangedAlive: 14,        // 同屏远程怪上限（到了就刷普通怪）
-  swarm: { count: 18, gap: 3, radius: 0.8, offset: 60 }, // 一圈 count 只、空 gap 个位置；半径 = 刷怪圈 × radius；首领之间（首领后 offset 秒）
+  swarm: { count: 18, gap: 3, margin: 60, offset: 60 }, // 一圈 count 只、空 gap 个位置；贴着屏幕边外面 margin 像素；首领之间（首领后 offset 秒）
   surge: { period: 60, high: 40, highMul: 1.6, lowMul: 0.45 }, // 每 period 秒：前 high 秒刷怪 ×highMul，余下喘息 ×lowMul
   soloBossHp: [0.6, 0.6, 0.8], // 独立无尽前几个首领的血量倍数（早期数值校准，不照搬主线关底血量）；之后 ×1
 };

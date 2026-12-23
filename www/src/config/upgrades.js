@@ -24,7 +24,8 @@ export const PASSIVES = {
   },
   area: {
     name: '法术范围', color: HEX.ice,
-    levelDesc: (lv) => `技能范围 +${lv * 10}%`,
+    // 负责人 12-24：满级后打得太远 → 攻击距离吃一半、身边的圈和火焰吃六成（weapon-base.js REACH_GROW、各技能 areaGrow），其余全吃
+    levelDesc: (lv) => `技能范围最多 +${lv * 10}%（攻击距离 +${lv * 5}%）`,
     apply: (s, lv) => { s.areaMul += 0.1 * lv; },
   },
   multicast: {
