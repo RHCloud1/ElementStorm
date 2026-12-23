@@ -9,7 +9,7 @@ import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { equippedMain, routesOf } from '../config/mains.js';
-import { pageBackdrop, takeOpts } from './hub-kit.js';
+import { pageBackdrop, takeOpts, goldTitle } from './hub-kit.js';
 
 const ROW_W = 660;
 const ROW_H = 74;
@@ -27,7 +27,7 @@ export class SpecPrefScene extends Phaser.Scene {
   create() {
     const cx = GAME_WIDTH / 2;
     pageBackdrop(this);
-    this.add.text(cx, 90, '专 精 预 选', { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
+    goldTitle(this, cx, 90, '专 精 预 选', 44);
     this.add.text(cx, 146, '预选只改变排序：这个方向在选卡页排最前面，不影响出现概率、不占名额。\n闯关只能专精一项（无尽两项），局内满级并确认后才算数。', {
       fontFamily: FONT, fontSize: '21px', color: CSS.uiDim, align: 'center', lineSpacing: 6,
     }).setOrigin(0.5);

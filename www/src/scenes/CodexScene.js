@@ -9,7 +9,7 @@ import { Codex } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { RESEARCH_ELEMENTS } from '../config/research.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { pageBackdrop } from './hub-kit.js';
+import { pageBackdrop, goldTitle } from './hub-kit.js';
 
 const PER_PAGE = 10;
 const ROW_H = 92;
@@ -24,7 +24,7 @@ export class CodexScene extends Phaser.Scene {
   create(data) {
     const cx = GAME_WIDTH / 2;
     pageBackdrop(this);
-    this.add.text(cx, 64, '图 鉴', { fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
+    goldTitle(this, cx, 64, '图 鉴', 46);
     this.btn(60, 64, '‹ 返回', () => this.scene.start('Menu'), 'left');
     const tabs = [...CODEX_CATS, { id: 'research', name: '研究' }];
     const w = (GAME_WIDTH - 40) / tabs.length;

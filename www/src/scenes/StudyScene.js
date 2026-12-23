@@ -13,7 +13,7 @@ import { STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, study
 import { MATERIALS, firstTierMinute } from '../config/endless.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
-import { pageBackdrop, takeOpts } from './hub-kit.js';
+import { pageBackdrop, takeOpts, goldTitle } from './hub-kit.js';
 
 const TOP = 352;
 const ROW_H = 98;
@@ -36,7 +36,7 @@ export class StudyScene extends Phaser.Scene {
   create() {
     const cx = GAME_WIDTH / 2;
     pageBackdrop(this);
-    this.add.text(cx, 64, '元 素 研 修', { fontFamily: FONT, fontSize: '46px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5);
+    goldTitle(this, cx, 64, '元 素 研 修', 44);
     const back = this.add.text(20, 64, '‹ 返回', { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, padding: { x: 16, y: 12 } })
       .setOrigin(0, 0.5).setDepth(60).setInteractive({ useHandCursor: true }); // 盖在详情遮罩上面：详情开着时返回 = 关详情
     this.press(back, () => { this.back(); });

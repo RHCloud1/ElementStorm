@@ -121,6 +121,8 @@ R.clear = await page.evaluate(() => {
 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/stage-clear.png` });
+R.unlockLine = await page.evaluate(() => { const t = window.__ES.scene.getScene('GameOver').unlockText; if (!t) return null; const b = t.getBounds(); return { text: t.text, x0: Math.round(b.x), x1: Math.round(b.right) }; });
+if (!R.unlockLine || !R.unlockLine.text.includes('技能') || R.unlockLine.x0 < 20 || R.unlockLine.x1 > 700) errs.push('ASSERT: 首通解锁那行写全、不出屏 ' + JSON.stringify(R.unlockLine));
 
 // 3b) 主武器：通关第 1 关解锁虚空 → 主菜单"主武器"→ 装备虚空 → 选关直接用虚空开局
 R.mains = await page.evaluate(() => {
@@ -180,6 +182,6 @@ const after = await page.evaluate(() => {
 R.resume = { hasRun, before, after };
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${out}/stage-resumed.png` });
-R.errs = errs;
+R.errors = errs; // ci.sh 按 errors 判定
 console.log(JSON.stringify(R, null, 1));
 await browser.close();
