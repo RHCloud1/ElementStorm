@@ -60,7 +60,7 @@ async function runOne(id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|sink)/.test(k)) INTEL[kind][k] = v;
+    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|keep|sink)/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -90,9 +90,9 @@ async function runOne(id, kind, seed, tweak) {
     gs.settle = () => {};
     let dir = { x: 0, y: 0 };
     gs.inputCtl.getDirection = () => dir;
-    const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方
+    const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方；@keep=1 只有抓住的不占地方，没抓住的不变小
     if (H && T.sink) H.sink = T.sink;
-    if (H && (T.nopin || T.noroom)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom) e.roomTo = 2; } }; }
+    if (H && (T.nopin || T.noroom || T.keep)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom || (T.keep && !e.pin)) e.roomTo = 2; } }; }
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
     let hurt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
