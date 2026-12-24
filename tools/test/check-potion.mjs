@@ -47,7 +47,11 @@ const look = () => page.evaluate(() => {
   return { n: g.potions.n, lv: { ...g.potions.lv }, wait: g.potions.wait > 0, on: g.potions.on, pending: g.xp.pending, hp: p.hp, max: p.stats.maxHp, taken: p.stats.takenMul,
     card: sc.isActive('LevelUp'), paused: sc.isPaused('Game'), btn: h.potBtn.visible, grow: h.growBtn.visible, num: h.potNum.text };
 });
-const step = (ms = 160) => page.waitForTimeout(ms);
+// 等一会儿，并且至少过 3 帧：测试机慢的时候 160 毫秒还不到一帧，按钮还没亮出来就点了
+const step = async (ms = 160) => {
+  await page.waitForTimeout(ms);
+  await page.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
+};
 // 真的用鼠标点 HUD 上的按钮
 const tap = async (key) => {
   const at = await page.evaluate((key) => { const b = window.__ES.scene.getScene('Hud')[key], r = window.__ES.canvas.getBoundingClientRect(); return [r.left + (b.x / 720) * r.width, r.top + (b.y / 1280) * r.height]; }, key);
