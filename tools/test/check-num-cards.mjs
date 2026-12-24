@@ -6,7 +6,7 @@
 //      中毒、灼烧一跳太小的先攒着，飘出来的数不小于 50，也不丢
 //      所有给玩家看的说明文字（觉醒、融合、专精、词缀、遗物、角色、被动、天赋、研修特性）里没有小数
 //   5. 元素之力、觉醒、新技能、生命水晶的写法；主角挨打飘红字；暂停页写现在打多少和生命
-//   截图 num-cards-1/2.png、num-battle.png、num-pause.png
+//   截图 num-cards-1/2/3.png、num-battle.png、num-pause.png
 // 用法（CI：tools/test/ci.sh）：node check-num-cards.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M02
@@ -150,6 +150,19 @@ try {
   await page.screenshot({ path: `${out}/num-cards-2.png` });
   const text2 = R.c2.map((c) => `${c.desc} ${c.hint}`).join(' ');
   A(R.c2.some((c) => /^最大生命 \+200 → \+400\n每秒回血 3 → 6$/.test(c.desc || '')) && !/\d\.\d/.test(text2), `生命水晶写整数 ${JSON.stringify(R.c2)}`);
+
+  // 黑洞：伤害按离中心的远近算（ES-HOLE-01），卡上写的是中间的数，写明「中间」
+  await open('laser');
+  R.c3 = await cards([['weapon', 'voidorb'], ['weapon', 'chain'], ['passive', 'vitality']]);
+  A(R.c3[0] && /^中间每秒伤害 \d+/.test(R.c3[0].hint || ''), `新技能写黑洞中间的伤害 ${JSON.stringify(R.c3[0])}`);
+  await open('voidorb');
+  await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('voidorb').level = 4; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
+  R.c4 = await cards([['weapon', 'voidorb'], ['passive', 'power'], ['passive', 'vitality']]);
+  await page.screenshot({ path: `${out}/num-cards-3.png` });
+  A(R.c4[0] && /中间每秒伤害 \d+ → \d+ ▲\d+%/.test(R.c4[0].desc) && R.c4[1] && /^虚空中间每秒伤害 \d+ → \d+ ▲\d+%/.test(R.c4[1].desc), `黑洞的升级卡写中间前后 ${JSON.stringify(R.c4)}`);
+  await open('laser');
+  await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
+  await cards([['awaken', 'laser'], ['weapon', 'chain'], ['passive', 'vitality']]); // 下面接着用这一组
 
   // 觉醒：方向详情里写前后；二觉、蓄能词缀直接写在卡上
   R.more = await page.evaluate(async () => {

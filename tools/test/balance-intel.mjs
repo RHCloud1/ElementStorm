@@ -20,7 +20,8 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
-const SEEDS = +(process.argv[4] || 6);
+const [S0, S1] = String(process.argv[4] || 6).includes('-') ? String(process.argv[4]).split('-').map(Number) : [1, +(process.argv[4] || 6)]; // 40 = 种子 1～40；41-80 = 只打这一段，几个任务分着打
+const SEEDS = S1 - S0 + 1;
 const IDS = (process.argv[5] || 'laser').split(',').map((s) => s.trim()).filter(Boolean);
 const STAGE = +(process.argv[6] || 2);
 const BOT = process.argv[7] || 'kite';
@@ -59,7 +60,7 @@ async function runOne(id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|sink)/.test(k)) INTEL[kind][k] = v;
+    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|keep|sink)/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -89,9 +90,9 @@ async function runOne(id, kind, seed, tweak) {
     gs.settle = () => {};
     let dir = { x: 0, y: 0 };
     gs.inputCtl.getDirection = () => dir;
-    const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方
+    const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方；@keep=1 只有抓住的不占地方，没抓住的不变小
     if (H && T.sink) H.sink = T.sink;
-    if (H && (T.nopin || T.noroom)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom) e.roomTo = 2; } }; }
+    if (H && (T.nopin || T.noroom || T.keep)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom || (T.keep && !e.pin)) e.roomTo = 2; } }; }
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
     let hurt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
@@ -175,7 +176,7 @@ for (const spec of IDS) {
   const [what, ...tw] = spec.split('@'), tweak = tw.map((s) => { const [k, v] = s.split('='); return [k, +v]; });
   const [id, only] = what.split('.'), tag = tw.length ? '@' + tw.join('@') : '', KINDS = only ? only.split('+') : ALL_KINDS;
   const samples = [];
-  for (const kind of KINDS) for (let seed = 1; seed <= SEEDS; seed++) samples.push({ id, kind, seed, tag, ...(await runOne(id, kind, seed, tweak)) });
+  for (const kind of KINDS) for (let seed = S0; seed <= S1; seed++) samples.push({ id, kind, seed, tag, ...(await runOne(id, kind, seed, tweak)) });
   let md = `| 起始 | 开局 | 死亡 | 30 秒等级 | 60 秒等级 | 90 秒等级 | 90 秒击杀 | 杀出的经验 | 场上剩的血（平均） | 第一次升级 | 掉血 | 身边怪数 | 刷出 / 突进怪 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const kind of KINDS) {
     const L = samples.filter((s) => s.kind === kind), at = (t, k) => med(L.map((s) => s.marks[t]?.[k]));

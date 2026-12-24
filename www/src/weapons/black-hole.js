@@ -3,10 +3,9 @@
 //   「黑洞的伤害我觉得也可以按离黑洞中心的距离改动」「做成一个类的 后续这种黑洞形态的技能其实都可以继承」。
 //
 //   外圈 R 以内吸得到，中间是黑球（R × core）。吸力和伤害用同一条曲线（config/pull.js）：黑球里最强，越往外越弱。
-//   1. 拉：往中心拉，一边绕着转；× 韧性。拉不动的只是走得歪一点、慢一点，照样咬人、照样走得出去。
+//   1. 拉：往正中间拉，一边绕着转；× 韧性。拉不动的只是走得歪一点、慢一点，身子照旧，照样咬人、照样走得出去。
 //   2. 抓住：吸力比它走路快 = 抓住了。走不动、不咬人、推不走，绕着黑球一圈圈慢慢往里沉（sink），黑洞飘到哪跟到哪；
 //      身子不占地方（别的怪能从它身上过去），所以装得下多少只不看黑洞多大。
-//      还没抓住的，拉力越接近走路的速度身子越小，怪是一点点挤到一起的，不会突然穿过去。
 //   3. 掉进黑球：停在黑球里自己的位置（每只离中心不一样远，不会全叠成一个点）。
 //   4. 黑洞没了：身子在一秒里慢慢长回来，一堆怪自己散开，不会一下子弹开（systems/enemy-manager.js、config/pull.js BODY）。
 //   5. 伤害：hurtK(e) = 黑球里 near 倍、外圈边上 far 倍。按怪的身体离中心最近的地方算，首领个子大，贴着黑球就吃满。
@@ -38,7 +37,7 @@ export class BlackHole {
     this.y = 0;
     this.R = 0;           // 外圈半径（这一刻，展开和收起时会变小）
     this.full = 0;        // 外圈半径（完全展开时）
-    this.vx = 0;          // 黑洞自己飘的速度，黑球里的怪跟着走
+    this.vx = 0;          // 黑洞自己飘的速度，抓住的怪跟着走
     this.vy = 0;
     this.core = 0.35;     // 黑球半径 ÷ 外圈半径
     this.swirl = 0;       // 没抓住的绕着转多快（× 这里的吸力）：外面慢、里面快
@@ -90,8 +89,8 @@ export class BlackHole {
       const held = v >= walk;
       const mine = held && !e.boss; // 抓住了；首领拉得动、抓不住
       const inside = mine && d < ball;
-      // 往里拉，到自己的位置为止
-      const left = Math.max(0, d - this.seat(e));
+      // 往里拉：抓住的拉到自己的位置为止，没抓住的一直往正中间拉（飞快的怪在黑球里也要一路逆着吸力走）
+      const left = Math.max(0, d - (mine ? this.seat(e) : 0));
       let go = Math.min(left, v * (mine ? this.sink : 1) * dt);
       if (inside && this.lock) go += (left - go) * Math.min(1, cc * 6 * dt) * 0.5;
       e.x += (dx / d) * go;
@@ -102,7 +101,7 @@ export class BlackHole {
         e.x += (-dy / d) * sw;
         e.y += (dx / d) * sw;
       }
-      if (!e.boss) e.roomTo = Math.min(e.roomTo, held ? 0 : 1 - v / walk);
+      if (mine) e.roomTo = 0; // 抓住的不占地方；没抓住的身子照旧
       e.covered = inside && this.cover;
       if (!held) continue;
       const kb = inside && this.lock ? 0 : 0.5;
