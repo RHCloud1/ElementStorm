@@ -78,7 +78,9 @@ const install = async ([id, mate]) => {
   const TRY = {
     // 水「几乎可以挂机」（负责人 12-24）：站着不动时叠浪一下都不挨，看推力压到多少才会挨打
     nova: [['连推衰减更狠（×0.4，最低 0）', () => { put(W.tire, 'mul', 0.4); put(W.tire, 'min', 0); }], ['推力减半', () => put(NM, 'knockMul', 0.5)], ['完全不推', () => put(NM, 'knockMul', 0)],
-      ['不推、近浪不加伤害', () => { put(NM, 'knockMul', 0); put(NM, 'echoMul', 0); }]].map(([n, f]) => [['专精'], n, f]),
+      ['不推、近浪不加伤害', () => { put(NM, 'knockMul', 0); put(NM, 'echoMul', 0); }],
+      ['推力减半、伤害 1.7', () => { put(NM, 'knockMul', 0.5); put(SPECS.nova, 'dmgMul', 1.7); }], ['推力减半、伤害 1.9', () => { put(NM, 'knockMul', 0.5); put(SPECS.nova, 'dmgMul', 1.9); }],
+      ['推力 0.35、伤害 1.8', () => { put(NM, 'knockMul', 0.35); put(SPECS.nova, 'dmgMul', 1.8); }]].map(([n, f]) => [['专精'], n, f]),
     // 火的爆燃（负责人 12-24：「爆燃的伤害有点夸张 …… 只要死一个基本就全死了」）：滚不滚雪球、扣几成最大生命
     flame: [['原来的：滚雪球、4%', true, 0.04], ['不滚、3%', false, 0.03], ['不滚、1%', false, 0.01]]
       .map(([n, snow, pct]) => [['1级', '满级', '觉醒·双向喷射', '拉满'], n, () => { put(FIRE, 'snow', snow); put(FIRE, 'pct', pct); }]),
