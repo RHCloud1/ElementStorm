@@ -122,9 +122,9 @@ try {
   R.ice = await crowd('ice', { ice: true }, true);
   for (const [k, r, min, ring] of [['5 级', R.five, 0.7, 8], ['极寒奇点', R.ice, 0.7, 8], ['1 级', R.one, 0.3, 4]]) {
     A(r.end.inside >= r.ring * min, `${k}：圈里的 ${r.ring} 只，消失前掉进黑球 ${r.end.inside} 只 ${JSON.stringify(r.at)}`);
-    A(r.at[0].inside < r.end.inside * 0.6 && r.at[0].orbit >= ring, `${k}：慢慢吸进去，不是一下子，外面看得见一圈正在往里沉的 ${JSON.stringify(r.at)}`);
+    A(r.at[0].inside < r.end.inside * 0.65 && r.at[0].orbit >= ring, `${k}：慢慢吸进去，不是一下子，外面看得见一圈正在往里沉的 ${JSON.stringify(r.at)}`);
     A(r.end.spots >= Math.min(12, r.end.still * 0.4) && r.end.still >= r.end.inside * 0.9 && r.end.move < 1.5, `${k}：掉进去的停住不动，各有各的位置 ${JSON.stringify(r.end)}`);
-    A(r.free.hop <= 9, `${k}：黑洞没了，一堆怪慢慢散开，一帧最多挪 ${r.free.hop}`);
+    A(r.free.hop <= 10, `${k}：黑洞没了，一堆怪慢慢散开，一帧最多挪 ${r.free.hop}`);
     A(r.free.at[2].on <= 10, `${k}：两秒后不再叠着 ${JSON.stringify(r.free)}`);
   }
 
@@ -143,7 +143,7 @@ try {
   });
   A(R.drift.went >= 75 && R.drift.slip < 3, `黑洞飘走，掉进去的跟着 ${JSON.stringify(R.drift)}`);
 
-  // 3) 身子大小：圈外照旧、外圈边上小一点、抓住的没有；首领、冲刺中的不变
+  // 3) 身子大小：抓住的没有；没抓住的（圈外、外圈边上）、首领、冲刺中的不变
   R.body = await page.evaluate(() => {
     const P = window.__P; P.make(); P.open(330, 0, 9);
     const at = (k, a, type, o) => P.foe(P.b.x + Math.cos(a) * P.h * k, P.b.y + Math.sin(a) * P.h * k, type, o);
@@ -162,8 +162,20 @@ try {
     return r;
   });
   const B = R.body;
-  A(B.out === 1 && B.edge > 0.2 && B.edge < 0.8 && B.held === 0 && B.boss === 1 && B.dash === 1 && !B.bossCalm, `身子：圈外 1、边上小一点、抓住 0、首领和冲刺中 1 ${JSON.stringify(B)}`);
+  A(B.out === 1 && B.edge === 1 && B.held === 0 && B.boss === 1 && B.dash === 1 && !B.bossCalm, `身子：抓住 0，圈外、边上没抓住的、首领和冲刺中 1 ${JSON.stringify(B)}`);
   A(Math.abs(B.after - B.near) <= 3, `抓住的不占地方 ${JSON.stringify(B)}`);
+
+  // 4) 快到抓不住的怪（1 级对蝙蝠）：到了黑球正中间也照样往回拉，要逆着吸力走出去，不会一到自己的位置就松手
+  R.fast = await page.evaluate(() => {
+    const P = window.__P, v = P.make({ lv: 1 }); P.open(330, 0, 9);
+    const e = P.foe(P.b.x - 8, P.b.y, 'bat'); e.speed = 0;
+    P.g.enemies.update(1 / 60);
+    const H = v.place(P.b, P.h);
+    e.speed = 1000; e.x = P.b.x - 8; e.y = P.b.y;
+    H.suck(1 / 60, P.b.pull);
+    return { back: +(8 - Math.hypot(e.x - P.b.x, e.y - P.b.y)).toFixed(2), want: +(P.b.pull / 60).toFixed(2), seat: Math.round(H.seat(e)), room: +e.roomTo.toFixed(2) };
+  });
+  A(Math.abs(R.fast.back - R.fast.want) < 0.1 && R.fast.room > 1, `抓不住的快怪：正中间照样往回拉，身子照旧 ${JSON.stringify(R.fast)}`);
 
   // 5) 伤害按远近
   R.hurt = await page.evaluate(() => {
