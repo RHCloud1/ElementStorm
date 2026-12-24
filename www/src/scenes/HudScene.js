@@ -749,7 +749,7 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  // 技能点按钮（ES-POTION-01，systems/potions.js）：技能都学完、开始攒点以后才出现。点一下用一点回血，不暂停；下面「强化」用技能点换生命上限 / 减伤
+  // 技能点按钮（ES-POTION-01，systems/potions.js）：技能都学完、开始攒点以后才出现。点一下用一点回血，不暂停（点过「先存着」、还有得学时是重新打开选择窗口）；下面「强化」用技能点换生命上限 / 减伤
   makePotionButton() {
     const c = this.add.container(BAR_LAYOUT.stage.potion.x, BAR_LAYOUT.stage.potion.y).setVisible(false);
     this.potGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(HEX.hp).setScale((POT_R * 2.6) / 128).setAlpha(0);
@@ -758,11 +758,12 @@ export class HudScene extends Phaser.Scene {
     this.potArc = this.add.graphics();
     this.potDot = this.add.circle(21, 21, 15, 0x7a4d0c, 1).setStrokeStyle(2, 0xffd98a, 0.95); // 金色 = 技能点
     this.potNum = this.add.text(21, 21, '0', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0.5);
-    const face = this.add.container(0, 0, [this.potGlow, this.potBg, this.potIcon, this.potArc, this.potDot, this.potNum]);
+    this.potLearn = this.add.text(0, -2, '学', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5).setVisible(false); // 点过「先存着」：还有得学
+    const face = this.add.container(0, 0, [this.potGlow, this.potBg, this.potIcon, this.potLearn, this.potArc, this.potDot, this.potNum]);
     c.add(face);
     this.bindTap(c, POT_HIT, () => {
       const gs = this.gs;
-      if (gs && gs.potions && this.gameRunning()) gs.potions.drink();
+      if (gs && gs.potions && this.gameRunning()) gs.potions.tap();
     }, face);
     this.potBtn = c;
 
@@ -787,7 +788,10 @@ export class HudScene extends Phaser.Scene {
     this.growBtn.setVisible(on && po.canSpend);
     if (!on) return;
     const p = gs.player, ready = po.n > 0 && po.wait <= 0 && !p.noHeal;
-    const rest = p.hp >= p.stats.maxHp ? 0.6 : 1; // 满血时用不上，变淡一点
+    const learn = po.hold && po.n > 0;
+    const rest = p.hp >= p.stats.maxHp && !learn ? 0.6 : 1; // 满血时用不上，变淡一点
+    this.potIcon.setVisible(!learn);
+    this.potLearn.setVisible(learn);
     this.potBtn.setAlpha(rest);
     this.growBtn.setAlpha(rest);
     this.potIcon.setAlpha(ready ? 1 : 0.4);

@@ -2,7 +2,7 @@
 // 同日改：存成技能点，一有得学就弹选择窗口，没得学才是点一下回血；按钮缩小上移）：
 //   1. 还有卡可选：升级照常弹窗，不存点，按钮不出现
 //   2. 能学的都学完：升级不弹窗、不暂停，每级存 1 点，升级自带的 20% 回血照旧；提示只出一次
-//   3. 又有得学了：窗口自己弹出来，写着还剩几点；「先存着」不扣点、不给金币、也不再弹，等下次升级真的学了东西再弹；一点选一次
+//   3. 又有得学了：窗口自己弹出来，写着还剩几点；「先存着」不扣点、不给金币、也不再弹（按钮写「学」，点它重新打开），或者等下次升级真的学了东西再弹；一点选一次
 //   4. 真的点按钮：用一点回 30%；3 秒内再点无效；满血不用；断愈不能用；暂停时点不到
 //   5. 存满 30 点以后自动换成属性，两样轮着加，都满了就回血；属性有上限
 //   6. 点「强化」：两张卡 + 先留着；换一次扣一点、还有就接着开；生命上限 +5%、减伤 2% 真的生效
@@ -115,6 +115,16 @@ try {
   await page.waitForTimeout(1600);
   R.again.quiet = await win();
   A(!R.again.kept.on && R.again.kept.n === 3 && R.again.kept.pending === 0 && R.again.kept.gold === R.again.first.gold && !R.again.quiet.on, `先存着：不扣点、不给金币、不再弹 ${JSON.stringify([R.again.kept, R.again.quiet])}`);
+  R.again.label = await page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { learn: h.potLearn.visible, icon: h.potIcon.visible, alpha: h.potBtn.alpha }; });
+  A(R.again.label.learn && !R.again.label.icon && R.again.label.alpha === 1, `先存着以后按钮上写「学」 ${JSON.stringify(R.again.label)}`);
+  await page.evaluate(() => { const p = window.__G.player; window.__hp0 = p.hp; });
+  await tap('potBtn');
+  R.again.reopen = { popped: await opened(5000), hpSame: await page.evaluate(() => Math.abs(window.__G.player.hp - window.__hp0) < 1) };
+  await page.waitForTimeout(350);
+  Object.assign(R.again.reopen, await win());
+  A(R.again.reopen.popped && R.again.reopen.hpSame && R.again.reopen.crown === '技能点 3 点', `还有得学时点按钮：重新打开选择窗口，不是回血 ${JSON.stringify(R.again.reopen)}`);
+  await page.evaluate(() => window.__ES.scene.getScene('LevelUp').tool('skip'));
+  await step(700);
   await page.evaluate(() => { window.__G.xp.pending = 1; }); // 真的升一级
   await opened(); await page.waitForTimeout(350);
   R.again.level = await win();

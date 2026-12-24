@@ -524,11 +524,12 @@ export class UpgradeSystem {
   }
 
   // 能学的都学完了，升级卡只剩药水（ES-POTION-01：这时升级存成技能点，不弹窗）
-  onlyPotions() {
+  // quiet：只看一眼，不写 T-079 的日志（存着技能点时每秒看一次）
+  onlyPotions(quiet = false) {
     this.sanitizeBanned();
     const all = this.candidates();
     if (all.some((c) => !this.banned.has(UpgradeSystem.keyOf(c)))) return false;
-    this.notePotionOnly(all, []);
+    if (!quiet) this.notePotionOnly(all, []);
     return true;
   }
 

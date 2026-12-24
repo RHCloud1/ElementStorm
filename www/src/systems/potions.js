@@ -2,7 +2,7 @@
 // 同日改：「应该是存成技能点 而不是直接是血包 只要是还有技能学 就应该直接弹出技能选择框」——通关后打无尽，名额变多，存着的要弹出来选）
 //   存：能学的都学完了，升级就不再弹窗，每升一级存 1 点（升级自带的 20% 回血照旧）
 //   学：存着点数时又有得学了（进无尽名额变多、出了词缀 / 融合……）→ 选择窗口自动弹出来，一点选一次，选到没得学为止，剩下的继续存着；
-//       窗口里点「先存着」就不扣、也不再弹，等下次升级真的学了东西再弹
+//       窗口里点「先存着」就不扣、也不再弹；想学时点按钮重新打开（按钮上写「学」），或者等下次升级真的学了东西再弹
 //   回血：没得学时点按钮，一点回 30% 最大生命，不暂停；两次至少隔 gap 秒，满血时不用（防误点浪费）
 //   强化：也能换基础属性（生命上限 / 减伤），本局有效、各有上限；存满 cap 点以后再升级自动换成属性，不浪费
 // 数值在 config/upgrades.js POTION（REVIEW）
@@ -47,7 +47,7 @@ export class Potions {
   takeBack() {
     if (this.n <= 0 || this.hold || this.look > 0) return false;
     const { xp, upgrades } = this.scene;
-    if (upgrades.onlyPotions()) { this.look = 1; return false; }
+    if (upgrades.onlyPotions(true)) { this.look = 1; return false; }
     this.n--;
     xp.pending++;
     this.back = true;
@@ -102,7 +102,14 @@ export class Potions {
     return p.hp - before;
   }
 
-  // 点按钮用一点回血。返回回了多少血（0 = 没用）
+  // 点按钮：还有得学（点过「先存着」）→ 下一帧重新打开选择窗口；没得学 → 用一点回血
+  tap() {
+    if (this.hold && this.n > 0 && !this.scene.upgrades.onlyPotions(true)) { this.wake(); return 0; }
+    this.hold = false;
+    return this.drink();
+  }
+
+  // 用一点回血。返回回了多少血（0 = 没用）
   drink() {
     const { player: p, combat, run } = this.scene;
     if (this.n <= 0 || this.wait > 0 || !p.alive || p.noHeal || run.over || p.hp >= p.stats.maxHp) return 0;
