@@ -3,6 +3,7 @@
 import { Pool } from '../core/pool.js';
 import { ENEMIES, stageMods, SPAWN } from '../config/enemies.js';
 import { TENACITY } from '../config/bosses.js';
+import { BODY } from '../config/pull.js';
 import { DEPTH, LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { STATUS } from '../config/elements.js';
@@ -18,6 +19,8 @@ const ANIM = {
   squash: { speed: 6, amount: 0.07 },
   flap: { speed: 18, amount: 0.22 },
 };
+
+const GROWN = 1 + BODY.rest / BODY.back; // body 到这个数 = 身子早就长好了，不用再管
 
 const OFFSCREEN_MARGIN = 100; // 镜头外多少像素以外算「屏幕外」（ES-PERF-04）
 
@@ -40,6 +43,7 @@ export class EnemyManager {
     }, LIMITS.maxEnemies);
     this.pool.name = 'enemies';
     this._near = [];
+    this._soft = [];
     // 血条：只给受过伤、在屏幕内的敌人画；所有血条用同一个 Graphics 每帧重画（约百来个小矩形，开销很小）
     this.bars = scene.add.graphics().setDepth(DEPTH.hpBar);
     this.showBars = true; // 以后设置里可关闭（低端机）
@@ -124,6 +128,11 @@ export class EnemyManager {
     e.frost = 0;
     e.frostIdle = 0;
     e.harmlessT = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中 / 刚瞬移落地）
+    // 被黑洞拉着（weapons/black-hole.js 每帧写 bodyTo / pin / covered，update 里用完清掉）
+    e.body = GROWN;         // 身子占多大地方：0 不占（别的怪能穿过去），1 以上 = 原来的大小
+    e.bodyTo = GROWN;
+    e.pin = false;          // 掉进黑球，走不动
+    e.covered = false;      // 被画出来的黑球盖住了（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
@@ -273,6 +282,8 @@ export class EnemyManager {
     let off = 0;
     this.time = (this.time || 0) + dt;
     const t = this.time;
+    const soft = this._soft; // 身子还没长好的怪（被黑洞拉着，或者黑洞刚没）
+    soft.length = 0;
 
     // 1) 移动 + 建网格
     for (let i = list.length - 1; i >= 0; i--) {
@@ -286,7 +297,7 @@ export class EnemyManager {
       } else {
         let mx = dx / d;
         let my = dy / d;
-        let sp = e.speed * e.slowMul;
+        let sp = e.pin ? 0 : e.speed * e.slowMul;
         // T-082：冲刺中免疫普通推拉 / 减速：把上一帧移动后到现在被外力挪动的位移还原（暗吸、风推、击退、推挤都走这里），惯性清零
         if (e.dashing) {
           if (e.dashPX !== null) { e.x = e.dashPX; e.y = e.dashPY; }
@@ -343,6 +354,12 @@ export class EnemyManager {
         e.setScale(e.facing * m, br * m);
       }
 
+      // 被黑洞拉着的怪身子马上变小，没人拉了慢慢长回来（ES-HOLE-01）
+      e.body = e.bodyTo < e.body ? e.bodyTo : Math.min(e.bodyTo, e.body + dt / BODY.back);
+      e.bodyTo = GROWN;
+      e.pin = e.covered = false;
+      if (e.body < GROWN) { e.bodyX = e.x; e.bodyY = e.y; soft.push(e); }
+
       if (e.harmlessT > 0) e.harmlessT -= dt;
       if (e.flash > 0) {
         e.flash -= dt;
@@ -358,15 +375,17 @@ export class EnemyManager {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (odd && !e.visible) continue; // 镜头外隔帧推挤
+      if (e.body <= 0) continue; // 被黑洞抓住的：不挤别人，也不被挤
       grid.queryRadius(e.x, e.y, e.radius, near);
+      const most = e.body < GROWN ? 24 : 8; // 刚从黑洞里放出来的一堆叠得很密，多看几只才散得开
       let checked = 0;
-      for (let j = 0; j < near.length && checked < 8; j++) {
+      for (let j = 0; j < near.length && checked < most; j++) {
         const o = near[j];
-        if (o === e) continue;
+        if (o === e || o.body <= 0) continue;
         checked++;
         const dx = e.x - o.x;
         const dy = e.y - o.y;
-        const min = e.radius + o.radius;
+        const min = (e.radius + o.radius) * Math.min(1, e.body, o.body); // 两只里身子小的那只说了算
         const d2 = dx * dx + dy * dy;
         if (d2 >= min * min || d2 === 0) continue;
         const d = Math.sqrt(d2);
@@ -376,6 +395,17 @@ export class EnemyManager {
         o.x -= dx * push;
         o.y -= dy * push;
       }
+    }
+
+    // 一堆叠着的怪身子长回来时慢慢散开，不许一下子弹开
+    const far = BODY.spread * dt;
+    for (const e of soft) {
+      const dx = e.x - e.bodyX;
+      const dy = e.y - e.bodyY;
+      const d = Math.hypot(dx, dy);
+      if (d <= far) continue;
+      e.x = e.bodyX + (dx / d) * far;
+      e.y = e.bodyY + (dy / d) * far;
     }
 
     // 3) 接触伤害
@@ -402,29 +432,31 @@ export class EnemyManager {
     if (!this.showBars) return;
     const view = this.scene.cameras.main.worldView;
     const list = this.pool.active;
+    // 掉进黑洞的小怪被黑球盖住了，血条也不画（几十条叠在一起会把黑球糊住）；精英照画
+    const hide = (e) => e.boss || (e.covered && !e.elite) || !view.contains(e.x, e.y);
     // 韧性高的血条带银边（ES-TOUGH-01）：一眼看出谁不好控
     g.fillStyle(0xb9c7dc, 0.9);
     for (const e of list) {
-      if (e.boss || e.tenacity < 40 || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.tenacity < 40 || e.hp >= e.maxHp || hide(e)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2 - 2, e.y - e.radius - 12, w + 4, 8);
     }
     // 先画底，再画血（两次批量填充，减少状态切换）
     g.fillStyle(0x12060c, 0.75);
     for (const e of list) {
-      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.hp >= e.maxHp || hide(e)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 11, w + 2, 6);
     }
     g.fillStyle(HEX.hp, 1);
     for (const e of list) {
-      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.hp >= e.maxHp || hide(e)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2, e.y - e.radius - 10, w * Math.max(0, e.hp / e.maxHp), 4);
     }
     // 精英的冻结条（血条下方的冰蓝细条；Boss 的显示在 HUD 血条下面）
     for (const e of list) {
-      if (e.boss || !(e.frost > 0) || !view.contains(e.x, e.y)) continue;
+      if (!(e.frost > 0) || hide(e)) continue;
       const w = e.radius * 1.7;
       g.fillStyle(0x0a1428, 0.8);
       g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 5, w + 2, 5);

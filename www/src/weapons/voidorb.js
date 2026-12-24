@@ -1,5 +1,6 @@
 // 主武器 · 暗（虚空）：向最近的敌人发射缓慢飞行的虚空球，球内的敌人每 tick 秒受伤（附带最大生命百分比），
-// 事件视界（半径 × horizon）内的敌人被吸向球心，越靠近中间吸得越狠（config/pull.js）；Lv5 黑洞：几乎停在敌群里，掉进中间黑球的怪锁住直到消失，最后坍缩重创。
+// 事件视界（半径 × horizon）内的敌人被吸向球心，越靠近中间吸得越狠、伤得越重；Lv5 黑洞：几乎停在敌群里，掉进中间黑球的怪锁住直到消失，最后坍缩重创。
+// 怎么吸、抓住以后怎样、伤害怎么随距离变，都在公共类 weapons/black-hole.js（虚空龙卷也用它）；这里只管打出小球、展开、画面和暗自己的专精 / 觉醒 / 冰暗。
 // 吸力 × 敌人韧性 ccMul（config/enemies.js tenacity；用户：所有控制效果都受韧性影响，越强的怪韧性越高）。
 // 和激光（持续单体）不分强弱，玩法不同：慢、群体、控制、打厚血怪。
 // 外观：黑色球心（普通混合，真正"吃掉"光）+ 深紫光晕 + 旋转的品红边环 + 被吸进去的紫色碎光；坍缩 = 大环向内收缩 + 闪光。
@@ -15,7 +16,7 @@ import { blockCircle } from '../systems/shotblock.js';
 import { STATUS } from '../config/elements.js';
 import { rand, fxRand } from '../core/rng.js';
 import { inView } from '../core/view.js';
-import { pullAt } from '../config/pull.js';
+import { BlackHole } from './black-hole.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const RING_TEX_D = 108; // ring 贴图里环的直径
@@ -23,11 +24,19 @@ const VORTEX_TEX_R = 92; // vortex 贴图（192）里旋涡的半径
 const HOLE_MIN = 200;   // 落点（没碰到怪时展开的位置）至少离主角这么远
 const MIN_FLY = 60;     // 小球至少飞这么远才会因为碰到怪而展开（不在主角脸上展开）
 const FLY_SPEED = 520;  // 小球飞向落点的速度
-const SWIRL = 1.3;      // 绕着转的速度（相对这里的吸力）：外面慢、里面快
 // CORE = 画面上黑球的半径 ÷ 外圈（视界）半径，和 fx-ports.js gravity、element-art.js eclipse 画的一致。吸力从黑球边往外变弱（ES-PULL-01）。
 // 极寒奇点冻人的范围是里面的冰环（配方 mods.iceRing）：外圈的先被慢慢拖进冰环再冻，不会在外面冻成一圈墙
 const CORE = 0.35;
 const BIG = 70;         // 最大的怪（首领）半径，查附近的怪时多留这么多
+
+// 普通暗 / 极寒奇点的黑洞：公共规则，另外乘上暗自己的两样加成
+class VoidHole extends BlackHole {
+  force(e, d) {
+    const w = this.skill;
+    const inner = d < this.R * 0.5 ? w.mod('innerPullMul', 1) : 1; // 暗专精「坍缩」（ES-SPEC-01）：内圈（视界一半以内）吸力 ×innerPullMul
+    return inner * (e.elite || e.boss || e.def.flying ? 1 : w.ctx.combat.traits.voidMul); // 暗研修特性（T-046）只加快普通小怪；飞行怪（蝙蝠）不加（T-062）
+  }
+}
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -57,6 +66,7 @@ export class VoidOrb extends WeaponBase {
     this.implosions = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 6);
     this.tintedAs = null;
     this._near = [];
+    this.hole = new VoidHole(this, { core: CORE, swirl: 1.3, boss: true, cover: true });
   }
 
   update(dt) {
@@ -240,57 +250,13 @@ export class VoidOrb extends WeaponBase {
   // 极寒奇点：怪的身体进了冰环没有；h = 外圈半径
   inIce(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * b.ice + e.radius; }
 
-  // 离中心 d 处的吸力是最强时的几成（测试脚本会换掉它来比别的规则）
-  pullK(d, h) { return pullAt(d, h * CORE, h); }
-
-  /**
-   * 吸引：外圈以内都吸，黑球里最强、越往外越弱（config/pull.js），一边往中心拉一边绕着转；× 韧性。
-   * 吸力比怪走路快才算抓住（held）：抓住的不造成碰撞伤害、也推不走；没抓住的只是走得歪一点、慢一点，照样会咬人。
-   * @module M03
-   * @feature ES-PULL-01
-   * @owner Claude（主要开发者，直接推 main）
-   * @status REVIEW
-   * @contract 吸得到的范围 = 看得见的外圈；挡弹 / 吸弹范围、伤害范围不归它管；没抓住的怪不免接触伤害
-   * @depends M01/config.pull, M05/enemy-manager.setTenacity
-   * @verify tools/test/check-pull.mjs
-   * @evidence pending
-   * @completed pending
-   */
-  pullIn(b, h, dt) {
-    const hole = !!this.stats.blackHole;
-    const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
-    for (const e of this.ctx.grid.queryCircle(b.x, b.y, h, this._near)) {
-      if (e.dead || e.airborne > 0) continue;
-      const dx = b.x - e.x;
-      const dy = b.y - e.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const k = this.pullK(dist, h);
-      if (k <= 0) continue;
-      const cc = e.ccMul ?? 1;
-      // 暗专精「坍缩」（ES-SPEC-01）：内圈（视界一半以内）吸力 ×innerPullMul
-      const inner = dist < h * 0.5 ? this.mod('innerPullMul', 1) : 1;
-      const pull = b.pull * k * cc * inner * (e.elite || e.boss || e.def.flying ? 1 : voidMul); // 飞行怪（蝙蝠）只吃基础吸力（T-062）
-      const step = Math.min(dist, pull * dt);
-      e.x += (dx / dist) * step;
-      e.y += (dy / dist) * step;
-      if (dist > b.r * 0.3) {
-        const sw = Math.min(dist * 0.5, pull * SWIRL * dt);
-        e.x += (-dy / dist) * sw;
-        e.y += (dx / dist) * sw;
-      }
-      if (pull < e.speed * (e.slowMul ?? 1)) continue;
-      e.kbX *= 0.5;
-      e.kbY *= 0.5;
-      // 满级黑洞：掉进黑球的怪完全锁住，直到黑洞消失（Boss 除外，受韧性）
-      if (hole && !e.boss && dist < h * CORE) {
-        e.kbX = 0;
-        e.kbY = 0;
-        const lock = Math.min(1, cc * 6 * dt) * 0.5;
-        e.x += (b.x - e.x) * lock;
-        e.y += (b.y - e.y) * lock;
-      }
-      if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
-    }
+  // 把公共黑洞挪到这个黑洞的位置：h 这一刻的外圈半径（展开和收起时会变小）。满级黑洞：掉进黑球的完全锁住，直到黑洞消失
+  place(b, h) {
+    const H = this.hole.at(b.x, b.y, h, (b.r || 0) * this.def.horizon || h, b.vx, b.vy);
+    H.lock = !!this.stats.blackHole;
+    H.near = this.dv('hurtNear');
+    H.far = this.dv('hurtFar');
+    return H;
   }
 
   // 小球展开成黑洞：一圈向外扩散的冲击环 + 闪光 + 展开音效（从这里开始吸 / 伤害 / 计寿命）
@@ -372,15 +338,16 @@ export class VoidOrb extends WeaponBase {
         b.motes.emitParticleAt(b.x + Math.cos(ang) * h, b.y + Math.sin(ang) * h, 1);
       }
 
-      this.pullIn(b, h, dt);
+      const H = this.place(b, h);
+      H.suck(dt, b.pull);
       if (this.hasElement('ice') && !this.mod('frostHole', false)) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹（极寒奇点改为大范围吸弹）
-      // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比
+      // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比；离中心越近越疼（ES-HOLE-01）
       for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead) continue;
         const next = b.hits.get(e);
         if (next !== undefined && b.age < next) continue;
         b.hits.set(e, b.age + this.dv('tick'));
-        this.bite(b, e, h, 1, true);
+        this.bite(b, e, h, H.hurtK(e), true);
         this.ticks = (this.ticks || 0) + 1; // 测试读取
       }
 
@@ -468,7 +435,7 @@ export class VoidOrb extends WeaponBase {
     combat.burst(b.x, b.y, 0x9fe6ff, 14, 'shard', { speed: 260, life: 420, scale: 0.22 });
   }
 
-  // 黑洞打一下（每跳 ×1 / 坍缩 ×3）。极寒奇点：冰环外面只受伤和减速，不冻（冻住的怪不会走，会在黑洞外面堵成一圈）；
+  // 黑洞打一下：mul = 每跳 ×1 / 坍缩 ×3，再 × 离中心远近（BlackHole.hurtK）。极寒奇点：冰环外面只受伤和减速，不冻（冻住的怪不会走，会在黑洞外面堵成一圈）；
   // 首领照旧攒冻结条；冻结自带的那一下外推（STATUS.freezePush）不要
   bite(b, e, h, mul, small) {
     const dmg = this.tickDamage(b, e) * mul;
@@ -482,14 +449,10 @@ export class VoidOrb extends WeaponBase {
 
   tighten(b, h) {
     const { grid, combat } = this.ctx;
-    const k0 = this.mod('tightenK', 0.45);
+    const H = this.place(b, h), part = this.mod('tightenK', 0.45);
     let n = 0;
     for (const e of grid.queryCircle(b.x, b.y, h, this._near)) {
-      if (e.dead || e.boss || e.airborne > 0) continue;
-      const k = k0 * (e.ccMul ?? 1) * this.pullK(Math.hypot(e.x - b.x, e.y - b.y), h); // 近的收得多，远的收得少
-      if (k <= 0) continue;
-      e.x += (b.x - e.x) * k;
-      e.y += (b.y - e.y) * k;
+      if (e.dead || e.boss || e.airborne > 0 || !H.gather(e, part)) continue; // 近的收得多，远的收得少
       e.kbX = 0;
       e.kbY = 0;
       n++;
@@ -517,14 +480,13 @@ export class VoidOrb extends WeaponBase {
   collapse(b) {
     const { grid, combat } = this.ctx;
     const pal = this.palette;
-    const R = b.r * this.def.horizon * 1.2;
+    const h = b.r * this.def.horizon, R = h * 1.2, H = this.place(b, h);
     Sound.play('implode');
     for (const e of grid.queryCircle(b.x, b.y, R, this._near)) {
       if (e.dead) continue;
-      const k = 0.6 * (e.ccMul ?? 1) * this.pullK(Math.hypot(e.x - b.x, e.y - b.y), b.r * this.def.horizon); // 近的拽得多，远的几乎不动，都挨坍缩伤害
-      e.x += (b.x - e.x) * k;
-      e.y += (b.y - e.y) * k;
-      this.bite(b, e, b.r * this.def.horizon, 3, false); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
+      const k = H.hurtK(e); // 按拽之前的位置算
+      H.gather(e, 0.6); // 近的拽得多，远的几乎不动，都挨坍缩伤害
+      this.bite(b, e, h, 3 * k, false); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);
     combat.burst(b.x, b.y, pal.core, 12, 'spark', { speed: 260, life: 320, scale: 0.8 });
