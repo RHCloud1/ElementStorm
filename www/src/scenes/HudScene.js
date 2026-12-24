@@ -7,7 +7,7 @@ import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
-import { num } from '../core/num.js';
+import { num, NUM_SCALE } from '../core/num.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
@@ -152,7 +152,7 @@ export class HudScene extends Phaser.Scene {
     this.timeText = this.add.text(GAME_WIDTH / 2, 30, '', {
       fontFamily: FONT, fontSize: '42px', fontStyle: 'bold', color: '#fff8eb',
     }).setOrigin(0.5).setStroke(CSS.void, 3);
-    const xpTrack = this.add.image(GAME_WIDTH / 2, XP_Y, 'hud4-xp-track').setDisplaySize(688, 26);
+    const xpTrack = this.xpTrack = this.add.image(GAME_WIDTH / 2, XP_Y, 'hud4-xp-track').setDisplaySize(688, 26);
     this.xpFill = this.add.image(XP_X, XP_Y, 'hud4-xp-fill').setOrigin(0, 0.5).setDisplaySize(XP_W, 12);
     this.xpFillTexW = this.xpFill.frame.width;
     this.xpTip = this.add.image(XP_X, XP_Y, 'glow').setTint(0xb4fffa).setBlendMode(ADD).setScale(0.32, 0.22).setAlpha(0.95);
@@ -270,7 +270,7 @@ export class HudScene extends Phaser.Scene {
     this.bindTap(pb, PAUSE_HIT, () => this.openPause());
     this.pauseBtn = pb;
     // 测试用技能面板按钮
-    if (DEBUG_PANEL) {
+    if (DEBUG_PANEL || this.gs.training) {
       const db = this.add.container(DEBUG_X, DEBUG_Y + this.topDy);
       const dbg = this.add.circle(0, 0, 24, HEX.uiPanel2, 0.85).setStrokeStyle(2, HEX.gold, 0.9);
       const dt = this.add.text(0, 0, '技', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
@@ -308,6 +308,7 @@ export class HudScene extends Phaser.Scene {
   makeStageInfo() {
     const st = this.gs && this.gs.stage;
     if (!st) return;
+    if (this.gs.training) { this.makeTraining(); return; }
     const names = {};
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
     for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
@@ -345,6 +346,19 @@ export class HudScene extends Phaser.Scene {
     this.banner = banner;
     this.tweens.add({ targets: banner, alpha: 1, duration: 400 });
     this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => { banner.destroy(); if (this.banner === banner) this.banner = null; } });
+  }
+
+  // 训练场（ES-TRAIN-01）：没有经验 → 经验槽和等级牌收起来，那一行改写每秒伤害；不弹关卡横幅（一进来就是技能面板）
+  makeTraining() {
+    const T = this.topDy;
+    for (const o of [this.xpTrack, this.xpFill, this.xpTip, this.levelText]) o.setAlpha(0);
+    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + T, '训练场 · 主角无敌', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd' }).setOrigin(0.5).setStroke(CSS.void, 2);
+    this.dpsText = this.add.text(GAME_WIDTH / 2, XP_Y + 6 + T, '', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(0.5).setStroke(CSS.void, 4);
+  }
+
+  updateTraining(t) {
+    const str = this.gs.weapons.owned.size ? `每秒伤害 ${Math.round(t.dps * NUM_SCALE)}` : '点右上角「技」选技能';
+    if (str !== this.dpsText.text) this.dpsText.setText(str);
   }
 
   updateShards(run) {
@@ -572,6 +586,7 @@ export class HudScene extends Phaser.Scene {
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
     this.updateEndlessLine(run);
     this.updateShards(run);
+    if (gs.training) this.updateTraining(gs.training);
 
     this.updateSkills(gs.weapons);
     this.skillBar.update(gs);

@@ -396,7 +396,7 @@ export class StatusSystem {
         if (e.frozen <= 0) e.thawAt = this.clock;
         // 冰壳：罩在身上，快化开时闪烁
         const melt = e.frozen < 0.3 && Math.floor(e.frozen * 20) % 2 === 0 ? 0.4 : 0.85;
-        e.ice.setVisible(true).setPosition(e.x, e.y).setScale((e.radius * 2.5 * e.sink) / 72).setAlpha(e.sink < 1 ? melt * 0.6 : melt);
+        e.ice.setVisible(true).setPosition(e.x, e.y).setScale((e.radius * 2.5) / 72).setAlpha(melt);
         if (e.frozen <= 0) {
           combat.enemies.refreshTint(e);
           e.ice.setVisible(false);

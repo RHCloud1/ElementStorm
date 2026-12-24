@@ -8,12 +8,14 @@
 //   技能（9 个元素技能 + 36 个组合技）：点了直接获得（满级），**不做冲突判定**——选了的技能就都在，
 //     同一个主体的几个组合技可以同时存在、也不消耗元素技能（每个组合技是独立的实例）；再点移除
 //   工具：全部满级、清空全部（包括起始技能）、清除筛选
+//   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管元素技能；觉醒版和组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS, elementOfSkill } from '../config/fusions.js';
 import { MAIN_WEAPONS, ROUTE_NAMES, routesOf } from '../config/mains.js';
+import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 
 function cssOf(hex) {
@@ -23,6 +25,7 @@ const elOf = (k) => ELEMENTS[k] || MAIN_ELEMENTS[k];
 const pairKey = (p) => `pair:${p.key}`; // 测试面板加的组合技在 owned 里的键（独立实例，不和元素技能冲突；用稳定配方 ID）
 const awkKey = (m) => `awk:${m.id}`;               // 测试面板加的觉醒版
 
+const BUILD = ['power', 'haste', 'area', 'multicast']; // 会影响技能的四个被动
 const COL_W = 212;
 const col = (i) => 24 + (i % 3) * 228 + COL_W / 2;
 
@@ -30,10 +33,12 @@ export class DebugScene extends Phaser.Scene {
   constructor() {
     super('Debug');
     this.sel = []; // 元素筛选（最多两个，跨打开保留）
+    this.lv = 5;   // 训练场：元素技能给几级
   }
 
   create() {
     this.gs = this.scene.get('Game');
+    if (!this.gs.training) this.lv = 5;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.94).setOrigin(0, 0).setInteractive();
     this.layer = this.add.container(0, 0);
     this.draw();
@@ -56,8 +61,9 @@ export class DebugScene extends Phaser.Scene {
     const w = this.gs.weapons;
     const cx = GAME_WIDTH / 2;
     const filtering = this.sel.length > 0;
-    L.add(this.add.text(cx, 36, '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
-    L.add(this.add.text(cx, 70, '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
+    const train = !!this.gs.training;
+    L.add(this.add.text(cx, 36, train ? '训练场 · 选技能' : '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
+    L.add(this.add.text(cx, 70, train ? '点一下带上，再点拿掉，能同时带好几个；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
     // 觉醒版 3 × 3
     let y = 104;
@@ -110,15 +116,41 @@ export class DebugScene extends Phaser.Scene {
         { color: b.color, color2: a.color, on: this.hasPair(p), lit, dim: filtering && !lit }, () => this.togglePair(p), '17px');
     });
 
+    if (train) this.drawTrainRow(1096);
+
     // 工具 + 关闭
     const ty = GAME_HEIGHT - 112;
     this.btn(col(0), ty, COL_W, 46, '全部满级', { color: HEX.uiAccent }, () => this.maxAll(), '19px');
     this.btn(col(1), ty, COL_W, 46, '清除筛选', { color: HEX.uiAccent }, () => { this.sel = []; }, '19px');
     this.btn(col(2), ty, COL_W, 46, '清空全部技能', { color: HEX.hp }, () => this.clearAll(), '19px');
-    this.btn(cx, GAME_HEIGHT - 48, 320, 56, '关闭（继续游戏）', { color: HEX.uiAccent, on: true }, () => {
+    this.btn(cx, GAME_HEIGHT - 48, 320, 56, train ? '开 打' : '关闭（继续游戏）', { color: HEX.uiAccent, on: true }, () => {
       this.scene.stop();
       this.gs.scene.resume();
     }, '24px');
+  }
+
+  // 训练场：元素技能的等级 + 被动满级开关
+  drawTrainRow(y) {
+    this.layer.add(this.add.text(24, y, '技能等级', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
+    for (let k = 1; k <= 5; k++) this.btn(94 + k * 50, y, 44, 44, String(k), { color: HEX.gold, lit: this.lv === k }, () => this.setLevel(k), '22px');
+    const on = this.passivesOn();
+    this.btn(541, y, 302, 44, '被动满级：伤害 冷却 范围 多重', { color: HEX.gold, on }, () => this.togglePassives(), '18px');
+  }
+
+  setLevel(k) {
+    this.lv = k;
+    const w = this.gs.weapons;
+    for (const inst of w.owned.values()) if (!inst.fusion && !(inst.awaken > 0)) inst.level = Math.min(k, w.maxLevel(inst.id));
+  }
+
+  passivesOn() {
+    return BUILD.every((id) => (this.gs.upgrades.passives.get(id) || 0) >= PASSIVE_MAX_LEVEL);
+  }
+
+  togglePassives() {
+    const u = this.gs.upgrades, on = this.passivesOn();
+    for (const id of BUILD) if (on) u.passives.delete(id); else u.passives.set(id, PASSIVE_MAX_LEVEL);
+    u.recalcPlayer();
   }
 
   filterText() {
@@ -179,10 +211,10 @@ export class DebugScene extends Phaser.Scene {
   }
 
   // ---- 技能操作（测试脚本也直接调用）----
-  spawn(id) {
+  spawn(id, lv = Infinity) {
     const w = this.gs.weapons;
     const inst = new REGISTRY[id](w.ctx);
-    inst.level = w.maxLevel(id);
+    inst.level = Math.min(lv, w.maxLevel(id));
     return inst;
   }
 
@@ -211,7 +243,7 @@ export class DebugScene extends Phaser.Scene {
       w.owned.delete(id);
       w.owned.set(to, inst);
     }
-    w.owned.set(id, this.spawn(id));
+    w.owned.set(id, this.spawn(id, this.lv));
   }
 
   // 已有这个组合技：测试面板加的独立实例 / 正常流程融合的主体 / 合成技能
@@ -284,6 +316,7 @@ export class DebugScene extends Phaser.Scene {
 
   maxAll() {
     const w = this.gs.weapons;
+    this.lv = 5;
     for (const inst of w.owned.values()) inst.level = w.maxLevel(inst.id);
   }
 
