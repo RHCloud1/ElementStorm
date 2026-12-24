@@ -1114,7 +1114,7 @@ export class LevelUpScene extends Phaser.Scene {
     const fus = pairs.some((p) => p.kind !== 'spec'), sp = pairs.some((p) => p.kind === 'spec');
     const rows = pairs.slice(page * 4, page * 4 + 4).map((p) => ({
       card: p, name: this.pairName(p), go: this.pairGo(p),
-      sub: p.kind === 'spec' ? `${this.hostName(p)} · ${p.spec.active ? '主动释放' : '自动生效'}` : `${this.hostName(p)} + ${this.matName(p)}`,
+      sub: p.kind === 'spec' ? p.spec.line || `${this.hostName(p)} · ${p.spec.active ? '主动释放' : '自动生效'}` : `${this.hostName(p)} + ${this.matName(p)}`,
       fn: () => this.inspect(p, () => this.openFusions(group, page)),
     }));
     this.drawSheet({
