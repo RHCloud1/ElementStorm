@@ -164,14 +164,18 @@ try {
     // 光「灼星」：专注更快、满专注加伤，三枚金菱
     const L = give('laser');
     L.drawFocusGems(p.x, p.y, 1, 0, 220, 1, true);
-    // 暗「坍缩」再用真的黑洞走一遍：出手 → 展开 → 消失前收拢，要真的拽到怪（上面的假黑洞只量拽多远，正式代码改了写法它不会知道）
+    r.laser = { rate: +L.mod('rampRateMul', 1).toFixed(3), max: L.mod('rampMaxMul', 1), tail: L.mod('rampTail', 0), full: L.mod('focusFullMul', 1), gems: L.focusGems.filter((g) => g.visible).length };
+    // 暗「坍缩」再用真的黑洞走一遍：出手 → 展开 → 消失前收拢，要真的拽到怪（上面的假黑洞只量拽多远，正式代码改了写法它不会知道）。
+    // 放在最后；别的技能先停手，不然怪被潮汐、旋风推开，黑洞够不着
     gs.enemies.releaseAll && gs.enemies.releaseAll();
+    const rest = [...w.owned.values()].filter((i) => i !== vo);
+    for (const i of rest) i.update = () => {};
     for (let i = 0; i < 6; i++) sp(230 + (i % 3) * 22, (i >> 1) * 22 - 22);
     vo.tightens = vo.tightenPulled = 0;
     let grip = null;
     for (let i = 0; i < 500 && !vo.tightenPulled; i++) { gs.update(0, 33); vo.pool.forEachActive((o) => { grip = o.grip; }); }
+    for (const i of rest) delete i.update;
     r.voidReal = { tightens: vo.tightens, pulled: vo.tightenPulled, grip };
-    r.laser = { rate: +L.mod('rampRateMul', 1).toFixed(3), max: L.mod('rampMaxMul', 1), tail: L.mod('rampTail', 0), full: L.mod('focusFullMul', 1), gems: L.focusGems.filter((g) => g.visible).length };
     return r;
   });
 
