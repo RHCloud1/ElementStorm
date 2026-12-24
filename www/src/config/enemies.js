@@ -243,6 +243,7 @@ export const SPAWN = {
   ahead: 0.15,
   lane: 0.6,
   flank: 0.3,
+  flankOpen: false, // 开局 90 秒也绕不绕
   shoulder: [0.65, 1.3],
   bossRecycle: 1270, // 首领不急着挪，照旧
 };

@@ -71,17 +71,23 @@ try {
       out.push({ map: name, rule, way, n, lane: +(lane / n).toFixed(2), front: +(front / n).toFixed(2), rear: +(rear / n).toFixed(2), pulled, pulledFront, seen: +(seen / frames).toFixed(1), seenLane: +(inLane / frames).toFixed(1), seenFront: +(inFront / frames).toFixed(1), seenRear: +(inRear / frames).toFixed(1), touch: +(touch / frames).toFixed(2) });
     }
     g.enemies.spawn = spawn; g.enemies.onRecycle = now; SPAWN.ahead = keep; SPAWN.flank = flank;
+    // 开局 90 秒：小怪也只从自己那一侧回来，不绕前
+    let early = 0;
+    g.enemies.releaseAll(); p.runX = 1; p.runY = 0; sp.t = 30;
+    for (let i = 0; i < 60; i++) { const e = g.enemies.spawn('slime', p.x - 900, p.y, 1); now(e); if (e.x > p.x) early++; g.enemies.release(e); }
+    sp.t = 100;
     // 首领、精英被甩掉：也从自己那一侧回来
     g.enemies.releaseAll(); dir = { x: 1, y: 0 }; p.runX = 1; p.runY = 0; p.facingX = 1; p.facingY = 0;
     const big = [];
     for (const kind of ['elite', 'boss']) { const e = spawn('slime', p.x - 2000, p.y, 1); e[kind] = true; now(e); big.push(Math.round(e.x - p.x)); e[kind] = false; }
-    return { out, big };
+    return { out, big, early };
   }, process.env.SWEEP ? [0, 0.15, 0.5] : []);
   const run = R.rows.out.filter((r) => r.rule === '现在' && r.way !== '站着'), stand = R.rows.out.filter((r) => r.rule === '现在' && r.way === '站着');
   const was = (r) => R.rows.out.find((q) => q.rule === '原来' && q.map === r.map && q.way === r.way);
   A(run.every((r) => r.n > 30 && r.lane <= 0.1 && r.pulledFront === 0), `正前方出现的怪不到一成，被甩掉的不会挪到正前方 ${JSON.stringify(run)}`);
   A(run.every((r) => r.seenLane <= was(r).seenLane * 0.5), `画面里正前方的怪比原来少一多半 ${JSON.stringify(run.map((r) => [r.map, r.way, was(r).seenLane, r.seenLane]))}`);
   A(run.every((r) => r.seen >= 8), `一直跑，屏幕上也不空 ${JSON.stringify(run.map((r) => [r.map, r.way, r.seen]))}`);
+  A(R.rows.early === 0, `开局 90 秒不从前面绕过来 ${R.rows.early}/60`);
   A(stand.every((r) => r.front > 0.15 && r.front < 0.55), `站着不动四周都来 ${JSON.stringify(stand)}`);
   A(R.rows.big.every((x) => x < -300), `精英、首领也从自己那一侧回来 ${JSON.stringify(R.rows.big)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }

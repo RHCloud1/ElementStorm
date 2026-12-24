@@ -163,11 +163,11 @@ export class Spawner {
     return this.enemies.spawn(typeId, x, y, hpMul);
   }
 
-  // 被甩掉的怪：还从它那一侧的屏幕边追上来，小怪有 SPAWN.flank 成绕到斜前方两侧。以前全挪到主角前进方向，往哪跑哪里就堵上（负责人 12-24）
+  // 被甩掉的怪：还从它那一侧的屏幕边追上来，小怪有 SPAWN.flank 成绕到斜前方两侧（开局 OPEN 秒不绕，技能还没成型）。以前全挪到主角前进方向，往哪跑哪里就堵上（负责人 12-24）
   recycle(e) {
     const p = this.player;
     let a = Math.atan2(e.y - p.y, e.x - p.x) + randRange(-0.35, 0.35);
-    if (!e.boss && !e.elite && Math.hypot(p.runX, p.runY) >= 0.25 && rand() < SPAWN.flank) {
+    if (!e.boss && !e.elite && (this.t >= OPEN || SPAWN.flankOpen) && Math.hypot(p.runX, p.runY) >= 0.25 && rand() < SPAWN.flank) {
       const [near, far] = SPAWN.shoulder;
       a = Math.atan2(p.runY, p.runX) + randRange(near, far) * (rand() < 0.5 ? -1 : 1);
     }

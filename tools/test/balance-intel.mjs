@@ -60,7 +60,7 @@ async function runOne(id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -98,6 +98,7 @@ async function runOne(id, kind, seed, tweak) {
       SPAWN.ahead = 1;
       gs.enemies.onRecycle = (e) => { const t = S.edgePoint(Math.atan2(q.facingY, q.facingX) + (Math.random() * 1.8 - 0.9), e.elite ? SPAWN.elite : SPAWN.margin); e.x = t.x; e.y = t.y; e.kbX = e.kbY = 0; };
     }
+    if (T.flankopen) (await import('./src/config/enemies.js')).SPAWN.flankOpen = true; // @flankopen=1：开局也从斜前方来
     // @whole=1：整局打到通关（主角不掉血），看几级几分钟觉醒 / 融合 / 学完；选卡像会玩的人：觉醒 > 融合 > 起始 > 升已有的 > 学新的 > 词缀 > 被动。@whole=2：随便选
     const log = [], stop = T.whole ? gs.stage.bosses[gs.stage.bosses.length - 1].at + 180 : limit;
     if (T.whole) gs.player.immortal = true;
