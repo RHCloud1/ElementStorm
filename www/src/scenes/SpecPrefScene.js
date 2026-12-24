@@ -11,7 +11,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { pageBackdrop, takeOpts, goldTitle, readable } from './hub-kit.js';
 
 const ROW_W = 680;
-const ROW_H = 98;
+const ROW_H = 96;
 const NONE_H = 72;
 const GAP = 8;
 
@@ -40,7 +40,7 @@ export class SpecPrefScene extends Phaser.Scene {
       const y = top + NONE_H + GAP + i * (ROW_H + GAP) + ROW_H / 2;
       [SPECS[id], AWAKEN_B[id]].forEach((c, k) => {
         const el = ELEMENTS[c.el] || MAIN_ELEMENTS[c.el];
-        this.rows.push(this.cell({ key: c.key, name: `${el.name} · ${c.name}`, desc: c.desc, color: el.color }, cx + (k ? 1 : -1) * (half + GAP) / 2, y, half, ROW_H));
+        this.rows.push(this.cell({ key: c.key, name: `${el.name} · ${c.name}`, desc: c.line, color: el.color }, cx + (k ? 1 : -1) * (half + GAP) / 2, y, half, ROW_H));
       });
     });
   }
@@ -50,7 +50,7 @@ export class SpecPrefScene extends Phaser.Scene {
     const box = this.add.container(x, y), left = -w / 2 + 14;
     const bg = this.add.rectangle(0, 0, w, h, on ? HEX.uiPanel2 : HEX.uiPanel, 0.96).setStrokeStyle(on ? 3 : 2, o.color, on ? 1 : 0.6);
     const name = this.add.text(left, -h / 2 + 8, o.name + (on ? '　已预选' : ''), { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: o.key ? readable(o.color) : CSS.uiText });
-    const desc = this.add.text(left, -h / 2 + 38, o.desc, { fontFamily: FONT, fontSize: '16px', color: CSS.uiDim, lineSpacing: 2, wordWrap: { width: w - 26, useAdvancedWrap: true } });
+    const desc = this.add.text(left, -h / 2 + 38, o.desc, { fontFamily: FONT, fontSize: '19px', color: CSS.uiDim, lineSpacing: 3, wordWrap: { width: w - 26, useAdvancedWrap: true } });
     const room = h - 44;
     if (desc.height > room) desc.setScale(room / desc.height);
     box.add([bg, name, desc]).setSize(w, h).setInteractive({ useHandCursor: true });

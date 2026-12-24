@@ -339,7 +339,7 @@ export class PauseScene extends Phaser.Scene {
       desc = inst.fusion ? inst.fusion.desc : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
       if (inst === w.kept) desc += `\n已经融合进别的技能，自己还留在场上${inst.keptMul < 1 ? '，伤害减半' : ''}`;
       const act = gs.actives && gs.actives.main;
-      if (act) desc += `\n主动「${act.name}」：${act.desc}（冷却 ${act.act.cd} 秒）`;
+      if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${act.act.cd} 秒）`;
     } else if (inst.fusion) {
       title = inst.fusion.name;
       tag = `融合 · ${inst.fusion.els.map(elName).join(' + ')}`;

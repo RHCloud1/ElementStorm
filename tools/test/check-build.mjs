@@ -132,7 +132,6 @@ try {
   report.relics = await page.evaluate(async () => {
     const { RelicSystem } = await import('./src/systems/relics.js');
     const { PLAYER_BASE } = await import('./src/config/game.js');
-    const { MAX_SKILLS } = await import('./src/config/mains.js');
     const gs = window.__ES.scene.getScene('Game');
     const u = gs.upgrades;
     const p = gs.player;
@@ -152,7 +151,7 @@ try {
     r = mk(['glass']);
     out.glass = { hp: +(p.stats.maxHp / base.maxHp).toFixed(2), dmg: +(p.stats.damageMul - base.damageMul).toFixed(2) };
     r = mk(['crown']);
-    const empty = MAX_SKILLS - u.usedSlots();
+    const empty = u.caps().elements - u.usedSlots(); // 名额按本局规则（ES-MAIN-01：闯关 5 个）
     out.crown = { dmg: +(p.stats.damageMul - base.damageMul).toFixed(3), expect: +(0.08 * empty).toFixed(3) };
     u.passives.set('boots', 5);
     r = mk([]);

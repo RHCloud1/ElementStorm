@@ -259,6 +259,7 @@ export const EFFECTS = {
   storm: {
     start(A, s) {
       s.next = 0;
+      s.n = 0;
       s.hit = new Map(); // 每只挨了几道：先劈还没挨过的
     },
     run(A, s) {
@@ -274,7 +275,7 @@ export const EFFECTS = {
         else for (let k = 0; k < 6; k++) { const o = list[(rand() * list.length) | 0]; if (!e || (s.hit.get(o.serial) || 0) < (s.hit.get(e.serial) || 0)) e = o; }
         A.count++;
         const R = c.R * p.stats.areaMul, x = e.x, y = e.y;
-        cb.bolt(x + (prand(A.count) - 0.5) * 80, y - 430, x, y, 0x950aff, 0xd27aff, 1.4);
+        cb.bolt(x + (prand(A.count) - 0.5) * 80, y - 430, x, y, 0x950aff, 0xd27aff, 1.4, s.n++ % 4 ? 'arc' : 'thunder'); // 雷声每四道一声，别的紧跟着就不响（负责人嫌闪电音效多了像噪声）
         cb.flash(x, y, R * 2.1, 0xa64dff, 0.75, 200);
         cb.shockwave(x, y, R, 0xd27aff);
         for (const o of around(A, x, y, R)) {

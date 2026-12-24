@@ -32,7 +32,7 @@ const SCENES = [
   { name: 'stage-3of4', endless: false, starterLv: 3, skills: [['chain', 5, 'spec'], ['nova', 3], ['orbit', 2]] },
   { name: 'endless-8of8', endless: true, starterLv: 5, skills: [['flame', 5], ['chain', 5, 'spec'], ['nova', 4], ['orbit', 5, 'active'], ['tornado', 5], ['guard', 2], ['trail', 3], ['voidorb', 1]] },
   { name: 'endless-fused-7of8', endless: true, starterLv: 5, skills: [['flame', 5], ['chain', 5, 'spec'], ['nova', 4], ['orbit', 5, 'active'], ['tornado', 5], ['guard', 2], ['trail', 3], ['voidorb', 1]], fuse: [['tornado', 'flame', 'fire+wind']] },
-  // T-024A：累计 6/6 时空格显示锁；起始二觉；其他配方（电冰 / 土毒）用源色框 + 双元素拼图
+  // T-024A：累计 5/5 时空格显示锁；主角已觉醒；其他配方（电冰 / 土毒）用源色框 + 双元素拼图
   { name: 'stage-6of6-locked', endless: false, starterLv: 5, awaken: 2, skills: [['chain', 5], ['orbit', 5], ['guard', 5], ['trail', 5], ['nova', 2]], fuse: [['chain', 'orbit', 'ice+thunder'], ['guard', 'trail', 'earth+poison']] },
   // T-024A：同一局通关续打无尽 → 底栏立即从四格换成八格，清场 / 主动按钮挪位
   { name: 'continue-to-endless', endless: false, switchToEndless: true, starterLv: 5, skills: [['chain', 5], ['nova', 3], ['orbit', 5, 'active'], ['tornado', 2]] },
@@ -138,7 +138,7 @@ for (const view of VIEWS) {
 }
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const by = (n) => samples.filter((s) => s.file.startsWith(`hud-${n}-`));
-A(by('stage-3of4').length === 2 && by('stage-3of4').every((s) => s.caps.slots === '3/4' && s.caps.elements === '3/6'), 'stage-3of4: 在场 3/4、累计 3/6，两个视口');
+A(by('stage-3of4').length === 2 && by('stage-3of4').every((s) => s.caps.slots === '3/4' && s.caps.elements === '3/5'), 'stage-3of4: 在场 3/4、累计 3/5，两个视口');
 A(by('endless-8of8').length === 2 && by('endless-8of8').every((s) => s.caps.slots === '8/8' && s.caps.elements === '8/8' && s.caps.mode === 'endless'), 'endless-8of8: 8/8、8/8');
 A(by('endless-fused-7of8').length === 2 && by('endless-fused-7of8').every((s) => s.caps.slots === '7/8' && s.caps.elements === '8/8' && s.skills.some((k) => k.fusion === '火焰旋风')), 'endless-fused-7of8: 火焰旋风后 7/8、8/8');
 // T-024A 底栏语义
