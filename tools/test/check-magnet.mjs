@@ -1,4 +1,7 @@
-// T-087 拾荒者·磁环：基础拾取 150、每实际移动 600 一次脉冲（静止 / 瞬移不涨）、半径 300 每 5 级 +20 封顶 450 且不受磁石影响、只吸经验和金币、
+// 拾荒者·磁环：
+// 1) 全图自动吸（负责人 12-24：一击杀就能吃到经验，无限距离）：掉出来就飞、屏幕边上 0.45 秒内到手、2000 像素外也来；真杀一只远处的怪，站着不动也拿到；
+//    金币同样；宝箱和道具不吸；每吃满 40 枚过载（移速 +15% 2 秒，过载期间不攒）；不出「磁石」卡、地上不刷磁铁；快照续局、旧快照；漫游者不受影响
+// 2) 旧的脉冲方案（full: false，代码保留）：T-087 基础拾取 150、每实际移动 600 一次脉冲（静止 / 瞬移不涨）、半径 300 每 5 级 +20 封顶 450 且不受磁石影响、只吸经验和金币、
 //   不加经验倍率 / 生命、过载（一次新吸 12 枚经验晶体，移速 +15% 2 秒、不叠加、空放和已被吸住的不算）、地图磁铁不重复计数、快照续局、旧档 / 招募。
 // 对照：同一路线、同一批掉落，漫游者 / 磁环 5 分钟的拾取经验和等级（掉落固定，只比较拾取时机）。
 // 用法：node check-magnet.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
@@ -10,14 +13,18 @@ const errs = [];
 const R = {};
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 let page = null;
-const start = async (id) => {
+const start = async (id, full = true) => {
   if (page) await page.close();
   page = await browser.newPage({ viewport: { width: 405, height: 720 } });
   page.on('pageerror', (e) => errs.push(String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
-  await page.evaluate((id) => { window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', character: id }); }, id);
+  await page.evaluate(async ({ id, full }) => {
+    const { CHARACTERS } = await import('./src/config/characters.js');
+    CHARACTERS.magnetar.full = full;
+    window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', character: id });
+  }, { id, full });
   await page.waitForFunction((id) => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.character && g.character.id === id && g.coins && g.xp; }, id, { timeout: 20000, polling: 100 });
   await page.evaluate(async () => {
     const { Rng } = await import('./src/core/rng.js');
@@ -36,7 +43,70 @@ const start = async (id) => {
 try {
   await start('wanderer');
   R.base = await page.evaluate(() => { const s = window.__B.p.stats; return { pick: s.pickupRadius, hp: s.maxHp, xp: s.xpMul, speed: s.moveSpeed }; });
+  R.baseCards = await page.evaluate(() => { const { gs } = window.__B; return { stone: gs.upgrades.candidates().some((c) => c.id === 'magnet'), item: gs.pickups.list.some((x) => x.id === 'magnet') }; });
+
+  // ---- 1) 全图自动吸 ----
   await start('magnetar');
+  R.full = await page.evaluate(async () => {
+    const B = window.__B, { gs, p, c } = B, r = {};
+    const S = () => p.stats;
+    r.stats = { pick: S().pickupRadius, hp: S().maxHp, xp: S().xpMul, speed: S().moveSpeed };
+    r.cards = { stone: gs.upgrades.candidates().some((x) => x.id === 'magnet'), item: gs.pickups.list.some((x) => x.id === 'magnet') };
+    let got = 0;
+    const add = gs.xp.add.bind(gs.xp);
+    gs.xp.add = (v) => { got += v; add(v); };
+    // 站着不动：经验放在多远，几秒到手
+    r.fly = [150, 420, 700, 2000].map((d) => { got = 0; gs.xp.drop(p.x + d, p.y, 3); let n = 0; while (!got && n < 120) { B.step(1); n++; } return [d, +(n / 30).toFixed(2), got]; });
+    // 真打死一只远处的怪
+    got = 0;
+    const e = gs.enemies.spawn('slime', p.x - 380, p.y - 560, 1);
+    gs.combat.damage(e, e.hp + 1, {});
+    r.kill = { dead: !!e.dead };
+    let n = 0; while (!got && n < 60) { B.step(1); n++; }
+    Object.assign(r.kill, { after: +(n / 30).toFixed(2), got: +got.toFixed(1) });
+    // 金币同样；宝箱不动
+    gs.coins.releaseAll();
+    const g0 = gs.run.gold, k0 = c.stats.coins;
+    for (let i = 0; i < 5; i++) gs.coins.drop(p.x + 700, p.y + i * 30, 1, 1);
+    gs.pickups.dropChest(p.x + 300, p.y, false);
+    const chest = gs.pickups.pool.active[0], at = [chest.bx, chest.by];
+    B.step(18);
+    r.coins = [gs.run.gold - g0, c.stats.coins - k0, gs.coins.pool.size];
+    r.chest = chest.bx === at[0] && chest.by === at[1];
+    // 过载：吃满 40 枚；过载期间不攒；结束后移速恢复
+    c.res = 0; c.overT = 0; const o0 = c.stats.overloads;
+    const eat = (k) => { for (let i = 0; i < k; i++) gs.xp.drop(p.x + 200, p.y, 0.001); B.step(16); };
+    eat(39); r.n39 = [c.res, c.overT > 0];
+    eat(1); r.n40 = { over: c.overT > 1, res: c.res, speed: +(S().moveSpeed / r.stats.speed).toFixed(3), hud: c.hudText() };
+    eat(20); r.during = [c.res, c.stats.overloads - o0];
+    B.step(65); r.end = { over: c.overT, speed: +(S().moveSpeed / r.stats.speed).toFixed(3) };
+    // 快照续局；旧快照（磁能按走路攒，数字大）不会显示成百分之一千多
+    const { snapshot, restore } = await import('./src/systems/run-save.js');
+    c.res = 25; const snap = JSON.parse(JSON.stringify(snapshot(gs))); c.res = 0; restore(gs, snap);
+    r.snap = [c.res, c.hudText()];
+    snap.charState.res = 580; restore(gs, snap); r.oldSnap = c.hudText(); c.res = 0;
+    r.report = c.summary().text;
+    // 一圈经验正在飞的画面
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, d = 330 + (i % 3) * 60; gs.xp.drop(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 1.3, 2); }
+    B.step(5);
+    const g = window.__ES.renderer; g.preRender(); window.__ES.scene.render(g); g.postRender();
+    return r;
+  });
+  await page.screenshot({ path: `${out}/magnet-full.png` });
+  {
+    const f = R.full, b = R.base;
+    A(f.stats.pick === b.pick && f.stats.hp === b.hp && f.stats.xp === b.xp && f.stats.speed === b.speed, `拾取半径、生命、经验倍率、移速不变 ${JSON.stringify([b, f.stats])}`);
+    A(f.fly.every(([, , v]) => v > 0) && f.fly[2][1] <= 0.45 && f.fly[3][1] <= 1.2, `多远都自己飞来，700 像素 0.45 秒内 ${JSON.stringify(f.fly)}`);
+    A(f.kill.dead && f.kill.got > 0 && f.kill.after <= 0.5, `打死远处的怪，站着不动半秒内拿到经验 ${JSON.stringify(f.kill)}`);
+    A(f.coins.join() === '5,5,0' && f.chest, `金币一样、宝箱不吸 ${JSON.stringify([f.coins, f.chest])}`);
+    A(f.n39.join() === '39,false' && f.n40.over && f.n40.res === 0 && f.n40.speed === 1.15 && /过载/.test(f.n40.hud), `40 枚过载 ${JSON.stringify([f.n39, f.n40])}`);
+    A(f.during.join() === '0,1' && f.end.over === 0 && f.end.speed === 1, `过载期间不攒、结束恢复 ${JSON.stringify([f.during, f.end])}`);
+    A(!f.cards.stone && !f.cards.item && R.baseCards.stone && R.baseCards.item, `磁环不出磁石卡、不刷磁铁，漫游者照常 ${JSON.stringify([f.cards, R.baseCards])}`);
+    A(f.snap[0] === 25 && /62%/.test(f.snap[1]) && /100%/.test(f.oldSnap) && /吸来经验/.test(f.report) && !/磁脉冲/.test(f.report), `快照、旧快照、战报 ${JSON.stringify([f.snap, f.oldSnap, f.report])}`);
+  }
+
+  // ---- 2) 旧的脉冲方案 ----
+  await start('magnetar', false);
   R.unit = await page.evaluate(async () => {
     const B = window.__B, { gs, p, c } = B, r = {};
     const S = () => p.stats;
@@ -116,7 +186,7 @@ try {
     });
   };
   R.pace = { wanderer: await pace('wanderer'), magnetar: await pace('magnetar') };
-  A(R.pace.magnetar.stats && R.pace.magnetar.marks[5].xp >= R.pace.wanderer.marks[5].xp, `磁环拾取不少于漫游者 ${JSON.stringify(R.pace)}`);
+  A(R.pace.magnetar.marks[5].left <= 3 && R.pace.magnetar.marks[5].xp >= R.pace.wanderer.marks[5].xp, `磁环拾取不少于漫游者 ${JSON.stringify(R.pace)}`);
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

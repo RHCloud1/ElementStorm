@@ -624,6 +624,7 @@ export class UpgradeSystem {
     for (const [id, def] of Object.entries(PASSIVES)) {
       const lv = this.passives.get(id) || 0;
       if (id === 'multicast' && !this.hasMulticastTarget(lv + 1)) continue;
+      if (id === 'magnet' && this.autoPickup) continue;
       if (lv >= PASSIVE_MAX_LEVEL) continue;
       out.push({
         kind: 'passive', id, level: lv + 1, isNew: lv === 0,

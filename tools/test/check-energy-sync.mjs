@@ -59,7 +59,7 @@ try {
   await page.goto(url);
   await menuUp();
   await bind();
-  await page.evaluate(() => { const S = window.__S; S.data.gold = 50000; S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); S.flush(); });
+  await page.evaluate(() => { const S = window.__S; S.data.gold = 50000; S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__EN.useFree(1); S.flush(); }); // 今天那次免费用掉，后面每局扣 10
   await reload();
   await setEnergy(100);
 

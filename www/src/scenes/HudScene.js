@@ -8,7 +8,9 @@ import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { INTEL } from '../config/intel.js';
 import { Save } from '../systems/save.js';
+import { shardTex } from '../systems/shard-art.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
 import { BUILDUP, METAL } from '../config/elements.js';
 import { nextTier, matText } from '../systems/endless-rewards.js';
@@ -167,6 +169,9 @@ export class HudScene extends Phaser.Scene {
     this.discoverT = 0;
     this.firstTip = null; // 首局条件教学（T-055，systems/first-tips.js）
     this.resText = this.add.text(24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d4b8ff' }).setStroke(CSS.void, 4);
+    // 本局掉的碎片（ES-FARM-01）：图标 + 数量，碎片飞到主角身上才加；今天免费那次后面写倍数
+    this.shardRow = this.add.container(24, SKILL_Y + (OLD_SKILL_ROW ? 98 : 56) + this.topDy).setVisible(false);
+    this.shardShown = '';
     // 无尽下一档（T-014）：档位时间、材料、倒计时；首次奖励没拿过时带 ★。材料图标等 Codex，先用文字；达标时短暂点亮，不暂停
     this.endlessText = this.add.text(GAME_WIDTH - 24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd28a' })
       .setOrigin(1, 0).setStroke(CSS.void, 4).setVisible(false);
@@ -314,19 +319,44 @@ export class HudScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiText,
     }).setOrigin(0.5).setStroke(CSS.void, 5);
     const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
-    const t4 = this.add.text(GAME_WIDTH / 2, y + 118, `出没：${foes}`, {
-      fontFamily: FONT, fontSize: '23px', color: CSS.uiDim,
-    }).setOrigin(0.5).setStroke(CSS.void, 4);
     const tips = stageTips(st, names);
     this.stageTips = tips; // 测试脚本读取
-    const t5 = this.add.text(GAME_WIDTH / 2, y + 156, tips.join('　'), {
-      fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#ffd166',
-    }).setOrigin(0.5).setStroke(CSS.void, 4);
-    banner.add([glow, t1, t2, t3, t4, t5]);
+    // 有敌情（ES-INTEL-01）：先写开局来哪一类怪、怕什么元素；没有的照旧写出没的怪
+    const it = INTEL[st.intel];
+    const lines = it
+      ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((it.weak - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
+      : [[`出没：${foes}`, CSS.uiDim, 23], [tips.join('　'), '#ffd166', 23]];
+    this.stageLines = lines.map(([str]) => str); // 测试脚本读取
+    const more = lines.map(([str, color, size], i) => this.add.text(GAME_WIDTH / 2, y + 118 + i * 38, str, {
+      fontFamily: FONT, fontSize: size + 'px', fontStyle: i || it ? 'bold' : 'normal', color,
+    }).setOrigin(0.5).setStroke(CSS.void, 4));
+    banner.add([glow, t1, t2, t3, ...more]);
     banner.setAlpha(0);
     this.banner = banner;
     this.tweens.add({ targets: banner, alpha: 1, duration: 400 });
     this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => { banner.destroy(); if (this.banner === banner) this.banner = null; } });
+  }
+
+  updateShards(run) {
+    const L = run.loot, on = !!(L && L.mul && !L.done);
+    const sig = on ? L.els.map((el) => `${el}${this.gs.shards.shown(el)}`).join() : '';
+    if (sig === this.shardShown) return;
+    const grew = this.shardShown !== '' && on;
+    this.shardShown = sig;
+    const c = this.shardRow.setVisible(on);
+    c.removeAll(true);
+    if (!on) return;
+    let x = 0;
+    const T = (str, color) => { const t = this.add.text(x, 0, str, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color }).setOrigin(0, 0.5).setStroke(CSS.void, 4); c.add(t); x += t.width; };
+    for (const el of L.els) {
+      const E = ELEMENTS[el] || MAIN_ELEMENTS[el];
+      c.add(this.add.image(x + 14, 0, shardTex(this, el)).setDisplaySize(32, 32));
+      x += 32;
+      T(String(this.gs.shards.shown(el)), E.text || '#ffffff');
+      x += 14;
+    }
+    if (L.mul > 1) T(`×${L.mul}`, '#ffd98a');
+    if (grew) this.tweens.add({ targets: c, scale: { from: 1.14, to: 1 }, duration: 180, ease: 'Quad.easeOut' });
   }
 
   drawBossBuildup(boss) {
@@ -531,6 +561,7 @@ export class HudScene extends Phaser.Scene {
     if (gs.character) { const ct = gs.character.hudText(); if (ct !== this.charText.text) this.charText.setText(ct); }
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
     this.updateEndlessLine(run);
+    this.updateShards(run);
 
     this.updateSkills(gs.weapons);
     this.skillBar.update(gs);

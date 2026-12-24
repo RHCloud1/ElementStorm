@@ -14,6 +14,7 @@
 //     T-046 光 激光第一道主光束直击精英 / 首领的伤害每级 +1%（精英又是首领也只乘一次；穿透、分裂束、溅射、真空射线不吃）—— traits.js lumenMul
 //           暗 黑洞对普通地面小怪（非精英、非首领、非飞行）的牵引速度每级 +1.5%（视界范围、锁定、精英 / 首领、百分比伤害不变）—— traits.js voidMul
 //           T-062 / T-070：飞行怪按 config/enemies.js 的 flying 标记（蝙蝠、雷灵、小眼魔，召唤出来的也一样）；飞行怪保留原基础吸力
+// 负责人 12-24：Lv6～15 每级改用这个元素自己的碎片（主线地图掉，config/farm.js），不再用精华 / 结晶；三次突破照旧用无尽的三种材料。
 //   Lv15 最终突破 风暴之心 3：只解锁该元素专属演出；演出还没做 → 禁用，不扣材料
 // 存档：study[el] = 等级 0～15（旧档 0～5 照旧），studyBreak[el] = 已完成的突破数 0～3。
 import { STATUS, TRAITS } from './elements.js';
@@ -26,8 +27,8 @@ export const BREAKS = [
   { at: 10, cost: { crystal: 3 }, name: '第二次突破', opens: '开放元素特性和 Lv11～15', trait: true },
   { at: 15, cost: { heart: 3 }, name: '最终突破', opens: '解锁该元素专属演出', final: true, ready: false }, // 演出做好后 ready: true
 ];
-export const TIER2 = { from: 6, to: 10, gold: 250, essence: 10, per: 0.01, cap: 0.15 };
-export const TIER3 = { from: 11, to: 15, gold: 300, crystal: 1 };
+export const TIER2 = { from: 6, to: 10, gold: 250, shard: [60, 75, 90, 105, 120], per: 0.01, cap: 0.15 };
+export const TIER3 = { from: 11, to: 15, gold: 300, shard: [140, 160, 180, 200, 220] };
 // Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用。base：有基础秒数的（研修页写秒数），没有的写百分比；
 // 名字带上生效条件（光只对精英 / 首领的主光束直击、暗只对普通小怪），不能读成全伤害
 export const STUDY_TRAITS = {
@@ -77,7 +78,7 @@ export function studyTraitMul(save, el) {
 }
 
 /**
- * 下一步做什么：{ kind: 'tier' | 'break' | 'max', level, cost: { gold?, essence?, crystal?, heart? }, enabled, reason, label, effect }
+ * 下一步做什么：{ kind: 'tier' | 'break' | 'max', level, cost: { gold?, shard?（这个元素的碎片）, essence?, crystal?, heart? }, enabled, reason, label, effect }
  * enabled = false 时不能花（未开放 / 演出未就绪）；够不够钱另算（canAfford）。
  */
 export function studyNext(save, el) {
@@ -92,8 +93,8 @@ export function studyNext(save, el) {
     if (b.final && !b.ready) { enabled = false; reason = '专属演出还没做好，暂不开放'; }
     return { kind: 'break', level: lv, cost: { ...b.cost }, enabled, reason, label: b.name, effect: b.opens + (b.trait && trait ? `：${trait.name}` : '') };
   }
-  if (lv < TIER2.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER2.gold, essence: TIER2.essence }, enabled: true, label: `Lv${lv + 1}`, effect: `伤害 +${Math.round(studyElBonus(lv + 1) * 100)}%` };
-  if (lv < TIER3.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER3.gold, crystal: TIER3.crystal }, enabled: !!trait, reason: trait ? null : '特性未开放', label: `Lv${lv + 1}`, effect: trait ? trait.desc(lv + 1 - TIER2.to) : '' };
+  if (lv < TIER2.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER2.gold, shard: TIER2.shard[lv + 1 - TIER2.from] }, enabled: true, label: `Lv${lv + 1}`, effect: `伤害 +${Math.round(studyElBonus(lv + 1) * 100)}%` };
+  if (lv < TIER3.to) return { kind: 'tier', level: lv + 1, cost: { gold: TIER3.gold, shard: TIER3.shard[lv + 1 - TIER3.from] }, enabled: !!trait, reason: trait ? null : '特性未开放', label: `Lv${lv + 1}`, effect: trait ? trait.desc(lv + 1 - TIER2.to) : '' };
   return { kind: 'max', level: lv, cost: {}, enabled: false, label: '已满', effect: '' };
 }
 

@@ -1,4 +1,4 @@
-// 主界面上的弹窗（ES-HUB-01）：设置、灾变、每日挑战、无尽挑战。都放在 s.settingsLayer（同时只开一个，返回键 / 关闭 → s.closeSettings()）。
+// 主界面上的弹窗（ES-HUB-01）：设置、灾变、每日挑战、无尽挑战、今日材料（ES-FARM-01）。都放在 s.settingsLayer（同时只开一个，返回键 / 关闭 → s.closeSettings()）。
 // 规则和数值全在 config 里，这里只写给玩家看、改勾选；开局走 MenuScene.startDaily / startSolo。
 import { FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -8,18 +8,21 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { isMainUnlocked, mainDef } from '../config/mains.js';
 import { CALAMITIES, calamityOf } from '../config/calamity.js';
 import { DAILY } from '../config/daily.js';
+import { FARM } from '../config/farm.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Farm } from '../systems/farm.js';
+import { shardTex } from '../systems/shard-art.js';
 import { Sound } from '../systems/sound.js';
 import { formatTime } from '../core/math.js';
 import { drawSettingsRow } from './SettingsRow.js';
 import { RES_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
-import { endlessBanner } from './hub-icons.js';
-import { GOLD, NIGHT, fit, tapper, goldTitle, goldButton, dialogFrame, closeText } from './hub-kit.js';
+import { endlessBanner, vistaDisc, hubIcon } from './hub-icons.js';
+import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, toast } from './hub-kit.js';
 
 const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color });
 
@@ -64,7 +67,7 @@ export function calamityPanel(s) {
       r.bg.setStrokeStyle(2, on ? 0xff9a6b : HEX.uiBorder, 1);
     }
     const cal = calamityOf([...sel]);
-    sum.setText(cal.pts ? `难度 ${cal.pts} 点 · 主线结算金币 +${Math.round((cal.goldMul - 1) * 100)}%\n只作用于主线关卡，下一局开局时生效` : '勾选负面条件，主线结算金币按难度点加成\n只作用于主线关卡，下一局开局时生效');
+    sum.setText(cal.pts ? `难度 ${cal.pts} 点 · 主线结算金币和碎片 +${Math.round((cal.goldMul - 1) * 100)}%\n只作用于主线关卡，下一局开局时生效` : '勾选负面条件，主线结算金币按难度点加成\n只作用于主线关卡，下一局开局时生效');
     s.calLabel();
   };
   draw();
@@ -153,6 +156,73 @@ export function endlessPanel(s) {
   closeText(s, layer, cx, top + h - 52, () => s.closeSettings());
   s.soloGo = go;
   s.soloInfo = { open, best, rules }; // 测试脚本读取
+  return layer;
+}
+
+/**
+ * 今日材料（ES-FARM-01）：七张图各掉哪两种碎片、今天开局来哪一类怪、免费次数还在不在；三星过的图直接领。
+ * s.farmRows 给测试脚本读取：[{ m, go, take }]（go / take = 按钮，没有就是 null）。
+ */
+export function farmPanel(s) {
+  const maps = Farm.maps(), many = maps.filter((m) => m.take).length > 1;
+  const RH = 104, h = 170 + maps.length * RH + (many ? 200 : 120);
+  const { layer, cx, top } = dialogFrame(s, h, '今日材料');
+  layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍\n碎片用在「研修」：元素升 6 级以后每级都要`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
+  const names = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el]);
+  const say = (got) => {
+    const a = Object.entries(got).map(([el, n]) => `${names(el).name}碎片 +${n}`), w = a.length > 5 ? 4 : 5; // 多了分两三行，别缩成蚂蚁字
+    return Array.from({ length: Math.ceil(a.length / w) }, (_, i) => a.slice(i * w, i * w + w).join('　')).join('\n');
+  };
+  // 领完刷新这一页，下面主界面的红点和出战按钮也跟着变
+  const claim = (list) => {
+    const sum = {};
+    for (const m of list) for (const [el, n] of Object.entries(Farm.claim(m.i) || {})) sum[el] = (sum[el] || 0) + n;
+    if (!Object.keys(sum).length) return;
+    s.closeSettings();
+    s.farmClaimed();
+    s.openFarm();
+    Sound.play('coin');
+    toast(s, say(sum));
+  };
+  s.farmRows = maps.map((m, k) => {
+    const row = s.add.container(cx, top + 170 + RH / 2 + k * RH);
+    row.add([panel(s, 624, RH - 8, 0x182240, m.open ? 0.95 : 0.6, 14).setStrokeStyle(1.5, m.st.accent, m.open ? 0.7 : 0.3), s.add.image(-262, 0, vistaDisc(s, m.i)).setDisplaySize(76, 76).setAlpha(m.open ? 1 : 0.45)]);
+    const name = fit(text(s, -212, -22, m.st.title, 25, m.open ? CSS.uiText : CSS.uiDim, true).setOrigin(0, 0.5), 190);
+    row.add(name);
+    if (m.intel) row.add(intelChip(s, -212 + name.displayWidth + 12, -22, m.intel, 18));
+    m.els.forEach((el, i) => row.add([
+      s.add.image(-196 + i * 138, 21, shardTex(s, el)).setDisplaySize(32, 32).setAlpha(m.open ? 1 : 0.5),
+      fit(text(s, -178 + i * 138, 21, `${names(el).name}碎片 ${Save.shards(el)}`, 18, m.open ? names(el).text || cssOf(names(el).color) : CSS.uiDim).setOrigin(0, 0.5), 98),
+    ]));
+    const btn = (x, w, label, sub, color, fn) => {
+      const b = darkButton(s, x, 0, w, 70, label, { sub, size: 25, color });
+      b.setInteractive({ useHandCursor: true });
+      tapper(b, fn);
+      row.add(b);
+      return b;
+    };
+    const play = () => { s.closeSettings(); s.startStage(m.n); };
+    let go = null, take = null;
+    if (!m.open) row.add([s.add.image(270, 0, hubIcon(s, 'lock')).setDisplaySize(38, 38).setAlpha(0.8), text(s, 240, 0, `通关第 ${m.i} 关解锁`, 20, '#aebbd4').setOrigin(1, 0.5)]);
+    else if (m.take) {
+      take = btn(240, 124, '直接领', `各 +${Object.values(Farm.worth(m.take))[0]}`, GOLD, () => claim([m]));
+      go = btn(120, 104, '去打', '更多', 0x9fe8a8, play);
+    } else if (m.free) go = btn(218, 168, '去打', `今日免费 · ×${FARM.freeMul}`, 0x9fe8a8, play);
+    else go = btn(218, 168, '再打', s.costOf(m.n).short, 0x8fb8e8, play);
+    layer.add(row);
+    return { m, go, take };
+  });
+  const y = top + 170 + maps.length * RH + 26;
+  layer.add(fit(text(s, cx, y, `${'★'.repeat(FARM.claimStars)} 通关过的图每天可以直接领一份；自己去打，精英和首领还会掉，拿得更多`, 19, '#b9c6de').setOrigin(0.5), 612));
+  s.farmAll = null;
+  if (many) {
+    const all = goldButton(s, cx, y + 66, 360, 76, '全部领取', { size: 32 });
+    all.setInteractive({ useHandCursor: true });
+    tapper(all, () => claim(maps.filter((m) => m.take)));
+    layer.add(all);
+    s.farmAll = all;
+  }
+  closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
   return layer;
 }
 

@@ -207,14 +207,14 @@ const measure = () => page.evaluate(async () => {
       b.x = b.tx; b.y = b.ty; b.vx = 0; b.vy = 0;
       vo.open(b);
       b.age = 1; b.life = b.maxLife = 30;
-      const h = b.r * vo.def.horizon;
-      const at = (ang, k, elite) => { const e = mk(b.x - p.x + Math.cos(ang) * h * k, b.y - p.y + Math.sin(ang) * h * k); if (elite) { e.elite = true; } return { e, x: e.x, y: e.y }; };
+      const h = b.r * vo.def.horizon; // 怪的半径 0.5 h：在 0.8 h 处身体碰得到黑洞实体（0.35 h），在 1.08 h 处碰不到
+      const at = (ang, k, elite) => { const e = mk(b.x - p.x + Math.cos(ang) * h * k, b.y - p.y + Math.sin(ang) * h * k); e.radius = h * 0.5; if (elite) { e.elite = true; } return { e, x: e.x, y: e.y }; };
       const a = at(0.3, 0.8, false), el = at(2.4, 0.8, true), o = at(4.2, 1.08, false);
       // T-062：蝙蝠（飞行）只吃基础吸力；首领也不加
-      const bat = (() => { const e = gs.enemies.spawn('bat', b.x + Math.cos(1.4) * h * 0.8, b.y + Math.sin(1.4) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
-      const bos = (() => { const e = gs.enemies.spawn('slime', b.x + Math.cos(3.3) * h * 0.8, b.y + Math.sin(3.3) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e.boss = true; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
+      const bat = (() => { const e = gs.enemies.spawn('bat', b.x + Math.cos(1.4) * h * 0.8, b.y + Math.sin(1.4) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = h * 0.5; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
+      const bos = (() => { const e = gs.enemies.spawn('slime', b.x + Math.cos(3.3) * h * 0.8, b.y + Math.sin(3.3) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = h * 0.5; e.boss = true; gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; })();
       // T-070：雷灵 / 小眼魔（飞行）、火焰小鬼（地面）、精英雷灵、首领召唤出来的雷灵
-      const put = (type, ang, mod) => { const e = gs.enemies.spawn(type, b.x + Math.cos(ang) * h * 0.8, b.y + Math.sin(ang) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = 0; e.behavior = null; if (mod) mod(e); gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; };
+      const put = (type, ang, mod) => { const e = gs.enemies.spawn(type, b.x + Math.cos(ang) * h * 0.8, b.y + Math.sin(ang) * h * 0.8, 1); e.speed = 0; e.hp = e.maxHp = 1e9; e.ccMul = 1; e.radius = h * 0.5; e.behavior = null; if (mod) mod(e); gs.enemies.grid.insert(e); return { e, x: e.x, y: e.y }; };
       const wisp = put('wisp', 0.9), eyel = put('eyeling', 1.9), imp = put('imp', 2.9), ewisp = put('wisp', 3.8, (e) => { e.elite = true; });
       // 召唤：真的让雷霆君主放一次召唤，拿新出来的一只雷灵挪到视界里
       const lord = gs.enemies.spawn('stormlord', b.x + 600, b.y, 1); lord.speed = 0; lord.hp = lord.maxHp = 1e9;
@@ -226,7 +226,7 @@ const measure = () => page.evaluate(async () => {
       let summoned = null; gs.enemies.pool.forEachActive((e) => { if (!summoned && e.typeId === 'wisp' && e.serial > serial0) summoned = e; });
       lord.dead = true; gs.enemies.pool.release(lord);
       let sw = null;
-      if (summoned) { summoned.x = b.x + Math.cos(4.7) * h * 0.8; summoned.y = b.y + Math.sin(4.7) * h * 0.8; summoned.speed = 0; summoned.hp = summoned.maxHp = 1e9; summoned.ccMul = 1; summoned.radius = 0; summoned.behavior = null; gs.enemies.grid.insert(summoned); sw = { e: summoned, x: summoned.x, y: summoned.y }; }
+      if (summoned) { summoned.x = b.x + Math.cos(4.7) * h * 0.8; summoned.y = b.y + Math.sin(4.7) * h * 0.8; summoned.speed = 0; summoned.hp = summoned.maxHp = 1e9; summoned.ccMul = 1; summoned.radius = h * 0.5; summoned.behavior = null; gs.enemies.grid.insert(summoned); sw = { e: summoned, x: summoned.x, y: summoned.y }; }
       vo.updateOrbs(0.05);
       const mv = (q) => Math.hypot(q.e.x - q.x, q.e.y - q.y);
       bos.e.boss = false;
@@ -249,7 +249,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
 
   // ---------- 研修页：Lv10 → 突破 → Lv11 → Lv15 ----------
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Study'));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Study'); }); // 花括号：start 返回整个场景，别传回来
   await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000, polling: 100 });
   report.ladder = {};
   for (const el of GROUPS) {
@@ -259,16 +259,17 @@ try {
       S.data.study = { ...(S.data.study || {}), [el]: 10 };
       S.data.studyBreak = { ...(S.data.studyBreak || {}), [el]: 1 };
       S.data.materials = { essence: 0, crystal: 0, heart: 0 };
+      S.data.shards = { [el]: 140 + 160 + 180 + 200 + 220 }; // Lv11～15 正好够
       S.data.gold = 100000;
       s.render();
-      const row = () => { const x = s.rows.find((q) => q.el === el); return { lv: x.level, br: x.breaks, mul: +x.traitMul.toFixed(4), next: x.next.kind + ':' + x.next.label, enabled: x.next.enabled, effect: x.next.effect, gold: S.gold, crystal: S.data.materials.crystal }; };
+      const row = () => { const x = s.rows.find((q) => q.el === el); return { lv: x.level, br: x.breaks, mul: +x.traitMul.toFixed(4), next: x.next.kind + ':' + x.next.label, enabled: x.next.enabled, effect: x.next.effect, gold: S.gold, crystal: S.data.materials.crystal, shard: S.shards(el) }; };
       const out = { lv10: row() };
       out.short = [s.buy(el), row()];                       // 结晶 0：不扣
       S.data.materials.crystal = 8;
       out.break2 = [s.buy(el), row()];                      // 结晶 8 → 5
-      out.lv11 = [s.buy(el), row()];                        // 300 金 + 结晶 1
+      out.lv11 = [s.buy(el), row()];                        // 300 金 + 碎片 140
       S.data.gold = 0;
-      out.noGold = [s.buy(el), row()];                      // 金币不够：结晶不扣
+      out.noGold = [s.buy(el), row()];                      // 金币不够：碎片不扣
       S.data.gold = 100000;
       for (let i = 0; i < 4; i++) s.buy(el);
       out.lv15 = row();
@@ -306,9 +307,9 @@ for (const el of GROUPS) {
   A(x.lv10.mul === 1 && x.lv10.next === 'break:第二次突破' && x.lv10.enabled, `${el} Lv10：倍率 1、第二次突破可用（${JSON.stringify(x.lv10)}）`);
   A(x.short[0] === false && x.short[1].crystal === 0 && x.short[1].gold === 100000 && x.short[1].br === 1, `${el} 结晶不够：不扣任何东西`);
   A(x.break2[0] && x.break2[1].br === 2 && x.break2[1].crystal === 5, `${el} 第二次突破扣结晶 3`);
-  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === m11 && x.lv11[1].crystal === 4 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 ${m11}、扣 300 金 + 结晶 1（${JSON.stringify(x.lv11[1])}）`);
-  A(x.noGold[0] === false && x.noGold[1].lv === 11 && x.noGold[1].crystal === 4, `${el} 金币不够：结晶不扣`);
-  A(x.lv15.lv === 15 && x.lv15.mul === m15 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 ${m15}、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
+  A(x.lv11[0] && x.lv11[1].lv === 11 && x.lv11[1].mul === m11 && x.lv11[1].crystal === 5 && x.lv11[1].shard === 760 && x.lv11[1].gold === 100000 - 300, `${el} Lv11：倍率 ${m11}、扣 300 金 + 碎片 140（${JSON.stringify(x.lv11[1])}）`);
+  A(x.noGold[0] === false && x.noGold[1].lv === 11 && x.noGold[1].shard === 760, `${el} 金币不够：碎片不扣`);
+  A(x.lv15.lv === 15 && x.lv15.shard === 0 && x.lv15.mul === m15 && x.lv15.next === 'break:最终突破' && x.lv15.enabled === false, `${el} Lv15：倍率 ${m15}、最终突破仍禁用（${JSON.stringify(x.lv15)}）`);
   A(x.final[0] === false && x.final[1].lv === 15, `${el} 最终突破不扣材料`);
 }
 const R = report.run || {};

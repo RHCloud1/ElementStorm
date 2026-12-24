@@ -8,6 +8,7 @@
 #   groups=endless-dodge：T-048 原机器人 vs 只按预警闪避的机器人，同种子成对（ids 填 flame,chain,laser，seeds ≥ 10）
 #   groups=endless-ranged：T-061 闪避机器人 × 现状 / 远程上限 10 / 5～10 分钟错开发射，同种子（seconds 填 660 看 10 分钟）
 #   groups=opening：T-069 开局 90 秒包围与选卡（tools/test/balance-opening.mjs，电种子 6 强制首个副技 + 各起始 seeds 个种子），结果 opening.md / .json
+#   groups=intel：ES-INTEL-01 敌情实测（tools/test/balance-intel.mjs，每个起始元素 × 原表 / 虫潮 / 重甲 / 突袭，开局 100 秒；seconds 填 1～7 = 第几关，默认第 2 关；intel-circle = 换成绕圈机器人；ids 每个起始技能一个任务），结果 intel-<id>.md / .json
 #   groups=weakness：T-074 同种子三组（现行 / 只换 D22 怪表 / 怪表 + 环境规则，tools/test/balance-weakness.mjs），第 1～7 关 + 无尽，起始 Lv5 纯系不选卡；
 #     seconds = 清群秒数（< 30 时用 90），之后生成终局首领再跑 60 秒；ids 每个起始技能一个任务，结果 weakness-<id>.md / .json
 #   groups=perf：T-054 长局性能与重开回收（tools/test/perf-longrun.mjs，无头浏览器测量，不是真机；ids 填一个），结果 perf-longrun.md / .json
@@ -77,6 +78,10 @@ jobs:
           elif [ "$GROUPS" = "weakness" ]; then
             mob="$SECONDS_PER_RUN"; [ "$mob" -lt 30 ] && mob=90
             node balance-weakness.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" "$mob" 60
+          elif [ "$GROUPS" = "intel" ] || [ "$GROUPS" = "intel-circle" ]; then
+            bot=kite; [ "$GROUPS" = "intel-circle" ] && bot=circle
+            stage=2; [ "$SECONDS_PER_RUN" -le 7 ] && stage="$SECONDS_PER_RUN"
+            node balance-intel.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}" "$stage" "$bot"
           elif [ "$GROUPS" = "opening" ]; then
             node balance-opening.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "perf" ]; then

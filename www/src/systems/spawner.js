@@ -4,6 +4,7 @@ import { HALF_W, HALF_H, edgeDist } from '../core/view.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
+import { CROWD, DASH, OPEN, THICK_SIZE, isDasher } from '../config/intel.js';
 
 export class Spawner {
   constructor(scene, enemies, player) {
@@ -15,6 +16,9 @@ export class Spawner {
     this.rateMul = 1;         // 关卡刷怪倍率
     this.waveMul = 1;         // 无尽高压波 / 喘息期（systems/endless-pressure.js）
     this.press = null;        // 无尽压力分段：按份额把普通刷怪换成远程 / 金属 / 突进怪
+    this.t = 0;               // 这一局过了几秒（突进怪上限看它）
+    this.dashNext = 0;        // 开局：到第几秒才能再来一只突进怪
+    this.seg = null;          // 上一帧在哪一段
     enemies.onRecycle = (e) => this.recycle(e);
   }
 
@@ -33,7 +37,13 @@ export class Spawner {
 
   update(dt, t) {
     const { seg, next } = this.segmentAt(t);
-    const span = next ? next.time - seg.time : 300;
+    this.t = t;
+    if (seg !== this.seg) {
+      this.seg = seg;
+      if (seg.intel) this.acc = Math.max(this.acc, 0.6); // 一次出一队，间隔长：换段时先攒大半，别空等
+      if (seg.wave && this.onWave) this.onWave(seg.wave);
+    }
+    const span = seg.span || (next ? next.time - seg.time : 300);
     const k = Math.min(1, (t - seg.time) / span);
     const rate = (seg.rate + (seg.rateEnd - seg.rate) * k) * this.rateMul * this.waveMul;
 
@@ -42,6 +52,7 @@ export class Spawner {
     this.dmgMul = enemyDmgMul(t);
     while (this.acc >= 1) {
       this.acc -= 1;
+      if (seg.fears && t < OPEN && this.enemies.count >= CROWD) continue; // 敌情的开局：场上够多了先不来
       this.spawnFrom(seg, hpMul);
     }
   }
@@ -55,6 +66,25 @@ export class Spawner {
       if (r <= 0) return id;
     }
     return seg.types[0][0];
+  }
+
+  // 现在还能再出几只会突进的怪（负责人 12-24：开局带突进的怪不能大量刷，config/intel.js DASH）；开局以后不限
+  dashRoom() {
+    if (this.t >= OPEN) return Infinity;
+    if (this.t < DASH.from || this.t < this.dashNext) return 0;
+    let n = 0;
+    for (const e of this.enemies.list) if (!e.dead && isDasher(e.typeId)) n++;
+    return Math.max(0, DASH.max - n);
+  }
+
+  // 抽一种怪；突进怪不能再出了就在这一段的其他怪里重抽。elite：精英用，开局一律不用突进怪
+  draw(seg, elite = false) {
+    const id = this.pickType(seg);
+    if (!isDasher(id)) return id;
+    const room = this.dashRoom();
+    if (elite ? room === Infinity : room > 0) return id;
+    const calm = seg.types.filter(([k]) => !isDasher(k));
+    return calm.length ? this.pickType({ types: calm }) : id;
   }
 
   // 屏幕边外面 margin 像素那一圈上的随机点；biasX/biasY 不为 0 时偏向该方向（玩家前方）
@@ -79,18 +109,30 @@ export class Spawner {
   }
 
   spawnFrom(seg, hpMul) {
-    let typeId = this.pickType(seg);
-    // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）
-    if (this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
+    let typeId = this.draw(seg);
+    // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）；敌情那几段自己定怪种，不混
+    if (!seg.intel && this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
     else if (this.press) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
-    const def = ENEMIES[typeId];
-    const n = def.group || 1;
-    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 ? SPAWN.groupPad : 0));
+    const squad = seg.types.find(([id]) => id === typeId)?.[2]; // 敌情：一队几只
+    let n = squad || ENEMIES[typeId].group || 1;
+    if (isDasher(typeId) && this.t < OPEN) {
+      n = 1;
+      this.dashNext = this.t + DASH.gap;
+    }
+    const wide = squad > 1 ? Math.round(26 * Math.sqrt(n)) : 40; // 一队散开多宽
+    const line = n > 1 && seg.spread;                            // 重甲：沿屏幕边一字排开，隔 spread 像素一只
+    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 && !line ? Math.max(SPAWN.groupPad, wide - 10) : 0));
+    const flat = Math.abs(pt.y - this.player.y) >= HALF_H;       // 从上下两边来
     for (let i = 0; i < n; i++) {
       if (this.enemies.count >= this.enemies.pool.max) return;
-      const ox = n > 1 ? randRange(-40, 40) : 0;
-      const oy = n > 1 ? randRange(-40, 40) : 0;
-      this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul, this.dmgMul || 1);
+      const k = line ? (i - (n - 1) / 2) * line : 0;
+      const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
+      const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
+      const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul * (seg.thick || 1), this.dmgMul || 1);
+      if (!e || !seg.fears) continue;
+      e.fears = seg.fears;                   // 敌情：怕哪几种元素（combat.damage × weak）
+      if (seg.xpMul) e.xpValue *= seg.xpMul; // 换了怪，给的总经验不变
+      if (seg.thick > 1) { e.sizeMul = THICK_SIZE; e.radius *= THICK_SIZE; }
     }
   }
 

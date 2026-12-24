@@ -21,7 +21,11 @@ const VORTEX_TEX_R = 92; // vortex 贴图（192）里旋涡的半径
 const HOLE_MIN = 200;   // 落点（没碰到怪时展开的位置）至少离主角这么远
 const MIN_FLY = 60;     // 小球至少飞这么远才会因为碰到怪而展开（不在主角脸上展开）
 const FLY_SPEED = 520;  // 小球飞向落点的速度
-const SWIRL = 1.3;      // 视界内的怪绕着转的速度（相对吸力）
+const SWIRL = 1.3;      // 被吸住的怪绕着转的速度（相对吸力）
+// 负责人 12-24：吸怪的范围太大（范围 + 巨大化后几乎半个屏幕），改成怪的身体碰到中间的黑洞实体才被吸；外圈照旧只受伤，
+// 冰的挡弹 / 极寒奇点的吸弹范围不变。CORE = 画面上黑色实体的半径 ÷ 外圈（视界）半径，和 fx-ports.js gravity、element-art.js eclipse 画的一致
+const CORE = 0.35;
+const BIG = 70;         // 最大的怪（首领）半径，查附近的怪时多留这么多
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -228,6 +232,9 @@ export class VoidOrb extends WeaponBase {
     this.pool.release(b);
   }
 
+  // 怪的身体碰到黑洞实体了没有；h = 外圈半径
+  touches(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * CORE + e.radius; }
+
   // 小球展开成黑洞：一圈向外扩散的冲击环 + 闪光 + 展开音效（从这里开始吸 / 伤害 / 计寿命）
   open(b) {
     const { combat } = this.ctx;
@@ -307,12 +314,12 @@ export class VoidOrb extends WeaponBase {
         b.motes.emitParticleAt(b.x + Math.cos(ang) * h, b.y + Math.sin(ang) * h, 1);
       }
 
-      // 吸引：只吸事件视界以内的怪（用户 12-14），一边往中心拉一边绕着转（旋进去）；× 韧性；被吸的怪不造成碰撞伤害。
+      // 吸引：身体碰到黑洞实体的怪（touches），一边往中心拉一边绕着转（旋进去）；× 韧性；被吸的怪不造成碰撞伤害。
       const hole = !!this.stats.blackHole;
       const pull0 = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
       const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
-      for (const e of grid.queryCircle(b.x, b.y, h, near)) {
-        if (e.dead || e.airborne > 0) continue;
+      for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * CORE + BIG), near)) {
+        if (e.dead || e.airborne > 0 || !this.touches(b, e, h)) continue;
         const pull = e.elite || e.boss || e.def.flying ? pull0 : pull0 * voidMul; // 飞行怪（蝙蝠）只吃基础吸力（T-062）
         const dx = b.x - e.x;
         const dy = b.y - e.y;
@@ -439,8 +446,8 @@ export class VoidOrb extends WeaponBase {
     const { grid, combat } = this.ctx;
     const k0 = this.mod('tightenK', 0.45);
     let n = 0;
-    for (const e of grid.queryCircle(b.x, b.y, h, this._near)) {
-      if (e.dead || e.boss || e.airborne > 0) continue;
+    for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * CORE + BIG), this._near)) {
+      if (e.dead || e.boss || e.airborne > 0 || !this.touches(b, e, h)) continue;
       const k = k0 * (e.ccMul ?? 1);
       e.x += (b.x - e.x) * k;
       e.y += (b.y - e.y) * k;
@@ -475,9 +482,11 @@ export class VoidOrb extends WeaponBase {
     Sound.play('implode');
     for (const e of grid.queryCircle(b.x, b.y, R, this._near)) {
       if (e.dead) continue;
-      const k = 0.6 * (e.ccMul ?? 1);
-      e.x += (b.x - e.x) * k;
-      e.y += (b.y - e.y) * k;
+      if (this.touches(b, e, b.r * this.def.horizon)) { // 只有碰到实体的才被拽进去，外圈的照样挨坍缩伤害
+        const k = 0.6 * (e.ccMul ?? 1);
+        e.x += (b.x - e.x) * k;
+        e.y += (b.y - e.y) * k;
+      }
       this.hit(e, this.tickDamage(b, e) * 3, b.x, b.y, 0); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);

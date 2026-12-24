@@ -108,6 +108,7 @@ export class EnemyManager {
     e.ice.setVisible(false);
     e.rim.setVisible(false);
     e.elite = false;
+    e.fears = null;     // 敌情：怕哪几种元素（config/intel.js INTEL 的 fit / weak）
     e.affixes = null;   // 精英词缀（systems/affixes.js），对象池复用要清掉
     e.wardEl = null;
     e.frenzied = false;

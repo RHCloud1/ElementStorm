@@ -136,7 +136,7 @@ try {
 
   // ---------- 独立无尽：4:00 → 4:59.8 → 跨 5:00 的写盘 ----------
   await preCalm();
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }); }); // 花括号：start 返回整个场景，别传回来
   await endlessUp();
   await calm();
   await cross(240.01);

@@ -1,5 +1,6 @@
 // 主线元素能量（T-013，Codex D18 §2；数值在 config/energy.js）。
-//   - 存档 Save.data.energy = { value, at（恢复计时基准，毫秒）, free: { 关卡号: 1 }（首战免费已用）, charge: { runId, stage, cost, refunded } }
+//   - 存档 Save.data.energy = { value, at（恢复计时基准，毫秒）, daily: { day, used: { 地图序号: 1 } }（今天的免费次数，用掉 = 通关或直接领）,
+//     noAsk（选过「照样开战」的日期，当天不再问）, charge: { runId, stage, cost, refunded } }；旧字段 free（首战免费）不再用，留着给旧版本读
 //   - sync(now)：按整 6 分钟补点数，保留不足 6 分钟的余量；满了不存时间；时钟回拨不倒扣、不多发
 //     T-042：回拨时基准不动（回到原时点前不恢复，回去后余量照算，来回拨不多发）；回拨超过 rollbackCapMs → 基准拉回现在（防误设未来后长期锁死）
 //     T-066（Codex D21）：回拨超过上限时不再把「拉回的那段」当新流逝：基准跟着往回挪（余量保留、不锁），回拨量记进 e.gap = { to, owed }；
@@ -8,8 +9,9 @@
 //       （往前多走只在有回拨欠账时才抵，没有欠账时可能是手机休眠，照常算）。满额时回拨也记欠账（防满额回拨→扣费→还原）。
 //       限制：离线、重启时又改了时间，无法区分「拨回去」和「真等了这么久」，按 min(欠的, 离上次打开的时间) 抵，最多损失这一段。
 //       e.last = 上次同步的墙上时间（不单独写盘，跟着下次写盘走）。
-//   - costFor(n)：第 1 关首通前 0；某关第一次开战 0（历史已通关的关视为用过）；其余 10
-//   - charge(gs)：开局后第一帧（可操作时）扣款或登记免费；同一局只记一次（run.energyDone 跟快照走，续局 / 复活不再扣）
+//   - costFor(n)：没通关过的关 0；这张图今天还没通关过 0；其余 10（负责人 12-24，config/farm.js）
+//   - deal(n)：这一局的条件 { why, cost, mul }：free 今天第一次（碎片 ×2）/ first 没通关过的关 / paid 扣能量 / none 能量不够（不掉碎片，照样能打）
+//   - charge(gs)：开局后第一帧（可操作时）按 deal 扣款，定下 run.loot（systems/farm.js）；同一局只记一次（run.energyDone 跟快照走，续局 / 复活不再扣）
 //   - refund(gs)：扣过费的主线局最终战败（不再复活）返 5，最多补到上限；免费局、胜利、主动放弃、通关后无尽死亡都不返；同一局只返一次
 //   - T-041 战败登记：死亡时（结算页还能复活）在 charge 上记 defeat（和清快照同一次写盘）；复活立刻取消；
 //     结算页被关掉（重启后这一局已没法复活）→ 下次进主菜单 settleDefeat 补返一次。没有登记的（普通中断、无快照）不推断战败
@@ -18,14 +20,16 @@
  * @feature ES-ENERGY-01
  * @owner Claude（主要开发者，直接推 main；设计 Codex）
  * @status REVIEW
- * @contract 见文件头；零能量时独立无尽 / 训练场 / 免费关卡仍可进
+ * @contract 见文件头；零能量时所有关卡仍可进（要扣能量的关不掉碎片）
  * @depends systems/save, GameScene.step / settle, MenuScene.startStage
  * @verify tools/test/check-energy.mjs
  * @evidence pending
  * @completed pending
  */
 import { ENERGY } from '../config/energy.js';
+import { FARM, dropsOf, mapOf } from '../config/farm.js';
 import { Save } from './save.js';
+import { Daily } from './daily.js';
 
 const MONO_TOL = 2000; // 墙上时间和单调时间差超过 2 秒才算改了时间
 
@@ -129,33 +133,60 @@ export const Energy = {
     return this.nextIn(now) + (need - v - 1) * ENERGY.regenMs;
   },
 
-  freeUsed(n) {
-    const b = Save.best(n);
-    return !!(this.data().free[n] || (b && b.cleared));
+  today() { return Daily.key(this.now()); },
+
+  // 今天的免费记录；日期往后走才换新的（把手机时间往回拨不会多给）
+  daily() {
+    const e = this.data(), day = this.today();
+    if (!e.daily || typeof e.daily !== 'object' || !e.daily.used || day > e.daily.day) e.daily = { day, used: {} };
+    return e.daily;
+  },
+
+  // 第 n 关所在的那张图，今天的免费次数还在不在
+  freeToday(n) { return !this.daily().used[mapOf(n)]; },
+
+  // 用掉 day 那天的免费次数（通关或直接领）；跨了零点的旧局不占新一天的次数。返回是否用成
+  useFree(n, day = this.daily().day) {
+    const d = this.daily(), i = mapOf(n);
+    if (day !== d.day) return day < d.day; // 昨天开的局：昨天那次照算
+    if (d.used[i]) return false;
+    d.used[i] = 1;
+    Save.markDirty();
+    return true;
+  },
+
+  // 这一关现在开战的条件
+  deal(n) {
+    const b = Save.best(n), cost = this.costFor(n);
+    if (cost > 0) return this.value >= cost ? { why: 'paid', cost, mul: 1 } : { why: 'none', cost, mul: 0 };
+    return this.freeToday(n) ? { why: 'free', cost: 0, mul: FARM.freeMul } : { why: b && b.cleared ? 'paid' : 'first', cost: 0, mul: 1 };
   },
 
   // 这一关这次开战要扣多少
   costFor(n) {
     if (!ENERGY.enabled) return 0;
-    const b1 = Save.best(1);
-    if (!(b1 && b1.cleared) && n === 1) return 0; // 第一关首通前不限重试
-    if (!this.freeUsed(n)) return 0;              // 新关卡编号首次开战免费
+    const b = Save.best(n);
+    if (!(b && b.cleared) || this.freeToday(n)) return 0;
     return ENERGY.cost;
   },
 
-  canStart(n) { return this.costFor(n) <= this.value; },
+  canStart(n) { return this.costFor(n) <= this.value; }, // 够不够掉碎片（不够也能开战）
+
+  // 能量不够时今天还要不要先问一声
+  get noAsk() { return this.data().noAsk === this.today(); },
+  skipAsk() { this.data().noAsk = this.today(); Save.markDirty(); },
 
   // 开局后第一帧：扣款或登记免费。主线正常开局才算（训练场 / 独立无尽 / 每日挑战 / 续局都不扣）
   charge(gs) {
     const run = gs.run;
     if (run.energyDone) return null;
     run.energyDone = true;
-    if (gs.trial || gs.solo || gs.daily || gs.resumeSnap || !ENERGY.enabled) return null;
+    if (gs.trial || gs.solo || gs.daily || gs.resumeSnap) return null;
     const n = gs.stageN;
-    const cost = this.costFor(n);
     const e = this.data();
     this.sync();
-    if (cost === 0 && n !== 1 && !this.freeUsed(n)) e.free[n] = 1; // 登记首战免费（第一关首通前不登记，通关后才开始收费）
+    const deal = this.deal(n), cost = deal.why === 'paid' ? deal.cost : 0;
+    run.loot = { why: deal.why, mul: deal.mul, day: this.today(), els: dropsOf(gs.stage), got: {}, turn: 0 };
     if (cost > 0) {
       const wasFull = e.value >= ENERGY.max;
       e.value = Math.max(0, e.value - cost);

@@ -24,7 +24,7 @@ export class PickupSystem {
       return it;
     }, 10);
     this.pool.name = 'pickups';
-    this.list = Object.entries(PICKUPS).filter(([, def]) => def.weight > 0).map(([id, def]) => ({ id, def, weight: def.weight }));
+    this.list = Object.entries(PICKUPS).filter(([id, def]) => def.weight > 0 && !(id === 'magnet' && xp.auto)).map(([id, def]) => ({ id, def, weight: def.weight }));
     this.label = scene.add.text(0, 0, '', {
       fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff', stroke: '#0a0814', strokeThickness: 5,
     }).setOrigin(0.5).setDepth(DEPTH.damageText + 2).setVisible(false).setPadding(12);

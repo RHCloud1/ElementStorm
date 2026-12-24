@@ -71,6 +71,22 @@ for (const fused of [false, true]) {
 
 // 2) 黑洞：一只单独的怪挡在路上（离主角 150），远处 400 有一堆怪（最密）。小球应在单独那只怪处展开；
 //    视界外的怪不被吸，视界内的被吸进去
+report.core = await page.evaluate(() => { // 身体碰到中间的黑洞实体才被吸；外圈（包括上下没有吸积盘的地方）只受伤、不被拉（负责人 12-24）
+  const gs = window.__ES.scene.getScene('Game');
+  window.__reset(['voidorb']);
+  const v = gs.weapons.owned.get('voidorb'), px = gs.player.x, py = gs.player.y;
+  v.timer = 1e9;
+  v.spawn(0, px + 300, py);
+  let b = null; v.pool.forEachActive((x) => { b = x; });
+  b.x = b.tx; b.y = b.ty; b.vx = 0; b.vy = 0; b.r = 120;
+  v.open(b);
+  b.age = 1; b.life = b.maxLife = 30;
+  const h = b.r * v.def.horizon, R = 20;
+  const mk = (ang, d) => { const e = gs.enemies.spawn('slime', b.x + Math.cos(ang) * d, b.y + Math.sin(ang) * d, 1e6); e.speed = 0; e.radius = R; return { e, x: e.x, y: e.y, hp: e.hp }; };
+  const all = { touch: mk(0.4, h * 0.35 + R - 4), ring: mk(2, h * 0.35 + R + 10), above: mk(-Math.PI / 2, h * 0.7) };
+  for (let i = 0; i < 8; i++) gs.update(0, 33);
+  return Object.fromEntries(Object.entries(all).map(([k, q]) => [k, { moved: +Math.hypot(q.e.x - q.x, q.e.y - q.y).toFixed(1), hurt: Math.round(q.hp - q.e.hp) }]));
+});
 report.hole = await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
   window.__reset(['voidorb']);
@@ -80,9 +96,9 @@ report.hole = await page.evaluate(() => {
   const mk = (x, y) => { const e = gs.enemies.spawn('slime', x, y, 1e6); e.speed = 0; return e; };
   const first = mk(px + 150, py);
   for (let i = 0; i < 10; i++) mk(px + 400 + (Math.random() - 0.5) * 40, py + (Math.random() - 0.5) * 40);
-  // 在单独那只怪附近放两只"见证者"：一只在视界内（30 像素），一只在视界外（视界 + 50）
+  // 在单独那只怪附近放两只"见证者"：一只身体碰得到黑洞实体，一只在视界外（视界 + 50）
   const h = v.stats.radius * v.area * v.def.horizon;
-  const inside = mk(px + 150, py + 30);
+  const inside = mk(px + 150, py + 12);
   const outside = mk(px + 150, py + h + 50);
   const out0 = { x: outside.x, y: outside.y };
   let openAt = null;
@@ -160,6 +176,8 @@ A(report.earth && report.earth.sounds.includes('quake'), '岩盾应播放震地�
 A(report.frostEarth && report.frostEarth.sounds.includes('icequake') && report.frostEarth.array, '冻土应播放冰震音效并显示玄冰阵');
 const H = report.hole;
 A(H && H.openAt && H.openAt.x > 95 && H.openAt.x < 165 && Math.abs(H.openAt.y) < 30, `黑洞应在碰到的第一只怪（150, 0）处展开：${JSON.stringify(H && H.openAt)}`);
+const Q = report.core;
+A(Q && Q.touch.moved > 1.5 && Q.ring.moved < 1 && Q.above.moved < 1 && Q.ring.hurt > 0 && Q.above.hurt > 0, `碰到黑洞实体才被吸，外圈只受伤：${JSON.stringify(Q)}`);
 A(H && H.outsideMoved <= 2, `视界外的怪不应被吸：${JSON.stringify(H)}`);
 A(H && H.insideDist !== null && H.insideDist < 32, `视界内的怪应被吸到中心：${JSON.stringify(H)}`);
 const T = report.tempest;

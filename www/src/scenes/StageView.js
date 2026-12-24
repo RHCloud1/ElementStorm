@@ -1,17 +1,19 @@
 // 全部关卡（ES-HUB-01）：主界面底栏「关卡」或关卡卡片进来。一页 7 张 = 七个世界，第二页起是「噩梦」循环；点已解锁的卡片直接开战。
-// 每张写元素环境、出没的怪、关底、星级和这次开战要多少能量；没解锁的压暗、写解锁条件。灾变只作用于主线，所以开关也放在这页右上。
+// 每张写元素环境、今天的敌情、出没的怪、关底、星级和这次开战要多少能量；没解锁的压暗、写解锁条件。灾变只作用于主线，所以开关也放在这页右上。
 // 测试脚本：s.cards（容器，带 energyCost）、s.page / s.maxPage / s.drawPage()。
 import { GAME_WIDTH as W, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { stageAt, biasText, starText } from '../config/stages.js';
 import { ENEMIES } from '../config/enemies.js';
+import { intelFor } from '../config/intel.js';
 import { ENERGY } from '../config/energy.js';
 import { calamityOpen } from '../config/calamity.js';
 import { Save } from '../systems/save.js';
+import { Energy } from '../systems/energy.js';
 import { formatTime } from '../core/math.js';
 import { landscape, panel } from './StormTitle.js';
 import { hubIcon } from './hub-icons.js';
-import { cssOf, readable, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton } from './hub-kit.js';
+import { cssOf, readable, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton, intelChip } from './hub-kit.js';
 
 const CARD_W = 660;
 const CARD_H = 128;
@@ -87,7 +89,11 @@ function stageCard(s, x, y, st, open, i) {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: readable(accent),
     }).setOrigin(0, 0.5));
     const foes = st.enemies.map((id) => ENEMIES[id]?.name).filter(Boolean).join('、');
-    parts.push(s.add.text(left + 187, 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
+    // 今天开局来哪一类怪（ES-INTEL-01），放在这一行最前面
+    const intel = intelFor(st.n, !!(best && best.cleared), Energy.today());
+    const chip = intel ? intelChip(s, left + 187, 36, intel) : null;
+    if (chip) parts.push(chip);
+    parts.push(s.add.text(left + 187 + (chip ? chip.w + 10 : 0), 36, `出没：${foes}　关底：${ENEMIES[st.bosses[st.bosses.length - 1].id].name}`, {
       fontFamily: FONT, fontSize: '20px', color: '#bbc8dd',
     }).setOrigin(0, 0.5));
     const tag = best && best.cleared ? starText(best.stars || 1) : best ? `最好 ${formatTime(best.time)}` : ''; // 3 星评价（ES-STAR-01）
@@ -102,7 +108,7 @@ function stageCard(s, x, y, st, open, i) {
     // 主线能量（T-013）：这次开战扣多少，放在标题行星级左边
     if (ENERGY.enabled) {
       const cost = s.costOf(st.n);
-      parts.push(s.add.text(right, -38, cost.label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: cost.color }).setOrigin(1, 0.5));
+      parts.push(s.add.text(right, -38, cost.short, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: cost.color }).setOrigin(1, 0.5));
       c.energyCost = cost.cost; // 测试读取
     }
   } else {

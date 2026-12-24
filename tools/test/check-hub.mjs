@@ -105,6 +105,7 @@ try {
     S.data.unlocked = 6; S.data.lastStage = 5; S.data.soloBest = 754; S.data.gold = 2680; S.data.cores = 34;
     for (const [n, stars] of [[1, 3], [2, 3], [3, 2], [4, 1], [5, 2]]) S.data.best[n] = { cleared: true, time: 400, kills: 900, stars };
     S.setRun(null, true); S.flush();
+    for (const n of [1, 2, 3, 4]) window.__EN.useFree(n); // 今天的免费用掉四张图，第 5 关还在
     window.__ES.scene.getScene('Menu').scene.restart();
   });
   await page.waitForTimeout(100);
@@ -141,7 +142,7 @@ try {
   await shot('stages');
   await checkTexts('关卡列表', 'Menu');
   R.stages = await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { open: m.cards.filter((c) => c.type === 'Container' && c.input).length, costs: m.cards.slice(0, 7).map((c) => c.energyCost ?? null) }; });
-  A(R.stages.open === 6 && R.stages.costs.join() === '10,10,10,10,10,0,', `关卡列表七张、六张能点 ${JSON.stringify(R.stages)}`);
+  A(R.stages.open === 6 && R.stages.costs.join() === '10,10,10,10,0,0,', `关卡列表七张、六张能点 ${JSON.stringify(R.stages)}`);
   A(await back() === true, '关卡列表按返回');
   await home();
 
@@ -154,6 +155,11 @@ try {
   await tapOn('Menu', 's.sideBtns.daily');
   await page.waitForTimeout(150);
   await shot('daily');
+  await back();
+  await tapOn('Menu', 's.sideBtns.farm');
+  await page.waitForTimeout(150);
+  await shot('farm');
+  await checkPanel('今日材料');
   await back();
   await tapOn('Menu', 's.sideBtns.calamity');
   await page.waitForTimeout(150);
@@ -246,7 +252,7 @@ try {
   await tapOn('Menu', 's.fightBtn');
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && g.run.energyDone; }, null, { timeout: 15000, polling: 50 });
   R.fight = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { stage: g.stage.n, energy: window.__EN.value, hero: g.player.sprite.texture.key, h: Math.round(g.player.sprite.displayHeight) }; });
-  A(R.fight.stage === picked && picked === 5 && R.fight.energy === e0 - 10, `出战开第 ${picked} 关 ${JSON.stringify(R.fight)}，原 ${e0}`);
+  A(R.fight.stage === picked && picked === 5 && R.fight.energy === e0, `出战开第 ${picked} 关（今天免费，不扣能量）${JSON.stringify(R.fight)}，原 ${e0}`);
 
   A(R.fight.hero === 'w-player-thunderwalker' && Math.abs(R.fight.h - 86) <= 6, `战场上的主角是换了袍子的雷行者 ${JSON.stringify(R.fight)}`);
   await page.waitForTimeout(600);
@@ -272,7 +278,7 @@ try {
   await leaveGame();
 
   // ---- 能量不够弹窗只弹一次；关掉以后再回主界面不会自己冒出来 ----
-  await page.evaluate(() => { window.__S.setRun(null, true); const e = window.__EN.data(); e.value = 3; e.at = Date.now(); e.last = e.at; e.gap = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { energyShort: 5 }); });
+  await page.evaluate(() => { window.__S.setRun(null, true); window.__EN.useFree(5); const e = window.__EN.data(); e.value = 3; e.at = Date.now(); e.last = e.at; e.gap = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { energyShort: 5 }); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu').energyDialog, null, { timeout: 8000, polling: 50 });
   await settle();
   await shot('energy');

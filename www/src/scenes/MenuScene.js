@@ -7,17 +7,20 @@ import { HEX, CSS } from '../config/palette.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { ENERGY } from '../config/energy.js';
 import { calamityOf } from '../config/calamity.js';
+import { dropsOf } from '../config/farm.js';
+import { stageAt } from '../config/stages.js';
 import { equippedMain } from '../config/mains.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Farm } from '../systems/farm.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
 import { settleOrphan } from '../systems/endless-rewards.js';
 import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
-import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, confirmPanel } from './hub-panels.js';
+import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -83,12 +86,15 @@ export class MenuScene extends Phaser.Scene {
     drawAction(this);
   }
 
-  // 这一关开战要多少能量：{ cost, enough, label, color }
+  // 这一关开战的条件（Energy.deal）：{ why, cost, enough, label 出战按钮上的整句, short 卡片上的短句, color }
   costOf(n) {
-    const cost = Energy.costFor(n), enough = cost <= Energy.value;
-    const b1 = n === 1 && Save.best(1); // 第 1 关通关前不限次数
-    const free = n > 1 ? '首战免费' : b1 && !b1.cleared ? '免费重试' : '免费';
-    return { cost, enough, label: cost > 0 ? `能量 ${cost}` : free, color: cost > 0 ? (enough ? '#8fe6ff' : '#ff9a8a') : '#9fe8a8' };
+    const { why, cost, mul } = Energy.deal(n), b1 = Save.best(1);
+    const loot = `${dropsOf(stageAt(n)).map((el) => this.names[el]).join('')}碎片`;
+    const [label, short, color] = n === 1 && !(b1 && b1.cleared) ? ['免费', '免费', '#9fe8a8'] // 第一次玩：先不提碎片
+      : why === 'free' ? [`今日免费 · ${loot} ×${mul}`, '今日免费', '#9fe8a8']
+        : why === 'none' ? ['能量不足 · 不掉碎片', '能量不足', '#ff9a8a']
+          : cost ? [`能量 ${cost} · ${loot}`, `能量 ${cost}`, '#8fe6ff'] : [`免费 · ${loot}`, '免费', '#9fe8a8'];
+    return { why, cost, enough: why !== 'none', label, short, color };
   }
 
   // 主界面 ↔ 全部关卡
@@ -128,27 +134,29 @@ export class MenuScene extends Phaser.Scene {
     if (s.lastExhaustDay && s.lastExhaustDay !== d && s.lastRevisitDay !== d) { s.revisits = (s.revisits || 0) + 1; s.lastRevisitDay = d; Save.markDirty(); }
   }
 
-  // 能量不够开这一关：说明还差多少、多久恢复；默认给「免费挑战无尽」（已开放时）
-  // T-049：弹窗开着时每秒（和切回前台时）按当前时间刷新能量、倒计时；够了出现「继续挑战」，要玩家自己点。一个弹窗只认一次操作
+  // 能量不够开这一关（负责人 12-24：能量用完还能继续打，只是不掉碎片）：说明还差多少、多久恢复；「照样开战」今天选过一次就不再问；
+  // 也可以去无尽（已开放时）。T-049：弹窗开着时每秒（和切回前台时）按当前时间刷新；够了「照样开战」换成「继续挑战」。一个弹窗只认一次操作
   showEnergyShort(n) {
     if (this.energyDialog) return;
     const s = Save.data.energyStats || (Save.data.energyStats = {});
     s.exhausted = (s.exhausted || 0) + 1;
     s.lastExhaustDay = today();
     Save.markDirty();
-    const { layer, cx, cy } = dialogFrame(this, 470, '元素能量不足', { w: 640, color: 0x5cc8ff, titleColor: '#8fe6ff' });
+    const { layer, cx, cy } = dialogFrame(this, 580, '元素能量不足', { w: 640, color: 0x5cc8ff, titleColor: '#8fe6ff' });
     this.energyDialog = layer;
-    const t2 = this.add.text(cx, cy - 86, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    // 还差多少一眼看得出的进度条；够了就换成「继续挑战」
+    const t2 = this.add.text(cx, cy - 134, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiText, align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+    // 还差多少一眼看得出的进度条
     const bar = this.add.graphics();
-    const barText = this.add.text(cx, cy + 32, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setStroke('#0a1226', 5);
+    const barText = this.add.text(cx, cy - 26, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setStroke('#0a1226', 5);
     layer.add([t2, bar, barText]);
     let done = false;
     const once = (fn) => () => { if (done) return; done = true; fn(); };
-    const mk = (x, y, w, label, color, fn) => {
+    const mk = (x, y, w, label, color, fn, sub = '') => {
       const b = this.add.container(x, y);
       const bg = panel(this, w, 84, 0x182240, 1, 20).setStrokeStyle(2, color, 1);
-      b.add([bg, this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5)]).setSize(w, 84).setInteractive({ useHandCursor: true });
+      b.add([bg, this.add.text(0, sub ? -13 : 0, label, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: cssOf(color) }).setOrigin(0.5)]);
+      if (sub) b.add(this.add.text(0, 21, sub, { fontFamily: FONT, fontSize: '19px', color: '#c9d4ee' }).setOrigin(0.5));
+      b.setSize(w, 84).setInteractive({ useHandCursor: true });
       this.tapper(b, fn, bg, color);
       layer.add(b);
       return b;
@@ -160,14 +168,16 @@ export class MenuScene extends Phaser.Scene {
       const wait = Energy.timeFor(cost);
       const ready = v >= cost;
       const per = Math.round(ENERGY.regenMs / 60000);
-      t2.setText(`第 ${n} 关需要 ${cost} 点，现在 ${v}/${ENERGY.max}\n${ready ? '能量够了，点「继续挑战」开战' : `每 ${per} 分钟恢复 1 点，约 ${mmss(wait)} 后可以开战`}\n独立无尽、训练场和没打过的新关卡不耗能量`);
-      bar.clear().setVisible(!ready).fillStyle(0x0a1226, 1).fillRoundedRect(cx - 230, cy + 15, 460, 34, 17).fillStyle(0x2f8fd8, 1);
-      if (v > 0) bar.fillRoundedRect(cx - 227, cy + 18, Math.max(28, 454 * Math.min(1, v / Math.max(1, cost))), 28, 14);
-      bar.lineStyle(2, 0x5cc8ff, 0.9).strokeRoundedRect(cx - 230, cy + 15, 460, 34, 17);
-      barText.setText(`${v} / ${cost}`).setVisible(!ready);
-      if (ready !== go.visible) {
-        go.setVisible(ready);
-        if (ready) go.setInteractive({ useHandCursor: true }); else go.disableInteractive();
+      t2.setText(`第 ${n} 关要 ${cost} 点能量才掉碎片，现在 ${v}/${ENERGY.max}\n${ready ? '能量够了，点「继续挑战」开战' : `每 ${per} 分钟恢复 1 点，约 ${mmss(wait)} 后够一次`}\n每张图每天第一次通关、没通关过的关都不用能量`);
+      const k = Math.min(1, v / Math.max(1, cost));
+      bar.clear().fillStyle(0x0a1226, 1).fillRoundedRect(cx - 230, cy - 43, 460, 34, 17).fillStyle(ready ? 0x3fa86a : 0x2f8fd8, 1);
+      if (v > 0) bar.fillRoundedRect(cx - 227, cy - 40, Math.max(28, 454 * k), 28, 14);
+      bar.lineStyle(2, ready ? 0x7fe0a0 : 0x5cc8ff, 0.9).strokeRoundedRect(cx - 230, cy - 43, 460, 34, 17);
+      barText.setText(`${v} / ${cost}`);
+      for (const [b, on] of [[go, ready], [force, !ready]]) {
+        if (on === b.visible) continue;
+        b.setVisible(on);
+        if (on) b.setInteractive({ useHandCursor: true }); else b.disableInteractive();
       }
       this.energyShortInfo = { n, cost, value: v, wait: Math.round(wait / 1000), ready }; // 测试读取
     };
@@ -179,17 +189,18 @@ export class MenuScene extends Phaser.Scene {
       this.energyTimers = (this.energyTimers || 1) - 1; // 测试读取：开着的弹窗计时器数
       layer.destroy();
       this.energyDialog = null;
-      this.energyGoBtn = null;
+      this.energyGoBtn = this.energyForceBtn = null;
     };
     this.energyTimers = (this.energyTimers || 0) + 1;
     this.game.events.on('visible', refresh); // 切回前台立刻刷新
     this.events.once('shutdown', close);
-    const go = this.energyGoBtn = mk(cx, cy + 32, 420, `继续挑战第 ${n} 关`, HEX.gold, once(() => { s.resumed = (s.resumed || 0) + 1; Save.markDirty(); close(); this.startStage(n); }));
+    const go = this.energyGoBtn = mk(cx, cy + 58, 420, `继续挑战第 ${n} 关`, HEX.gold, once(() => { s.resumed = (s.resumed || 0) + 1; Save.markDirty(); close(); this.startStage(n); }));
     go.setVisible(false).disableInteractive();
+    const force = this.energyForceBtn = mk(cx, cy + 58, 420, '照样开战', HEX.gold, once(() => { s.forced = (s.forced || 0) + 1; Energy.skipAsk(); close(); this.startStage(n); }), '这一局不掉碎片，今天不再问');
     const solo = this.soloOpen();
     this.energyCancel = once(() => { s.cancel = (s.cancel || 0) + 1; Save.markDirty(); close(); }); // 「取消」和安卓返回键
-    this.energyCancelBtn = mk(solo ? cx + 145 : cx, cy + 146, 260, '取消', 0xc9d4ee, this.energyCancel);
-    this.energyEndlessBtn = solo ? mk(cx - 145, cy + 146, 260, '免费挑战无尽', HEX.uiAccent, once(() => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); })) : null;
+    this.energyCancelBtn = mk(solo ? cx + 145 : cx, cy + 176, 260, '取消', 0xc9d4ee, this.energyCancel);
+    this.energyEndlessBtn = solo ? mk(cx - 145, cy + 176, 260, '免费挑战无尽', HEX.uiAccent, once(() => { s.toEndless = (s.toEndless || 0) + 1; Save.markDirty(); close(); this.startSolo(); })) : null;
     refresh();
   }
 
@@ -223,8 +234,8 @@ export class MenuScene extends Phaser.Scene {
   // 选关 → 用装备的主武器直接开局。有进行中的一局时先确认放弃。main：测试用，指定主武器（跳过解锁检查）
   startStage(n, force = false, main = null) {
     if (this.picked) return;
-    // T-013：能量不够 → 说明 + 免费挑战无尽（先查，免得放弃了进行中的一局却开不了；真正扣款在开局第一帧，取消选关不扣）
-    if (!Energy.canStart(n)) {
+    // T-013：能量不够 → 先说明这一局不掉碎片（今天选过「照样开战」就不再问；真正扣款在开局第一帧，取消选关不扣）
+    if (!Energy.canStart(n) && !Energy.noAsk) {
       this.showEnergyShort(n);
       return;
     }
@@ -270,6 +281,16 @@ export class MenuScene extends Phaser.Scene {
   openDaily() { this.openPanel(dailyPanel); }
 
   openSolo() { this.openPanel(endlessPanel); }
+
+  openFarm() { this.openPanel(farmPanel); }
+
+  // 今日材料领过以后：红点和出战按钮上的花费跟着变
+  farmClaimed() {
+    if (this.view !== 'home') return;
+    const { dot } = this.sideBtns.farm;
+    if (dot) dot.setVisible(Farm.ready());
+    drawAction(this);
+  }
 
   closeSettings() {
     if (!this.settingsLayer) return;

@@ -1,9 +1,9 @@
 // T-013 主线元素能量（Codex D18 §2）：
-//   - 新档 100/100；第一关首通前不限重试（不扣、不返）；首通后第一关重玩扣 10；新关卡第一次开战免费（只一次）
+//   - 新档 100/100；没通关过的关一直免费（不扣、不返）；每张图每天第一次通关免费，用掉以后再打扣 10（负责人 12-24；碎片那一半在 check-farm）
 //   - 扣款在开局第一帧（可操作时），取消选关不扣；续局（保存退出再继续）、复活不再扣
 //   - 扣过费的主线局最终战败返 5（结算页提示，离开结算页才返；复活不返）；免费局、主动放弃、胜利、通关后无尽死亡不返
 //   - 恢复：每 6 分钟 1 点，359 / 360 秒边界，保留余量，离线补到上限后不存时间，时钟回拨不倒扣不多发
-//   - 不够 10 点：选关弹说明（还差多久）+「免费挑战无尽」；没打过的新关、训练场、独立无尽照样能进；结算页重试不够时回主菜单弹说明
+//   - 不够 10 点：选关弹说明（还差多久）+「照样开战」（不掉碎片）/「免费挑战无尽」；没通关过的关、训练场、独立无尽照样能进；结算页重试不够时回主菜单弹说明
 //   - 耗尽统计：耗尽次数、转无尽、次日回访
 //   截图 energy-menu.png（关卡卡片上的花费）、energy-short.png（能量不足）
 // 用法（CI：tools/test/ci.sh）：node check-energy.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
@@ -61,17 +61,23 @@ try {
   await toMenu();
   report.s1.menu = await val();
 
-  // 第一关首通 → 第一关重玩 10、第二关首战免费
-  await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
+  // 第一关通关：今天那次免费还没用 → 0；用掉以后 10；第二关没通关过 → 0
+  report.costs0 = await page.evaluate(() => { window.__S.record(1, { time: 400, kills: 10, cleared: true, stars: 1 }); const E = window.__EN, c = E.costFor(1); return [c, E.useFree(1), E.useFree(1), E.costFor(1)]; });
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/energy-menu.png` });
   report.costs = await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { c1: m.cards[0].energyCost, c2: m.cards[1].energyCost, text: m.energyText && m.energyText.text }; });
 
-  // 第二关首战：免费；放弃不返
+  // 第二关没通关过：打几次都免费
   await play(2);
-  report.s2free = { after: await val(), free: await page.evaluate(() => !!window.__EN.data().free[2]) };
+  report.s2free = { after: await val() };
   await toMenu();
+  await play(2);
+  report.s2free.again = await val();
+  await toMenu();
+  // 通关过、今天的免费也用掉了 → 每次 10
+  await page.evaluate(() => { window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__EN.useFree(2); });
   // 第二关重试：扣 10；死 → 提示返 5；复活（不返）；再死 → 离开结算页返 5
   const v0 = await val();
   await play(2);
@@ -126,7 +132,7 @@ try {
     return r;
   });
 
-  // 不够 10 点：说明 + 免费挑战无尽；新关首战免费照样能进
+  // 不够 10 点：说明 + 免费挑战无尽；没通关过的关照样免费进
   await page.evaluate(() => { const e = window.__EN.data(); e.value = 5; e.at = Date.now(); e.last = e.at; e.gap = null; window.__S.record(2, { time: 400, kills: 10, cleared: true, stars: 1 }); window.__ES.scene.getScene('Menu').cards = null; window.__ES.scene.getScene('Menu').scene.start('Menu', { view: 'stages' }); }); // 场景复用实例：清掉旧卡片再等新的
   await menuUp();
   report.short = await page.evaluate(() => {
@@ -171,8 +177,9 @@ A(F.value === 100 && F.card1 === 0, '新档 100/100，第一关首通前免费')
 const S1 = report.s1 || {};
 A(S1.after === 100 && S1.go && S1.go.line === null && S1.menu === 100, '第一关首通前：不扣、结算页不提示返还');
 const C = report.costs || {};
-A(C.c1 === 10 && C.c2 === 0 && C.text && C.text.startsWith('能量 100/100'), `首通后：第一关 10、第二关首战免费，主菜单显示能量（${JSON.stringify(C)}）`);
-A(report.s2free && report.s2free.after === 100 && report.s2free.free, '第二关首战免费并登记');
+A(report.costs0 && report.costs0.join() === '0,true,false,10', `今天的免费只有一次 ${report.costs0}`);
+A(C.c1 === 10 && C.c2 === 0 && C.text && C.text.startsWith('能量 100/100'), `首通后：第一关 10、第二关免费，主菜单显示能量（${JSON.stringify(C)}）`);
+A(report.s2free && report.s2free.after === 100 && report.s2free.again === 100, `没通关过的关打几次都免费 ${JSON.stringify(report.s2free)}`);
 const S2 = report.s2 || {};
 A(S2.charged === 10, `重试扣 10（${S2.charged}）`);
 A(S2.go1 && S2.go1.line && S2.go1.line.includes('+5'), '战败结算页提示离开时返 5');
@@ -189,7 +196,7 @@ A(G.back === 40 && G.backAt, '时钟回拨：不倒扣、不多发、基准不�
 const SH = report.short || {};
 A(SH.c2 === 10 && SH.c3 === 0 && SH.dialog && !SH.picked && SH.endlessBtn && SH.info && SH.info.cost === 10 && SH.info.value === 5 && SH.info.wait > 0, `不够 10 点：弹说明、不开局，默认给免费无尽（${JSON.stringify(SH.info)}）`);
 A(SH.solo && SH.solo.value === 5 && SH.solo.stats.exhausted >= 1 && SH.solo.stats.toEndless === 1, '转无尽：不耗能量，统计记下');
-A(SH.stage3 === true && SH.stage3Value === 5, '没打过的新关首战免费照样能进');
+A(SH.stage3 === true && SH.stage3Value === 5, '没通关过的关照样免费进');
 A(SH.trialValue === 5, '训练场不扣');
 A(SH.retryDialog === true, '结算页重试能量不够 → 回主菜单弹说明');
 A(report.revisit === 1, '耗尽后次日回访记一次');

@@ -130,7 +130,7 @@ try {
     const d0 = Math.hypot(e4.x - b.x, e4.y - b.y);
     gs.update(0, 33);
     const d1 = Math.hypot(e4.x - b.x, e4.y - b.y);
-    vo.tighten(b, 200);
+    vo.tighten(b, 260); // 实体半径 260 × 0.35 = 91，离 100 的怪身体碰得到
     const d2 = Math.hypot(e4.x - b.x, e4.y - b.y);
     r.voidorb = { d0, d1, d2, inner: vo.mod('innerPullMul', 1), tightens: vo.tightens };
     // 土「磐心」：被撞一次一层，最多三层（×0.92³），3 秒后逐层掉

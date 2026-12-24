@@ -156,6 +156,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `daily.js` | 每日挑战（ES-MODE-01）：`Daily.of(日期键)` → 关卡 / 起始元素 / 灾变 / 种子；`Daily.settle` 记当天最好成绩、首通发奖励。GameScene 看 `this.daily`（和 `solo` 一样跳过主线结算 / 能量）。 |
 | `perf.js` | 性能监控（ES-PERF-03）：`gs.perf.summary()`；测试版暂停菜单开 HUD 面板。性能相关的预算 / 降频 / 合并分别在 `reactions.areaOk`、`enemy-manager.update`（镜头外）、`combat.showNumber`（同一只怪 0.2 秒内合并）。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
+| `energy.js` / `farm.js` | 能量和每日材料（ES-FARM-01，数值在 `config/farm.js`）：`Energy.deal(n)` 给出这一关花多少能量、掉不掉碎片（`free` 今天第一次 ×2 / `first` 没通关过 / `paid` 花能量 / `none` 不够）；开局第一帧 `Energy.charge` 写进 `run.loot`；`Farm.onKill` 记精英 / 首领掉的，`Farm.settle` 通关才入账，`Farm.claim` 三星直接领。碎片存 `Save.data.shards`，研修 6 级以后用。 |
 | `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
 | `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
 | `status.js` / `reactions.js` / `traits.js` / `buildup.js` | 依次是：元素状态（灼烧、潮湿、寒冷、冻结、感电、中毒、眩晕、击飞）、8 种反应、命中特性（土的眩晕乘 `traits.stunMul`）、累积条满了触发的效果。 |
@@ -273,6 +274,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - Boss 技能在 `config/bosses.js BOSS_SKILLS`，类型有 `ring`、`bolts`、`blink`、`pull`、`chill`、`enrage`，执行在 `systems/bosses.js`。
 - 关卡在 `config/stages.js`：地面贴图、氛围粒子、刷怪表、倍率、Boss 时间表、`elementBias`。
 - 刷怪位置：`config/enemies.js SPAWN`——贴着屏幕边外 60 像素刷（精英 90、首领 150），走远了超过 320 像素就挪回边上（`Spawner.edgePoint` / `recycle`）。
+- 敌情（ES-INTEL-01，`config/intel.js`）：主线每一局开头 90 秒 + 中段一波换成同一类怪（虫潮 / 重甲 / 突袭），开战前写在主界面和关卡卡片上。`applyIntel(stage, id)` 只换刷怪表，每秒总经验和原来一样；这一局是哪一类存在 `run.intel`（续局沿用）。这几段出来的小怪「怕」`INTEL[id].fit` 里的元素（`e.fears`，`combat.damage` 里 × `weak`，怪自己的抗性不低于 1 再乘；精英、首领不吃）。各地图出什么怪在 `CAST`。改完跑 `check-intel` 和 `balance.yml -f groups=intel`；调数时在 ids 里写 `voidorb.armor@weak=1.5@thick=2`，不改代码就能并排比几组数。
+- **会突进的怪**（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 20 秒不出，90 秒内场上最多 2 只、隔 8 秒一只，精英也不用它们（`DASH`，`Spawner.draw`）。负责人要求，新增这类怪时 `behavior.type` 要写对，`isDasher` 才认得。
 - 通关：关底首领倒下后停止刷怪，**清完场上的怪才算通关**（`systems/sweep.js`，ES-SWEEP-01）；HUD 首领血条换成「剩下的敌人」。
 - 新怪要有元素抗性或弱点，并在开局横幅里预告。
 

@@ -213,11 +213,18 @@ export class Combat {
       const mm = MATERIALS[e.def.material] && MATERIALS[e.def.material].mul[fxEl];
       if (mm !== undefined && !(mm < 1 && e.rustT > 0)) mul = mm;
     }
+    const fear = !!(e.fears && fxEl && e.fears.fit.includes(fxEl)); // 敌情（ES-INTEL-01）：这一类怪怕它，自己的抗性不算
+    if (fear) mul = Math.max(1, mul ?? 1);
     if (mul !== undefined) {
       elMul = mul;
       if (e.boss && elMul < BOSS_RESIST_FLOOR) elMul = BOSS_RESIST_FLOOR; // 设计指导 v2 D10：Boss 不接近免疫任何元素
       amount *= elMul;
       this.noteElementMul(e, elMul);
+    }
+    if (fear) {
+      amount *= e.fears.weak;
+      const now = this.scene.time.now;
+      if (now - (this.fearAt || 0) > 2500) { this.fearAt = now; this.showReaction(e, WEAK_NOTE); } // 一群怪一起怕：全场隔 2.5 秒提示一次
     }
     // 精英词缀「元素护盾」（systems/affixes.js）：对一种元素只受 40% 伤害
     if (fxEl && e.wardEl === fxEl) {

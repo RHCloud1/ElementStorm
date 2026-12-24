@@ -8,6 +8,8 @@ import { formatTime } from '../core/math.js';
 import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
+import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { shardTex } from '../systems/shard-art.js';
 import { RES_FRAME } from './SkillBar.js';
 import { fit } from './hub-kit.js';
 import { CALAMITY } from '../config/calamity.js';
@@ -63,8 +65,10 @@ export class GameOverScene extends Phaser.Scene {
         : `+${(data.gold || 0) - pend}　钱包 ${data.wallet ?? 0}`],
     ];
     this.statTexts = {};
+    const loot = this.lootRow(data);
+    const step = loot ? 60 : 70; // 多一行碎片：行距收一点，面板大小不变
     stats.forEach(([k, v], i) => {
-      const y = panelY - 105 + i * 70;
+      const y = panelY - step * (loot ? 2 : 1.5) + i * step;
       const kt = this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
       const vt = this.add.text(cx + 220, y, v, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
@@ -73,6 +77,22 @@ export class GameOverScene extends Phaser.Scene {
       if (vt.width > maxW) vt.setScale(maxW / vt.width);
       this.statTexts[k] = vt;
     });
+    if (loot) {
+      const y = panelY + step * 2, row = this.add.container(0, y);
+      const kt = this.add.text(cx - 220, 0, '元素碎片', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      row.add(kt);
+      const parts = loot.got.flatMap(([el, n]) => [
+        this.add.image(0, 0, shardTex(this, el)).setDisplaySize(38, 38).setOrigin(0, 0.5),
+        this.add.text(0, 0, `+${n}`, { fontFamily: FONT, fontSize: '32px', fontStyle: 'bold', color: (ELEMENTS[el] || MAIN_ELEMENTS[el]).text || CSS.uiText }).setOrigin(0, 0.5),
+      ]);
+      if (loot.note) parts.push(this.add.text(0, 0, loot.note, { fontFamily: FONT, fontSize: '22px', color: loot.got.length ? CSS.gold : CSS.uiText }).setOrigin(0, 0.5));
+      const w = parts.reduce((sum, o) => sum + o.displayWidth + 8, -8), maxW = 440 - kt.width - 28, k = Math.min(1, maxW / w);
+      const box = this.add.container(cx + 220 - w * k, 0, parts).setScale(k);
+      let x = 0;
+      for (const o of parts) { o.setX(x); x += o.displayWidth + 8; }
+      row.add(box);
+    }
+    this.lootInfo = loot; // 测试脚本读取
 
     // 通关解锁了新主武器
     if (rw && rw.unlocks && rw.unlocks.length) {
@@ -204,6 +224,18 @@ export class GameOverScene extends Phaser.Scene {
       y2 += 96;
     }
     if (data.onMenu) this.smallButton(cx, y2, '主菜单', () => data.onMenu(), openedAt);
+  }
+
+  // 碎片这一行写什么（ES-FARM-01）：通关写拿到多少；没通关写带不走、免费次数还在；没有碎片的模式不写
+  lootRow(data) {
+    if (data.trial) return null;
+    const won = data.reward && data.reward.loot, L = data.loot;
+    if (won && won.won) {
+      const got = Object.entries(won.got).filter(([, n]) => n > 0);
+      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '' };
+    }
+    if (data.victory || !L || L.done || !L.mul) return null;
+    return { got: [], note: L.why === 'free' ? '通关才能带走，今天的免费还在' : '通关才能带走' };
   }
 
   // T-050：首次奖励名字（无尽待领那一行点开 / 再点收起）

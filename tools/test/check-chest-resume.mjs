@@ -108,7 +108,7 @@ try {
 
   // ---------- 无尽分钟箱：掉落当帧写盘，刷新 / 保存退出 / 二次续局寿命接着减 ----------
   await preCalm();
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }); }); // 花括号：start 返回整个场景，别传回来
   await resumed();
   await calm();
   // 先到 4:59.8（一次跳过去会补发 1～4 分钟的箱子），清掉这些箱子，再跨 5:00 只掉一个

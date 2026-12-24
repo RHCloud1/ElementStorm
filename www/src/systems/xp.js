@@ -5,9 +5,7 @@ import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { rand } from '../core/rng.js';
 
-const MAGNET_START_SPEED = 180;
-const MAGNET_ACCEL = 1400;
-const MAGNET_MAX_SPEED = 1100;
+const PULL = { start: 180, accel: 1400, max: 1100 }; // 被吸住后的起步速度 / 加速度 / 最高速度
 
 export class XpSystem {
   constructor(scene, player, run) {
@@ -15,6 +13,8 @@ export class XpSystem {
     this.player = player;
     this.run = run;
     this.pending = 0; // 还没选择的升级次数
+    this.auto = null;  // 磁环（characters.js fly）：经验一掉出来就往主角飞，不看距离；值 = 飞行参数
+    this.onEat = null; // 磁环：吃到一枚时调
     this.pool = new Pool(() => scene.add.image(0, 0, 'gem').setDepth(DEPTH.gem), LIMITS.maxGems);
     this.pool.name = 'gems';
     run.xpNext = xpToNext(run.level);
@@ -29,8 +29,8 @@ export class XpSystem {
       return;
     }
     g.setPosition(x, y);
-    g.magnet = false;
-    g.speed = 0;
+    g.magnet = !!this.auto;
+    g.speed = this.auto ? this.auto.start : 0;
     this.setValue(g, value, 0);
   }
 
@@ -47,7 +47,7 @@ export class XpSystem {
     this.pool.forEachActive((g) => {
       if (!g.magnet) {
         g.magnet = true;
-        g.speed = MAGNET_START_SPEED;
+        g.speed = PULL.start;
       }
     });
   }
@@ -58,7 +58,7 @@ export class XpSystem {
     this.pool.forEachActive((g) => {
       if (g.magnet || (g.x - x) ** 2 + (g.y - y) ** 2 > r * r) return;
       g.magnet = true;
-      g.speed = MAGNET_START_SPEED;
+      g.speed = PULL.start;
       got.push(g);
     });
     return got;
@@ -69,13 +69,14 @@ export class XpSystem {
     const pickR = p.stats.pickupRadius;
     const pickR2 = pickR * pickR;
     const collectR = p.radius + 8;
+    const { accel, max } = this.auto || PULL;
     this.pool.forEachActive((g) => {
       const dx = p.x - g.x;
       const dy = p.y - g.y;
       const d2 = dx * dx + dy * dy;
       if (!g.magnet && d2 < pickR2) {
         g.magnet = true;
-        g.speed = MAGNET_START_SPEED;
+        g.speed = PULL.start;
       }
       if (!g.magnet) return;
       const d = Math.sqrt(d2) || 1;
@@ -83,9 +84,10 @@ export class XpSystem {
         Sound.play('gem');
         this.add(g.value * this.player.stats.xpMul);
         this.pool.release(g);
+        if (this.onEat) this.onEat();
         return;
       }
-      g.speed = Math.min(MAGNET_MAX_SPEED, g.speed + MAGNET_ACCEL * dt);
+      g.speed = Math.min(max, g.speed + accel * dt);
       const step = Math.min(d, g.speed * dt);
       g.x += (dx / d) * step;
       g.y += (dy / d) * step;

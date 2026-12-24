@@ -60,7 +60,7 @@ export const WEAPONS = {
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
     pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
     // 12-14（用户：吸附范围太大，只能吸事件视界内的怪）：原来吸引范围 = 半径 × 2.8（满级 × 1.15）→ 只吸视界（旋涡外缘）以内
-    horizon: 1.3,            // 事件视界 = 半径 × 1.3（看得见的旋涡大小；吸、伤害、坍缩都以它为准）
+    horizon: 1.3,            // 事件视界 = 半径 × 1.3（看得见的外圈大小；伤害、坍缩以它为准，吸怪只看中间的黑洞实体，见 voidorb.js CORE）
     bonusCap: 1,             // 多重施法最多 +1
     holeSpeed: 0.35,         // 满级黑洞：飞行速度倍数（几乎停在敌群里）
     holePull: 340,           // 满级黑洞：把范围内的怪一直吸到中间的速度
@@ -68,7 +68,7 @@ export const WEAPONS = {
     // 用户 12-12：暗 = 吸（黑洞）；场上只有一个（cooldown = 黑洞消失后再等多久）；升级主要加黑洞范围和吸力；
     // 满级黑洞：完全吸住怪直到消失，最后坍缩。吸力受韧性影响（精英 / Boss / 重型怪吸得慢）
     levels: [
-      { damage: 12, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%）并把周围的怪吸过来' },
+      { damage: 12, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%），碰到黑洞本体的怪会被吸住' },
       { damage: 15, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
       { damage: 18, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
       { damage: 22, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
@@ -78,7 +78,7 @@ export const WEAPONS = {
     // 每跳 = 基础 + min(最大生命 × 2%，基础 × pctCap)，坍缩 = 封顶后整跳 × 3。吸力 / 持续 / 空档不变。融合仍用上面的表和原百分比
     pure: { tick: 0.6, range: 350, pctCap: 3 },
     pureLevels: [
-      { damage: 15, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限）并把周围的怪吸过来' },
+      { damage: 15, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限），碰到黑洞本体的怪会被吸住' },
       { damage: 19, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
       { damage: 23, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
       { damage: 28, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },

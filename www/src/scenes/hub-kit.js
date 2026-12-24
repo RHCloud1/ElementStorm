@@ -5,7 +5,8 @@ import { ENERGY } from '../config/energy.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Sound } from '../systems/sound.js';
-import { RES_FRAME } from './SkillBar.js';
+import { INTEL } from '../config/intel.js';
+import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
 import { hubIcon } from './hub-icons.js';
 
@@ -186,6 +187,21 @@ export function stateTag(s, x, y, w, kind, { label = '', price = 0, old = 0 } = 
   return c;
 }
 
+// 敌情小标签（ES-INTEL-01）：虫潮 / 重甲 / 突袭；左边对齐 x。返回容器，w = 宽
+export function intelChip(s, x, y, id, size = 19) {
+  const it = INTEL[id];
+  const t = s.add.text(0, 0, it.name, { fontFamily: FONT, fontSize: size + 'px', fontStyle: 'bold', color: it.css }).setOrigin(0.5);
+  const w = Math.round(t.width + 20), c = s.add.container(x + w / 2, y);
+  c.add([panel(s, w, size + 11, 0x151a30, 0.95, 9).setStrokeStyle(1.5, it.color, 0.85), t]);
+  c.w = w;
+  return c;
+}
+
+// 一排元素小图标，左边对齐 x；返回 [图标]
+export function elementRow(s, x, y, els, d = 28, gap = 4) {
+  return els.map((el, i) => s.add.image(x + d / 2 + i * (d + gap), y, 'hud-elements', HUD_ELEMENT_FRAME[el] ?? 0).setDisplaySize(d, d));
+}
+
 // 弹窗底板：遮罩（挡住下面的点击）+ 圆角面板 + 标题。返回 { layer, cx, cy, top, w }
 export function dialogFrame(s, h, title, { w = 672, color = GOLD, titleColor = CSS.gold } = {}) {
   const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2, top = cy - h / 2;
@@ -215,7 +231,7 @@ export function redDot(s, x, y) {
 export function toast(s, text, y = 740) {
   if (s.toastT) s.toastT.destroy();
   const t = (s.toastT = s.add.text(GAME_WIDTH / 2, y, text, {
-    fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: '#fff3d8', backgroundColor: '#101830', padding: { x: 24, y: 14 },
+    fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: '#fff3d8', backgroundColor: '#101830', padding: { x: 24, y: 14 }, align: 'center', lineSpacing: 6,
   }).setOrigin(0.5).setDepth(120));
   fit(t, 660);
   s.time.delayedCall(1800, () => { if (s.toastT === t) { t.destroy(); s.toastT = null; } });

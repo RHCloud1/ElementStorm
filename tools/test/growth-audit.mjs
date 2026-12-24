@@ -11,6 +11,7 @@
 // T-068（Codex D21）：主线精华过渡——倾向方案 A（第 2～7 关首通各 5，共 30）；另比方案 C（首通之外，已通关的不同关卡各再赢一次记一格，
 //   集齐 3 个不同关卡给 5 精华、清空本轮；同一关刷不满），以及 A + C。重玩方式：rotate 轮着打已通关卡 / farm1 只刷第一关。
 //   比单系 / 三系、每天 15 / 30 / 60 分钟，列首招、Lv5、Lv6、Lv10、60 天精华和无尽对照；旧档补领方案 A 的单测（幂等）也在这里。只模拟。
+// ES-FARM-01（负责人 12-24）：研修 Lv6～15 改用碎片（主线地图掉，每图每天免费一次 ×2），原来每级的精华 / 结晶只剩突破要。最后一节按「每天先把免费的打完」推算碎片够不够。
 // 用法（GitHub Actions balance.yml，groups=growth）：node growth-audit.mjs [url] [outDir] → outDir/growth.md + growth.json
 /**
  * @module M08
@@ -71,6 +72,7 @@ const cfg = await page.evaluate(async () => {
   const sd = await import('./src/config/study.js');
   const bo = await import('./src/config/bosses.js');
   const ch = await import('./src/config/characters.js');
+  const fm = await import('./src/config/farm.js');
   // 每关：目标时长、刷怪总数（按压缩后的刷怪段积分）、Boss 数、通关奖励
   const stages = [];
   for (let n = 1; n <= 7; n++) {
@@ -83,7 +85,7 @@ const cfg = await page.evaluate(async () => {
       if (t1 <= a.time) continue;
       spawns += ((a.rate + (a.rateEnd ?? a.rate)) / 2) * (t1 - a.time);
     }
-    stages.push({ n, time: end, spawns: Math.round(spawns), bosses: s.bosses.length, reward: s.reward, firstMul: s.firstClearMul });
+    stages.push({ n, title: s.title, time: end, spawns: Math.round(spawns), bosses: s.bosses.length, reward: s.reward, firstMul: s.firstClearMul, els: fm.dropsOf(s), lootMul: fm.lootMul(n) });
   }
   const tiers = Array.from({ length: 12 }, (_, i) => ({ at: (i + 1) * el.TIER_EVERY, ...el.tierReward(i + 1) }));
   const minuteGold = Array.from({ length: 60 }, (_, i) => Math.min(el.ENDLESS.goldCap ?? Infinity, el.ENDLESS.goldBase + el.ENDLESS.goldGrow * i));
@@ -92,7 +94,7 @@ const cfg = await page.evaluate(async () => {
   return {
     GOLD: eco.GOLD, CORES: eco.CORES, ENERGY: en.ENERGY, ELITE: { firstAt: bo.ELITE.firstAt, interval: bo.ELITE.interval },
     stages, tiers, minuteGold, firsts, chest: el.ENDLESS.chest,
-    STUDY: sd.STUDY, TIER2: sd.TIER2, TIER3: sd.TIER3, BREAKS: sd.BREAKS.map((b) => ({ at: b.at, cost: b.cost, ready: b.ready !== false })),
+    FARM: fm.FARM, STUDY: sd.STUDY, TIER2: sd.TIER2, TIER3: sd.TIER3, BREAKS: sd.BREAKS.map((b) => ({ at: b.at, cost: b.cost, ready: b.ready !== false })),
     charPrice: eco.CORES.charFirstPrice, charPriceNext: eco.CORES.charPrice, priceSample: price && price.name,
   };
 });
@@ -123,8 +125,8 @@ function endlessRun(m, firstsDone) {
 // 元素研修：单个元素到 Lv5 / 10 / 15 要的累计资源（按 config/study.js）
 const S = cfg.STUDY, T2 = cfg.TIER2, T3 = cfg.TIER3;
 const need5 = { gold: S.costs.reduce((a, b) => a + b, 0), essence: 0, crystal: 0 };
-const need10 = { gold: need5.gold + T2.gold * 5, essence: (cfg.BREAKS[0].cost.essence || 0) + T2.essence * 5, crystal: 0 };
-const need15 = { gold: need10.gold + T3.gold * 5, essence: need10.essence, crystal: (cfg.BREAKS[1].cost.crystal || 0) + T3.crystal * 5 };
+const need10 = { gold: need5.gold + T2.gold * 5, essence: (cfg.BREAKS[0].cost.essence || 0) + (T2.essence || 0) * 5, crystal: 0 };
+const need15 = { gold: need10.gold + T3.gold * 5, essence: need10.essence, crystal: (cfg.BREAKS[1].cost.crystal || 0) + (T3.crystal || 0) * 5 };
 
 function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
   const firstsDone = new Set();
@@ -187,7 +189,7 @@ function simulate(daily, route, endlessKey, strategy = 'none', opt = {}) {
     }
     if (avail() >= need5.gold * split) note('lv5', day);
     if (avail() >= need5.gold * split && mat.essence >= 30 * split) note('break1', day);
-    if (avail() >= (need5.gold + cfg.TIER2.gold) * split && mat.essence >= (30 + cfg.TIER2.essence) * split) note('lv6', day);
+    if (avail() >= (need5.gold + cfg.TIER2.gold) * split && mat.essence >= (30 + (cfg.TIER2.essence || 0)) * split) note('lv6', day);
     if (avail() >= need10.gold * split && mat.essence >= need10.essence * split) note('lv10', day);
     if (avail() >= need15.gold * split && mat.essence >= need15.essence * split && mat.crystal >= need15.crystal * split) note('lv15', day);
     if (mat.heart >= 1) note('heart', day);
@@ -310,6 +312,57 @@ const avgMin = cfg.stages.reduce((a, x) => a + x.time / 60 + ASSUME.menuOverhead
 md68 += `\n- 每小时精华：方案 C 轮着打七关约 ${((60 / avgMin / 3) * 5).toFixed(1)}（平均每局 ${avgMin.toFixed(1)} 分钟、3 局一份）；只刷第一关 0（同一关不算）；方案 A 只在首通时给，共 30；无尽每局 5 分钟约 ${endlessPerHour(5).toFixed(1)}、8 分钟约 ${endlessPerHour(8).toFixed(1)}。\n`;
 md68 += '- 主线首通之前（七关没打完）C 不起作用：模型里新关先失败一次再过，过程中没有「已通关卡再赢」。\n';
 md += md68;
+
+// ---------------- ES-FARM-01：碎片够不够 ----------------
+// 一局每种元素拿多少（mul：今天第一次 = freeMul）；直接领 = 通关底数 × freeMul
+const F = cfg.FARM;
+const shardRun = (s, mul) => (F.clear + (elitesIn(s.time) / 2) * F.elite + (s.bosses - 1) * F.boss) * s.lootMul * mul;
+const shardClaim = (s) => F.clear * s.lootMul * F.freeMul;
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const NEED = { lv10: { shard: sum(T2.shard), gold: T2.gold * 5 }, lv15: { shard: sum(T2.shard) + sum(T3.shard), gold: T2.gold * 5 + T3.gold * 5 } };
+// 七张图都通关过；每一局挑最缺的那种元素，有免费的先打免费的，都没有免费了再花能量；star3：没打的图直接领
+function farmDays(daily, targets, star3) {
+  const have = {}, hit = {};
+  let gold = 0;
+  const worth = (s) => (s.els.filter((el) => targets.includes(el)).length * shardRun(s, 1)) / (s.time / 60 + ASSUME.menuOverheadMin);
+  for (let d = 1; d <= 120; d++) {
+    const free = new Set(cfg.stages.map((s) => s.n));
+    let left = daily, energy = cfg.ENERGY.max;
+    for (;;) {
+      const lack = targets.slice().sort((a, b) => (have[a] || 0) - (have[b] || 0));
+      const pickBest = (list) => list.sort((a, b) => worth(b) - worth(a))[0];
+      const f = lack.map((el) => pickBest(cfg.stages.filter((s) => s.els.includes(el) && free.has(s.n)))).find(Boolean);
+      const s = f || pickBest(cfg.stages.filter((x) => x.els.includes(lack[0])));
+      const min = s.time / 60 + ASSUME.menuOverheadMin;
+      if (left < min * 0.6) break;
+      let mul = F.freeMul;
+      if (f) free.delete(s.n); else { mul = energy >= cfg.ENERGY.cost ? 1 : 0; energy -= mul * cfg.ENERGY.cost; }
+      for (const el of s.els) have[el] = (have[el] || 0) + shardRun(s, mul);
+      gold += mainRun(s, true, false).gold;
+      left -= min;
+    }
+    if (star3) for (const s of cfg.stages) if (free.has(s.n)) for (const el of s.els) have[el] = (have[el] || 0) + shardClaim(s);
+    const low = Math.min(...targets.map((el) => have[el] || 0));
+    for (const [k, v] of Object.entries(NEED)) {
+      if (low >= v.shard && !hit[k + 'S']) hit[k + 'S'] = d;
+      if (gold >= v.gold * targets.length && !hit[k + 'G']) hit[k + 'G'] = d;
+    }
+  }
+  return hit;
+}
+let mdF = `\n---\n\n# ES-FARM-01 元素碎片（主线每图每天免费一次，模型推算）\n\n`;
+mdF += `- 每级要的碎片：Lv6～10 ${T2.shard.join(' / ')}，Lv11～15 ${T3.shard.join(' / ')}（只算 Lv5 以后；突破另要精华 / 结晶）。\n\n`;
+mdF += '| 地图 | 掉落 | 一局每种 | 今天免费那次 | 三星直接领 |\n|---|---|---|---|---|\n';
+for (const s of cfg.stages) mdF += `| ${s.title} | ${s.els.join('、')} | ${Math.round(shardRun(s, 1))} | ${Math.round(shardRun(s, F.freeMul))} | ${Math.round(shardClaim(s))} |\n`;
+mdF += '\n七张图都通关过、每天先打免费的，从 Lv5 练到 Lv10 / Lv15 要几天（碎片 / 金币哪个晚到就卡哪个）：\n\n| 每天 | 练哪些 | 没打的图 | Lv10 碎片 | Lv10 金币 | Lv15 碎片 | Lv15 金币 |\n|---|---|---|---|---|---|---|\n';
+const farmRows = [];
+for (const daily of [15, 30, 60]) for (const [name, els] of [['火', ['fire']], ['光', ['light']], ['火、电、光', ['fire', 'thunder', 'light']], ['九种一起', ['fire', 'water', 'ice', 'thunder', 'wind', 'earth', 'poison', 'light', 'void']]]) for (const star3 of [false, true]) {
+  const h = farmDays(daily, els, star3);
+  farmRows.push({ daily, name, star3, ...h });
+  mdF += `| ${daily} 分钟 | ${name} | ${star3 ? '直接领' : '不领'} | ${day(h.lv10S)} | ${day(h.lv10G)} | ${day(h.lv15S)} | ${day(h.lv15G)} |\n`;
+}
+md += mdF;
+if (farmRows.some((r) => !(r.lv10S > 0))) errs.push(`碎片推算有缺：${JSON.stringify(farmRows.filter((r) => !(r.lv10S > 0)))}`);
 if (boundary.r749.ok || !boundary.r750.ok || boundary.r750.goldAfter !== 0) errs.push(`749/750 分界不对：${JSON.stringify(boundary)}`);
 fs.writeFileSync(`${out}/growth.json`, JSON.stringify({ assume: ASSUME, cfg, rows, t59: t59.map((g) => ({ label: g.label, res: g.res })), boundary, need: { need5, need10, need15 }, errors: errs }, null, 1));
 fs.writeFileSync(`${out}/growth.md`, md);

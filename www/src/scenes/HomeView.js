@@ -1,7 +1,7 @@
 /**
  * 主界面（负责人 2026-12-24：「进游戏之后缺少一个主界面，应该有商城、角色选择、关卡选择、技能更换、无尽模式等等，现在上来就是五个关卡略显单调」）。
  * 底图就是标题那张画（法师站在断桥上），点「开始游戏」后标题收起、按钮从四边滑进来，中间留给人物：
- *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置；左边 每日挑战、灾变；右边 天赋、研修、图鉴；
+ *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置；左边 每日挑战、灾变、今日材料；右边 天赋、研修、图鉴；
  *   人物脚下 当前角色（点人物也行）；下面 选中的关卡（左右翻，点卡片进全部关卡）+「出战」，有进行中的一局时换成「继续上一局」+「新的一局」；
  *   底栏五格 商城、角色、关卡、技能、无尽，每格一行当前状态；没开放的变暗并写清条件。
  * 只负责画和跳转，开局 / 弹窗 / 扣费都在 MenuScene。画好的分组放在 s.homeGroups（进场动画和测试脚本用）。
@@ -25,11 +25,14 @@ import { CORES } from '../config/economy.js';
 import { WEAPONS } from '../config/weapons.js';
 import { equippedMain, mainDef } from '../config/mains.js';
 import { calamityOpen } from '../config/calamity.js';
+import { INTEL, intelFor } from '../config/intel.js';
 import { FUSION_ATLAS, FUSION_ART_FRAME } from '../config/fusion-art.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Talents } from '../systems/talents.js';
+import { Farm } from '../systems/farm.js';
+import { shardTex } from '../systems/shard-art.js';
 import { Settings } from '../systems/settings.js';
 import { heroTex } from '../systems/hero-art.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
@@ -37,7 +40,7 @@ import { formatTime } from '../core/math.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow } from './hub-kit.js';
 
 const CX = W / 2;
 const NAV_H = 184;
@@ -101,7 +104,7 @@ function sideButton(s, box, x, y, icon, label, fn, { dot = false, locked = false
     icon.setAlpha(0.5);
     c.add(s.add.image(25, 14, hubIcon(s, 'lock')).setDisplaySize(32, 32));
   }
-  if (dot) c.add(redDot(s, 30, -42));
+  if (dot) c.add(c.dot = redDot(s, 30, -42));
   c.setSize(112, 122).setInteractive({ useHandCursor: true });
   tapper(c, fn);
   box.add(c);
@@ -130,6 +133,10 @@ function drawSides(s, left, right) {
   } else {
     s.sideBtns.calamity = sideButton(s, left, 66, 424, meteor, '灾变', () => toast(s, `灾变 · ${LOCK_TIP}`), { locked: true });
   }
+  // 今日材料（ES-FARM-01）：每张图每天免费一次；红点 = 有能直接领的
+  const pair = s.add.container(0, 0, ['ice', 'fire'].map((el, i) => s.add.image(i * 24 - 12, i * 6 - 3, shardTex(s, el)).setDisplaySize(50, 50)));
+  const farmOpen = s.soloOpen();
+  s.sideBtns.farm = sideButton(s, left, 66, 548, pair, '今日材料', farmOpen ? () => s.openFarm() : () => toast(s, `今日材料 · ${LOCK_TIP}`), { dot: farmOpen && Farm.ready(), locked: !farmOpen });
   const pts = Talents.free();
   s.sideBtns.talent = sideButton(s, right, W - 66, 300, img(hubIcon(s, 'star')), pts ? `天赋 ${pts}` : '天赋', () => s.go('Talent'), { dot: pts > 0 });
   s.sideBtns.study = sideButton(s, right, W - 66, 424, img('hud-resources', RES_FRAME.essence, 62), '研修', () => s.go('Study'));
@@ -174,10 +181,17 @@ export function drawStagePanel(s) {
   fit(title, PW / 2 - 30 - stars.width - (left + 182));
   const room = PW / 2 - 16 - (left + 182);
   const bias = fit(text(s, left + 182, 2, `元素环境：${biasText(st.elementBias, s.names)}`, 20, readable(st.accent)).setOrigin(0, 0.5), room);
+  // 第三行：今天开局来哪一类怪、怕哪几种元素（ES-INTEL-01）；没有敌情的（第 1 关通关前）写关底
+  const id = open ? intelFor(n, !!(best && best.cleared), Energy.today()) : null;
   const boss = ENEMIES[st.bosses[st.bosses.length - 1].id].name;
-  const line = fit(text(s, left + 182, 38, open ? `关底：${boss}` : `通关第 ${n - 1} 关解锁`, 20, open ? '#bbc8dd' : '#ffc9a8', false).setOrigin(0, 0.5), room - 104);
+  const line = [];
+  if (id) {
+    const chip = intelChip(s, left + 182, 38, id, 20), fitAt = left + 182 + chip.w + 10;
+    line.push(chip, text(s, fitAt, 38, '怕', 20, '#bbc8dd', false).setOrigin(0, 0.5), ...elementRow(s, fitAt + 25, 38, INTEL[id].fit, 28, 2));
+  } else line.push(fit(text(s, left + 182, 38, open ? `关底：${boss}` : `通关第 ${n - 1} 关解锁`, 20, open ? '#bbc8dd' : '#ffc9a8', false).setOrigin(0, 0.5), room - 104));
+  s.stageIntel = id; // 测试读取
   const all = text(s, PW / 2 - 18, 38, '全部关卡 ›', 18, CSS.gold).setOrigin(1, 0.5);
-  card.add([bg, vista, plate, text(s, left + 34, -36, String(n).padStart(2, '0'), 23, readable(st.accent)).setOrigin(0.5), title, stars, bias, line, all]);
+  card.add([bg, vista, plate, text(s, left + 34, -36, String(n).padStart(2, '0'), 23, readable(st.accent)).setOrigin(0.5), title, stars, bias, ...line, all]);
   card.setSize(PW, PH).setInteractive({ useHandCursor: true });
   tapper(card, () => s.openView('stages'), bg, st.accent);
   box.add(card);
@@ -213,7 +227,7 @@ export function drawAction(s) {
   if (snap) {
     const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? '每日挑战' : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
     s.contBtn = goldButton(s, 254, 0, 440, 100, '继续上一局', { size: 40, sub: `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}` });
-    s.fightBtn = darkButton(s, 592, 0, 200, 92, open ? '新的一局' : '未解锁', { sub: open ? `第 ${n} 关 · ${cost.label}` : `通关第 ${n - 1} 关解锁`, color: open ? GOLD : 0x7b86a6 });
+    s.fightBtn = darkButton(s, 592, 0, 200, 92, open ? '新的一局' : '未解锁', { sub: open ? `第 ${n} 关 · ${cost.short}` : `通关第 ${n - 1} 关解锁`, color: open ? GOLD : 0x7b86a6 });
     s.contBtn.setInteractive({ useHandCursor: true });
     tapper(s.contBtn, () => s.continueRun());
     box.add([s.contBtn, s.fightBtn]);
