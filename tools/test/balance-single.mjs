@@ -17,7 +17,7 @@
 //   stormIn / stormEnd 破阵风暴刮着的时候 / 刮完的那一刻圈里平均还有几只；stormHurt 每次风暴期间挨多少碰撞伤害；storms 放了几次
 // id 后面加 ~try（例如 orbit~try；orbit~4+5 = 只量第 4、5 种）= 只量下面 TRY 里写的几种「试的改法」：打之前临时换数、打完还原，正式数值不动；同样的种子，可以和不改的直接比。
 // 两个技能一起（负责人 12-24：「火毒配合之后伤害特别高 不知道是不是高频刷新这个毒爆」）：id 写 trail-flame = 只有毒 / 只有火 / 两个一起，火 × 毒换几种规则，再加融合后的腐炎喷射；
-//   多一个场景 train = 训练场那 80 只厚血怪；多几列：booms 每秒毒爆几次、boomHit 每次炸到几只、src 伤害里 火直接 / 火烧 / 毒直接 / 毒跳 / 毒爆 / 其他 各占百分之几、stk 怪身上平均几层毒
+//   多一个场景 train = 训练场那 80 只厚血怪；多几列：booms 每秒毒爆几次、blazes 每秒爆燃几次、boomHit 每次炸到几只、src 伤害里 火直接 / 火烧 / 毒直接 / 毒跳 / 毒爆 / 爆燃 / 其他 各占百分之几、stk 怪身上平均几层毒
 // 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10 或 11-20] [id=trail] → single-<id>.json
 /**
  * @module M10
@@ -48,7 +48,7 @@ const install = async ([id, mate]) => {
   const { SPECS, ACTIVE_SPECS } = await import('./src/config/specs.js');
   const { ENEMIES, enemyHpMul, enemyDmgMul } = await import('./src/config/enemies.js');
   const { Rng } = await import('./src/core/rng.js');
-  const { TRAITS } = await import('./src/config/elements.js');
+  const { TRAITS, BUILDUP } = await import('./src/config/elements.js');
   const { TRAINING } = await import('./src/config/training.js');
   const { pairByKey } = await import('./src/config/fusions.js');
   const { WEAPONS } = await import('./src/config/weapons.js');
@@ -71,7 +71,11 @@ const install = async ([id, mate]) => {
   const W = WEAPONS[id], LV = W.pureLevels || W.levels, dmg = (k, from = 0) => () => LV.forEach((L, i) => { if (i >= from) put(L, L.dps ? 'dps' : 'damage', +((L.dps || L.damage) * k).toFixed(1)); });
   // 第一轮的五条（毒只算一团、冰 28、风、土、光和水的 1 级）12-24 已经进游戏；这里只留「原来的规则」和觉醒加成的几种，做对照用
   const aw = (r, a, b) => () => { const t = routesOf(id)[r].tiers; put(t[0], 'dmgMul', a); put(t[1], 'dmgMul', b); };
+  const FIRE = BUILDUP.fire, NOW = { snow: FIRE.snow, pct: FIRE.pct };
   const TRY = {
+    // 火的爆燃（负责人 12-24：「爆燃的伤害有点夸张 …… 只要死一个基本就全死了」）：滚不滚雪球、扣几成最大生命
+    flame: [['原来的：滚雪球、4%', true, 0.04], ['不滚、3%', false, 0.03], ['不滚、1%', false, 0.01]]
+      .map(([n, snow, pct]) => [['1级', '满级', '觉醒·双向喷射', '拉满'], n, () => { put(FIRE, 'snow', snow); put(FIRE, 'pct', pct); }]),
     trail: [[['1级', '满级', '拉满'], '叠着算（原来的规则）', () => put(W.pure, 'stack', 'all')]],
     guard: [[['觉醒·不动如山', '拉满'], '觉醒加成 1.4、1.6（原来的）', aw(0, 1.4, 1.6)], [['觉醒·不动如山', '拉满'], '觉醒加成 1.2、1.4', aw(0, 1.2, 1.4)]],
     tornado: [[['觉醒·风暴延长'], '两档都不加伤害（原来的）', aw(1, 1, 1)]],
@@ -83,9 +87,13 @@ const install = async ([id, mate]) => {
 
   const R = window.__single = {};
   R.forms = (trying) => {
+    if (mate && trying) { // trail-flame~snow：爆燃现在的和原来的
+      const two = [['现在', {}], ['爆燃原来的', { snow: true, pct: 0.04 }]];
+      return [0, 1].flatMap((full) => [['火 + 毒', {}], ['腐炎喷射', { fuse: 1 }]].flatMap(([n, a]) => two.map(([k, o]) => ({ key: `${full ? '被动满级 ' : ''}${n}：${k}`, lv: 5, full, ...a, ...o }))));
+    }
     if (mate) {
-      const both = [['毒爆（现在）', {}], ['毒爆只清层不炸', { noArea: 1 }]];
-      return [0, 1].flatMap((full) => [{ key: '只有毒', alone: id }, { key: '只有火', alone: mate }, ...both.map(([k, o]) => ({ key: `火 + 毒：${k}`, ...o })), ...both.map(([k, o]) => ({ key: `腐炎喷射：${k}`, fuse: 1, ...o }))]
+      const both = [['现在', {}], ['毒爆不炸', { noArea: 1 }], ['爆燃不炸', { noBlaze: 1 }], ['都不炸', { noArea: 1, noBlaze: 1 }]];
+      return [0, 1].flatMap((full) => [{ key: '只有毒', alone: id }, { key: '只有火', alone: mate }, { key: '只有火：爆燃不炸', alone: mate, noBlaze: 1 }, ...both.map(([k, o]) => ({ key: `火 + 毒：${k}`, ...o })), ...both.map(([k, o]) => ({ key: `腐炎喷射：${k}`, fuse: 1, ...o }))]
         .map((f) => ({ ...f, lv: 5, full, key: `${full ? '被动满级 ' : ''}${f.key}` })));
     }
     const rs = routesOf(id), list = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: '专精', lv: 5, spec: 1 }];
@@ -104,7 +112,7 @@ const install = async ([id, mate]) => {
     shoot: { sec: 30, warm: 6, keep: 10, kinds: ['toad', 'imp'] },
     stand: { sec: 20, warm: 6, keep: 45, kinds: ['slime'], stand: true },
   };
-  if (mate) SC.train = { sec: 30, warm: 4, keep: 80, kinds: TRAINING.crowd.flatMap(([k, n]) => Array(n).fill(k)), hp: TRAINING.hp };
+  if (mate || id === 'flame') SC.train = { sec: 30, warm: 4, keep: 80, kinds: TRAINING.crowd.flatMap(([k, n]) => Array(n).fill(k)), hp: TRAINING.hp };
   R.scenes = Object.keys(SC);
   const REACH = { laser: 270, voidorb: 250, flame: 170, nova: 150, chain: 300, tornado: 190, orbit: 120, trail: 110, guard: 120 }[id] || 150;
 
@@ -119,17 +127,20 @@ const install = async ([id, mate]) => {
   };
   // 火 + 毒：每秒毒爆几次、每次炸到几只、伤害是谁打的
   const RE = gs.combat.reactions, toxic0 = RE.toxic.bind(RE), area0 = RE.areaOk.bind(RE);
-  let boom = false, noArea = false;
+  let boom = false, noArea = false, blaze = false, noBlaze = false;
+  // 火自己的「爆燃」（累积满了炸一圈，按最大生命扣血）单独记，也可以关掉
+  const BU = gs.combat.buildup, trig0 = BU.trigger.bind(BU);
+  BU.trigger = (e, el) => { if (el !== 'fire') return trig0(e, el); if (noBlaze) return undefined; if (M) M.blazes++; const was = blaze; blaze = true; try { return trig0(e, el); } finally { blaze = was; } };
   RE.areaOk = (e) => (boom && noArea ? false : area0(e));
   RE.toxic = (e, a) => { if (M) M.booms++; const was = boom; boom = true; try { return toxic0(e, a); } finally { boom = was; } };
   const dmg1 = gs.combat.damage;
   gs.combat.damage = (e, v, o = {}) => {
     const h0 = Math.max(0, e.hp), inBoom = boom && !o.element; // 炸到别的怪那一下
     const r = dmg1(e, v, o), d = Math.max(0, h0 - Math.max(0, e.hp));
-    if (M && mate) { const f = o.fx || o.element, k = inBoom ? 'boom' : o.direct || inHit ? (f === 'fire' ? 'fireHit' : f === 'poison' ? 'poisonHit' : 'rest') : o.small && f === 'fire' ? 'fireDot' : o.small && f === 'poison' ? 'poisonDot' : 'rest'; M.src[k] = (M.src[k] || 0) + d; if (inBoom) M.boomHits++; }
+    if (M && mate) { const f = o.fx || o.element, k = blaze ? 'blaze' : inBoom ? 'boom' : o.direct || inHit ? (f === 'fire' ? 'fireHit' : f === 'poison' ? 'poisonHit' : 'rest') : o.small && f === 'fire' ? 'fireDot' : o.small && f === 'poison' ? 'poisonDot' : 'rest'; M.src[k] = (M.src[k] || 0) + d; if (inBoom) M.boomHits++; }
     return r;
   };
-  gs.combat.killListeners = [(e) => { if (M) { M.kills++; M.far += Math.hypot(e.x - p.x, e.y - p.y); } }];
+  gs.combat.killListeners = [(e) => { if (M) { M.kills++; M.when.push(M.frames); M.far += Math.hypot(e.x - p.x, e.y - p.y); } }];
   const td0 = p.takeDamage.bind(p);
   p.takeDamage = (amount, kind = 'other') => { const h0 = p.hp, ok = td0(amount, kind); if (M && ok) { M.hurt += h0 - p.hp; M[kind] = (M[kind] || 0) + h0 - p.hp; M.hits++; } p.hp = p.stats.maxHp; p.alive = true; return ok; };
 
@@ -176,7 +187,7 @@ const install = async ([id, mate]) => {
     for (const inst of w.owned.values()) inst.destroy();
     w.owned.clear(); w.consumed.clear();
     w.starter = id;
-    noArea = !!cfg.noArea;
+    noArea = !!cfg.noArea; noBlaze = !!cfg.noBlaze; if (mate) Object.assign(BUILDUP.fire, { snow: cfg.snow ?? NOW.snow, pct: cfg.pct || NOW.pct });
     if (cfg.fuse) { w.add(mate); w.add(id); w.owned.get(mate).level = w.owned.get(id).level = 5; w.fuse(mate, id, pairByKey('fire+poison')); }
     else for (const k of mate ? (cfg.alone ? [cfg.alone] : [id, mate]) : [id]) { w.add(k); w.owned.get(k).level = cfg.lv; }
     const inst = w.owned.get(cfg.fuse || cfg.alone === mate ? mate || id : id);
@@ -201,7 +212,7 @@ const install = async ([id, mate]) => {
       boss.x = p.x + 260; boss.y = p.y;
       delete gs.bosses.skills.summon; delete gs.bosses.timers.summon;
     } else for (let i = 0; i < sc.keep; i++) spawn(pick(sc.kinds));
-    const dt = 1 / 30, zero = () => ({ dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0, booms: 0, boomHits: 0, src: {}, stk: 0 });
+    const dt = 1 / 30, zero = () => ({ when: [], dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0, booms: 0, blazes: 0, boomHits: 0, src: {}, stk: 0 });
     M = zero();
     let t = 0, ttk = null, galeHurt = null;
     const hp0 = boss ? boss.maxHp : 0;
@@ -241,11 +252,11 @@ const install = async ([id, mate]) => {
     M = null;
     Math.random = window.__realRandom;
     return {
-      dps: r((boss ? hp0 - Math.max(0, ttk === null ? boss.hp : 0) : L.dealt) / sec, 0), kills: L.kills, ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
+      dps: r((boss ? hp0 - Math.max(0, ttk === null ? boss.hp : 0) : L.dealt) / sec, 0), kills: L.kills, burst: L.when.reduce((best, t, i, w) => { let n = 0; while (i + n < w.length && w[i + n] < t + 30) n++; return Math.max(best, n); }, 0), ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
       hurt: r((L.hurt / sec) * 60, 0), contact: r(((L.contact || 0) / sec) * 60, 0), shot: r(((L.shot || 0) / sec) * 60, 0), skill: r(((L.skill || 0) / sec) * 60, 0), hits: r((L.hits / sec) * 60),
       far: L.kills ? r(L.far / L.kills, 0) : null, held: pc(L.held, L.seen), tame: pc(L.tame, L.seen), slow: pc(L.slow, L.seen - L.held), vuln: pc(L.vuln, L.seen), near: r(L.near / L.frames),
       hit: pc(L.hit, L.dealt), dot: pc(L.dot, L.dealt), other: pc(L.other, L.dealt), layers: L.inPool ? r(L.layers / L.inPool) : undefined,
-      ...(mate ? { booms: r(L.booms / sec, 1), boomHit: L.booms ? r(L.boomHits / L.booms) : 0, stk: L.seen ? r(L.stk / L.seen) : 0, src: Object.fromEntries(Object.entries(L.src).map(([k, v]) => [k, pc(v, L.dealt)])) } : {}),
+      ...(mate ? { booms: r(L.booms / sec, 1), blazes: r(L.blazes / sec, 1), boomHit: L.booms ? r(L.boomHits / L.booms) : 0, stk: L.seen ? r(L.stk / L.seen) : 0, src: Object.fromEntries(Object.entries(L.src).map(([k, v]) => [k, pc(v, L.dealt)])) } : {}),
       ...(L.storms ? { storms: L.storms, stormIn: r(L.stormIn / Math.max(1, L.stormF)), stormEnd: r(L.stormEnd / L.storms), stormHurt: r(L.stormHurt / L.storms) } : {}),
     };
   };
@@ -280,7 +291,7 @@ try {
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-const KEYS = ['dps', 'kills', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt', ...(MATE ? ['booms', 'boomHit', 'stk'] : [])];
+const KEYS = ['dps', 'kills', 'burst', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt', ...(MATE ? ['booms', 'boomHit', 'blazes', 'stk'] : [])];
 const rows = {};
 for (const x of samples) ((rows[`${x.scene} ${x.form}`] ||= [])).push(x);
 console.log(Object.entries(rows).map(([k, L]) => `${PAIR} ${k} n=${L.length} ` + KEYS.map((q) => `${q}=${med(L.map((x) => x[q]))}`).join(' ')).join('\n'));
