@@ -13,6 +13,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
 import { inView, HALF_W, HALF_H } from '../core/view.js';
+import { pullAt } from '../config/pull.js';
 
 const CARRY_COLOR = { burn: HEX.fire, poison: HEX.poison, wet: HEX.water, chill: HEX.ice };
 
@@ -29,9 +30,9 @@ function mixHex(a, b, t) {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 }
 // 火焰旋风留下的火焰地面
-// 虚空龙卷吸怪的范围 = 半径 × 这个数。1 = 怪的身体碰到龙卷风才被吸（queryCircle 已经算上怪的身体），和黑洞同一个规则
-// （负责人 12-24：暗吸怪的范围太大，怪碰到实体才吸；用户 12-12 已经从 2.6 收到 1.9）
-const PULL_RANGE = 1;
+// 虚空龙卷吸怪的范围 = 半径 × 这个数；龙卷风里面最强，出了龙卷风越远越弱，和黑洞同一个规则（config/pull.js）
+// （用户 12-12 从 2.6 收到 1.9；负责人 12-24 一度改成碰到才吸，试完又说范围改回原来的、改弱远处的吸力）
+const PULL_RANGE = 1.9;
 const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰减，约抛出 140 像素，别抛出屏幕）
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
@@ -330,14 +331,14 @@ export class Tornado extends WeaponBase {
   fling(t) {
     const { player, grid, combat } = this.ctx;
     const power = this.mod('fling', FLING);
-    for (const e of grid.queryCircle(t.x, t.y, t.radius * PULL_RANGE, this._near)) {
+    for (const e of grid.queryCircle(t.x, t.y, t.radius, this._near)) { // 只抛卷在里面的
       if (e.dead || e.boss) continue;
       let dx = e.x - player.x;
       let dy = e.y - player.y;
       const d = Math.hypot(dx, dy) || 1;
       dx /= d;
       dy /= d;
-      const k = 1 - (e.kbResist || 0);
+      const k = (1 - (e.kbResist || 0)) * e.ccMul; // × 韧性
       e.kbX += dx * power * k;
       e.kbY += dy * power * k;
       e.harmlessT = Math.max(e.harmlessT || 0, 0.8);
@@ -450,22 +451,24 @@ export class Tornado extends WeaponBase {
       if (this.mod('carry', 0) > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * 1.15, near)) {
           if (e.dead || e.boss) continue;
-          e.x += vx * d.carry * dt;
-          e.y += vy * d.carry * dt;
+          e.x += vx * d.carry * e.ccMul * dt; // × 韧性：韧性高的跟不上，会掉队
+          e.y += vy * d.carry * e.ccMul * dt;
           e.harmlessT = Math.max(e.harmlessT || 0, 0.25);
         }
       }
 
-      // 吸引（只有虚空龙卷）：碰到龙卷风的敌人往中心拉，一起被带走
+      // 吸引（只有虚空龙卷）：两侧的敌人往中心拉，越近越狠（ES-PULL-01），卷进来的一起被带走
       if (t.pull > 0) {
-        for (const e of grid.queryCircle(t.x, t.y, t.radius * PULL_RANGE, near)) {
+        const R = t.radius * PULL_RANGE;
+        for (const e of grid.queryCircle(t.x, t.y, R, near)) {
           if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
           const dx = t.x - e.x;
           const dy = t.y - e.y;
           const dist = Math.hypot(dx, dy) || 1;
-          e.x += (dx / dist) * t.pull * (e.ccMul ?? 1) * dt; // × 韧性
-          e.y += (dy / dist) * t.pull * (e.ccMul ?? 1) * dt;
-          e.harmlessT = Math.max(e.harmlessT || 0, 0.25); // 被吸的怪取消碰撞伤害（用户）
+          const v = t.pull * pullAt(dist, t.radius, R) * (e.ccMul ?? 1); // × 韧性
+          e.x += (dx / dist) * v * dt;
+          e.y += (dy / dist) * v * dt;
+          if (v >= e.speed * (e.slowMul ?? 1)) e.harmlessT = Math.max(e.harmlessT || 0, 0.25); // 被吸住的怪取消碰撞伤害（用户）；远处只是拉歪一点的照样咬人
         }
       }
 

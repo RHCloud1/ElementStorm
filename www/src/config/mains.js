@@ -19,8 +19,9 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'voidorb', route: 'offense', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
     awaken: [
-      { name: '扩张奇点', desc: '黑洞范围 +20%，伤害 +30%', mods: { radiusMul: 1.2 }, dmgMul: 1.3 }, // 用户：暗只要一个，强化在范围和吸力
-      { name: '事件视界', desc: '吸力 +60%、持续 +40%、范围 +10%，伤害 +60%', mods: { pullMul: 1.6, lifeMul: 1.4, radiusMul: 1.1 }, dmgMul: 1.6 },
+      { name: '扩张奇点', desc: '黑洞范围 +10%，伤害 +20%', mods: { radiusMul: 1.1 }, dmgMul: 1.2 }, // 用户：暗只要一个，强化在范围和吸力。基础放大后 ×1.1 = 180，和极寒奇点一样大
+      // 负责人 12-24：「是吸力太强」→ 吸力 ×1.6 改 ×1.3（黑球里 544 → 338）。伤害收回到黑洞改小之前的 ×1.2 / ×1.4：改小时为了补偿加到过 1.3 / 1.6，现在圈又大了，打到的怪多（REVIEW）
+      { name: '事件视界', desc: '吸力 +30%、持续 +40%，伤害 +40%', mods: { pullMul: 1.3, lifeMul: 1.4 }, dmgMul: 1.4 },
     ],
     // 设计指导 §2 暗的守势（框架，试验值；offer: false = 正式版先不出，测试面板可试）
     alt: { route: 'defense', offer: false, awaken: [

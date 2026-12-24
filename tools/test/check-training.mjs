@@ -1,6 +1,6 @@
 // 训练场（ES-TRAIN-01，systems/training.js；负责人 12-24：「加一个训练模式，就是开局就刷大量血厚怪，并且主角无敌没有经验，就用来测试技能效果」）。全程真实点按：
 //   1. 主界面右边「训练场」点一下就进，不耗能量、不用确认（有进行中的一局也不动它）；场地 = 主界面选中的那一关
-//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能 / 等级 / 被动满级都生效，「开 打」后开始
+//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能 / 等级 / 被动满级 / 暗吸力都生效，「开 打」后开始
 //   3. 开局画面里就铺满怪，种类、只数、血量和 config/training.js 一致；死了从屏幕边补满
 //   4. 主角被围着打、吃子弹都不掉血；岩盾照样挡；没有经验、金币、道具、升级窗口、首领、精英，也不弹「图鉴新发现」
 //   5. 顶上写每秒伤害，和记账对得上
@@ -123,13 +123,19 @@ try {
   await panelBtn('5');
   R.lv5 = (await look()).skills;
   A(R.lv5.some((s) => s[0] === 'voidorb' && !s[2] && s[1] === 5), `等级改成 5，已经带着的一起变 ${JSON.stringify(R.lv5)}`);
-  await panelBtn('被动满级：伤害 冷却 范围 多重');
+  await panelBtn('被动满级');
   R.passive = (await look()).stats;
   await shot('panel');
-  await panelBtn('被动满级：伤害 冷却 范围 多重');
+  await panelBtn('被动满级');
   R.plain = (await look()).stats;
   A(R.passive.area > R.pick.stats.area && R.passive.dmg > R.pick.stats.dmg && R.passive.cd < R.pick.stats.cd && R.passive.multi > R.pick.stats.multi, `被动满级真的生效 ${JSON.stringify(R.passive)}`);
   A(JSON.stringify(R.plain) === JSON.stringify(R.pick.stats), `再点一下还原 ${JSON.stringify(R.plain)}`);
+  // 暗的吸力规则（ES-PULL-01）：默认引力，点一下换直线，再点回来
+  const law = () => page.evaluate(async () => (await import('./src/config/pull.js')).PULL.law);
+  R.law = [await law()];
+  await panelBtn('暗吸力：引力'); R.law.push(await law());
+  await panelBtn('暗吸力：直线'); R.law.push(await law());
+  A(R.law.join() === 'gravity,linear,gravity', `暗吸力点一下换一种 ${R.law}`);
   R.panelOut = await page.evaluate(() => {
     const L = [];
     for (const o of window.__ES.scene.getScene('Debug').layer.list) for (const t of o.list || [o]) if (t.type === 'Text' && t.text) { const b = t.getBounds(); if (b.x < -1 || b.right > 721 || b.bottom > 1281) L.push(t.text); }
@@ -220,6 +226,7 @@ try {
   });
 
   // ---- 6. 暂停、退出 ----
+  await page.evaluate(async () => { (await import('./src/config/pull.js')).PULL.law = 'linear'; }); // 换成直线再退出：正式打不受影响
   await tapOn('Hud', 's.pauseBtn');
   await up('Pause');
   R.pause = await page.evaluate(() => { const p = window.__ES.scene.getScene('Pause'); return { leave: !!p.leaveBtn && p.leaveBtn.active, save: !!(p.saveBtn && p.saveBtn.active), drop: !!(p.abandonBtn && p.abandonBtn.active), where: p.children.list.filter((o) => o.type === 'Text').map((o) => o.text)[0] }; });
@@ -231,6 +238,8 @@ try {
   const after = await save();
   if (after !== before) { const a = JSON.parse(before), b = JSON.parse(after); R.diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => [k, JSON.stringify(a[k])?.slice(0, 120), JSON.stringify(b[k])?.slice(0, 120)]); }
   A(after === before, `存档没有变 ${JSON.stringify(R.diff)}`);
+  R.lawBack = await law();
+  A(R.lawBack === 'gravity', `退出训练场，暗的吸力规则换回来 ${R.lawBack}`);
   A(R.back.cont && !R.back.over, `「继续上一局」还在，没有结算页 ${JSON.stringify(R.back)}`);
 
   // ---- 7. 正常的一局不受影响 ----

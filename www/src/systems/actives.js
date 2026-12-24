@@ -136,7 +136,7 @@ export class ActiveSkills {
         vx = dx * a.push;
         vy = dy * a.push;
       }
-      const m = e.elite ? a.eliteMul : 1;
+      const m = e.elite ? a.eliteMul : e.ccMul; // 精英的单独给，普通怪 × 韧性
       e.kbX = vx * m;
       e.kbY = vy * m;
       e.harmlessT = Math.max(e.harmlessT || 0, 0.2); // 这一下推开的怪本帧不撞人
@@ -168,7 +168,7 @@ export class ActiveSkills {
         this.stats.slowed++;
         continue;
       }
-      const time = e.elite ? a.eliteFreeze : a.freeze;
+      const time = e.elite ? a.eliteFreeze : a.freeze * e.ccMul; // 精英的时长单独给，普通怪 × 韧性
       if (gs.enemies.behaviors && gs.enemies.behaviors.endDash(e, 'frost')) this.stats.dashCut = (this.stats.dashCut || 0) + 1; // T-082：主动冰立即终止冲刺并冻结
       // T-082：施放后 passT 秒内可以穿过这次冻住的怪、不吃它们的接触伤害（冻结提前被打碎也一样）；其他怪 / 子弹照常
       e.harmlessT = Math.max(e.harmlessT || 0, a.passT ?? 0.8);

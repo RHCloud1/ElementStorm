@@ -13,12 +13,14 @@ export const ELITE = {
 };
 
 // 韧性（用户：精英怪韧性应该更强）：
-//   ccMul 眩晕 / 浮空时长倍数；slowResist 减速抵抗（减速效果 × (1 - slowResist)）；
+//   tenacity 韧性 0～100（ES-TOUGH-01，规则见 config/enemies.js 开头）：精英 = 这种怪自己的 + add，至少 tenacity、最多 cap；
 //   frostMax 冻结条上限：冻结效果不直接冻住，按"冻结秒数"累计（冷冻光束照射每秒 +frostRate），满了冻结 frostFreeze 秒，冻结结束后从 0 重新累计
 export const TENACITY = {
-  elite: { ccMul: 0.5, slowResist: 0.35, frostMax: 3, frostFreeze: 1.0 },
-  boss:  { ccMul: 0.3, slowResist: 0.6,  frostMax: 6, frostFreeze: 0.8 },
+  elite: { tenacity: 50, add: 20, cap: 70, frostMax: 3, frostFreeze: 1.0 },
+  boss:  { tenacity: 70, frostMax: 6, frostFreeze: 0.8 },
 };
+
+export const eliteTenacity = (def) => { const t = TENACITY.elite; return Math.min(t.cap, Math.max(t.tenacity, (def.tenacity || 0) + t.add)); };
 
 export const BOSS = {
   every: 300,               // 每 5 分钟一个 Boss

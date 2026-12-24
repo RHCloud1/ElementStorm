@@ -17,6 +17,7 @@ import { PAIRS, elementOfSkill } from '../config/fusions.js';
 import { MAIN_WEAPONS, ROUTE_NAMES, routesOf } from '../config/mains.js';
 import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
+import { PULL } from '../config/pull.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -131,12 +132,13 @@ export class DebugScene extends Phaser.Scene {
     }, '24px');
   }
 
-  // 训练场：元素技能的等级 + 被动满级开关
+  // 训练场：元素技能的等级 + 被动满级开关 + 暗的吸力规则
   drawTrainRow(y) {
     this.layer.add(this.add.text(24, y, '技能等级', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
     for (let k = 1; k <= 5; k++) this.btn(94 + k * 50, y, 44, 44, String(k), { color: HEX.gold, lit: this.lv === k }, () => this.setLevel(k), '22px');
-    const on = this.passivesOn();
-    this.btn(541, y, 302, 44, '被动满级：伤害 冷却 范围 多重', { color: HEX.gold, on }, () => this.togglePassives(), '18px');
+    this.btn(455, y, 130, 44, '被动满级', { color: HEX.gold, on: this.passivesOn() }, () => this.togglePassives(), '18px'); // 伤害 冷却 范围 多重
+    // 暗的吸力随距离怎么变弱（ES-PULL-01）：点一下换另一种，马上生效
+    this.btn(610, y, 164, 44, `暗吸力：${PULL.law === 'linear' ? '直线' : '引力'}`, { color: HEX.voidEl }, () => { PULL.law = PULL.law === 'linear' ? 'gravity' : 'linear'; }, '18px');
   }
 
   setLevel(k) {

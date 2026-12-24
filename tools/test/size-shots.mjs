@@ -146,7 +146,7 @@ const install = async () => {
     const chase = Math.round(lost / 5);
     const s = w.stats || {}, area = w.area ?? p.stats.areaMul;
     const r = c.id === 'flame' ? w.length : c.id === 'laser' ? s.range * (w.reach ?? 1) : c.id === 'chain' ? w.def.range * (w.reach ?? 1) : c.id === 'orbit' ? s.orbit * area * w.mod('orbitMul', 1)
-      : c.fuse === 'ice+void' ? w.mod('horizonR', 0) * w.mod('iceRing', 0.35) * (1 + (area - 1) / 2) : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
+      : c.fuse === 'ice+void' ? w.mod('horizonR', 0) * area : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
     return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'), dps, chase, dead: foes.filter(([e]) => e.dead).length || undefined,
       clean: sum('c0') ? Math.round((sum('c1') / sum('c0')) * 100) : null, see: sum('m0') ? Math.round((sum('m1') / sum('m0')) * 100) : null, seeAll: Math.round((sum('a1') / sum('a0')) * 100) }, pic };
   };

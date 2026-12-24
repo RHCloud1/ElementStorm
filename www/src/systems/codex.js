@@ -19,10 +19,16 @@ import { REACTIONS, ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS } from '../config/fusions.js';
 import { MAIN_WEAPONS, routesOf, ROUTE_NAMES } from '../config/mains.js';
 import { ENEMIES } from '../config/enemies.js';
+import { TENACITY, eliteTenacity } from '../config/bosses.js';
 import { RELICS } from '../config/relics.js';
 
 const POLL = 0.5;
 const elName = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el }).name;
+// 怪物的韧性（ES-TOUGH-01）写成一句话
+const tenacityText = (e) => {
+  const n = e.boss ? TENACITY.boss.tenacity : e.tenacity || 0;
+  return `韧性 ${n}：${n ? `吸力、冻结、眩晕、减速、击退都少 ${n}%` : '吸得动、冻得久、推得远'}${e.boss ? '' : `（精英 ${eliteTenacity(e)}）`}`;
+};
 
 export const Codex = {
   data() {
@@ -68,7 +74,7 @@ export const Codex = {
       return out;
     }
     if (cat === 'enemies') {
-      return Object.entries(ENEMIES).map(([id, e]) => ({ id, name: e.name, found: this.has(cat, id), hint: e.boss ? 'Boss' : '' }));
+      return Object.entries(ENEMIES).map(([id, e]) => ({ id, name: e.name, found: this.has(cat, id), hint: e.boss ? 'Boss' : '', sub: this.has(cat, id) ? tenacityText(e) : null }));
     }
     if (cat === 'relics') {
       return Object.entries(RELICS).map(([id, r]) => ({ id, name: r.name, found: this.has(cat, id), hint: '遗物', sub: this.has(cat, id) ? r.desc : null }));

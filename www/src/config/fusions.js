@@ -60,8 +60,8 @@ export const PAIRS = [
   // 旧版暗冰（保留）：{ els: ['void', 'ice'], host: 'orbit', name: '虚空冰棱', desc: '冰锥带着虚空：每两次命中额外扣掉最大生命的 3%，冰锥 +1，伤害 +120%', mods: { pctHp: 0.015, countAdd: 1 }, dmgMul: 2.2 },
   // 暗冰 · 极寒奇点（Codex 首批融合试映 docs/art/fusion-review-01.md T-009，首测值）：保留黑洞聚怪；每轮存在 3.2 秒、间隙 0.25 秒，视界半径 180；
   // 黑洞存在期间吸走半径 390 内敌方可拦截的飞行道具（不画范围圈）。配方键不变。
-  // 负责人 12-24：冻在外圈的怪吸不到、还往外推 → 冰环 iceRing = 视界的 0.6（基础 108，只跟着范围涨一半，全满 131；黑球是 0.35）：环里的怪拖进黑洞、累计 1.1 秒冻结（精英 / 首领走冻结条），
-  // 环外只受伤和减速；冻结和坍缩都不再往外推（原 shatterKnock 240 去掉）
+  // 负责人 12-24：冻在外圈的怪吸不到、还往外推 → 冰环 iceRing = 视界的 0.6（基础 108，只跟着范围涨一半，全满 131；黑球是 0.35）：环里累计 1.1 秒冻结（× 韧性；精英 / 首领走冻结条），
+  // 环外只受伤、减速、被慢慢拖进来（ES-PULL-01：整个外圈都吸，越近越狠）；冻结和坍缩都不再往外推（原 shatterKnock 240 去掉）
   { els: ['void', 'ice'],     host: 'voidorb', name: '极寒奇点', desc: '黑洞带着极寒：冰环里的敌人冻住并拖进黑洞，附近的飞行道具也被吸走，最后坍缩碎冰，伤害 +120%',
     mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, iceRing: 0.6, freezeStay: 1.1, absorbR: 390 }, dual: true, dmgMul: 2.2 },
   { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 +120%', mods: { pctHp: 0.02, targetsAdd: 1, boltColor: 0xa02cff, boltCore: 0xa6b4ff }, dmgMul: 2.2 }, // 外层暗紫、内芯电蓝（负责人 12-24：两种颜色都留）
@@ -70,7 +70,7 @@ export const PAIRS = [
   // 把本轮被打中的怪往回拽到离主角 ring 的一圈（每只最多 maxMove，精英一半，首领不动），停住时结算 mul 倍浪伤 + pct 最大生命。百分比只在这里算
   { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '水波先把敌人推开，再退潮把它们拽回身前一圈，等下一轮浪一起打；退潮造成最大生命 6% 伤害（首领减弱），被冲到的敌人减速 40%，伤害 +120%',
     mods: { ebb: { delay: 0.2, time: 0.35, ring: 170, maxMove: 120, mul: 0.5, pct: 0.06 }, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
-  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '保留原来的旋风，另外再加：黑紫色的龙卷风：一路把碰到的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 +180%', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.1 }, dmgMul: 2.8 },
+  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '保留原来的旋风，另外再加：黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 +180%', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.1 }, dmgMul: 2.8 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；

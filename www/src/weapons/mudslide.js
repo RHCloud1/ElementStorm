@@ -135,8 +135,8 @@ export class Mudslide extends WeaponBase {
         // 往外推
         const rx = dx / (r || 1);
         const ry = dy / (r || 1);
-        e.x += rx * d.speed * d.carry * dt;
-        e.y += ry * d.speed * d.carry * dt;
+        e.x += rx * d.speed * d.carry * e.ccMul * dt; // × 韧性
+        e.y += ry * d.speed * d.carry * e.ccMul * dt;
       }
       if (w.dist >= travel) this.release(w);
     });
