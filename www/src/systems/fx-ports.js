@@ -483,12 +483,6 @@ export class FxPorts {
     P.restore();
   }
 
-  /**
-   * 极寒奇点（负责人 12-24：「视觉效果稍微有点差」）。看得见的范围和判定对上：
-   *   冰环 = 冻人、往里拖的边界（视界 × iceRing，正圆）：地面结霜 + 往里爬的裂纹 + 断开的冰边 + 一圈朝外的冰晶；
-   *   冰环到黑球之间是往里卷的冰流；外面的吸积盘只表示还在受伤。
-   * 被拖着的怪越往里越小（enemy-manager.sinkInto），进了黑球就盖住；坍缩的碎冰炸到冰环大小为止。
-   */
   darkIce(w, game) {
     const t = w.time || 0;
     const q = this.art.q;
@@ -501,52 +495,31 @@ export class FxPorts {
       const k = cl(u / 0.35) * (1 - cl((u - (life - 0.4)) / 0.4) ** 2);
       const r = s.r * w.def.horizon * 0.88 * k;
       if (k <= 0) return;
-      const ice = s.r * w.def.horizon * s.grip * k;
-      const ball = r * 0.365;
       P.save().translate(s.x, s.y);
       P.glow(0, 0, r * 1.37, '#4932c6', 0.64);
-      // 外圈吸积盘
-      const bands = q > 0.8 ? 14 : q > 0.5 ? 8 : 4;
+      const bands = q > 0.8 ? 16 : q > 0.5 ? 8 : 4;
       for (let j = 0; j < bands; j++) {
         const a = t * (1.3 + prand(j) * 1.7) + j * 2.4;
-        P.ribbon((qq) => { const m = a + qq * 3.5, d = r * (0.3 + qq * (0.5 + prand(j) * 0.4)); return [d * cos(m), 0.88 * d * sin(m)]; }, j % 3 ? 4 : 17, j % 2 ? '#4932fa' : '#3aafff', k * (j % 3 ? 0.35 : 0.17), 18);
+        P.ribbon((qq) => { const m = a + qq * 3.5, d = r * (0.22 + qq * (0.57 + prand(j) * 0.4)); return [d * cos(m), 0.88 * d * sin(m)]; }, j % 3 ? 4 : 17, j % 2 ? '#4932fa' : '#3aafff', k * (j % 3 ? 0.35 : 0.17), 18);
       }
       P.save().rotate(-0.38);
       this.disk4(P, r, t, false, q, true);
       P.restore();
-      // 结霜的地面：冰环以内
-      P.rear();
-      P.glow(0, 0, ice * 1.28, '#2f9bf0', 0.62 * k).glow(0, 0, ice * 0.95, '#707cff', 0.7 * k);
-      const cracks = q > 0.8 ? 11 : q > 0.5 ? 7 : 4;
-      const creep = cl(u / 0.9);
-      for (let j = 0; j < cracks; j++) {
-        const a = (j * T) / cracks + prand(j) * 0.4, a1 = a + (prand(j + 3) - 0.5) * 0.3, a2 = a1 + (prand(j + 7) - 0.5) * 0.45;
-        const d0 = ice * 0.99, d1 = ice * (1 - 0.2 * creep), d2 = ice * (1 - 0.42 * creep);
-        P.line(d0 * cos(a), d0 * sin(a), d1 * cos(a1), d1 * sin(a1), 2.6, '#a9ecff', 0.6 * k);
-        P.line(d1 * cos(a1), d1 * sin(a1), d2 * cos(a2), d2 * sin(a2), 1.7, '#a9ecff', 0.5 * k);
-        if (j % 2) P.line(d1 * cos(a1), d1 * sin(a1), ice * 0.8 * cos(a1 + 0.2), ice * 0.8 * sin(a1 + 0.2), 1.4, '#a9ecff', 0.42 * k * creep);
-      }
-      for (let j = 0; j < 6; j++) P.arc(0, 0, ice, (j * T) / 6 + u * 0.45, 0.94, 11, '#47b8ff', 0.5 * k, 1, 12);
-      // 往里卷的冰流：从冰环卷进黑球
-      P.add();
-      const streams = q > 0.8 ? 16 : q > 0.5 ? 9 : 4;
-      for (let j = 0; j < streams; j++) {
-        const f = frac(prand(j + 3) + t * (0.75 + prand(j) * 0.4)), a = j * 2.4 + prand(j + 9);
-        const at = (m) => { const e = m * m, d = ice * (1 - e) + ball * 0.9 * e, b = a + m * 2.1; return [d * cos(b), d * sin(b)]; };
-        P.ribbon((qq) => at(f + (1 - f) * 0.3 * qq), j % 3 ? 3.4 : 7, j % 3 ? '#d8f8ff' : '#5cc4ff', k * sin(f * PI) * (j % 3 ? 0.85 : 0.5), 10);
-      }
-      // 黑球
-      P.normal().ball(0, 0, ball, '#030321', 0.99).add();
+      P.glow(0, 0, r * 0.68, '#707cff', 0.93);
+      P.normal().ball(0, 0, r * 0.365, '#030321', 0.99).add();
       for (let j = 0; j < 6; j++) P.arc(0, 0, r * 0.369, t * 3 + j * 1.047, 1.84, 3, '#9bdaff', k, 1, 10);
       P.save().rotate(-0.38);
       this.disk4(P, r, t, true, q, true);
       P.restore();
-      // 冰环的亮边和冰晶
-      for (let j = 0; j < 6; j++) P.arc(0, 0, ice, (j * T) / 6 + u * 0.45 + 0.05, 0.82, 3, '#e4fbff', 0.9 * k, 1, 12);
-      const gems = q > 0.8 ? 12 : q > 0.5 ? 9 : 6;
+      const dust = q > 0.8 ? 28 : q > 0.5 ? 12 : 0;
+      for (let j = 0; j < dust; j++) {
+        const f = frac(prand(j) - t * 0.59), a = j * 2.4 - f * 4, d = r * (0.38 + 0.82 * f);
+        P.arc(0, 0, d, a, 0.055 + prand(j) * 0.132, 1 + prand(j) * 2, '#86f4ff', k * 0.88, 0.86, 6);
+      }
+      const gems = q > 0.5 ? 9 : 5;
       for (let j = 0; j < gems; j++) {
-        const a = (j * T) / gems + u * 0.45, big = j % 2 === 0, d = ice + (big ? 6 : 1) + 2 * sin(t * 3 + j);
-        this.gem(P, d * cos(a), d * sin(a), k * (big ? 24 : 14), a + PI * 0.5, k);
+        const a = (j * T) / gems + u * 1.33, d = r * (0.91 + 0.12 * sin(t * 3 + j));
+        this.gem(P, d * cos(a), d * 0.86 * sin(a), k * (18 + 6 * cos(t * 4 + j)), a + PI * 0.5, k);
       }
       const frost = cl((u - 1.02) / 0.86);
       const veil = frost * SNOW_ALPHA;
@@ -554,20 +527,22 @@ export class FxPorts {
         P.save().rotate(-u * 0.45);
         for (let j = 0; j < 6; j++) {
           P.rotate(PI / 3);
-          const h = ball * 1.3 * frost;
+          const h = 92 * (r / 159) * frost * k;
           P.line(0, 0, 0, h, 3, '#7eeaff', veil);
           for (const side of [-1, 1]) for (const m of [0.3, 0.54, 0.72]) P.line(0, h * m, side * h * 0.14, h * (m + 0.17), 1.8, '#c8f8ff', veil);
         }
         P.restore();
-        this.gem(P, 0, 0, 34 * k * (r / 159), u * 0.54, veil);
+        this.gem(P, 0, 0, 42 * k * (r / 159), u * 0.54, veil);
       }
       if (u > life - 0.4) { const z = cl((u - (life - 0.4)) * 3); P.glow(0, 0, 90, '#8dceff', z).star(0, 0, 90 * z, '#ffffff', z); }
       P.restore();
     });
-    // 冻住、还没被拖进黑球的怪：身上带一颗冰晶
+    // 冻住的怪身上的冰晶
     for (const e of game.enemies.list) {
-      if (e.dead || !(e.frozen > 0) || !(e.sinkT > 0) || e.sink < 0.6) continue;
-      this.gem(P, e.x, e.y - 6, 15 * e.sink, 0.4, 0.84);
+      if (e.dead || !(e.frozen > 0)) continue;
+      let inHole = false;
+      w.pool.forEachActive((s) => { if (!s.flying && s.stay && s.stay.get(e.serial) >= w.mod('freezeStay', 1.1)) inHole = true; });
+      if (inHole) this.gem(P, e.x, e.y - 6, 16, 0.4, 0.84);
     }
     // 吸弹拖尾
     for (const b of w.frostTrails || []) {
@@ -580,19 +555,19 @@ export class FxPorts {
       P.glow(x, y, 22, '#21caff', kk).ball(x, y, 6, '#b6ffff', kk).star(x, y, 11, '#d6fdff', kk);
       if (dt < 0.12) P.glow(b.x, b.y, 23, b.tint, cl(1 - dt / 0.12));
     }
-    // 坍缩碎冰：炸到冰环大小为止（怪已经不往外弹了，别画得像冲击波）
+    // 坍缩碎冰
     for (const fb of w.frostBursts || []) {
       const v = t - fb.at;
-      if (v < 0 || v >= 1.1) continue;
-      const a = cl(1 - v / 1), qq = 1 - Math.exp(-v * 6), R = fb.r;
+      if (v < 0 || v >= 1.55) continue;
+      const a = cl(1 - v / 1.4), qq = 1 - Math.exp(-v * 5);
       P.save().translate(fb.x, fb.y);
-      P.glow(0, 0, R * 1.7, '#5faaff', 0.5 * cl(1 - v / 0.45)).star(0, 0, R * 1.2 * cl(1 - v / 0.34), '#ccffff');
-      for (let n = 0; n < 7; n++) P.arc(0, 0, R * (0.55 + 0.45 * qq), (n * T) / 7 + t, 0.7, 4 * a, '#8ceaff', cl(1 - v / 0.5), 1, 12);
-      const shards = q > 0.8 ? 26 : q > 0.5 ? 13 : 6;
+      P.glow(0, 0, 252, '#5faaff', 0.5 * cl(1 - v / 0.51)).star(0, 0, 155 * cl(1 - v / 0.37), '#ccffff');
+      for (let n = 0; n < 7; n++) P.arc(0, 0, 229 * qq, (n * T) / 7 + t, 0.86, 5 * a, '#8ceaff', cl(1 - v / 0.64), 1, 12);
+      const shards = q > 0.8 ? 30 : q > 0.5 ? 14 : 6;
       for (let j = 0; j < shards; j++) {
-        const m = j * 2.4, d = R * (0.4 + prand(j) * 0.75) * qq, X = d * cos(m), Y = d * sin(m) + v * v * 54;
+        const m = j * 2.4, d = (70 + prand(j) * 168) * qq, X = d * cos(m), Y = d * sin(m) + v * v * 54;
         P.line(X, Y, X * 0.7, Y * 0.7, 1.8, '#6fdfff', a * a);
-        this.gem(P, X, Y, 5 + prand(j + 8) * 16, m + PI * 0.5 + v * (prand(j) * 4 - 2), a);
+        this.gem(P, X, Y, 5 + prand(j + 8) * 19, m + PI * 0.5 + v * (prand(j) * 4 - 2), a);
       }
       P.restore();
     }

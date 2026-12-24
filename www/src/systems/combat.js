@@ -295,7 +295,6 @@ export class Combat {
   // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
   showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
     if (!Settings.numbers) return; // 设置：伤害数字关
-    if (e && e.mute && small && !crit) return; // 黑洞里挤了一堆怪：只留几只飘数字，不糊成一片（enemy-manager.sinkInto）
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
     // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
     const m = e && !crit ? e.numText : null;
