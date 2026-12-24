@@ -131,8 +131,9 @@ try {
       gs.xp.pending = 0;
       gs.scene.pause();
       gs.scene.launch('Pause');
-      await new Promise((res) => setTimeout(res, 400));
-      r.pause = (() => { const c = sm.getScene('Pause').capInfo; return c ? `${c.line}\n${c.why}` : null; })(); // T-032：暂停页用同一份 capText（三栏计数 + 原因）
+      const ps = sm.getScene('Pause');
+      for (let i = 0; i < 150 && !(ps.sys.isActive() && ps.detail); i++) await new Promise((res) => setTimeout(res, 100)); // 慢的机器要隔好几帧才建好，等真的建好
+      r.pause = (() => { const c = ps.capInfo; return c ? `${c.line}\n${c.why}` : null; })(); // T-032：暂停页用同一份 capText（三栏计数 + 原因）
       return r;
     });
     await page.screenshot({ path: `${out}/pause-caps${tag}.png` });
