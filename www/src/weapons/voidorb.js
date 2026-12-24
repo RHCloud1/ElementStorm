@@ -28,8 +28,6 @@ const SWIRL = 1.3;      // 被吸住的怪绕着转的速度（相对吸力）
 // 极寒奇点例外：吸到冰环为止（配方 mods.iceRing，也是冻人的范围）——冻在哪儿就从哪儿拖进来
 const CORE = 0.35;
 const BIG = 70;         // 最大的怪（首领）半径，查附近的怪时多留这么多
-const SINK_MIN = 0.42;  // 极寒奇点：被吸到中心的怪画成原来的多大（只是画面，松开恢复）
-const SINK_NUMS = 5;    // 吸进去的怪里最多几只飘伤害数字
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -253,16 +251,15 @@ export class VoidOrb extends WeaponBase {
     b.ring.setVisible(false);
     if (this.mod('frostHole', false)) for (const o of b.parts) o.setVisible(false); // 极寒奇点由 ElementArt（fx-ports darkIce）整体绘制
     const h = b.r * this.def.horizon;
-    const frost = this.mod('frostHole', false);
-    combat.flash(b.x, b.y, h * 2.4, frost ? 0x4a7cff : 0x7a3cff, 0.7, 240);
-    combat.shockwave(b.x, b.y, frost ? h * b.grip * 1.1 : h * 1.25, frost ? 0x9fe9ff : this.fused ? this.palette.color : 0xb57aff);
+    combat.flash(b.x, b.y, h * 2.4, 0x7a3cff, 0.7, 240);
+    combat.shockwave(b.x, b.y, h * 1.25, this.fused ? this.palette.color : 0xb57aff);
     combat.burst(b.x, b.y, 0xe0c4ff, 10, 'spark', { speed: 300, life: 260, scale: 0.7 });
     Sound.play('hole');
     this.opened = (this.opened || 0) + 1; // 测试脚本读取
   }
 
   updateOrbs(dt) {
-    const { grid, enemies } = this.ctx;
+    const { grid } = this.ctx;
     const d = this.def;
     const near = this._near;
     this.pool.forEachActive((b) => {
@@ -326,8 +323,6 @@ export class VoidOrb extends WeaponBase {
       const hole = !!this.stats.blackHole;
       const pull0 = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
       const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
-      const frost = !!this.mod('frostHole', false);
-      let sunk = 0;
       for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * b.grip + BIG), near)) {
         if (e.dead || e.airborne > 0 || !this.touches(b, e, h)) continue;
         const pull = e.elite || e.boss || e.def.flying ? pull0 : pull0 * voidMul; // 飞行怪（蝙蝠）只吃基础吸力（T-062）
@@ -356,13 +351,6 @@ export class VoidOrb extends WeaponBase {
           e.y += (b.y - e.y) * k * 0.5;
         }
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
-        // 极寒奇点：越往里拖画得越小，像被吞进去（精英 / 首领不缩，看得见）
-        if (frost && !e.boss && !e.elite) {
-          const in0 = h * CORE * 0.3, to = h * b.grip + e.radius;
-          const k = SINK_MIN + (1 - SINK_MIN) * Math.min(1, Math.max(0, (Math.hypot(e.x - b.x, e.y - b.y) - in0) / (to - in0)));
-          if (k < 0.72) sunk++;
-          enemies.sinkInto(e, k, k < 0.72 && sunk > SINK_NUMS);
-        }
       }
       if (this.hasElement('ice') && !this.mod('frostHole', false)) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹（极寒奇点改为大范围吸弹）
       // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比
@@ -454,7 +442,7 @@ export class VoidOrb extends WeaponBase {
       if (shards.length < 40) shards.push({ x: e.x, y: e.y, at: this.time });
     }
     this.frostBursts = this.frostBursts || [];
-    this.frostBursts.push({ x: b.x, y: b.y, at: this.time, r: h * b.grip });
+    this.frostBursts.push({ x: b.x, y: b.y, at: this.time });
     if (this.frostBursts.length > 4) this.frostBursts.shift();
     combat.burst(b.x, b.y, 0x9fe6ff, 14, 'shard', { speed: 260, life: 420, scale: 0.22 });
   }

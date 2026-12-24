@@ -158,6 +158,7 @@ export class Player {
       this.invuln = this.stats.invulnTime;
       return false;
     }
+    if (this.immortal) return false; // 训练场（systems/training.js）
     const t = this.taken || (this.taken = { contact: 0, shot: 0, skill: 0, other: 0, hits: 0 });
     t[kind] = (t[kind] || 0) + Math.min(amount, Math.max(0, this.hp));
     t.hits++;

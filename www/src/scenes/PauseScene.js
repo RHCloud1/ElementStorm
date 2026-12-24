@@ -62,7 +62,7 @@ export class PauseScene extends Phaser.Scene {
 
     // 页头：地图 · 时间，「战斗暂停」
     this.add.image(cx, 100, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.6, 1.3).setAlpha(0.12);
-    const where = gs && gs.stage ? (gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
+    const where = gs && gs.stage ? (gs.stage.training ? '训练场' : gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
     this.add.text(cx, 50, `${where}  ·  ${gs && gs.run ? formatTime(gs.run.time) : ''}${gs && gs.player ? `  ·  生命 ${num(gs.player.hp)} / ${num(gs.player.stats.maxHp)}` : ''}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#c9d4ee' }).setOrigin(0.5);
     this.add.text(cx, 108, '战斗暂停', { fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: GOLD })
       .setOrigin(0.5).setPadding(20).setShadow(0, 0, '#d9a15a', 16, false, true);
@@ -170,11 +170,11 @@ export class PauseScene extends Phaser.Scene {
       if (i) g.fillStyle(0x33405e, 1).fillRect(X0 + (W / 3) * i, L.div + 18, 1, 24);
     });
     const cap = (this.capInfo = gs.upgrades.capText());
-    const why = this.own('skills', this.add.text(GAME_WIDTH / 2, L.div + 62, cap.why, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim }).setOrigin(0.5));
+    const why = this.own('skills', this.add.text(GAME_WIDTH / 2, L.div + 62, gs.training ? '训练场不限数量，回去点右上角「技」随时换' : cap.why, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim }).setOrigin(0.5));
     if (why.width > W - 40) why.setScale((W - 40) / why.width);
     this.capLabel = why; // 旧测试读取
     this.panelBottom = top + L.h;
-    this.select('starter');
+    this.select(main || !list.length ? 'starter' : list[0][0]);
   }
 
   cell(box, key, x, y, s) {
@@ -404,6 +404,10 @@ export class PauseScene extends Phaser.Scene {
     cont.add([g, t]).setSize(W, 92);
     this.tap(cont, () => this.resumeGame(), cont);
     this.continueBtn = cont;
+    if (gs.training) { // 训练场不存进度，也没有结算
+      this.leaveBtn = this.smallButton(cx, 1196, '退出训练场', '#f2f5ff', () => { this.scene.stop(); gs.saveAndQuit(); });
+      return;
+    }
     this.saveBtn = this.smallButton(X0 + (W / 2 - 8) / 2, 1196, '保存并退出', '#f2f5ff', () => { this.scene.stop(); gs.saveAndQuit(); });
     this.abandonBtn = this.smallButton(GAME_WIDTH - X0 - (W / 2 - 8) / 2, 1196, '放弃本局', '#ff9f9f', () => this.askAbandon());
   }

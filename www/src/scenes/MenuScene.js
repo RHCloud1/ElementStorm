@@ -1,6 +1,6 @@
 // 主界面 + 关卡列表（key Menu）。默认进主界面（HomeView：能量 / 金币 / 晶核、出战、商城 / 角色 / 关卡 / 技能 / 无尽…）；
 // 带 { view: 'stages' } 进关卡列表（StageView：七个世界一页，第 8 关起「噩梦」循环）。弹窗在 hub-panels.js，这里只管开局、扣能量和确认。
-// 开局入口都在这儿：startStage(n)（主线，先查能量）、startSolo()（独立无尽）、startDaily()（每日挑战）、continueRun()（读 Save.run 接着打），
+// 开局入口都在这儿：startStage(n)（主线，先查能量）、startSolo()（独立无尽）、startDaily()（每日挑战）、startTraining()（训练场）、continueRun()（读 Save.run 接着打），
 // 有进行中的一局时先确认放弃；这几个也给测试脚本直接调用。
 import { FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -264,6 +264,15 @@ export class MenuScene extends Phaser.Scene {
     this.picked = true;
     Sound.play('pick');
     this.scene.start('Game', { stage: d.stage, main: d.main, daily: d.key });
+    return true;
+  }
+
+  // 训练场（ES-TRAIN-01）：不耗能量、不写存档，进行中的一局照样留着，所以不用确认。场地 = 主界面选中的那一关
+  startTraining() {
+    if (this.picked) return false;
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { stage: Math.min(this.sel, Save.unlocked), main: equippedMain(Save), training: true });
     return true;
   }
 
