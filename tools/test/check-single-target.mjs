@@ -110,7 +110,8 @@ try {
   const get = (k, hp, d) => R.single.find((r) => r.kind === k && r.hp === hp && r.dist === d) || {};
   for (const hp of [1000, 5000, 20000, 100000]) for (const d of [80, 330]) {
     const L = get('light', hp, d), S = get('star', hp, d), V = get('void', hp, d);
-    A(L.kill !== null && V.kill !== null && L.kill < V.kill, `光单体领先暗 hp=${hp} d=${d} ${JSON.stringify([L.kill, V.kill])}`);
+    // 暗打 10 万血要 430～700 秒（每次差很多），超过 700 秒没打死 = 比光慢，也算过；但一定要打到过（first）
+    A(L.kill !== null && V.first !== null && L.kill < (V.kill ?? 700), `光单体领先暗 hp=${hp} d=${d} ${JSON.stringify([L.kill, V.kill])}`);
     A(S.kill !== null && S.kill <= L.kill + 0.05, `灼星不慢于普通光 hp=${hp} d=${d} ${JSON.stringify([S.kill, L.kill])}`);
   }
   A(get('light', 100000, 80).maxRamp <= 4.001 && get('star', 100000, 80).maxRamp > 6.5, `普通专注封顶 4 倍、灼星 7 秒后继续涨 ${JSON.stringify([get('light', 100000, 80).maxRamp, get('star', 100000, 80).maxRamp])}`);
