@@ -49,7 +49,7 @@ export const MAIN_ACTIVES = {
     active: 'gale', name: '破阵风暴', short: '破阵', el: 'wind', line: '不断推开身边的怪，撞在一起会受伤',
     desc: '1.65 秒内身边狂风不断推开靠近的怪（移动时往两侧分开），推出去的怪撞到别的怪，两只都受伤',
     tip: '身边刮起 1.65 秒的狂风，靠近的怪每秒被推三下。移动中按，会把前面的怪往两边分开，适合冲出包围。推出去的怪撞到别的怪，两只都会受伤，怪越多越疼。首领推不动。',
-    act: { cd: 5.5, dur: 1.65, radius: 138, push: 1360, side: 875, eliteMul: 0.5, every: 1 / 3, bump: 13, bumpGap: 0.35, bumpT: 0.3 },
+    act: { cd: 5.5, dur: 1.65, radius: 138, push: 1360, side: 875, eliteMul: 0.5, every: 1 / 3, bump: 30, bumpGap: 0.35, bumpT: 0.3 },
   },
   // 冰：冻住、挡子弹，怕冲刺、伤害低 → 寒潮：冲刺的也停下，解冻时碎一下
   orbit: {
