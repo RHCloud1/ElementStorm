@@ -197,6 +197,14 @@ export class WeaponBase {
     return this._pal;
   }
 
+  // 现在这个技能打一下要乘多少：主角伤害 × 词缀 × 融合 × 觉醒 × 共鸣 × 研修（和 hit() 里乘的一样）。升级卡、暂停页显示用（ES-NUM-02）
+  get dmgNow() {
+    const s = this.ctx.player.stats;
+    return s.damageMul * (this.affix && s !== this._own ? this.affix.dmg : 1) * (this.fused ? this.fusion?.dmgMul ?? FUSION_DMG_MUL : 1)
+      * this.awakenDmg * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul()
+      * (s.multicastDamage && MULTICAST_IDS.has(this.id) ? 1 + s.multicastDamage : 1);
+  }
+
   // 命中敌人：统一走 combat.hit（元素核心、融合、暴击、反应都在里面）
   hit(e, amount, fromX, fromY, knockback, extra) {
     const o = this._hitOpts || (this._hitOpts = { weapon: this });

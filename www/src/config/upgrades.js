@@ -1,5 +1,6 @@
 // 被动道具：每个最多 5 级。apply(stats, level) 在玩家基础属性上叠加效果（每次从基础属性重新计算）。
 import { HEX } from './palette.js';
+import { num } from '../core/num.js';
 
 export const PASSIVES = {
   power: {
@@ -9,7 +10,7 @@ export const PASSIVES = {
   },
   vitality: {
     name: '生命水晶', color: HEX.hp,
-    levelDesc: (lv) => `最大生命 +${lv * 20}，每秒回复 ${(lv * 0.3).toFixed(1)}`,
+    levelDesc: (lv) => `最大生命 +${num(lv * 20)}，每秒回血 ${num(lv * 0.3)}`,
     apply: (s, lv) => { s.maxHp += 20 * lv; s.regen += 0.3 * lv; },
   },
   boots: {

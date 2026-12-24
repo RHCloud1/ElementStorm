@@ -15,28 +15,8 @@ import { HUD_ELEMENT_FRAME, PASSIVE_ICON, fusionIcon } from './SkillBar.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Rng } from '../core/rng.js';
 import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
-
-// T-033：普通升级卡的「选前 → 选后」基础值（config/weapons.js 相邻两档，不乘研修 / 天赋 / 融合）。按这个顺序最多列 4 项
-const STATS = [
-  ['damage', '伤害'], ['dps', '每秒伤害'], ['seedDamage', '种子伤害'], ['linkDamage', '连线伤害'], ['raiseDamage', '隆起伤害'], ['zapDamage', '电击伤害'], ['ground', '地面伤害'],
-  ['radius', '范围'], ['range', '射程'], ['count', '数量'], ['waves', '水波'], ['chains', '弹跳'], ['targets', '目标'], ['pierce', '穿透'], ['spikes', '地刺'], ['lines', '道数'],
-  ['cooldown', '冷却', '秒'], ['interval', '间隔', '秒'], ['duration', '持续', '秒'], ['life', '持续', '秒'],
-  ['slow', '减速', '%'], ['dr', '减伤', '%'], ['pull', '吸力'], ['push', '推力'], ['knockback', '击退'], ['width', '宽度'], ['length', '长度'],
-];
-const fmtStat = (v, unit) => (unit === '%' ? `${Math.round(v * 100)}%` : `${+(+v).toFixed(2)}${unit ? ' ' + unit : ''}`);
-export function statDiff(id, level) {
-  const def = WEAPONS[id];
-  const L = def && (def.pureLevels || def.levels); // T-083：升级卡对应的都是没融合的技能
-  const a = L && L[level - 2], b = L && L[level - 1];
-  if (!a || !b) return [];
-  const out = [];
-  for (const [k, label, unit] of STATS) {
-    if (typeof a[k] !== 'number' || typeof b[k] !== 'number' || a[k] === b[k]) continue;
-    out.push(unit === '秒' ? `${label} ${+a[k].toFixed(2)} → ${+b[k].toFixed(2)} 秒` : `${label} ${fmtStat(a[k], unit)} → ${fmtStat(b[k], unit)}`);
-    if (out.length >= 4) break;
-  }
-  return out;
-}
+import { upgradeNumbers, damageLines, baseDamage, nowNumber } from '../systems/skill-numbers.js';
+import { num } from '../core/num.js';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -506,26 +486,37 @@ export class LevelUpScene extends Phaser.Scene {
       v.desc = p.desc;
       v.hint = p.kind === 'spec' ? '专精 · 占 1 个名额，不再参与融合' : `${this.hostName(p)} + ${this.matName(p)} · 腾出 1 格`;
     } else if (c.kind === 'weapon' && !c.isNew) {
-      const diff = statDiff(c.id, c.level);
       const full = c.level >= maxLv(c.id);
+      const n = upgradeNumbers(this.gs, c.id, c.level); // 现在打多少 → 选了以后打多少（ES-NUM-02）
       v.tag = full ? `Lv.${c.level - 1} → 满级` : `Lv.${c.level - 1} → ${c.level}`;
-      v.stats = diff.slice(0, full ? 1 : 2);
-      v.desc = full || !diff.length ? c.desc : null;
+      v.stats = n.stats;
+      v.desc = [n.ability, n.rest].filter(Boolean).join('\n') || (n.stats.length ? null : c.desc);
     } else if (c.kind === 'weapon') {
       v.tag = '新技能 · 占 1 格';
+      const b = baseDamage(c.id, 1), p = this.gs && this.gs.player;
+      if (b) v.hint = [`${b.sec ? '每秒伤害' : '每下伤害'} ${num(b.v * (p ? p.stats.damageMul : 1))}`, v.hint].filter(Boolean).join(' · ');
     } else if (c.kind === 'passive') {
       v.tag = c.isNew ? '新被动' : `被动 Lv.${c.level - 1} → ${c.level}`;
       if (!c.isNew && PASSIVES[c.id]) v.desc = `${PASSIVES[c.id].levelDesc(c.level - 1)} → ${c.desc}`;
+      if (c.id === 'power') v.stats = this.mainLine((s) => (s + 0.1) / s); // 加的是百分比：拿起始技能举例，看得见差多少
       v.hint = '不占技能格';
     } else if (c.kind === 'awaken') {
       v.tag = c.routes && c.routes.length > 1 ? '选方向 ›' : `觉醒 ${c.tier}`;
       if (c.routes && c.routes.length > 1) v.hint = '选择一种形态 · 本局锁定';
+      else if (c.awaken && c.awaken.dmgMul > 1) v.stats = this.mainLine(() => c.awaken.dmgMul, c.id);
     } else {
       v.tag = { affix: '词缀', heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
     }
     if (pinned) v.tag = '已保留';
     this.views.set(c, v);
     return v;
+  }
+
+  // 只按倍数变的卡（元素之力、觉醒）：拿这个技能（不写 = 起始技能）现在的伤害算前后。mulOf(主角伤害倍数) → 倍数
+  mainLine(mulOf, id) {
+    const gs = this.gs, w = gs && gs.weapons, inst = w && w.owned.get(id || w.starter), n = inst && nowNumber(gs, inst);
+    if (!n) return [];
+    return damageLines(gs, n.v, n.v * mulOf(gs.player.stats.damageMul), n.sec, id ? '' : `${inst.def.name}`).slice(0, 1);
   }
 
   // 中文按字换行（Phaser 自带的换行按空格切词）；数字 / 英文 / 符号串保持在一起
