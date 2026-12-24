@@ -87,7 +87,7 @@ const ADD = Phaser.BlendModes.ADD;
 
 /**
  * 关卡开场的怪物特性提示（设计指导 §4："升级前显示一次'水蛭常湿，适合导电'"）：从怪物配置自动生成，最多两条——
- * 一直潮湿 → 适合导电；最明显的弱点（elementMul ≥ 1.3）→ 怕某元素。
+ * 一直潮湿 → 适合导电；会瞬移 → 光能照住（ES-COUNTER-01）；最明显的弱点（elementMul ≥ 1.3）→ 怕某元素。
  * @module M07
  * @feature ES-REACT-01.b
  * @owner Claude（主要开发者，直接推 main）
@@ -105,6 +105,7 @@ export function stageTips(st, names) {
   for (const id of st.enemies) {
     const d = ENEMIES[id];
     if (d && d.alwaysWet) tips.push(`${d.name}常湿，适合导电`);
+    if (d && d.behavior && d.behavior.type === 'blink') tips.push(`${d.name}会瞬移，光能照住`);
   }
   let best = null;
   for (const id of st.enemies) {

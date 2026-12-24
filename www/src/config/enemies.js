@@ -4,6 +4,11 @@
 // elementMul（可选）：元素抗性 / 弱点倍数，例如 { fire: 0.5, water: 1.5 } = 火伤减半、水伤 ×1.5（P3 关卡新怪使用）
 import { HEX } from './palette.js';
 
+// 光克制瞬移（ES-COUNTER-01；负责人 12-24：对应的机制需要有对应的克制方式，光可以提前发现那种「隐身」的怪）。
+// 雷灵 / 暗影其实不是隐身，是瞬移。带着光系技能（含融合）时：提前 warn 秒在地上亮出它要落在哪；落地后 spot 秒内光束优先转过去照它；
+// 被光照到后 hold 秒内不能再瞬移，选好的落点也作废。数值 REVIEW。首领的瞬移本来就有预警，不受影响
+export const LIGHT_HOLD = { warn: 0.9, spot: 1.2, hold: 2 };
+
 export const ENEMIES = {
   slime: {
     name: '史莱姆', texture: 'slime',

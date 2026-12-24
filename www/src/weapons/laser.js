@@ -368,7 +368,7 @@ export class Laser extends WeaponBase {
     }
   }
 
-  // 离玩家最近、且没被其他光束锁定的敌人；精英 / Boss 优先（范围内有就挑最近的精英 / Boss）。
+  // 离玩家最近、且没被其他光束锁定的敌人；精英 / Boss 优先（范围内有就挑最近的精英 / Boss），刚在亮出来的落点落地的瞬移怪一样优先（spotT，behaviors.js）。
   // 闪电束：潮湿的敌人优先（距离按 WET_PRIORITY 缩短）。vipOnly：只找精英 / Boss
   pickTarget(range, vipOnly = false) {
     const { player, enemies } = this.ctx;
@@ -383,7 +383,7 @@ export class Laser extends WeaponBase {
       const d0 = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (d0 > r2) continue;
       const d = wetFirst && e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0;
-      if (e.elite || e.boss) {
+      if (e.elite || e.boss || e.spotT > 0) {
         if (d < bestVipD) { bestVipD = d; bestVip = e; }
       } else if (d < bestD) {
         bestD = d;
