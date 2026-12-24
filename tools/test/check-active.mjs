@@ -108,7 +108,15 @@ try {
     gs.enemies.releaseAll();
     return r;
   });
-  // 教学：打开 → 截图 → 关闭后游戏继续
+  // 教学：风的先拍一张（文字折行）；冰的 打开 → 截图 → 关闭后游戏继续
+  await page.evaluate(async () => {
+    const { ACTIVE_SPECS } = await import('./src/config/specs.js');
+    window.__ES.scene.getScene('Game').openActiveTip(ACTIVE_SPECS.tornado);
+  });
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('ActiveTip'); return s.sys.isActive() && s.time.now - s.openedAt > 300; }, null, { timeout: 20000 });
+  await page.screenshot({ path: `${out}/active-tip-gale.png` });
+  await page.evaluate(() => window.__ES.scene.getScene('ActiveTip').close());
+  await page.waitForFunction(() => !window.__ES.scene.isActive('ActiveTip'), null, { timeout: 10000 });
   await page.evaluate(async () => {
     const { ACTIVE_SPECS } = await import('./src/config/specs.js');
     window.__ES.scene.getScene('Game').openActiveTip(ACTIVE_SPECS.orbit);
