@@ -1,0 +1,257 @@
+// 单元素平衡评估（负责人 12-24：「看看能不能对目前的平衡性做一下评估 只做单元素的 普通 专精 觉醒 融合元素先不管」「每个元素都要有自己的长处 不可替代的地方」）。
+// 只带这一个技能，没有被动、没有别的技能；怪的弱点 / 抗性和关卡环境全部去掉（只比技能本身）。怪用第 4 分钟的真实血量，会死，死了从屏幕外补上。
+// 形态：1级 / 满级 / 专精 / 主动专精（风、冰）/ 觉醒·<路线>（两档都点）/ 拉满（原路线觉醒两档 + 伤害、冷却、范围、多重四个被动满级 = 训练场里点「觉醒版」和「被动满级」）
+//   毒多一种「只算一团」：几团毒沼叠在一起时，同一只怪每 0.5 秒只吃一团的伤害（查「毒为什么这么高」用，正式游戏不是这样）
+//   风的主动多一种「只推一次」：改之前的规则，每次风暴每只怪只推一下（现在圈里的怪每秒推三下）
+// 场景（怪都是真的会走、会冲、会射）：
+//   boss   一个石巨人（第 5 分钟的血量，不召小怪），最多打 60 秒；dps 只算打在它身上的
+//   swarm  虫潮：始终 45 只史莱姆 / 蝙蝠        heavy  重甲：始终 8 只石像鬼 / 甲壳虫
+//   rush   突袭：始终 16 只冰狼 / 蝙蝠          shoot  远程：始终 10 只毒蟾 / 火焰小鬼
+//   stand  被围住、站着不动：始终 45 只史莱姆
+// 主角由机器人开：和 balance-intel 一样边躲边打，最近的怪留在技能打得到的距离（REACH）；主动技能看情况按（身边 3 只以上 / 260 内 8 只以上）。
+// 前 6 秒让怪走过来，不计；之后 30 秒记（首领从头记到打死）：
+//   dps 每秒打掉的血（只算真的打掉的）；kills 打死几只；ttk 首领几秒打死（没打死 = null，left 还剩百分之几）
+//   hurt 每分钟挨多少伤害，contact 碰撞 / shot 子弹 / skill 首领技能；far 打死怪的时候它离主角平均多远
+//   held 260 以内的怪平均百分之几动不了（冻住 / 眩晕 / 浮空）；tame 动得了但咬不了人的（被黑洞吸住、刚被推开）；slow 平均慢了百分之几；vuln 平均多吃百分之几的伤害；near 90 以内平均几只
+//   hit / dot / other 伤害里 直接命中 / 持续毒伤火伤 / 其他（毒发、爆燃、反应）各占百分之几；layers 踩在毒里的怪平均同时踩着几团
+//   stormIn / stormEnd 破阵风暴刮着的时候 / 刮完的那一刻圈里平均还有几只；stormHurt 每次风暴期间挨多少碰撞伤害；storms 放了几次
+// id 后面加 ~try（例如 orbit~try）= 只量下面 TRY 里写的几种「试的改法」：打之前临时换数、打完还原，正式数值不动；同样的种子，可以和不改的直接比。
+// 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10 或 11-20] [id=trail] → single-<id>.json
+/**
+ * @module M10
+ * @feature ES-BAL-12
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只读游戏状态、不改正式数值；怪表的弱点只在测试页里去掉；机器人结果不代替真人
+ * @depends M01/routesOf, M01/specs, M05/enemy-manager, M06/actives
+ * @verify tools/test/balance-single.mjs
+ * @evidence docs/balance-single-elements.md
+ * @completed 2026-12-24
+ */
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const [S0, S1] = (/^\d+-\d+$/.test(process.argv[4] || '') ? process.argv[4] : `1-${process.argv[4] || 10}`).split('-').map(Number); // 10 = 第 1～10 个种子；11-20 = 第 11～20 个（分几次并行跑）
+const [ID0, ONLY] = (process.argv[5] || 'trail').split('.'); // trail.boss+swarm = 只跑这几个场景
+const [ID, TRYING] = ID0.split('~');
+const PAGES = 4;
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const errs = [], samples = [];
+
+// 页面里：run(形态, 场景, 种子) → 一行结果
+const install = async (id) => {
+  const { routesOf, awakenDef } = await import('./src/config/mains.js');
+  const { SPECS, ACTIVE_SPECS } = await import('./src/config/specs.js');
+  const { ENEMIES, enemyHpMul, enemyDmgMul } = await import('./src/config/enemies.js');
+  const { Rng } = await import('./src/core/rng.js');
+  const { TRAITS } = await import('./src/config/elements.js');
+  const { WEAPONS } = await import('./src/config/weapons.js');
+  for (const e of Object.values(ENEMIES)) { delete e.elementMul; delete e.material; delete e.alwaysWet; }
+  const gs = window.__ES.scene.getScene('Game'), p = gs.player, w = gs.weapons;
+  gs.scene.pause();
+  window.__ES.scene.getScene('Hud')?.scene.pause();
+  gs.spawner.update = () => {};
+  gs.openLevelUp = () => {}; gs.openRelic = () => {}; gs.openActiveTip = () => { gs.activeTip = null; };
+  gs.endRun = () => {}; gs.settle = () => {};
+  if (gs.encounters) gs.encounters.update = () => {};
+  gs.combat.elementBias = null;
+  gs.xp.drop = () => {};
+  gs.combat.showNumber = () => {}; gs.combat.showReaction = () => {}; // 飘字不影响结果；几千局下来文字画布不够用
+  let dir = { x: 0, y: 0 };
+  gs.inputCtl.getDirection = () => dir;
+
+  // 试的改法（只在这里换着量，没进正式数值）：[用哪几种形态, 名字, 改什么]
+  const undo = [], put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
+  const W = WEAPONS[id], LV = W.pureLevels || W.levels, dmg = (k, from = 0) => () => LV.forEach((L, i) => { if (i >= from) put(L, L.dps ? 'dps' : 'damage', +((L.dps || L.damage) * k).toFixed(1)); });
+  const TRY = {
+    trail: [[['1级'], '只算一团', () => put(W, 'stack', 'one')], [['1级'], '只算一团，伤害 ×1.5', () => { put(W, 'stack', 'one'); dmg(1.5)(); }]],
+    laser: [[['1级'], '伤害 ×1.5', dmg(1.5)]],
+    orbit: [[['满级', '专精'], '满级伤害 40→28', dmg(0.7, 4)], [['满级'], '满级冻结 0.5→0.25 秒', () => put(W, 'maxFreeze', 0.25)], [['满级'], '伤害 28、冻结 0.25', () => { put(W, 'maxFreeze', 0.25); dmg(0.7, 4)(); }]],
+    tornado: [[['1级', '满级', '觉醒·风暴眼'], '伤害 ×1.5', dmg(1.5)], [['满级'], '浮空 0.8→1.2 秒', () => put(W, 'airTime', 1.2)]],
+    guard: [[['1级', '满级', '觉醒·不动如山'], '伤害 ×2', dmg(2)]],
+    nova: [[['1级'], '伤害 ×2', dmg(2)]],
+  }[id] || [];
+
+  const R = window.__single = {};
+  R.forms = (trying) => {
+    const rs = routesOf(id), list = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: '专精', lv: 5, spec: 1 }];
+    if (ACTIVE_SPECS[id]) list.push({ key: '主动专精', lv: 5, act: 1 });
+    for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
+    list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
+    if (trying) return TRY.flatMap(([bases, name], i) => bases.map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
+    if (id === 'trail') for (const f of list.filter((x) => x.lv === 5)) list.push({ ...f, key: `${f.key}（只算一团）`, one: 1 });
+    if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
+    return list;
+  };
+  const SC = {
+    boss: { sec: 60, warm: 0 },
+    swarm: { sec: 30, warm: 6, keep: 45, kinds: ['slime', 'slime', 'slime', 'bat'] },
+    heavy: { sec: 30, warm: 6, keep: 8, kinds: ['gargoyle', 'beetle'] },
+    rush: { sec: 30, warm: 6, keep: 16, kinds: ['wolf', 'wolf', 'bat'] },
+    shoot: { sec: 30, warm: 6, keep: 10, kinds: ['toad', 'imp'] },
+    stand: { sec: 20, warm: 6, keep: 45, kinds: ['slime'], stand: true },
+  };
+  R.scenes = Object.keys(SC);
+  const REACH = { laser: 270, voidorb: 250, flame: 170, nova: 150, chain: 300, tornado: 190, orbit: 120, trail: 110, guard: 120 }[id] || 150;
+
+  // 伤害、击杀、挨打的记录（每次开始清零）
+  let M = null, inHit = 0;
+  const dmg0 = gs.combat.damage.bind(gs.combat), hit0 = gs.combat.hit.bind(gs.combat);
+  gs.combat.hit = (e, a, o) => { inHit++; try { return hit0(e, a, o); } finally { inHit--; } };
+  gs.combat.damage = (e, v, o = {}) => {
+    const h0 = Math.max(0, e.hp), r = dmg0(e, v, o), d = Math.max(0, h0 - Math.max(0, e.hp));
+    if (M) { M.dealt += d; M[o.direct || (inHit && o.element) ? 'hit' : o.small && (o.fx === 'poison' || o.fx === 'fire') ? 'dot' : 'other'] += d; }
+    return r;
+  };
+  gs.combat.killListeners = [(e) => { if (M) { M.kills++; M.far += Math.hypot(e.x - p.x, e.y - p.y); } }];
+  const td0 = p.takeDamage.bind(p);
+  p.takeDamage = (amount, kind = 'other') => { const h0 = p.hp, ok = td0(amount, kind); if (M && ok) { M.hurt += h0 - p.hp; M[kind] = (M[kind] || 0) + h0 - p.hp; M.hits++; } p.hp = p.stats.maxHp; p.alive = true; return ok; };
+
+  let cur = 0, wait = 0;
+  const near = [];
+  const kite = () => {
+    if (wait-- > 0) return dir;
+    wait = 5;
+    near.length = 0;
+    gs.enemies.pool.forEachActive((e) => { if (!e.dead && Math.abs(e.x - p.x) < 700 && Math.abs(e.y - p.y) < 800) near.push(e); });
+    const full = (p.stats.moveSpeed || 230) * 0.8;
+    let best = 1e18, pickK = -1;
+    for (let k = -1; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, s = k < 0 ? 0 : full * 0.4;
+      const x = p.x + Math.cos(a) * s, y = p.y + Math.sin(a) * s;
+      let c = k === cur ? 0 : 0.0003, low = 1e9;
+      for (const e of near) {
+        const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, (e.speed || 60) * 0.4);
+        const far = Math.hypot(e.x + (dx / d) * m - x, e.y + (dy / d) * m - y), gap = Math.max(5, far - (e.radius || 20) - 18);
+        low = Math.min(low, far);
+        if (gap < 70) c += (1 / gap - 1 / 70) ** 2 * 4;
+      }
+      c += (Math.max(0, Math.min(low, 700) - REACH) / 100) * 0.004;
+      for (const q of gs.bosses.slams) { if (q.t < 0) continue; const d = Math.hypot(x - q.x, y - q.y); if (d < q.slam.radius + 30) c += 1; }
+      if (c < best) { best = c; pickK = k; }
+    }
+    cur = pickK;
+    if (pickK < 0) return { x: 0, y: 0 };
+    const a = (pickK / 16) * Math.PI * 2;
+    return { x: Math.cos(a) * 0.8, y: Math.sin(a) * 0.8 };
+  };
+
+  R.run = (cfg, scene, seed) => {
+    if (cfg.fix) TRY[cfg.fix - 1][2]();
+    try { return play(cfg, scene, seed); } finally { while (undo.length) { const [o, k, v] = undo.pop(); o[k] = v; } }
+  };
+  const play = (cfg, scene, seed) => {
+    const sc = SC[scene], A = gs.actives;
+    let s0 = seed * 0x9e3779b9;
+    Math.random = () => { s0 |= 0; s0 = (s0 + 0x6d2b79f5) | 0; let t = Math.imul(s0 ^ (s0 >>> 15), 1 | s0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    Rng.seed(seed * 0x9e3779b9);
+    gs.enemies.releaseAll();
+    gs.bosses.clearAttacks(); gs.bosses.boss = null; gs.bosses.schedule = []; gs.bosses.eliteT = 1e9;
+    for (const inst of w.owned.values()) inst.destroy();
+    w.owned.clear(); w.consumed.clear();
+    w.starter = id; w.add(id);
+    const inst = w.owned.get(id);
+    inst.level = cfg.lv;
+    if (cfg.route) for (let i = 0; i < 2; i++) { inst.route = cfg.route; inst.awakenWith(awakenDef(id, cfg.route, i)); }
+    if (cfg.spec) inst.specWith(SPECS[id]);
+    if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
+    if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
+    if (cfg.one) put(WEAPONS.trail, 'stack', 'one'); // 几团叠在一起只算一团（训练场里那个开关）
+    gs.upgrades.passives.clear();
+    if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
+    gs.upgrades.recalcPlayer();
+    A.cd = 0; A.galeT = 0; A.lastX = A.lastY = null;
+    p.stats.maxHp = p.hp = 1000; p.alive = true; p.invuln = 0; p.contactDR = 0; p.contactMul = 1; p.taken = null;
+    cur = 0; wait = 0; dir = { x: 0, y: 0 };
+    const T0 = cfg.lv === 1 ? 20 : 240;
+    gs.run.time = T0; gs.run.kills = 0;
+    let boss = null;
+    const spawn = (type) => { const q = gs.spawner.ringPoint(); gs.enemies.spawn(type, q.x, q.y, enemyHpMul(T0), enemyDmgMul(T0)); };
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    if (scene === 'boss') {
+      gs.run.time = T0 === 240 ? 300 : 60;
+      gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss;
+      boss.x = p.x + 260; boss.y = p.y;
+      delete gs.bosses.skills.summon; delete gs.bosses.timers.summon;
+    } else for (let i = 0; i < sc.keep; i++) spawn(pick(sc.kinds));
+    const dt = 1 / 30, zero = () => ({ dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0 });
+    M = zero();
+    let t = 0, ttk = null, galeHurt = null;
+    const hp0 = boss ? boss.maxHp : 0;
+    for (; t < sc.warm + sc.sec; t += dt) {
+      if (sc.warm && M && !M.on && t >= sc.warm) { M = zero(); M.on = true; galeHurt = null; }
+      dir = sc.stand ? { x: 0, y: 0 } : kite();
+      if (A.cfg && A.ready) {
+        let c1 = 0, c2 = 0;
+        gs.enemies.pool.forEachActive((e) => { if (e.dead) return; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < 115) c1++; if (d < 260) c2++; });
+        if (A.cfg.active === 'gale' ? c1 >= 3 : c2 >= 8 || (boss && c2)) A.trigger();
+      }
+      gs.snapT = 1e9;
+      gs.update(0, dt * 1000);
+      p.stats.maxHp = 1000; if (p.hp < 1000) p.hp = 1000;
+      if (A.cfg && A.cfg.active === 'gale') { // 风暴：刮着的时候圈里有几只，刮完还剩几只，期间挨了多少
+        let n = 0;
+        const R0 = A.cfg.act.radius * p.stats.areaMul;
+        gs.enemies.pool.forEachActive((e) => { if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < R0) n++; });
+        if (A.galeT > 0) { if (galeHurt === null) galeHurt = M.contact || 0; M.stormF++; M.stormIn += n; } else if (galeHurt !== null) { M.storms++; M.stormEnd += n; M.stormHurt += Math.max(0, (M.contact || 0) - galeHurt); galeHurt = null; }
+      }
+      if (!boss) { let n = gs.enemies.count, k = 0; while (n + k < sc.keep && k < 3) { spawn(pick(sc.kinds)); k++; } }
+      M.frames++;
+      gs.enemies.pool.forEachActive((e) => {
+        if (e.dead) return;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < 90) M.near++;
+        if (d > 260 && !e.boss) return;
+        M.seen++;
+        if (e.frozen > 0 || e.stun > 0 || e.airborne > 0) M.held++;
+        else { M.slow += 1 - Math.min(1, e.slowMul ?? 1); if (e.harmlessT > 0) M.tame++; }
+        M.vuln += (1 + (e.poison || 0) * TRAITS.poison.vuln) * (1 + (e.brittleT > 0 ? e.brittleVuln : 0)) - 1;
+        if (id === 'trail') { let n = 0; inst.pool.forEachActive((f) => { if (Math.hypot(e.x - f.x, e.y - f.y) < f.r + e.radius) n++; }); if (n) { M.inPool++; M.layers += n; } }
+      });
+      if (boss && (boss.dead || gs.bosses.boss !== boss)) { ttk = t; break; }
+    }
+    const L = M, sec = boss ? (ttk ?? sc.sec) : L.frames * dt, r = (v, k = 1) => +v.toFixed(k), pc = (v, n) => (n ? r((v / n) * 100) : 0);
+    M = null;
+    Math.random = window.__realRandom;
+    return {
+      dps: r((boss ? hp0 - Math.max(0, ttk === null ? boss.hp : 0) : L.dealt) / sec, 0), kills: L.kills, ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
+      hurt: r((L.hurt / sec) * 60, 0), contact: r(((L.contact || 0) / sec) * 60, 0), shot: r(((L.shot || 0) / sec) * 60, 0), skill: r(((L.skill || 0) / sec) * 60, 0), hits: r((L.hits / sec) * 60),
+      far: L.kills ? r(L.far / L.kills, 0) : null, held: pc(L.held, L.seen), tame: pc(L.tame, L.seen), slow: pc(L.slow, L.seen - L.held), vuln: pc(L.vuln, L.seen), near: r(L.near / L.frames),
+      hit: pc(L.hit, L.dealt), dot: pc(L.dot, L.dealt), other: pc(L.other, L.dealt), layers: L.inPool ? r(L.layers / L.inPool) : undefined,
+      ...(L.storms ? { storms: L.storms, stormIn: r(L.stormIn / Math.max(1, L.stormF)), stormEnd: r(L.stormEnd / L.storms), stormHurt: r(L.stormHurt / L.storms) } : {}),
+    };
+  };
+};
+
+const open = async () => {
+  const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+  page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+  await page.goto(url);
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
+  await page.evaluate((id) => { window.__realRandom = Math.random; window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: id, trial: true }); }, ID);
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run; }, null, { timeout: 30000 });
+  await page.evaluate(install, ID);
+  return page;
+};
+try {
+  const pages = await Promise.all(Array.from({ length: PAGES }, open));
+  const [forms, scenes] = await pages[0].evaluate((t) => [window.__single.forms(t), window.__single.scenes], !!TRYING);
+  const queue = [];
+  for (let seed = S0; seed <= S1; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
+  await Promise.all(pages.map(async (page) => {
+    for (let j = queue.shift(); j; j = queue.shift()) {
+      try { samples.push({ form: j[0].key, offer: j[0].offer, scene: j[1], seed: j[2], ...(await page.evaluate(([f, s, k]) => window.__single.run(f, s, k), j)) }); } catch (e) { errs.push(`${j[0].key} ${j[1]} ${j[2]}: ${String(e.stack || e).slice(0, 500)}`); }
+    }
+  }));
+} catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
+await browser.close();
+const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+const KEYS = ['dps', 'kills', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt'];
+const rows = {};
+for (const x of samples) ((rows[`${x.scene} ${x.form}`] ||= [])).push(x);
+console.log(Object.entries(rows).map(([k, L]) => `${ID} ${k} n=${L.length} ` + KEYS.map((q) => `${q}=${med(L.map((x) => x[q]))}`).join(' ')).join('\n'));
+fs.writeFileSync(`${out}/single-${ID}${TRYING ? '-try' : ''}.json`, JSON.stringify({ id: ID, seeds: `${S0}-${S1}`, samples, errors: errs }));
+console.log(JSON.stringify({ samples: samples.length, errors: errs.slice(0, 5) }));
+if (errs.length) process.exit(1);
