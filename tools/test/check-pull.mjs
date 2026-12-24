@@ -90,10 +90,10 @@ try {
   R.force = await page.evaluate(() => {
     const P = window.__P, res = {};
     for (const [name, o] of [['普通暗', {}], ['极寒奇点', { ice: true }]]) {
-      P.make(o); P.open(330);
+      const v = P.make(o); P.open(330);
       const foes = [0.3, 0.5, 0.7, 0.98, 1.06].map((k, i) => { const e = P.at(0.5 + i * 1.25, k, 0); e.k = k; e.d0 = P.d(e); return e; });
       P.tick(3);
-      const near = {}; for (const e of foes) near[e.k] = Math.round((e.d0 - P.d(e)) / 0.05);
+      const near = {}; for (const e of foes) near[e.k] = Math.round((e.d0 - P.d(e)) / 0.05 / v.hole.sink); // 站着不动的都算抓住了，按 sink 慢慢沉；除掉它就是吸力
       res[name] = near;
     }
     return res;

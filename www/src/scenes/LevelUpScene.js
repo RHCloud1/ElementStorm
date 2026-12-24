@@ -16,7 +16,7 @@ import { HUD_ELEMENT_FRAME, PASSIVE_ICON, fusionIcon } from './SkillBar.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Rng } from '../core/rng.js';
 import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
-import { upgradeNumbers, damageLines, baseDamage, nowNumber, mergeDesc } from '../systems/skill-numbers.js';
+import { upgradeNumbers, damageLines, baseDamage, dmgName, nowNumber, mergeDesc } from '../systems/skill-numbers.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
 
@@ -500,7 +500,7 @@ export class LevelUpScene extends Phaser.Scene {
     } else if (c.kind === 'weapon') {
       v.tag = '新技能 · 占 1 格';
       const b = baseDamage(c.id, 1), p = this.gs && this.gs.player;
-      if (b) v.hint = [`${b.sec ? '每秒伤害' : '每次伤害'} ${num(b.v * (p ? p.stats.damageMul : 1))}`, v.hint].filter(Boolean).join(' · ');
+      if (b) v.hint = [`${dmgName(c.id, b.sec)} ${num(b.v * (p ? p.stats.damageMul : 1))}`, v.hint].filter(Boolean).join(' · ');
     } else if (c.kind === 'passive') {
       v.tag = c.isNew ? '新被动' : `被动 Lv.${c.level - 1} → ${c.level}`;
       if (!c.isNew && PASSIVES[c.id]) v.desc = mergeDesc(PASSIVES[c.id].levelDesc(c.level - 1), c.desc);
@@ -524,7 +524,7 @@ export class LevelUpScene extends Phaser.Scene {
   mainLine(k, id) {
     const gs = this.gs, w = gs && gs.weapons, inst = w && w.owned.get(id || w.starter);
     const a = inst && nowNumber(gs, inst), b = inst && nowNumber(gs, inst, k);
-    return a && b ? damageLines(gs, a.v, b.v, a.sec, id ? '' : inst.def.name).slice(0, 1) : [];
+    return a && b ? damageLines(gs, a.v, b.v, a.sec, id ? '' : inst.def.name, inst.id).slice(0, 1) : [];
   }
 
   // 中文按字换行（Phaser 自带的换行按空格切词）；数字 / 英文 / 符号串保持在一起

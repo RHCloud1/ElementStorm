@@ -13,7 +13,7 @@ import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
 import { inView, HALF_W, HALF_H } from '../core/view.js';
-import { pullAt } from '../config/pull.js';
+import { BlackHole } from './black-hole.js';
 
 const CARRY_COLOR = { burn: HEX.fire, poison: HEX.poison, wet: HEX.water, chill: HEX.ice };
 
@@ -30,7 +30,7 @@ function mixHex(a, b, t) {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 }
 // 火焰旋风留下的火焰地面
-// 虚空龙卷吸怪的范围 = 半径 × 这个数；龙卷风里面最强，出了龙卷风越远越弱，和黑洞同一个规则（config/pull.js）
+// 虚空龙卷吸怪的范围 = 半径 × 这个数；龙卷风里面最强，出了龙卷风越远越弱，和黑洞同一个类（weapons/black-hole.js，龙卷风里面 = 黑球）
 // （用户 12-12 从 2.6 收到 1.9；负责人 12-24 一度改成碰到才吸，试完又说范围改回原来的、改弱远处的吸力）
 const PULL_RANGE = 1.9;
 const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰减，约抛出 140 像素，别抛出屏幕）
@@ -63,6 +63,7 @@ export class Tornado extends WeaponBase {
       return t;
     }, 12);
     this._near = [];
+    this.hole = new BlackHole(this, { core: 1 / PULL_RANGE, calm: 0.25 }); // 只有虚空龙卷用
     this.dim = 1; // 旋风盖住屏幕太多时整体调淡（crowdDim）
   }
 
@@ -457,20 +458,8 @@ export class Tornado extends WeaponBase {
         }
       }
 
-      // 吸引（只有虚空龙卷）：两侧的敌人往中心拉，越近越狠（ES-PULL-01），卷进来的一起被带走
-      if (t.pull > 0) {
-        const R = t.radius * PULL_RANGE;
-        for (const e of grid.queryCircle(t.x, t.y, R, near)) {
-          if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
-          const dx = t.x - e.x;
-          const dy = t.y - e.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          const v = t.pull * pullAt(dist, t.radius, R) * (e.ccMul ?? 1); // × 韧性
-          e.x += (dx / dist) * v * dt;
-          e.y += (dy / dist) * v * dt;
-          if (v >= e.speed * (e.slowMul ?? 1)) e.harmlessT = Math.max(e.harmlessT || 0, 0.25); // 被吸住的怪取消碰撞伤害（用户）；远处只是拉歪一点的照样咬人
-        }
-      }
+      // 吸引（只有虚空龙卷，Boss 不被吸）：两侧的敌人往中心拉，越近越狠；吸住的不咬人、不占地方（ES-HOLE-01），卷进来的一起被带走
+      if (t.pull > 0) this.hole.at(t.x, t.y, t.radius * PULL_RANGE).suck(dt, t.pull);
 
       // 命中：伤害 + 击飞 + 往周围吹开（从龙卷风中心往外；风的击退倍率 ×1.5）。漩涡不吹（要把怪聚在一起）
       const push = t.pull > 0 ? 0 : (s.push ?? d.push) * this.mod('pushMul', 1);

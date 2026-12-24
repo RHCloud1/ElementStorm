@@ -68,12 +68,17 @@ export const WEAPONS = {
   // Lv5 坍缩：球消散时向内塌缩，吸住并重创周围敌人。和激光不分强弱，只是玩法不同（群体控制 + 打厚血怪）。
   voidorb: {
     name: '虚空', icon: '暗', element: null, main: true, mainElement: 'void',
-    desc: '发射缓慢的虚空球，展开成黑洞：外圈里的敌人持续受伤，越靠近中间吸得越狠',
+    desc: '发射缓慢的虚空球，展开成黑洞：外圈里的敌人持续受伤，越靠近中间吸得越狠、伤得越重',
     range: 380,              // 索敌距离（融合用；420 → 380，负责人 12-24 射程削弱，REVIEW）
     speed: 150,              // 飞行速度（慢）
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
     pct: 0.02,               // 每次额外造成目标最大生命 2% 的伤害（打厚血怪）
     // 12-14（用户：吸附范围太大，只能吸事件视界内的怪）：原来吸引范围 = 半径 × 2.8（满级 × 1.15）→ 只吸视界（旋涡外缘）以内
+    // 伤害按离中心的远近算（ES-HOLE-01，weapons/black-hole.js）：黑球里 × hurtNear，往外和吸力同一条曲线变弱，外圈边上 × hurtFar。负责人 12-24：
+    //   「黑洞的伤害我觉得也可以按离黑洞中心的距离改动 这样打boss又不会太弱 然后本身强度又不会太超标 不会所有的怪都受到大量伤害 反正适当提高吧 也不用提高很多」。
+    //   这里是融合用的（极寒奇点总伤害基本不变）。普通暗中间的倍数写在 pureLevels 每一级的 near：越升越高。1 级只加一成，因为 1 级打首领本来就和光差不多，
+    //   加多了会抢光的长处；满级 1.4 是按「适当提高、不用很多」挑的（量过 1.3～1.8，见 docs/design-pull-tenacity.md，REVIEW）
+    hurtNear: 1.2, hurtFar: 0.7, // 极寒奇点装得下的怪多了、远处的伤害少了，合起来和以前差不多
     horizon: 1.3,            // 事件视界 = 半径 × 1.3（看得见的外圈大小；伤害、坍缩、吸怪都以它为准，吸力从中间的黑球往外变弱，见 config/pull.js）
     bonusCap: 1,             // 多重施法最多 +1
     holeSpeed: 0.35,         // 满级黑洞：飞行速度倍数（几乎停在敌群里）
@@ -83,7 +88,7 @@ export const WEAPONS = {
     // 用户 12-12：暗 = 吸（黑洞）；场上只有一个（cooldown = 黑洞消失后再等多久）；升级主要加黑洞范围和吸力；
     // 满级黑洞：掉进黑球的怪完全锁住直到消失，最后坍缩。吸力受韧性影响（精英 / Boss / 重型怪吸得慢）
     levels: [
-      { damage: 12, cooldown: 0.9, count: 1, radius: 77, life: 2.8, pull: 110, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%），越靠近中间的怪吸得越狠' },
+      { damage: 12, cooldown: 0.9, count: 1, radius: 77, life: 2.8, pull: 110, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%），越靠近中间的怪吸得越狠、伤得越重' },
       { damage: 15, cooldown: 0.8, count: 1, radius: 88, life: 3.0, pull: 140, desc: '黑洞更大，吸力增强' },
       { damage: 18, cooldown: 0.8, count: 1, radius: 100, life: 3.2, pull: 175, desc: '黑洞更大，吸力增强' },
       { damage: 22, cooldown: 0.7, count: 1, radius: 112, life: 3.4, pull: 215, desc: '黑洞更大，吸力增强，持续更久' },
@@ -94,11 +99,11 @@ export const WEAPONS = {
     pure: { tick: 0.6, range: 350, pctCap: 3 },
     // 负责人 12-24：吸怪范围改小后暗起步太慢，1 级加四成 15 → 21；2 级跟着 19 → 22，不然升级反而掉伤害。3 级以后不动（REVIEW）
     pureLevels: [
-      { damage: 21, cooldown: 0.9, count: 1, radius: 77, life: 2.8, pull: 110, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限），越靠近中间的怪吸得越狠' },
-      { damage: 22, cooldown: 0.8, count: 1, radius: 88, life: 3.0, pull: 140, desc: '黑洞更大，吸力增强' },
-      { damage: 23, cooldown: 0.8, count: 1, radius: 100, life: 3.2, pull: 175, desc: '黑洞更大，吸力增强' },
-      { damage: 28, cooldown: 0.7, count: 1, radius: 112, life: 3.4, pull: 215, desc: '黑洞更大，吸力增强，持续更久' },
-      { damage: 35, cooldown: 0.7, count: 1, radius: 126, life: 3.8, pull: 260, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，掉进中间的怪完全吸住直到消失，最后坍缩重创' },
+      { damage: 21, near: 1.1, cooldown: 0.9, count: 1, radius: 77, life: 2.8, pull: 110, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限），越靠近中间的怪吸得越狠、伤得越重' },
+      { damage: 22, near: 1.15, cooldown: 0.8, count: 1, radius: 88, life: 3.0, pull: 140, desc: '黑洞更大，吸力增强' },
+      { damage: 23, near: 1.2, cooldown: 0.8, count: 1, radius: 100, life: 3.2, pull: 175, desc: '黑洞更大，吸力增强' },
+      { damage: 28, near: 1.3, cooldown: 0.7, count: 1, radius: 112, life: 3.4, pull: 215, desc: '黑洞更大，吸力增强，持续更久' },
+      { damage: 35, near: 1.4, cooldown: 0.7, count: 1, radius: 126, life: 3.8, pull: 260, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，掉进中间的怪完全吸住直到消失，最后坍缩重创' },
     ],
   },
 

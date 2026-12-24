@@ -81,7 +81,7 @@ try {
     return res;
   }, NINE);
   for (const id of NINE) R.lines[id].forEach((n, i) => {
-    const m = /^每(次|秒)伤害 (\d+) → (\d+) ▲(\d+)%$/.exec(n.stats[0] || '');
+    const m = /^(?:中间)?每(次|秒)伤害 (\d+) → (\d+) ▲(\d+)%$/.exec(n.stats[0] || '');
     const all = [...n.stats, ...n.rest, n.ability].join(' ');
     A(m && +m[3] > +m[2] && +m[2] >= 50, `${id} ${i + 1} → ${i + 2}：第一行是伤害前后（${JSON.stringify(n)}）`);
     A(!/\d\.\d/.test(all) && !/NaN|undefined|Infinity/.test(all), `${id} ${i + 1} → ${i + 2}：没有小数（${all}）`);
@@ -122,10 +122,10 @@ try {
     const g = window.__G, w = g.weapons, C = g.combat, p = g.player; g.scene.pause();
     w.add('voidorb'); const o = w.owned.get('voidorb'); o.level = 3;
     const e = g.enemies.spawn('slime', p.x + 230, p.y, 100); e.speed = 0; e.hp = 1e6; e.maxHp = foeHp(g);
-    const h0 = e.hp; o.hit(e, o.tickDamage({ dmg: o.stats.damage * p.stats.damageMul }, e), p.x, p.y, 0, { small: true, noTrait: true });
+    const h0 = e.hp; o.hit(e, o.tickDamage({ dmg: o.stats.damage * p.stats.damageMul }, e) * (o.stats.near ?? o.dv('hurtNear')), p.x, p.y, 0, { small: true, noTrait: true });
     const r = { card: nowNumber(g, o).v, real: (h0 - e.hp) / o.dv('tick') }; C.enemies.release(e); g.scene.resume(); return r;
   });
-  A(Math.abs(R.orb.card / R.orb.real - 1) < 0.01, `黑洞每秒伤害算上按生命加的那部分 ${JSON.stringify(R.orb)}`);
+  A(Math.abs(R.orb.card / R.orb.real - 1) < 0.01, `黑洞中间每秒伤害算上按生命加的那部分 ${JSON.stringify(R.orb)}`);
 
   // 持续伤害：一跳 0.4（显示 4）攒够 50 才飘，加起来不丢
   R.dot = await page.evaluate(() => {
