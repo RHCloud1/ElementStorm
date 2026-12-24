@@ -111,6 +111,9 @@ try {
   A(R.enter.training && R.enter.trial && R.enter.stage === Math.min(sel.sel, 6), `点「训练场」直接进，场地是选中的第 ${sel.sel} 关 ${JSON.stringify(R.enter)}`);
   A(R.enter.paused && !R.enter.skills.length, `一进来就是技能面板，身上没有技能 ${JSON.stringify(R.enter.skills)}`);
 
+  R.away = await page.evaluate(async () => { const sc = window.__ES.scene; sc.getScene('Hud').openPause(); await new Promise((r) => setTimeout(r, 200)); return { pause: sc.isActive('Pause'), panel: sc.isActive('Debug'), paused: sc.isPaused('Game') }; });
+  A(!R.away.pause && R.away.panel && R.away.paused, `面板开着时切后台不会再叠一层暂停页 ${JSON.stringify(R.away)}`);
+
   // ---- 2. 技能面板 ----
   await panelBtn('极寒奇点');
   await panelBtn('2');
