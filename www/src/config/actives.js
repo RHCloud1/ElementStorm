@@ -14,7 +14,7 @@ export const MAIN_ACTIVES = {
     active: 'sweep', name: '扫光', short: '扫光', el: 'light', line: '光束绕身边扫一整圈',
     desc: '光束绕着自己扫一整圈，扫过的怪都被照一下',
     tip: '光擅长盯着一只打，被一群怪围住时就按它：光束绕着你扫一整圈，扫过的怪都会被照到。',
-    act: { cd: 20, turn: 1.1, range: 430, damage: 190 },
+    act: { cd: 20, turn: 1.1, range: 430, damage: 120 },
   },
   // 暗：聚怪、打厚血，展开慢 → 一按就张开。不吸子弹（负责人 12-24：「暗吸子弹感觉和暗冰有点重复…治标不治本」）
   voidorb: {
@@ -56,7 +56,7 @@ export const MAIN_ACTIVES = {
     active: 'frost', name: '寒潮封界', short: '寒潮', el: 'ice', line: '冻住全场，解冻时冰碎一下',
     desc: '按下瞬间冻住全场的怪（普通最多 3 秒、精英 1.5 秒，首领只减速），正在冲刺的也停下；解冻时冰碎开，受一次伤害',
     tip: '全场已经出现的怪立刻冻住，普通怪最多 3 秒、精英 1.5 秒，首领只减速。正在冲过来的怪也会停下。解冻的时候冰碎开，再受一次伤害。已经飞出来的子弹照常飞。',
-    act: { cd: 32, freeze: 3, eliteFreeze: 1.5, bossSlow: 0.2, bossSlowT: 1, passT: 0.8, thaw: 75 },
+    act: { cd: 32, freeze: 3, eliteFreeze: 1.5, bossSlow: 0.2, bossSlowT: 1, passT: 0.8, thaw: 120 },
   },
   // 毒：引着怪追越久越疼，站着不动没用 → 毒泉：脚下立刻有一大片
   trail: {

@@ -12,6 +12,7 @@ import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
 import { SPECS, ACTIVE_SPECS, AWAKEN_B } from '../config/specs.js';
+import { ACTIVE_POWER } from '../config/actives.js';
 import { SKILL_AFFIX, SKILL_AFFIXES } from '../config/affixes.js';
 import { WeaponBase } from '../weapons/weapon-base.js';
 import { weightedSample } from '../core/math.js';
@@ -405,7 +406,7 @@ export class UpgradeSystem {
           out.push({
             kind: 'spec', id: inst.id, spec: c, level: 0, isNew: false,
             name: `${inst.def.name} · ${c.name}`, desc: c.desc, color: elc.color, icon: elc.name, forfeits,
-            capNote: `每个技能只能觉醒一次，两种里选一种。${inst.id === w.starter ? '主动按钮照样能用，而且更强。' : ''}`,
+            capNote: `每个技能只能觉醒一次，两种里选一种。${inst.id === w.starter ? `主动按钮照样能用，伤害再 +${Math.round((ACTIVE_POWER.grown - 1) * 100)}%。` : ''}`,
             hint: (Save.data.specPref === c.key ? '预选方向 · ' : '') + `觉醒名额 ${this.specCount()}/${caps.specs}` + (forfeits.length ? ` · 放弃 ${forfeits.length} 种融合` : ''),
             weight: FUSION_WEIGHT,
           });

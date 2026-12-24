@@ -17,7 +17,7 @@ export const SPECS = {
     name: '灼星', el: 'light',
     line: '照同一只越久越疼，涨得更快、更高',
     desc: '专注更快、更高：第 7 秒到 6 倍，之后每秒再 +15%（换目标重置）',
-    dmgMul: 1.8,
+    dmgMul: 2.3,
     mods: { rampRateMul: 1 / 0.7, rampMaxMul: 1.5, rampTail: 0.15 },
   },
   // 02 暗 · 坍缩：内圈吸力 +35%，消失前再收拢一次（不额外叠生命比例伤害，沿用控制抗性）
@@ -41,16 +41,16 @@ export const SPECS = {
   nova: {
     name: '叠浪', el: 'water',
     line: '每轮最后在身边多补一道更疼的浪',
-    desc: '每轮最后一道水波后紧跟着追加一道近浪（范围 65%、击退不减），伤害一半；本轮吃满三道水波的敌人打满全额',
+    desc: '每轮最后一道水波后紧跟着追加一道近浪（范围 65%，只加伤害、不再推怪），伤害一半；本轮吃满三道水波的敌人打满全额',
     dmgMul: 1.5,
-    mods: { echoDelay: 0.45, echoRadius: 0.65, echoMul: 0.5 },
+    mods: { echoDelay: 0.45, echoRadius: 0.65, echoMul: 0.5, echoPush: 0 }, // echoPush 0：近浪不推怪（负责人 12-24：水「有个比较强的击退 几乎可以挂机」）
   },
   // 05 冰 · 凝霜：同一敌人每被冰锥命中 3 次额外叠 1 层寒冷，单敌冷却 1 秒
   orbit: {
     name: '凝霜', el: 'ice',
     line: '多两枚更大的冰锥，冻得更快',
     desc: '冰锥 +2、变大，同一只怪每被打中 3 次多叠 1 层寒冷，冻得更快',
-    dmgMul: 1.5,
+    dmgMul: 1.9,
     mods: { countAdd: 2, sizeMul: 1.2, frostEvery: 3, frostGap: 1 },
   },
   // 06 电 · 余震：多跳两次，末跳再分叉打最多两个没被打过的目标（各 60%），不递归
@@ -58,7 +58,7 @@ export const SPECS = {
     name: '余震', el: 'thunder',
     line: '多跳两次，最后再分叉打两只',
     desc: '弹跳 +2，最后一跳分叉打最多 2 个新目标（各 60% 伤害）',
-    dmgMul: 1.5,
+    dmgMul: 1.9,
     mods: { targetsAdd: 2, forkCount: 2, forkMul: 0.6 },
   },
   // 07 风 · 长风：每卷入一个新敌人延时 0.2 秒（最多 +1 秒），半径随之最多到 125%；同一敌人不重复续时
@@ -74,7 +74,7 @@ export const SPECS = {
     name: '磐心', el: 'earth',
     line: '拦下冲过来的怪，越挨打越硬',
     desc: '冲向你的突进在身边 110 内被地刺截停（短晕并击退）；每被撞一次叠一层岩甲（最多 3 层），每层碰撞伤害再 -8%，3 秒没被撞逐层消退，不挡子弹',
-    dmgMul: 1.3,
+    dmgMul: 1.8,
     // T-082 截停（REVIEW 试用值）：dashGuard 半径、dashGuardStun 眩晕秒数（× 韧性）、dashGuardKb 击退初速
     mods: { plateMul: 0.92, plateMax: 3, plateHold: 3, plateDecay: 1, dashGuard: 110, dashGuardStun: 0.6, dashGuardKb: 520 },
   },
@@ -107,14 +107,14 @@ export const AWAKEN_B = {
     name: '截光', el: 'light', from: 'light.defense',
     line: '自动打掉飞来的子弹，先打贴身的怪',
     desc: '一颗接一颗地打掉快要打中你的子弹（每秒最多四颗）；怪贴到身边时光束先转过去打它，打完再回来，专注不丢',
-    dmgMul: 1.4,
+    dmgMul: 1.9,
     mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 1, guardMul: 1.5, interceptEvery: 0.22 },
   },
   voidorb: {
     name: '事件视界', el: 'void', from: 'void.offense',
     line: '黑洞更大，多留四成时间',
     desc: '黑洞更大，多留四成时间，吸得更紧',
-    dmgMul: 1.3,
+    dmgMul: 1.5,
     mods: { radiusMul: 1.15, pullMul: 1.3, lifeMul: 1.4 },
   },
   flame: {
@@ -135,14 +135,14 @@ export const AWAKEN_B = {
     name: '裂晶', el: 'ice', from: 'ice.offense',
     line: '把冰锥射出去，碎成一片冰晶',
     desc: '每 2 秒把一枚冰锥射向冻住的怪，穿过一路上的怪，碎成一片冰晶',
-    dmgMul: 1.4,
+    dmgMul: 1.7,
     mods: { lanceEvery: 2, lanceRange: 320, lanceMul: 2.5, lancePierce: 1, fanCount: 7, fanLen: 220, fanMul: 0.8 },
   },
   chain: {
     name: '蓄电', el: 'thunder', from: 'thunder.defense',
     line: '存一格电，谁靠近先劈谁',
     desc: '每次留一格电：怪一靠近立刻劈它，再沿着附近带电的怪跳一圈；2 秒没用上就劈远处的',
-    dmgMul: 1.4,
+    dmgMul: 1.8,
     mods: { chargeStore: 1, chargeHold: 2, chargeGuard: 160, chargeMul: 1.6, chargeLoop: 1, chargeLoopRange: 220 },
   },
   tornado: {

@@ -187,12 +187,12 @@ try {
   await cards([['weapon', 'chain'], ['passive', 'power'], ['passive', 'vitality']]);
   R.spec = [];
   for (const key of ['laser', 'laser.b', 'guard']) {
-    R.spec.push(await page.evaluate((key) => { const s = window.__ES.scene.getScene('LevelUp'); s.openSpec(window.__G.upgrades.candidates().find((c) => c.kind === 'spec' && c.spec.key === key)); return { text: s.sheet.body.text, after: s.sheet.after, mul: s.specCard.spec.dmgMul }; }, key));
+    R.spec.push(await page.evaluate((key) => { const s = window.__ES.scene.getScene('LevelUp'); s.openSpec(window.__G.upgrades.candidates().find((c) => c.kind === 'spec' && c.spec.key === key)); return { text: s.sheet.body, after: s.sheet.after, mul: s.specCard.spec.dmgMul }; }, key));
     await page.waitForTimeout(350);
     await page.screenshot({ path: `${out}/num-spec-${key}.png` });
   }
   A(R.spec.every((x) => { const m = /伤害 (\d+) → (\d+) ▲(\d+)%/.exec(x.text); return m && Math.abs(+m[3] - (x.mul - 1) * 100) < 1.5; }), `觉醒确认页写伤害前后 ${JSON.stringify(R.spec)}`);
-  A(R.spec[0].after.some((t) => /主动「扫光」/.test(t)) && !R.spec[2].after.some((t) => /主动「/.test(t)), `主角觉醒写按钮也变强 ${JSON.stringify(R.spec.map((x) => x.after))}`);
+  A(R.spec[0].after.some((t) => /主动按钮/.test(t)) && !R.spec[2].after.some((t) => /主动按钮/.test(t)), `主角觉醒写按钮也变强 ${JSON.stringify(R.spec.map((x) => x.after))}`);
 
   // 战斗：挨打飘红字；真的打几下截图
   await open('flame', 2);

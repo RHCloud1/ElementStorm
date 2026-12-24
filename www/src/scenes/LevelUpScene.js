@@ -19,7 +19,6 @@ import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
 import { upgradeNumbers, damageLines, baseDamage, dmgName, nowNumber, mergeDesc } from '../systems/skill-numbers.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
-import { ACTIVE_POWER } from '../config/actives.js';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -1167,8 +1166,6 @@ export class LevelUpScene extends Phaser.Scene {
       const f = c.forfeits || [];
       o.after.push(f.length ? `将放弃 ${expand ? f.join('、') : f.slice(0, 5).join('、')}${!expand && f.length > 5 ? ` 等 ${f.length} 种` : ''}` : '不放弃任何融合配方。');
       if (c.capNote) o.after.push(c.capNote);
-      const act = this.gs && this.gs.actives && this.gs.actives.main; // 主角技能觉醒：按钮也再强一档（ES-MAIN-01）
-      if (act && act.skill === c.id) o.after.push(`主动「${act.name}」的伤害也 +${Math.round((ACTIVE_POWER.grown - 1) * 100)}%。`);
       if (f.length > 5 && !expand) o.minors.push({ id: 'expand', label: '展开全部配方', fn: () => this.inspect(c, back, true) });
       o.ok = { label: '确认觉醒', fn: () => this.finish(c, null) };
     } else if (c.kind === 'fusion' || c.kind === 'triad') {

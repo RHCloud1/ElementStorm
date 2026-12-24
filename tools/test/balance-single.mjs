@@ -241,6 +241,7 @@ const install = async ([id, mate]) => {
       }
       gs.snapT = 1e9;
       gs.update(0, dt * 1000);
+      gs.cameras.main.preRender(); // 场景停着，镜头要自己推着跟主角走：天雷、大黑洞、蓄电、断层都只在屏幕里找怪
       p.stats.maxHp = 1000; if (p.hp < 1000) p.hp = 1000;
       if (A.cfg && A.cfg.active === 'gale') { // 风暴：刮着的时候圈里有几只，刮完还剩几只，期间挨了多少
         let n = 0;

@@ -350,6 +350,7 @@ export class Nova extends WeaponBase {
       if (w.echo) {
         n = e.surgeRound === w.round && e.surgeN >= 3 ? 4 : 0;
         mul = n === 4 ? 2 : 1; // × echoMul 0.5 → 100%
+        k = this.mod('echoPush', 1);
         e.surgeMark = 0;
       } else {
         if (single) n = e.surgeN === 1 && e.surgeRound === w.round - 1 ? 2 : 1;
