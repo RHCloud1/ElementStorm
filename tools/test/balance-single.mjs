@@ -71,6 +71,7 @@ const install = async (id) => {
     trail: [[['1级', '满级', '拉满'], '叠着算（原来的规则）', () => put(W.pure, 'stack', 'all')]],
     guard: [[['觉醒·不动如山', '拉满'], '觉醒加成 1.4、1.6（原来的）', aw(0, 1.4, 1.6)], [['觉醒·不动如山', '拉满'], '觉醒加成 1.2、1.4', aw(0, 1.2, 1.4)]],
     tornado: [[['觉醒·风暴延长'], '两档都不加伤害（原来的）', aw(1, 1, 1)]],
+    chain: [[['拉满'], '多重施法对电最多 +1 道', () => {}, { multi: 1 }], [['拉满'], '多重施法对电最多 +2 道', () => {}, { multi: 2 }]], // 满级多重是 +3 道
   }[id] || [];
 
   const R = window.__single = {};
@@ -79,7 +80,7 @@ const install = async (id) => {
     if (ACTIVE_SPECS[id]) list.push({ key: '主动专精', lv: 5, act: 1 });
     for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
     list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
-    if (trying) return TRY.flatMap(([bases, name], i) => (trying !== 'try' && !trying.split('+').includes(String(i + 1)) ? [] : bases).map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
+    if (trying) return TRY.flatMap(([bases, name, , more], i) => (trying !== 'try' && !trying.split('+').includes(String(i + 1)) ? [] : bases).map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1, ...more })));
     if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
     return list;
   };
@@ -159,6 +160,7 @@ const install = async (id) => {
     gs.upgrades.passives.clear();
     if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
     gs.upgrades.recalcPlayer();
+    if (cfg.multi !== undefined) p.stats.projectileBonus = Math.min(p.stats.projectileBonus, cfg.multi);
     A.cd = 0; A.galeT = 0; A.lastX = A.lastY = null;
     p.stats.maxHp = p.hp = 1000; p.alive = true; p.invuln = 0; p.contactDR = 0; p.contactMul = 1; p.taken = null;
     cur = 0; wait = 0; dir = { x: 0, y: 0 };
