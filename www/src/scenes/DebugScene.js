@@ -1,27 +1,28 @@
 // 测试用技能面板（用户：下一版测试先给一个额外的技能选择栏，可以直接试或者换所有技能，方便测试）。
 // HUD 左上"技"按钮打开（config/game.js DEBUG_PANEL 控制；APK 测试版打开、正式版关掉，见 android/build.sh）。打开时游戏暂停。
 // 第二版（用户 12-13：选技能菜单有问题）：
-//   觉醒版（保留）：点一下 = 满级 + 两档觉醒全开、不能融合的版本；再点移除
+//   主动按钮（ES-MAIN-01，12-24；原来这里是「觉醒版」，觉醒并进了元素技能里）：九个里挑一个，放在右下角；再点拿掉
 //   元素筛选：9 个元素，**只用来筛选、不给技能**——
 //     选一个元素：下面这个元素的技能 + 所有带它的组合技全部高亮；
 //     再选第二个元素：只高亮这两个元素唯一的组合技；再点已选的元素取消；选第三个时顶掉最早选的
 //   技能（9 个元素技能 + 36 个组合技）：点了直接获得（满级），**不做冲突判定**——选了的技能就都在，
 //     同一个主体的几个组合技可以同时存在、也不消耗元素技能（每个组合技是独立的实例）；再点移除
 //   工具：全部满级、清空全部（包括起始技能）、清除筛选
-//     元素技能点第二下 = 换成它的专精（风、冰第三下是主动专精），再点移除
-//   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管普通的元素技能；觉醒版、专精、组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）、
+//     元素技能点第二下 = 觉醒甲，第三下 = 觉醒乙，再点移除
+//   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管普通的元素技能；觉醒、组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）、
 //     暗的吸力规则、毒沼的叠加规则（两个都只在训练场里算数，退出就还原）
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS, elementOfSkill } from '../config/fusions.js';
-import { MAIN_WEAPONS, ROUTE_NAMES, routesOf } from '../config/mains.js';
+import { MAIN_WEAPONS, routesOf } from '../config/mains.js';
 import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { PULL } from '../config/pull.js';
 import { TRAINING } from '../config/training.js';
-import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
+import { SPECS, AWAKEN_B } from '../config/specs.js';
+import { MAIN_ACTIVES } from '../config/actives.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -68,20 +69,17 @@ export class DebugScene extends Phaser.Scene {
     const filtering = this.sel.length > 0;
     const train = !!this.gs.training;
     L.add(this.add.text(cx, 36, train ? '训练场 · 选技能' : '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
-    L.add(this.add.text(cx, 70, train ? '点一下带上，元素技能再点是专精，再点拿掉；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），元素技能再点是专精，再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
+    L.add(this.add.text(cx, 70, train ? '点一下带上，元素技能再点是觉醒（两种），再点拿掉；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），元素技能再点是专精，再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
-    // 觉醒版 3 × 3
+    // 主动按钮 3 × 3
     let y = 100;
-    L.add(this.add.text(24, y, '觉醒版（满级 + 两档觉醒；有攻/守两条路线的，再点切换）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
+    L.add(this.add.text(24, y, '主动按钮（九个里挑一个，在右下角；威力跟着这个技能的等级和觉醒走）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
     y += 34;
     MAIN_WEAPONS.forEach((m, i) => {
       const el = elOf(m.el);
-      const cur = this.awakenedInst(m);
-      const routes = routesOf(m.id);
-      const r = cur ? routes.find((x) => x.id === (cur.route || routes[0].id)) || routes[0] : routes[0];
-      const multi = routes.length > 1 ? `${ROUTE_NAMES[r.dir][0]}·` : '';
-      this.btn(col(i), y + Math.floor(i / 3) * 48, COL_W, 42, `${el.name} ${multi}${r.tiers[r.tiers.length - 1].name}`,
-        { color: cur ? HEX.gold : HEX.uiBorder, on: !!cur }, () => this.toggleAwakened(m), '18px');
+      const on = !!this.gs.actives.main && this.gs.actives.main.skill === m.id;
+      this.btn(col(i), y + Math.floor(i / 3) * 48, COL_W, 42, `${el.name} ${MAIN_ACTIVES[m.id].name}`,
+        { color: on ? HEX.gold : HEX.uiBorder, on }, () => this.toggleActive(m.id), '18px');
     });
 
     // 元素筛选：一行 9 个
@@ -104,7 +102,7 @@ export class DebugScene extends Phaser.Scene {
       const el = elOf(m.el);
       const inst = w.owned.get(m.id);
       const owned = !!inst && !(inst.awaken > 0) && !inst.fusion;
-      const label = owned && inst.spec ? `${el.name} 专精·${inst.spec.name}` : `${el.name} ${WEAPONS[m.id].name}${owned ? ` Lv${inst.level}` : ''}`;
+      const label = owned && inst.spec ? `${el.name} 觉醒·${inst.spec.name}` : `${el.name} ${WEAPONS[m.id].name}${owned ? ` Lv${inst.level}` : ''}`;
       this.btn(col(i), y + Math.floor(i / 3) * 44, COL_W, 39, label,
         { color: el.color, on: owned, lit: this.litSkill(m.el), dim: filtering && !this.litSkill(m.el) }, () => this.cycleSkill(m.id), '18px');
     });
@@ -255,10 +253,17 @@ export class DebugScene extends Phaser.Scene {
     w.owned.set(id, this.spawn(id, this.lv));
   }
 
-  // 面板上点元素技能：没有 → 普通 → 专精（风、冰再点一下是主动专精）→ 拿掉。专精要满级才有，不跟着「等级」走
+  // 主角按钮：点一下换上，再点拿掉
+  toggleActive(id) {
+    const a = this.gs.actives;
+    a.setMain(a.main && a.main.skill === id ? null : id);
+    a.cd = 0;
+  }
+
+  // 面板上点元素技能：没有 → 普通 → 觉醒甲 → 觉醒乙 → 拿掉。觉醒要满级才有，不跟着「等级」走
   cycleSkill(id) {
     const w = this.gs.weapons, inst = w.owned.get(id);
-    const list = [SPECS[id], ACTIVE_SPECS[id]].filter(Boolean);
+    const list = [SPECS[id], AWAKEN_B[id]].filter(Boolean);
     const next = inst && !(inst.awaken > 0) && !inst.fusion ? list[list.indexOf(inst.spec) + 1] : null;
     this.toggleSkill(id);
     if (!next) return;
@@ -347,5 +352,8 @@ export class DebugScene extends Phaser.Scene {
     w.owned.clear();
     w.consumed.clear();
     w.starter = null;
+    if (w.kept) w.kept.destroy();
+    w.kept = null;
+    if (this.gs.training) this.gs.actives.setMain(null);
   }
 }

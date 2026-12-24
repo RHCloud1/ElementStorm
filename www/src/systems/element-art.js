@@ -114,7 +114,7 @@ export class ElementArt {
     this.t = game.run.time;
     this.q = Settings.fxMul;
     if (game.combat) this.hues.edgeArcs(game.combat);
-    for (const w of game.weapons.owned.values()) {
+    for (const w of game.weapons.live()) {
       if (p.alive && w.gale) w.gale.pool.forEachActive(s => this.wind(s)); // 风融合保留的纯旋风：普通旋风的画法
       // Claude 12-15：暗冰「极寒奇点」、水毒「蚀潮」按首批融合试映绘制（systems/fx-ports.js）
       if (p.alive && w.fusion && w.mod('frostHole', false)) { this.ports.darkIce(w, game); continue; }
@@ -145,6 +145,7 @@ export class ElementArt {
       }
     }
     if (p.alive && game.actives?.galeT > 0) this.ports.gale(game.actives, p);
+    if (p.alive && game.actives?.fx) game.actives.draw(this.ports); // 主角按钮（ES-MAIN-01）
     for (const { sprites, used } of this.layers.values()) {
       for (let i = used; i < sprites.length && sprites[i].visible; i++) sprites[i].setVisible(false);
     }

@@ -5,7 +5,7 @@
 export const CODEX_CATS = [
   { id: 'reactions', name: '反应' },
   { id: 'fusions', name: '融合' },
-  { id: 'routes', name: '形态' },
+  { id: 'routes', name: '觉醒' },
   { id: 'enemies', name: '怪物' },
   { id: 'relics', name: '遗物' },
 ];
@@ -16,8 +16,9 @@ export const REACTION_HINT = {
   toxic: '火 + 毒', shatter: '土 + 冻结', swirl: '风 + 任意状态', contagion: '毒 · 敌人死亡时',
 };
 
+// spec = 12-24 起对应的觉醒键（ES-MAIN-01）；没有的（留烬）只在更新前开的局里还能点亮，图鉴里不再列
 export const FORM_MARKS = {
   'fire.defense': { name: '越线爆燃', desc: '一局里回燃 8 次', weapon: 'flame', stat: 'emberBlasts', need: 8 },
-  'earth.offense': { name: '末峰断岳', desc: '用岩峰重击击杀一只精英', weapon: 'guard', stat: 'peakEliteKills', need: 1 },
-  'thunder.defense': { name: '储能连放', desc: '一局里储能放电 10 次', weapon: 'chain', stat: 'chargeUsed', need: 10 },
+  'earth.offense': { name: '末峰断岳', desc: '用岩峰重击击杀一只精英', weapon: 'guard', spec: 'guard.b', stat: 'peakEliteKills', need: 1 },
+  'thunder.defense': { name: '储能连放', desc: '一局里储能放电 10 次', weapon: 'chain', spec: 'chain.b', stat: 'chargeUsed', need: 10 },
 };

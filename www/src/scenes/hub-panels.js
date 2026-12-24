@@ -121,7 +121,7 @@ export function endlessPanel(s) {
   layer.add([goldTitle(s, cx, top + 92, '无 尽 挑 战', 54), text(s, cx, top + 158, best ? `最佳纪录 ${formatTime(best)}` : '还没有纪录', 26, best ? CSS.gold : '#d8e0f2', true).setOrigin(0.5).setStroke('#0a0d20', 5)]);
   const rules = [
     '从 1 级开始一直打，没有终点，怪会越来越强',
-    `最多带 ${RUN_CAPS.endless.elements} 个元素、专精 ${RUN_CAPS.endless.specs} 项；每 ${ENDLESS.bossEvery / 60} 分钟来一个首领`,
+    `主角元素之外再学 ${RUN_CAPS.endless.elements} 个、觉醒 ${RUN_CAPS.endless.specs} 个；每 ${ENDLESS.bossEvery / 60} 分钟来一个首领`,
     '用当前的角色和起始元素，不耗能量',
   ];
   rules.forEach((t, i) => layer.add([

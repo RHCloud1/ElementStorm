@@ -153,6 +153,7 @@ export class Player {
   takeDamage(amount, kind = 'other') {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
     amount *= this.stats.takenMul;
+    if (this.actGuard && (amount = this.actGuard(amount, kind)) <= 0) return false; // 主角按钮：火甲挡碰撞、反震减伤（systems/main-actives.js）
     // 角色能力（寒霜骑士的霜甲，systems/character.js）：抵挡这次伤害
     if (this.charAbsorb && this.charAbsorb(amount, kind)) {
       this.invuln = this.stats.invulnTime;

@@ -345,7 +345,7 @@ export class Nova extends WeaponBase {
     let k = 1;
     let n = 1;
     if (!this.fused && !this.fusion) {
-      if (e.surgeSer !== e.serial) { e.surgeSer = e.serial; e.surgeN = 0; e.surgeRound = -9; e.surgeMark = 0; }
+      if (e.surgeSer !== e.serial) { e.surgeSer = e.serial; e.surgeN = 0; e.surgeRound = -9; e.surgeMark = 0; e.pushN = 0; e.pushAt = -9; }
       const single = w.total === 1;
       if (w.echo) {
         n = e.surgeRound === w.round && e.surgeN >= 3 ? 4 : 0;
@@ -361,6 +361,13 @@ export class Nova extends WeaponBase {
         const R = this.stats.radius * this.area;
         e.surgeMark = single && n === 1 ? time + this.stats.cooldown + 0.45
           : !single && (w.seq < w.total || (this.spec && n === 3 && Math.hypot(e.x - px, e.y - py) <= R * this.mod('echoRadius', 0.65))) ? time + 0.65 : 0;
+      }
+      if (k >= 0.5) { // 真往外推的那一下（轮里最后一道 / 回浪）：同一只怪接连被推，越推越近（ES-MAIN-01）
+        const T = this.def.tire;
+        if (time - e.pushAt > T.rest) e.pushN = 0;
+        k *= Math.max(T.min, T.mul ** e.pushN);
+        e.pushN++;
+        e.pushAt = time;
       }
       const fx = this.surgeFx || (this.surgeFx = []);
       if (n >= 2 && fx.length < 24) fx.push({ x: e.x, y: e.y, at: time, n, boom: n === 4 || (single && n === 2 && !w.echo) });

@@ -57,7 +57,8 @@ export function loadHudAssets(scene) {
   for (const k of BADGE_KEYS) L.svg('hud-' + k, `assets/hud/${k}.svg`, k === 'badge-level' ? { width: 64, height: 64 } : { width: 128, height: 88 });
   // T-024B：v4 顶栏、清场胶囊、主动圆钮、摇杆（docs/art/hud-v4，按约 2 倍显示尺寸栅格化）
   const V4 = { stats: [520, 112], kills: [72, 72], coin: [68, 68], pause: [120, 120], 'xp-track': [1376, 52], 'xp-fill': [1152, 24],
-    'active-ice': [252, 252], 'active-wind': [252, 252], 'active-cd': [252, 252], 'clear-ready': [300, 152], 'clear-off': [300, 152],
+    ...Object.fromEntries(['fire', 'water', 'wind', 'thunder', 'ice', 'poison', 'earth', 'light', 'void', 'cd'].map((k) => ['active-' + k, [252, 252]])), // 主角按钮九色（ES-MAIN-01，后七个由冰蓝那张换色）
+    'clear-ready': [300, 152], 'clear-off': [300, 152],
     'stick-base': [328, 328], 'stick-cap': [128, 128] };
   for (const [k, [w, h]] of Object.entries(V4)) L.svg('hud4-' + k, `assets/hud/${k}.svg`, { width: w, height: h });
   for (const f of Object.values(PASSIVE_ICON)) L.svg('hud-passive-' + f, `assets/hud/passive-${f}.svg`, { width: 192, height: 192 });
@@ -123,11 +124,11 @@ export class SkillBar {
     if (!gs || !gs.weapons || !gs.upgrades) return;
     const w = gs.weapons;
     const st = gs.upgrades.capStatus();
-    const main = w.owned.get(w.starter);
+    const main = w.mainInst; // 主角技能被融合用掉后，左边菱形还是它（ES-MAIN-01）
     const list = [...w.owned.values()].filter((i) => i !== main);
     // 超过主线四格的旧存档（D16 之前最多 6 个，不删技能）也用八格排版显示，不藏技能
     const mode = st.endless || list.length > BAR_LAYOUT.stage.slots.length ? 'endless' : 'stage';
-    let sig = `${mode}|${w.starter}:${main ? main.level + ':' + main.awaken : '-'}|${st.slots}|${st.elements}|${st.specs}|${st.blocked}|`;
+    let sig = `${mode}|${w.starter}:${main ? main.level + ':' + main.awaken + ':' + (main.spec ? main.spec.key : '') + ':' + (main.fusion ? main.fusion.key : '') + (main === w.kept ? ':kept' : '') : '-'}|${st.slots}|${st.elements}|${st.specs}|${st.blocked}|`;
     for (const i of list) sig += `${i.id}:${i.level}:${i.spec ? i.spec.key : ''}:${i.fusion ? i.fusion.key || i.fusion.name : ''},`;
     sig += Object.keys(this.fusionTex).filter((k) => this.fusionTex[k].ready).join(',');
     const dy = this.shiftFor ? this.shiftFor(mode) : 0;
@@ -303,12 +304,14 @@ export class SkillBar {
     if (!main) return null;
     // 圆形暗底代替方形 base
     const parts = [sc.add.circle(0, 0, S * 0.4, 0x070e21, 0.95)];
-    parts.push(this.elementImage(elKey(main.def), S * 0.73));
+    if (main.fusion) parts.push(...this.fusionImage(main, S * 0.73)); // 主角技能也能融合：图标换成融合图
+    else parts.push(this.elementImage(elKey(main.def), S * 0.73));
     const frame = LEVEL_FRAMES ? 'hud-frame-starter-lv' + lvFrame(main) : 'hud-frame-starter';
     parts.push(sc.add.image(0, 0, frame).setDisplaySize(S, S));
     if (main.awaken > 0) parts.push(sc.add.image(0, S * 0.38, main.awaken >= 2 ? 'hud-badge-awaken-2' : 'hud-badge-awaken-1').setDisplaySize(S * 0.61, S * 0.42));
+    else if (main.spec) parts.push(sc.add.image(0, S * 0.38, 'hud-badge-awaken-2').setDisplaySize(S * 0.61, S * 0.42));
     box.add(parts);
-    return { id: main.id, frame, awaken: main.awaken || 0, el: elKey(main.def) };
+    return { id: main.id, frame, awaken: main.awaken || 0, spec: main.spec ? main.spec.key : null, fusion: main.fusion ? main.fusion.key : null, el: elKey(main.def) };
   }
 
   fill(main, list, st) {
@@ -337,7 +340,7 @@ export class SkillBar {
     });
     this.slots = shown;
     this.countEl.setText(`元素 ${st.elements[0]}/${st.elements[1]}`).setColor(st.elements[0] >= st.elements[1] ? '#fff8eb' : '#b7c4dd');
-    this.countSp.setText(`专精 ${st.specs[0]}/${st.specs[1]}`).setColor(st.specs[0] >= st.specs[1] ? '#fff8eb' : '#b7c4dd');
+    this.countSp.setText(`觉醒 ${st.specs[0]}/${st.specs[1]}`).setColor(st.specs[0] >= st.specs[1] ? '#fff8eb' : '#b7c4dd');
   }
 
   // 测试脚本：按技能 ID 找格子信息

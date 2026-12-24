@@ -58,7 +58,7 @@ export const REGISTRY = {
  */
 export const KEEP_GALE = true;
 function keepGale(w, ctx) {
-  if (!KEEP_GALE || !w.fusion || w.fusion.host !== 'tornado') return;
+  if (!KEEP_GALE || !w.fusion || w.fusion.host !== 'tornado' || w.noGale) return; // noGale：主角就是旋风，已经整个留在场上了（kept）
   if (!w.gale) {
     const gale = (w.gale = new Tornado(ctx));
     gale.nextKey = 'galeNext';
@@ -72,12 +72,53 @@ function keepGale(w, ctx) {
   w.gale.resMods = w.mod('pull', 0) > 0 ? { ...w.resMods, pushMul: 0 } : w.resMods;
 }
 
+/**
+ * 主角技能永远留在场上（ES-MAIN-01，负责人 12-24：「保留一定的颜色丰富性…每局也可以有一个主角元素」「有时候主元素想融合也没机会」）。
+ *   主角自己当主体：直接变成融合后的样子，不另外多放一份。
+ *   主角被别的技能吃掉，或者两个一起变成全新的技能：原来那一份留在场上，伤害 × KEPT_MUL，不占技能格，也不能再觉醒 / 融合。
+ *   旋风照 ES-FUSE-12 的规矩：留下来的伤害不减。
+ * @module M03
+ * @feature ES-MAIN-01.d
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 每局最多留一份；留下的照样吃被动、词缀、共鸣；快照存等级和词缀，读档原样回来；老规则的局不会触发（主角不能融合）
+ * @depends M02/upgrades.fusionChoices, M06/ElementArt（照画）, M08/run-save
+ * @verify tools/test/check-main-rules.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const KEPT_MUL = 0.5;
+
 export class WeaponManager {
   constructor(ctx) {
     this.ctx = ctx;
     this.owned = new Map();     // id -> 实例
     this.consumed = new Set();  // 被融合消耗掉的元素（不再刷出，占技能名额）
-    this.starter = null;        // 起始技能 id（不能融合，满级后出觉醒卡；GameScene 设置）
+    this.starter = null;        // 起始技能 id（GameScene 设置；12-24 以前开的局不能融合）
+    this.kept = null;           // 主角技能被融合用掉后留在场上的那一份（ES-MAIN-01）
+  }
+
+  // 主角技能现在在哪：自己还在（含当了融合主体），或者被融合用掉后留下的那一份
+  get mainInst() {
+    return (this.starter && this.owned.get(this.starter)) || this.kept;
+  }
+
+  // 被融合用掉的技能：主角的留在场上，别的清掉
+  retire(inst, into) {
+    if (inst.id !== this.starter || this.kept) { inst.destroy(); return; }
+    this.keep(inst, into);
+  }
+
+  keep(inst, into) {
+    inst.keptMul = inst.id === 'tornado' ? 1 : KEPT_MUL;
+    if (inst.id === 'tornado' && into) into.noGale = true;
+    this.kept = inst;
+  }
+
+  // 场上在放的全部技能（含留下的主角技能）：画面用
+  *live() {
+    yield* this.owned.values();
+    if (this.kept) yield this.kept;
   }
 
   has(id) {
@@ -122,8 +163,8 @@ export class WeaponManager {
       R.level = this.maxLevel(fusion.result);
       R.fusion = fusion;
       R.locked = true;
-      host.destroy();
-      mat.destroy();
+      this.retire(host, R);
+      this.retire(mat, R);
       this.owned.delete(hostId);
       this.owned.delete(materialId);
       this.consumed.add(elementOfSkill(host.def));
@@ -132,7 +173,7 @@ export class WeaponManager {
       return;
     }
     host.fuse(elementOfSkill(mat.def), fusion);
-    mat.destroy();
+    this.retire(mat, host);
     this.owned.delete(materialId);
     this.consumed.add(elementOfSkill(mat.def));
   }
@@ -159,7 +200,7 @@ export class WeaponManager {
 
   update(dt) {
     const p = this.ctx.player;
-    for (const w of this.owned.values()) {
+    for (const w of this.live()) {
       // 技能词缀（ES-AFFIX-01）和范围成长：这个技能更新期间玩家属性换成它自己的那份（中途 recalc 过就不换回旧的）
       const base = p.stats;
       const own = w.ownStats(base);

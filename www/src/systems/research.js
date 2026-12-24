@@ -40,7 +40,7 @@ export const Research = {
     return { next: lv + 1, need: RESEARCH_XP[lv] - this.xp(el), at: RESEARCH_XP[lv] };
   },
   unlocksOf(el) {
-    return (RESEARCH_UNLOCKS[el] || []).map((u) => ({ ...u, done: this.level(el) >= u.lv }));
+    return (RESEARCH_UNLOCKS[el] || []).filter((u) => !u.old).map((u) => ({ ...u, done: this.level(el) >= u.lv }));
   },
   routeUnlocked(routeId) {
     for (const [el, list] of Object.entries(RESEARCH_UNLOCKS)) {
@@ -57,7 +57,7 @@ export const Research = {
       const from = this.level(el);
       xp[el] = (xp[el] || 0) + Math.round(g);
       const to = this.level(el);
-      const unlocks = (RESEARCH_UNLOCKS[el] || []).filter((u) => u.lv > from && u.lv <= to).map((u) => u.text);
+      const unlocks = (RESEARCH_UNLOCKS[el] || []).filter((u) => !u.old && u.lv > from && u.lv <= to).map((u) => u.text);
       out.push({ el, gain: Math.round(g), from, to, unlocks });
     }
     if (out.length) Save.markDirty();

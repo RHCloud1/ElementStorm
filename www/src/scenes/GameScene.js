@@ -51,6 +51,7 @@ import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
 import { Daily } from '../systems/daily.js';
 import { INTEL, applyIntel, intelFor } from '../config/intel.js';
+import { MAIN_RULES } from '../config/actives.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
@@ -157,7 +158,7 @@ export class GameScene extends Phaser.Scene {
     this.weapons = new WeaponManager({
       scene: this, player: this.player, enemies: this.enemies, grid: this.grid, combat: this.combat,
     });
-    this.weapons.starter = this.mainWeapon; // 起始元素技能：不能融合，满级后出觉醒卡
+    this.weapons.starter = this.mainWeapon; // 起始元素技能（主角技能）：开局就有主动按钮，满级后融合或觉醒（ES-MAIN-01）
     this.weapons.add(this.mainWeapon);
     this.player.setPalette(this.weapons.owned.get(this.mainWeapon).palette);
     this.xp = new XpSystem(this, this.player, this.run);
@@ -174,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.upgrades.potionMods = () => this.potions.mods();
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
+    this.setRules(MAIN_RULES);
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
     this.upgrades.autoPickup = !!this.xp.auto; // 磁环不用捡经验 → 不出「磁石」卡、地上不刷磁铁
@@ -248,6 +250,12 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.scene.launch('Hud');
+  }
+
+  // 1 = 12-24 以前开的局（起始两档觉醒、专精另算、没有主角按钮），2 = 主角按钮 + 觉醒合并（ES-MAIN-01）。续局按开局时的规则打完
+  setRules(n) {
+    this.run.rules = n;
+    this.actives.setMain(n >= 2 && !this.trainArg ? this.mainWeapon : null); // 训练场在技能面板里挑按钮
   }
 
   // 每帧：逻辑（step）+ 性能记录（ES-PERF-03）

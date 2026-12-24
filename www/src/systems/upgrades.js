@@ -1,8 +1,9 @@
 // 升级：生成三选一选项、应用玩家的选择、根据被动道具重新计算玩家属性。
 // 选项种类：元素技能（新/升级）、激光升级、属性被动（新/升级）、融合、全满时的回血药水。
 // 属性被动不限数量；元素技能（用户 12-12）：起始技能 + 最多 6 个其他元素（两两融合成 3 个组合技，一局最多学 7 个）。
-// 起始技能（weapons.starter）不能融合（既不当主体也不当材料），满级后出两档"觉醒"卡（config/mains.js awaken）。
-import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS, DRAFT_STARVE } from '../config/upgrades.js';
+// 12-24 起（ES-MAIN-01，run.rules = 2）：主角技能和别的技能一样，满级后融合或觉醒二选一；觉醒 = 原来的专精 + 起始觉醒，每个技能一次、两种里选一种。
+// 老规则（12-24 以前开的局，run.rules = 1）：起始技能（weapons.starter）不能融合（既不当主体也不当材料），满级后出两档"觉醒"卡（config/mains.js awaken）。
+import { PASSIVES, PASSIVE_MAX_LEVEL, CHOICE_WEIGHTS, HEAL_FALLBACK, DRAFT_TOOLS, RUN_CAPS, OLD_CAPS, DRAFT_STARVE } from '../config/upgrades.js';
 import { Save } from './save.js';
 import { WEAPONS } from '../config/weapons.js';
 import { PAIRS, TRIADS, TRIAD_SWITCH, FUSION_WEIGHT, elementOfSkill } from '../config/fusions.js';
@@ -10,7 +11,7 @@ import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, reactionsBetween } from '../config/
 import { LIMITS } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { mainDef, MAX_SKILLS, ROUTE_NAMES, awakenDef, defaultRoute, offeredRoutes } from '../config/mains.js';
-import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
+import { SPECS, ACTIVE_SPECS, AWAKEN_B } from '../config/specs.js';
 import { SKILL_AFFIX, SKILL_AFFIXES } from '../config/affixes.js';
 import { WeaponBase } from '../weapons/weapon-base.js';
 import { weightedSample } from '../core/math.js';
@@ -158,7 +159,18 @@ export class UpgradeSystem {
    * @completed pending
    */
   caps() {
-    return this.run && this.run.endless ? RUN_CAPS.endless : RUN_CAPS.stage;
+    const c = this.old ? OLD_CAPS : RUN_CAPS;
+    return this.run && this.run.endless ? c.endless : c.stage;
+  }
+
+  // 12-24 以前开的局：按老规则打完
+  get old() {
+    return !!this.run && this.run.rules === 1;
+  }
+
+  // 主角技能也能融合 / 觉醒（新规则）；老规则里不能
+  mainLocked(inst) {
+    return this.old && inst.id === this.weapons.starter;
   }
 
   // 在场的小技能数（不含起始技能；融合主体 / 合成技能各算 1）
@@ -199,11 +211,11 @@ export class UpgradeSystem {
   capText() {
     const st = this.capStatus();
     const w = this.weapons;
-    const main = w.owned.get(w.starter);
-    const line = `${st.endless ? '无尽' : '闯关'} · 在场 ${st.slots.join('/')} · 累计元素 ${st.elements.join('/')} · 专精 ${st.specs.join('/')} · 融合 ${st.fusions.join('/')}`;
-    const why = st.blocked === 'elements' ? `累计元素已满：融合腾出格子也不再出新元素${main ? '（起始技能另算）' : ''}`
+    const main = w.mainInst;
+    const line = `${st.endless ? '无尽' : '闯关'} · 在场 ${st.slots.join('/')} · 累计元素 ${st.elements.join('/')} · 觉醒 ${st.specs.join('/')} · 融合 ${st.fusions.join('/')}`;
+    const why = st.blocked === 'elements' ? `累计元素已满：融合腾出格子也不再出新元素${main ? '（主角技能另算）' : ''}`
       : st.blocked === 'slots' ? '在场已满：两个满级技能融合可腾出一格，再学新元素'
-        : `起始 ${main ? main.def.name : '技能'}另算，不占在场格和累计元素`;
+        : `主角技能${main ? '「' + main.def.name + '」' : ''}另算，不占在场格和累计元素`;
     return { line, why, st };
   }
 
@@ -211,6 +223,7 @@ export class UpgradeSystem {
   usedSlots() {
     const w = this.weapons;
     let n = w.consumed.size;
+    if (w.kept && w.consumed.has(elementOfSkill(w.kept.def))) n--; // 主角技能被融合用掉：主角元素本来就不算在里面
     for (const inst of w.owned.values()) if (inst.id !== w.starter && !inst.locked) n++;
     return n;
   }
@@ -230,6 +243,7 @@ export class UpgradeSystem {
    * @completed pending
    */
   awakenChoice(out) {
+    if (!this.old) return; // 新规则：和专精合成一次（specChoices）
     const w = this.weapons;
     const inst = w.starter && w.owned.get(w.starter);
     const m = inst && mainDef(w.starter);
@@ -307,13 +321,13 @@ export class UpgradeSystem {
     if (this.fusionCount() >= this.caps().fusions) return; // D16：融合组数上限
     const maxedByEl = new Map(); // 元素 -> 满级且未融合的技能实例
     for (const inst of w.owned.values()) {
-      if (inst.id === w.starter) continue; // 起始技能不能融合
+      if (this.mainLocked(inst)) continue; // 老规则：起始技能不能融合
       if (!inst.fused && !inst.locked && !inst.spec && inst.level >= w.maxLevel(inst.id)) maxedByEl.set(elementOfSkill(inst.def), inst); // 专精过的退出融合候选
     }
     for (const pair of PAIRS) {
       if (pair.reserved || this.blockedPairs.has(pair.key)) continue; // 本局屏蔽（ES-DRAFT-03）
       const host = w.owned.get(pair.host);
-      if (!host || host.fused || host.locked || host.spec || host.id === w.starter) continue;
+      if (!host || host.fused || host.locked || host.spec || this.mainLocked(host)) continue;
       // 主体也要满级（光不再是"万能主体"，用户 12-12：光变普通元素）
       if (host.level < w.maxLevel(host.id)) continue;
       const matEl = pair.els.find((el) => el !== elementOfSkill(host.def));
@@ -322,10 +336,19 @@ export class UpgradeSystem {
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
         name: pair.name, desc: pair.desc, color: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).color, icon: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).name,
-        hint: (pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`) + this.affixNote(host, mat, !!pair.result),
+        hint: (pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`) + this.keepNote(host, mat, pair) + this.affixNote(host, mat, !!pair.result),
+        frees: pair.result ? (host.id !== w.starter) + (mat.id !== w.starter) - 1 : mat.id !== w.starter ? 1 : 0, // 腾出几格：主角技能本来就不占格
         weight: FUSION_WEIGHT,
       });
     }
+  }
+
+  // 主角技能被融合用掉时，卡上说清楚它还留在场上
+  keepNote(host, mat, pair) {
+    const id = this.weapons.starter;
+    if (mat.id !== id && !(pair.result && host.id === id)) return '';
+    const gone = mat.id === id ? mat : host;
+    return ` · 主角技能「${gone.def.name}」留在场上${id === 'tornado' ? '' : '，伤害减半'}，按钮照样能用`;
   }
 
   // 三元素融合候选（ES-TRI-01）：组合技（两两融合主体 / 合成技能）+ 第三个元素的满级技能 → 终极技，和融合 / 专精共用一格
@@ -371,11 +394,24 @@ export class UpgradeSystem {
     const caps = this.caps();
     if (this.specCount() >= caps.specs) return; // D16：专精名额（闯关 1 / 无尽 2，主动算在里面）
     for (const inst of w.owned.values()) {
-      if (inst.id === w.starter || inst.fused || inst.fusion || inst.locked || inst.spec) continue;
+      if (this.mainLocked(inst) || inst.fused || inst.fusion || inst.locked || inst.spec) continue;
       const cfg = SPECS[inst.id];
       if (!cfg || inst.level < w.maxLevel(inst.id)) continue;
       const elc = ELEMENTS[cfg.el] || MAIN_ELEMENTS[cfg.el];
       const forfeits = this.forfeits(inst);
+      if (!this.old) { // 觉醒：甲乙两种都摆出来
+        for (const c of [cfg, AWAKEN_B[inst.id]]) {
+          if (!c) continue;
+          out.push({
+            kind: 'spec', id: inst.id, spec: c, level: 0, isNew: false,
+            name: `${inst.def.name} · ${c.name}`, desc: c.desc, color: elc.color, icon: elc.name, forfeits,
+            capNote: `每个技能只能觉醒一次，两种里选一种。${inst.id === w.starter ? '主动按钮照样能用，而且更强。' : ''}`,
+            hint: (Save.data.specPref === c.key ? '预选方向 · ' : '') + `觉醒名额 ${this.specCount()}/${caps.specs}` + (forfeits.length ? ` · 放弃 ${forfeits.length} 种融合` : ''),
+            weight: FUSION_WEIGHT,
+          });
+        }
+        continue;
+      }
       // D16：确认页预告名额影响（闯关一项专精 → 其余元素最多还能做几组融合）
       const left = caps.elements - 1, fus = Math.min(caps.fusions, Math.floor(left / 2));
       const capNote = `本局专精名额 ${caps.specs} 项（已用 ${this.specCount()}）。专精后其余 ${left} 种元素最多还能做 ${fus} 组融合${left % 2 ? `，会剩 1 种停在 Lv5` : ''}。`;
@@ -420,7 +456,7 @@ export class UpgradeSystem {
   forfeits(inst) {
     const w = this.weapons;
     const el = elementOfSkill(inst.def);
-    const starterEl = w.starter && w.owned.get(w.starter) ? elementOfSkill(w.owned.get(w.starter).def) : null;
+    const starterEl = this.old && w.starter && w.owned.get(w.starter) ? elementOfSkill(w.owned.get(w.starter).def) : null;
     const names = [];
     for (const pair of PAIRS) {
       if (pair.reserved || !pair.els.includes(el) || this.blockedPairs.has(pair.key)) continue;
@@ -443,7 +479,7 @@ export class UpgradeSystem {
     const match = valid.find((c) => c.id === choice.id && (!choice.spec || c.spec === choice.spec));
     const inst = match && this.weapons.owned.get(choice.id);
     if (!inst || !inst.specWith(match.spec)) return false;
-    this.note('spec', `专精 ${match.name}`);
+    this.note('spec', `觉醒 ${match.name}`);
     if (match.spec.active && this.onActive) this.onActive(match.spec); // GameScene：首次学会主动 → 教学
     return true;
   }
@@ -481,9 +517,10 @@ export class UpgradeSystem {
 
   // 融合 / 三元素卡上提示词缀去留（Codex 12-21）：主体原地升级保留词缀；材料、合成新技能时两边的词缀都会消失
   affixNote(host, mat, result) {
-    const n = (i) => i.affix ? `「${i.affix.name}」` : '';
-    if (result) return host.affix || mat.affix ? ` · 词缀${n(host)}${n(mat)}会消失` : '';
-    return (host.affix ? ` · 保留词缀${n(host)}` : '') + (mat.affix ? ` · 材料词缀${n(mat)}会消失` : '');
+    const stays = !this.old && (host.id === this.weapons.starter ? host : mat.id === this.weapons.starter ? mat : null); // 主角技能留在场上，词缀跟着它
+    const n = (i) => i.affix && !(i === stays && (result || i === mat)) ? `「${i.affix.name}」` : '';
+    if (result) return n(host) || n(mat) ? ` · 词缀${n(host)}${n(mat)}会消失` : '';
+    return (host.affix ? ` · 保留词缀${n(host)}` : '') + (n(mat) ? ` · 材料词缀${n(mat)}会消失` : '');
   }
 
   // 卡片 / 构筑路径上的技能名：三元素 > 组合技 > 技能本名
@@ -679,9 +716,9 @@ export class UpgradeSystem {
     const [first] = pairs;
     const specs = pairs.filter(p => p.kind === 'spec').length;
     const fus = pairs.length - specs;
-    const title = !fus ? '选择专精' : specs ? '融合 / 专精' : '选择融合';
-    const tail = !fus ? specs + ' 个技能可专精' : specs ? fus + ' 种融合 · ' + specs + ' 个专精' : pairs.length + ' 种搭配';
-    return { ...first, pairs, icon: pairs.length > 1 ? (fus ? '融' : '专') : first.icon, name: pairs.length === 1 ? first.name : title,
+    const title = !fus ? '选择觉醒' : specs ? '融合 / 觉醒' : '选择融合';
+    const tail = !fus ? specs + ' 种觉醒' : specs ? fus + ' 种融合 · ' + specs + ' 种觉醒' : pairs.length + ' 种搭配';
+    return { ...first, pairs, icon: pairs.length > 1 ? (fus ? '融' : '觉') : first.icon, name: pairs.length === 1 ? first.name : title,
       desc: pairs.length === 1 ? first.desc : pairs.map(p => p.kind === 'spec' ? p.spec.name : p.name).join(' · '),
       hint: pairs.length === 1 ? (first.kind === 'spec' ? '查看放弃的配方并确认' : '查看材料并确认') : '共 ' + tail + ' · 自选一组' };
   }
@@ -724,7 +761,7 @@ export class UpgradeSystem {
   }
 
   hasMulticastTarget(level) {
-    for (const inst of this.weapons.owned.values()) {
+    for (const inst of this.weapons.live()) {
       if (inst.id === 'chain' || inst.id === 'nova') return true;
       if (inst.id === 'orbit' && (level % 2 === 0 ||
           inst.stats.count + inst.mod('countAdd', 0) + this.player.stats.projectileBonus < 10)) return true;

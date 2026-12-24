@@ -24,7 +24,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
   const track = (o) => { made.push(o); return o; };
   const label = (sc, x, yy, text, size, color, max, bold = false) => track(labelRaw(sc, x, yy, text, size, color, max, bold));
   const w = gs.weapons;
-  const main = w.owned.get(w.starter);
+  const main = w.mainInst;
   const others = [...w.owned.values()].filter(i => i !== main);
   const passive = [...gs.upgrades.passives];
   const pages = Math.max(1, Math.ceil(others.length / 6));
@@ -36,7 +36,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
   panel.fillStyle(0x0c1325, 0.98).fillRoundedRect(40, y, 640, h, 18);
   panel.lineStyle(2, 0x35415b).strokeRoundedRect(40, y, 640, h, 18);
   label(scene, 62, y + 36, '主技', 22, '#e4bb71', 60, true);
-  const form = main?.awaken ? awakenDef(main.id, main.route, main.awaken - 1, !!main.legacyForm)?.name : '';
+  const form = main?.awaken ? awakenDef(main.id, main.route, main.awaken - 1, !!main.legacyForm)?.name : main?.spec ? main.spec.name : main?.fusion ? main.fusion.name : '';
   const name = main ? main.def.name + '  Lv.' + main.level + (form ? ' · ' + form : '') : '未装备';
   label(scene, 130, y + 36, name, 26, '#fff0c7', 360, true);
   if (pages > 1) {
@@ -47,7 +47,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
     });
     scene.loadoutPage = page; // 测试脚本读取
   } else label(scene, 506, y + 36, '升级中 ' + gs.upgrades.learningCount() + ' 项', 21, '#afbedb', 155);
-  if (!others.length) label(scene, 62, y + 96, '尚未学习副技能 · 两个满级副技能可融合', 23, '#a4b6d5', 580);
+  if (!others.length) label(scene, 62, y + 96, '尚未学习副技能 · 两个满级技能可融合', 23, '#a4b6d5', 580);
   shownOthers.forEach((inst, i) => {
     const x = 54 + (i % 3) * 206, cy = y + 96 + Math.floor(i / 3) * 60;
     const col = inst.palette.color;
@@ -56,7 +56,7 @@ export function drawLoadout(scene, gs, y, expanded = false, page = 0) {
     const fusion = inst.fusion;
     const src = fusion ? fusion.els.map(elName).join('') : '';
     label(scene, x + 9, cy, fusion?.name || inst.def.name, 23, colorOf(inst.palette.core || col), 116, true);
-    label(scene, x + 133, cy, fusion ? src : inst.spec ? (inst.spec.active ? '主动·' + inst.spec.short : '精·' + inst.spec.name) : inst.level >= w.maxLevel(inst.id) ? '满级' : 'Lv.' + inst.level, 20, fusion || inst.spec ? '#ffd788' : '#d6e1ff', 60); // inst.spec：普通专精名（ES-SPEC-01）
+    label(scene, x + 133, cy, fusion ? src : inst.spec ? (inst.spec.active ? '主动·' + inst.spec.short : '觉·' + inst.spec.name) : inst.level >= w.maxLevel(inst.id) ? '满级' : 'Lv.' + inst.level, 20, fusion || inst.spec ? '#ffd788' : '#d6e1ff', 60); // inst.spec：普通专精名（ES-SPEC-01）
   });
   if (!expanded) return;
   const top = y + h - 110;

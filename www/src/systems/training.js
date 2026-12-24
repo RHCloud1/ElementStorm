@@ -43,6 +43,7 @@ export class Training {
     for (const inst of gs.weapons.owned.values()) inst.destroy();
     gs.weapons.owned.clear();
     gs.weapons.starter = null;
+    gs.weapons.kept = null;
     const law = PULL.law, poison = WEAPONS.trail.pure, stack = poison.stack; // 技能面板里能换暗的吸力、毒沼的叠加规则，只在训练场里算数
     gs.events.once('shutdown', () => { PULL.law = law; poison.stack = stack; });
     this.fill(true);

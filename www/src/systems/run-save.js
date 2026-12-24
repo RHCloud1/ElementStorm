@@ -16,8 +16,7 @@ export function snapshot(gs) {
   const w = gs.weapons;
   const bd = gs.bosses;
   const weapons = [];
-  for (const [key, inst] of w.owned) {
-    weapons.push({
+  const pack = (key, inst) => ({
       id: inst.id,
       key: key !== inst.id ? key : undefined, // 测试面板加的独立实例（pair:n / awk:id），和同名技能同时存在
       level: inst.level,
@@ -37,7 +36,7 @@ export function snapshot(gs) {
       state: inst.saveState ? inst.saveState() : undefined, // 形态的储能 / 冷却（防读档套利）
       locked: !!inst.locked,
     });
-  }
+  for (const [key, inst] of w.owned) weapons.push(pack(key, inst));
   return {
     v: RUN_SAVE_VERSION,
     stage: gs.stage.n,
@@ -46,6 +45,7 @@ export function snapshot(gs) {
     run: {
       time: run.time, kills: run.kills, level: run.level, xp: run.xp, xpNext: run.xpNext,
       gold: run.gold, revives: run.revives, clears: run.clears, bossKills: run.bossKills,
+      rules: run.rules, // 新规则（ES-MAIN-01）：旧快照没有 = 12-24 以前开的局，按老规则打完
       id: run.id, awakenAt: run.awakenAt ?? null, seed: run.seed,
       endless: run.endless || undefined, endlessMode: run.endlessMode, endlessAt: run.endlessAt, endlessGold: run.endlessGold, endlessChests: run.endlessChests, // 无尽模式（ES-MODE-01）
       endlessTier: run.endlessTier, endlessPendGold: run.endlessPendGold, endlessMat: run.endlessMat, // T-014 已记档位 / 待领（旧快照没有 = 材料按时长补记）
@@ -61,6 +61,7 @@ export function snapshot(gs) {
     rng: Rng.state(), // 逻辑随机源的当前状态（继续游戏接着走，读档不能重抽升级卡）
     pending: gs.xp.pending,
     weapons,
+    kept: w.kept ? pack(w.kept.id, w.kept) : undefined, // 主角技能被融合用掉后留在场上的那一份（ES-MAIN-01）
     consumed: [...w.consumed],
     passives: [...gs.upgrades.passives],
     relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
@@ -125,6 +126,7 @@ export function restore(gs, snap) {
   gs.restoreWarnings = warn;
   const run = gs.run;
   Object.assign(run, snap.run);
+  gs.setRules(snap.run.rules || 1);
   if (snap.rng !== undefined) Rng.setState(snap.rng);
   gs.xp.pending = snap.pending || 0;
   const w = gs.weapons;
@@ -132,6 +134,8 @@ export function restore(gs, snap) {
   for (const inst of w.owned.values()) inst.destroy();
   w.owned.clear();
   w.consumed.clear();
+  if (w.kept) w.kept.destroy();
+  w.kept = null;
   for (const s of snap.weapons) {
     // 先按稳定配方 ID 找；没有（旧档）再按序号；有 ID 但这个版本没有这条配方 → 不套用、提示
     let pair = null;
@@ -171,6 +175,15 @@ export function restore(gs, snap) {
       if (!specDef(s.spec) || !inst.specWith(specDef(s.spec))) warn.push(`${inst.def.name} 的专精在这个版本里不存在，按未专精恢复`);
     }
   }
+  if (snap.kept && REGISTRY[snap.kept.id] && !w.owned.has(snap.kept.id)) { // 留在场上的主角技能
+    const K = new REGISTRY[snap.kept.id](w.ctx), s = snap.kept;
+    K.level = Math.min(s.level, w.maxLevel(s.id));
+    let into = null;
+    for (const inst of w.owned.values()) if (inst.fusion && inst.fusion.host === s.id && inst.fusion.result === inst.id) into = inst;
+    w.keep(K, into);
+    if (s.affix) K.setAffix(s.affix, s.affixMode);
+    if (s.state && K.loadState) K.loadState(s.state);
+  }
   // 技能词缀（ES-AFFIX-01）：技能都重建完再套（三种重建路径共用）
   for (const s of snap.weapons) {
     const inst = s.affix && w.owned.get(s.key || s.id);
@@ -209,6 +222,6 @@ export function restore(gs, snap) {
     gs.setupEndlessBosses(Math.max(60, (snap.bossIndex || 0) + 60));
     gs.endlessT = snap.endlessT ?? 60;
   }
-  const main = w.owned.get(gs.mainWeapon);
+  const main = w.mainInst;
   if (main) p.setPalette(main.palette);
 }

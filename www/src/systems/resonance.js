@@ -37,8 +37,8 @@ export class ResonanceSystem {
   }
 
   signature() {
-    let s = '';
-    for (const [k, w] of this.weapons.owned) s += `${k}:${w.fused || ''}:${w.triEl || ''}:${w.awaken || 0}|`;
+    let s = this.weapons.kept ? `kept|` : '';
+    for (const [k, w] of this.weapons.owned) s += `${k}:${w.fused || ''}:${w.triEl || ''}:${w.awaken || 0}:${w.spec ? 1 : 0}|`;
     for (const [el, n] of Object.entries(this.extra)) s += `${el}+${n}|`;
     return s;
   }
@@ -58,16 +58,17 @@ export class ResonanceSystem {
     for (const inst of w.owned.values()) {
       const starter = inst.id === w.starter;
       for (const el of ResonanceSystem.elementsOf(inst)) pts[el] = (pts[el] || 0) + (starter ? RES_POINTS.starter : RES_POINTS.skill);
-      if (starter && inst.awaken) {
+      if (starter && (inst.awaken || inst.spec)) { // 主角觉醒：两档合成一次以后，一次算两点，和原来觉醒满一样
         const el = elementOfSkill(inst.def);
-        pts[el] = (pts[el] || 0) + inst.awaken * RES_POINTS.awaken;
+        pts[el] = (pts[el] || 0) + (inst.awaken || 2) * RES_POINTS.awaken;
       }
     }
+    if (w.kept) { const el = elementOfSkill(w.kept.def); pts[el] = (pts[el] || 0) + RES_POINTS.starter - RES_POINTS.skill; } // 主角融合掉了：主角元素多的那一点还在
     for (const [el, n] of Object.entries(this.extra)) pts[el] = (pts[el] || 0) + n;
     this.points = pts;
     this.tiers = {};
     for (const [el, p] of Object.entries(pts)) this.tiers[el] = RES_THRESHOLDS.filter((t) => p >= t).length;
-    for (const inst of w.owned.values()) {
+    for (const inst of w.live()) {
       let best = 0, bestEl = null;
       for (const el of ResonanceSystem.elementsOf(inst)) if ((this.tiers[el] || 0) > best) { best = this.tiers[el]; bestEl = el; }
       inst.resTier = best;
