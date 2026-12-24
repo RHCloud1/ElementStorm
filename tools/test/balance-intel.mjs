@@ -55,9 +55,9 @@ async function runOne(id, kind, seed, tweak) {
       T.forEach((L, i) => { const m = tweak.find(([k]) => k === `dmg${i + 1}`); if (base[id][i]) L.damage = base[id][i] * (m ? m[1] : 1); });
     }
     const T = Object.fromEntries(tweak);
-    if (id === 'voidorb') { // 黑洞（ES-HOLE-01）：@near1= / @far= 换远近倍数
-      const { WEAPONS } = await import('./src/config/weapons.js'), W = WEAPONS.voidorb, h0 = (window.__hole0 = window.__hole0 || { far: W.hurtFar, near1: W.pureLevels[0].near });
-      W.hurtFar = T.far ?? h0.far; W.pureLevels[0].near = T.near1 ?? h0.near1;
+    if (id === 'voidorb') { // 黑洞（ES-HOLE-01）：@near1= / @far= 换远近倍数（far 每一级都换）
+      const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
+      P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
     if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|sink)/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
