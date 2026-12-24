@@ -1,5 +1,7 @@
 // 单元素平衡评估（负责人 12-24：「看看能不能对目前的平衡性做一下评估 只做单元素的 普通 专精 觉醒 融合元素先不管」「每个元素都要有自己的长处 不可替代的地方」）。
 // 只带这一个技能，没有被动、没有别的技能；怪的弱点 / 抗性和关卡环境全部去掉（只比技能本身）。怪用第 4 分钟的真实血量，会死，死了从屏幕外补上。
+// 12-24 起（ES-MAIN-01）形态换成：1级 / 满级 / 觉醒甲 / 觉醒乙（config/specs.js SPECS、AWAKEN_B），各自带不带主角按钮（+按钮，机器人看情况按）；拉满甲 / 拉满乙 = 觉醒 + 四个被动满级；
+//   act = 伤害里主角按钮占百分之几，uses = 按了几次；「旧觉醒·」= 合并以前的两档觉醒，对照用。下面几行是合并以前的写法，id~try 还照旧
 // 形态：1级 / 满级 / 专精 / 主动专精（风、冰）/ 觉醒·<路线>（两档都点）/ 拉满（原路线觉醒两档 + 伤害、冷却、范围、多重四个被动满级 = 训练场里点「觉醒版」和「被动满级」）
 //   毒从 12-24 起几团叠在一起只算一团（ES-BAL-13）；原来的规则用 trail~try 量
 //   风的主动多一种「只推一次」：改之前的规则，每次风暴每只怪只推一下（现在圈里的怪每秒推三下）
@@ -45,7 +47,7 @@ const errs = [], samples = [];
 // 页面里：run(形态, 场景, 种子) → 一行结果
 const install = async ([id, mate]) => {
   const { routesOf, awakenDef } = await import('./src/config/mains.js');
-  const { SPECS, ACTIVE_SPECS } = await import('./src/config/specs.js');
+  const { SPECS, ACTIVE_SPECS, AWAKEN_B } = await import('./src/config/specs.js');
   const { ENEMIES, enemyHpMul, enemyDmgMul } = await import('./src/config/enemies.js');
   const { Rng } = await import('./src/core/rng.js');
   const { TRAITS, BUILDUP } = await import('./src/config/elements.js');
@@ -96,12 +98,18 @@ const install = async ([id, mate]) => {
       return [0, 1].flatMap((full) => [{ key: '只有毒', alone: id }, { key: '只有火', alone: mate }, { key: '只有火：爆燃不炸', alone: mate, noBlaze: 1 }, ...both.map(([k, o]) => ({ key: `火 + 毒：${k}`, ...o })), ...both.map(([k, o]) => ({ key: `腐炎喷射：${k}`, fuse: 1, ...o }))]
         .map((f) => ({ ...f, lv: 5, full, key: `${full ? '被动满级 ' : ''}${f.key}` })));
     }
-    const rs = routesOf(id), list = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: '专精', lv: 5, spec: 1 }];
+    const rs = routesOf(id);
+    if (!trying) {
+      const base = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: `觉醒甲·${SPECS[id].name}`, lv: 5, spec: 1 }, { key: `觉醒乙·${AWAKEN_B[id].name}`, lv: 5, spec: 2 }];
+      return [...base, ...base.map((f) => ({ ...f, key: f.key + '+按钮', btn: 1 })),
+        { key: '拉满甲', lv: 5, spec: 1, full: 1 }, { key: '拉满乙', lv: 5, spec: 2, full: 1 }, { key: '拉满甲+按钮', lv: 5, spec: 1, full: 1, btn: 1 },
+        ...rs.map((r) => ({ key: `旧觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer }))];
+    }
+    const list = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: '专精', lv: 5, spec: 1 }];
     if (ACTIVE_SPECS[id]) list.push({ key: '主动专精', lv: 5, act: 1 });
     for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
     list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
     if (trying) return TRY.flatMap(([bases, name], i) => (trying !== 'try' && !trying.split('+').includes(String(i + 1)) ? [] : bases).map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
-    if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
     return list;
   };
   const SC = {
@@ -140,6 +148,11 @@ const install = async ([id, mate]) => {
     if (M && mate) { const f = o.fx || o.element, k = blaze ? 'blaze' : inBoom ? 'boom' : o.direct || inHit ? (f === 'fire' ? 'fireHit' : f === 'poison' ? 'poisonHit' : 'rest') : o.small && f === 'fire' ? 'fireDot' : o.small && f === 'poison' ? 'poisonDot' : 'rest'; M.src[k] = (M.src[k] || 0) + d; if (inBoom) M.boomHits++; }
     return r;
   };
+  let inAct = 0;
+  const act0 = gs.actives.hit.bind(gs.actives);
+  gs.actives.hit = (...a) => { inAct++; try { return act0(...a); } finally { inAct--; } };
+  const dmg2 = gs.combat.damage;
+  gs.combat.damage = (e, v, o) => { const h0 = Math.max(0, e.hp), r = dmg2(e, v, o); if (M && inAct) M.act += Math.max(0, h0 - Math.max(0, e.hp)); return r; };
   gs.combat.killListeners = [(e) => { if (M) { M.kills++; M.when.push(M.frames); M.far += Math.hypot(e.x - p.x, e.y - p.y); } }];
   const td0 = p.takeDamage.bind(p);
   p.takeDamage = (amount, kind = 'other') => { const h0 = p.hp, ok = td0(amount, kind); if (M && ok) { M.hurt += h0 - p.hp; M[kind] = (M[kind] || 0) + h0 - p.hp; M.hits++; } p.hp = p.stats.maxHp; p.alive = true; return ok; };
@@ -192,7 +205,8 @@ const install = async ([id, mate]) => {
     else for (const k of mate ? (cfg.alone ? [cfg.alone] : [id, mate]) : [id]) { w.add(k); w.owned.get(k).level = cfg.lv; }
     const inst = w.owned.get(cfg.fuse || cfg.alone === mate ? mate || id : id);
     if (cfg.route) for (let i = 0; i < 2; i++) { inst.route = cfg.route; inst.awakenWith(awakenDef(id, cfg.route, i)); }
-    if (cfg.spec) inst.specWith(SPECS[id]);
+    if (cfg.spec) inst.specWith((cfg.spec === 2 ? AWAKEN_B : SPECS)[id]);
+    A.setMain(cfg.btn ? id : null); A.stats.uses = 0;
     if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
     if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
     gs.upgrades.passives.clear();
@@ -212,7 +226,7 @@ const install = async ([id, mate]) => {
       boss.x = p.x + 260; boss.y = p.y;
       delete gs.bosses.skills.summon; delete gs.bosses.timers.summon;
     } else for (let i = 0; i < sc.keep; i++) spawn(pick(sc.kinds));
-    const dt = 1 / 30, zero = () => ({ when: [], dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0, booms: 0, blazes: 0, boomHits: 0, src: {}, stk: 0 });
+    const dt = 1 / 30, zero = () => ({ when: [], act: 0, dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0, booms: 0, blazes: 0, boomHits: 0, src: {}, stk: 0 });
     M = zero();
     let t = 0, ttk = null, galeHurt = null;
     const hp0 = boss ? boss.maxHp : 0;
@@ -222,10 +236,12 @@ const install = async ([id, mate]) => {
       if (A.cfg && A.ready) {
         let c1 = 0, c2 = 0;
         gs.enemies.pool.forEachActive((e) => { if (e.dead) return; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < 115) c1++; if (d < 260) c2++; });
-        if (A.cfg.active === 'gale' ? c1 >= 3 : c2 >= 8 || (boss && c2)) A.trigger();
+        const close = ['gale', 'armor', 'bulwark'].includes(A.cfg.active); // 贴身的：身边有 3 只；其余：附近有场上的三分之一（最多 8 只）；首领靠近就按
+        if (boss ? (close ? c1 : c2) : close ? c1 >= (sc.keep > 20 ? 3 : 2) : c2 >= Math.min(8, sc.keep * 0.35)) A.trigger();
       }
       gs.snapT = 1e9;
       gs.update(0, dt * 1000);
+      gs.cameras.main.preRender(); // 场景停着，镜头要自己推着跟主角走：天雷、大黑洞、蓄电、断层都只在屏幕里找怪
       p.stats.maxHp = 1000; if (p.hp < 1000) p.hp = 1000;
       if (A.cfg && A.cfg.active === 'gale') { // 风暴：刮着的时候圈里有几只，刮完还剩几只，期间挨了多少
         let n = 0;
@@ -255,7 +271,7 @@ const install = async ([id, mate]) => {
       dps: r((boss ? hp0 - Math.max(0, ttk === null ? boss.hp : 0) : L.dealt) / sec, 0), kills: L.kills, burst: L.when.reduce((best, t, i, w) => { let n = 0; while (i + n < w.length && w[i + n] < t + 30) n++; return Math.max(best, n); }, 0), ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
       hurt: r((L.hurt / sec) * 60, 0), contact: r(((L.contact || 0) / sec) * 60, 0), shot: r(((L.shot || 0) / sec) * 60, 0), skill: r(((L.skill || 0) / sec) * 60, 0), hits: r((L.hits / sec) * 60),
       far: L.kills ? r(L.far / L.kills, 0) : null, held: pc(L.held, L.seen), tame: pc(L.tame, L.seen), slow: pc(L.slow, L.seen - L.held), vuln: pc(L.vuln, L.seen), near: r(L.near / L.frames),
-      hit: pc(L.hit, L.dealt), dot: pc(L.dot, L.dealt), other: pc(L.other, L.dealt), layers: L.inPool ? r(L.layers / L.inPool) : undefined,
+      hit: pc(L.hit, L.dealt), dot: pc(L.dot, L.dealt), other: pc(L.other, L.dealt), act: pc(L.act, L.dealt), uses: A.stats.uses, layers: L.inPool ? r(L.layers / L.inPool) : undefined,
       ...(mate ? { booms: r(L.booms / sec, 1), blazes: r(L.blazes / sec, 1), boomHit: L.booms ? r(L.boomHits / L.booms) : 0, stk: L.seen ? r(L.stk / L.seen) : 0, src: Object.fromEntries(Object.entries(L.src).map(([k, v]) => [k, pc(v, L.dealt)])) } : {}),
       ...(L.storms ? { storms: L.storms, stormIn: r(L.stormIn / Math.max(1, L.stormF)), stormEnd: r(L.stormEnd / L.storms), stormHurt: r(L.stormHurt / L.storms) } : {}),
     };
@@ -291,7 +307,7 @@ try {
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-const KEYS = ['dps', 'kills', 'burst', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt', ...(MATE ? ['booms', 'boomHit', 'blazes', 'stk'] : [])];
+const KEYS = ['dps', 'kills', 'burst', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'act', 'uses', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt', ...(MATE ? ['booms', 'boomHit', 'blazes', 'stk'] : [])];
 const rows = {};
 for (const x of samples) ((rows[`${x.scene} ${x.form}`] ||= [])).push(x);
 console.log(Object.entries(rows).map(([k, L]) => `${PAIR} ${k} n=${L.length} ` + KEYS.map((q) => `${q}=${med(L.map((x) => x[q]))}`).join(' ')).join('\n'));

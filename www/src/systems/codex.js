@@ -17,7 +17,8 @@ import { Save } from './save.js';
 import { CODEX_CATS, REACTION_HINT, FORM_MARKS } from '../config/codex.js';
 import { REACTIONS, ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { PAIRS } from '../config/fusions.js';
-import { MAIN_WEAPONS, routesOf, ROUTE_NAMES } from '../config/mains.js';
+import { routesOf } from '../config/mains.js';
+import { SPECS, AWAKEN_B } from '../config/specs.js';
 import { ENEMIES } from '../config/enemies.js';
 import { TENACITY, eliteTenacity } from '../config/bosses.js';
 import { RELICS } from '../config/relics.js';
@@ -61,13 +62,13 @@ export const Codex = {
     }
     if (cat === 'routes') {
       const out = [];
-      for (const m of MAIN_WEAPONS) {
-        for (const r of routesOf(m.id)) {
-          const mark = FORM_MARKS[r.id];
+      const marks = Object.entries(FORM_MARKS);
+      for (const id of Object.keys(SPECS)) { // 每个技能两种觉醒（ES-MAIN-01）
+        for (const c of [SPECS[id], AWAKEN_B[id]]) {
+          const m = marks.find(([, x]) => x.spec === c.key);
           out.push({
-            id: r.id, name: `${r.tiers[0].name} / ${r.tiers[1] ? r.tiers[1].name : ''}`.replace(/ \/ $/, ''),
-            found: this.has(cat, r.id), hint: `${elName(m.el)} · ${ROUTE_NAMES[r.dir]}`,
-            sub: mark ? `印记「${mark.name}」：${this.has('marks', r.id) ? '已点亮' : mark.desc}` : null,
+            id: c.key, name: c.name, found: this.has(cat, c.key) || (!!c.from && this.has(cat, c.from)), hint: `${elName(c.el)} · 觉醒`,
+            sub: m ? `印记「${m[1].name}」：${this.has('marks', m[0]) ? '已点亮' : m[1].desc}` : null,
           });
         }
       }
@@ -114,6 +115,11 @@ export class CodexTracker {
     this.t = POLL;
     const gs = this.gs;
     for (const inst of gs.weapons.owned.values()) {
+      if (inst.spec && !inst.spec.active) {
+        this.hit('routes', inst.spec.key, `觉醒 ${inst.spec.name}`);
+        const m = Object.entries(FORM_MARKS).find(([, x]) => x.spec === inst.spec.key);
+        if (m && (inst[m[1].stat] || 0) >= m[1].need) this.hit('marks', m[0], `觉醒印记 ${m[1].name}`);
+      }
       if (inst.fusion && inst.fusion.key && (inst.fused || inst.fusion.result === inst.id)) this.hit('fusions', inst.fusion.key, inst.fusion.name);
       if (inst.route && inst.awaken > 0) {
         if (!Codex.has('routes', inst.route)) {

@@ -1,9 +1,9 @@
 // 单局容量与专精预选（Codex D16 docs/design-review-modes.md，ES-MODE-02）回归：
-//   闯关：在场小技能 4 个（满了不再出新元素，融合后让出位置）、累计 6 种、专精 1 项（主动算在里面）、融合 3 组
-//   无尽：8 / 8 / 专精 2 项 / 融合 4 组
+//   闯关：在场小技能 4 个（满了不再出新元素，融合后让出位置）、主角之外累计 5 种、觉醒 2 个、融合 2 组（ES-MAIN-01，12-24 起）
+//   无尽：8 / 8 / 觉醒 3 个 / 融合 3 组
 //   预选：Save.data.specPref 对应的专精在融合 / 专精组里排第一；专精卡带名额提示和确认页预告
 //   界面：专精预选页能选、能清空
-//   T-026：截图前重建合法构筑（闯关三融合 3/4、6/6；续战无尽 3/8、6/8），两页分别对照预期数值和原因；强制越界的候选断言保留
+//   T-026：截图前重建合法构筑（闯关两融合 + 一个技能 3/4、5/5；续战无尽 3/8、5/8），两页分别对照预期数值和原因；强制越界的候选断言保留
 //   T-020：容量说明（在场 / 累计元素 / 专精 / 融合，起始单列；在场满 → 融合可腾格，累计满 → 腾格也不出新元素），选卡页 = 暂停页
 // 用法（CI：tools/test/ci.sh）：node check-modes.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
 /**
@@ -62,25 +62,28 @@ try {
     r.capNote = (u.candidates().find((c) => c.kind === 'spec') || {}).capNote || '';
     Save.data.specPref = null;
     u.apply(u.candidates().find((c) => c.kind === 'spec' && c.spec.key === 'orbit'));
+    r.specsOne = specs();
+    u.apply(u.candidates().find((c) => c.kind === 'spec' && c.spec.key === 'tornado.b'));
+    w.add('guard'); w.owned.get('guard').level = 5;
     r.specsStage = specs();
     gs.run.endless = true;
     r.specsEndless = specs();
     r.capsEndless = u.caps();
     gs.run.endless = false;
-    // 融合上限 3
+    // 融合上限 2
     for (const inst of [...w.owned.values()]) if (inst.id !== w.starter) { inst.destroy(); w.owned.delete(inst.id); }
     w.consumed.clear();
     const fuse = (a, b, key) => { for (const id of [a, b]) { w.add(id); w.owned.get(id).level = 5; } w.fuse(a, b, PAIRS.find((p) => p.key === key)); };
     fuse('chain', 'orbit', 'ice+thunder');
     fuse('guard', 'trail', 'earth+poison');
-    fuse('laser', 'voidorb', 'light+void');
+    w.add('nova');
     r.fusions = u.fusionCount();
-    // T-020：累计 6/6（在场只有 3/4）→ 腾了格也不出新元素；转无尽放宽到 8 / 8 / 2
+    // T-020：累计 5/5（在场只有 3/4）→ 腾了格也不出新元素；转无尽放宽到 8 / 8 / 3
     r.sixSix = { st: u.capStatus(), offers: newOffers(), why: u.capText().why };
     gs.run.endless = true;
     r.sixEndless = { st: u.capStatus(), offers: newOffers(), line: u.capText().line };
     gs.run.endless = false;
-    for (const id of ['nova', 'tornado']) { w.add(id); w.owned.get(id).level = 5; }
+    for (const id of ['laser', 'voidorb']) { w.add(id); w.owned.get(id).level = 5; }
     const fc = []; u.fusionChoices(fc);
     r.fourthStage = fc.length;
     gs.run.endless = true;
@@ -102,8 +105,8 @@ try {
     Save.data.study = {}; Save.data.gold = 300;
     return r;
   });
-  // T-020 / T-026：选卡页和暂停页的容量说明。上面的融合上限测试为了测越界强行塞了 nova / tornado（候选断言保留在上面），
-  // 截图前重建合法构筑：起始烈焰 + 三组融合（电冰 / 土毒 / 光暗）→ 闯关 3/4、6/6、专精 0/1、融合 3/3；续战无尽 3/8、6/8、0/2、3/4
+  // T-020 / T-026：选卡页和暂停页的容量说明。上面的融合上限测试为了测越界强行塞了 laser / voidorb（候选断言保留在上面），
+  // 截图前重建合法构筑：主角烈焰 + 两组融合（电冰 / 土毒）+ 潮汐 → 闯关 3/4、5/5、觉醒 0/2、融合 2/2；续战无尽 3/8、5/8、0/3、2/3
   await page.evaluate(async () => {
     const { PAIRS } = await import('./src/config/fusions.js');
     const gs = window.__ES.scene.getScene('Game');
@@ -113,7 +116,7 @@ try {
     const fuse = (a, b, key) => { for (const id of [a, b]) { w.add(id); w.owned.get(id).level = 5; } w.fuse(a, b, PAIRS.find((p) => p.key === key)); };
     fuse('chain', 'orbit', 'ice+thunder');
     fuse('guard', 'trail', 'earth+poison');
-    fuse('laser', 'voidorb', 'light+void');
+    w.add('nova');
     gs.run.endless = false;
   });
   const capShots = async (tag) => {
@@ -169,32 +172,32 @@ try {
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const L = report.logic || {};
 A(L.three > 0 && L.four === 0, 'stage: 在场 3 个还出新元素，4 个满了不出');
-A(L.caps && L.caps.slots === 4 && L.caps.elements === 6 && L.caps.specs === 1 && L.caps.fusions === 3, 'stage: 闯关 4 / 6 / 1 / 3');
+A(L.caps && L.caps.slots === 4 && L.caps.elements === 5 && L.caps.specs === 2 && L.caps.fusions === 2, 'stage: 闯关 4 / 5 / 2 / 2');
 A(L.afterFuse && L.afterFuse.slots === 3 && L.afterFuse.used === 4 && L.afterFuse.offers > 0, 'stage: 融合让出位置、累计仍算 4 种');
-A(L.specsBefore === 'orbit,orbit.active,tornado,tornado.active' && L.prefFirst && L.capNote.includes('名额'), 'pref: 预选专精排第一、确认页有名额预告');
-A(L.specsStage === '' && L.specsEndless === 'tornado,tornado.active', 'specs: 闯关专精一项用完就不出；无尽还有第二项（主动也可以，算在名额里）');
-A(L.capsEndless && L.capsEndless.slots === 8 && L.capsEndless.specs === 2 && L.capsEndless.fusions === 4, 'endless: 8 / 8 / 2 / 4');
-A(L.fusions === 3 && L.fourthStage === 0 && L.fourthEndless >= 1, 'fusions: 闯关 3 组封顶，无尽第 4 组');
+A(L.specsBefore === 'orbit,orbit.b,tornado,tornado.b' && L.prefFirst && L.capNote.includes('选一种'), 'pref: 预选的觉醒排第一、确认页写明两种选一种');
+A(L.specsOne === 'tornado,tornado.b' && L.specsStage === '' && L.specsEndless === 'guard,guard.b', 'specs: 闯关两个觉醒用完就不出；无尽还有第三个');
+A(L.capsEndless && L.capsEndless.slots === 8 && L.capsEndless.specs === 3 && L.capsEndless.fusions === 3, 'endless: 8 / 8 / 3 / 3');
+A(L.fusions === 2 && L.fourthStage === 0 && L.fourthEndless >= 1, 'fusions: 闯关 2 组封顶，无尽第 3 组');
 A(L.dur && L.dur.join() === '300,360,360,420,420,450,450' && L.xpMul === 1.15 && L.mid2 === 180, 'time: 关底 5 / 6 / 6 / 7 / 7 / 7.5 / 7.5 分，中途首领同比前移，经验 ×1.15');
 A(L.study && L.study.join() === 'true,true,700' && L.flameMul === 1.04, 'study: 两阶 100 + 200 金币，火技能基础伤害 ×1.04');
 const c4 = L.capFour || {}, cf = (L.afterFuse || {}).st || {}, c6 = L.sixSix || {}, ce = L.sixEndless || {};
-A(c4.st && c4.st.slots.join() === '4,4' && c4.st.elements.join() === '4,6' && c4.st.blocked === 'slots' && c4.why.includes('融合可腾出') && c4.line.includes('专精 0/1'), 'T-020: 主线 4/4、累计 4/6 → 提示融合可腾格');
-A(cf.slots && cf.slots.join() === '3,4' && cf.elements.join() === '4,6' && cf.blocked === null && L.afterFuse.offers > 0, 'T-020: 融合后 3/4、4/6，能再学');
-A(c6.st && c6.st.slots.join() === '3,4' && c6.st.elements.join() === '6,6' && c6.st.blocked === 'elements' && c6.offers === 0 && c6.why.includes('累计元素已满'), 'T-020: 累计 6/6 时腾格也不发新元素，并写明原因');
-A(ce.st && ce.st.elements.join() === '6,8' && ce.st.slots.join() === '3,8' && ce.st.specs[1] === 2 && ce.offers > 0 && ce.line.startsWith('无尽'), 'T-020: 转无尽上限同步到 8 / 8 / 2，能再学');
+A(c4.st && c4.st.slots.join() === '4,4' && c4.st.elements.join() === '4,5' && c4.st.blocked === 'slots' && c4.why.includes('融合可腾出') && c4.line.includes('觉醒 0/2'), 'T-020: 主线 4/4、累计 4/5 → 提示融合可腾格');
+A(cf.slots && cf.slots.join() === '3,4' && cf.elements.join() === '4,5' && cf.blocked === null && L.afterFuse.offers > 0, 'T-020: 融合后 3/4、4/5，能再学');
+A(c6.st && c6.st.slots.join() === '3,4' && c6.st.elements.join() === '5,5' && c6.st.blocked === 'elements' && c6.offers === 0 && c6.why.includes('累计元素已满'), 'T-020: 累计 5/5 时腾格也不发新元素，并写明原因');
+A(ce.st && ce.st.elements.join() === '5,8' && ce.st.slots.join() === '3,8' && ce.st.specs[1] === 3 && ce.offers > 0 && ce.line.startsWith('无尽'), 'T-020: 转无尽上限同步到 8 / 8 / 3，能再学');
 const CU = report.capUi || {};
 // T-026：两页分别对照预期数值和原因（不只比较两页相等）
 const CS = CU.stage || {}, CE = CU.endless || {};
 for (const [name, t] of [['选卡页', CS.levelUp], ['暂停页', CS.pause]]) {
-  A(t && t.startsWith('闯关 · 在场 3/4 · 累计元素 6/6 · 专精 0/1 · 融合 3/3') && t.includes('累计元素已满') && t.includes('不再出新元素'), `T-026: 闯关三融合 ${name}显示 3/4、6/6 和「累计元素已满」：${t}`);
+  A(t && t.startsWith('闯关 · 在场 3/4 · 累计元素 5/5 · 觉醒 0/2 · 融合 2/2') && t.includes('累计元素已满') && t.includes('不再出新元素'), `T-026: 闯关两融合 ${name}显示 3/4、5/5 和「累计元素已满」：${t}`);
 }
-A(CS.newOffers === 0, 'T-026: 闯关 6/6 时腾了格也不出新元素');
+A(CS.newOffers === 0, 'T-026: 闯关 5/5 时腾了格也不出新元素');
 for (const [name, t] of [['选卡页', CE.levelUp], ['暂停页', CE.pause]]) {
-  A(t && t.startsWith('无尽 · 在场 3/8 · 累计元素 6/8 · 专精 0/2 · 融合 3/4') && t.includes('另算'), `T-026: 续战无尽 ${name}显示 3/8、6/8、0/2、3/4：${t}`);
+  A(t && t.startsWith('无尽 · 在场 3/8 · 累计元素 5/8 · 觉醒 0/3 · 融合 2/3') && t.includes('另算'), `T-026: 续战无尽 ${name}显示 3/8、5/8、0/3、2/3：${t}`);
 }
-A(CE.newOffers > 0, 'T-026: 续战无尽 6/8 还能学新元素');
+A(CE.newOffers > 0, 'T-026: 续战无尽 5/8 还能学新元素');
 const U = report.ui || {};
-A(U.rows >= 12 && U.picked === 'chain', 'ui: 专精预选页 12 项（含不预选），选择写存档');
+A(U.rows === 19 && U.picked === 'chain', 'ui: 觉醒预选页 19 项（含不预选），选择写存档');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
 await browser.close();

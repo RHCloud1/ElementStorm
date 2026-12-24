@@ -2,10 +2,17 @@
 // 配置在 config/specs.js ACTIVE_SPECS（首测值）。学会方式：普通专精入口里和该元素的自动专精二选一，每局最多一个。
 // 这里管：冷却 / 持续计时（随 GameScene.step 走 → 暂停时自然冻结）、施放效果、使用统计、快照。
 // HUD（scenes/HudScene.js）画按钮并调用 trigger()；首次学会的教学由 GameScene.openActiveTip 负责。
+// 新规则（ES-MAIN-01，12-24）：主角元素开局就有一个按钮（config/actives.js，效果在 systems/main-actives.js），不用学；
+// 上面的「主动专精」只在 12-24 以前开的局里还有。
 import { HEX } from '../config/palette.js';
 import { DEPTH, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { Sound } from './sound.js';
 import { fxRand } from '../core/rng.js';
+import { MAIN_ACTIVES, ACTIVE_POWER } from '../config/actives.js';
+import { TRAITS } from '../config/elements.js';
+import { WeaponBase } from '../weapons/weapon-base.js';
+import { EFFECTS, DRAW_DEPTH } from './main-actives.js';
+import { Settings } from './settings.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const HURT_WINDOW = 3; // 统计「施放后 3 秒内受伤」
@@ -37,10 +44,85 @@ export class ActiveSkills {
     this.lastY = null;
     this.mvX = 0;
     this.mvY = 0;
+    this.main = null;     // 主角按钮的配置（新规则；没有 = 老规则或没带主角技能）
+    this.fx = null;       // 正在放的：{ def, s }
+    this.count = 0;       // 按钮碰到过多少只（结算页）
+    this.buf = [];
+    this.buf2 = [];
+    gs.player.actGuard = (amount, kind) => {
+      const f = this.fx;
+      return f && f.def.guard ? f.def.guard(this, f.s, amount, kind) : amount;
+    };
+  }
+
+  /**
+   * 主角按钮（ES-MAIN-01，负责人 12-24）：开局就有、跟着主角技能变强；主角技能觉醒、融合以后照样能用。
+   * @module M06
+   * @feature ES-MAIN-01.a
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 每局最多一个按钮；威力只看主角技能的等级和有没有觉醒 / 融合；放到一半读档不续（冷却照算）；老规则的局不受影响
+   * @depends M01/config.actives, M06/main-actives, M03/WeaponManager.mainInst, M08/run-save
+   * @verify tools/test/check-main-actives.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  setMain(skillId) {
+    this.fx = null;
+    this.galeT = 0;
+    this.src = null;
+    this.main = (skillId && MAIN_ACTIVES[skillId]) || null;
+  }
+
+  get act() { return this.main.act; }
+  get q() { return Settings.fxMul; }
+
+  // 主角技能现在几级、长成了没有（觉醒 / 融合 / 被融合用掉后留在场上的）
+  growth() {
+    const w = this.gs.weapons, m = w.mainInst || w.owned.get(this.main.skill); // 后一个：训练场里没有「主角技能」，看身上有没有这个技能
+    if (m) return { lv: m.level, grown: !!(m.spec || m.fusion || m === w.kept) };
+    return { lv: 5, grown: false }; // 训练场：只带按钮、没带主角技能
+  }
+
+  power() {
+    const g = this.growth();
+    return ACTIVE_POWER.lv[Math.min(5, Math.max(1, g.lv)) - 1] * (g.grown ? ACTIVE_POWER.grown : 1);
+  }
+
+  // 按钮的伤害算在这个技能头上：主角元素、主角等级，不带融合 / 觉醒的加成（那份在 power 里）
+  source() {
+    if (!this.src) {
+      this.src = new WeaponBase(this.gs.weapons.ctx, this.main.skill);
+      this.src.actName = `主动 · ${this.main.short}`;
+    }
+    this.src.level = Math.min(5, this.growth().lv);
+    return this.src;
+  }
+
+  hit(e, base, fromX, fromY, knock, extra) {
+    this.source().hit(e, base * this.power() * this.gs.player.stats.damageMul, fromX, fromY, knock, extra);
+  }
+
+  poisonTrait() { return { time: TRAITS.poison.time, maxStacks: TRAITS.poison.maxStacks }; }
+
+  startMain() {
+    const def = EFFECTS[this.main.active], s = { t: 0 };
+    this.fx = { def, s };
+    this.source();
+    if (def.start(this, s) === false) { this.fx = null; return false; }
+    return true;
+  }
+
+  // 画正在放的按钮（ElementArt.update 里调）
+  draw(ports) {
+    const f = this.fx;
+    if (!f || !f.def.draw || this.q <= 0) return;
+    f.def.draw(ports.pen.begin(DRAW_DEPTH), this, f.s, ports);
   }
 
   // 当前的主动专精配置（没有返回 null）
   get cfg() {
+    if (this.main) return this.main;
     for (const inst of this.gs.weapons.owned.values()) {
       if (inst.spec && inst.spec.active) return inst.spec;
       if (inst.activeCfg) return inst.activeCfg; // D25：起始技能觉醒给的主动
@@ -56,9 +138,11 @@ export class ActiveSkills {
   trigger() {
     const c = this.cfg;
     if (!c || !this.ready) return false;
+    if (this.main && !this.startMain()) return false;
     this.cd = c.act.cd;
     this.stats.uses++;
     this.watch.push({ t: HURT_WINDOW, base: this.hurtTotal() });
+    if (this.main) return true;
     if (c.active === 'gale') this.startGale(c);
     else if (c.active === 'frost') this.castFrost(c);
     return true;
@@ -81,6 +165,14 @@ export class ActiveSkills {
     this.lastY = p.y;
     if (this.cd > 0) this.cd = Math.max(0, this.cd - dt);
     if (this.galeT > 0) this.updateGale(dt);
+    if (this.fx) {
+      const f = this.fx;
+      if (!p.alive) this.fx = null;
+      else {
+        f.s.t += dt;
+        if (f.def.run(this, f.s, dt)) this.fx = null;
+      }
+    }
     for (let i = this.watch.length - 1; i >= 0; i--) {
       const w = this.watch[i];
       w.t -= dt;
@@ -145,6 +237,7 @@ export class ActiveSkills {
       e.kbY = vy * m;
       e.harmlessT = Math.max(e.harmlessT || 0, 0.2); // 这一下推开的怪本帧不撞人
       this.stats.pushed++;
+      if (this.fx && this.fx.def.pushed) this.fx.def.pushed(this, this.fx.s, e);
     }
     // ES-VFX-23 · 旋风丝带由 ElementArt 按 galeT 绘制。
     for (let i = 0; i < 3; i++) {
@@ -158,8 +251,9 @@ export class ActiveSkills {
     this.galeT = 0;
   }
 
-  // ---- 冰守 · 寒潮封界 ----
+  // ---- 冰守 · 寒潮封界 ---- 返回这次冻住的怪
   castFrost(c) {
+    const got = [];
     const gs = this.gs;
     const a = c.act;
     const status = gs.combat.status;
@@ -184,6 +278,7 @@ export class ActiveSkills {
         gs.enemies.refreshTint(e);
       }
       this.stats.frozen++;
+      got.push(e);
     }
     Sound.play('icequake');
     // 表现：一层寒雾从左往右快速扫过屏幕（不整屏白闪）
@@ -191,12 +286,14 @@ export class ActiveSkills {
     const s = this.sweep;
     s.setVisible(true).setTint(HEX.ice).setAlpha(0.35).setScale(4, GAME_HEIGHT / 100).setPosition(-200, GAME_HEIGHT / 2);
     gs.tweens.add({ targets: s, x: GAME_WIDTH + 200, duration: 380, ease: 'Sine.easeInOut', onComplete: () => s.setVisible(false) });
+    return got;
   }
 
   formStats() {
     const c = this.cfg;
     if (!c) return null;
     const s = this.stats;
+    if (this.main) return s.uses ? `主动 · ${c.name} 按了 ${s.uses} 次，碰到 ${this.count} 只怪` : `主动 · ${c.name} 这局一次都没按`;
     const what = c.active === 'gale' ? `推开 ${s.pushed} 次` : `冻住 ${s.frozen} 只、首领减速 ${s.slowed} 次`;
     return `${c.name} 施放 ${s.uses} 次，${what}，施放后 3 秒内受伤 ${s.hurtAfter} 次`;
   }
@@ -210,7 +307,7 @@ export class ActiveSkills {
     if (!st) return;
     this.cd = Math.max(0, st.cd || 0);
     this.stats.uses = st.uses || 0;
-    if (st.galeT > 0 && this.cfg && this.cfg.active === 'gale') {
+    if (st.galeT > 0 && !this.main && this.cfg && this.cfg.active === 'gale') {
       this.startGale(this.cfg);
       this.galeT = st.galeT;
     }

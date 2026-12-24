@@ -14,9 +14,9 @@
 
 - **是什么**：竖屏安卓割草（幸存者类）游戏。Phaser 3.90 + 原生 ES Modules（`www/`），手写 Java WebView 外壳（`android/`）离线加载。单机、本地存档、关卡制。
 - **玩法骨架**：
-  - 开局选 1 个**起始元素**（9 选 1，不能融合，满级后有两档觉醒）。
-  - 局内升级三选一，学其他元素技能。容量 D16：闯关在场 4 / 累计元素 6 / 专精 1 / 融合 3，无尽 8 / 8 / 2 / 4（`RUN_CAPS`，`upgrades.capStatus()`）。
-  - 两个满级技能可以**融合**成组合技：9 元素两两组合共 36 组，材料被消耗。
+  - 开局选 1 个**主角元素**（起始元素，9 选 1）：开局就带一个主动按钮，跟着主角技能的等级变强（ES-MAIN-01，12-24，§6.3）。
+  - 局内升级三选一，学其他元素技能。容量：闯关在场 4 / 主角之外累计元素 5 / 觉醒 2 / 融合 2，无尽 8 / 8 / 3 / 3（`RUN_CAPS`，`upgrades.capStatus()`；12-24 以前开的局用 `OLD_CAPS`）。
+  - 任何满级技能（含主角的）二选一：**融合**（9 元素两两组合共 36 组，材料被消耗；主角被消耗时仍留在场上、伤害减半）或**觉醒**（两种里选一种，只能一次）。
   - 元素之间有反应、特性、累积条。
   - 击败关底 Boss 通关，目前 7 个主题关卡，第 8 关起噩梦循环。
 - **进度**：
@@ -170,7 +170,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `shotblock.js` | 冰挡飞行道具。 |
 | `sound.js` | WebAudio 合成音效，没有音频文件（见 §6.5）。测试用 `Sound.trace`（记录每次 play：播放 / 限流 / 静音）和 `Sound.clock`（限流按游戏时间），正式运行为 null；用法见 `check-impact.mjs`。 |
 | `endless-rewards.js` | 无尽时长奖励（T-014）：`advance(run)` 每帧在死亡判断前按有效时间补齐整分钟 / 5 分钟档，记进 `Save.data.endlessPending`；`settleRecord` 入账一次（`GameScene.settle → settleEndless`）；`settleOrphan` 主菜单 / 开新局时入账没法继续的记录。数值在 `config/endless.js`。 |
-| `first-tips.js` | 首局条件教学（T-055）：`GameScene.update` 每帧调 `update`，在场满 / 累计元素满 / 第一次见专精卡 / 第一次进无尽时排队，一次一条交给 `HudScene.showFirstTip`；游戏暂停时不出、主动教学待播时让路；`Save.data.seenTips` 出现即记已看，训练场不出。 |
+| `main-actives.js` | 九个主角按钮的效果和画面（ES-MAIN-01，§6.3），由 `actives.js` 调度。 |
+| `first-tips.js` | 首局条件教学（T-055）：`GameScene.update` 每帧调 `update`，开局几秒没按过主角按钮 / 在场满 / 累计元素满 / 第一次见觉醒卡 / 第一次进无尽时排队，一次一条交给 `HudScene.showFirstTip`；游戏暂停时不出、主动教学待播时让路；`Save.data.seenTips` 出现即记已看，训练场不出。 |
 | `endless-pressure.js` | 无尽压力分段（D18 §3）：`GameScene.updateEndless` 每帧调 `update`，按无尽有效秒数进段（读档直接定位、不重弹提醒）。刷怪混入走 `Spawner.press.pick`（只有进到有份额的段才消耗 `rand()`，主线随机序列不变）；高压波改 `spawner.waveMul`；精英节奏改 `bosses.eliteFrom / elitePair`；独立无尽早期首领血量 `bossHpMul`。状态都能由时间推出，快照不用存。数值在 `config/endless.js PRESSURE`。 |
 | `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 4，迁移链 `MIGRATIONS`（加字段见 §6.11）/ 进行中一局的快照（继续游戏，含逻辑随机状态）。 |
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件；刷新 / 锁定 / 放逐 / 跳过（`tools` `banned` `lockKey`）；构筑路径 `history`（`note()`）。 |
@@ -219,18 +220,27 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 双属性伤害：一半按融合元素（触发反应），一半按另一元素（单独算抗性和地图环境），在 `combat.hit` 里通过 `secondElement` 处理。
 - `PROJECT_GUIDE.md` §4.5 的融合表是由配置生成的，改了 PAIRS 要同步那张表。
 
-### 6.2b 普通专精（ES-SPEC-01）
+### 6.2b 觉醒（原「普通专精」，ES-SPEC-01 / ES-MAIN-01）
+- **12-24 起「专精」和起始技能的两档「觉醒」合成一个，叫觉醒**：每个技能两种（甲 `SPECS`，乙 `AWAKEN_B`，键 `id` / `id.b`），含主角技能；`dmgMul` 是觉醒后的伤害倍数（`WeaponBase.formMul`）。代码里仍叫 `spec`，存档键没变。
 - 配置在 `config/specs.js`，键是技能 id，`mods` 走 `WeaponBase.mod()` 的专精层（顺序：融合 → 觉醒 → 专精 → 共鸣）。技能类里用 `this.mod('xxx', 默认)` 读，`this.spec` 不为空表示已专精。
-- 条件（`UpgradeSystem.specChoices`）：非起始技能、满级、未融合、不是合成技能、没专精过。专精后 `fusionChoices` 跳过它（主体 / 材料都不行）。
-- 选卡：专精卡和融合卡一起进 `draft` 的同一个候选位，`groupFusion` 合成一张卡（`pairs` 里 kind 可能是 `fusion` 也可能是 `spec`）；`LevelUpScene.inspect`（底部面板详情，`openSpec` 是旧名字）写名额、是否主动、`forfeits`（本局放弃的配方，超过 5 种可展开），点「确认专精」才生效。
+- 条件（`UpgradeSystem.specChoices`）：满级、未融合、不是合成技能、没专精过。专精后 `fusionChoices` 跳过它（主体 / 材料都不行）。
+- 选卡：专精卡和融合卡一起进 `draft` 的同一个候选位，`groupFusion` 合成一张卡（`pairs` 里 kind 可能是 `fusion` 也可能是 `spec`）；`LevelUpScene.inspect`（底部面板详情，`openSpec` 是旧名字）写名额、是否主动、`forfeits`（本局放弃的配方，超过 5 种可展开），点「确认觉醒」才生效。
 - 存档：快照里每个技能的 `spec` 字段（值是技能 id）；有内部状态的（土岩甲层数）放 `saveState`。
-- 新增 / 改一个专精：改 `config/specs.js` → 技能类里读 mod → `check-spec.mjs` 加机制用例。
+- 新增 / 改一种觉醒：改 `config/specs.js` → 技能类里读 mod → `check-spec.mjs`（机制）、`check-main-rules.mjs`（十八种都能选、存得回来）。
 
 ### 6.2c 移植 Codex 试映特效（fx-pen / fx-ports）
 - Codex 的演出常先做在独立试映页（`tools/evolution`、`tools/fusion-lab`，canvas 2D）。接入时**画面也要搬**，不能只接玩法（12-15 负责人指出过）。
 - 画笔 `systems/fx-pen.js`：和试映同名的 `line / ball / glow / poly / star / ribbon / arc` + `save / restore / translate / rotate / scale`，可以逐行对照搬；`glow` 用 'glow' 贴图代替径向渐变；三层：`add()` 人物上方 ADD、`normal()` 人物上方普通、`floor()` 地面 ADD。
 - 移植代码放 `systems/fx-ports.js`，`ElementArt.update` 只负责分派（ElementArt 是 Codex 的文件，尽量少改）。数量按 `art.q`（特效档位）缩减。
 
+### 6.3 主角元素与主动按钮（ES-MAIN-01，设计见 `docs/design-main-element.md`）
+- **规则版本** `run.rules`：2 = 新规则；1 = 12-24 以前开的局（快照里没有这个字段），按老规则打完：没有按钮、主角不能融合、两档觉醒、主动专精。`GameScene.setRules(n)` 是唯一入口，老规则的测试在开局后调 `setRules(1)`。
+- **按钮**：配置 `config/actives.js`（九个，`act` 里是数值；`ACTIVE_POWER` 按主角技能等级和是否觉醒 / 融合乘伤害），效果 `systems/main-actives.js`（每个一组 `start / run / draw / guard`），调度在 `systems/actives.js`（`setMain / trigger / hit / power`）。伤害记账单独一行「主动 · 名字」。
+- **按钮的边界**：只补这个元素最差的一项，不比本行的元素强；推怪一律往主角外面推；暗的按钮不碰子弹（负责人 12-24）；水的按钮不再加保命。
+- **主角被融合用掉**：`WeaponManager.retire / keep`，留在 `weapons.kept`，伤害 × `KEPT_MUL`（旋风不减，并且不再另放一份 ES-FUSE-12 的旋风），不占格。要找主角技能用 `weapons.mainInst`，要遍历场上在放的全部技能用 `weapons.live()`，别直接读 `owned`。
+- **水越推越近**：`config/weapons.js` nova `tire`，同一只怪接连被推时每次 × 0.6（只管纯水）。
+
+### 6.3a 旧：起始元素的两档觉醒（只给 12-24 以前开的局）
 ### 6.2d 火流（systems/flame-stream.js，ES-VFX-29）
 - 火要像气体，不能像一根跟着手转的棍子（负责人 12-23）：离手越远，画的是越早以前瞄的方向（末端晚 `REACH` 秒），用 Phaser 的 `Rope` 把 `fire-stream` 序列帧沿弯过来的火流铺开；火离开的地方按扫过的面积留余火（`fire-lick`，一行一种、从左到右烧尽）。
 - 不转、不走时必须和整张旋转的旧画法是同一张画（`check-flame-turn` 逐像素比）。只管画面：伤害、范围、转向速度在 `weapons/flame.js`，新旧画法打到的次数和伤害要一样。

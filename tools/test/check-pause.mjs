@@ -1,5 +1,5 @@
 // T-032 暂停页（Codex docs/art/hud-v5）：技能详情与设置分离。
-//   两种视口 360×640 / 390×844 各两张实际排版：主线（起始电 + 刚融合的火焰旋风 + 水 Lv3 + 冰主动专精 + 空格）、
+//   两种视口 360×640 / 390×844 各两张实际排版：主线（起始电 + 刚融合的火焰旋风 + 水 Lv3 + 冰觉醒 + 空格）、
 //   无尽（起始 + 八个副技能 + 一页放不下的被动）；另截战斗设置页。截图 pause-<主线|无尽|设置>-<视口>.png
 //   检查：
 //   - 起始、每个副技能、每个被动都能点开，标题 / 标签 / 正文不空；贡献只用真实记账：打过的技能有占比和击杀，
@@ -57,7 +57,7 @@ async function setup(page, kind) {
       fuse('tornado', 'flame', 'fire+wind');       // 刚融合：火焰旋风（还没伤害）
       add('nova', 3);
       add('orbit', 5);
-      gs.upgrades.applySpec({ id: 'orbit', spec: specDef('orbit.active') });
+      gs.upgrades.applySpec({ id: 'orbit', spec: specDef('orbit.b') });
       passive('boots', 1);
     } else if (kind === 'locked') {
       fuse('tornado', 'flame', 'fire+wind');
@@ -66,7 +66,7 @@ async function setup(page, kind) {
       passive('power', 2);
     } else {
       for (const [id, lv] of [['flame', 5], ['tornado', 5], ['orbit', 5], ['nova', 3], ['voidorb', 4], ['laser', 5], ['guard', 3], ['trail', 2]]) add(id, lv);
-      gs.upgrades.applySpec({ id: 'orbit', spec: specDef('orbit.active') });
+      gs.upgrades.applySpec({ id: 'orbit', spec: specDef('orbit.b') });
       for (const [id, lv] of [['power', 2], ['vitality', 1], ['boots', 1], ['haste', 3], ['area', 1], ['luck', 2], ['magnet', 1]]) passive(id, lv);
     }
     gs.weapons.owned.forEach((x) => { x.update = () => {}; });
@@ -209,10 +209,10 @@ for (const tag of ['360x640', '390x844']) {
   const S = r.stage || {};
   const I = S.items || {};
   A(S.mode === 'stage' && S.cells && S.cells.length === 5 && S.cells[0] === 'starter', `${tag} 主线：起始 + 四格（${S.cells}）`);
-  A(I.starter && I.starter.share > 0 && I.starter.kills === 6 && I.starter.tag.startsWith('起始'), `${tag} 起始：真实占比和击杀 6（${JSON.stringify(I.starter && { share: I.starter.share, kills: I.starter.kills })}）`);
+  A(I.starter && I.starter.share > 0 && I.starter.kills === 6 && I.starter.tag.startsWith('主角') && /主动「天雷」/.test(I.starter.desc), `${tag} 起始：真实占比和击杀 6（${JSON.stringify(I.starter && { share: I.starter.share, kills: I.starter.kills })}）`);
   A(I.tornado && I.tornado.title === '火焰旋风' && I.tornado.none === '尚未造成伤害' && I.tornado.tag.includes('火') && I.tornado.tag.includes('风'), `${tag} 刚融合：尚未造成伤害`);
   A(I.nova && I.nova.share > 0 && I.nova.tag.includes('Lv.3'), `${tag} 水 Lv3：有占比`);
-  A(I.orbit && I.orbit.title === '寒潮封界' && I.orbit.tag === '主动专精 · 冰' && I.orbit.note, `${tag} 主动专精：标签和控制说明`);
+  A(I.orbit && I.orbit.title.endsWith(' · 裂晶') && I.orbit.tag === '觉醒 · 裂晶' && I.orbit.desc, `${tag} 觉醒：标题、标签、说明`);
   A(I['passive:boots'] && I['passive:boots'].tag === '被动 · Lv.1' && I['passive:boots'].none, `${tag} 被动可查看、不推算伤害`);
   A(Object.values(I).every((x) => x.title && x.desc), `${tag} 主线每一项都有标题和说明`);
   A(S.bottoms && S.bottoms.every((b) => b <= 1030), `${tag} 主线内容不压底部按钮（最低 ${S.bottoms && Math.max(...S.bottoms)}）`);

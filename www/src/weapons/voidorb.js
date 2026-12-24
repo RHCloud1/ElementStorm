@@ -486,7 +486,7 @@ export class VoidOrb extends WeaponBase {
       if (e.dead) continue;
       const k = H.hurtK(e); // 按拽之前的位置算
       H.gather(e, 0.6); // 近的拽得多，远的几乎不动，都挨坍缩伤害
-      this.bite(b, e, h, 3 * k, false); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
+      this.bite(b, e, h, 3 * k * this.mod('collapseMul', 1), false); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);
     combat.burst(b.x, b.y, pal.core, 12, 'spark', { speed: 260, life: 320, scale: 0.8 });

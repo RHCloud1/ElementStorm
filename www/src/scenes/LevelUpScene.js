@@ -346,7 +346,7 @@ export class LevelUpScene extends Phaser.Scene {
     g.fillStyle(0x0a1321, 0.47).fillRect(PAD, y0, CARD_W, BAR_H);
     g.lineStyle(2, 0xa3caed, 0.13).lineBetween(PAD, y0, PAD + CARD_W, y0).lineBetween(PAD, y0 + BAR_H, PAD + CARD_W, y0 + BAR_H);
     const w = gs.weapons;
-    const main = w.owned.get(w.starter);
+    const main = w.mainInst;
     const others = [...w.owned.values()].filter((i) => i !== main);
     if (main) this.skillIcon(main, PAD + 52, cy, 64);
     g.lineStyle(2, 0x99bcdf, 0.29).lineBetween(PAD + 104, cy - 24, PAD + 104, cy + 24);
@@ -373,7 +373,7 @@ export class LevelUpScene extends Phaser.Scene {
     if (inst.fusion) out.push(...fusionIcon(this, inst.fusion.key, inst.fusion.els, s));
     else out.push(this.add.image(0, 0, 'hud-elements', HUD_ELEMENT_FRAME[elOf(inst.id)] ?? 0).setDisplaySize(s, s));
     for (const o of out) o.setPosition(x, y);
-    const badge = inst.fusion ? '融' : inst.spec ? '精' : String(inst.level);
+    const badge = inst.fusion ? '融' : inst.spec ? '觉' : String(inst.level);
     const ring = ownedFrame(inst); // 等级色圆角框（T-099）
     out.push(this.add.image(x, y, this.ringTex(Math.round(s), ring)));
     const r = Math.max(11, s * 0.2);
@@ -463,7 +463,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 分组 / 单个融合专精卡上的「去向」：融合 › / 专精 › / 三元素 ›
   pairGo(p) {
-    return p.kind === 'spec' ? '专精 ›' : p.kind === 'triad' ? '三元素 ›' : '融合 ›';
+    return p.kind === 'spec' ? '觉醒 ›' : p.kind === 'triad' ? '三元素 ›' : '融合 ›';
   }
 
   /**
@@ -478,16 +478,16 @@ export class LevelUpScene extends Phaser.Scene {
     const pinned = this.draft && this.draft.lockKey && this.draft.lockKey === this.draft.constructor.keyOf(c);
     if (c.pairs && c.pairs.length > 1) {
       const fus = c.pairs.filter((p) => p.kind !== 'spec').length, sp = c.pairs.length - fus;
-      v.name = fus && sp ? '融合或专精' : fus ? '元素融合' : '元素专精';
+      v.name = fus && sp ? '融合或觉醒' : fus ? '元素融合' : '元素觉醒';
       v.tag = '查看 ›';
-      v.desc = [fus ? `融合 ${fus} 种 · 腾出 1 格` : '', sp ? `专精 ${sp} 种 · 强化单个技能` : ''].filter(Boolean).join('\n');
+      v.desc = [fus ? `融合 ${fus} 种 · 两个合成一个` : '', sp ? `觉醒 ${sp} 种 · 强化单个技能` : ''].filter(Boolean).join('\n');
       v.hint = null;
     } else if (c.pairs || c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'triad') {
       const p = c.pairs ? c.pairs[0] : c;
       v.name = p.kind === 'spec' ? `${this.hostName(p)} · ${p.spec.name}` : this.pairName(p);
       v.tag = this.pairGo(p);
       v.desc = p.desc;
-      v.hint = p.kind === 'spec' ? '专精 · 占 1 个名额，不再参与融合' : `${this.hostName(p)} + ${this.matName(p)} · 腾出 1 格`;
+      v.hint = p.kind === 'spec' ? '觉醒 · 占 1 个名额，不再参与融合' : `${this.hostName(p)} + ${this.matName(p)}${p.frees === 0 ? '' : ' · 腾出 1 格'}`;
     } else if (c.kind === 'weapon' && !c.isNew) {
       const full = c.level >= maxLv(c.id);
       const n = upgradeNumbers(this.gs, c.id, c.level); // 现在打多少 → 选了以后打多少（ES-NUM-02）
@@ -522,7 +522,7 @@ export class LevelUpScene extends Phaser.Scene {
 
   // 只按倍数变的卡（元素之力、觉醒、词缀）：拿这个技能（id 不写 = 起始技能，前面写上名字）现在的伤害算前后。k = { dmg, cd }
   mainLine(k, id) {
-    const gs = this.gs, w = gs && gs.weapons, inst = w && w.owned.get(id || w.starter);
+    const gs = this.gs, w = gs && gs.weapons, inst = w && (id ? w.owned.get(id) : w.mainInst);
     const a = inst && nowNumber(gs, inst), b = inst && nowNumber(gs, inst, k);
     return a && b ? damageLines(gs, a.v, b.v, a.sec, id ? '' : inst.def.name, inst.id).slice(0, 1) : [];
   }
@@ -1114,12 +1114,12 @@ export class LevelUpScene extends Phaser.Scene {
     const fus = pairs.some((p) => p.kind !== 'spec'), sp = pairs.some((p) => p.kind === 'spec');
     const rows = pairs.slice(page * 4, page * 4 + 4).map((p) => ({
       card: p, name: this.pairName(p), go: this.pairGo(p),
-      sub: p.kind === 'spec' ? `${this.hostName(p)} · ${p.spec.active ? '主动释放' : '自动生效'}` : `${this.hostName(p)} + ${this.matName(p)}`,
+      sub: p.kind === 'spec' ? p.spec.line || `${this.hostName(p)} · ${p.spec.active ? '主动释放' : '自动生效'}` : `${this.hostName(p)} + ${this.matName(p)}`,
       fn: () => this.inspect(p, () => this.openFusions(group, page)),
     }));
     this.drawSheet({
       kind: 'list', title: '选择强化方向',
-      desc: fus && sp ? '融合腾出一格，专精让单个技能更强。' : fus ? '融合两项满级技能，腾出一格。' : '专精让单个技能更强，本局不再参与融合。',
+      desc: fus && sp ? '融合把两个技能合成一个，觉醒让单个技能更强。' : fus ? '两项满级技能合成一个更强的。' : '觉醒让单个技能更强，每个技能一次，之后不再参与融合。',
       rows,
       minors: pages > 1 ? [{ id: 'next', label: `下一页　${page + 1} / ${pages}`, fn: () => this.openFusions(group, page + 1) }] : [],
       back: () => this.closeRoutes(),
@@ -1161,17 +1161,17 @@ export class LevelUpScene extends Phaser.Scene {
       this.specCard = c;
       const sp = st ? st.specs : null;
       o.title = c.spec.name;
-      o.desc = `${c.spec.active ? '主动技能，需要手动释放。' : ''}占 1 个专精名额${sp ? `（${sp[0]}/${sp[1]} → ${sp[0] + 1}/${sp[1]}）` : ''}，本局「${this.hostName(c)}」不再参与融合。`;
-      o.body = { card: c, text: c.desc };
+      o.desc = `${c.spec.active ? '主动技能，需要手动释放。' : ''}占 1 个觉醒名额${sp ? `（${sp[0]}/${sp[1]} → ${sp[0] + 1}/${sp[1]}）` : ''}，本局「${this.hostName(c)}」不再参与融合。`;
+      o.body = { card: c, text: [...(c.spec.dmgMul > 1 ? this.mainLine({ dmg: c.spec.dmgMul }, c.id) : []), c.desc].join('\n') };
       const f = c.forfeits || [];
       o.after.push(f.length ? `将放弃 ${expand ? f.join('、') : f.slice(0, 5).join('、')}${!expand && f.length > 5 ? ` 等 ${f.length} 种` : ''}` : '不放弃任何融合配方。');
       if (c.capNote) o.after.push(c.capNote);
       if (f.length > 5 && !expand) o.minors.push({ id: 'expand', label: '展开全部配方', fn: () => this.inspect(c, back, true) });
-      o.ok = { label: '确认专精', fn: () => this.finish(c, null) };
+      o.ok = { label: '确认觉醒', fn: () => this.finish(c, null) };
     } else if (c.kind === 'fusion' || c.kind === 'triad') {
-      const slot = st ? `（在场 ${st.slots[0]}/${st.slots[1]} → ${st.slots[0] - 1}/${st.slots[1]}）` : '';
+      const slot = c.frees === 0 ? '，不占也不腾格子' : st ? `，合成后腾出 1 格（在场 ${st.slots[0]}/${st.slots[1]} → ${st.slots[0] - 1}/${st.slots[1]}）` : '';
       o.title = this.pairName(c);
-      o.desc = `${this.hostName(c)} + ${this.matName(c)}，合成后腾出 1 格${slot}。`;
+      o.desc = `${this.hostName(c)} + ${this.matName(c)}${slot}。`;
       o.body = { card: c, text: c.desc };
       if (c.hint) o.after.push(c.hint);
       if (c.kind === 'fusion' && this.draft) o.minors.push({ id: 'block', label: '本局屏蔽此配方（不影响单个元素）', fn: () => this.banPair(c) });
@@ -1233,14 +1233,14 @@ export class LevelUpScene extends Phaser.Scene {
     const gs = this.gs;
     if (!gs || this.picked) return;
     const w = gs.weapons;
-    const list = [...w.owned.values()].sort((a, b) => (b.id === w.starter) - (a.id === w.starter));
+    const list = [...w.live()].sort((a, b) => (b.id === w.starter) - (a.id === w.starter));
     const rows = list.map((inst) => ({
       inst, name: gs.upgrades.skillName(inst),
-      sub: inst.id === w.starter ? '起始技能' : inst.spec ? `专精 · ${inst.spec.name}` : inst.fusion ? '融合' : inst.level >= w.maxLevel(inst.id) ? '满级' : `Lv.${inst.level}`,
+      sub: inst.id === w.starter ? `主角技能${inst.spec ? ' · 觉醒 ' + inst.spec.name : inst.fusion ? ' · 融合' : ''}` : inst.spec ? `觉醒 · ${inst.spec.name}` : inst.fusion ? '融合' : inst.level >= w.maxLevel(inst.id) ? '满级' : `Lv.${inst.level}`,
     }));
     const cap = this.capInfo;
     this.drawSheet({
-      kind: 'load', title: '当前技能', desc: '起始技能不占副技能格。', rows, grid: true,
+      kind: 'load', title: '当前技能', desc: '主角技能不占副技能格。', rows, grid: true,
       after: cap ? [`${cap.line}\n${cap.why}`] : [], back: () => this.closeRoutes(),
     });
     this.capLabel = this.sheetLayer.find((o) => o.type === 'Text' && cap && o.raw === `${cap.line}\n${cap.why}`) || null;

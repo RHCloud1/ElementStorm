@@ -201,8 +201,13 @@ export class WeaponBase {
   get dmgNow() {
     const s = this.ctx.player.stats;
     return s.damageMul * (this.affix && s !== this._own ? this.affix.dmg : 1) * (this.fused ? this.fusion?.dmgMul ?? FUSION_DMG_MUL : 1)
-      * this.awakenDmg * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul()
+      * this.awakenDmg * this.formMul * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul()
       * (s.multicastDamage && MULTICAST_IDS.has(this.id) ? 1 + s.multicastDamage : 1);
+  }
+
+  // 觉醒倍数（config/specs.js dmgMul）× 主角技能被融合用掉、留在场上的那一份（weapon-manager.js KEPT_MUL）
+  get formMul() {
+    return ((this.spec && this.spec.dmgMul) || 1) * (this.keptMul || 1);
   }
 
   // 命中敌人：统一走 combat.hit（元素核心、融合、暴击、反应都在里面）
@@ -221,7 +226,7 @@ export class WeaponBase {
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
-    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
+    this.ctx.combat.hit(e, (this.fused ? amount * (this.fusion?.dmgMul ?? FUSION_DMG_MUL) : amount) * this.awakenDmg * this.formMul * (this.resDmg || 1) * (this.triad ? this.triad.dmgMul : 1) * this.studyMul(), o); // resDmg：元素共鸣（ES-RES-01）；studyMul：元素研修（D16）
     // 技能词缀「回响」（ES-AFFIX-01）：每命中 every 次追加一次小伤害，不叠元素效果、不再触发回响
     const af = this.affix;
     if (af && af.every && !extra?.echo && ++this.echoN >= af.every) {

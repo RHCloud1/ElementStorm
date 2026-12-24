@@ -12,6 +12,7 @@ try {
   await page.waitForFunction(() => window.__ES.scene.isActive('Game'));
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game'), w = gs.weapons, u = gs.upgrades;
+    gs.setRules(1); // 觉醒卡单独占一格是老规则（12-24 以前开的局）；新规则的选卡在 check-main-rules
     gs.spawner.update = () => {};
     if (u.learningCount() || u.hasMulticastTarget(1)) throw Error('starter or multicast');
     w.add('chain'); w.add('guard');

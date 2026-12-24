@@ -92,7 +92,14 @@ export const POTION = {
 //   stage   闯关：同时在场的小技能 4 个（融合后让出一个位置）、起始之外累计 6 种元素、普通专精 1 项（主动算在里面、最多 1 个）、融合最多 3 组
 //   endless 通关后续打无尽：放宽到 8 / 8 / 2 项专精（主动仍最多 1 个）/ 4 组融合
 // 起始技能单列（两档觉醒），不占这些名额。旧存档里已经超出的技能不删，只是不再给新的。
+// 12-24 起（ES-MAIN-01）：起始元素之外再学 5 种，2 组融合 + 2 个觉醒，6 个元素刚好都有去处（2×2+2）；无尽 9 个元素 = 3×2+3。
+// 主角元素不占「累计元素」，但和别的元素一样用融合 / 觉醒的名额。specs = 觉醒。
 export const RUN_CAPS = {
+  stage: { slots: 4, elements: 5, specs: 2, actives: 0, fusions: 2 },
+  endless: { slots: 8, elements: 8, specs: 3, actives: 0, fusions: 3 },
+};
+// 12-24 以前开的局按原来的名额打完
+export const OLD_CAPS = {
   stage: { slots: 4, elements: 6, specs: 1, actives: 1, fusions: 3 },
   endless: { slots: 8, elements: 8, specs: 2, actives: 1, fusions: 4 },
 };

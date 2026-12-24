@@ -286,7 +286,7 @@ export class GameOverScene extends Phaser.Scene {
     lines.push(['受到的伤害', 'sub']);
     lines.push([`碰撞 ${k(r.taken.contact)}　弹幕 ${k(r.taken.shot)}　Boss 技能 ${k(r.taken.skill)}${r.taken.other ? `　其他 ${k(r.taken.other)}` : ''}（${r.taken.hits} 次）`, 'row']);
     if (r.forms.length) {
-      lines.push(['觉醒形态', 'sub']);
+      lines.push(['技能和主动', 'sub']);
       for (const f of r.forms) lines.push([f, 'row']);
     }
     /**

@@ -377,6 +377,9 @@ export const WEAPONS = {
       { damage: 19, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
       { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
     ],
+    // 负责人 12-24：「水不融合比较强 因为有个比较强的击退 几乎可以挂机」→ 同一只怪接连被推，一次比一次推得近：
+    // 每次 × mul，最少 min，隔 rest 秒没被推就恢复。1、2 级的浪隔得久（2.4 秒以上），不受影响。只管纯水，融合照旧。REVIEW
+    tire: { mul: 0.6, min: 0.15, rest: 2.3 },
     // ES-BAL-13（负责人 12-24 同意，REVIEW）：1 级太弱（第 1 关 90 秒才 2 级）→ 纯水 1 级伤害 10 → 20，满级 24 不变，
     // 中间几级跟着挪（不然升级反而变弱），其他数同上。融合照旧用上面的表
     pureLevels: [

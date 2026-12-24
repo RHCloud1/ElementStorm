@@ -719,9 +719,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   // 金币数与清场按钮状态
-  // 主动专精按钮（ES-ACT-01）：有主动时才显示；按下即施放（冷却中无效，不会连发）；冷却中显示剩余秒数
+  // 主角按钮（ES-MAIN-01；12-24 以前开的局是主动专精 ES-ACT-01）：有主动时才显示；按下即施放（冷却中无效，不会连发）；冷却中显示剩余秒数
   makeActiveButton() {
-    // T-024B v4：圆钮直径 126（active-ice / active-wind，冷却 active-cd），中央九元素图集冰 / 风，显示 100；
+    // T-024B v4：圆钮直径 126（active-<元素>，冷却 active-cd），中央九元素图集，显示 100；
     // 冷却时图标 58% 不透明，秒数在中心下方 31，剩余弧 12 点起顺时针、半径 60、线宽 5
     const c = this.add.container(ACT_X, ACT_Y).setVisible(false);
     this.actGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale((ACT_R * 2.4) / 128).setAlpha(0.25);
@@ -748,12 +748,11 @@ export class HudScene extends Phaser.Scene {
     const cfg = a && a.cfg;
     this.actBtn.setVisible(!!cfg);
     if (!cfg) return;
-    const wind = cfg.active === 'gale';
-    const color = wind ? HEX.wind : HEX.ice;
+    const color = HEX[cfg.el];
     const cd = a.cd > 0;
-    const bg = cd ? 'hud4-active-cd' : wind ? 'hud4-active-wind' : 'hud4-active-ice';
+    const bg = cd ? 'hud4-active-cd' : 'hud4-active-' + cfg.el;
     if (this.actBg.texture.key !== bg) this.actBg.setTexture(bg).setDisplaySize(ACT_R * 2, ACT_R * 2);
-    const fr = HUD_ELEMENT_FRAME[wind ? 'wind' : 'ice'];
+    const fr = HUD_ELEMENT_FRAME[cfg.el];
     if (this.actIcon.frame.name !== fr) this.actIcon.setFrame(fr).setDisplaySize(100, 100);
     this.actIcon.setAlpha(cd ? 0.58 : 1);
     this.actLabel.setText(cfg.short); // 文字名留给测试 / 读屏，v4 用图标

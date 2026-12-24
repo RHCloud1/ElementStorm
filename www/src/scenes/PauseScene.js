@@ -131,7 +131,7 @@ export class PauseScene extends Phaser.Scene {
     if (!gs || !gs.weapons || !gs.upgrades) return;
     const w = gs.weapons;
     const st = gs.upgrades.capStatus();
-    const main = w.owned.get(w.starter);
+    const main = w.mainInst; // 被融合用掉后留在场上的也算（ES-MAIN-01）
     const list = [...w.owned.entries()].filter(([, i]) => i !== main);
     const mode = st.endless || list.length > 4 ? 'endless' : 'stage';
     const L = (this.L = LAYOUT[mode]);
@@ -162,7 +162,7 @@ export class PauseScene extends Phaser.Scene {
     });
     // 分隔线 + 三栏计数 + 原因（和选卡页同一份 capText）
     g.fillStyle(0x33405e, 1).fillRect(X0 + 20, L.div, W - 40, 1);
-    const cols = [['在场', st.slots], ['累计元素', st.elements], ['专精', st.specs]];
+    const cols = [['在场', st.slots], ['累计元素', st.elements], ['觉醒', st.specs]];
     cols.forEach(([k, v], i) => {
       const x = X0 + (W / 3) * (i + 0.5);
       const full = v[0] >= v[1];
@@ -323,18 +323,23 @@ export class PauseScene extends Phaser.Scene {
       const st = gs.upgrades.capStatus();
       const locked = st.blocked === 'elements';
       return locked
-        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: '本局累计学过的元素已满：融合腾出的格子不会再出新元素，起始技能另算。', none: '空格' }
+        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: '本局累计学过的元素已满：融合腾出的格子不会再出新元素，主角技能另算。', none: '空格' }
         : { title: '空格', tag: `在场 ${st.slots.join('/')}`, desc: st.endless ? '无尽可以继续学新元素，升级时出现。' : '升级时可以学新的元素技能；两个满级技能融合会再腾出一格。', none: '空格' };
     }
-    const inst = key === 'starter' ? w.owned.get(w.starter) : w.owned.get(key);
+    const inst = key === 'starter' ? w.mainInst : w.owned.get(key);
     if (!inst) return { title: '—', tag: '', desc: '', none: '尚未学习' };
     const def = inst.def;
     const el = def.element || def.mainElement;
     let title = def.name, tag, desc, note = null;
     if (key === 'starter') {
       const a = inst.awaken ? awakenDef(inst.id, inst.route, inst.awaken - 1, !!inst.legacyForm) : null;
-      tag = `起始 · ${elName(el)}${a ? ' · ' + a.name : ''} · Lv.${inst.level}`;
-      desc = def.desc + (a ? `\n觉醒「${a.name}」：${a.desc}` : '');
+      const s = inst.spec || a;
+      if (inst.fusion) title = inst.fusion.name;
+      tag = `主角 · ${inst.fusion ? '融合 ' + inst.fusion.els.map(elName).join(' + ') : elName(el)}${s ? ' · ' + s.name : ''} · Lv.${inst.level}`;
+      desc = inst.fusion ? inst.fusion.desc : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
+      if (inst === w.kept) desc += `\n已经融合进别的技能，自己还留在场上${inst.keptMul < 1 ? '，伤害减半' : ''}`;
+      const act = gs.actives && gs.actives.main;
+      if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${act.act.cd} 秒）`;
     } else if (inst.fusion) {
       title = inst.fusion.name;
       tag = `融合 · ${inst.fusion.els.map(elName).join(' + ')}`;
@@ -346,7 +351,7 @@ export class PauseScene extends Phaser.Scene {
       note = `控制效果不计伤害，统计只算${def.name}本身`;
     } else if (inst.spec) {
       title = `${def.name} · ${inst.spec.name}`;
-      tag = `精·${inst.spec.name}`;
+      tag = `觉醒 · ${inst.spec.name}`;
       desc = inst.spec.desc;
     } else {
       const max = inst.level >= 5;

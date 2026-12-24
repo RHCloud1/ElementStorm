@@ -94,7 +94,7 @@ try {
   A(N.load && N.load.kind === 'load' && N.load.rows.length === 3 && N.load.after.some((t) => /在场 2\/4/.test(t)) && N.back === null, `技能摘要展开 / 返回 ${JSON.stringify(N.load)}`);
   A(N.closed && N.after.flame === 4 && N.after.pending === 0, `轻点一次生效 ${JSON.stringify(N.after)}`);
 
-  // B) 融合与专精
+  // B) 融合与觉醒
   await fresh({ laser: 3, flame: 5, tornado: 5, voidorb: 3 });
   const handB = `[u.groupFusion(c.filter((x) => ['spec', 'fusion', 'triad'].includes(x.kind))), c.find((x) => x.kind === 'weapon' && x.id === 'voidorb'), c.find((x) => x.kind === 'passive' && x.id === 'power')]`;
   await open(handB);
@@ -109,7 +109,7 @@ try {
   await shot('inspect');
   await tapId('back');
   R.fus.back1 = (await ui()).sheet;
-  const aRow = await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); const g = s.choices.find((c) => c.pairs); const a = g.pairs.find((p) => p.kind === 'spec' && p.spec.active); return a ? s.sheet.rows.map((r) => r.name).indexOf(a.spec.name) : -1; });
+  const aRow = await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); const g = s.choices.find((c) => c.pairs); const a = g.pairs.find((p) => p.kind === 'spec' && p.spec.key === 'flame'); return a ? s.sheet.rows.map((r) => r.name).indexOf(a.spec.name) : -1; });
   if (aRow >= 0) {
     await tapId('row' + aRow);
     R.fus.spec = (await ui()).sheet;
@@ -120,7 +120,7 @@ try {
   R.fus.back2 = await ui();
   A(R.fus.list && R.fus.list.kind === 'list' && R.fus.list.rows.length >= 3 && fRow >= 0, `方向清单 ${JSON.stringify(R.fus.list)}`);
   A(R.fus.inspect && R.fus.inspect.kind === 'inspect' && /腾出 1 格/.test(R.fus.inspect.desc) && R.fus.inspect.ok === '确认融合' && R.fus.inspect.minors.some((m) => m.includes('本局屏蔽此配方')), `融合详情 ${JSON.stringify(R.fus.inspect)}`);
-  A(aRow >= 0 && R.fus.spec && /主动/.test(R.fus.spec.desc) && /专精名额/.test(R.fus.spec.desc) && R.fus.spec.ok === '确认专精', `主动专精详情 ${JSON.stringify(R.fus.spec)}`);
+  A(aRow >= 0 && R.fus.spec && /觉醒名额/.test(R.fus.spec.desc) && R.fus.spec.after.some((t) => /两种里选一种/.test(t)) && R.fus.spec.ok === '确认觉醒', `觉醒详情 ${JSON.stringify(R.fus.spec)}`);
   A(R.fus.back1 && R.fus.back1.kind === 'list' && R.fus.back2.sheet === null && R.fus.back2.hand.join() === R.fus.s0.hand.join() && JSON.stringify(R.fus.back2.tools) === JSON.stringify(R.fus.s0.tools) && R.fus.back2.pending === 1, `逐层返回原手牌、不扣次数 ${JSON.stringify(R.fus.back2)}`);
   // 屏蔽此配方 → 补位 → 撤销
   await tapId('card0');
@@ -140,8 +140,9 @@ try {
   R.fus.after = await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); return { fused: [...gs.weapons.owned.values()].some((i) => i.fusion && i.fusion.key === 'fire+wind'), pending: gs.xp.pending }; });
   A(R.fus.closed && R.fus.after.fused && R.fus.after.pending === 0, `确认融合生效 ${JSON.stringify(R.fus.after)}`);
 
-  // C) 觉醒
+  // C) 更新前开的局（run.rules = 1，ES-MAIN-01）：起始技能的两档觉醒
   await fresh({ laser: 5, flame: 3, voidorb: 2 });
+  await page.evaluate(() => window.__ES.scene.getScene('Game').setRules(1));
   await open(`[c.find((x) => x.kind === 'awaken'), c.find((x) => x.kind === 'weapon' && x.id === 'orbit'), c.find((x) => x.kind === 'passive' && x.id === 'power')]`);
   R.aw = { s0: await ui() };
   await tapId('card0');

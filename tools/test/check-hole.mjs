@@ -56,7 +56,7 @@ try {
       let v = w.owned.get('voidorb');
       v.level = lv;
       if (ice) { w.add('orbit'); w.owned.get('orbit').level = 5; w.fuse('voidorb', 'orbit', pairByKey('ice+void')); v = w.owned.get('voidorb'); }
-      if (gale) { w.add('tornado'); w.owned.get('tornado').level = 5; w.fuse('tornado', 'voidorb', pairByKey('void+wind')); v = w.owned.get('tornado'); }
+      if (gale) { w.add('tornado'); w.owned.get('tornado').level = 5; w.starter = null; w.fuse('tornado', 'voidorb', pairByKey('void+wind')); /* starter = null：暗当主角会留在场上接着吸（ES-MAIN-01），这里只看虚空龙卷 */ v = w.owned.get('tornado'); }
       v.timer = 1e9;
       return (P.v = v);
     };
