@@ -3,6 +3,7 @@
 // 同一刻画五遍（全部 / 只有技能 / 只有地面 / 技能 + 怪 / 地面 + 怪），逐像素比，得到：
 //   r      技能半径（像素，画布 720 × 1280；火是长度，光是射程）；n 场上旋风个数
 //   cover  技能画面盖住屏幕的比例（%，颜色差 > 24）；solid 盖得很实的比例（颜色差 > 90）。都给平均和最高
+//   dps    对这一屏靶子（48 只，每只 3000 血，每帧回满）每秒总共打掉多少血：缩放大小以后看强度掉了多少
 //   see    怪被技能盖住的地方，和背景的反差还剩几成（%，100 = 和没盖一样清楚）；seeAll 全部怪一起算
 // 只看不断言；改动前后各跑一次来比。用法（check.yml，only=size-shots）：node size-shots.mjs [url] [outDir] → JSON + size-sheet.png（盖得最多的那一刻）
 /**
@@ -24,11 +25,11 @@ const CASES = [
   ...[['tornado', '风'], ['voidorb', '暗'], ['nova', '水'], ['orbit', '冰'], ['guard', '土'], ['trail', '毒'], ['flame', '火'], ['laser', '光'], ['chain', '电']]
     .flatMap(([id, n]) => [{ name: `${n} 1级`, id, lv: 1 }, { name: `${n} 满级`, id, ...MAX, awaken: true }]),
   { name: '风 5级', id: 'tornado', lv: 5 },
-  { name: '火焰旋风 满级', id: 'tornado', ...MAX, fuse: 'wind+fire', multi: 3 },
-  { name: '暴雪旋风 满级', id: 'tornado', ...MAX, fuse: 'wind+ice', multi: 3 },
-  { name: '瘴气旋风 满级', id: 'tornado', ...MAX, fuse: 'wind+poison', multi: 3 },
+  { name: '火焰旋风 满级', id: 'tornado', ...MAX, fuse: 'fire+wind', multi: 3 },
+  { name: '暴雪旋风 满级', id: 'tornado', ...MAX, fuse: 'ice+wind', multi: 3 },
+  { name: '瘴气旋风 满级', id: 'tornado', ...MAX, fuse: 'poison+wind', multi: 3 },
   { name: '虚空龙卷 满级', id: 'tornado', ...MAX, fuse: 'void+wind', multi: 3 },
-  { name: '暴风雨 满级', id: 'tornado', ...MAX, fuse: 'wind+water', multi: 3 },
+  { name: '暴风雨 满级', id: 'tornado', ...MAX, fuse: 'water+wind', multi: 3 },
 ];
 const PAGES = 3; // 三个页面同时跑（互不影响），整套约一分钟
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -43,7 +44,7 @@ const install = async () => {
   const { DEPTH } = await import('./src/config/game.js');
   const MAT = { fire: 'flame', ice: 'orbit', poison: 'trail', void: 'voidorb', water: 'nova' }; // 融合用的材料技能
   game.loop.sleep();
-  const DT = 1000 / 60;
+  const DT = 1000 / 60, HP = 3000;
   const F = (window.__fx = { t: 1e6 });
   const gs = () => game.scene.getScene('Game');
   const tick = (sec) => { for (let i = Math.round(sec * 60); i > 0; i--) { F.t += DT; game.scene.update(F.t, DT); } };
@@ -100,14 +101,17 @@ const install = async () => {
     const foes = [], x0 = p.x, y0 = p.y;
     for (const [k, r] of [120, 200, 280, 360, 440, 520].entries()) for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + (k % 2) * 0.39;
-      const e = g.enemies.spawn('slime', x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, 1e7);
-      if (e) { e.speed = 0; foes.push([e, e.x, e.y]); }
+      const e = g.enemies.spawn('slime', x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, 1);
+      if (e) { e.speed = 0; e.hp = e.maxHp = HP; foes.push([e, e.x, e.y]); }
     }
-    g.events.on('update', () => { for (const [e, x, y] of foes) if (!e.dead) { e.x = x; e.y = y; e.kbX = e.kbY = 0; } });
+    let lost = 0;
+    g.events.on('update', () => { for (const [e, x, y] of foes) if (!e.dead) { e.x = x; e.y = y; e.kbX = e.kbY = 0; lost += Math.max(0, HP - e.hp); e.hp = HP; } });
     tick(2.4);
+    lost = 0;
     const heroes = new Set(Object.values(p).filter((o) => o && o.setVisible));
     const foeSet = new Set([g.enemies.bars]);
     for (const [e] of foes) for (const o of [e, e.aura, e.ice, e.rim]) if (o) foeSet.add(o);
+    const T = 8 * 0.42;
     const kind = (o) => (foeSet.has(o) ? 'foe' : heroes.has(o) ? 'hero' : o.type === 'Text' || o.type === 'BitmapText' || o.depth >= DEPTH.hpBar ? 'text' : o.depth < DEPTH.shadow ? 'ground' : 'fx');
     const S = [];
     let top = -1, pic = '', most = 0;
@@ -133,7 +137,7 @@ const install = async () => {
     const s = w.stats || {}, area = w.area ?? p.stats.areaMul;
     const r = c.id === 'flame' ? w.length : c.id === 'laser' ? s.range * (w.reach ?? 1) : c.id === 'chain' ? w.def.range * (w.reach ?? 1) : c.id === 'orbit' ? s.orbit * area * w.mod('orbitMul', 1)
       : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
-    return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'),
+    return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'), dps: Math.round(lost / T), dead: foes.filter(([e]) => e.dead).length || undefined,
       see: sum('m0') ? Math.round((sum('m1') / sum('m0')) * 100) : null, seeAll: Math.round((sum('a1') / sum('a0')) * 100) }, pic };
   };
 };
