@@ -113,7 +113,7 @@ try {
     g.scene.resume();
     return { card, a, b, need, k, said: m[2] ? +m[2] : null };
   });
-  A(R.hit.card[0] === `每次伤害 ${R.hit.a} → ${R.hit.b} ▲27%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
+  A(+R.hit.b > +R.hit.a && R.hit.card[0] === `每次伤害 ${R.hit.a} → ${R.hit.b} ▲${Math.round((R.hit.b / R.hit.a - 1) * 100)}%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
   A(R.hit.k === R.hit.need && (R.hit.said === null || R.hit.said === R.hit.k), `打死小怪的下数是真的 ${JSON.stringify(R.hit)}`);
 
   // 黑洞每跳另加怪最大生命的 2%：卡上写的每秒 = 一跳飘出来的数 ÷ 间隔
