@@ -26,7 +26,7 @@ const levelsOf = (d) => d.pureLevels || d.levels;
 const PER_SEC = {
   laser: (L) => L.dps, // 间隔变短时每下也按比例变少，每秒不变
   vacuum: (L) => L.dps,
-  voidorb: (L, o) => ((L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick) * o.near, // 每跳另加怪最大生命的 2%（voidorb.tickDamage）；黑球里的数，越往外越少
+  voidorb: (L, o) => ((L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick) * (L.near ?? o.near), // 每跳另加怪最大生命的 2%（voidorb.tickDamage）；黑球里的数，越往外越少
   trail: (L, o) => L.damage / o.tick,
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),

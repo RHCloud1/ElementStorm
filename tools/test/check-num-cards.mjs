@@ -122,7 +122,7 @@ try {
     const g = window.__G, w = g.weapons, C = g.combat, p = g.player; g.scene.pause();
     w.add('voidorb'); const o = w.owned.get('voidorb'); o.level = 3;
     const e = g.enemies.spawn('slime', p.x + 230, p.y, 100); e.speed = 0; e.hp = 1e6; e.maxHp = foeHp(g);
-    const h0 = e.hp; o.hit(e, o.tickDamage({ dmg: o.stats.damage * p.stats.damageMul }, e) * o.dv('hurtNear'), p.x, p.y, 0, { small: true, noTrait: true });
+    const h0 = e.hp; o.hit(e, o.tickDamage({ dmg: o.stats.damage * p.stats.damageMul }, e) * (o.stats.near ?? o.dv('hurtNear')), p.x, p.y, 0, { small: true, noTrait: true });
     const r = { card: nowNumber(g, o).v, real: (h0 - e.hp) / o.dv('tick') }; C.enemies.release(e); g.scene.resume(); return r;
   });
   A(Math.abs(R.orb.card / R.orb.real - 1) < 0.01, `黑洞中间每秒伤害算上按生命加的那部分 ${JSON.stringify(R.orb)}`);
