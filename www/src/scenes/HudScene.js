@@ -7,6 +7,7 @@ import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
+import { num } from '../core/num.js';
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
@@ -200,6 +201,9 @@ export class HudScene extends Phaser.Scene {
     this.bossBg = this.add.rectangle(GAME_WIDTH / 2, 210, bw + 6, 20, HEX.void, 0.9).setStrokeStyle(2, HEX.eyeEmber, 0.8).setVisible(false);
     this.bossFill = this.add.rectangle(60, 210, bw, 14, HEX.hp, 1).setOrigin(0, 0.5).setVisible(false);
     this.bossW = bw;
+    // 血条上写剩多少血（和伤害数字同一套单位，ES-NUM-02）：知道自己一下打掉多少
+    this.bossHpT = this.add.text(GAME_WIDTH / 2, 210, '', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setPadding(4).setStroke(CSS.void, 4).setVisible(false);
+    this.bossHpAt = 0;
     // 元素属性 / 抗性 / 弱点（用户：不同元素的 Boss）
     this.bossInfo = this.add.text(GAME_WIDTH / 2, 246, '', {
       fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: CSS.uiText,
@@ -600,7 +604,13 @@ export class HudScene extends Phaser.Scene {
     }
     if (showBoss) {
       this.bossFill.scaleX = Math.max(0, boss.hp / boss.maxHp);
+      if (time >= this.bossHpAt) { // 最多每 0.12 秒换一次字
+        this.bossHpAt = time + 120;
+        const s = `${num(boss.hp)} / ${num(boss.maxHp)}`;
+        if (s !== this.bossHpT.text) this.bossHpT.setText(s);
+      }
     }
+    if (this.bossHpT.visible !== showBoss) { this.bossHpT.setVisible(showBoss); this.bossHpAt = 0; }
     if (sweep) this.updateSweep(sweep);
     this.drawBossBuildup(showBoss ? boss : null);
     const frost = showBoss && boss.frostMax > 0 ? boss.frost / boss.frostMax : 0;

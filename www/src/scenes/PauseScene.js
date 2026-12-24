@@ -28,7 +28,7 @@ import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
-import { nowNumber } from '../systems/skill-numbers.js';
+import { nowNumber, newAbility } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -351,7 +351,7 @@ export class PauseScene extends Phaser.Scene {
     } else {
       const max = inst.level >= 5;
       tag = `${elName(el)} · Lv.${inst.level}${max ? ' 满级' : ''}`;
-      const l5 = def.levels && def.levels[4] && def.levels[4].desc;
+      const l5 = newAbility(def.levels && def.levels[4] && def.levels[4].desc); // 只写新能力，数值下面有
       desc = def.desc + (max && l5 && l5 !== def.desc ? `\n满级：${l5}` : '');
     }
     // 现在打多少（和战斗里飘的数字同一套，ES-NUM-02）

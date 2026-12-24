@@ -15,6 +15,9 @@ import { MATERIALS, firstTierMinute } from '../config/endless.js';
 import { mapsFor } from '../config/farm.js';
 import { shardTex } from '../systems/shard-art.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { WEAPONS } from '../config/weapons.js';
+import { baseDamage, skillOf } from '../systems/skill-numbers.js';
+import { num } from '../core/num.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { pageBackdrop, takeOpts, goldTitle } from './hub-kit.js';
 
@@ -147,6 +150,9 @@ export class StudyScene extends Phaser.Scene {
     const e = ELEMENTS[el] || MAIN_ELEMENTS[el];
     const lv = studyLevel(Save, el);
     const { step, lines } = studyPreview(Save, el);
+    // 百分比看不出差多少 → 拿这个元素的起始技能举例（1 级、没有别的加成，ES-NUM-02）
+    const sk = step.kind === 'tier' && lines[0] && lines[0].name === '伤害' ? skillOf(el) : null, b = sk && baseDamage(sk, 1);
+    if (b) lines.push({ name: `1 级${WEAPONS[sk].name}${b.sec ? '每秒' : '每次'}`, before: num(b.v * (1 + studyElBonus(lv))), after: num(b.v * (1 + studyElBonus(step.level))) });
     const mat = Save.data.materials || {};
     const cost = [];
     if (step.cost.gold) cost.push({ key: 'gold', name: '金币', need: step.cost.gold, have: Save.gold });

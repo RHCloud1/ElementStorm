@@ -15,7 +15,8 @@ import { HUD_ELEMENT_FRAME, PASSIVE_ICON, fusionIcon } from './SkillBar.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Rng } from '../core/rng.js';
 import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
-import { upgradeNumbers, damageLines, baseDamage, nowNumber } from '../systems/skill-numbers.js';
+import { upgradeNumbers, damageLines, baseDamage, nowNumber, mergeDesc } from '../systems/skill-numbers.js';
+import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
 
 const W = GAME_WIDTH;
@@ -465,9 +466,9 @@ export class LevelUpScene extends Phaser.Scene {
 
   /**
    * T-081 卡面：标签 + 最多两项关键变化（增强值着色）+ 提示。不改选项本身（onPick 仍拿原对象）。
-   *   普通升级「Lv.3 → 4」两项基础值，满级「Lv.4 → 满级」一项基础值 + 新能力；新技能「新技能 · 占 1 格」；
+   *   普通升级「Lv.3 → 4」：每次 / 每秒伤害前后、打死小怪几下前后、其余变化；满级「Lv.4 → 满级」：伤害前后 + 新能力；新技能「新技能 · 占 1 格」；
    *   被动「新被动」/「被动 Lv.1 → 2」+「不占技能格」；融合 / 专精组「查看 ›」，只写种数和代价方向，不预设结果。
-   * 返回 { name, tag, stats: ['伤害 9 → 11'], desc, hint }
+   * 返回 { name, tag, stats: ['每次伤害 190 → 240 ▲26%'], desc, tail（排在说明后面的数字行）, rest（其余变化，一项一句）, full（详情全文）, hint }
    */
   viewOf(c) {
     if (this.views.has(c)) return this.views.get(c);
@@ -489,34 +490,39 @@ export class LevelUpScene extends Phaser.Scene {
       const full = c.level >= maxLv(c.id);
       const n = upgradeNumbers(this.gs, c.id, c.level); // 现在打多少 → 选了以后打多少（ES-NUM-02）
       v.tag = full ? `Lv.${c.level - 1} → 满级` : `Lv.${c.level - 1} → ${c.level}`;
-      v.stats = n.stats;
-      v.desc = [n.ability, n.rest].filter(Boolean).join('\n') || (n.stats.length ? null : c.desc);
+      v.stats = full ? n.stats.slice(0, 1) : n.stats; // 满级先写新能力，再写打死小怪几下
+      v.tail = full ? n.stats.slice(1) : [];
+      v.rest = n.rest;
+      v.desc = n.ability || (n.stats.length || n.rest.length ? null : c.desc);
+      v.full = [...n.stats, n.ability, n.rest.join('，')].filter(Boolean).join('\n');
     } else if (c.kind === 'weapon') {
       v.tag = '新技能 · 占 1 格';
       const b = baseDamage(c.id, 1), p = this.gs && this.gs.player;
-      if (b) v.hint = [`${b.sec ? '每秒伤害' : '每下伤害'} ${num(b.v * (p ? p.stats.damageMul : 1))}`, v.hint].filter(Boolean).join(' · ');
+      if (b) v.hint = [`${b.sec ? '每秒伤害' : '每次伤害'} ${num(b.v * (p ? p.stats.damageMul : 1))}`, v.hint].filter(Boolean).join(' · ');
     } else if (c.kind === 'passive') {
       v.tag = c.isNew ? '新被动' : `被动 Lv.${c.level - 1} → ${c.level}`;
-      if (!c.isNew && PASSIVES[c.id]) v.desc = `${PASSIVES[c.id].levelDesc(c.level - 1)} → ${c.desc}`;
-      if (c.id === 'power') v.stats = this.mainLine((s) => (s + 0.1) / s); // 加的是百分比：拿起始技能举例，看得见差多少
+      if (!c.isNew && PASSIVES[c.id]) v.desc = mergeDesc(PASSIVES[c.id].levelDesc(c.level - 1), c.desc);
+      if (c.id === 'power') v.stats = this.mainLine({ dmg: this.gs ? 1 + 0.1 / this.gs.player.stats.damageMul : 1 }); // 加的是百分比：拿起始技能举例，看得见差多少
       v.hint = '不占技能格';
     } else if (c.kind === 'awaken') {
       v.tag = c.routes && c.routes.length > 1 ? '选方向 ›' : `觉醒 ${c.tier}`;
       if (c.routes && c.routes.length > 1) v.hint = '选择一种形态 · 本局锁定';
-      else if (c.awaken && c.awaken.dmgMul > 1) v.stats = this.mainLine(() => c.awaken.dmgMul, c.id);
+      else if (c.awaken && c.awaken.dmgMul > 1) v.stats = this.mainLine({ dmg: c.awaken.dmgMul }, c.id);
     } else {
       v.tag = { affix: '词缀', heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
+      const a = c.kind === 'affix' ? SKILL_AFFIXES[c.affix] : null;
+      if (a && a.damageMul) v.stats = this.mainLine({ dmg: a.damageMul, cd: a.cooldownMul }, c.id);
     }
     if (pinned) v.tag = '已保留';
     this.views.set(c, v);
     return v;
   }
 
-  // 只按倍数变的卡（元素之力、觉醒）：拿这个技能（不写 = 起始技能）现在的伤害算前后。mulOf(主角伤害倍数) → 倍数
-  mainLine(mulOf, id) {
-    const gs = this.gs, w = gs && gs.weapons, inst = w && w.owned.get(id || w.starter), n = inst && nowNumber(gs, inst);
-    if (!n) return [];
-    return damageLines(gs, n.v, n.v * mulOf(gs.player.stats.damageMul), n.sec, id ? '' : `${inst.def.name}`).slice(0, 1);
+  // 只按倍数变的卡（元素之力、觉醒、词缀）：拿这个技能（id 不写 = 起始技能，前面写上名字）现在的伤害算前后。k = { dmg, cd }
+  mainLine(k, id) {
+    const gs = this.gs, w = gs && gs.weapons, inst = w && w.owned.get(id || w.starter);
+    const a = inst && nowNumber(gs, inst), b = inst && nowNumber(gs, inst, k);
+    return a && b ? damageLines(gs, a.v, b.v, a.sec, id ? '' : inst.def.name).slice(0, 1) : [];
   }
 
   // 中文按字换行（Phaser 自带的换行按空格切词）；数字 / 英文 / 符号串保持在一起
@@ -569,15 +575,29 @@ export class LevelUpScene extends Phaser.Scene {
     hint = hint.slice(0, 1);
     const room = maxLines - hint.length;
     probe.setFontSize(26);
+    const chipW = 104;
+    let cut = !v.rest; // 普通升级卡：放不下的整项不写（进详情），不切在半个数字上
+    if (v.rest) {
+      const wide = (s) => { probe.style.syncFont(probe.canvas, probe.context); return probe.context.measureText(s).width; };
+      const tail = v.tail || [];
+      for (const s of tail) { if (lines.length < room) lines.push({ text: s, stat: true }); else overflow = true; }
+      const items = v.rest.slice();
+      if (items.length && lines.length < room) {
+        if (overflow || wide(items.join('，')) > TEXT_W) {
+          overflow = true;
+          while (items.length > 1 && wide(items.join('，')) > TEXT_W - chipW - 12) items.pop();
+        }
+        lines.push({ text: items.join('，') });
+      } else if (items.length) overflow = true;
+    }
     if (lines.length > room) {
-      overflow = true;
+      overflow = cut = true;
       lines.length = Math.max(0, room);
       if (lines.length) { const L = lines[lines.length - 1]; L.text = this.fitLine(probe, L.text, TEXT_W, true); }
     }
-    const chipW = 104;
     if (overflow) {
       if (hint.length) { probe.setFontSize(24); hint[0] = this.fitLine(probe, hint[0], TEXT_W - chipW - 12, true); }
-      else if (lines.length) { const L = lines[lines.length - 1]; L.text = this.fitLine(probe, L.text.replace(/…$/, ''), TEXT_W - chipW - 12, true); }
+      else if (lines.length) { const L = lines[lines.length - 1]; L.text = this.fitLine(probe, L.text.replace(/…$/, ''), TEXT_W - chipW - 12, cut); }
     }
     probe.destroy();
     return { lines, hint: hint[0] || null, overflow, view: v };
@@ -1157,7 +1177,7 @@ export class LevelUpScene extends Phaser.Scene {
       const r = c.route;
       o.title = r.cfg.name;
       o.desc = `${ROUTE_NAMES[r.dir]} · 本局锁定这个方向。`;
-      o.body = { card: c, text: r.cfg.desc };
+      o.body = { card: c, text: [...(r.cfg.dmgMul > 1 ? this.mainLine({ dmg: r.cfg.dmgMul }, c.id) : []), r.cfg.desc].join('\n') };
       if (r.next) o.after.push(`二觉 · ${r.next.name}　${r.next.desc}`);
       o.ok = { label: '确认觉醒', fn: () => this.finish(c.pick, null) };
     } else return;
@@ -1168,7 +1188,7 @@ export class LevelUpScene extends Phaser.Scene {
   openDetail(c) {
     if (this.picked) return;
     const v = this.viewOf(c);
-    const full = [...v.stats, c.desc].filter(Boolean).join('\n');
+    const full = v.full || [...v.stats, c.desc].filter(Boolean).join('\n');
     this.drawSheet({
       kind: 'detail', title: v.name, desc: v.tag || '', body: { card: c, text: full },
       after: [c.hint || (v.hint !== c.hint ? v.hint : null)].filter(Boolean),

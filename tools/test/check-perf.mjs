@@ -117,7 +117,7 @@ const B = report.budget || {};
 A(B.sameFrame && B.total <= 40 && B.skipped > 0, 'budget: 同一帧范围反应有上限，超出的计入 skipped');
 A(B.nextFrameTotal === 1, 'budget: 下一帧重新计数');
 const M = report.merge || {};
-A(M.added === 1 && M.merged === 4 && M.text === '50', 'merge: 同一只怪 5 次同色伤害合并成一个「50」');
+A(M.added === 1 && M.merged === 4 && M.text === '500', 'merge: 同一只怪 5 次同色伤害（内部 10）合并成一个，显示 ×10 =「500」（ES-NUM-02）');
 A(M.critAdded === 1, 'merge: 暴击单独显示');
 const O = report.offscreen || {};
 A(O.far === false && O.near === true && O.count >= 1 && O.back === true, 'offscreen: 镜头外隐藏、回来显示');

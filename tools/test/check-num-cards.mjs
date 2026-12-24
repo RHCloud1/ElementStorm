@@ -1,6 +1,6 @@
 // 数值直观化（ES-NUM-02；负责人 12-24：看技能卡上写增加多少完全没有感觉，数值不要小数，也不能小到 1 和 2）：
 //   1. 显示的数 = 内部 ×10 取整：6 → 60、6.3 → 63、0.04 → 1、12345 → 12万；没有小数
-//   2. 九个起始技能每一次升级：卡上第一行都是「每下 / 每秒伤害 A → B ▲x%」，B 比 A 大；整张卡没有小数、没有写到一半被截断的伤害行
+//   2. 九个起始技能每一次升级：卡上第一行都是「每次 / 每秒伤害 A → B ▲x%」，B 比 A 大；整张卡没有小数、没有写到一半被截断的伤害行
 //   3. 卡上写的数 = 战斗里飘出来的数：升级前后各打一只没有抗性的史莱姆，飘字 = 卡上的 A 和 B（乘了元素之力、研修）
 //   4. 「打死小怪 N 下」：真的打 N 下就死，N - 1 下死不了
 //   5. 元素之力、觉醒、新技能、生命水晶的写法；主角挨打飘红字；暂停页写现在打多少和生命
@@ -61,8 +61,8 @@ try {
     return res;
   }, NINE);
   for (const id of NINE) R.lines[id].forEach((n, i) => {
-    const m = /^每(下|秒)伤害 (\d+) → (\d+) ▲(\d+)%$/.exec(n.stats[0] || '');
-    const all = [...n.stats, n.rest, n.ability].join(' ');
+    const m = /^每(次|秒)伤害 (\d+) → (\d+) ▲(\d+)%$/.exec(n.stats[0] || '');
+    const all = [...n.stats, ...n.rest, n.ability].join(' ');
     A(m && +m[3] > +m[2] && +m[2] >= 50, `${id} ${i + 1} → ${i + 2}：第一行是伤害前后（${JSON.stringify(n)}）`);
     A(!/\d\.\d/.test(all) && !/NaN|undefined|Infinity/.test(all), `${id} ${i + 1} → ${i + 2}：没有小数（${all}）`);
   });
@@ -93,22 +93,39 @@ try {
     g.scene.resume();
     return { card, a, b, need, k, said: m[2] ? +m[2] : null };
   });
-  A(R.hit.card[0] === `每下伤害 ${R.hit.a} → ${R.hit.b} ▲27%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
+  A(R.hit.card[0] === `每次伤害 ${R.hit.a} → ${R.hit.b} ▲27%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
   A(R.hit.k === R.hit.need && (R.hit.said === null || R.hit.said === R.hit.k), `打死小怪的下数是真的 ${JSON.stringify(R.hit)}`);
 
   // 5) 真的卡面
   await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('nova').level = 4; w.owned.get('laser').level = 2; g.upgrades.passives.set('power', 1); g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
   R.c1 = await cards([['weapon', 'nova'], ['weapon', 'orbit'], ['passive', 'power']]);
   await page.screenshot({ path: `${out}/num-cards-1.png` });
-  A(R.c1[0] && /每下伤害 \d+ → \d+ ▲26%/.test(R.c1[0].desc) && R.c1[0].desc.includes('水波 2 → 3'), `水满级卡 ${JSON.stringify(R.c1[0])}`);
+  A(R.c1[0] && /每次伤害 \d+ → \d+ ▲26%/.test(R.c1[0].desc) && R.c1[0].desc.includes('水波 2 → 3'), `水满级卡 ${JSON.stringify(R.c1[0])}`);
   A(R.c1[1] && /^每秒伤害 \d+/.test(R.c1[1].hint || ''), `新技能写基础伤害 ${JSON.stringify(R.c1[1])}`);
-  A(R.c1[2] && /^激光每秒伤害 \d+ → \d+ ▲9%/.test(R.c1[2].desc) && R.c1[2].desc.includes('所有伤害 +10% → 所有伤害 +20%'), `元素之力拿起始技能举例 ${JSON.stringify(R.c1[2])}`);
+  A(R.c1[2] && /^激光每秒伤害 \d+ → \d+ ▲9%/.test(R.c1[2].desc) && R.c1[2].desc.includes('所有伤害 +10% → +20%'), `元素之力拿起始技能举例 ${JSON.stringify(R.c1[2])}`);
   await open('laser');
   await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
   R.c2 = await cards([['awaken', 'laser'], ['weapon', 'chain'], ['passive', 'vitality']]);
   await page.screenshot({ path: `${out}/num-cards-2.png` });
   const text2 = R.c2.map((c) => `${c.desc} ${c.hint}`).join(' ');
-  A(R.c2.some((c) => /最大生命 \+200，每秒回血 3 → 最大生命 \+400，每秒回血 6/.test((c.desc || '').replace(/\n/g, ''))) && !/\d\.\d/.test(text2), `生命水晶写整数 ${JSON.stringify(R.c2)}`);
+  A(R.c2.some((c) => /最大生命 \+200 → \+400，每秒回血 3 → 6/.test((c.desc || '').replace(/\n/g, ''))) && !/\d\.\d/.test(text2), `生命水晶写整数 ${JSON.stringify(R.c2)}`);
+
+  // 觉醒：方向详情里写前后；二觉、蓄能词缀直接写在卡上
+  R.more = await page.evaluate(async () => {
+    const s = window.__ES.scene.getScene('LevelUp'), g = window.__G, w = g.weapons;
+    const c = window.__pick.find((x) => x.kind === 'awaken');
+    const { nowNumber } = await import('./src/systems/skill-numbers.js');
+    const r0 = c.routes[0];
+    s.inspect({ kind: 'route', id: c.id, name: 'x', desc: r0.cfg.desc, color: c.color, icon: c.icon, route: r0, pick: c }, null);
+    const route = s.sheet && s.sheet.body ? s.sheet.body.text : null;
+    const text = (k, id) => s.mainLine(k, id)[0];
+    const fire = w.owned.get('laser');
+    return { route, dmg: r0.cfg.dmgMul, tier2: s.viewOf({ kind: 'awaken', id: 'laser', tier: 2, desc: 'd', awaken: { dmgMul: 2 } }).stats, charge: s.viewOf({ kind: 'affix', id: 'chain', affix: 'charge', desc: 'd', name: 'n' }).stats, now: nowNumber(g, fire).v, text: text({ dmg: 1.45, cd: 1.2 }, 'laser') };
+  });
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${out}/num-route.png` });
+  A(/^每秒伤害 \d+ → \d+ ▲\d+%/.test(R.more.route || ''), `觉醒方向详情写前后 ${JSON.stringify(R.more)}`);
+  A(/▲100%$/.test(R.more.tier2[0] || '') && /▲45%$/.test(R.more.charge[0] || ''), `二觉 / 蓄能写前后 ${JSON.stringify(R.more)}`);
 
   // 战斗：挨打飘红字；真的打几下截图
   await open('flame', 2);
@@ -124,13 +141,21 @@ try {
   R.hurt = await page.evaluate(() => { const g = window.__G; const p = g.player, h0 = p.hp; p.invuln = 0; p.shieldT = 0; p.takeDamage(8); return { list: window.__hurt.slice(-1), lost: h0 - p.hp, want: String(Math.round((h0 - p.hp) * 10)) }; });
   A(R.hurt.list[0] === R.hurt.want && /^\d+$/.test(R.hurt.want), `主角挨打飘的数 = 真扣的血 ${JSON.stringify(R.hurt)}`);
 
+  // 首领血条上的数
+  await page.evaluate(() => { const g = window.__G; g.player.takeDamage = () => {}; g.bosses.spawnBoss(); });
+  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return h.bossHpT.visible && h.bossHpT.text; }, null, { timeout: 8000, polling: 50 });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${out}/num-boss.png` });
+  R.boss = await page.evaluate(async () => { const { num } = await import('./src/core/num.js'); const h = window.__ES.scene.getScene('Hud'), b = window.__G.bosses.boss; window.__G.scene.pause(); h.bossHpAt = 0; h.update(h.time.now, 16); const r = { text: h.bossHpT.text, want: `${num(b.hp)} / ${num(b.maxHp)}` }; window.__G.scene.resume(); return r; });
+  A(R.boss.text === R.boss.want && /^\d+万? \/ \d+万?$/.test(R.boss.text), `首领血条写剩多少血 ${JSON.stringify(R.boss)}`);
+
   // 暂停页
   await page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); (window.__G.pauseGame ? window.__G.pauseGame() : h.openPause ? h.openPause() : window.__G.scene.launch('Pause')); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 8000, polling: 50 });
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${out}/num-pause.png` });
   R.pause = await page.evaluate(() => { const s = window.__ES.scene.getScene('Pause'); return { body: s.bodyText && s.bodyText.text, texts: s.children.list.filter((o) => o.text && /生命 \d/.test(o.text)).map((o) => o.text) }; });
-  A(/每(秒|下)伤害 \d+/.test(R.pause.body || '') && /打死一只小怪约 \d+ (秒|下)/.test(R.pause.body || ''), `暂停页写现在打多少 ${JSON.stringify(R.pause)}`);
+  A(/每(秒|次)伤害 \d+/.test(R.pause.body || '') && /打死一只小怪约 \d+ (秒|下)/.test(R.pause.body || ''), `暂停页写现在打多少 ${JSON.stringify(R.pause)}`);
   A(R.pause.texts.some((t) => /生命 \d+ \/ \d+/.test(t)), `暂停页写生命 ${JSON.stringify(R.pause.texts)}`);
 } catch (e) { errs.push(String(e.stack || e)); }
 console.log(JSON.stringify({ errors: errs, ...R }, null, 1));
