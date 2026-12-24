@@ -175,7 +175,7 @@ md += `\n## 3 融合配方图标（${(R.recipes || []).length} 组）\n\n缺图�
 for (const r of R.recipes || []) md += `| ${r.name} | ${r.key} | ${r.host} | ${r.result || '—'} | ${r.art || '**缺**'} |\n`;
 md += `\n## 4 局面与上限\n\n- 上限（config/upgrades.js RUN_CAPS）：闯关 ${JSON.stringify((R.caps || {}).stage)}；无尽 ${JSON.stringify((R.caps || {}).endless)}。\n`;
 for (const [mode, b] of Object.entries(R.board || {})) {
-  md += `- **${mode === 'stage' ? '闯关' : '无尽'}**：开局 在场 ${b.caps.slots.join('/')}、累计元素 ${b.caps.elements.join('/')}、专精 ${b.caps.specs.join('/')}、融合 ${b.caps.fusions.join('/')}；烈焰喷射专精会放弃 ${b.forfeitFlame.length} 种融合（${b.forfeitFlame.join('、') || '无'}）。\n`;
+  md += `- **${mode === 'stage' ? '闯关' : '无尽'}**：开局 在场 ${b.caps.slots.join('/')}、累计元素 ${b.caps.elements.join('/')}、觉醒 ${b.caps.specs.join('/')}、融合 ${b.caps.fusions.join('/')}；烈焰喷射专精会放弃 ${b.forfeitFlame.length} 种融合（${b.forfeitFlame.join('、') || '无'}）。\n`;
   md += `  - 在场满（${b.slotsFull.status.slots.join('/')}）：${b.slotsFull.why}；候选 ${b.slotsFull.choices.join('、')}\n`;
   md += `  - 累计满（${b.elementsFull.status.elements.join('/')}）：${b.elementsFull.why}；候选 ${b.elementsFull.choices.join('、')}\n`;
 }

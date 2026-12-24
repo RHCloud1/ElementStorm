@@ -220,7 +220,7 @@ A(LK.open === false && LK.start === false && LK.text.includes('通关第 1 关')
 const SO = report.solo || {};
 A(SO.open === true, 'T-012: 第 1 关通关后主菜单开放独立无尽');
 A(SO.mode === 'solo' && SO.endless === true && SO.level === 1 && SO.t0 && SO.at === 0 && SO.stageN === 1 && SO.banner, 'T-012: 独立无尽从第一关基础、Lv1、0 秒开始');
-A(SO.first === 60 && SO.gap === 120 && SO.final === false && SO.caps === '8/8/2', 'T-012: 首领 60 秒起每 120 秒、没有关底；容量按无尽 8 / 8 / 2');
+A(SO.first === 60 && SO.gap === 120 && SO.final === false && SO.caps === '8/8/3', 'T-012: 首领 60 秒起每 120 秒、没有关底；容量按无尽 8 / 8 / 3');
 A(SO.reward && SO.reward[0] === 1 && SO.reward[1] === 20, 'T-012: 每分钟奖励照常（20 金币进待领 + 宝箱）');
 A(SO.soloBest === 125 && SO.contBest === 157, 'T-012: 独立纪录 125 秒，续战纪录（第 1 关 157 秒）不受影响');
 A(SO.snapMode === 'solo' && SO.resumed, 'T-012: 快照记入口，读档后仍是独立无尽');
