@@ -44,6 +44,7 @@ try {
   const [a, b] = await Promise.all([open(), open()]);
   [R.ebb, R.flame] = await Promise.all([a.evaluate(async () => {
     const { pairByKey } = await import('./src/config/fusions.js');
+    const { eliteTenacity } = await import('./src/config/bosses.js');
     const gs = window.__ES.scene.getScene('Game'), w = gs.weapons, out = {};
     w.owned.get('flame').update = () => {};
     w.add('nova');
@@ -58,6 +59,7 @@ try {
     const cast = () => { n.timer = 0; window.step(1 / 60); n.timer = 99; };
     // kbResist = 1：浪推不动，位移只来自退潮
     const far = window.mk(250, 0, { kbResist: 1 }), near = window.mk(0, 120, { kbResist: 1 }), elite = window.mk(-250, 0, { kbResist: 1, elite: true }), boss = window.mk(0, -250, { kbResist: 1, boss: true }), outside = window.mk(600, 600, { kbResist: 1 });
+    gs.enemies.setTenacity(elite, eliteTenacity(elite.def)); // 真精英有自己的韧性（ES-TOUGH-01），只贴标记不够
     cast();
     window.step(1.2);
     out.before = [far, near, elite, boss, outside].map(window.dist);
