@@ -232,7 +232,7 @@ export class FlameStreams {
         if (s.used) on = true; else s.hide();
         s.used = false;
       }
-      if (!on && this.scene.weapons.owned.get(weapon.id) !== weapon) { for (const s of pair) if (s) s.destroy(); this.map.delete(weapon); }
+      if (!on && !this.scene.weapons.live().includes(weapon)) { for (const s of pair) if (s) s.destroy(); this.map.delete(weapon); }
     }
     const dt = this.dt, slow = exp(-4.5 * dt);
     this.licks.forEachActive((p) => {
