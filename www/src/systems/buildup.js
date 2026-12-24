@@ -97,7 +97,7 @@ export class Buildup {
         c.burst(e.x, e.y, el.core, 12, 'ember', { speed: 240, life: 420, scale: 1 });
         const x = e.x;
         const y = e.y;
-        const per = Math.max(e.burnPer || 0, dmg * 0.1);
+        const per = Math.max(e.burnPer || 0, (cfg.snow ? dmg : e.maxHp * (e.boss ? cfg.bossPct : cfg.pct)) * 0.1);
         let n = 0;
         for (const o of c.enemies.grid.queryCircle(x, y, cfg.radius, this._near)) {
           if (o.dead || o === e) continue;

@@ -2,6 +2,7 @@
 //   1. 毒爆 / 超载 / 崩裂 / 陨火 / 回燃 / 破浪：站在爆炸和主角之间的怪不会被推向主角；另一边的照样往外推
 //   2. 毒爆一次推开约 8 像素、超载约 16 像素；同一瞬间好几个爆炸炸到同一只不叠加
 //   3. 腐炎喷射烧一群怪 4 秒：没有一只被炸飞，也没有一只被炸到主角跟前
+//   4. 爆燃不滚雪球（负责人 12-24：「爆燃的伤害有点夸张 …… 只要死一个基本就全死了」）：两只厚血怪灼烧叠满、轮流炸对方 12 次，后面每次都不比叠满灼烧那一下更重
 // 用法（CI：tools/test/ci.sh）：node check-blast.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M04
@@ -103,6 +104,26 @@ try {
   });
   A(R.crowd.name === '腐炎喷射' && R.crowd.boom > 20, `真的一直在毒爆 ${JSON.stringify(R.crowd)}`);
   A(R.crowd.nearer >= -12, `没有怪被炸到跟前 ${JSON.stringify(R.crowd)}`);
+  // 爆燃：两只贴在一起，灼烧都叠到 5 层，轮流触发，记另一只每次掉几成血
+  R.blaze = await page.evaluate(async () => {
+    const B = window.__B, { g } = B, st = g.combat.status, F = (await import('./src/config/elements.js')).BUILDUP.fire, run = (snow) => {
+      const keep = F.snow; F.snow = snow;
+      g.enemies.releaseAll(); B.tick();
+      const a = B.foe(200, 0, 1e6), b = B.foe(240, 0, 1e6), out = []; B.tick();
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = i % 2 ? [b, a] : [a, b];
+        for (const e of [a, b]) { for (let k = 0; k < 5; k++) st.burnStack(e, 0, 3, 5); e.hp = e.maxHp; }
+        g.combat.buildup.trigger(x, 'fire');
+        out.push(+((1 - y.hp / y.maxHp) * 100).toFixed(2));
+      }
+      F.snow = keep; return out;
+    };
+    return { pct: F.pct * 100, now: run(F.snow), old: run(true) };
+  });
+  const Z = R.blaze;
+  A(Math.abs(Z.now[0] - Z.pct) < 0.2 && Math.max(...Z.now) <= Z.pct * 1.8, `爆燃不滚雪球：每次扣几成血 ${JSON.stringify(Z)}`);
+  A(Math.max(...Z.old) > Z.pct * 2.5, `对照：原来的规则会越炸越重 ${JSON.stringify(Z.old)}`);
+
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
