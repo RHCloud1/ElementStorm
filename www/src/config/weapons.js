@@ -160,14 +160,15 @@ export const WEAPONS = {
     minDist: 80,             // 离主角至少这么远（不刷在脸上）
     wander: 70,              // 龙卷风游走速度（旋风是 210）
     maxAlive: 5,             // 场上最多同时几个
+    // 负责人 12-24（大小整体收紧）：范围成长减半后这几股偏小、伤害掉一半 → 半径 60 → 66、伤害 26 → 38（REVIEW）
     speed: 70, spread: 0, sway: 18, carry: 0.85, push: 240, maxPerCast: 1, bonusCap: 0,
     hitInterval: 0.5, airTime: 0.8, landMul: 0.4,
     levels: [
-      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
-      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
-      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
-      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
-      { damage: 26, interval: 0.7, radius: 60, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 38, interval: 0.7, radius: 66, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 38, interval: 0.7, radius: 66, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 38, interval: 0.7, radius: 66, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 38, interval: 0.7, radius: 66, life: 3.4, pull: 0, push: 240, desc: '' },
+      { damage: 38, interval: 0.7, radius: 66, life: 3.4, pull: 0, push: 240, desc: '' },
     ],
   },
 
@@ -264,24 +265,25 @@ export const WEAPONS = {
     // 击退 240 → 220 且按距离衰减（core/math.js knockFalloff：中心 ×1.2 → 边缘 ×0.15），一次震地每只怪只退一次
     // 负责人 12-24：圈又有点太小、满级范围加成后又不小 → 基础放大、成长减小（REVIEW）：
     // 半径 75～90 → 96～110，每段扩大 0.3 → 0.25。满级第三段 144 → 165；范围也满级 216 → 206
+    // 负责人 12-24 又说绝大部分技能基础偏小 → 96～110 → 106～114（1 级 +10%，满级 +4%）
     waveGrow: 0.25,          // 每段比上一段半径大多少（倍）
     // 12-14（用户）：近距离击退增加、做成反比例函数：贴身的怪被推到第二环外（第二环半径 + reachPad），越远越不明显，边缘只有小眩晕
     reachPad: 14,
     levels: [
-      { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 96, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
-      { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 99, desc: '碰撞伤害 -16%，伤害 +4' },
-      { dr: 0.20, pulse: 3.6, waves: 2, damage: 27, radius: 102, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 106, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
-      { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 110, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 4.0, waves: 1, damage: 20, radius: 106, desc: '碰撞伤害 -12%，每 4 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 3.8, waves: 1, damage: 24, radius: 108, desc: '碰撞伤害 -16%，伤害 +4' },
+      { dr: 0.20, pulse: 3.6, waves: 2, damage: 27, radius: 110, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 3.4, waves: 2, damage: 31, radius: 112, desc: '碰撞伤害 -25%，伤害 +4，震得更频繁' },
+      { dr: 0.30, pulse: 3.2, waves: 3, damage: 36, radius: 114, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯土震地间隔 ×0.75（满级 3.2 → 2.4）、每击同比例下调（36 → 27），每级每秒伤害不变；
     // 三段间隔 0.3、接触减伤不变。融合仍用上面的表
     pureLevels: [
-      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 96, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
-      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 99, desc: '碰撞伤害 -16%，伤害 +3' },
-      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 102, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 106, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
-      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 110, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 106, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 108, desc: '碰撞伤害 -16%，伤害 +3' },
+      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 110, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 112, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
+      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 114, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
   },
 
@@ -418,14 +420,15 @@ export const WEAPONS = {
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
     // 负责人 12-24：圈有点太小、满级范围加成后又不小 → 冰锥和基础半径放大、成长减小（REVIEW）：
     // 环绕半径 95～125 → 118～140，冰锥 1.15 倍 → 1.45 倍。满级 125 → 140；范围也满级 187 → 175
+    // 同一天又说绝大部分技能基础偏小 → 126～142
     shardScale: 1.45,        // 冰锥大小（贴图和命中半径一起）
     levels: [
       // 用户 12-12：冰有点弱 → 伤害 +15%（16/20/23/29/35 → 18/23/26/33/40），冰锥挡飞行道具（orbit.js blockShots）
-      { damage: 18, count: 2, orbit: 118, spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
-      { damage: 23, count: 3, orbit: 118, spin: 2.8, desc: '冰锥 +1，伤害 +5' },
-      { damage: 26, count: 3, orbit: 130, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
-      { damage: 33, count: 4, orbit: 130, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
-      { damage: 40, count: 5, orbit: 140, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
+      { damage: 18, count: 2, orbit: 126, spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
+      { damage: 23, count: 3, orbit: 126, spin: 2.8, desc: '冰锥 +1，伤害 +5' },
+      { damage: 26, count: 3, orbit: 134, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
+      { damage: 33, count: 4, orbit: 134, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
+      { damage: 40, count: 5, orbit: 142, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
     ],
   },
 };

@@ -190,7 +190,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - `noTrait`：不施加元素特性。
   - `rawKnock`：击退已经按像素算好，不再乘元素击退倍率。
   - `stunMul`：土的眩晕倍数。
-- 范围：大小类（半径、宽度、特效）乘 `this.area`，射程 / 索敌距离乘 `this.reach`；冷却乘 `player.stats.cooldownMul`。`area` 按技能自己的 `def.areaGrow`（默认 1）吃「技能范围」加成，`reach` 只吃一半（`REACH_GROW`）。画特效也用 `w.area`，不要直接读 `player.stats.areaMul`，否则画面和判定对不上。
+- 范围：大小类（半径、宽度、特效）乘 `this.area`，射程 / 索敌距离乘 `this.reach`；冷却乘 `player.stats.cooldownMul`。两个现在是同一个数（12-24 起「法术范围」每级只加 5%，不再按技能打折）；要调某个技能满级多大，改它自己的基础半径 / 觉醒倍数，量法见 `docs/design-skill-size.md`。画特效也用 `w.area`，不要直接读 `player.stats.areaMul`，否则画面和判定对不上。
 - 只打看得见的怪：选目标用 `core/view.js` 的 `inView(player, e)`，往外飞 / 照的东西用 `edgeDist(ux, uy)` 截在屏幕边（负责人 12-24：还没看到怪就已经死了）。测试里的靶子也要摆在屏幕内（横向 ±360、纵向 ±640）。
 - 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
