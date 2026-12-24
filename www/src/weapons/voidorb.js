@@ -254,7 +254,7 @@ export class VoidOrb extends WeaponBase {
   place(b, h) {
     const H = this.hole.at(b.x, b.y, h, (b.r || 0) * this.def.horizon || h, b.vx, b.vy);
     H.lock = !!this.stats.blackHole;
-    H.near = this.dv('hurtNear');
+    H.near = this.stats.near ?? this.dv('hurtNear');
     H.far = this.dv('hurtFar');
     return H;
   }

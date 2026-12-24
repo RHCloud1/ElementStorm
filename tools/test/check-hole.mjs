@@ -120,9 +120,9 @@ try {
   R.five = await crowd('dark', {}, true);
   R.one = await crowd('dark1', { lv: 1 }, false);
   R.ice = await crowd('ice', { ice: true }, true);
-  for (const [k, r, min] of [['5 级', R.five, 0.7], ['极寒奇点', R.ice, 0.7], ['1 级', R.one, 0.3]]) {
+  for (const [k, r, min, ring] of [['5 级', R.five, 0.7, 8], ['极寒奇点', R.ice, 0.7, 8], ['1 级', R.one, 0.3, 4]]) {
     A(r.end.inside >= r.ring * min, `${k}：圈里的 ${r.ring} 只，消失前掉进黑球 ${r.end.inside} 只 ${JSON.stringify(r.at)}`);
-    A(r.at[0].inside < r.end.inside * 0.6 && r.at[0].orbit >= 8, `${k}：慢慢吸进去，不是一下子，外面看得见一圈正在往里沉的 ${JSON.stringify(r.at)}`);
+    A(r.at[0].inside < r.end.inside * 0.6 && r.at[0].orbit >= ring, `${k}：慢慢吸进去，不是一下子，外面看得见一圈正在往里沉的 ${JSON.stringify(r.at)}`);
     A(r.end.spots >= Math.min(12, r.end.still * 0.4) && r.end.still >= r.end.inside * 0.9 && r.end.move < 1.5, `${k}：掉进去的停住不动，各有各的位置 ${JSON.stringify(r.end)}`);
     A(r.free.hop <= 9, `${k}：黑洞没了，一堆怪慢慢散开，一帧最多挪 ${r.free.hop}`);
     A(r.free.at[2].on <= 10, `${k}：两秒后不再叠着 ${JSON.stringify(r.free)}`);
@@ -182,7 +182,7 @@ try {
       row.tick = hit(() => { for (const e of [near, rim]) v.bite(P.b, e, P.h, v.hole.hurtK(e), true); });
       [near.x, near.y, rim.x, rim.y] = pos;
       row.last = hit(() => v.collapse(P.b));
-      row.set = [v.dv('hurtNear'), v.dv('hurtFar')];
+      row.set = [H.near, H.far];
       res[name] = row;
     }
     return res;

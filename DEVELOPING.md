@@ -55,7 +55,7 @@
 | 元素 | 定位 | 禁忌 |
 |---|---|---|
 | 光 | 单体、打 Boss，专注叠伤，射程重要 | 不给穿透（只有光暗、光风射线有）；其他射线射程不能超过光电 |
-| 暗 | 黑洞 = **吸**。小球飞出，碰到第一只怪展开；**整个外圈都吸，黑球里最强，越远越弱**（平方反比，`config/pull.js`，ES-PULL-01；负责人 12-24：范围不是问题，是吸力太强。虚空龙卷同理）；普通暗觉醒后和极寒奇点一样大（180）；**极寒奇点只在里面的冰环（0.6）冻人，环里冻住的都要被拖进黑洞**，不往外推；场上只有一个；附带最大生命百分比伤害 | 别的元素尽量不吸 |
+| 暗 | 黑洞 = **吸**。小球飞出，碰到第一只怪展开；**整个外圈都吸，黑球里最强，越远越弱**（平方反比，`config/pull.js`，ES-PULL-01；负责人 12-24：范围不是问题，是吸力太强。虚空龙卷同理）；**被抓住的小怪不占地方**，装得下多少只不看黑洞多大；**伤害也按离中心的远近算**，黑球里最疼（ES-HOLE-01）；普通暗觉醒后和极寒奇点一样大（180）；**极寒奇点只在里面的冰环（0.6）冻人，环里冻住的都要被拖进黑洞**，不往外推；场上只有一个；附带最大生命百分比伤害 | 别的元素尽量不吸 |
 | 电 | 多目标、远、亮 | |
 | 火 | 爆炸、扇形范围 | |
 | 冰 | 减速、冻结，**挡飞行道具** | |
@@ -201,8 +201,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
 - 可以直接继承别的技能复用逻辑。例：`Tempest extends Tornado`，构造时传 `super(ctx, 'tempest')`。
-- **黑洞样子的技能都用 `weapons/black-hole.js` 的 `BlackHole`**（ES-HOLE-01，负责人 12-24：做成一个类，以后黑洞形态的技能都继承，不重复做）。普通暗、极寒奇点、虚空龙卷已经在用。它管：怎么拉、抓住以后不咬人不占地方、掉进黑球停在哪、伤害随距离怎么变。接法：
-  - 构造函数里 `this.hole = new BlackHole(this, { core, swirl, near, far, … })`，每个选项的意思写在类的构造函数里。
+- **黑洞样子的技能都用 `weapons/black-hole.js` 的 `BlackHole`**（ES-HOLE-01，负责人 12-24：做成一个类，以后黑洞形态的技能都继承，不重复做）。普通暗、极寒奇点、虚空龙卷已经在用。它管：怎么拉、抓住以后走不动不咬人不占地方、绕着黑球慢慢往里沉、掉进黑球停在哪、伤害随距离怎么变。接法：
+  - 构造函数里 `this.hole = new BlackHole(this, { core, swirl, sink, spin, near, far, … })`，每个选项的意思写在类的构造函数里。
   - 每帧 `this.hole.at(x, y, 外圈半径).suck(dt, 黑球里的吸力)`；会变大变小、会飘的，把完整半径和速度也传给 `at`。
   - 打伤害时乘 `this.hole.hurtK(e)`；要往中间猛拽一把用 `this.hole.gather(e, 几成)`。
   - 只有一条规则不一样，就 `class XxxHole extends BlackHole` 覆盖那一个方法（`k` 吸力曲线 / `force` 额外倍数 / `seat` 停在哪 / `hurtK` 伤害）。例：`voidorb.js` 的 `VoidHole` 只覆盖了 `force`。
@@ -351,6 +351,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - `gh secret set` 会被本机的自动权限拦截，要让用户自己在终端用 `! 命令` 执行。
 - `tools/test/ci.sh` 是 `set -e`：**第一个失败的测试就停**，后面的测试那次都没跑。修完一个失败要重跑整轮再看下一个。
 - 升级卡的融合组 `pairs` 里现在混有专精卡（没有 `fusion` 字段）。测试或界面代码遍历 `pairs` 时先判断 `kind === 'fusion'`（12-15 check-ban 就是这样挂的）。
+- **怪、子弹这些精灵就是 Phaser 的 Image，自己加的字段名别和 Phaser 撞**：`body`（物理身体，销毁时会去调 `body.destroy()`）、`state`、`data`、`input`、`scale`、`parentContainer`…… 12-24 给怪加了个数字字段叫 `body`，第一局正常，一重开就报错。加之前在 `lib/phaser.min.js` 里搜一下。
 - 技能实例上的字段名别和 `WeaponManager` 撞：`w.absorbed` 是「被吸收后继续生效的技能」列表（会被遍历），12-15 极寒奇点用它当吸弹计数，一跑就报错。计数器加后缀（`absorbedShots`）。
 - 测试里刚 `enemies.spawn` 的怪下一帧才进网格（`grid.queryCircle` 查不到），先 `gs.update(0, 33)` 一帧；`enemies.releaseAll()` 不会把怪标成 `dead`。
 - **整局可复现**（`tools/test/balance-pace.mjs`）：开局前把 Game 实例的 `update` 换成空函数，Phaser 在 create 时读 `scene.update`，实时循环就不推进逻辑；再把 `create` 包一层，先设种子再调原型上的 create。之后用 `Object.getPrototypeOf(gs).update.call(gs, 0, ms)` 逐帧推进。只在开局后 `scene.pause()` 不够，因为暂停前已经跑了几帧没设种子的逻辑。
