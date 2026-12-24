@@ -278,7 +278,7 @@ export class EnemyManager {
     const view = this.scene.cameras.main.worldView;
     const vx0 = view.x - OFFSCREEN_MARGIN, vx1 = view.right + OFFSCREEN_MARGIN;
     const vy0 = view.y - OFFSCREEN_MARGIN, vy1 = view.bottom + OFFSCREEN_MARGIN;
-    const farX = HALF_W + SPAWN.recycle, farY = HALF_H + SPAWN.recycle; // 甩到这个范围外的怪挪回前方
+    const farX = HALF_W + SPAWN.recycle, farY = HALF_H + SPAWN.recycle; // 甩到这个范围外的怪拉回屏幕边
     let off = 0;
     this.time = (this.time || 0) + dt;
     const t = this.time;

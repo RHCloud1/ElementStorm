@@ -62,7 +62,7 @@ export class Sweep {
         enemies.spawn(id, p.x, p.y, hp, dmg);
       }
     }
-    for (const [id, affixes] of s.elites || []) bosses.makeElite(id, spawner.ringPoint(0, 0, SPAWN.elite), affixes);
+    for (const [id, affixes] of s.elites || []) bosses.makeElite(id, spawner.ringPoint(SPAWN.elite), affixes);
     this.total = Math.max(s.total || 0, this.left);
   }
 }

@@ -48,7 +48,7 @@ async function runOne(id, kind, seed, tweak) {
   await page.evaluate(async ({ id, kind, seed, stage, tweak }) => {
     const { Rng } = await import('./src/core/rng.js');
     const { Save } = await import('./src/systems/save.js');
-    const { applyIntel, INTEL } = await import('./src/config/intel.js');
+    const { applyIntel, INTEL, DASH } = await import('./src/config/intel.js');
     if (tweak.some(([k]) => /^dmg\d$/.test(k))) { // 起始技能某一级的伤害临时乘一下（每局从原值算，不累乘）
       const { WEAPONS } = await import('./src/config/weapons.js');
       const T = WEAPONS[id].pureLevels || WEAPONS[id].levels, base = (window.__dmg0 = window.__dmg0 || {});
@@ -60,7 +60,7 @@ async function runOne(id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|keep|sink)/.test(k)) INTEL[kind][k] = v;
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -79,7 +79,7 @@ async function runOne(id, kind, seed, tweak) {
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
   }, { id, kind, seed, stage: STAGE, tweak });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
-  return page.evaluate(async ({ limit, id, bot, reach, crowd, T }) => {
+  return page.evaluate(async ({ limit, id, bot, reach, T }) => {
     const { isDasher } = await import('./src/config/intel.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.scene.pause();
@@ -93,11 +93,20 @@ async function runOne(id, kind, seed, tweak) {
     const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方；@keep=1 只有抓住的不占地方，没抓住的不变小
     if (H && T.sink) H.sink = T.sink;
     if (H && (T.nopin || T.noroom || T.keep)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom || (T.keep && !e.pin)) e.roomTo = 2; } }; }
+    if (T.oldspawn) { // @oldspawn=1：原来的刷怪位置（跑的方向上照刷、甩掉的挪到前面），做对照用
+      const { SPAWN } = await import('./src/config/enemies.js'), S = gs.spawner, q = gs.player;
+      SPAWN.ahead = 1;
+      gs.enemies.onRecycle = (e) => { const t = S.edgePoint(Math.atan2(q.facingY, q.facingX) + (Math.random() * 1.8 - 0.9), e.elite ? SPAWN.elite : SPAWN.margin); e.x = t.x; e.y = t.y; e.kbX = e.kbY = 0; };
+    }
+    if (T.flankopen) (await import('./src/config/enemies.js')).SPAWN.flankOpen = true; // @flankopen=1：开局也从斜前方来
+    // @whole=1：整局打到通关（主角不掉血），看几级几分钟觉醒 / 融合 / 学完；选卡像会玩的人：觉醒 > 融合 > 起始 > 升已有的 > 学新的 > 词缀 > 被动。@whole=2：随便选
+    const log = [], stop = T.whole ? gs.stage.bosses[gs.stage.bosses.length - 1].at + 180 : limit;
+    if (T.whole) gs.player.immortal = true;
+    const rank = (c) => (c.kind === 'awaken' ? 0 : c.kind === 'fusion' || (c.pairs && c.pairs.some((x) => x.kind === 'fusion')) ? 1 : c.pairs ? 7 : c.kind === 'weapon' && c.id === id ? 2 : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'weapon' ? 4 : c.kind === 'affix' ? 5 : c.kind === 'spec' ? 7 : 6);
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
     let hurt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
     p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) hurt += Math.min(amount, hp0); return ok; };
-    if (crowd) { const S = gs.spawner, from = S.spawnFrom.bind(S); S.spawnFrom = (seg, m) => (seg.fears && run.time < 90 && gs.enemies.count >= crowd ? null : from(seg, m)); }
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
     let dealt = 0, xpOut = 0, firstLv = null;
@@ -139,7 +148,7 @@ async function runOne(id, kind, seed, tweak) {
       const a = (pickK / 16) * Math.PI * 2;
       return { x: Math.cos(a) * 0.8, y: Math.sin(a) * 0.8 };
     };
-    while (run.time < limit && end === null) {
+    while (run.time < Math.min(limit, stop) && end === null && !(T.whole && run.victory)) {
       const dx = p.x - ox, dy = p.y - oy, d = Math.hypot(dx, dy) || 1, radial = (120 - d) / 120;
       let mx = -dy / d + (dx / d) * radial, my = dx / d + (dy / d) * radial, speed = 0.6;
       if (d < 5) { mx = 1; my = 0; }
@@ -156,8 +165,13 @@ async function runOne(id, kind, seed, tweak) {
         if (firstLv === null) firstLv = +run.time.toFixed(1);
         const ch = u.choices(3);
         if (!ch.length) { gs.xp.pending = 0; break; }
-        const own = ch.find((c) => c.id === id) || ch[0]; // 起始技能自己的升级 / 专精 / 觉醒卡优先
-        if (u.apply(pick(own)) !== false) gs.xp.pending--;
+        let own = ch.find((c) => c.id === id) || ch[0]; // 起始技能自己的升级 / 专精 / 觉醒卡优先
+        if (T.whole === 1) own = [...ch].sort((a, b) => rank(a) - rank(b))[0];
+        if (T.whole === 2) own = ch[Math.floor(Math.random() * ch.length)];
+        if (T.whole === 1 && own.pairs) own = { ...own, pairs: [...own.pairs].sort((a, b) => (b.kind === 'fusion') - (a.kind === 'fusion')) }; // 能融合就不专精
+        const card = pick(own);
+        if (u.apply(card) !== false) gs.xp.pending--;
+        if (T.whole) log.push([+run.time.toFixed(1), run.level, card.kind === 'weapon' ? (card.isNew ? 'new' : 'up') : card.kind, card.kind === 'fusion' ? card.fusion.key : card.id, ch.filter((c) => c.kind !== 'heal').length]);
       }
       gs.xp.pending = 0;
       if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
@@ -167,8 +181,9 @@ async function runOne(id, kind, seed, tweak) {
       for (const t of [30, 60, 90]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
     }
     Math.random = window.__realRandom;
-    return { firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
-  }, { limit: LIMIT, id, bot: BOT, reach: REACH[id] || 150, crowd: (tweak.find(([k]) => k === 'crowd') || [])[1] || 0, T: Object.fromEntries(tweak) });
+    const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
+    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
+  }, { limit: tweak.some(([k]) => k === 'whole') ? 900 : LIMIT, id, bot: BOT, reach: REACH[id] || 150, T: Object.fromEntries(tweak) });
 }
 
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
