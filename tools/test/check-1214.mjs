@@ -117,6 +117,30 @@ report.hole = await page.evaluate(() => {
   };
 });
 await page.screenshot({ path: `${out}/1214-hole.png` });
+// 2b) 虚空龙卷（暗 + 风）：同一个规则，身体碰到龙卷风才被吸；原来半径 × 1.9 以内都吸（负责人 12-24）
+report.voidGale = await page.evaluate(async () => {
+  const { PAIRS } = await import('./src/config/fusions.js');
+  const gs = window.__ES.scene.getScene('Game');
+  window.__reset(['tornado', 'voidorb']);
+  gs.weapons.fuse('tornado', 'voidorb', PAIRS.find((p) => p.key === 'void+wind'));
+  const v = gs.weapons.owned.get('tornado'), sway = v.def.sway;
+  v.timer = 1e9;
+  gs.update(0, 16); // 这一帧建出保留的普通旋风，也停掉它
+  v.gale.timer = 1e9;
+  v.def.sway = 0;
+  v.spawn(0, 1);
+  let t = null; v.pool.forEachActive((x) => { t = x; });
+  Object.assign(t, { speed: 0, radius: 100, life: 30, maxLife: 30 });
+  t.x = t.cx = gs.player.x + 260; t.y = t.cy = gs.player.y;
+  const R = 20;
+  const mk = (ang, d) => { const e = gs.enemies.spawn('slime', t.x + Math.cos(ang) * d, t.y + Math.sin(ang) * d, 1e6); e.speed = 0; e.radius = R; return { e, x: e.x, y: e.y, d }; };
+  const all = { touch: mk(0.4, 100 + R - 3), near: mk(2.4, 100 + R + 8), far: mk(-Math.PI / 2, 165) };
+  const res = {};
+  for (let i = 0; i < 8; i++) gs.update(0, 33);
+  for (const [k, q] of Object.entries(all)) res[k] = { in: +(q.d - Math.hypot(q.e.x - t.x, q.e.y - t.y)).toFixed(1), moved: +Math.hypot(q.e.x - q.x, q.e.y - q.y).toFixed(1) };
+  v.def.sway = sway;
+  return { ...res, gale: v.gale.pool.size, pools: v.pool.size };
+});
 
 // 3) 暴风雨（正式流程的融合：旋风 + 潮汐环 → 暴风雨，两个都被消耗）
 report.tempest = await page.evaluate(async () => {
@@ -180,6 +204,8 @@ const Q = report.core;
 A(Q && Q.touch.moved > 1.5 && Q.ring.moved < 1 && Q.above.moved < 1 && Q.ring.hurt > 0 && Q.above.hurt > 0, `碰到黑洞实体才被吸，外圈只受伤：${JSON.stringify(Q)}`);
 A(H && H.outsideMoved <= 2, `视界外的怪不应被吸：${JSON.stringify(H)}`);
 A(H && H.insideDist !== null && H.insideDist < 32, `视界内的怪应被吸到中心：${JSON.stringify(H)}`);
+const V = report.voidGale;
+A(V && V.touch.in > 1.5 && V.near.moved < 1 && V.far.moved < 1, `虚空龙卷：碰到才吸，旁边的不动：${JSON.stringify(V)}`);
 const T = report.tempest;
 A(T && T.keys.join() === 'tempest' && T.consumed.length === 2, `正式流程融合应消耗旋风和潮汐环：${JSON.stringify(T && T.keys)} ${T && T.consumed}`);
 A(T && T.farWet === T.farTotal, `暴风雨应让全图（屏幕外）的怪潮湿：${T && T.farWet}/${T && T.farTotal}`);

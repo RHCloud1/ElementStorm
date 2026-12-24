@@ -68,7 +68,7 @@ export const PAIRS = [
   // 把本轮被打中的怪往回拽到离主角 ring 的一圈（每只最多 maxMove，精英一半，首领不动），停住时结算 mul 倍浪伤 + pct 最大生命。百分比只在这里算
   { els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '水波先把敌人推开，再退潮把它们拽回身前一圈，等下一轮浪一起打；退潮造成最大生命 6% 伤害（首领减弱），被冲到的敌人减速 40%，伤害 +120%',
     mods: { ebb: { delay: 0.2, time: 0.35, ring: 170, maxMove: 120, mul: 0.5, pct: 0.06 }, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
-  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '保留原来的旋风，另外再加：黑紫色的龙卷风：一路把两侧的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 +180%', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.1 }, dmgMul: 2.8 },
+  { els: ['void', 'wind'],    host: 'tornado', name: '虚空龙卷', desc: '保留原来的旋风，另外再加：黑紫色的龙卷风：一路把碰到的敌人吸进来带着走（龙卷风是往外走的，所以是把怪带离你），命中额外造成最大生命 1% 伤害，伤害 +180%', mods: { pull: 140, carry: 1, pctHp: 0.01, radiusMul: 1.1 }, dmgMul: 2.8 },
   // 火土：合成新技能 陨火（领域和岩盾都被消耗；陨石更痛更频繁、落地击退 + 灼烧 + 眩晕）
   { els: ['fire', 'earth'], host: 'flame', result: 'meteor', name: '陨火', desc: '火与土凝成陨石砸向敌群：落地爆炸、强击退、灼烧并眩晕，留下燃烧地面',
     // 强度评估（用户：火土伤害太高，比原来的火和土强就行）：原来 烈焰领域 + 岩盾 满级 ≈ 每只怪 70 秒伤 + 防御；

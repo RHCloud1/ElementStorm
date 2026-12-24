@@ -29,7 +29,9 @@ function mixHex(a, b, t) {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
 }
 // 火焰旋风留下的火焰地面
-const PULL_RANGE = 1.9; // 漩涡吸引范围 = 半径 × 1.9（用户 12-12：风的吸取范围太大 2.6 → 1.9，吸是暗的特色）
+// 虚空龙卷吸怪的范围 = 半径 × 这个数。1 = 怪的身体碰到龙卷风才被吸（queryCircle 已经算上怪的身体），和黑洞同一个规则
+// （负责人 12-24：暗吸怪的范围太大，怪碰到实体才吸；用户 12-12 已经从 2.6 收到 1.9）
+const PULL_RANGE = 1;
 const FLING = 1100;   // 抛出的初速度（击退速度按每秒 ×e^-8 衰减，约抛出 140 像素，别抛出屏幕）
 const TRAIL = { interval: 0.25, life: 2.2, radius: 38, tick: 0.5, dmgMul: 0.35 };
 
@@ -454,7 +456,7 @@ export class Tornado extends WeaponBase {
         }
       }
 
-      // 吸引（只有漩涡）：两侧外圈的敌人往龙卷风中心拉，进来后一起被带走
+      // 吸引（只有虚空龙卷）：碰到龙卷风的敌人往中心拉，一起被带走
       if (t.pull > 0) {
         for (const e of grid.queryCircle(t.x, t.y, t.radius * PULL_RANGE, near)) {
           if (e.dead || e.airborne > 0 || e.boss) continue; // Boss 不被吸
