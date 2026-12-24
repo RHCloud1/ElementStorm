@@ -19,8 +19,8 @@ export const RELICS = {
   },
   still: {
     name: '静止之眼', color: HEX.ice,
-    desc: '站着不动时技能范围逐渐提高，2 秒内最多 +25%；一移动就清零',
-    max: 0.25, ramp: 2, step: 0.05,
+    desc: '站着不动时技能范围逐渐提高，2 秒内最多 +15%；一移动就清零',
+    max: 0.15, ramp: 2, step: 0.03, // 12-24 技能大小重排：和「法术范围」一起减小（0.25 → 0.15）
   },
   runner: {
     name: '狂奔者之靴', color: HEX.wind,

@@ -283,7 +283,7 @@ const M = report.mech || {};
 A(M.chain && M.chain.forks === 2, 'chain: 末跳分叉打 2 个新目标');
 A(M.orbit && M.orbit.mid === M.orbit.chill0 && M.orbit.third === M.orbit.chill0 + 1 && M.orbit.extra === 1 && M.orbit.cooled, 'orbit: 第 3 次命中额外叠寒冷，1 秒内不重复');
 A(M.flame && M.flame.first === 1 && Math.abs(M.flame.hot - 1.6) < 1e-6 && Math.abs(M.flame.cooled - 1.3) < 1e-6 && M.flame.other === 1, 'flame: 升温到 ×1.6，断火 1 秒降两层，敌人分别计时');
-A(M.tornado && Math.abs(M.tornado.one.ext - 0.2) < 1e-6 && Math.abs(M.tornado.ext - 1) < 1e-6 && Math.abs(M.tornado.radius - 80) < 1e-6 && Math.abs(M.tornado.life - 3) < 1e-6, 'tornado: 新敌人续时、上限 1 秒、半径 ×1.25、同一敌人不重复');
+A(M.tornado && Math.abs(M.tornado.one.ext - 0.2) < 1e-6 && Math.abs(M.tornado.ext - 1) < 1e-6 && Math.abs(M.tornado.radius - 90) < 1e-6 && Math.abs(M.tornado.life - 3) < 1e-6, 'tornado: 新敌人续时、上限 1 秒、半径 ×1.25、同一敌人不重复');
 A(M.voidorb && M.voidorb.d2 < M.voidorb.d1 * 0.7 && M.voidorb.inner === 1.35 && M.voidorb.tightens === 1, 'voidorb: 收拢一次、内圈吸力 ×1.35');
 A(M.guard && M.guard.mul.join() === '0.92,0.8464,0.7787,0.7787' && M.guard.plates < 3, 'guard: 三层岩甲 ×0.92³，3 秒后逐层消退');
 A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.trail.s3 === 2 && Math.abs(M.trail.time - 5) < 1e-6, 'trail: 新毒斑额外叠层、间隔 0.5 秒、中毒多 1 秒');

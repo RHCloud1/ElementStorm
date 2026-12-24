@@ -13,13 +13,6 @@ import { SKILL_AFFIXES } from '../config/affixes.js';
 
 const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
-// 范围成长（负责人 12-24：满级后攻击距离过远、光能直接打出屏幕；冰和土的圈基础放大、成长减小。数值 REVIEW）。
-// 「法术范围」和遗物给的范围倍数，每个技能按自己的系数吃：
-//   def.areaGrow  技能大小（圈、扇形、水波的半径）吃多少，不写 = 全吃
-//   REACH_GROW    瞄准 / 投放距离（光束、闪电第一跳和弹跳、黑洞落点、播种……）统一只吃一半
-// 词缀「巨大化」写明范围 +30%，不打折
-export const REACH_GROW = 0.5;
-
 export class WeaponBase {
   constructor(ctx, id) {
     this.ctx = ctx;   // { scene, player, enemies, grid, combat }
@@ -120,38 +113,32 @@ export class WeaponBase {
     return (a.descCdBy && a.descCdBy[this.id]) || a.descCd;
   }
 
-  // 这个技能看到的玩家属性：共用属性 × 词缀倍率 × 自己的范围成长；没有要改的就直接用共用的那份。
+  // 这个技能看到的玩家属性：共用属性 × 词缀倍率；没有词缀就直接用共用的那份。
   // 用原型继承，没改到的属性实时读共用的
   ownStats(base) {
     const a = this.affix;
-    if (!a && this.def.areaGrow === undefined) return base;
+    if (!a) return base;
     if (this._ownBase !== base) {
       this._ownBase = base;
       this._own = Object.create(base);
     }
     const s = this._own;
-    s.areaMul = this.grown(this.def.areaGrow ?? 1, base);
-    if (a) {
-      s.damageMul = base.damageMul * a.dmg;
-      s.cooldownMul = base.cooldownMul * a.cd;
-    }
+    s.areaMul = base.areaMul * a.area;
+    s.damageMul = base.damageMul * a.dmg;
+    s.cooldownMul = base.cooldownMul * a.cd;
     return s;
   }
 
-  // 共用的范围倍数按系数 k 打折，再乘自己的词缀。自己更新期间 player.stats 已经换成自己的那份，要取回共用的
-  grown(k, ps = this.ctx.player.stats) {
-    const base = ps === this._own ? this._ownBase : ps;
-    return (1 + (base.areaMul - 1) * k) * (this.affix ? this.affix.area : 1);
-  }
-
-  // 这个技能的大小倍数（画圈的代码也用它，别直接读 player.stats.areaMul，不然画的和打的不一样大）
+  // 这个技能的大小倍数 = 共用的范围倍数 × 自己的词缀（画圈的代码也用它，别直接读 player.stats.areaMul，不然画的和打的不一样大）。
+  // 自己更新期间 player.stats 已经换成自己的那份（词缀乘过了），别再乘一次
   get area() {
-    return this.grown(this.def.areaGrow ?? 1);
+    const s = this.ctx.player.stats;
+    return this.affix && s !== this._own ? s.areaMul * this.affix.area : s.areaMul;
   }
 
-  // 瞄准 / 投放距离的倍数
+  // 瞄准 / 投放距离的倍数：和大小同一个数（12-24 起「法术范围」每级 5%，不再单独打折）
   get reach() {
-    return this.grown(REACH_GROW);
+    return this.area;
   }
 
   // 被当作融合材料消耗时调用：清理画面上的残留对象（各技能按需覆盖）

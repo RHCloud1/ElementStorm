@@ -321,15 +321,17 @@ export class FxPorts {
     const q = this.art.q;
     const P = this.pen.begin(DEPTH.projectile + 1.8);
     w.pool.forEachActive((s) => {
-      const h = cl((s.maxLife - s.life) * 1.6), alpha = cl(s.life * 4);
+      const h = cl((s.maxLife - s.life) * 1.6), alpha = cl(s.life * 4) * (s.dim ?? 1);
       const r = s.radius * (0.82 + h * 0.43);
       P.save().translate(s.x, s.y + 22);
       const bands = q > 0.8 ? 19 : q > 0.5 ? 9 : 4;
       for (let j = 0; j < bands; j++) {
         const a = t * 8 + j * 2.4, u = frac(j * 0.618 + t * 0.78);
+        if (j % 3) P.add(); else P.rear(); // 宽的风带画在怪的下面，细的留在上面
         P.ribbon((k) => { const f = u + k * 0.28, v = a + k * 4.6, l = r * (0.19 + f * 0.91); return [l * cos(v) + r * 0.11 * sin(f * 9 + t * 4), -f * r * 1.76 + l * 0.28 * sin(v)]; },
           j % 3 ? 3 : 14, j % 2 ? '#97ffdc' : '#36ebc9', alpha * (1 - u * 0.73) * 0.8, 20);
       }
+      P.add();
       const leaves = q > 0.5 ? 10 : 4;
       for (let j = 0; j < leaves; j++) {
         const a = t * 5 + j * 2.4, u = frac(t * 0.64 + j * 0.76);

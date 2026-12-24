@@ -8,7 +8,8 @@ export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕边）。
   // 射程（负责人 12-24：完全满级后能直接打到屏幕外，削弱；REVIEW）：融合用的表 300～390 → 260～300，纯光 320～440 → 300～360，
-  // 「法术范围」只吃一半（weapon-base.js REACH_GROW），只照屏幕里的怪。满级 + 范围满级：纯光 660 → 450，融合光束 760 → 487
+  // 只照屏幕里的怪；「法术范围」满级 +25%。满级 + 范围满级：纯光 660 → 450，融合光束 760 → 487。
+  // 光束粗细（负责人 12-24：基础体积偏小）：1 级 1.0 → 1.25，满级 1.6 不变
   laser: {
     name: '激光', icon: '光', element: null, main: true, mainElement: 'light',
     desc: '持续照射近处的敌人，单体伤害高',
@@ -19,19 +20,19 @@ export const WEAPONS = {
     rampMax: 4,              // 专注伤害上限倍数（暂定，等有精英怪后再测要不要限制）
     levels: [
       // width 只是视觉（光束越来越粗）；实际效果 = 伤害 + 射程（用户：粗细做视觉就行，效果是增伤 + 增加一定范围）
-      { dps: 64,  range: 260, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 85,  range: 270, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +10' },
-      { dps: 104,  range: 280, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +10' },
-      { dps: 130, range: 290, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +10' },
+      { dps: 64,  range: 260, width: 1.25,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 270, width: 1.3,  pierce: 0, desc: '伤害 +30%，射程 +10' },
+      { dps: 104,  range: 280, width: 1.4, pierce: 0, desc: '伤害 +23%，射程 +10' },
+      { dps: 130, range: 290, width: 1.5, pierce: 0, desc: '伤害 +25%，射程 +10' },
       { dps: 169, range: 300, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +10' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯光结算 0.2 → 0.1（每秒伤害不变），射程比融合用的表长一些；融合光束仍用上面的表
     pure: { tick: 0.1 },
     pureLevels: [
-      { dps: 64,  range: 300, width: 1.0,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 85,  range: 315, width: 1.1,  pierce: 0, desc: '伤害 +30%，射程 +15' },
-      { dps: 104, range: 330, width: 1.25, pierce: 0, desc: '伤害 +23%，射程 +15' },
-      { dps: 130, range: 345, width: 1.35, pierce: 0, desc: '伤害 +25%，射程 +15' },
+      { dps: 64,  range: 300, width: 1.25,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 85,  range: 315, width: 1.3,  pierce: 0, desc: '伤害 +30%，射程 +15' },
+      { dps: 104, range: 330, width: 1.4, pierce: 0, desc: '伤害 +23%，射程 +15' },
+      { dps: 130, range: 345, width: 1.5, pierce: 0, desc: '伤害 +25%，射程 +15' },
       { dps: 169, range: 360, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +15' },
     ],
   },
@@ -68,28 +69,27 @@ export const WEAPONS = {
     // 用户 12-12：暗 = 吸（黑洞）；场上只有一个（cooldown = 黑洞消失后再等多久）；升级主要加黑洞范围和吸力；
     // 满级黑洞：完全吸住怪直到消失，最后坍缩。吸力受韧性影响（精英 / Boss / 重型怪吸得慢）
     levels: [
-      { damage: 12, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%），碰到黑洞本体的怪会被吸住' },
-      { damage: 15, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
-      { damage: 18, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
-      { damage: 22, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
-      { damage: 28, cooldown: 0.7, count: 1, radius: 64, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
+      { damage: 12, cooldown: 0.9, count: 1, radius: 48, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%），碰到黑洞本体的怪会被吸住' },
+      { damage: 15, cooldown: 0.8, count: 1, radius: 53, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
+      { damage: 18, cooldown: 0.8, count: 1, radius: 58, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
+      { damage: 22, cooldown: 0.7, count: 1, radius: 63, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
+      { damage: 28, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯暗结算 0.3 → 0.6、基础 ×1.25（满级 28 → 35）、投放距离 420 → 350；
     // 每跳 = 基础 + min(最大生命 × 2%，基础 × pctCap)，坍缩 = 封顶后整跳 × 3。吸力 / 持续 / 空档不变。融合仍用上面的表和原百分比
     pure: { tick: 0.6, range: 350, pctCap: 3 },
     pureLevels: [
-      { damage: 15, cooldown: 0.9, count: 1, radius: 40, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限），碰到黑洞本体的怪会被吸住' },
-      { damage: 19, cooldown: 0.8, count: 1, radius: 46, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
-      { damage: 23, cooldown: 0.8, count: 1, radius: 52, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
-      { damage: 28, cooldown: 0.7, count: 1, radius: 58, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
-      { damage: 35, cooldown: 0.7, count: 1, radius: 64, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
+      { damage: 15, cooldown: 0.9, count: 1, radius: 48, life: 2.8, pull: 28, desc: '打出一颗虚空球，飞到敌群里展开成黑洞：持续伤害（附带最大生命 2%，有上限），碰到黑洞本体的怪会被吸住' },
+      { damage: 19, cooldown: 0.8, count: 1, radius: 53, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
+      { damage: 23, cooldown: 0.8, count: 1, radius: 58, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
+      { damage: 28, cooldown: 0.7, count: 1, radius: 63, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
+      { damage: 35, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
     ],
   },
 
   // 水电合成 · 雷霆风暴（只能通过融合获得）：自身周围风暴，不停向范围内随机敌人劈闪电（感电 + 潮湿），3 次内眩晕
   storm: {
     name: '雷霆风暴', icon: '电', element: 'thunder', hidden: true,
-    areaGrow: 0.6,           // 「法术范围」吃六成（满级 345 → 299，圈不再伸出屏幕；负责人 12-24，REVIEW）
     desc: '自身周围形成风暴，范围内敌人持续潮湿，不停劈向范围内的敌人，连续被劈会眩晕',
     marks: 3,                // 被劈满几次眩晕
     markTime: 2.5,           // 印记的有效时间
@@ -230,11 +230,11 @@ export const WEAPONS = {
     tick: 0.5,               // 每团毒沼的结算间隔
     glow: 0.2,               // 发光层透明度（毒暗）
     levels: [
-      { damage: 8,  radius: 30, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
-      { damage: 10,  radius: 34, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 13, radius: 38, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 17, radius: 44, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
-      { damage: 21, radius: 52, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+      { damage: 8,  radius: 38, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
+      { damage: 10,  radius: 42, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 13, radius: 46, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
+      { damage: 17, radius: 50, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
+      { damage: 21, radius: 56, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
     ],
   },
 
@@ -263,8 +263,7 @@ export const WEAPONS = {
     // 用户 12-13：震地范围太大、击飞太远 → 半径 100～125 → 75～90、每段扩大 0.55 → 0.3（满级第三段 262 → 144）；
     // 击退 240 → 220 且按距离衰减（core/math.js knockFalloff：中心 ×1.2 → 边缘 ×0.15），一次震地每只怪只退一次
     // 负责人 12-24：圈又有点太小、满级范围加成后又不小 → 基础放大、成长减小（REVIEW）：
-    // 半径 75～90 → 96～110，每段扩大 0.3 → 0.25，「法术范围」只吃六成。满级第三段 144 → 165；范围也满级 216 → 214（不变）
-    areaGrow: 0.6,
+    // 半径 75～90 → 96～110，每段扩大 0.3 → 0.25。满级第三段 144 → 165；范围也满级 216 → 206
     waveGrow: 0.25,          // 每段比上一段半径大多少（倍）
     // 12-14（用户）：近距离击退增加、做成反比例函数：贴身的怪被推到第二环外（第二环半径 + reachPad），越远越不明显，边缘只有小眩晕
     reachPad: 14,
@@ -310,13 +309,13 @@ export const WEAPONS = {
   // 面积约为烈焰领域的 1/4，所以伤害约 2 倍（范围越小伤害越高）。length = 喷射距离，half = 扇形半角（弧度）
   flame: {
     name: '烈焰喷射', icon: '火', element: 'fire',
-    areaGrow: 0.6,           // 「法术范围」吃六成（满级 393 → 341；负责人 12-24 射程削弱，REVIEW）
+    // 负责人 12-24：射程削弱（满级 + 范围满级 393 → 328）；1 级更长更宽（190 → 205、半角 0.45 → 0.5），满级不变。REVIEW
     desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧',
     levels: [
-      { damage: 6,  tick: 0.2,  length: 190, half: 0.45, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
-      { damage: 8,  tick: 0.2,  length: 205, half: 0.48, desc: '伤害 +33%，喷得更远' },
-      { damage: 9,  tick: 0.18, length: 222, half: 0.52, desc: '伤害 +12%，结算更快，火焰更宽' },
-      { damage: 11, tick: 0.18, length: 240, half: 0.55, desc: '伤害 +22%，喷得更远、更宽' },
+      { damage: 6,  tick: 0.2,  length: 205, half: 0.5, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
+      { damage: 8,  tick: 0.2,  length: 218, half: 0.52, desc: '伤害 +33%，喷得更远' },
+      { damage: 9,  tick: 0.18, length: 232, half: 0.55, desc: '伤害 +12%，结算更快，火焰更宽' },
+      { damage: 11, tick: 0.18, length: 246, half: 0.57, desc: '伤害 +22%，喷得更远、更宽' },
       { damage: 13, tick: 0.16, length: 262, half: 0.6,  desc: '伤害 +18%，结算更快，火焰大幅加长' },
     ],
   },
@@ -339,15 +338,14 @@ export const WEAPONS = {
     name: '潮汐环', icon: '水', element: 'water',
     desc: '以自身为中心扩散水波，击退并使敌人潮湿',
     // 负责人 12-24：满级后打得太远（完全觉醒 + 范围满级 559，屏幕半宽只有 360）→ 半径 200～270 → 195～250，
-    // 「法术范围」吃六成（满级 405 → 325），觉醒的范围加成也调小（config/mains.js）。REVIEW
-    areaGrow: 0.6,
+    // 觉醒的范围加成也调小（config/mains.js）；基础体积偏小 → 1 级 195 → 210。满级 + 范围满级 405 → 312。REVIEW
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 10, cooldown: 2.6, radius: 195, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 13, cooldown: 2.4, radius: 208, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
-      { damage: 15, cooldown: 2.2, radius: 220, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 19, cooldown: 2.0, radius: 235, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
+      { damage: 10, cooldown: 2.6, radius: 210, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 13, cooldown: 2.4, radius: 220, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
+      { damage: 15, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 19, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
       { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
     ],
   },
@@ -363,6 +361,8 @@ export const WEAPONS = {
     push: 200,               // 往周围吹开的力度（× 风的击退倍率 1.5；用户 12-12：龙卷风改成往周围推 / 击飞，不再带走 / 吸怪）
     maxPerCast: 3,           // 每次最多放出几个（含多重施法、融合加成）
     maxAlive: 4,             // 场上最多同时存在几个（避免后期满屏龙卷风）
+    maxTotal: 6,             // 连风暴眼分裂出来的小龙卷风一起最多几个（负责人 12-24：旋风又多又大，占满屏幕）
+    galeAlive: 2,            // 融合后保留的那份普通旋风最多几个（融合旋风另算 maxAlive）
     bonusCap: 1,             // 多重施法对旋风最多 +1
     hitInterval: 0.5,        // 同一个敌人被旋风再次命中的间隔
     airTime: 0.8,            // 击飞浮空时间
@@ -374,11 +374,11 @@ export const WEAPONS = {
       // 之后命中的新敌人每只挂一次：灼烧最多 burnMax 层、毒 1 层、潮湿、寒冷只减速；keep = 挂上后的最短秒数。不带感电
       carryStatus: { time: 1.5, burnMax: 2, keep: 2 } },
     levels: [
-      { damage: 8,  cooldown: 2.4, count: 1, radius: 44, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
-      { damage: 10, cooldown: 2.2, count: 1, radius: 44, life: 2.0, pull: 0, push: 210, desc: '冷却缩短' },
-      { damage: 12, cooldown: 2.2, count: 2, radius: 46, life: 2.1, pull: 0, push: 220, desc: '龙卷风 +1（扇形推出）' },
-      { damage: 14, cooldown: 2.0, count: 2, radius: 56, life: 2.4, pull: 0, push: 250, desc: '龙卷风变大，吹得更远' },
-      { damage: 18, cooldown: 1.8, count: 2, radius: 64, life: 2.6, pull: 0, push: 320, desc: '龙卷风更大，把周围的敌人远远吹开' },
+      { damage: 8,  cooldown: 2.4, count: 1, radius: 56, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
+      { damage: 10, cooldown: 2.2, count: 1, radius: 58, life: 2.0, pull: 0, push: 210, desc: '冷却缩短' },
+      { damage: 12, cooldown: 2.2, count: 2, radius: 60, life: 2.1, pull: 0, push: 220, desc: '龙卷风 +1（扇形推出）' },
+      { damage: 14, cooldown: 2.0, count: 2, radius: 66, life: 2.4, pull: 0, push: 250, desc: '龙卷风变大，吹得更远' },
+      { damage: 18, cooldown: 1.8, count: 2, radius: 72, life: 2.6, pull: 0, push: 320, desc: '龙卷风更大，把周围的敌人远远吹开' },
     ],
   },
 
@@ -417,8 +417,7 @@ export const WEAPONS = {
     maxFreeze: 0.5,          // 满级后被冰锥打中的冻结秒数
     shardRadius: 18,         // 冰锥的命中半径（按 1 倍贴图）
     // 负责人 12-24：圈有点太小、满级范围加成后又不小 → 冰锥和基础半径放大、成长减小（REVIEW）：
-    // 环绕半径 95～125 → 118～140，冰锥 1.15 倍 → 1.45 倍，「法术范围」只吃六成。满级 125 → 140；范围也满级 187 → 182（几乎不变）
-    areaGrow: 0.6,
+    // 环绕半径 95～125 → 118～140，冰锥 1.15 倍 → 1.45 倍。满级 125 → 140；范围也满级 187 → 175
     shardScale: 1.45,        // 冰锥大小（贴图和命中半径一起）
     levels: [
       // 用户 12-12：冰有点弱 → 伤害 +15%（16/20/23/29/35 → 18/23/26/33/40），冰锥挡飞行道具（orbit.js blockShots）

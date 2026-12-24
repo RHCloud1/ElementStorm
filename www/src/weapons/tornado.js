@@ -5,7 +5,7 @@
 // 脚下绿色风旋(blade) + 绿色风痕粒子；融合后漏斗带上材料元素色，粒子/光晕用材料色。
 import { Sound } from '../systems/sound.js';
 import { Pool } from '../core/pool.js';
-import { DEPTH } from '../config/game.js';
+import { DEPTH, UNDER_FOES, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { skillLabel } from '../systems/ledger.js';
@@ -50,8 +50,9 @@ export class Tornado extends WeaponBase {
     this.pool = new Pool(() => {
       const add = (key, depth) => scene.add.image(0, 0, key).setDepth(depth).setBlendMode(ADD).setVisible(false);
       const t = {
-        body: add('tornado', DEPTH.projectile + 1).setOrigin(0.5, FUNNEL_ORIGIN_Y),
-        body2: add('tornado', DEPTH.projectile + 1).setOrigin(0.5, FUNNEL_ORIGIN_Y).setFlipX(true),
+        // 漏斗画在怪的下面（负责人 12-24：旋风多了看不见底下的怪）；怪上面只留 ElementArt.wind 的前半圈风线
+        body: add('tornado', UNDER_FOES).setOrigin(0.5, FUNNEL_ORIGIN_Y),
+        body2: add('tornado', UNDER_FOES).setOrigin(0.5, FUNNEL_ORIGIN_Y).setFlipX(true),
         base: add('blade', DEPTH.shadow),
         halo: add('glow', DEPTH.shadow),
       };
@@ -59,6 +60,15 @@ export class Tornado extends WeaponBase {
       return t;
     }, 12);
     this._near = [];
+    this.dim = 1; // 旋风盖住屏幕太多时整体调淡（crowdDim）
+  }
+
+  // 场上所有旋风（融合旋风和保留的普通旋风一起算）大约盖住屏幕多少 → 越多越淡，最淡剩一半：底下的怪和别的特效要看得见
+  crowdDim() {
+    const host = this.avoidOf || this;
+    let area = 0;
+    for (const w of [host, host.gale]) if (w) w.pool.forEachActive((t) => { area += t.radius * t.radius * 4.4; }); // 漏斗宽 2r、高约 2.2r
+    return Math.max(0.5, Math.min(1, 1.1 - area / (GAME_WIDTH * GAME_HEIGHT)));
   }
 
   update(dt) {
@@ -70,7 +80,8 @@ export class Tornado extends WeaponBase {
       // 数量有上限：每次最多 maxPerCast 个，场上最多 maxAlive 个（多重施法最多 +bonusCap）
       const d = this.def;
       const want = this.stats.count + Math.min(d.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
-      const count = Math.min(d.maxPerCast, want, d.maxAlive - this.pool.size);
+      const alive = this.avoidOf ? d.galeAlive : d.maxAlive; // avoidOf：融合后保留的那份普通旋风
+      const count = Math.min(d.maxPerCast, want, alive - this.pool.size);
       for (let i = 0; i < count; i++) this.spawn(i, count);
       if (count > 0) Sound.play('whoosh'); // 12-14 用户：风用呼啸声
     }
@@ -373,6 +384,7 @@ export class Tornado extends WeaponBase {
     const steer = this.dv('steer');
     if (steer) this.steerAll(dt, steer);
     const carry = this.dv('carryStatus'); // T-086（def.carry 是漩涡的拖拽比例，别混）
+    this.dim += (this.crowdDim() - this.dim) * Math.min(1, dt * 4);
     this.pool.forEachActive((t) => {
       t.life -= dt;
       // 直线推进 + 垂直方向轻微摆动
@@ -405,15 +417,16 @@ export class Tornado extends WeaponBase {
       const swap = 0.5 + 0.5 * Math.sin(this.time * 16 + t.seed);       // 两层交替 → 旋转感
       const squeeze = 1 + Math.sin(this.time * 9 + t.seed) * 0.05;
       const by = t.y + t.radius * 0.35;
-      const opacity = this.fused && !this.mod('trailFire', 0) ? k : k * .54; // 为纯风 / 火焰旋风的上升螺带留出暗部
+      t.dim = this.dim; // ElementArt.wind 也用
+      const opacity = (this.fused && !this.mod('trailFire', 0) ? k : k * .54) * this.dim; // 为纯风 / 火焰旋风的上升螺带留出暗部
       t.body.setPosition(t.x + sway, by).setScale(fsc * squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * swap));
       t.body2.setPosition(t.x + sway, by).setScale(fsc / squeeze, fsc).setAlpha(opacity * (0.45 + 0.5 * (1 - swap)));
       t.base.setPosition(t.x, by).setScale(((t.radius / BLADE_TEX_RADIUS) * 0.7 * grow), ((t.radius / BLADE_TEX_RADIUS) * 0.3 * grow))
-        .setAlpha(0.7 * k);
+        .setAlpha(0.7 * k * this.dim);
       t.base.setFlipX(Math.sin(this.time * 20 + t.seed) > 0);
-      t.halo.setPosition(t.x, by - t.radius * 0.5).setScale((t.radius * 2.2) / 128).setAlpha(0.22 * k);
+      t.halo.setPosition(t.x, by - t.radius * 0.5).setScale((t.radius * 2.2) / 128).setAlpha(0.22 * k * this.dim);
       // 风痕：在漏斗高度范围内随机冒出，往上飘
-      if (fxRand() < 0.7) {
+      if (fxRand() < 0.7 * this.dim) {
         const h = fxRand();
         const halfW = (t.radius * 0.9) * (0.25 + 0.75 * h) * grow;
         t.dust.emitParticleAt(t.x + sway + (fxRand() - 0.5) * 2 * halfW, by - h * 144 * fsc * 0.85, 1);
@@ -470,7 +483,7 @@ export class Tornado extends WeaponBase {
       if (t.life <= 0) {
         if (t.pull > 0) this.fling(t);
         // 风暴眼（风的第二档觉醒）：结束时分裂成两个小龙卷风，朝两侧继续推进
-        if (this.mod('split', false) && !t.child) for (const k of [-1, 1]) this.spawnChild(t, k);
+        if (this.mod('split', false) && !t.child) for (const k of [-1, 1]) if (this.pool.size <= d.maxTotal) this.spawnChild(t, k); // 自己这一个马上收走，所以是 <=
         this.release(t);
       }
     });

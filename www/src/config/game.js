@@ -56,6 +56,9 @@ export const DEPTH = {
   joystick: 100,
 };
 
+// 技能的大片光雾（旋风漏斗、黑洞外圈的光晕）画在这一层：在地面特效和经验之上、怪的下面，不挡住怪（负责人 12-24）
+export const UNDER_FOES = DEPTH.enemy - 2;
+
 // 玩家基础属性（被动道具、角色、天赋在此基础上加成）
 export const PLAYER_BASE = {
   radius: 24,

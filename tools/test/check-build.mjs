@@ -311,7 +311,7 @@ A(L.offer && L.offer.length === 3 && new Set(L.offer).size === 3 && L.offer.ever
 A(L.glass && L.glass.hp === 0.6 && L.glass.dmg === 0.3, 'relics: 玻璃之心 生命 ×0.6、伤害 +30%');
 A(L.crown && L.crown.dmg === L.crown.expect && L.crown.expect > 0, 'relics: 孤独王冠 每个空名额 +8%');
 A(L.runner && L.runner.cdRatio < 1 && L.runner.speed > 1, 'relics: 狂奔者之靴 移速加成转冷却缩减');
-A(L.still && L.still.gain === 0.25 && L.still.afterMove === 0, 'relics: 静止之眼 站定 +25% 范围、移动清零');
+A(L.still && L.still.gain === 0.15 && L.still.afterMove === 0, 'relics: 静止之眼 站定 +15% 范围、移动清零');
 A(L.perpetual && L.perpetual.triggers === 1 && Math.abs(L.perpetual.timer - 4.7) < 0.05, 'relics: 永动核心 反应缩冷却 0.3 秒');
 A(L.prism && L.prism.el && L.prism.triggers >= 1 && L.prism.offEl === null, 'relics: 元素棱镜 亮起时附带元素、熄灭后不附带');
 A(L.cap && L.cap.addFourth === false && L.cap.dup === false && L.cap.offerFull === 0, 'relics: 最多 3 件、不重复');

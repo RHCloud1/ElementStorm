@@ -24,9 +24,10 @@ export const PASSIVES = {
   },
   area: {
     name: '法术范围', color: HEX.ice,
-    // 负责人 12-24：满级后打得太远 → 攻击距离吃一半、身边的圈和火焰吃六成（weapon-base.js REACH_GROW、各技能 areaGrow），其余全吃
-    levelDesc: (lv) => `技能范围最多 +${lv * 10}%（攻击距离 +${lv * 5}%）`,
-    apply: (s, lv) => { s.areaMul += 0.1 * lv; },
+    // 负责人 12-24：绝大部分技能基础体积偏小、满级又太大 → 基础放大（config/weapons.js），每级 10% → 5%，
+    // 大小和攻击距离用同一个数（以前分全吃 / 六成 / 一半三种，卡上说不清）。数值 REVIEW，见 docs/design-skill-size.md
+    levelDesc: (lv) => `技能范围 +${lv * 5}%`,
+    apply: (s, lv) => { s.areaMul += 0.05 * lv; },
   },
   multicast: {
     name: '多重施法', color: HEX.uiAccent,
