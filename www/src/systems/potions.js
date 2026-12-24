@@ -104,9 +104,9 @@ export class Potions {
       const at = (m) => { const t = { maxHp: 1, takenMul: 1 }; s.apply(t, m); return t.maxHp; };
       // 生命写换之前和换之后的数，减伤写百分比前后（ES-NUM-02）
       const line = k === 'hp' ? `最大生命 ${num(hp)} → ${num((hp * at(n + 1)) / at(n))}` : n ? mergeDesc(s.text(n), s.text(n + 1)) : s.text(1);
-      return { kind: 'event', id: `potion-${k}`, stat: k, level: 0, isNew: false, name: s.name, desc: `${line}\n已换 ${n} / ${s.max} 次`, color: s.color, icon: s.icon };
+      return { kind: 'event', tag: '强化', id: `potion-${k}`, stat: k, level: 0, isNew: false, name: s.name, desc: `${line}\n已换 ${n} / ${s.max} 次`, color: s.color, icon: s.icon };
     });
-    out.push({ kind: 'event', id: 'leave', level: 0, isNew: false, name: '先留着', desc: '血包留着回血', color: HEX.uiDim, icon: '走' });
+    out.push({ kind: 'event', tag: '返回', id: 'leave', level: 0, isNew: false, name: '先留着', desc: '血包留着回血', color: HEX.uiDim, icon: '走' });
     return out;
   }
 
