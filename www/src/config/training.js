@@ -10,4 +10,5 @@ export const TRAINING = {
   near: { x: 190, y: 230 },
   far: { x: 335, y: 580 },
   dpsWindow: 5,      // 「每秒伤害」按最近几秒算
+  pullSwitch: false, // 技能面板里的「暗吸力：引力 / 直线」：负责人 12-24 定了引力，按钮收起来（改成 true 就回来）
 };

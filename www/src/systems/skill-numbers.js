@@ -26,7 +26,7 @@ const levelsOf = (d) => d.pureLevels || d.levels;
 const PER_SEC = {
   laser: (L) => L.dps, // 间隔变短时每下也按比例变少，每秒不变
   vacuum: (L) => L.dps,
-  voidorb: (L, o) => (L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick, // 每跳另加怪最大生命的 2%（voidorb.tickDamage）
+  voidorb: (L, o) => ((L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick) * o.near, // 每跳另加怪最大生命的 2%（voidorb.tickDamage）；黑球里的数，越往外越少
   trail: (L, o) => L.damage / o.tick,
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
@@ -37,14 +37,18 @@ const PER_SEC = {
 // inst 不写 = 还没学的技能（只有等级表）；cd = 再乘的冷却倍数（蓄能词缀预告用）
 function envOf(id, inst, cd = 1) {
   const d = WEAPONS[id], s = inst && inst.ctx.player.stats;
-  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, tickMul: 1, extra: 0, foePct: 0 };
+  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, tickMul: 1, extra: 0, foePct: 0, near: dv(d, 'hurtNear') };
   const gs = inst.ctx.scene, dm = s.damageMul * (inst.affix && s !== inst._own ? inst.affix.dmg : 1);
   return {
     foePct: d.pct && gs && gs.run ? (foeHp(gs) * d.pct) / dm : 0, pctCap: inst.dv('pctCap'), // 按这一刻普通小怪的血；最后会再乘 dmgNow，先除掉伤害倍数
-    tick: inst.dv('tick'), hitInterval: d.hitInterval, tickMul: inst.mod('tickMul', 1), extra: s.projectileBonus + inst.mod('countAdd', 0),
+    near: inst.dv('hurtNear'), tick: inst.dv('tick'), hitInterval: d.hitInterval, tickMul: inst.mod('tickMul', 1), extra: s.projectileBonus + inst.mod('countAdd', 0),
     cd: cd * s.cooldownMul * (inst.affix && s !== inst._own ? inst.affix.cd : 1),
   };
 }
+
+// 伤害那一行叫什么。黑洞按离中心的距离算伤害（ES-HOLE-01），卡上写的是中间最高的数
+const WHERE = { voidorb: '中间' };
+export const dmgName = (id, sec) => `${WHERE[id] || ''}${sec ? '每秒伤害' : '每次伤害'}`;
 
 // 等级表里的基础伤害（不乘伤害加成）
 export function baseDamage(id, level, inst) {
@@ -65,10 +69,10 @@ const killText = (hp, v, sec) => (sec ? `${Math.max(1, Math.round(hp / v))} 秒`
 const pct = (a, b) => Math.round((b / a - 1) * 100);
 
 // 前后两个伤害值 → 最多两行：每下 / 每秒伤害、打死小怪要多久（没变就不写）
-export function damageLines(gs, a, b, sec, name = '') {
+export function damageLines(gs, a, b, sec, name = '', id = '') {
   const out = [];
   if (!(a > 0) || !(b > 0)) return out;
-  if (num(a) !== num(b)) out.push(`${name}${sec ? '每秒伤害' : '每次伤害'} ${num(a)} → ${num(b)} ${b < a ? '▼' : '▲'}${Math.abs(pct(a, b))}%`);
+  if (num(a) !== num(b)) out.push(`${name}${dmgName(id, sec)} ${num(a)} → ${num(b)} ${b < a ? '▼' : '▲'}${Math.abs(pct(a, b))}%`);
   const hp = foeHp(gs), k0 = killText(hp, a, sec), k1 = killText(hp, b, sec);
   if (k0 !== k1) out.push(`打死小怪 ${k0} → ${k1}`);
   return out;
@@ -121,7 +125,7 @@ export function upgradeNumbers(gs, id, to) {
   const inst = gs && gs.weapons && gs.weapons.owned.get(id);
   const m = inst ? inst.dmgNow : 1, a = baseDamage(id, to - 1, inst), b = baseDamage(id, to, inst), T = levelsOf(WEAPONS[id]);
   return {
-    stats: a && b ? damageLines(gs, a.v * m, b.v * m, b.sec) : [],
+    stats: a && b ? damageLines(gs, a.v * m, b.v * m, b.sec, '', id) : [],
     rest: restList(id, to - 1, to),
     ability: to >= T.length ? newAbility(T[to - 1].desc) : '',
   };
@@ -135,5 +139,5 @@ export function nowNumber(gs, inst, k) {
   const f = PER_SEC[inst.id];
   const v = (f ? f(L, envOf(inst.id, inst, k ? k.cd || 1 : 1)) : L.damage) * inst.dmgNow * (k ? k.dmg || 1 : 1);
   if (!(v > 0)) return null;
-  return { v, sec: !!f, text: `${f ? '每秒伤害' : '每次伤害'} ${num(v)}`, kill: killText(foeHp(gs), v, !!f) };
+  return { v, sec: !!f, text: `${dmgName(inst.id, !!f)} ${num(v)}`, kill: killText(foeHp(gs), v, !!f) };
 }

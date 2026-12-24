@@ -1,6 +1,7 @@
 // 黑洞吸力的四种规则放在同一群怪上比（ES-PULL-01；负责人 12-24：「感觉可以用万有引力公式来设计 或者你再评估一下 线性的也行 看看哪个效果比较好」）：
 //   old 最初：外圈里到处一样大的力；touch 上一版：身体碰到中间的黑球（极寒奇点 = 冰环）才吸；gravity 平方反比；linear 直线减弱（config/pull.js）。
 //   old / touch 用当时的吸力（满级 340），gravity / linear 用现在的（满级 260）。大小都用现在的，另外量一份当时的大小（plain5-88）。
+// 12-24 晚起吸住的怪不占地方（ES-HOLE-01），现在四种规则量出来都比当时高；当时的数在 docs/design-pull-tenacity.md。
 // 摆法：黑洞在主角右边 330，周围 270 以内均匀放 90 只同一种怪，全都朝主角走（走路速度、韧性都是它自己的），从展开推到黑洞消失。
 //   got 掉进黑球的只数；half 吸够一半用了几秒；by 按一开始离黑洞多远分（黑球～0.6 / 0.6～0.8 / 0.8～1 倍外圈），各吸进去百分之几；
 //   away 一开始在外圈里、最后走掉的百分比；bite 黑洞在的时候，外圈里还会咬人的怪平均几只（没被抓住的）
@@ -11,7 +12,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 只读：不写存档、不改数值
- * @depends weapons/voidorb.pullK, config/pull
+ * @depends weapons/black-hole.k, config/pull
  * @verify 本文件
  * @evidence pending
  * @completed pending
@@ -60,8 +61,8 @@ const install = async () => {
     const v = build(H);
     PULL.law = law === 'linear' ? 'linear' : 'gravity';
     const now = v.stats.pull * v.mod('pullMul', 1);
-    if (law === 'old') v.pullK = (d, h) => (d <= h ? 1 : 0);
-    if (law === 'touch') v.pullK = (d, h) => (d <= h * (H.ice ? 0.6 : 0.35) + 20 ? 1 : 0);
+    if (law === 'old') v.hole.k = (d) => (d <= v.hole.R ? 1 : 0);
+    if (law === 'touch') v.hole.k = (d) => (d <= v.hole.R * (H.ice ? 0.6 : 0.35) + 20 ? 1 : 0);
     v.timer = 1e9;
     const X = p.x + 330, Y = p.y;
     const shared = p.stats; p.stats = v.ownStats(shared); // 巨大化算进去
