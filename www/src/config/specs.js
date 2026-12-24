@@ -25,7 +25,7 @@ export const SPECS = {
     name: '坍缩', el: 'void',
     line: '吸得更紧，消失前收拢再炸一下',
     desc: '黑洞内圈吸力 +35%，消失前把怪往中间猛收一次，再炸开',
-    dmgMul: 1.2,
+    dmgMul: 1.05,
     mods: { innerPullMul: 1.35, tightenAt: 0.45, tightenK: 0.45, collapseMul: 2.2 }, // collapseMul：消失时那一炸乘几倍（voidorb.collapse）
   },
   // 03 火 · 焚潮：同一目标连续受火 1 秒后，每 0.5 秒本技能伤害 +15%，最多 +60%；断火逐层降温，每个敌人分别计时
@@ -114,7 +114,7 @@ export const AWAKEN_B = {
     name: '事件视界', el: 'void', from: 'void.offense',
     line: '黑洞更大，多留四成时间',
     desc: '黑洞更大，多留四成时间，吸得更紧',
-    dmgMul: 1.5,
+    dmgMul: 1.35,
     mods: { radiusMul: 1.15, pullMul: 1.3, lifeMul: 1.4 },
   },
   flame: {
