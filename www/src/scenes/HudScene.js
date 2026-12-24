@@ -245,7 +245,7 @@ export class HudScene extends Phaser.Scene {
     this.clearBgState = 'ready';
     this.clearLabel = this.add.text(0, -13, '清场', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(0.5).setStroke(CSS.void, 2);
     this.clearCoin = this.add.image(-16, 17, 'hud4-coin').setDisplaySize(22, 22);
-    this.clearCostText = this.add.text(-2, 17, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0, 0.5).setStroke(CSS.void, 2);
+    this.clearCostText = this.add.text(this.gs.trial ? -20 : -2, 17, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0, 0.5).setStroke(CSS.void, 2);
     this.clearCdText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#fff8eb' })
       .setOrigin(0.5).setStroke(CSS.void, 2).setVisible(false);
     const cface = this.add.container(0, 0, [this.clearGlow, this.clearBg, this.clearLabel, this.clearCoin, this.clearCostText, this.clearCdText]);
@@ -844,11 +844,11 @@ export class HudScene extends Phaser.Scene {
       this.clearBgState = state;
       this.clearBg.setTexture(can ? 'hud4-clear-ready' : 'hud4-clear-off').setDisplaySize(CLEAR_W, CLEAR_H);
     }
-    this.clearCostText.setText(String(cost)).setColor(poor ? '#ff7a7a' : '#fff8eb');
+    this.clearCostText.setText(gs.trial ? '免费' : String(cost)).setColor(poor ? '#ff7a7a' : '#fff8eb');
     this.clearCdText.setVisible(cd).setText(cd ? String(Math.ceil(run.clearCd)) : '');
     this.clearLabel.setVisible(!cd).setColor(can ? '#ffd98a' : '#b7c4dd');
     this.clearCostText.setVisible(!cd);
-    this.clearCoin.setVisible(!cd);
+    this.clearCoin.setVisible(!cd && !gs.trial);
     this.clearGlow.setAlpha(can ? 0.14 + 0.05 * Math.sin(this.time.now / 300) : 0);
   }
 }

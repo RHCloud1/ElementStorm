@@ -66,9 +66,9 @@ export class DebugScene extends Phaser.Scene {
     L.add(this.add.text(cx, 70, train ? '点一下带上，再点拿掉，能同时带好几个；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
     // 觉醒版 3 × 3
-    let y = 104;
+    let y = 100;
     L.add(this.add.text(24, y, '觉醒版（满级 + 两档觉醒；有攻/守两条路线的，再点切换）', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0, 0.5));
-    y += 30;
+    y += 34;
     MAIN_WEAPONS.forEach((m, i) => {
       const el = elOf(m.el);
       const cur = this.awakenedInst(m);
@@ -105,9 +105,9 @@ export class DebugScene extends Phaser.Scene {
     });
 
     // 组合技 3 列（36 个）
-    y += 3 * 44 - 4;
+    y += 3 * 44 - 8;
     L.add(this.add.text(24, y, '组合技', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
-    y += 26;
+    y += 30;
     PAIRS.filter((p) => !p.reserved).forEach((p, i) => {
       const a = elOf(p.els[0]);
       const b = elOf(p.els[1]);
@@ -123,7 +123,7 @@ export class DebugScene extends Phaser.Scene {
     this.btn(col(0), ty, COL_W, 46, '全部满级', { color: HEX.uiAccent }, () => this.maxAll(), '19px');
     this.btn(col(1), ty, COL_W, 46, '清除筛选', { color: HEX.uiAccent }, () => { this.sel = []; }, '19px');
     this.btn(col(2), ty, COL_W, 46, '清空全部技能', { color: HEX.hp }, () => this.clearAll(), '19px');
-    this.btn(cx, GAME_HEIGHT - 48, 320, 56, train ? '开 打' : '关闭（继续游戏）', { color: HEX.uiAccent, on: true }, () => {
+    this.btn(cx, GAME_HEIGHT - 48, 320, 56, train ? '开 打' : '关闭（继续游戏）', train ? { color: HEX.gold, lit: true } : { color: HEX.uiAccent, on: true }, () => {
       this.scene.stop();
       this.gs.scene.resume();
     }, '24px');
