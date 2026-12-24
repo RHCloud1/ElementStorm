@@ -125,12 +125,12 @@ try {
     r.tornado = { one, life: t.life, maxLife: t.maxLife, ext: t.extended, radius: t.radius };
     // 暗「坍缩」：消失前收拢一次，Boss 除外
     const vo = give('voidorb');
-    const e4 = sp(200, 0);
+    const e4 = sp(260, 0);
     const b = { x: p.x + 100, y: p.y };
     const d0 = Math.hypot(e4.x - b.x, e4.y - b.y);
     gs.update(0, 33);
     const d1 = Math.hypot(e4.x - b.x, e4.y - b.y);
-    vo.tighten(b, 300); // 外圈 300、黑球 105：离 100 的怪在黑球里，收拢的力是满的
+    vo.tighten(b, 300); // 外圈 300、黑球 105：离 160 的怪在黑球外面，收拢一把往里进一截（黑球里的已经各就各位，不再动）
     const d2 = Math.hypot(e4.x - b.x, e4.y - b.y);
     r.voidorb = { d0, d1, d2, inner: vo.mod('innerPullMul', 1), tightens: vo.tightens };
     // 土「磐心」：被撞一次一层，最多三层（×0.92³），3 秒后逐层掉
@@ -294,7 +294,7 @@ A(M.chain && M.chain.forks === 2, 'chain: 末跳分叉打 2 个新目标');
 A(M.orbit && M.orbit.mid === M.orbit.chill0 && M.orbit.third === M.orbit.chill0 + 1 && M.orbit.extra === 1 && M.orbit.cooled, 'orbit: 第 3 次命中额外叠寒冷，1 秒内不重复');
 A(M.flame && M.flame.first === 1 && Math.abs(M.flame.hot - 1.6) < 1e-6 && Math.abs(M.flame.cooled - 1.3) < 1e-6 && M.flame.other === 1, 'flame: 升温到 ×1.6，断火 1 秒降两层，敌人分别计时');
 A(M.tornado && Math.abs(M.tornado.one.ext - 0.2) < 1e-6 && Math.abs(M.tornado.ext - 1) < 1e-6 && Math.abs(M.tornado.radius - 80) < 1e-6 && Math.abs(M.tornado.life - 3) < 1e-6, 'tornado: 新敌人续时、上限 1 秒、半径 ×1.25、同一敌人不重复');
-A(M.voidorb && M.voidorb.d2 < M.voidorb.d1 * 0.7 && M.voidorb.inner === 1.35 && M.voidorb.tightens === 1, 'voidorb: 收拢一次、内圈吸力 ×1.35');
+A(M.voidorb && M.voidorb.d1 - M.voidorb.d2 > 12 && M.voidorb.inner === 1.35 && M.voidorb.tightens === 1, 'voidorb: 收拢一次、内圈吸力 ×1.35');
 A(M.voidReal && M.voidReal.pulled > 0, `voidorb: 真的放一个，消失前收拢拽到怪 ${JSON.stringify(M.voidReal)}`);
 A(M.guard && M.guard.mul.join() === '0.92,0.8464,0.7787,0.7787' && M.guard.plates < 3, 'guard: 三层岩甲 ×0.92³，3 秒后逐层消退');
 A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.trail.s3 === 2 && Math.abs(M.trail.time - 5) < 1e-6, 'trail: 新毒斑额外叠层、间隔 0.5 秒、中毒多 1 秒');
