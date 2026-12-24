@@ -29,15 +29,14 @@ page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
-const playing = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.__old && g.run && g.run.time > 0.05 && window.__ES.scene.getScene('Hud').potBtn; }, null, { timeout: 25000, polling: 100 });
+const playing = () => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run !== window.__oldRun && g.run.time > 0.05 && window.__ES.scene.getScene('Hud').potBtn; }, null, { timeout: 25000, polling: 100 });
 // 关掉刷怪，主角不会被打；技能照常
 const calm = () => page.evaluate(() => {
   const gs = (window.__G = window.__ES.scene.getScene('Game'));
   gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.enemies.releaseAll();
 });
 const start = async (data) => {
-  await page.evaluate((data) => { const sc = window.__ES.scene, g = sc.getScene('Game'); g.__old = true; const from = sc.getScenes(true)[0]; from.scene.start('Game', data); }, data);
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); if (g.sys.isActive() && g.weapons && g.run && g.run.time < 1) { g.__old = false; return true; } return false; }, null, { timeout: 25000, polling: 50 });
+  await page.evaluate((data) => { const sc = window.__ES.scene, g = sc.getScene('Game'); window.__oldRun = g.run; const from = sc.getScenes(true)[0]; from.scene.start('Game', data); }, data);
   await playing();
   await calm();
 };

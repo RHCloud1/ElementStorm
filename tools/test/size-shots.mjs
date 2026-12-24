@@ -109,6 +109,7 @@ const install = async () => {
     }
     let lost = 0;
     g.events.on('update', () => { for (const [e, x, y] of foes) if (!e.dead) { if (pinned) { e.x = x; e.y = y; e.kbX = e.kbY = 0; } lost += Math.max(0, HP - e.hp); e.hp = HP; } });
+    draw(); // 镜头范围（worldView）要画过一次才对，不然屏幕里的怪会被当成在屏幕外藏起来
     tick(2.4);
     lost = 0;
     const heroes = new Set(Object.values(p).filter((o) => o && o.setVisible));
