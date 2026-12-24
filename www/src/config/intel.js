@@ -25,12 +25,13 @@ import { ENEMIES } from './enemies.js';
 import { THEMES } from './stages.js';
 
 // fit：这一类怪怕的元素；weak：怕的元素伤害倍数；counter：中段那一波换成哪一类；tough：总血量再乘多少（经验不跟着变）；
-// thick：单只血量再乘多少（只数按比例减少，个头按 THICK_SIZE 放大）；spread：一队拉开、隔多远一只（不写 = 抱团）；warm：第几秒才上（不写 = 一开场）
+// thick：单只血量再乘多少（只数按比例减少，个头按 THICK_SIZE 放大）；spread：一队拉开、隔多远一只（不写 = 抱团）；warm：第几秒才上（不写 = 一开场）；
+// crowd：开局场上最多几只（不写 = CROWD）；calm：掺多少平常的慢怪（1 = 和这一类一样多）——负责人 12-24：「开局完全没防守能力 少刷这种难处理的怪 本质是爽游」
 const WARM = 20, WEAK = 1.5;
 export const INTEL = {
   swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], weak: WEAK, counter: 'armor', tough: 1 },
   armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢，韧性高', fit: ['light', 'void'], weak: WEAK, counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（外圈 100）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
-  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], weak: WEAK, counter: 'armor', tough: 0.55, warm: WARM },
+  rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪掺着慢的从四面来，突进的一次一只', fit: ['ice', 'earth', 'wind'], weak: WEAK, counter: 'armor', tough: 0.55, warm: WARM, crowd: 40, calm: 1 },
 };
 export const INTEL_IDS = Object.keys(INTEL);
 
@@ -38,7 +39,7 @@ export const CROWD = 80;                         // 开局 OPEN 秒：场上已�
 export const THICK_SIZE = 1.18;                  // 加厚的怪画大一点
 export const OPEN = 90;                          // 开局多少秒是这一类怪
 export const WAVE = { at: 0.55, gap: 60, last: 35 }; // 中段那一波：关底时间的 55%，离前一个首领至少 gap 秒，持续多少秒
-export const DASH = { from: 20, max: 2, gap: 8 };    // 会突进的怪：开局前 from 秒不出，之后场上最多 max 只、每 gap 秒最多来一只
+export const DASH = { from: 30, max: 1, gap: 12 };   // 会突进的怪：开局前 from 秒不出，之后场上最多 max 只、每 gap 秒最多来一只
 
 // 没通关过的关第一次遇到哪一类（按地图顺序；null = 保持原来的刷怪表）
 const FIRST = [null, 'swarm', 'armor', 'rush', 'armor', 'swarm', 'rush'];
