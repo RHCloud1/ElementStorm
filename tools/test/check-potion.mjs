@@ -139,6 +139,7 @@ try {
   R.shop.cards = await page.evaluate(() => window.__ES.scene.getScene('LevelUp').choices.map((c) => `${c.name}｜${c.desc}`));
   await page.screenshot({ path: `${out}/potion-cards.png` });
   A(R.shop.cards.length === 3 && R.shop.cards[2].startsWith('先留着'), `两张属性卡 + 先留着 ${JSON.stringify(R.shop.cards)}`);
+  A(R.shop.cards[0].includes(`最大生命 ${Math.round(R.shop.max * 10)} → ${Math.round(R.shop.max * 10.5)}`) && R.shop.cards[1].includes('受到的伤害 -2%\n') && !/[+-]0%/.test(R.shop.cards.join('')), `属性卡写换前换后的数 ${JSON.stringify(R.shop.cards)}`);
   await pick(0);
   await page.waitForFunction(() => window.__ES.scene.isActive('LevelUp'), null, { timeout: 15000, polling: 60 }); // 还剩 1 个：接着开
   R.shop.one = await look();
