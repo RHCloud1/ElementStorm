@@ -67,12 +67,13 @@ export const DRAFT_STARVE = 3;
 
 export const HEAL_FALLBACK = 0.3; // 全部满级时的选项：回复 30% 生命
 
-// 血包（ES-POTION-01，负责人 12-24，systems/potions.js）：能学的都学完以后，升级不弹窗、存成血包，战斗里自己点着用。数值 REVIEW
+// 技能点（ES-POTION-01，负责人 12-24，systems/potions.js）：能学的都学完以后，升级不弹窗、存成技能点；又有得学时自动弹出来选，
+// 没得学时点一下按钮回一口血，或者换基础属性。数值 REVIEW
 export const POTION = {
-  heal: HEAL_FALLBACK, // 喝一个回多少（最大生命的比例）
-  gap: 3,              // 两次至少隔几秒
-  cap: 9,              // 最多存几个；存满以后再升级自动换成下面的属性
-  // 用血包换的基础属性，本局有效。有上限：脆的角色能扛一点，但站着不动照样会死
+  heal: HEAL_FALLBACK, // 用一点回多少血（最大生命的比例）
+  gap: 3,              // 两次回血至少隔几秒
+  cap: 30,             // 最多存几点（进无尽最多还能再选二十几次，存得下）；存满以后再升级自动换成下面的属性
+  // 用技能点换的基础属性，本局有效。有上限：脆的角色能扛一点，但站着不动照样会死
   stats: {
     hp: { name: '生命上限', icon: '命', color: HEX.hp, max: 10, text: (n) => `+${n * 5}%`, apply: (s, n) => { s.maxHp *= 1 + 0.05 * n; } },
     dr: { name: '减伤', icon: '盾', color: HEX.earth, max: 10, text: (n) => `受到的伤害 -${n * 2}%`, apply: (s, n) => { s.takenMul *= 1 - 0.02 * n; } },

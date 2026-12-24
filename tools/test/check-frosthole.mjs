@@ -25,7 +25,12 @@ page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 // 冲击环是按真实时间走的补间：等一下再推进一帧，让它播完，不然手动推帧时会一直停在画面上
-const shot = async (name) => { await page.waitForTimeout(360); await page.evaluate(() => { window.__fh.tick(1); window.__fh.render(); }); await page.screenshot({ path: `${out}/frosthole-${name}.png` }); };
+const shot = async (name) => { await page.waitForTimeout(360); await page.evaluate(() => {
+  const F = window.__fh, cam = F.g.cameras.main; F.tick(1);
+  const b = F.hole(); if (b) F.at = [b.x, b.y];
+  cam.stopFollow(); cam.centerOn(F.at[0], F.at[1]); // 镜头对准黑洞
+  F.render();
+}); await page.screenshot({ path: `${out}/frosthole-${name}.png` }); };
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 25000, polling: 100 });
@@ -60,7 +65,7 @@ try {
     const X = p.x + 300, Y = p.y - 40;
     const b = F.open(X, Y);
     const h = b.r * vo.def.horizon, rad = 24;
-    const at = (d, a, o) => { const e = F.foe(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d, { still: true }); if (o) Object.assign(e, o); e.d0 = d; return e; };
+    const at = (d, a, o) => { const e = F.foe(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d, { still: true }); if (o) Object.assign(e, o); e.d0 = d; e.x0 = e.x; e.y0 = e.y; return e; };
     const foes = { inner: at(h * 0.5, 0.4), edge: at(h * 0.6 + 14, 2.2), outer: at(h * 0.9, 3.9), wet: at(h * 0.92, 5.3, { wet: 30 }) };
     const D = (e) => Math.hypot(e.x - b.x, e.y - b.y);
     const seen = {};
@@ -72,23 +77,24 @@ try {
       for (const k in foes) { const e = foes[k]; if (e.frozen > 0) seen[k].frozen = true; seen[k].max = Math.max(seen[k].max, D(e)); }
       if (!end) for (const k in foes) seen[k].last = D(foes[k]);
     }
-    const x = b.x, y = b.y, at0 = {};
-    for (const k in foes) at0[k] = Math.hypot(foes[k].x - x, foes[k].y - y);
+    const x = b.x, y = b.y, push = {}; // 坍缩那一刻身上还有没有往外的力
+    for (const k in foes) push[k] = +Math.hypot(foes[k].kbX, foes[k].kbY).toFixed(1);
     F.tick(12);
     const res = { h: Math.round(h), core: Math.round(h * 0.35) };
     for (const k in foes) {
       const e = foes[k];
       res[k] = { from: Math.round(e.d0), max: Math.round(seen[k].max), last: Math.round(seen[k].last), after: Math.round(Math.hypot(e.x - x, e.y - y)), frozen: seen[k].frozen, hurt: e.hp < e.maxHp, shell: e.ice.visible && !(e.frozen > 0), r: Math.round(e.radius) };
-      res[k].out = +(Math.hypot(e.x - x, e.y - y) - at0[k]).toFixed(1);
+      res[k].push = push[k];
+      res[k].moved = Math.round(Math.hypot(e.x - e.x0, e.y - e.y0)); // 黑洞自己会慢慢飘，外圈的怪看它自己动没动
     }
     return res;
   });
   const { inner, edge, outer, wet } = R.rule;
   for (const [k, e] of [['冰环里', inner], ['冰环边上', edge]]) {
     A(e.frozen && e.last <= R.rule.core, `${k}的怪冻住并被拖进黑洞 ${JSON.stringify(e)}`);
-    A(e.max <= e.from + 2 && e.out <= 2, `${k}的怪从头到尾没被往外推 ${JSON.stringify(e)}`);
+    A(e.max <= e.from + 4 && e.push <= 5, `${k}的怪从头到尾没被往外推 ${JSON.stringify(e)}`);
   }
-  for (const [k, e] of [['外圈', outer], ['外圈潮湿', wet]]) A(!e.frozen && e.hurt && Math.abs(e.last - e.from) <= 3, `${k}的怪只受伤，不冻、不拖 ${JSON.stringify(e)}`);
+  for (const [k, e] of [['外圈', outer], ['外圈潮湿', wet]]) A(!e.frozen && e.hurt && e.moved <= 2, `${k}的怪只受伤，不冻、不拖 ${JSON.stringify(e)}`);
   A([inner, edge, outer, wet].every((e) => !e.shell), `坍缩后不留冰壳 ${JSON.stringify(R.rule)}`);
 
   // 3) 一群怪朝主角走，黑洞自己找位置，连开几轮

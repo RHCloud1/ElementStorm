@@ -167,7 +167,7 @@ export class GameScene extends Phaser.Scene {
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
-    this.potions = new Potions(this);       // 血包（ES-POTION-01）：技能学完后升级存成血包，自己点着用
+    this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选
     this.upgrades.potionMods = () => this.potions.mods();
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
@@ -321,6 +321,7 @@ export class GameScene extends Phaser.Scene {
     if (this.relicPending > 0) this.openRelic();
     else if (this.encounters && this.encounters.pending) this.openEncounter();
     else if (this.xp.pending > 0) { if (!this.potions.collect()) this.openLevelUp(); }
+    else if (this.potions.takeBack()) this.openLevelUp(); // 存着的技能点又有得学了（例如进了无尽）
     else if (this.potions.again) this.openPotions();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
   }
@@ -373,6 +374,7 @@ export class GameScene extends Phaser.Scene {
     this.hudResult(false);
     this.scene.resume();
     this.player.invuln = 2;
+    this.potions.wake(); // 无尽名额变多：主线里存着的技能点弹出来选（ES-POTION-01）
     const hud = this.scene.get('Hud');
     if (hud && hud.showDiscovery) hud.showDiscovery('无尽模式：坚持越久奖励越多');
     return true;
@@ -519,7 +521,7 @@ export class GameScene extends Phaser.Scene {
     const act = this.actives.formStats();
     if (act) forms.push(`主动：${act}`);
     const po = this.potions.summary();
-    if (po) forms.push(`血包：${po}`);
+    if (po) forms.push(`技能点：${po}`);
     const t = this.player.taken || {};
     return {
       ...sum,
@@ -539,7 +541,7 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
-  // 用血包换基础属性（ES-POTION-01）：HUD 的「强化」打开，和事件 / 遗物同一套卡片；换完一次还有得换就接着开，点「先留着」收起
+  // 用技能点换基础属性（ES-POTION-01）：HUD 的「强化」打开，和事件 / 遗物同一套卡片；换完一次还有得换就接着开，点「先留着」收起
   openPotions() {
     const po = this.potions;
     po.again = false;
@@ -548,7 +550,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('LevelUp', {
       choices: po.cards(),
       title: '强 化',
-      subtitle: `用 1 个血包换一次，这一局有效（还有 ${po.n} 个血包）`,
+      subtitle: `用 1 个技能点换一次，这一局有效（还有 ${po.n} 点）`,
       onPick: (c) => {
         if (c.stat && po.spend(c.stat)) po.again = po.canSpend;
         this.scene.stop('LevelUp');
@@ -566,9 +568,13 @@ export class GameScene extends Phaser.Scene {
       choices,
       draft: this.upgrades, // 刷新 / 锁定 / 放逐 / 跳过（ES-DRAFT-02）
       level: this.run.level - this.xp.pending + 1,
+      stored: this.potions.back ? this.potions.n + 1 : 0, // 用存着的技能点选（ES-POTION-01）：标题写还剩几点，跳过 = 先存着
       onPick: (choice) => {
         // 觉醒确认时会重查资格，不生效就不消耗这次升级（下一帧重新出卡）
-        if (this.upgrades.apply(choice) !== false) this.xp.pending--;
+        if (!this.potions.putBack(choice) && this.upgrades.apply(choice) !== false) {
+          this.xp.pending--;
+          this.potions.learned(choice);
+        }
         this.scene.stop('LevelUp');
         this.scene.resume(); // 还有待选升级时，下一帧会再次打开
       },

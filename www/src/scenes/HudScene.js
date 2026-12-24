@@ -55,8 +55,9 @@ const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
 const ACT_R = 63;            // 主动专精按钮（ES-ACT-01），在清场按钮上面；T-024B：v4 圆钮直径 126
 const ACT_HIT = ACT_R;
-const POT_R = 50;            // 血包按钮（ES-POTION-01），在主动按钮上面；「强化」胶囊在它左边
-const GROW_W = 96, GROW_H = 52, GROW_DX = 108;
+// 技能点按钮（ES-POTION-01）：贴着右边、比主角高，「强化」胶囊在它下面。负责人 12-24：原来半径 50、正好在主角旁边，挡视线
+const POT_R = 32, POT_HIT = 46;     // 画的半径 / 能点到的半径
+const GROW_W = 68, GROW_H = 36, GROW_DY = 74, GROW_PAD = 8;
 const ACT_X = GAME_WIDTH - 96;
 const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
@@ -648,7 +649,7 @@ export class HudScene extends Phaser.Scene {
     this.clearBtn.setPosition(L.clear.x, L.clear.y);
     this.actBtn.setPosition(L.active.x, L.active.y);
     this.potBtn.setPosition(L.potion.x, L.potion.y);
-    this.growBtn.setPosition(L.potion.x - GROW_DX, L.potion.y);
+    this.growBtn.setPosition(L.potion.x, L.potion.y + GROW_DY);
     this.perfText.setY(L.plate.y - 8);
   }
 
@@ -748,31 +749,31 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  // 血包按钮（ES-POTION-01，systems/potions.js）：技能都学完、开始攒血包以后才出现。点一下喝一个，不暂停；左边「强化」用血包换生命上限 / 减伤
+  // 技能点按钮（ES-POTION-01，systems/potions.js）：技能都学完、开始攒点以后才出现。点一下用一点回血，不暂停；下面「强化」用技能点换生命上限 / 减伤
   makePotionButton() {
     const c = this.add.container(BAR_LAYOUT.stage.potion.x, BAR_LAYOUT.stage.potion.y).setVisible(false);
     this.potGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(HEX.hp).setScale((POT_R * 2.6) / 128).setAlpha(0);
     this.potBg = this.add.image(0, 0, 'hud4-active-cd').setDisplaySize(POT_R * 2, POT_R * 2);
-    this.potIcon = this.add.image(0, -3, 'item_heal').setDisplaySize(58, 58);
+    this.potIcon = this.add.image(0, -2, 'item_heal').setDisplaySize(37, 37);
     this.potArc = this.add.graphics();
-    this.potDot = this.add.circle(34, 32, 19, 0x9c1f35, 1).setStrokeStyle(2, 0xffb3bf, 0.9);
-    this.potNum = this.add.text(34, 32, '0', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0.5);
+    this.potDot = this.add.circle(21, 21, 15, 0x7a4d0c, 1).setStrokeStyle(2, 0xffd98a, 0.95); // 金色 = 技能点
+    this.potNum = this.add.text(21, 21, '0', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0.5);
     const face = this.add.container(0, 0, [this.potGlow, this.potBg, this.potIcon, this.potArc, this.potDot, this.potNum]);
     c.add(face);
-    this.bindTap(c, POT_R, () => {
+    this.bindTap(c, POT_HIT, () => {
       const gs = this.gs;
       if (gs && gs.potions && this.gameRunning()) gs.potions.drink();
     }, face);
     this.potBtn = c;
 
-    const g = this.add.container(c.x - GROW_DX, c.y).setVisible(false);
+    const g = this.add.container(c.x, c.y + GROW_DY).setVisible(false);
     const bg = this.add.graphics();
     bg.fillStyle(0x0d1526, 0.92).fillRoundedRect(-GROW_W / 2, -GROW_H / 2, GROW_W, GROW_H, GROW_H / 2);
     bg.lineStyle(2, HEX.gold, 0.85).strokeRoundedRect(-GROW_W / 2, -GROW_H / 2, GROW_W, GROW_H, GROW_H / 2);
-    const t = this.add.text(0, 0, '强化', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+    const t = this.add.text(0, 0, '强化', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
     const gface = this.add.container(0, 0, [bg, t]);
     g.add(gface);
-    this.bindTap(g, { w: GROW_W, h: GROW_H }, () => {
+    this.bindTap(g, { w: GROW_W + GROW_PAD * 2, h: GROW_H + GROW_PAD }, () => {
       const gs = this.gs;
       if (gs && gs.potions && this.gameRunning()) gs.openPotions();
     }, gface);
@@ -781,17 +782,20 @@ export class HudScene extends Phaser.Scene {
 
   updatePotions() {
     const gs = this.gs, po = gs && gs.potions;
-    const on = !!po && po.on;
+    const on = !!po && po.on && (po.n > 0 || po.wait > 0); // 一点都没有就不占地方
     this.potBtn.setVisible(on);
     this.growBtn.setVisible(on && po.canSpend);
     if (!on) return;
     const p = gs.player, ready = po.n > 0 && po.wait <= 0 && !p.noHeal;
+    const rest = p.hp >= p.stats.maxHp ? 0.6 : 1; // 满血时用不上，变淡一点
+    this.potBtn.setAlpha(rest);
+    this.growBtn.setAlpha(rest);
     this.potIcon.setAlpha(ready ? 1 : 0.4);
     this.potNum.setText(String(po.n));
     // 血少、又有得喝：亮起来提醒（按血量深浅，不闪）
     this.potGlow.setAlpha(ready ? Math.max(0, 0.6 - p.hp / p.stats.maxHp) : 0);
     const a = this.potArc.clear();
-    if (po.wait > 0) a.lineStyle(5, HEX.hp, 0.9).beginPath().arc(0, 0, POT_R - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, po.wait / POTION.gap), false).strokePath();
+    if (po.wait > 0) a.lineStyle(4, HEX.hp, 0.9).beginPath().arc(0, 0, POT_R - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, po.wait / POTION.gap), false).strokePath();
   }
 
   updateEconomy(run) {

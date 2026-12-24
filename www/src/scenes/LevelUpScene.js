@@ -1,5 +1,6 @@
 // 升级界面（T-081，Codex hud-v7 试作 01，docs/art/hud-v7/README.md）：覆盖在暂停的游戏上。
-// 启动参数：{ choices, level, onPick(choice), draft?, title?, subtitle? }（事件 / 遗物不带 draft：没有底栏，标题和说明用传进来的）
+// 启动参数：{ choices, level, onPick(choice), draft?, stored?, title?, subtitle? }（事件 / 遗物不带 draft：没有底栏，标题和说明用传进来的）
+// stored > 0：用存着的技能点选（ES-POTION-01），顶上写还剩几点，「跳过」换成「先存着」
 //
 // 一屏：「第 N 级」+ 金色标题 → 技能摘要（轻点展开）→ 普通卡纵排，轻点一次生效 → 提示 / 撤销 → 底栏「更多 / 换一批 / 跳过」。
 // 底部面板（同一个，逐层返回，返回不扣次数、不重抽）：融合 / 专精 / 觉醒方向 → 详情 → 确认；更多 → 选卡 → 下次保留 / 本局排除；
@@ -123,6 +124,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.choices = data.choices;
     this.onPick = data.onPick;
     this.draft = data.draft || null;
+    this.stored = data.stored || 0; // 用存着的技能点选：还剩几点（ES-POTION-01）
     this.mode = null;           // 旧的锁定 / 放逐模式已去掉（T-081），留着给测试和返回键读
     this.picked = false;
     this.pressed = null;        // 按下的控件 { id, pid, x, y }
@@ -323,7 +325,7 @@ export class LevelUpScene extends Phaser.Scene {
   // 顶部：小字「第 N 级」（两侧金线）+ 金色标题；事件 / 遗物：标题 + 说明
   drawHeader(data) {
     const top = 44 + this.topDy;
-    const crown = data.title ? null : `第 ${data.level} 级`;
+    const crown = data.title ? null : data.stored ? `技能点 ${data.stored} 点` : `第 ${data.level} 级`;
     let y = top + 18;
     if (crown) {
       const t = this.add.text(W / 2, y, crown, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: GOLD }).setOrigin(0.5);
@@ -661,12 +663,13 @@ export class LevelUpScene extends Phaser.Scene {
     const paid = (d.run && d.run.skipPaid) || 0;
     const reward = d.run && !d.run.trial && paid < (DRAFT_TOOLS.skipPaidMax ?? Infinity);
     const can = this.choices.some((c) => d.canUse('lock', c) || d.canUse('banish', c));
+    const skip = this.stored ? '先存着' : reward ? `跳过 +${DRAFT_TOOLS.skipGold}金` : '跳过';
     const defs = solo
-      ? [{ key: 'skip', label: reward ? `跳过 +${DRAFT_TOOLS.skipGold}金` : '跳过', style: 'quiet', w: unit * 1.55, x: W / 2, on: true }]
+      ? [{ key: 'skip', label: skip, style: 'quiet', w: unit * 1.55, x: W / 2, on: true }]
       : [
         { key: 'more', label: '更多', style: 'dark', w: unit, x: PAD + unit / 2, on: can },
         { key: 'roll', label: `换一批　${d.tools.refresh}`, style: 'gold', w: unit * 1.55, x: PAD + unit + FOOT_GAP + unit * 0.775, on: d.tools.refresh > 0 },
-        { key: 'skip', label: reward ? `跳过 +${DRAFT_TOOLS.skipGold}金` : '跳过', style: 'quiet', w: unit, x: PAD + CARD_W - unit / 2, on: true },
+        { key: 'skip', label: skip, style: 'quiet', w: unit, x: PAD + CARD_W - unit / 2, on: true },
       ];
     this.footButtons = {};
     for (const b of defs) {

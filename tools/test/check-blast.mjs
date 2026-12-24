@@ -58,7 +58,7 @@ try {
     const met = [...g.weapons.owned.values()].find((w) => w.id === 'meteor');
     if (met) {
       met.update = () => {};
-      s = B.ring(); const m = met.meteors && met.meteors.obtain ? met.meteors.obtain() : met.pool.obtain();
+      s = B.ring(); const m = met.meteors[0];
       m.x = s.c.x; m.y = s.c.y; m.r = 140; met.impact(m); out['陨火'] = B.done(s);
     }
     // 同一瞬间 8 个毒爆围着一只怪炸
