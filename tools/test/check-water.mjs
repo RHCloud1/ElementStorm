@@ -90,7 +90,7 @@ try {
     // T-028：四次升级候选的说明「伤害 +N」和实际基础伤害差一致
     {
       const { WEAPONS } = await import('./src/config/weapons.js');
-      const lv = WEAPONS.nova.levels;
+      const lv = WEAPONS.nova.pureLevels;
       r.texts = [];
       for (let k = 1; k <= 4; k++) {
         nova.level = k;

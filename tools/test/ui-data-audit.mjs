@@ -46,7 +46,7 @@ try {
     const { FUSION_ART_FRAME, FUSION_SOLO_ART } = await import('./src/config/fusion-art.js');
     const weapons = [];
     for (const [el, id] of Object.entries(ELS)) {
-      const L = WEAPONS[id].levels;
+      const L = WEAPONS[id].pureLevels || WEAPONS[id].levels; // 升级卡上的技能都没融合
       for (let i = 1; i < L.length; i++) {
         const a = L[i - 1], b = L[i];
         const diff = {};

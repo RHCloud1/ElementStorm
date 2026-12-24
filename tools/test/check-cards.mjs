@@ -43,7 +43,7 @@ const total = await page.evaluate(async () => {
   for (const [id, def] of Object.entries(WEAPONS)) {
     if (def.hidden) continue;
     const color = elc(def.element || def.mainElement).color;
-    def.levels.forEach((lv, i) => cards.push({ kind: 'weapon', id, level: i + 1, isNew: i === 0, name: def.name, desc: i === 0 ? def.desc : lv.desc, color, icon: def.icon, hint: i === 0 ? longHint : null }));
+    (def.pureLevels || def.levels).forEach((lv, i) => cards.push({ kind: 'weapon', id, level: i + 1, isNew: i === 0, name: def.name, desc: i === 0 ? def.desc : lv.desc, color, icon: def.icon, hint: i === 0 ? longHint : null }));
   }
   for (const [id, def] of Object.entries(PASSIVES)) {
     for (let l = 1; l <= PASSIVE_MAX_LEVEL; l++) cards.push({ kind: 'passive', id, level: l, isNew: l === 1, name: def.name, desc: def.levelDesc(l), color: def.color, icon: def.name[0] });

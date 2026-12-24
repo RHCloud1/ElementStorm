@@ -115,7 +115,7 @@ export class Trail extends WeaponBase {
     const near = this._near;
     const tick = this.def.tick;
     const deep = this.mod('patchStack', 0) > 0;
-    const one = this.def.stack === 'one';
+    const one = this.dv('stack') === 'one'; // 纯毒 / 融合各用各的
     this.time = (this.time || 0) + dt;
     this.pool.forEachActive((f) => {
       f.life -= dt;
