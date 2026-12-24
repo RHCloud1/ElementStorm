@@ -145,7 +145,7 @@ try {
   A(R.c1[1] && /^每秒伤害 \d+/.test(R.c1[1].hint || ''), `新技能写基础伤害 ${JSON.stringify(R.c1[1])}`);
   A(R.c1[2] && /^激光每秒伤害 \d+ → \d+ ▲9%/.test(R.c1[2].desc) && R.c1[2].desc.includes('所有伤害 +10% → +20%'), `元素之力拿起始技能举例 ${JSON.stringify(R.c1[2])}`);
   await open('laser');
-  await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
+  await page.evaluate(() => { const g = window.__G, w = g.weapons; g.setRules(1); w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
   R.c2 = await cards([['awaken', 'laser'], ['weapon', 'chain'], ['passive', 'vitality']]);
   await page.screenshot({ path: `${out}/num-cards-2.png` });
   const text2 = R.c2.map((c) => `${c.desc} ${c.hint}`).join(' ');
@@ -161,7 +161,7 @@ try {
   await page.screenshot({ path: `${out}/num-cards-3.png` });
   A(R.c4[0] && /中间每秒伤害 \d+ → \d+ ▲\d+%/.test(R.c4[0].desc) && R.c4[1] && /^虚空中间每秒伤害 \d+ → \d+ ▲\d+%/.test(R.c4[1].desc), `黑洞的升级卡写中间前后 ${JSON.stringify(R.c4)}`);
   await open('laser');
-  await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
+  await page.evaluate(() => { const g = window.__G, w = g.weapons; g.setRules(1); w.owned.get('laser').level = 5; g.upgrades.passives.set('vitality', 1); w.add('chain'); w.owned.get('chain').level = 2; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
   await cards([['awaken', 'laser'], ['weapon', 'chain'], ['passive', 'vitality']]); // 下面接着用这一组
 
   // 觉醒：方向详情里写前后；二觉、蓄能词缀直接写在卡上
@@ -180,6 +180,19 @@ try {
   await page.screenshot({ path: `${out}/num-route.png` });
   A(/^每秒伤害 \d+ → \d+ ▲\d+%/.test(R.more.route || ''), `觉醒方向详情写前后 ${JSON.stringify(R.more)}`);
   A(/▲100%$/.test(R.more.tier2[0] || '') && /▲45%$/.test(R.more.charge[0] || ''), `二觉 / 蓄能写前后 ${JSON.stringify(R.more)}`);
+
+  // 觉醒（ES-MAIN-01）：确认页先写伤害前后；主角技能还写按钮也变强
+  await open('laser');
+  await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('laser').level = 5; w.add('guard'); w.owned.get('guard').level = 5; g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
+  await cards([['weapon', 'chain'], ['passive', 'power'], ['passive', 'vitality']]);
+  R.spec = [];
+  for (const key of ['laser', 'laser.b', 'guard']) {
+    R.spec.push(await page.evaluate((key) => { const s = window.__ES.scene.getScene('LevelUp'); s.openSpec(window.__G.upgrades.candidates().find((c) => c.kind === 'spec' && c.spec.key === key)); return { text: s.sheet.body.text, after: s.sheet.after, mul: s.specCard.spec.dmgMul }; }, key));
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: `${out}/num-spec-${key}.png` });
+  }
+  A(R.spec.every((x) => { const m = /伤害 (\d+) → (\d+) ▲(\d+)%/.exec(x.text); return m && Math.abs(+m[3] - (x.mul - 1) * 100) < 1.5; }), `觉醒确认页写伤害前后 ${JSON.stringify(R.spec)}`);
+  A(R.spec[0].after.some((t) => /主动「扫光」/.test(t)) && !R.spec[2].after.some((t) => /主动「/.test(t)), `主角觉醒写按钮也变强 ${JSON.stringify(R.spec.map((x) => x.after))}`);
 
   // 战斗：挨打飘红字；真的打几下截图
   await open('flame', 2);

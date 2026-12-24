@@ -35,7 +35,7 @@ export const MAIN_ACTIVES = {
     active: 'wave', name: '大浪', short: '大浪', el: 'water', line: '大浪扫过半个屏幕，推不动的被连拍好几下',
     desc: '朝怪多的一边推出一道大浪：小怪被打湿、往后退一段，推不动的（首领、精英、重甲）被连拍 6 下',
     tip: '朝怪最多的一边推出一道大浪。小怪被打湿、往后退一段；首领、精英和重甲推不动，会被浪连着拍 6 下，所以留给它们最划算。',
-    act: { cd: 13, time: 0.95, len: 720, half: 330, damage: 46, knock: 210, pound: 5, poundEvery: 0.2, poundMul: 1.7, heavy: 0.62 },
+    act: { cd: 13, time: 1.2, len: 720, half: 330, damage: 46, knock: 210, pound: 5, poundEvery: 0.2, poundMul: 1.7, heavy: 0.62 },
   },
   // 电：打得多，自己没有防护 → 天雷：劈中的麻住，不动也不开枪
   chain: {

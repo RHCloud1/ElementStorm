@@ -43,7 +43,7 @@ const fresh = async () => {
     B.wolf = (dx, dy) => gs.enemies.spawn('wolf', p.x + dx, p.y + dy, 1e6);
     // 冲刺中：方向朝 (tx, ty)
     B.dash = (e, tx, ty) => { const d = Math.hypot(tx - e.x, ty - e.y) || 1; e.bState = 2; e.bT = 0.45; e.dashing = true; e.dashCut = false; e.dashPX = null; e.bX = (tx - e.x) / d; e.bY = (ty - e.y) / d; };
-    B.skill = (id, lv, spec) => { const w = gs.weapons; if (!w.owned.has(id)) w.add(id); const i = w.owned.get(id); i.level = lv; if (spec) i.specWith(spec); return i; };
+    B.skill = (id, lv, spec) => { const w = gs.weapons; if (!w.owned.has(id)) w.add(id); const i = w.owned.get(id); i.level = lv; if (spec && spec.active) gs.actives.setMain(id); else if (spec) i.specWith(spec); return i; }; // 主动冰 / 主动风 = 主角按钮（ES-MAIN-01）
   });
 };
 

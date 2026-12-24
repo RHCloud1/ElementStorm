@@ -35,7 +35,7 @@ const start = async (id) => {
     const sc = window.__ES.scene;
     for (const k of ['Hud', 'Pause', 'LevelUp']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k);
     const g = sc.getScene('Game');
-    if (g) delete g.step; // 上一局可能定住过画面
+    if (g) { delete g.step; delete g.openLevelUp; } // 上一局可能定住过画面、关掉过选卡
     (g && (sc.isActive('Game') || sc.isPaused('Game')) ? g : sc.getScene('Menu')).scene.start('Game', { stage: 3, main: id });
   }, id);
   await page.waitForFunction((id) => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.mainWeapon === id && g.actives && g.run.time > 0.05 && g.run.time < 30 && window.__ES.scene.getScene('Hud')?.gs === g; }, id, { timeout: 60000, polling: 50 });

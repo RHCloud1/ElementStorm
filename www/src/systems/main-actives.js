@@ -107,8 +107,10 @@ export const EFFECTS = {
       // 离主角至少 away：不把怪往脸上吸
       const a = best ? atan2(best.y - p.y, best.x - p.x) : atan2(p.facingY || 0, p.facingX || 1);
       const d = max(c.away, best ? hypot(best.x - p.x, best.y - p.y) : 0);
-      s.x = p.x + cos(a) * d;
-      s.y = p.y + sin(a) * d;
+      // 中心留在屏幕里，看得见整团在转
+      const v = A.gs.cameras.main.worldView;
+      s.x = max(v.x + 90, min(v.right - 90, p.x + cos(a) * d));
+      s.y = max(v.y + 90, min(v.bottom - 90, p.y + sin(a) * d));
       s.R = c.R * p.stats.areaMul;
       s.hole = new BlackHole(A.source(), { core: 0.35, swirl: 1.3, sink: 0.55, spin: 0.8, boss: true, cover: true, lock: true, near: c.near, far: c.far });
       s.hits = new Map();
@@ -206,7 +208,7 @@ export const EFFECTS = {
     run(A, s, dt) {
       const c = A.act, ca = cos(s.a), sa = sin(s.a);
       const k = min(1, s.t / c.time);
-      s.u = 1 - (1 - k) ** 1.5; // 先快后慢
+      s.u = 1 - (1 - k) ** 1.25; // 先快后慢
       const front = s.len * s.u;
       if (k < 1) for (const e of around(A, s.x + ca * front * 0.5, s.y + sa * front * 0.5, front * 0.5 + s.half)) {
         if (e.dead || s.seen.has(e.serial)) continue;

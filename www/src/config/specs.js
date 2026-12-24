@@ -106,7 +106,7 @@ export const AWAKEN_B = {
   laser: {
     name: '截光', el: 'light', from: 'light.defense',
     line: '自动打掉飞来的子弹，先打贴身的怪',
-    desc: '每 0.22 秒自动打掉一颗快要打中你的子弹；怪贴到身边时光束先转过去打它，打完再回来，专注不丢',
+    desc: '一颗接一颗地打掉快要打中你的子弹（每秒最多四颗）；怪贴到身边时光束先转过去打它，打完再回来，专注不丢',
     dmgMul: 1.4,
     mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 1, guardMul: 1.5, interceptEvery: 0.22 },
   },
@@ -162,7 +162,7 @@ export const AWAKEN_B = {
   trail: {
     name: '迟滞带', el: 'poison', from: 'poison.defense',
     line: '毒沼变黏，踩进去走不动',
-    desc: '毒沼变黏：怪踩进去 0.4 秒就走不动，慢一半多',
+    desc: '毒沼变黏：怪踩进去一眨眼就走不动，慢一半多',
     dmgMul: 1.5,
     mods: { mireDelay: 0.4, mireSlow: 0.55 },
   },

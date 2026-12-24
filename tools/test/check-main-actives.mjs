@@ -87,7 +87,7 @@ try {
       w.spec = SPECS[c.id]; o.pg = A.power(); w.spec = null;
       o.want = [ACTIVE_POWER.lv[0], ACTIVE_POWER.lv[4], ACTIVE_POWER.lv[4] * ACTIVE_POWER.grown];
       // 围一圈怪按下去
-      window.T.ring(10, 100); window.T.ring(8, 170, 'beetle');
+      window.T.ring(10, 100); window.T.ring(8, 170, 'beetle'); if (c.el === 'fire') window.T.ring(6, 50); // 火甲要撞上来
       go(0.1);
       o.fired = A.trigger();
       o.again = A.trigger();
@@ -177,7 +177,7 @@ try {
     go(0.05);
     const n = new Map(), h0 = A.hit.bind(A); A.hit = (e, ...a) => { n.set(e, (n.get(e) || 0) + 1); return h0(e, ...a); };
     const d0 = L.map((e) => window.T.far(e));
-    A.trigger(); go(0.42);
+    A.trigger(); go(0.3);
     window.__w = { L, back, boss, n, d0 };
     return { side: +Math.cos(A.fx.s.a).toFixed(2) };
   });

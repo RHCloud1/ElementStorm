@@ -40,7 +40,7 @@ const calm = () => page.evaluate(() => {
   gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.enemies.releaseAll();
 });
 const start = async (data) => {
-  await page.evaluate((data) => { const sc = window.__ES.scene, g = sc.getScene('Game'); window.__oldRun = g.run; const from = sc.getScenes(true)[0]; from.scene.start('Game', data); }, data);
+  await page.evaluate((data) => { const sc = window.__ES.scene, g = sc.getScene('Game'); window.__oldRun = g.run; if (sc.isActive('LevelUp')) sc.stop('LevelUp'); const from = sc.getScenes(true)[0]; from.scene.start('Game', data); }, data);
   await playing();
   await calm();
 };
