@@ -91,13 +91,13 @@ try {
     for (let i = 0; i < 200 && b.stats.blinks === n0; i++) {
       L.step(1 / 60);
       if (e.bState === 1) { held += 1 / 60; if (!at) { at = { x: e.bX, y: e.bY, d: Math.hypot(e.bX - p.x, e.bY - p.y) }; } }
-      if (at && held > 0.3 && !window.__shot) { window.__shot = true; p.x += 160; } // 看到落点就走开
+      if (at && held > 0.3 && !window.__shot) { window.__shot = true; p.sprite.setPosition(p.x + 160, p.y); } // 看到落点就走开
     }
     window.__shot = false;
-    return { lit: b.lit, held, at, x: e.x, y: e.y, far: Math.hypot(e.x - p.x, e.y - p.y), spot: e.spotT, state: e.bState, harmless: e.harmlessT };
+    return { lit: b.lit, held, at, x: e.x, y: e.y, far: Math.hypot(e.x - p.x, e.y - p.y), spot: e.spotT, state: e.bState, moved: Math.round(p.x), harmless: e.harmlessT };
   });
   A(R.aim.lit && Math.abs(R.aim.held - 0.9) < 0.05, `提前 0.9 秒亮出落点（${R.aim.held}）`);
-  A(R.aim.at && R.aim.at.d >= 125 && R.aim.at.d <= 195 && Math.hypot(R.aim.x - R.aim.at.x, R.aim.y - R.aim.at.y) < 4 && R.aim.spot > 1 && R.aim.state === 0 && R.aim.harmless > 0, `真的落在亮出来的地方，走开了不跟着改 ${JSON.stringify(R.aim)}`);
+  A(R.aim.at && R.aim.at.d >= 125 && R.aim.at.d <= 195 && R.aim.moved > 100 && Math.hypot(R.aim.x - R.aim.at.x, R.aim.y - R.aim.at.y) < 4 && R.aim.spot > 1 && R.aim.state === 0 && R.aim.harmless > 0, `真的落在亮出来的地方，走开了不跟着改 ${JSON.stringify(R.aim)}`);
 
   // 截图：三只雷灵的落点（同一刻不同进度）
   await open('laser');
@@ -165,9 +165,9 @@ try {
 
   // 开场提示
   R.tips = await page.evaluate(async () => {
-    const { stageTips } = await import('./src/scenes/HudScene.js'); const { STAGES } = await import('./src/config/stages.js'); const { MAIN_ELEMENTS } = await import('./src/config/elements.js');
+    const { stageTips } = await import('./src/scenes/HudScene.js'); const { stageAt } = await import('./src/config/stages.js'); const { MAIN_ELEMENTS } = await import('./src/config/elements.js');
     const names = Object.fromEntries(Object.entries(MAIN_ELEMENTS).map(([k, v]) => [k, v.name]));
-    return STAGES.map((s) => stageTips(s, names));
+    return [1, 2, 3, 4, 5, 6, 7].map((n) => stageTips(stageAt(n), names));
   });
   A(R.tips[4].some((t) => t.includes('雷灵') && t.includes('光')) && R.tips[6].some((t) => t.includes('暗影') && t.includes('光')) && !R.tips[0].some((t) => t.includes('瞬移')), `第 5 / 7 关开场提示 ${JSON.stringify(R.tips)}`);
 } catch (e) { errs.push(String(e.stack || e)); }
