@@ -35,6 +35,7 @@ const FLASH_RESERVE = 8;   // T-023：光斑池留给大光斑的位置
 const REACTION_TEXT_GAP = 0.35;
 const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
 const HURT_COLOR = '#ff6b5e'; // 主角挨打
+const DOT_POP = 5; // 持续伤害攒够这么多（显示 50）才飘一次：刚中毒 / 刚点着时一跳只有零点几
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
 const REACTION_ID = new Map(Object.entries(REACTIONS).map(([id, r]) => [r, id])); // 反应对象 → id（事件总线用）
 const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
@@ -321,6 +322,14 @@ export class Combat {
       return;
     }
     if (crowded) { this.numbersThrottled++; return; }
+    // 一跳太小的先攒着，够了再飘（负责人 12-24：不能小到 1 和 2）。攒的数不丢，合在下一次里；对象池复用时按 serial 清零
+    if (small && !crit && e) {
+      if (e.dotOf !== e.serial) { e.dotOf = e.serial; e.dotAcc = 0; }
+      e.dotAcc += amount;
+      if (e.dotAcc < DOT_POP) return;
+      amount = e.dotAcc;
+      e.dotAcc = 0;
+    }
     const t = this.texts.obtain();
     if (!t) return;
     t.total = amount;

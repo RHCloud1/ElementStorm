@@ -3,6 +3,7 @@
 //   2. 九个起始技能每一次升级：卡上第一行都是「每次 / 每秒伤害 A → B ▲x%」，B 比 A 大；整张卡没有小数、没有写到一半被截断的伤害行
 //   3. 卡上写的数 = 战斗里飘出来的数：升级前后各打一只没有抗性的史莱姆，飘字 = 卡上的 A 和 B（乘了元素之力、研修）
 //   4. 「打死小怪 N 下」：真的打 N 下就死，N - 1 下死不了
+//      中毒、灼烧一跳太小的先攒着，飘出来的数不小于 50，也不丢
 //   5. 元素之力、觉醒、新技能、生命水晶的写法；主角挨打飘红字；暂停页写现在打多少和生命
 //   截图 num-cards-1/2.png、num-battle.png、num-pause.png
 // 用法（CI：tools/test/ci.sh）：node check-num-cards.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
@@ -95,6 +96,16 @@ try {
   });
   A(R.hit.card[0] === `每次伤害 ${R.hit.a} → ${R.hit.b} ▲27%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
   A(R.hit.k === R.hit.need && (R.hit.said === null || R.hit.said === R.hit.k), `打死小怪的下数是真的 ${JSON.stringify(R.hit)}`);
+
+  // 持续伤害：一跳 0.4（显示 4）攒够 50 才飘，加起来不丢
+  R.dot = await page.evaluate(() => {
+    const g = window.__G, C = g.combat, p = g.player; g.scene.pause();
+    const e = g.enemies.spawn('slime', p.x + 210, p.y, 100); e.speed = 0; const out = [];
+    for (const t of [...C.texts.active]) C.texts.release(t);
+    for (let i = 0; i < 40; i++) { C.showNumber(e.x, e.y, 0.4, '#a6d65a', true, false, e); for (const t of [...C.texts.active]) { if (t.owner === e.serial) out.push(+t.text); C.texts.release(t); } }
+    g.scene.resume(); return { out, left: e.dotAcc };
+  });
+  A(R.dot.out.length >= 2 && R.dot.out.every((n) => n >= 50) && Math.abs(R.dot.out.reduce((a, b) => a + b, 0) + R.dot.left * 10 - 160) <= 2, `持续伤害攒够再飘 ${JSON.stringify(R.dot)}`);
 
   // 5) 真的卡面
   await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('nova').level = 4; w.owned.get('laser').level = 2; g.upgrades.passives.set('power', 1); g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
