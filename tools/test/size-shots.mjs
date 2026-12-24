@@ -32,6 +32,7 @@ const CASES = [
   { name: '瘴气旋风 满级', id: 'tornado', ...MAX, fuse: 'poison+wind', multi: 3 },
   { name: '虚空龙卷 满级', id: 'tornado', ...MAX, fuse: 'void+wind', multi: 3 },
   { name: '暴风雨 满级', id: 'tornado', ...MAX, fuse: 'water+wind', multi: 3 },
+  { name: '极寒奇点 满级', id: 'voidorb', ...MAX, fuse: 'ice+void' },
 ];
 const PAGES = 3; // 三个页面同时跑（互不影响），整套约一分钟
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -78,7 +79,7 @@ const install = async () => {
   };
   F.run = (c) => {
     game.scene.stop('Hud');
-    gs().scene.restart({ stage: 1, main: c.id, trial: true, seed: 20261224 });
+    gs().scene.restart({ stage: 1, main: c.id, trial: true, seed: c.seed || 20261224 });
     F.t += 1000; game.scene.update(F.t, DT); game.scene.update((F.t += DT), DT);
     game.scene.stop('Hud');
     const g = gs(), p = g.player;
@@ -90,7 +91,7 @@ const install = async () => {
     w.level = c.lv;
     if (c.awaken) for (const t of routesOf(c.id)[0].tiers) w.awakenWith(t);
     if (c.fuse) { // 走游戏里的融合流程（暴风雨会换成新技能）
-      const q = pairByKey(c.fuse), mat = MAT[q.els.find((e) => e !== 'wind')];
+      const q = pairByKey(c.fuse), mat = MAT[q.els.find((e) => MAT[e] && MAT[e] !== c.id)];
       g.weapons.add(mat); g.weapons.fuse(c.id, mat, q);
       w = g.weapons.owned.get(q.result || c.id);
     }
@@ -145,7 +146,7 @@ const install = async () => {
     const chase = Math.round(lost / 5);
     const s = w.stats || {}, area = w.area ?? p.stats.areaMul;
     const r = c.id === 'flame' ? w.length : c.id === 'laser' ? s.range * (w.reach ?? 1) : c.id === 'chain' ? w.def.range * (w.reach ?? 1) : c.id === 'orbit' ? s.orbit * area * w.mod('orbitMul', 1)
-      : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
+      : c.fuse === 'ice+void' ? w.mod('horizonR', 0) * w.mod('iceRing', 0.35) * (1 + (area - 1) / 2) : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
     return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'), dps, chase, dead: foes.filter(([e]) => e.dead).length || undefined,
       clean: sum('c0') ? Math.round((sum('c1') / sum('c0')) * 100) : null, see: sum('m0') ? Math.round((sum('m1') / sum('m0')) * 100) : null, seeAll: Math.round((sum('a1') / sum('a0')) * 100) }, pic };
   };

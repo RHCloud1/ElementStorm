@@ -202,6 +202,9 @@ export class VoidOrb extends WeaponBase {
     b.vy = b.dirY * sp * 0.4;
     b.r = s.radius * player.stats.areaMul * this.mod('radiusMul', 1);
     if (this.mod('horizonR', 0) > 0) b.r = (this.mod('horizonR', 0) * player.stats.areaMul) / this.def.horizon; // 极寒奇点：视界半径 180
+    // 吸怪的半径 ÷ 外圈半径。冰环只跟着「范围」涨一半（范围 + 巨大化全满 155 → 131；负责人 12-24：「再稍微扩大一点…但又不是太大」）
+    const ring = this.mod('iceRing', 0), a = player.stats.areaMul;
+    b.grip = ring > 0 ? (ring * (1 + (a - 1) / 2)) / a : CORE;
     b.pull = s.pull * this.mod('pullMul', 1);
     b.dmg = s.damage * player.stats.damageMul;
     b.life = this.mod('lifeOverride', 0) || s.life * this.mod('lifeMul', 1);
@@ -236,11 +239,8 @@ export class VoidOrb extends WeaponBase {
     this.pool.release(b);
   }
 
-  // 吸怪的半径 ÷ 外圈半径
-  get grip() { return this.mod('iceRing', CORE); }
-
   // 怪的身体碰到黑洞实体（极寒奇点 = 冰环）了没有；h = 外圈半径
-  touches(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * this.grip + e.radius; }
+  touches(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * b.grip + e.radius; }
 
   // 小球展开成黑洞：一圈向外扩散的冲击环 + 闪光 + 展开音效（从这里开始吸 / 伤害 / 计寿命）
   open(b) {
@@ -255,7 +255,7 @@ export class VoidOrb extends WeaponBase {
     const h = b.r * this.def.horizon;
     const frost = this.mod('frostHole', false);
     combat.flash(b.x, b.y, h * 2.4, frost ? 0x4a7cff : 0x7a3cff, 0.7, 240);
-    combat.shockwave(b.x, b.y, frost ? h * this.grip * 1.1 : h * 1.25, frost ? 0x9fe9ff : this.fused ? this.palette.color : 0xb57aff);
+    combat.shockwave(b.x, b.y, frost ? h * b.grip * 1.1 : h * 1.25, frost ? 0x9fe9ff : this.fused ? this.palette.color : 0xb57aff);
     combat.burst(b.x, b.y, 0xe0c4ff, 10, 'spark', { speed: 300, life: 260, scale: 0.7 });
     Sound.play('hole');
     this.opened = (this.opened || 0) + 1; // 测试脚本读取
@@ -328,7 +328,7 @@ export class VoidOrb extends WeaponBase {
       const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
       const frost = !!this.mod('frostHole', false);
       let sunk = 0;
-      for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), near)) {
+      for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * b.grip + BIG), near)) {
         if (e.dead || e.airborne > 0 || !this.touches(b, e, h)) continue;
         const pull = e.elite || e.boss || e.def.flying ? pull0 : pull0 * voidMul; // 飞行怪（蝙蝠）只吃基础吸力（T-062）
         const dx = b.x - e.x;
@@ -358,7 +358,7 @@ export class VoidOrb extends WeaponBase {
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
         // 极寒奇点：越往里拖画得越小，像被吞进去（精英 / 首领不缩，看得见）
         if (frost && !e.boss && !e.elite) {
-          const in0 = h * CORE * 0.3, to = h * this.grip + e.radius;
+          const in0 = h * CORE * 0.3, to = h * b.grip + e.radius;
           const k = SINK_MIN + (1 - SINK_MIN) * Math.min(1, Math.max(0, (Math.hypot(e.x - b.x, e.y - b.y) - in0) / (to - in0)));
           if (k < 0.72) sunk++;
           enemies.sinkInto(e, k, k < 0.72 && sunk > SINK_NUMS);
@@ -429,7 +429,7 @@ export class VoidOrb extends WeaponBase {
       }
       // 冰环里累计停留冻结
       const h = b.r * this.def.horizon;
-      for (const e of this.ctx.grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), this._near)) {
+      for (const e of this.ctx.grid.queryCircle(b.x, b.y, Math.max(h, h * b.grip + BIG), this._near)) {
         if (e.dead || !this.touches(b, e, h)) continue;
         const t = (b.stay.get(e.serial) || 0) + dt;
         b.stay.set(e.serial, t);
@@ -454,7 +454,7 @@ export class VoidOrb extends WeaponBase {
       if (shards.length < 40) shards.push({ x: e.x, y: e.y, at: this.time });
     }
     this.frostBursts = this.frostBursts || [];
-    this.frostBursts.push({ x: b.x, y: b.y, at: this.time, r: h * this.grip });
+    this.frostBursts.push({ x: b.x, y: b.y, at: this.time, r: h * b.grip });
     if (this.frostBursts.length > 4) this.frostBursts.shift();
     combat.burst(b.x, b.y, 0x9fe6ff, 14, 'shard', { speed: 260, life: 420, scale: 0.22 });
   }
@@ -475,7 +475,7 @@ export class VoidOrb extends WeaponBase {
     const { grid, combat } = this.ctx;
     const k0 = this.mod('tightenK', 0.45);
     let n = 0;
-    for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), this._near)) {
+    for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * b.grip + BIG), this._near)) {
       if (e.dead || e.boss || e.airborne > 0 || !this.touches(b, e, h)) continue;
       const k = k0 * (e.ccMul ?? 1);
       e.x += (b.x - e.x) * k;
