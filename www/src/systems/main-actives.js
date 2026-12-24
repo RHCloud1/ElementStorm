@@ -179,14 +179,16 @@ export const EFFECTS = {
       const p = A.gs.player, q = A.q, t = s.t, f = cl(t * 6) * cl((A.act.dur - t) * 3);
       P.save().translate(p.x, p.y + 6);
       P.glow(0, 0, 105, '#ff5a14', 0.62 * f).glow(0, -8, 62, '#ffb23c', 0.5 * f);
-      P.arc(0, 26, 46, t * 3, 4.4, 9, '#ff7a22', 0.7 * f, 0.42);
-      const n = q > 0.8 ? 16 : q > 0.5 ? 10 : 6;
-      for (let j = 0; j < n; j++) {
-        const u = frac(t * (1.3 + prand(j) * 0.7) + prand(j + 7)), a = j * 2.4 + t * 1.4, r = 34 + 10 * prand(j + 3);
-        const x = r * cos(a), y = 20 + r * 0.45 * sin(a) - u * 74, h = 26 * (1 - u) + 6;
-        P.ribbon((k) => [x + 7 * sin(k * 5 + t * 9 + j) * k, y - h * k], 15 * (1 - u) + 3, j % 3 ? '#ff6a1c' : '#ffc04a', f * sin(PI * cl(u + 0.08)) * 0.9, 8);
-      }
       P.restore();
+      // 火从脚下一圈往上烧，把人裹住：用喷火那套火焰序列帧竖起来，后面几道画在人背后，前面几道矮一点、半透明，看得见人
+      const n = q > 0.5 ? 9 : 6;
+      for (let j = 0; j < n; j++) {
+        const a = (j / n) * TAU + 0.35, back = sin(a) < 0.25;
+        const h = (back ? 118 + 26 * prand(j) : 62 + 14 * prand(j)) * (0.55 + 0.45 * f) * (1 + 0.07 * sin(t * 11 + j * 2));
+        P.art.image('fire-stream', p.x + 30 * cos(a), p.y + 30 + 11 * sin(a), back ? DEPTH.player - 0.5 : DEPTH.player + 1.5, true, back ? 'armor-back' : 'armor-front')
+          .setFrame((floor(t * 30) + j * 7) % 24).setOrigin(0, 0.5).setRotation(-PI / 2 + 0.3 * cos(a))
+          .setDisplaySize(h, back ? 74 : 50).setAlpha((back ? 0.95 : 0.6) * f);
+      }
     },
   },
 
