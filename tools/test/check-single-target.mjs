@@ -216,7 +216,7 @@ try {
     for (let f = 0; f < 30 * 24; f++) { B.step(1); e.x = e.homeX; e.y = e.homeY; e.kbX = 0; e.kbY = 0; } // 木桩钉在贴身位置（三段全中）
     return { pulse: g.stats.pulse, damage: g.stats.damage, dps: +(sum / 24).toFixed(2), hits };
   });
-  A(R.earth.pulse === 2.4 && R.earth.damage === 27, `纯土 2.4 秒 / 每击 27 ${JSON.stringify(R.earth)}`);
+  A(R.earth.pulse === 2.4 && R.earth.damage === 54, `纯土 2.4 秒 / 每击 54（ES-BAL-13：27 → 54） ${JSON.stringify(R.earth)}`);
 
   // ---------- 5) 电帧耗时：改前（融合表）/ 改后（纯电表），同一后期密集场景 ----------
   const perf = async (old) => {

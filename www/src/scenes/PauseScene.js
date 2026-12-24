@@ -349,7 +349,7 @@ export class PauseScene extends Phaser.Scene {
     } else {
       const max = inst.level >= 5;
       tag = `${elName(el)} · Lv.${inst.level}${max ? ' 满级' : ''}`;
-      const l5 = def.levels && def.levels[4] && def.levels[4].desc;
+      const T = def.pureLevels || def.levels, l5 = T && T[4] && T[4].desc;
       desc = def.desc + (max && l5 && l5 !== def.desc ? `\n满级：${l5}` : '');
     }
     // 本局贡献：记账里这个技能来源（融合后用融合名，融合前的贡献留在原来源）
