@@ -5,6 +5,7 @@ import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
+import { numTotal } from '../core/num.js';
 import { STAR_RULES, starText } from '../config/stages.js';
 import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
@@ -268,7 +269,7 @@ export class GameOverScene extends Phaser.Scene {
     const layer = [];
     const shade = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.95).setOrigin(0, 0).setInteractive();
     layer.push(shade);
-    const k = (n) => (n >= 10000 ? `${(n / 10000).toFixed(1)} 万` : String(Math.round(n)));
+    const k = numTotal; // 伤害合计也按显示的数写（ES-NUM-02）
     const lines = [];
     lines.push(['本局战报', 'title']);
     if (r.resumed) lines.push(['（继续上一局：只统计恢复之后的部分）', 'dim']);
@@ -283,7 +284,7 @@ export class GameOverScene extends Phaser.Scene {
       lines.push([reacts.slice(0, 8).map(([n, c]) => `${n} ${c}`).join('　'), 'row']);
     }
     lines.push(['受到的伤害', 'sub']);
-    lines.push([`碰撞 ${r.taken.contact}　弹幕 ${r.taken.shot}　Boss 技能 ${r.taken.skill}${r.taken.other ? `　其他 ${r.taken.other}` : ''}（${r.taken.hits} 次）`, 'row']);
+    lines.push([`碰撞 ${k(r.taken.contact)}　弹幕 ${k(r.taken.shot)}　Boss 技能 ${k(r.taken.skill)}${r.taken.other ? `　其他 ${k(r.taken.other)}` : ''}（${r.taken.hits} 次）`, 'row']);
     if (r.forms.length) {
       lines.push(['觉醒形态', 'sub']);
       for (const f of r.forms) lines.push([f, 'row']);

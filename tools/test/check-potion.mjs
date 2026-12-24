@@ -47,7 +47,11 @@ const look = () => page.evaluate(() => {
   return { n: g.potions.n, lv: { ...g.potions.lv }, wait: g.potions.wait > 0, on: g.potions.on, pending: g.xp.pending, hp: p.hp, max: p.stats.maxHp, taken: p.stats.takenMul,
     card: sc.isActive('LevelUp'), paused: sc.isPaused('Game'), btn: h.potBtn.visible, grow: h.growBtn.visible, num: h.potNum.text };
 });
-const step = (ms = 160) => page.waitForTimeout(ms);
+// 等一会儿，并且至少过 3 帧：测试机慢的时候 160 毫秒还不到一帧，按钮还没亮出来就点了
+const step = async (ms = 160) => {
+  await page.waitForTimeout(ms);
+  await page.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
+};
 // 真的用鼠标点 HUD 上的按钮
 const tap = async (key) => {
   const at = await page.evaluate((key) => { const b = window.__ES.scene.getScene('Hud')[key], r = window.__ES.canvas.getBoundingClientRect(); return [r.left + (b.x / 720) * r.width, r.top + (b.y / 1280) * r.height]; }, key);
@@ -139,6 +143,7 @@ try {
   R.shop.cards = await page.evaluate(() => window.__ES.scene.getScene('LevelUp').choices.map((c) => `${c.name}｜${c.desc}`));
   await page.screenshot({ path: `${out}/potion-cards.png` });
   A(R.shop.cards.length === 3 && R.shop.cards[2].startsWith('先留着'), `两张属性卡 + 先留着 ${JSON.stringify(R.shop.cards)}`);
+  A(R.shop.cards[0].includes(`最大生命 ${Math.round(R.shop.max * 10)} → ${Math.round(R.shop.max * 10.5)}`) && R.shop.cards[1].includes('受到的伤害 -2%\n') && !/[+-]0%/.test(R.shop.cards.join('')), `属性卡写换前换后的数 ${JSON.stringify(R.shop.cards)}`);
   await pick(0);
   await page.waitForFunction(() => window.__ES.scene.isActive('LevelUp'), null, { timeout: 15000, polling: 60 }); // 还剩 1 个：接着开
   R.shop.one = await look();

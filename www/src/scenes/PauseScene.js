@@ -28,6 +28,8 @@ import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
+import { nowNumber, newAbility } from '../systems/skill-numbers.js';
+import { num } from '../core/num.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const X0 = 36;
@@ -61,7 +63,7 @@ export class PauseScene extends Phaser.Scene {
     // 页头：地图 · 时间，「战斗暂停」
     this.add.image(cx, 100, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.6, 1.3).setAlpha(0.12);
     const where = gs && gs.stage ? (gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
-    this.add.text(cx, 50, `${where}  ·  ${gs && gs.run ? formatTime(gs.run.time) : ''}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#c9d4ee' }).setOrigin(0.5);
+    this.add.text(cx, 50, `${where}  ·  ${gs && gs.run ? formatTime(gs.run.time) : ''}${gs && gs.player ? `  ·  生命 ${num(gs.player.hp)} / ${num(gs.player.stats.maxHp)}` : ''}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#c9d4ee' }).setOrigin(0.5);
     this.add.text(cx, 108, '战斗暂停', { fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: GOLD })
       .setOrigin(0.5).setPadding(20).setShadow(0, 0, '#d9a15a', 16, false, true);
 
@@ -349,9 +351,12 @@ export class PauseScene extends Phaser.Scene {
     } else {
       const max = inst.level >= 5;
       tag = `${elName(el)} · Lv.${inst.level}${max ? ' 满级' : ''}`;
-      const l5 = def.levels && def.levels[4] && def.levels[4].desc;
+      const l5 = newAbility(def.levels && def.levels[4] && def.levels[4].desc); // 只写新能力，数值下面有
       desc = def.desc + (max && l5 && l5 !== def.desc ? `\n满级：${l5}` : '');
     }
+    // 现在打多少（和战斗里飘的数字同一套，ES-NUM-02）
+    const now = nowNumber(gs, inst);
+    if (now) desc += `\n${now.text}　打死一只小怪约 ${now.kill}`;
     // 本局贡献：记账里这个技能来源（融合后用融合名，融合前的贡献留在原来源）
     const sum = gs.combat && gs.combat.ledger ? gs.combat.ledger.summary() : { rows: [] };
     const row = sum.rows.find((r) => r.name === skillLabel(inst));

@@ -218,7 +218,7 @@ export const WEAPONS = {
       { damage: 40, cooldown: 2.4, count: 1, radius: 88,  ground: 2.5, desc: '伤害 +8，燃烧地面持续更久' },
       { damage: 44, cooldown: 2.3, count: 2, radius: 92,  ground: 2.5, desc: '陨石 +1' },
       { damage: 54, cooldown: 2.1, count: 2, radius: 104, ground: 3.0, desc: '伤害 +10，爆炸范围扩大' },
-      { damage: 66, cooldown: 1.9, count: 3, radius: 116, ground: 3.5, desc: '陨石 +1，燃烧地面持续 3.5 秒' },
+      { damage: 66, cooldown: 1.9, count: 3, radius: 116, ground: 3.5, desc: '陨石 +1，燃烧地面持续 3 秒半' },
     ],
   },
 

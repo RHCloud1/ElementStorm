@@ -2,12 +2,14 @@
 // 永久数值加成控制上限（每条最多 MAX_RANK 级，每级小幅），避免难度只看刷了多久。
 // 点数来源（试验值，REVIEW）：每个首通关卡 perClear 点 + 所有元素研究等级之和 × perResearchLv。
 // 每条线 desc(r) 是给玩家看的文字（r = 当前级数）；效果在 systems/talents.js。
+import { num } from '../core/num.js';
+
 export const MAX_RANK = 5;
 export const TALENT_POINTS = { perClear: 2, perResearchLv: 1 };
 
 export const TALENT_LINES = [
   { id: 'power', name: '力量', desc: (r) => `所有伤害 +${r * 3}%`, per: 0.03 },
-  { id: 'survival', name: '生存', desc: (r) => `最大生命 +${r * 10}`, per: 10 },
+  { id: 'survival', name: '生存', desc: (r) => `最大生命 +${num(r * 10)}`, per: 10 },
   { id: 'arcane', name: '奥术', desc: (r) => `技能冷却 -${r * 2}%`, per: 0.02 },
   { id: 'element', name: '元素', desc: (r) => `增伤反应（融化 / 蒸发 / 传导 / 碎裂）伤害 +${r * 4}%`, per: 0.04 },
   { id: 'explore', name: '探索', desc: (r) => `经验拾取范围 +${r * 10}%`, per: 0.1 },

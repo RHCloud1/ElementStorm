@@ -127,7 +127,7 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   A(ld && ld.kind === 'break' && cr && cr.need === 3 && cr.have === 1 && cr.gap === 2 && !ld.afford, `[${w}] Lv10 第二次突破：结晶 3、持有 1、差 2（${JSON.stringify(ld && ld.cost)}）`);
   A(ld && ld.sources.length === 1 && ld.sources[0].key === 'crystal' && ld.sources[0].minute === F.crystal && F.crystal === 10, `[${w}] 结晶首次产出 ${F.crystal} 分钟（读配置）（${JSON.stringify(ld && ld.sources)}）`);
   const l11 = r.lv11 && r.lv11.detail;
-  A(l11 && l11.lines[0] && l11.lines[0].name === '灼烧持续' && l11.lines[0].before === '3.06 秒' && l11.lines[0].after === '3.12 秒', `[${w}] Lv11 → Lv12 特性前后值（${JSON.stringify(l11 && l11.lines)}）`);
+  A(l11 && l11.lines[0] && l11.lines[0].name === '灼烧持续' && l11.lines[0].before === '+2%' && l11.lines[0].after === '+4%', `[${w}] Lv11 → Lv12 特性前后值（${JSON.stringify(l11 && l11.lines)}）`);
   const md = r.max && r.max.detail;
   A(md && md.kind === 'break' && !md.enabled && md.reason && md.reason.includes('演出') && md.sources[0] && md.sources[0].key === 'heart' && md.sources[0].minute === F.heart, `[${w}] 满级：最终突破禁用、写原因、风暴之心来源（${JSON.stringify(md && { reason: md.reason, sources: md.sources })}）`);
   A(r.maxTap && r.maxTap.mat.heart === 9 && r.maxTap.br === 2, `[${w}] 最终突破点确认不扣风暴之心`);

@@ -14,7 +14,7 @@ export const CHARACTERS = {
     name: '雷行者', color: HEX.thunder, icon: '雷', forSale: true, // D17：晶核招募（旧：unlock { stage: 1 }，旧档迁移时按它补成已拥有）
     robe: { hue: 218, sat: 1, light: 1.12 },                          // 袍子颜色（systems/hero-art.js），等单独原画
     brief: ['跑动攒电，满了就', '超载：出招更快，', '还自动劈雷'], // 商城卡片用的短介绍（手动分行，每行最多 9 个字）
-    desc: '移动积累电能，满了进入超载：技能冷却 -25%，每 0.5 秒向附近敌人劈一道闪电，持续 5 秒。移速 +8%',
+    desc: '移动积累电能，满了进入超载：技能冷却 -25%，每秒向附近敌人劈两道闪电，持续 5 秒。移速 +8%',
     resource: { name: '电能', max: 100 },
     perPx: 1 / 12, overload: 5, cdMul: 0.75, boltEvery: 0.5, boltRange: 320, boltDmg: 14, boltPerLevel: 0.15, speedMul: 1.08,
   },

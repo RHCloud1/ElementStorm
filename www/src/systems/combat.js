@@ -18,6 +18,7 @@ import { Ledger, skillLabel } from './ledger.js';
 import { CombatEvents } from './events.js';
 import { Settings } from './settings.js';
 import { rand, fxRand } from '../core/rng.js';
+import { num } from '../core/num.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const CRIT_COLOR = '#fff3a0';
@@ -33,6 +34,8 @@ const FLASHES_PER_FRAME = 6; // T-023：每帧最多新开几个小光斑（重�
 const FLASH_RESERVE = 8;   // T-023：光斑池留给大光斑的位置
 const REACTION_TEXT_GAP = 0.35;
 const BOSS_RESIST_FLOOR = 0.5;  // Boss 元素抗性下限（设计指导 v2 D10） // 同一种反应全屏飘字的最小间隔（秒）
+const HURT_COLOR = '#ff6b5e'; // 主角挨打
+const DOT_POP = 5; // 持续伤害攒够这么多（显示 50）才飘一次：刚中毒 / 刚点着时一跳只有零点几
 const RESIST_NOTE = { name: '抵抗', css: '#a8a4c8' };
 const REACTION_ID = new Map(Object.entries(REACTIONS).map(([id, r]) => [r, id])); // 反应对象 → id（事件总线用）
 const WEAK_NOTE = { name: '弱点', css: '#ffe066' };
@@ -251,7 +254,7 @@ export class Combat {
     }
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
-    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e);
+    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e, !!opts.small);
     if (e.hp <= 0) this.kill(e);
   }
 
@@ -278,6 +281,20 @@ export class Combat {
     this.enemies.release(e);
   }
 
+  // 主角挨打飘的红字（ES-NUM-02）。不和打怪的数字合并；数字池快满时照样出（主角的血最要紧）
+  showHurt(x, y, text) {
+    if (!Settings.numbers) return;
+    const t = this.texts.obtain();
+    if (!t) return;
+    t.total = 0;
+    t.owner = -1;
+    t.color0 = HURT_COLOR;
+    t.crit = true; // 当成暴击处理：别的数字不会并进来
+    t.setText('−' + text).setPosition(x, y).setColor(HURT_COLOR).setFontSize(30).setScale(1.25).setAlpha(1);
+    t.life = NUMBER_LIFE;
+    t.small = false;
+  }
+
   /**
    * @module M09
    * @feature ES-PERF-05
@@ -291,7 +308,8 @@ export class Combat {
    */
   // e（可选）：同一只怪 NUMBER_MERGE 秒内同颜色、同大小的数字合并成一个（设计指导 v2 §15，ES-PERF-05）——
   // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
-  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
+  // dot = 持续伤害的一跳（打到弱点时字号会放大，所以和 small 分开传）
+  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null, dot = small) {
     if (!Settings.numbers) return; // 设置：伤害数字关
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
     // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
@@ -300,12 +318,20 @@ export class Combat {
     const crowded = !crit && this.texts.size >= this.texts.max - NUMBER_RESERVE;
     if (alive && (m.life > NUMBER_LIFE - NUMBER_MERGE || crowded)) {
       m.total += amount;
-      m.setText(String(Math.max(1, Math.round(m.total))));
+      m.setText(num(m.total));
       if (!m.small) m.setScale(1.25);
       this.mergedNumbers++;
       return;
     }
     if (crowded) { this.numbersThrottled++; return; }
+    // 一跳太小的先攒着，够了再飘（负责人 12-24：不能小到 1 和 2）。攒的数不丢，合在下一次里；对象池复用时按 serial 清零
+    if (dot && !crit && e) {
+      if (e.dotOf !== e.serial) { e.dotOf = e.serial; e.dotAcc = 0; }
+      e.dotAcc += amount;
+      if (e.dotAcc < DOT_POP) return;
+      amount = e.dotAcc;
+      e.dotAcc = 0;
+    }
     const t = this.texts.obtain();
     if (!t) return;
     t.total = amount;
@@ -313,7 +339,7 @@ export class Combat {
     t.color0 = color;
     t.crit = crit;
     if (e && !crit) e.numText = t; // 暴击不覆盖这只怪的普通合并引用
-    t.setText(String(Math.max(1, Math.round(amount))) + (crit ? '!' : ''))
+    t.setText(num(amount) + (crit ? '!' : '')) // 显示 ×10 取整（ES-NUM-02，core/num.js）
       .setPosition(x + (fxRand() - 0.5) * 20, y)
       .setColor(color)
       .setFontSize(small ? 20 : crit ? 36 : 28)

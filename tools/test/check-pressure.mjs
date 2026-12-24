@@ -87,8 +87,9 @@ try {
   }
   // 连续重开
   for (let k = 0; k < 3; k++) {
-    await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.restartRun(); });
-    await page.waitForTimeout(300);
+    await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.run.__old = true; gs.restartRun(); });
+    // 重开要到下一帧才真的发生：等新的一局建好再布置（原来只等 300 毫秒，慢机器上九个技能装到了旧的那局，量到的是只有一个技能的新局）
+    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && !g.run.__old && g.player && g.weapons; }, null, { timeout: 20000 });
     await ready();
     await page.evaluate(SETUP);
     report.restarts.push(await page.evaluate(() => {
@@ -99,6 +100,7 @@ try {
       gs.enemies.releaseAll();
       for (let i = 0; i < 20; i++) gs.update(0, 33);
       return {
+        skills: gs.weapons.owned.size,
         children: gs.children.list.length,
         tweens: gs.tweens.getTweens ? gs.tweens.getTweens().length : null,
         timers: gs.time._active ? gs.time._active.length : null,
@@ -118,6 +120,7 @@ A(T260.fx && T260.fx.merged > 0 && ((T260.dropsBy || {}).damageTexts || 0) < 100
 // 敌方子弹丢弃只记录（上限 64 发是原有设定，和特效限量无关）
 const R0 = report.restarts[0];
 const R2 = report.restarts[2];
+A(report.restarts.length === 3 && report.restarts.every((r) => r.skills === 9), '每次重开后量的都是九个技能都装上的新局');
 A(R0 && R2 && R2.children <= R0.children * 1.05 + 20, `重开后显示对象不应逐局增长：${R0 && R0.children} → ${R2 && R2.children}`);
 A(R0 && R2 && (R2.hudChildren === null || R2.hudChildren <= R0.hudChildren + 5), 'HUD 对象不应逐局增长');
 

@@ -4,6 +4,7 @@ import { PLAYER_BASE, DEPTH, ATMOSPHERE } from '../config/game.js';
 import { Sound } from '../systems/sound.js';
 import { HEX } from '../config/palette.js';
 import { LIGHT } from '../config/elements.js';
+import { num } from '../core/num.js';
 import { artFor, PLAYER_CORE_OFFSET } from '../config/world-art.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -163,6 +164,7 @@ export class Player {
     this.hp -= amount;
     const bus = this.scene.bus;
     if (bus && bus.has('hurt')) bus.emit('hurt', { amount, kind, hp: Math.max(0, this.hp) });
+    if (this.scene.combat) this.scene.combat.showHurt(this.x, this.y - 44, num(amount)); // 挨了多少（ES-NUM-02）
     Sound.play('hurt');
     this.invuln = this.stats.invulnTime;
     this.sprite.setTint(0xff6666);
