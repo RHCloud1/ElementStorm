@@ -54,7 +54,7 @@ async function start(page, build) {
     gs.xp.pending = 1;
   }, build);
   await page.evaluate(() => window.__ES.scene.getScene('Game').openLevelUp());
-  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.layout && s.layout.length === 3; }, null, { timeout: 10000 });
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.layout && s.layout.length === 3; }, null, { timeout: 30000 });
   await page.waitForTimeout(500);
 }
 

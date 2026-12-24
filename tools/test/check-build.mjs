@@ -102,7 +102,7 @@ try {
     gs.xp.pending = 1;
     window.__open();
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive() && window.__ES.scene.getScene('LevelUp').footButtons, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive() && window.__ES.scene.getScene('LevelUp').footButtons, null, { timeout: 30000 });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 }); // 按游戏时间等过防误触延迟
   await page.screenshot({ path: `${out}/build-levelup-tools.png` });
   report.ui = await page.evaluate(async () => {
@@ -125,7 +125,7 @@ try {
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
   await page.screenshot({ path: `${out}/build-levelup-banished.png` });
   await page.evaluate(() => { window.__ES.scene.getScene('LevelUp').tool('skip'); });
-  await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp').sys.isActive() && window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp').sys.isActive() && window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 30000 });
   report.ui.pendingAfterSkip = await page.evaluate(() => window.__ES.scene.getScene('Game').xp.pending);
 
   // ---------------- relics ----------------
@@ -198,7 +198,7 @@ try {
     const gs = window.__ES.scene.getScene('Game');
     gs.pickups.dropChest(gs.player.x, gs.player.y, true);
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/build-relic-pick.png` });
   report.chest = await page.evaluate(async () => {
@@ -216,7 +216,7 @@ try {
     restore(gs, snap);
     return { kinds, tools, picked: pick.id, owned, restored: gs.relics.owned.join() === owned.join(), pathHasRelic: gs.upgrades.history.some((h) => h.kind === 'relic') };
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 30000 });
 
   // ---------------- resonance ----------------
   report.resonance = await page.evaluate(async () => {

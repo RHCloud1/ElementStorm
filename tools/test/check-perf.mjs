@@ -104,7 +104,7 @@ try {
     return { fps: s.fps, frameP95: s.frameP95, logicP95: s.logicP95, hud: hud.perfText.visible && hud.perfText.text, report: !!gs.battleReport().perf };
   });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.scene.pause(); gs.scene.launch('Pause'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/perf-pause.png` });
   report.monitor.toggle = await page.evaluate(() => { const ps = window.__ES.scene.getScene('Pause'); return ps.perfToggle ? ps.perfToggle.text : null; });

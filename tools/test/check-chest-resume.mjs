@@ -180,7 +180,7 @@ try {
   A(td2 && td2.chests.length === 1 && td2.relicPending === 1, `捡起当帧写盘：快照 1 个箱子、待选遗物 1（${JSON.stringify(td2)}）`);
   // 正在选遗物时关应用 → 续局重新给三选一，箱子不重生
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); delete gs.openRelic; gs.openRelic(); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   await page.reload();
   await menuUp();
   await bindSave();

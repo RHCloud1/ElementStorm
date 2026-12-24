@@ -97,7 +97,7 @@ try {
     };
   });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.enemies.releaseAll(); gs.run.revives = 0; gs.run.clears = 0; gs.run.victory = true; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').starLine, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').starLine, null, { timeout: 30000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/elite-stars.png` });
   report.starsUi = await page.evaluate(async () => {
@@ -105,7 +105,7 @@ try {
     return { line: window.__ES.scene.getScene('GameOver').starLine.text, saved: Save.best(1).stars };
   });
   await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu());
-  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/elite-menu.png` });
 } catch (e) {

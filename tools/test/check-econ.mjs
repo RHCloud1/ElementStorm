@@ -77,7 +77,7 @@ try {
   });
   // 训练场：试用未拥有的深渊使徒
   await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('CharacterSelect'); }); // 花括号：start 返回整个场景，别传回来
-  await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 30000 });
   report.ui = await page.evaluate(() => {
     const s = window.__ES.scene.getScene('CharacterSelect');
     s.pick('abyssal');

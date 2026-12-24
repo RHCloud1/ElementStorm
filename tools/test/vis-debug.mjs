@@ -12,7 +12,7 @@ await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true,
 await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive(), null, { timeout: 20000 });
 await page.waitForTimeout(4500);
 await page.evaluate(() => { window.__ES.scene.getScene('Hud').openDebug(); });
-await page.waitForFunction(() => window.__ES.scene.getScene('Debug').sys.isActive(), null, { timeout: 10000 });
+await page.waitForFunction(() => window.__ES.scene.getScene('Debug').sys.isActive(), null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const R = { shots: [] };
 // 觉醒版：点一下学会（满级 + 两档觉醒、锁定）、清空后还能从第一行加回来

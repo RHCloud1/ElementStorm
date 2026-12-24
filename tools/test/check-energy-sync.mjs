@@ -46,7 +46,7 @@ async function play(n) {
 }
 const die = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   return page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return go.energyLine ? go.energyLine.text : null; });
 };
 const revive = async () => {

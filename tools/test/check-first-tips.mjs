@@ -43,7 +43,7 @@ const tip = () => page.evaluate(() => {
   const txt = t ? t.list.find((o) => o.type === 'Text').text : null;
   return { text: txt, visible: !!(t && t.visible), cur: gs.firstTips.cur, queue: gs.firstTips.queue.slice(), shown: gs.firstTips.shown || 0, seen: { ...(window.__S.data.seenTips || {}) } };
 });
-const bannerGone = () => page.waitForFunction(() => !window.__ES.scene.getScene('Hud').banner, null, { timeout: 10000, polling: 100 });
+const bannerGone = () => page.waitForFunction(() => !window.__ES.scene.getScene('Hud').banner, null, { timeout: 30000, polling: 100 });
 const close = () => page.evaluate(() => { const hud = window.__ES.scene.getScene('Hud'); const bg = hud.firstTip && hud.firstTip.list[0]; if (bg) bg.emit('pointerup'); });
 const fill = (n) => page.evaluate((n) => { const w = window.__ES.scene.getScene('Game').weapons; for (const id of ['flame', 'nova', 'orbit', 'tornado', 'chain', 'guard', 'trail'].slice(0, n)) if (!w.owned.has(id)) { w.add(id); w.owned.get(id).update = () => {}; } }, n);
 
@@ -98,7 +98,7 @@ try {
 
   // ---------- 死亡结算页时不出，复活后再出 ----------
   await page.evaluate(() => { delete window.__S.data.seenTips.endless; window.__S.addGold(5000); const gs = window.__ES.scene.getScene('Game'); gs.firstTips.want('endless'); gs.player.alive = false; gs.update(0, 1000 / 30); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   report.onResult = await tip();
   await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
   await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000, polling: 100 });

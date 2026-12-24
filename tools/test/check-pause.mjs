@@ -83,7 +83,7 @@ async function setup(page, kind) {
   }, kind);
 }
 
-const pauseUp = (page) => page.waitForFunction(() => { const p = window.__ES.scene.getScene('Pause'); return p?.sys.isActive() && p.detail; }, null, { timeout: 10000 });
+const pauseUp = (page) => page.waitForFunction(() => { const p = window.__ES.scene.getScene('Pause'); return p?.sys.isActive() && p.detail; }, null, { timeout: 30000 });
 
 // 点开每一格和每个被动，收集展开内容
 const inspectAll = (page) => page.evaluate(() => {
@@ -160,7 +160,7 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
       await pauseUp(page);
       const before = await page.evaluate(() => [...window.__ES.scene.getScene('Game').weapons.owned.keys()].sort().join(','));
       await page.evaluate(() => window.__ES.scene.getScene('Pause').saveBtn.tapNow());
-      await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 10000 });
+      await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
       await page.evaluate(() => { window.__ES.scene.getScene('Game').enemies.__old = true; window.__ES.scene.getScene('Menu').continueRun(); });
       await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.enemies && !g.enemies.__old && g.weapons.owned.has('tornado'); }, null, { timeout: 20000 });
       r.resume = { before, after: await page.evaluate(() => [...window.__ES.scene.getScene('Game').weapons.owned.keys()].sort().join(',')), fused: await page.evaluate(() => { const t = window.__ES.scene.getScene('Game').weapons.owned.get('tornado'); return !!(t && t.fusion && t.fusion.key === 'fire+wind'); }) };

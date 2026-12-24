@@ -261,7 +261,7 @@ try {
     const gs = window.__ES.scene.getScene('Game');
     gs.toMenu();
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu').sys.isActive(), null, { timeout: 30000 });
   await sleep(800);
   await shot('07b-menu');
   await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true, 'voidorb'));

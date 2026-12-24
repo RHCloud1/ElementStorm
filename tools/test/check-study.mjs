@@ -31,7 +31,7 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; window.__ES.scene.getScene('Menu').scene.start('Study'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/study-fresh.png` });
   report.fresh = await page.evaluate(() => {

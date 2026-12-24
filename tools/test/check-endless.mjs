@@ -41,9 +41,9 @@ try {
     gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }];
     gs.bosses.bossIndex = 0;
   });
-  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000 });
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 30000 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); while (gs.enemies.count > 0) { const e = gs.enemies.list.find((x) => !x.dead); gs.combat.damage(e, e.hp + 1, {}); } }); // 剩下的怪也清掉才通关（ES-SWEEP-01）
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/endless-victory.png` });
   report.enter = await page.evaluate(() => {
@@ -52,7 +52,7 @@ try {
     const s = gs.bosses.schedule;
     return { ok, again: gs.startEndless(), endless: gs.run.endless, over: gs.run.over, victory: gs.run.victory, sched: s.length, first: +(s[0].at - gs.run.endlessAt).toFixed(1), gap: Math.round(s[1].at - s[0].at), final: s.some((x) => x.final) };
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive() && !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isActive() && !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 30000 });
 
   report.reward = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

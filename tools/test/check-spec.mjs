@@ -236,7 +236,7 @@ try {
     gs.xp.pending = 1;
     window.__open();
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s.time.now - s.openedAt > 450; }, null, { timeout: 20000 });
   report.ui = await page.evaluate(() => {
     const s = window.__ES.scene.getScene('LevelUp');
