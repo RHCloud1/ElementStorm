@@ -52,6 +52,7 @@ const start = async (id) => {
       lost: (e) => e.maxHp - e.hp,
       ring: (n, r, type = 'slime') => Array.from({ length: n }, (_, i) => window.T.mob(type, Math.cos((i / n) * 6.2832) * r, Math.sin((i / n) * 6.2832) * r)),
     };
+    { const h = window.__ES.scene.getScene('Hud'), b = h.banner; if (b && b.setVisible) b.setVisible(false); else if (Array.isArray(b)) b.forEach((x) => x.setVisible(false)); } // 关卡横幅别挡着效果
     window.T.clear();
     window.T.quiet(true);
     window.T.go(0.05);
@@ -166,6 +167,10 @@ try {
     return { bare, touch, shot, burn: L.filter((e) => e.burnTime > 0).length, out: d1.filter((d, i) => d > d0[i] + 6).length, closer: d1.filter((d, i) => d < d0[i] - 4).length };
   });
   await shot('fire');
+  for (const [k, sec] of [['fire-solo1', 0.5], ['fire-solo2', 1.3]]) { // 没有怪的时候，看火甲本身
+    await page.evaluate((sec) => { const { A, go, clear, g } = window.T; clear(); for (const t of [...g.combat.texts.active]) g.combat.texts.release(t); A.trigger(); go(sec); }, sec);
+    await shot(k);
+  }
   A(R.armor.bare > 0 && R.armor.touch === 0 && R.armor.shot > 0 && R.armor.burn >= 6 && R.armor.out === 8 && R.armor.closer === 0, `火甲：撞不掉血、子弹照疼、碰到的都点燃并往外炸 ${JSON.stringify(R.armor)}`);
 
   // ---- 水：朝怪多的一边，打湿往外推，首领被连拍 ----
