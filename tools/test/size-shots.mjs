@@ -4,7 +4,9 @@
 //   r      技能半径（像素，画布 720 × 1280；火是长度，光是射程）；n 场上旋风个数
 //   cover  技能画面盖住屏幕的比例（%，颜色差 > 24）；solid 盖得很实的比例（颜色差 > 90）。都给平均和最高
 //   dps    对这一屏靶子（48 只，每只 3000 血，每帧回满）每秒总共打掉多少血：缩放大小以后看强度掉了多少
-//   see    怪被技能盖住的地方，和背景的反差还剩几成（%，100 = 和没盖一样清楚）；seeAll 全部怪一起算
+//   chase  同样的怪放开来追、主角绕圈走时每秒总伤害（更像真打：怪会围过来）
+//   clean  怪站在技能画面里时，还是原来样子的像素占几成（%，颜色变化不超过 24；画在怪下面的特效不影响，盖在上面的会降低）
+//   see    怪被技能盖住的地方，和背景的反差还剩几成（%）；seeAll 全部怪一起算
 // 只看不断言；改动前后各跑一次来比。用法（check.yml，only=size-shots）：node size-shots.mjs [url] [outDir] → JSON + size-sheet.png（盖得最多的那一刻）
 /**
  * @module M03
@@ -97,7 +99,8 @@ const install = async () => {
     if (c.multi) g.upgrades.passives.set('multicast', c.multi);
     g.upgrades.recalcPlayer();
     let turn = 0;
-    g.inputCtl.getDirection = () => (c.id === 'trail' ? { x: Math.cos((turn += 1.5 / 60)), y: Math.sin(turn) } : { x: 0, y: 0 });
+    let pinned = true;
+    g.inputCtl.getDirection = () => (c.id === 'trail' || !pinned ? { x: Math.cos((turn += 1.5 / 60)), y: Math.sin(turn) } : { x: 0, y: 0 });
     const foes = [], x0 = p.x, y0 = p.y;
     for (const [k, r] of [120, 200, 280, 360, 440, 520].entries()) for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + (k % 2) * 0.39;
@@ -105,7 +108,8 @@ const install = async () => {
       if (e) { e.speed = 0; e.hp = e.maxHp = HP; foes.push([e, e.x, e.y]); }
     }
     let lost = 0;
-    g.events.on('update', () => { for (const [e, x, y] of foes) if (!e.dead) { e.x = x; e.y = y; e.kbX = e.kbY = 0; lost += Math.max(0, HP - e.hp); e.hp = HP; } });
+    g.events.on('update', () => { for (const [e, x, y] of foes) if (!e.dead) { if (pinned) { e.x = x; e.y = y; e.kbX = e.kbY = 0; } lost += Math.max(0, HP - e.hp); e.hp = HP; } });
+    draw(); // 镜头范围（worldView）要画过一次才对，不然屏幕里的怪会被当成在屏幕外藏起来
     tick(2.4);
     lost = 0;
     const heroes = new Set(Object.values(p).filter((o) => o && o.setVisible));
@@ -119,26 +123,31 @@ const install = async () => {
       tick(0.42);
       const base = shot(kind, ['ground']), fx = shot(kind, ['ground', 'fx']);
       const foe = shot(kind, ['ground', 'foe']), both = shot(kind, ['ground', 'fx', 'foe']);
-      let cover = 0, solid = 0, all = 0, m0 = 0, m1 = 0, a0 = 0, a1 = 0;
+      let cover = 0, solid = 0, all = 0, m0 = 0, m1 = 0, a0 = 0, a1 = 0, c0 = 0, c1 = 0;
       for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
         const i = (y * W + x) * 4, d = diff(fx, base, i), f = diff(foe, base, i);
         all++;
         if (d > 24) cover++;
         if (d > 90) solid++;
-        if (f > 24) { const v = Math.min(f, diff(both, fx, i)); a0 += f; a1 += v; if (d > 24) { m0 += f; m1 += v; } }
+        if (f > 24) { const v = Math.min(f, diff(both, fx, i)); a0 += f; a1 += v; if (d > 24) { m0 += f; m1 += v; c0++; if (diff(both, foe, i) <= 24) c1++; } }
       }
       let n = 0;
       if (c.id === 'tornado') for (const q of [w.pool, w.gale?.pool]) if (q) n += q.size;
       most = Math.max(most, n);
-      S.push({ cover: (cover / all) * 100, solid: (solid / all) * 100, m0, m1, a0, a1 });
+      S.push({ cover: (cover / all) * 100, solid: (solid / all) * 100, m0, m1, a0, a1, c0, c1 });
       if (cover > top) { top = cover; pic = thumb(draw()); }
     }
     const sum = (k) => S.reduce((s, x) => s + x[k], 0), avg = (k) => +(sum(k) / S.length).toFixed(1), max = (k) => +Math.max(...S.map((x) => x[k])).toFixed(1);
+    const dps = Math.round(lost / T);
+    pinned = false;
+    for (const [e] of foes) e.speed = 80;
+    tick(2.5); lost = 0; tick(5);
+    const chase = Math.round(lost / 5);
     const s = w.stats || {}, area = w.area ?? p.stats.areaMul;
     const r = c.id === 'flame' ? w.length : c.id === 'laser' ? s.range * (w.reach ?? 1) : c.id === 'chain' ? w.def.range * (w.reach ?? 1) : c.id === 'orbit' ? s.orbit * area * w.mod('orbitMul', 1)
       : c.id === 'guard' ? w.radiusOf(s.waves - 1) : (s.radius || 0) * area * w.mod('radiusMul', 1) * (c.id === 'voidorb' ? w.def.horizon : 1);
-    return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'), dps: Math.round(lost / T), dead: foes.filter(([e]) => e.dead).length || undefined,
-      see: sum('m0') ? Math.round((sum('m1') / sum('m0')) * 100) : null, seeAll: Math.round((sum('a1') / sum('a0')) * 100) }, pic };
+    return { row: { r: Math.round(r), ...(most ? { n: most } : {}), cover: avg('cover'), coverMax: max('cover'), solid: avg('solid'), solidMax: max('solid'), dps, chase, dead: foes.filter(([e]) => e.dead).length || undefined,
+      clean: sum('c0') ? Math.round((sum('c1') / sum('c0')) * 100) : null, see: sum('m0') ? Math.round((sum('m1') / sum('m0')) * 100) : null, seeAll: Math.round((sum('a1') / sum('a0')) * 100) }, pic };
   };
 };
 

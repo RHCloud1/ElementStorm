@@ -24,7 +24,7 @@ export function affixCount(stageN) {
 //   暗球固定一个黑洞（Codex 12-21：保持单黑洞），走冷却，卡上写 descCdBy 里的说法
 export const SKILL_AFFIX = { perSkill: 1, weight: 1.5 }; // weight：每个满级技能所有词缀卡加起来的抽卡权重（技能升级卡是 3）
 export const SKILL_AFFIXES = {
-  giant: { name: '巨大化', icon: '巨', css: '#ffd36b', desc: '范围 +30%', areaMul: 1.3 },
+  giant: { name: '巨大化', icon: '巨', css: '#ffd36b', desc: '范围 +15%，伤害 +10%', areaMul: 1.15, damageMul: 1.1 }, // 负责人 12-24：叠上范围后满级太大 1.3 → 1.15，补一点伤害
   charge: { name: '蓄能', icon: '蓄', css: '#ff9a6b', desc: '伤害 +45%，冷却 / 伤害间隔 +20%', damageMul: 1.45, cooldownMul: 1.2 },
   echo: { name: '回响', icon: '响', css: '#8fe6ff', desc: '每命中 3 次，追加一次 60% 伤害', every: 3, echoMul: 0.6 },
   copy: { name: '复制', icon: '复', css: '#c792ff', desc: '数量 +1', descCd: '冷却 / 伤害间隔 −20%', descCdBy: { voidorb: '黑洞消失后等待时间 −20%' }, countIds: ['orbit', 'tornado'], countAdd: 1, copyCdMul: 0.8, not: ['laser', 'vacuum'] },

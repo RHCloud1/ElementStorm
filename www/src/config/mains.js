@@ -19,8 +19,8 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'voidorb', route: 'offense', el: 'void', tag: '群体 · 吸引 · 百分比伤害', unlock: { stage: 1 },
     awaken: [
-      { name: '扩张奇点', desc: '黑洞范围 ×1.3，伤害 ×1.2', mods: { radiusMul: 1.3 }, dmgMul: 1.2 }, // 用户：暗只要一个，强化在范围和吸力
-      { name: '事件视界', desc: '吸力 ×1.6、持续 ×1.4、范围 ×1.15，伤害 ×1.4', mods: { pullMul: 1.6, lifeMul: 1.4, radiusMul: 1.15 }, dmgMul: 1.4 },
+      { name: '扩张奇点', desc: '黑洞范围 ×1.2，伤害 ×1.3', mods: { radiusMul: 1.2 }, dmgMul: 1.3 }, // 用户：暗只要一个，强化在范围和吸力
+      { name: '事件视界', desc: '吸力 ×1.6、持续 ×1.4、范围 ×1.1，伤害 ×1.6', mods: { pullMul: 1.6, lifeMul: 1.4, radiusMul: 1.1 }, dmgMul: 1.6 },
     ],
     // 设计指导 §2 暗的守势（框架，试验值；offer: false = 正式版先不出，测试面板可试）
     alt: { route: 'defense', offer: false, awaken: [
@@ -29,7 +29,7 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'flame', route: 'offense', el: 'fire', tag: '扇形 · 高频灼烧', unlock: { stage: 1 },
     awaken: [
-      { name: '烈焰长龙', desc: '火焰更长更宽（×1.3 / ×1.2），伤害 ×1.3', mods: { lengthMul: 1.3, angleMul: 1.2 }, dmgMul: 1.3 },
+      { name: '烈焰长龙', desc: '火焰更长更宽（×1.15 / ×1.2），伤害 ×1.3', mods: { lengthMul: 1.15, angleMul: 1.2 }, dmgMul: 1.3 },
       { name: '双向喷射', desc: '身后同时喷出第二道火焰，伤害 ×1.2', mods: { twinCone: true }, dmgMul: 1.2 },
     ],
     // 设计指导 §3 火守（试验值）
@@ -39,8 +39,8 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'nova', route: 'defense', el: 'water', tag: '范围 · 击退 · 潮湿', unlock: { stage: 2 },
     awaken: [
-      { name: '连绵潮汐', desc: '每轮多一道水波，范围 ×1.12，伤害 ×1.2', mods: { wavesAdd: 1, radiusMul: 1.12 }, dmgMul: 1.2 },
-      { name: '怒涛', desc: '击退 ×1.6、范围 ×1.08，伤害 ×1.6', mods: { knockMul: 1.6, radiusMul: 1.08 }, dmgMul: 1.6 },
+      { name: '连绵潮汐', desc: '每轮多一道水波，范围 ×1.08，伤害 ×1.2', mods: { wavesAdd: 1, radiusMul: 1.08 }, dmgMul: 1.2 },
+      { name: '怒涛', desc: '击退 ×1.6、范围 ×1.05，伤害 ×1.6', mods: { knockMul: 1.6, radiusMul: 1.05 }, dmgMul: 1.6 },
     ],
     // 设计指导 §2 水的攻势（框架）
     alt: { route: 'offense', offer: false, awaken: [
@@ -49,9 +49,9 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'chain', route: 'offense', el: 'thunder', tag: '远程 · 多目标弹跳', unlock: { stage: 2 },
     awaken: [
-      { name: '雷网', desc: '弹跳 +2，伤害 ×1.3', mods: { targetsAdd: 2 }, dmgMul: 1.3 },
+      { name: '雷网', desc: '弹跳 +2，伤害 ×1.4', mods: { targetsAdd: 2 }, dmgMul: 1.4 },
       // 用户 12-12：电的大招没看出效果；12-13：终极形态保留普通闪电，并随即召唤天雷
-      { name: '天雷', desc: '连锁闪电照常释放，每放一次随即从天上劈下 3 道天雷，每道都重新选目标：屏幕内有首领先劈首领，其次精英，再随机普通怪（范围伤害 + 感电）；另外每 0.6 秒还有一道天雷，伤害 ×1.2', mods: { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.2 },
+      { name: '天雷', desc: '连锁闪电照常释放，每放一次随即从天上劈下 3 道天雷，每道都重新选目标：屏幕内有首领先劈首领，其次精英，再随机普通怪（范围伤害 + 感电）；另外每 0.6 秒还有一道天雷，伤害 ×1.3', mods: { skyStrike: 0.6, skyPerCast: 3, skyRadius: 75, skyMul: 1.1 }, dmgMul: 1.3 },
     ],
     // 设计指导 §3 电守（试验值）
     alt: { route: 'defense', offer: true, awaken: [
@@ -60,8 +60,8 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'tornado', route: 'offense', el: 'wind', tag: '控制 · 击飞 · 吹开', unlock: { stage: 3 },
     awaken: [
-      { name: '风暴群', desc: '龙卷风 +1、变大 ×1.2，伤害 ×1.3', mods: { countAdd: 1, radiusMul: 1.2 }, dmgMul: 1.3 },
-      { name: '风暴眼', desc: '龙卷风更大（×1.35）、吹得更远，结束时分裂成两个小龙卷风继续推进，伤害 ×1.4', mods: { radiusMul: 1.35, pushMul: 1.3, split: true }, dmgMul: 1.4 }, // 用户：风的和普通区别不大
+      { name: '风暴群', desc: '龙卷风 +1、变大 ×1.1，伤害 ×1.7', mods: { countAdd: 1, radiusMul: 1.1 }, dmgMul: 1.7 },
+      { name: '风暴眼', desc: '龙卷风更大（×1.15）、吹得更远，结束时分裂成两个小龙卷风继续推进，伤害 ×1.8', mods: { radiusMul: 1.15, pushMul: 1.3, split: true }, dmgMul: 1.8 }, // 用户：风的和普通区别不大
     ],
     // 风的守势 · D25（负责人确认，T-076）：第一次觉醒就给主动「破阵风暴」（和副技能主动专精同一套按钮 / 冷却 / 教学），
     // 第二次只强化同一个按钮（持续 1.65 → 2 秒，冷却不变）。旧的自动路线「侧风 → 开路」只留给更新前开的局续玩（legacy）。
@@ -88,8 +88,8 @@ export const MAIN_WEAPONS = [
     ] } },
   { id: 'trail', route: 'offense', el: 'poison', tag: '走位 · 毒沼 · 易伤', unlock: { stage: 4 },
     awaken: [
-      { name: '蔓延毒沼', desc: '毒沼更宽、更持久（×1.3），伤害 ×1.3', mods: { radiusMul: 1.3, lifeMul: 1.3 }, dmgMul: 1.3 },
-      { name: '剧毒', desc: '毒沼再宽一点，伤害 ×1.8', mods: { radiusMul: 1.15 }, dmgMul: 1.8 },
+      { name: '蔓延毒沼', desc: '毒沼更宽（×1.15）、更持久（×1.3），伤害 ×1.4', mods: { radiusMul: 1.15, lifeMul: 1.3 }, dmgMul: 1.4 },
+      { name: '剧毒', desc: '毒沼再宽一点，伤害 ×2', mods: { radiusMul: 1.1 }, dmgMul: 2 },
     ],
     // 设计指导 §2 毒的守势（框架）：依赖走位，站桩收益低
     alt: { route: 'defense', offer: false, awaken: [
@@ -99,8 +99,8 @@ export const MAIN_WEAPONS = [
   { id: 'guard', route: 'defense', el: 'earth', tag: '防御 · 震地', unlock: { stage: 4 },
     awaken: [
       // 用户 12-13：震地范围太大 → 范围加成收紧（×1.3 → ×1.12、×1.15 → ×1.08），换成更频繁 / 更高伤害
-      { name: '山岳', desc: '震地范围 ×1.12、更频繁，伤害 ×1.4', mods: { quakeRadiusMul: 1.12, pulseMul: 0.75 }, dmgMul: 1.4 },
-      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 ×1.08，伤害 ×1.6', mods: { drAdd: 0.15, quakeRadiusMul: 1.08 }, dmgMul: 1.6 },
+      { name: '山岳', desc: '震地范围 ×1.08、更频繁，伤害 ×1.4', mods: { quakeRadiusMul: 1.08, pulseMul: 0.75 }, dmgMul: 1.4 },
+      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 ×1.05，伤害 ×1.6', mods: { drAdd: 0.15, quakeRadiusMul: 1.05 }, dmgMul: 1.6 },
     ],
     // 设计指导 §3 土攻（试验值）
     alt: { route: 'offense', offer: true, awaken: [

@@ -135,6 +135,7 @@ for (const id of IDS) {
               if (u.apply(pick(ch[0])) !== false) { gs.xp.pending--; P.picks++; }
             }
             gs.xp.pending = 0;
+            if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级变成血包（ES-POTION-01）：半血以下就喝
           }
           for (const k of marks) if (P.reach[k] === undefined && run.level >= k) P.reach[k] = +run.time.toFixed(1);
           if (P.firstFusion === null && [...w.owned.values()].some((i) => i.fusion)) P.firstFusion = +run.time.toFixed(1);

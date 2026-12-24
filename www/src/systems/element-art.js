@@ -9,7 +9,7 @@
  * @evidence docs/art/element-vfx.md 第一节，本地实机截图
  * @completed pending
  */
-import { DEPTH } from '../config/game.js';
+import { DEPTH, UNDER_FOES } from '../config/game.js';
 import { Settings } from './settings.js';
 import { FxPorts } from './fx-ports.js';
 import { FusionHues } from './fusion-hues.js';
@@ -56,7 +56,8 @@ export class ElementArt {
     // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
     this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
     // ES-VFX-23 · Codex · 后侧盘与光晕必须被黑芯遮住。
-    this.rear = scene.add.graphics().setDepth(DEPTH.projectile + 1.3).setBlendMode(Phaser.BlendModes.ADD);
+    // 负责人 12-24：黑洞外圈、旋风后半圈盖住了底下的怪 → 这一层挪到怪的下面（黑芯仍在最上面，照样遮住它）
+    this.rear = scene.add.graphics().setDepth(UNDER_FOES).setBlendMode(Phaser.BlendModes.ADD);
     this.body = scene.add.graphics().setDepth(DEPTH.projectile + 1.5);
     this.rim = scene.add.graphics().setDepth(DEPTH.projectile + 2).setBlendMode(Phaser.BlendModes.ADD);
     this.floorAdd = scene.add.graphics().setDepth(DEPTH.shadow + .55).setBlendMode(Phaser.BlendModes.ADD); // Claude：试映移植的地面 ADD 层（冰阵）
@@ -283,26 +284,31 @@ export class ElementArt {
     }
   }
 
-  // size / lineW：外圈风线用更大的半径、更细的线，叠在融合旋风外面
-  wind(s, c = GALE_WIND, size = 1, lineW = 4.5, g = this.rim) {
+  // 风线绕一圈：后半圈画在怪的下面（rear），前半圈细一些、淡一些画在怪的上面，怪看着在风里而不是被盖住（负责人 12-24）。
+  // s.dim：旋风多的时候整体调淡（Tornado.crowdDim）
+  wind(s, c = GALE_WIND) {
     const t = this.t;
-    const r = s.body.scaleY * 55 * size, h = (r / size) * 2.18;
-    const k = min(1,(s.maxLife-s.life)*4,s.life/.35);
+    const r = s.body.scaleY * 55, h = r * 2.18;
+    const k = min(1,(s.maxLife-s.life)*4,s.life/.35) * (s.dim ?? 1);
     const count = this.q > .5 ? 5 : 3;
     for (let i = 0; i < count; i++) {
       const f = (t * .83 + i/count) % 1, d = r * (.18 + f*.82);
       const x = s.body.x + r * .12*sin(t*5+f*6), y = s.body.y - f*h;
       const a = t*8 + i*2.4, alpha = sin(PI*f)*k;
-      g.lineStyle(lineW,c.band,alpha).beginPath();
+      let g = null;
       for (let j=0;j<=19;j++) {
-        const u = a+j*.23;
+        const u = a+j*.23, side = sin(u) > 0 ? this.rim : this.rear;
         const X=x+d*cos(u),Y=y+d*(.21*sin(u)-.34*cos(u)) - j*.8;
-        if (!j) g.moveTo(X,Y); else g.lineTo(X,Y);
+        if (side === g) { g.lineTo(X,Y); continue; }
+        if (g) g.lineTo(X,Y).strokePath();
+        g = side;
+        g.lineStyle(g === this.rim ? 3 : 4.5,c.band,g === this.rim ? alpha*.6 : alpha).beginPath().moveTo(X,Y);
       }
       g.strokePath();
       if (this.q > .5) {
         const X=x+d*cos(a),Y=y+d*(.21*sin(a)-.34*cos(a));
         const u=cos(a+1)*10,v=sin(a+1)*10;
+        g = sin(a) > 0 ? this.rim : this.rear;
         g.fillStyle(c.leaf,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X-v*.44,Y+u*.44);
         g.fillStyle(c.tip,alpha).fillTriangle(X-u,Y-v,X+u,Y+v,X+v*.28,Y-u*.28);
       }

@@ -56,6 +56,9 @@ export const DEPTH = {
   joystick: 100,
 };
 
+// 技能的大片光雾（旋风漏斗、黑洞外圈的光晕）画在这一层：在地面特效和经验之上、怪的下面，不挡住怪（负责人 12-24）
+export const UNDER_FOES = DEPTH.enemy - 2;
+
 // 玩家基础属性（被动道具、角色、天赋在此基础上加成）
 export const PLAYER_BASE = {
   radius: 24,
@@ -71,6 +74,7 @@ export const PLAYER_BASE = {
   critMul: 1.5,          // 暴击伤害倍数
   xpMul: 1,              // 经验获取倍数
   invulnTime: 0.5,       // 受伤后无敌秒数
+  takenMul: 1,           // 受到的伤害倍数（血包换的减伤，systems/potions.js）
   levelUpHeal: 0.2,      // 每次升级回复最大生命的比例（用户：每次升级给 20% 回血）
 };
 

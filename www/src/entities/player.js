@@ -146,6 +146,7 @@ export class Player {
   // 分开记进 this.taken（设计指导 §6：分开统计弹伤与碰撞伤，避免误判岩盾）
   takeDamage(amount, kind = 'other') {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
+    amount *= this.stats.takenMul;
     // 角色能力（寒霜骑士的霜甲，systems/character.js）：抵挡这次伤害
     if (this.charAbsorb && this.charAbsorb(amount, kind)) {
       this.invuln = this.stats.invulnTime;

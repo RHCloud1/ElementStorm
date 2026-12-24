@@ -114,6 +114,7 @@ async function runOne(id, seed, forced) {
         if (u.apply(pick(ch[0])) !== false) gs.xp.pending--;
       }
       gs.xp.pending = 0;
+      if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级变成血包（ES-POTION-01）：半血以下就喝
       sampleT += dt;
       if (sampleT >= 0.5) { sampleT = 0; nearLog.push({ t: +run.time.toFixed(2), n: near(100) }); dirLog.push({ t: +run.time.toFixed(2), free: freeDirs() }); }
     }

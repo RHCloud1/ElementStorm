@@ -2,6 +2,7 @@
 //   slots    在场技能满了 → 两个满级技能融合可腾出一格
 //   elements 累计元素满了 → 融合腾格也不会再出新元素（起始技能另算）
 //   spec     第一次出现专精卡 → 专精和融合共用卡位、一局有上限（选卡页关掉、游戏继续后才提示，不盖住卡）
+//   blink    第一次有怪瞬移到身边（雷灵 / 暗影）→ 带着光能提前看到落点、能照住它（ES-COUNTER-01）
 //   endless  第一次进无尽（独立 / 通关续战）→ 研修材料按坚持时长发放、结束时入账（开场横幅之后）
 // 规则：一次一条（排队）；游戏暂停（选卡 / 暂停 / 主动教学）时不出、已出的先藏起来；主动专精教学待播放时让它先；不暂停战斗、不强制合成。
 // T-057（Codex D20）：开场横幅、发现提示、结算页还在时也等；显示前再核一次容量（不成立就丢掉、不记已看）；
@@ -29,6 +30,7 @@ export const FIRST_TIPS = {
   elements: () => '本局元素已达上限\n融合后也不会出现新元素',
   spec: (gs) => `专精与融合共用选卡位\n本局最多选 ${gs.upgrades.capStatus().specs[1]} 项专精，选定后不可换`,
   endless: () => `无尽每 ${TIER_EVERY} 分钟获得材料\n本局结束时入账`,
+  blink: (gs) => `${gs.behaviors.blinkName}会瞬移到你身边\n带着光能先看到落点，还能照住它`,
 };
 
 // 显示前再核一次：容量类提示要条件还成立（累计满优先于在场满）
@@ -68,6 +70,7 @@ export class FirstTips {
       if (st.blocked === 'elements') this.want('elements');
       else if (st.blocked === 'slots') this.want('slots');
       if (gs.run.endless && gs.run.time - (gs.run.endlessAt || 0) >= ENDLESS_DELAY) this.want('endless');
+      if (gs.behaviors && gs.behaviors.blinkName) this.want('blink');
     }
     if (this.cur || !this.queue.length || gs.activeTip || !gs.player.alive || gs.run.over) return; // 主动专精教学先播；死亡那一帧不出
     const hud = gs.scene.get('Hud');

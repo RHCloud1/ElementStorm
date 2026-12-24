@@ -4,6 +4,7 @@
 //   add（rim，ADD 混合 = 试映的 'lighter'）/ normal（body，普通混合 = 'source-over'）；
 // glow（试映用径向渐变）改成 'glow' 贴图（中心亮、边缘透明，效果接近），由 ElementArt.image 复用对象。
 // 颜色可以写 '#rrggbb' 字符串或数字。只是表现，不参与判定。
+import { UNDER_FOES } from '../config/game.js';
 const { sin, cos, PI, hypot, max, min, sqrt } = Math;
 const cl = (x) => max(0, min(1, x));
 const COLOR_CACHE = new Map();
@@ -100,7 +101,8 @@ export class Pen {
   glow(x, y, r, c, a = 1) {
     if (a <= 0.004 || r <= 0) return this;
     const d = r * 2 * this.k;
-    this.art.image('glow', this.X(x, y), this.Y(x, y), this.depth, true, 'glow@' + this.depth).setTint(hex(c)).setDisplaySize(d, d).setAlpha(cl(a));
+    const z = this.layer === 'rear' ? UNDER_FOES : this.depth; // 后侧层的光晕跟着后侧层，画在怪的下面
+    this.art.image('glow', this.X(x, y), this.Y(x, y), z, true, 'glow@' + z).setTint(hex(c)).setDisplaySize(d, d).setAlpha(cl(a));
     return this;
   }
 

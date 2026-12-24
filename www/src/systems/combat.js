@@ -158,6 +158,8 @@ export class Combat {
       }
       // 土的特殊效果：打断突进（冰狼蓄力 / 冲刺、爆裂虫引信、雷灵瞬移计时）；融合 / 合成的土系技能也有
       if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('earth') && this.scene.behaviors) this.scene.behaviors.interrupt(e);
+      // 光的特殊效果：照住会瞬移的怪（ES-COUNTER-01，behaviors.expose）；融合后的光系技能也有
+      if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('light') && this.scene.behaviors) this.scene.behaviors.expose(e);
     }
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
     if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);

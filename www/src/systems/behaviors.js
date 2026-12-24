@@ -6,10 +6,13 @@
 //            T-082：蓄力时可冻结，控制期间蓄力暂停；冲刺中（e.dashing）免疫被动冻结 / 寒冷 / 减速 / 普通推拉（enemy-manager、status 处理），
 //            只有主动冰 / 主动风 / 土（地刺打断、磐心截停）能用 endDash() 终止，终止后不续跑
 //   blink    每 every 秒，离主角超过 minDist 时瞬移到主角身边 near 距离（落地 0.35 秒不造成碰撞伤害，给反应时间）
+//            光克制它（LIGHT_HOLD，config/enemies.js）：带着光系技能时提前 warn 秒亮出落点（地点定死，走开就躲得掉），
+//            落地后光束优先照它；被光照到 hold 秒内不能瞬移，选好的落点作废。土打中会重新计时
 // 控制（冻结 / 眩晕 / 浮空）期间行为计时暂停；致盲时由 enemy-manager 接管乱走。
 // enemy-manager 每帧对有 behavior 的敌人调用 steer() 得到移动方向和速度倍数；update() 处理敌方子弹和预警画面。
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { LIGHT_HOLD } from '../config/enemies.js';
 import { rand, fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -31,7 +34,10 @@ export class Behaviors {
     }
     this.tele = scene.add.graphics().setDepth(DEPTH.shadow);
     this._tele = [];
-    this.stats = { shots: 0, explosions: 0, dashes: 0, blinks: 0 }; // 测试脚本读取
+    this.lit = false;   // 主角带着光系技能（含融合）：会瞬移的怪提前亮出落点
+    this.litCheck = 0;
+    this.blinkName = null; // 这局第一次瞬移到身边的怪叫什么（首局提示用）
+    this.stats = { shots: 0, explosions: 0, dashes: 0, blinks: 0, aimed: 0, exposed: 0 }; // 测试脚本读取
   }
 
   // 生成时初始化（enemy-manager.spawn 调用）
@@ -45,6 +51,8 @@ export class Behaviors {
     e.dashing = false;  // T-082：正在冲刺（免疫被动控制）
     e.dashCut = false;  // 这次冲刺已被截停过（磐心每次冲刺只截一次）
     e.dashPX = null;    // 冲刺中上一帧移动后的位置（外力位移还原用）
+    e.litT = 0;         // >0：刚被光照到，不能瞬移
+    e.spotT = 0;        // >0：刚在亮出来的落点落地，光束优先照它（laser.pickTarget）
   }
 
   // 返回本帧的移动 { x, y（单位方向）, s（速度倍数）}
@@ -114,12 +122,17 @@ export class Behaviors {
         break;
       }
       case 'blink': {
-        if (cc) break;
-        e.bT -= dt;
-        if (e.bT <= 0 && d > b.minDist) {
-          e.bT = b.every * (0.85 + rand() * 0.3);
-          this.blink(e, b);
+        if (e.litT > 0) e.litT -= dt;
+        if (e.spotT > 0) e.spotT -= dt;
+        if (!cc) {
+          e.bT -= dt;
+          if (this.lit && e.bState === 0 && e.bT <= LIGHT_HOLD.warn && d > b.minDist) this.aimBlink(e, b);
+          if (e.bT <= 0 && (e.bState === 1 || d > b.minDist)) {
+            e.bT = b.every * (0.85 + rand() * 0.3);
+            this.blink(e, b);
+          }
         }
+        if (e.bState === 1 || e.litT > 0) this._tele.push(e);
         break;
       }
       default:
@@ -149,11 +162,47 @@ export class Behaviors {
     let did = false;
     if (b.type === 'charger' && e.bState !== 0) { this.endDash(e, 'earth'); e.bState = 0; e.bT = b.every; did = true; }
     else if (b.type === 'exploder' && e.bState === 1) { e.bState = 0; e.clearTint(); e.kbX *= 0.3; did = true; }
-    else if (b.type === 'blink' && e.bT < b.every * 0.5) { e.bT = b.every; did = true; }
+    else if (b.type === 'blink' && (e.bState === 1 || e.bT < b.every * 0.5)) { e.bState = 0; e.bT = b.every; did = true; }
     if (did) {
       this.stats.interrupts = (this.stats.interrupts || 0) + 1;
       this.combat.showReaction(e, { name: '打断', css: '#f0d29a' });
     }
+  }
+
+  /**
+   * 光克制瞬移（负责人 12-24）：被光系技能打中的雷灵 / 暗影 hold 秒内不能瞬移，已经亮出来的落点作废；光一直照着就一直不能瞬移。
+   * @module M04
+   * @feature ES-COUNTER-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只管 behavior.type === 'blink' 的小怪 / 精英；首领的瞬移（systems/bosses.js）不受影响；没带光系技能时和原来完全一样（随机数次序也一样）
+   * @depends M03/combat.hit, M03/laser.pickTarget, M05/LIGHT_HOLD
+   * @verify tools/test/check-light-counter.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  expose(e) {
+    const b = e.def.behavior;
+    if (!b || b.type !== 'blink') return;
+    const first = !(e.litT > 0);
+    e.litT = LIGHT_HOLD.hold;
+    e.bState = 0;
+    if (e.bT < LIGHT_HOLD.hold) e.bT = LIGHT_HOLD.hold;
+    if (first) {
+      this.stats.exposed++;
+      this.combat.showReaction(e, { name: '照住', css: '#ffe89a' });
+    }
+  }
+
+  // 选好落点并亮出来：地点这时候就定死，warn 秒后落在那里
+  aimBlink(e, b) {
+    const a = rand() * Math.PI * 2;
+    const r = b.near[0] + rand() * (b.near[1] - b.near[0]);
+    e.bX = this.player.x + Math.cos(a) * r;
+    e.bY = this.player.y + Math.sin(a) * r;
+    e.bState = 1;
+    e.bT = LIGHT_HOLD.warn;
+    this.stats.aimed++;
   }
 
   shoot(e, b, ux, uy) {
@@ -195,22 +244,37 @@ export class Behaviors {
     const p = this.player;
     const c = this.combat;
     c.burst(e.x, e.y, HEX.thunder, 8, 'spark', { speed: 200, life: 260, scale: 0.6 });
-    const a = rand() * Math.PI * 2;
-    const r = b.near[0] + rand() * (b.near[1] - b.near[0]);
     const ox = e.x;
     const oy = e.y;
-    e.x = p.x + Math.cos(a) * r;
-    e.y = p.y + Math.sin(a) * r;
+    if (e.bState === 1) { // 落点已经亮出来了：就落在那里，光束优先照它
+      e.x = e.bX;
+      e.y = e.bY;
+      e.bState = 0;
+      e.spotT = LIGHT_HOLD.spot;
+    } else {
+      const a = rand() * Math.PI * 2;
+      const r = b.near[0] + rand() * (b.near[1] - b.near[0]);
+      e.x = p.x + Math.cos(a) * r;
+      e.y = p.y + Math.sin(a) * r;
+    }
     e.kbX = 0;
     e.kbY = 0;
     e.harmlessT = Math.max(e.harmlessT, 0.35);
     if ((ox - e.x) ** 2 + (oy - e.y) ** 2 < 380 * 380) c.bolt(ox, oy, e.x, e.y, HEX.thunder, HEX.thunderCore, 0.35); // 从屏幕外瞬移过来的不画电弧（满屏都是线）
     c.burst(e.x, e.y, HEX.thunderCore, 8, 'spark', { speed: 200, life: 260, scale: 0.6 });
     this.stats.blinks++;
+    if (!this.blinkName) this.blinkName = e.def.name;
   }
 
   update(dt) {
     const p = this.player;
+    this.litCheck -= dt;
+    if (this.litCheck <= 0) {
+      this.litCheck = 0.3;
+      this.lit = false;
+      const owned = this.scene.weapons && this.scene.weapons.owned;
+      if (owned) for (const w of owned.values()) if (w.hasElement && w.hasElement('light')) { this.lit = true; break; }
+    }
     for (const s of this.shots) {
       if (s.life <= 0) continue;
       s.life -= dt;
@@ -249,6 +313,21 @@ export class Behaviors {
         g.fillCircle(e.x, e.y, b.radius);
         g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
         g.strokeCircle(e.x, e.y, b.radius * k);
+      } else if (b.type === 'blink') {
+        if (e.bState === 1) { // 要落在哪：一圈光，外圈越收越紧，合上的时候怪就到了
+          const k = 1 - Math.max(0, e.bT) / LIGHT_HOLD.warn;
+          const r = e.radius * 1.5;
+          g.fillStyle(HEX.light, 0.1 + 0.2 * k);
+          g.fillCircle(e.bX, e.bY, r);
+          g.lineStyle(3, HEX.light, 0.55 + 0.4 * k);
+          g.strokeCircle(e.bX, e.bY, r);
+          g.lineStyle(2, HEX.lightCore, 0.35 + 0.5 * k);
+          g.strokeCircle(e.bX, e.bY, r * (2.4 - 1.4 * k));
+        }
+        if (e.litT > 0) { // 被光照住：脚下一圈光，快到时间时变淡
+          g.lineStyle(2, HEX.light, 0.3 + 0.5 * Math.min(1, e.litT));
+          g.strokeCircle(e.x, e.y, e.radius * 1.35);
+        }
       }
     }
     this._tele.length = 0;

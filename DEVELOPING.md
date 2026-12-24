@@ -70,8 +70,10 @@
 5. **吸附不能负收益**：不能把远处的怪吸到主角脸上（吸的中心离主角远，被吸的怪不造成碰撞伤害）。
 6. **所有控制都乘韧性 `ccMul`**：精英 0.5、Boss 0.3、重型怪 0.5～0.8。击退还要乘 `kbResist`。
 7. **平衡**：范围越小伤害越高；后期主要追求「看着爽」，人和怪都厚、特效铺满；不能一个技能通吃；怪不要死在屏幕外；站着不动要会死；**一局最好不超过 15 分钟**（更久走无尽模式）；**Boss 抗性不低于 0.5**。
+   满级特效不能盖住怪：盖住半个屏幕的东西画在 `UNDER_FOES`（怪的下面），改大小先看 `docs/design-skill-size.md`。
 8. **不抄别的游戏的招牌技能**：机制可以参考（用户自己也会说「参考黑洞枪 / 玄冰阵」），名字和外观要做成自己的。
 9. 拿不准的设计**先做一版给用户看**，在汇报里写清楚你的理解。
+10. **每种怪的机制都要有克制它的办法**（负责人 12-24）：冰挡子弹、土打断突进、光照住瞬移怪（ES-COUNTER-01）。新做一种机制的怪，先想好哪种元素对付它，并写进开场提示。主线基调是**割草爽游 + 养成**。
 
 ## 4. 开发循环
 
@@ -190,7 +192,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   - `noTrait`：不施加元素特性。
   - `rawKnock`：击退已经按像素算好，不再乘元素击退倍率。
   - `stunMul`：土的眩晕倍数。
-- 范围：大小类（半径、宽度、特效）乘 `this.area`，射程 / 索敌距离乘 `this.reach`；冷却乘 `player.stats.cooldownMul`。`area` 按技能自己的 `def.areaGrow`（默认 1）吃「技能范围」加成，`reach` 只吃一半（`REACH_GROW`）。画特效也用 `w.area`，不要直接读 `player.stats.areaMul`，否则画面和判定对不上。
+- 范围：大小类（半径、宽度、特效）乘 `this.area`，射程 / 索敌距离乘 `this.reach`；冷却乘 `player.stats.cooldownMul`。两个现在是同一个数（12-24 起「法术范围」每级只加 5%，不再按技能打折）；要调某个技能满级多大，改它自己的基础半径 / 觉醒倍数，量法见 `docs/design-skill-size.md`。画特效也用 `w.area`，不要直接读 `player.stats.areaMul`，否则画面和判定对不上。
 - 只打看得见的怪：选目标用 `core/view.js` 的 `inView(player, e)`，往外飞 / 照的东西用 `edgeDist(ux, uy)` 截在屏幕边（负责人 12-24：还没看到怪就已经死了）。测试里的靶子也要摆在屏幕内（横向 ±360、纵向 ±640）。
 - 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
@@ -276,8 +278,23 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 刷怪位置：`config/enemies.js SPAWN`——贴着屏幕边外 60 像素刷（精英 90、首领 150），走远了超过 320 像素就挪回边上（`Spawner.edgePoint` / `recycle`）。
 - 敌情（ES-INTEL-01，`config/intel.js`）：主线每一局开头 90 秒 + 中段一波换成同一类怪（虫潮 / 重甲 / 突袭），开战前写在主界面和关卡卡片上。`applyIntel(stage, id)` 只换刷怪表，每秒总经验和原来一样；这一局是哪一类存在 `run.intel`（续局沿用）。这几段出来的小怪「怕」`INTEL[id].fit` 里的元素（`e.fears`，`combat.damage` 里 × `weak`，怪自己的抗性不低于 1 再乘；精英、首领不吃）。各地图出什么怪在 `CAST`。改完跑 `check-intel` 和 `balance.yml -f groups=intel`；调数时在 ids 里写 `voidorb.armor@weak=1.5@thick=2`，不改代码就能并排比几组数。
 - **会突进的怪**（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 20 秒不出，90 秒内场上最多 2 只、隔 8 秒一只，精英也不用它们（`DASH`，`Spawner.draw`）。负责人要求，新增这类怪时 `behavior.type` 要写对，`isDasher` 才认得。
+- 瞬移怪（雷灵、暗影）怕光（ES-COUNTER-01，`LIGHT_HOLD`）：带着光系技能时提前 0.9 秒亮出落点，落地后光束优先照它，被光照到 2 秒内不能再瞬移（`Behaviors.expose` / `aimBlink`）。第一次被贴身时出一次说明。
 - 通关：关底首领倒下后停止刷怪，**清完场上的怪才算通关**（`systems/sweep.js`，ES-SWEEP-01）；HUD 首领血条换成「剩下的敌人」。
 - 新怪要有元素抗性或弱点，并在开局横幅里预告。
+
+### 6.7b 技能学完以后的升级（血包，ES-POTION-01）
+- 没有别的卡可选（`upgrades.onlyPotions()`）时升级不弹窗，存进 `gs.potions`；玩家点按钮喝，或者点「强化」换生命上限 / 减伤。数值在 `config/upgrades.js POTION`。
+- 升级卡里再加新的种类时，记得它算不算「有得选」（`onlyPotions` 看的是候选里除了药水还有没有别的）。
+- **站着不动要会死**（设计红线）：改血包、生命上限、减伤之前先跑 `tools/test/balance-potion.mjs`（主角不动、只喝血包）。2026-12-24 的结果（秒，以前弹回血卡 → 有血包 → 再把 20 次强化全点满）：
+
+  | 场面 | 贴身流（火水冰土毒） | 远程流（电风水暗毒） |
+  |---|---|---|
+  | 第 3 关第 5 分钟 | 17 → 22 → 110（关底首领被打死，过关） | 23 → 34 → 58 |
+  | 第 7 关第 5 分钟 | 9 → 14 → 120 秒没死 | 8 → 60 → 109 |
+  | 无尽第 10 分钟 | 14 → 53 → 96 | 24 → 45 → 61 |
+
+  第 7 关那个 120 秒没死的是极端假设：第 5 分钟才 30 级左右，正常玩不可能已经攒出 20 次强化。每格只有一局，只看方向。
+- 机器人脚本自己处理升级的，要自己喝：`if (gs.potions && p.hp < p.stats.maxHp * 0.5) gs.potions.drink()`。
 
 ### 6.8 测试面板（只在测试版）
 - `scenes/DebugScene.js`，入口是 HUD 的「技」按钮。

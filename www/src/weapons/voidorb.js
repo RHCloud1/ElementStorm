@@ -9,7 +9,7 @@
 //   外观：快速旋转的紫色螺旋旋涡（vortex 贴图两层）+ 黑色球心 + 光子环；音效：展开 hole、持续低鸣 vortex、坍缩 implode。
 import { Pool } from '../core/pool.js';
 import { Sound } from '../systems/sound.js';
-import { DEPTH } from '../config/game.js';
+import { DEPTH, UNDER_FOES } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
 import { rand, fxRand } from '../core/rng.js';
@@ -42,7 +42,7 @@ export class VoidOrb extends WeaponBase {
       const b = {
         halo: add('glow', DEPTH.projectile, ADD),
         shade: add('glow', DEPTH.projectile),             // 视界范围压暗（普通混合的黑）
-        swirl: add('vortex', DEPTH.projectile + 1, ADD),  // 旋涡（紫）
+        swirl: add('vortex', UNDER_FOES, ADD),            // 旋涡（紫），画在怪的下面，不挡住外圈的怪
         swirl2: add('vortex', DEPTH.projectile + 1, ADD), // 旋涡内层（亮）
         core: add('glow', DEPTH.projectile + 2),          // 黑色球心（普通混合）
         ring: add('ring', DEPTH.projectile + 3, ADD),     // 飞行中的小球外环
