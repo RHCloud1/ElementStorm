@@ -28,7 +28,7 @@ export class SpecPrefScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     pageBackdrop(this);
     goldTitle(this, cx, 90, '觉 醒 预 选', 44);
-    this.add.text(cx, 146, `预选只改变排序：选中的觉醒在选卡页排最前面，不影响出现概率。\n每个技能满级后可以觉醒一次，两种里选一种；一局最多 ${RUN_CAPS.stage.specs} 个（无尽 ${RUN_CAPS.endless.specs} 个）。`, {
+    this.add.text(cx, 146, `预选只改变排序：选中的觉醒在选卡页排最前面，不影响出现概率。\n每个技能只能觉醒一次，两种里选一种；一局 ${RUN_CAPS.stage.specs} 个，无尽 ${RUN_CAPS.endless.specs} 个。`, {
       fontFamily: FONT, fontSize: '21px', color: CSS.uiDim, align: 'center', lineSpacing: 6,
     }).setOrigin(0.5);
     const back = this.add.text(20, 52, '‹ 返回', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim, padding: { x: 14, y: 10 } })

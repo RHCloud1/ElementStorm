@@ -128,7 +128,7 @@ try {
       const V = window.__vfx, g = window.__ES.scene.getScene('Game');
       for (let i = 0; i < 8; i++) V.foe(Math.cos(i) * 110, Math.sin(i) * 110, 1e9);
       const tor = V.weapon('tornado', 5); tor.update = () => {};
-      tor.specWith(V.specDef('tornado.active'));
+      g.setRules(1); tor.specWith(V.specDef('tornado.active')); // 老的主动专精写法，画面和主角按钮的破阵同一套
       const ok = g.actives.trigger();
       V.tick(12);
       return { triggered: ok, galeT: +g.actives.galeT.toFixed(2) };

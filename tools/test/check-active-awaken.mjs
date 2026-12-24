@@ -40,6 +40,7 @@ const start = async (data) => {
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && window.__ES.scene.getScene('Hud')?.sys.isActive(); }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
+    gs.setRules(1); // 起始觉醒给主动：只在 12-24 以前开的局里还有（ES-MAIN-01）
     gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.player.stats.maxHp = gs.player.hp = 1e7;
     gs.openActiveTip = (cfg) => { gs.__tip = cfg.key; gs.activeTip = null; }; // 只记教学排没排上，不真开
     window.__step = (n) => { for (let i = 0; i < n; i++) gs.update(0, 1000 / 30); };

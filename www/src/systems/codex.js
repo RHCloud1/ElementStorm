@@ -67,7 +67,7 @@ export const Codex = {
         for (const c of [SPECS[id], AWAKEN_B[id]]) {
           const m = marks.find(([, x]) => x.spec === c.key);
           out.push({
-            id: c.key, name: c.name, found: this.has(cat, c.key), hint: `${elName(c.el)} · 觉醒`,
+            id: c.key, name: c.name, found: this.has(cat, c.key) || (!!c.from && this.has(cat, c.from)), hint: `${elName(c.el)} · 觉醒`,
             sub: m ? `印记「${m[1].name}」：${this.has('marks', m[0]) ? '已点亮' : m[1].desc}` : null,
           });
         }

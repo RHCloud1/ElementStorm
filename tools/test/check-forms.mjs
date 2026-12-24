@@ -34,6 +34,7 @@ await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActi
 
 await page.evaluate(() => {
   const gs = window.__ES.scene.getScene('Game');
+  gs.setRules(1); // 两档觉醒 × 攻守路线：只在 12-24 以前开的局里还有（ES-MAIN-01）；新的觉醒在 check-main-rules
   gs.spawner.update = () => {};
   gs.bosses.update = () => {};
   gs.bosses.schedule = null;

@@ -120,7 +120,8 @@ try {
         const c = u.candidates().find((c) => c.kind === 'fusion' && [c.id, c.material].includes(id) && [c.id, c.material].includes(other));
         if (!c) { o.bad.push(`${other}：没有融合卡`); continue; }
         const elements0 = u.capStatus().elements[0];
-        if (!u.apply(c)) { o.bad.push(`${other}：融合没生效`); continue; }
+        u.apply(c);
+        if (![...w.owned.values()].some((i) => i.fusion === c.fusion)) { o.bad.push(`${other}：融合没生效`); continue; }
         const eaten = c.material === id || !!c.fusion.result, tag = `${other}→${c.fusion.name}`;
         if (eaten) o.eaten++; else o.host++;
         if (eaten !== !!w.kept) o.bad.push(`${tag}：留下 ${!!w.kept}，应该 ${eaten}`);

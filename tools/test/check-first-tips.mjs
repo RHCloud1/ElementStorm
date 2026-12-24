@@ -30,10 +30,11 @@ const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
-const start = async (data) => {
+const start = async (data, fresh = false) => { // fresh：还没按过主角按钮（ES-MAIN-01 那条提示才会出）；其余用例当作按过了，不让它插队
   await page.evaluate((data) => { const g = window.__ES.scene.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; window.__ES.scene.getScenes(true)[0].scene.start('Game', data); }, data);
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && g.firstTips && window.__ES.scene.getScene('Hud')?.sys.isActive(); }, null, { timeout: 20000, polling: 100 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.player.stats.maxHp = gs.player.hp = 1e7; });
+  if (!fresh) await page.evaluate(() => { window.__ES.scene.getScene('Game').actives.stats.uses = 1; });
 };
 // 游戏里走 sec 秒（实时循环在跑，这里额外手动推进，保证 FirstTips.update 被调到）
 const step = (sec) => page.evaluate((sec) => { const gs = window.__ES.scene.getScene('Game'); if (gs.scene.isPaused()) return; for (let i = 0; i < Math.round(sec * 30); i++) gs.update(0, 1000 / 30); }, sec);
@@ -52,6 +53,19 @@ try {
   await menuUp();
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; delete Save.data.seenTips; Save.flush(); });
 
+  // ---------- 主角按钮：开局 6 秒后还没按过就提示一次；先按过了就不提 ----------
+  await start({ stage: 1, main: 'laser' });
+  await step(7); await bannerGone(); await step(0.6);
+  report.mainPressed = await tip();
+  await start({ stage: 1, main: 'laser' }, true);
+  await step(3);
+  report.mainEarly = await tip();
+  await bannerGone();
+  await step(4);
+  report.main = await tip();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/first-tip-main.png` });
+  await close();
   // ---------- 新档：在场满 ----------
   await start({ stage: 1, main: 'laser' });
   report.before = await tip();
@@ -192,6 +206,9 @@ const DB = report.duringBanner || {};
 A(DB.banner && DB.text === null && DB.queue.includes('slots'), `开场横幅还在时不出、排着队（${JSON.stringify(DB)}）`);
 const S = report.slots || {};
 A(S.text === '技能栏已满\n按配方融合满级技能，腾出一格' && S.visible && S.seen.slots === 1, `在场满：Codex 文案两行（${S.text}）`);
+A(report.mainPressed && report.mainPressed.text === null && !report.mainPressed.seen.main, `按过主角按钮就不提示（${JSON.stringify(report.mainPressed)}）`);
+A(report.mainEarly && report.mainEarly.text === null, '刚开局不提示主角按钮');
+A(report.main && report.main.text === '主角技能自带主动按钮「扫光」\n右下角亮着就能按，越升级越强', `开局几秒后提示主角按钮（${report.main && report.main.text}）`);
 const ST = report.stale || {};
 A(ST.text === null && !ST.seen.slots && ST.queue.length === 0, `显示前复核：条件不成立丢掉、不记已看（${JSON.stringify(ST)}）`);
 const BO = report.both || {};
@@ -207,7 +224,7 @@ const H = report.specHook || {};
 A(H.queue && H.queue.includes('spec'), `出现专精卡 → 排队（${JSON.stringify(H)}）`); // scene.pause() 下一步才生效，暂停期间不出由下一条验证
 A(report.specWhilePaused && report.specWhilePaused.text === null, '选卡开着时不出');
 A(report.specWhileActiveTip && report.specWhileActiveTip.text === null && report.specWhileActiveTip.queue.includes('spec'), '主动教学待播时让它先');
-A(report.spec && report.spec.text === '专精与融合共用选卡位\n本局最多选 1 项专精，选定后不可换', `游戏继续后出专精提示（${report.spec && report.spec.text}）`);
+A(report.spec && report.spec.text === '满级技能可以融合，也可以觉醒\n本局最多觉醒 2 个，选定后不可换', `游戏继续后出专精提示（${report.spec && report.spec.text}）`);
 A(report.oneA && report.oneA.text && report.oneA.queue.length === 1, `一次一条（${JSON.stringify(report.oneA && { text: report.oneA.text, queue: report.oneA.queue })}）`);
 A(report.oneB && report.oneB.text && report.oneB.text !== report.oneA.text && report.oneB.queue.length === 0, `关掉一条才出下一条（${report.oneB && report.oneB.text}）`);
 A(report.endlessEarly && report.endlessEarly.text === null, '无尽开场横幅期间不出');

@@ -38,7 +38,6 @@ async function start(page, opts) {
   }, opts);
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); const h = window.__ES.scene.getScene('Hud'); return g?.sys.isActive() && g.weapons && h?.sys.isActive() && h.clearBtn; }, null, { timeout: 20000 });
   await page.evaluate(async (o) => {
-    const { ACTIVE_SPECS } = await import('./src/config/specs.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.spawner.update = () => {};
     gs.bosses.update = () => {};
@@ -57,7 +56,7 @@ async function start(page, opts) {
       gs.weapons.add(id);
       const inst = gs.weapons.owned.get(id);
       inst.level = 5;
-      inst.specWith(ACTIVE_SPECS[id]);
+      gs.actives.setMain(id); // 主角按钮换成冰 / 风的（ES-MAIN-01）
       gs.upgrades.recalcPlayer();
     }
   }, opts);

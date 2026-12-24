@@ -99,6 +99,12 @@ try {
     gs.codex.update(1);
     r.fusion = Codex.has('fusions', pair.key);
     r.route = Codex.has('routes', 'thunder.defense');
+    // 新规则的觉醒（ES-MAIN-01）：十八种，更新前点亮过的对应形态也算
+    const { specDef } = await import('./src/config/specs.js');
+    w.add('guard'); w.owned.get('guard').level = 5; w.owned.get('guard').specWith(specDef('guard.b')); w.owned.get('guard').peakEliteKills = 1;
+    gs.codex.update(1);
+    const list = Codex.entries('routes'), at = (id) => list.find((x) => x.id === id);
+    r.awaken = { n: list.length, guard: at('guard.b').found, old: at('chain.b').found, none: at('laser').found, mark: at('guard.b').sub };
     r.mark = Codex.has('marks', 'thunder.defense');
     r.relic = Codex.has('relics', 'glass');
     r.found = gs.codex.found.map((f) => f.cat + ':' + f.id);
@@ -191,6 +197,7 @@ A(P.reactionMul === 1.04, 'talents: 元素 1 级 → 增伤反应 ×1.04');
 const C = report.codex || {};
 A(C.before === false && C.conduct && C.bat, 'codex: 反应 / 怪物第一次发现');
 A(C.fusion && C.route && C.mark && C.relic, 'codex: 融合 / 形态 / 印记 / 遗物');
+A(C.awaken && C.awaken.n === 18 && C.awaken.guard && C.awaken.old && !C.awaken.none && /已点亮/.test(C.awaken.mark), `codex: 十八种觉醒，更新前点亮过的照算 ${JSON.stringify(C.awaken)}`);
 A(C.foundOnce && C.found && C.found.length >= 6, 'codex: 每项只记一次');
 A(C.hud && C.hud.startsWith('图鉴新发现'), 'codex: HUD 提示');
 A(C.progress && C.progress.found >= 1 && C.progress.total >= 30, 'codex: 融合图鉴进度');

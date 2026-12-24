@@ -85,6 +85,7 @@ export const SPECS = {
  * @feature ES-MAIN-01.c
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
+ * from = 对应的旧路线（config/mains.js routesOf 的 id）：图鉴里以前点亮过的照算
  * @contract 每个技能只能觉醒一次；甲乙看得出、玩起来都不一样，不是只换数字；键 = 技能 id + '.b'，存进快照
  * @depends M02/upgrades.specChoices, M03/WeaponBase.specWith
  * @verify tools/test/check-main-rules.mjs
@@ -93,55 +94,55 @@ export const SPECS = {
  */
 export const AWAKEN_B = {
   laser: {
-    name: '截光', el: 'light',
+    name: '截光', el: 'light', from: 'light.defense',
     desc: '每 0.22 秒自动打掉一颗快要打中你的子弹；怪贴到身边时光束先转过去打它，打完再回来，专注不丢',
     dmgMul: 1.4,
     mods: { guardRange: 150, guardTime: 0.6, guardEvery: 1.2, guardKeep: 1, guardMul: 1.5, interceptEvery: 0.22 },
   },
   voidorb: {
-    name: '事件视界', el: 'void',
+    name: '事件视界', el: 'void', from: 'void.offense',
     desc: '黑洞更大，多留四成时间，吸得更紧',
     dmgMul: 1.3,
     mods: { radiusMul: 1.15, pullMul: 1.3, lifeMul: 1.4 },
   },
   flame: {
-    name: '双向喷射', el: 'fire',
+    name: '双向喷射', el: 'fire', from: 'fire.offense',
     desc: '身后同时喷出第二道火焰，前后都烧',
     dmgMul: 1.3,
     mods: { twinCone: true },
   },
   nova: {
-    name: '聚流', el: 'water',
+    name: '聚流', el: 'water', from: 'water.offense',
     desc: '每轮第一道水波照常一整圈，后面的收成一道扇形大浪，冲向怪最多的一边，更远更疼，浪头再炸开；身后不再推怪',
     dmgMul: 1.4,
     mods: { surgeHalf: 0.6, surgeRange: 1.35, surgeMul: 1.6, crestBurst: 2.5, crestR: 60 },
   },
   orbit: {
-    name: '裂晶', el: 'ice',
+    name: '裂晶', el: 'ice', from: 'ice.offense',
     desc: '每 2 秒把一枚冰锥射向冻住的怪，穿过一路上的怪，碎成一片冰晶',
     dmgMul: 1.4,
     mods: { lanceEvery: 2, lanceRange: 320, lanceMul: 2.5, lancePierce: 1, fanCount: 7, fanLen: 220, fanMul: 0.8 },
   },
   chain: {
-    name: '蓄电', el: 'thunder',
+    name: '蓄电', el: 'thunder', from: 'thunder.defense',
     desc: '每次留一格电：怪一靠近立刻劈它，再沿着附近带电的怪跳一圈；2 秒没用上就劈远处的',
     dmgMul: 1.4,
     mods: { chargeStore: 1, chargeHold: 2, chargeGuard: 160, chargeMul: 1.6, chargeLoop: 1, chargeLoopRange: 220 },
   },
   tornado: {
-    name: '风暴群', el: 'wind',
+    name: '风暴群', el: 'wind', from: 'wind.offense',
     desc: '多一个龙卷风，都变大一成',
     dmgMul: 1.8,
     mods: { countAdd: 1, radiusMul: 1.1 },
   },
   guard: {
-    name: '断层', el: 'earth',
+    name: '断层', el: 'earth', from: 'earth.offense',
     desc: '第三次震地改成朝怪最多的一边推出一排石脊，末端隆起一座石峰重砸',
     dmgMul: 1.5,
     mods: { ridgeSegs: 3, ridgeStep: 70, ridgeR: 55, ridgeMul: 1.6, ridgeGap: 0.09, ridgeKnock: 170, ridgePeak: 4, ridgePeakR: 70 },
   },
   trail: {
-    name: '迟滞带', el: 'poison',
+    name: '迟滞带', el: 'poison', from: 'poison.defense',
     desc: '毒沼变黏：怪踩进去 0.4 秒就走不动，慢一半多',
     dmgMul: 1.5,
     mods: { mireDelay: 0.4, mireSlow: 0.55 },

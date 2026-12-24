@@ -37,6 +37,7 @@ try {
     gs.spawner.update = () => {};
     gs.openLevelUp = () => {};
     Save.data.seenActiveTips = {};
+    gs.setRules(1); // 主动专精只在 12-24 以前开的局里还有（ES-MAIN-01）；新规则的按钮在 check-main-actives
     const w = gs.weapons, u = gs.upgrades, A = gs.actives, p = gs.player;
     gs.run.endless = true; // D16：无尽两项专精（闯关只有一项，主动学了以后就没有第二个专精了）
     p.stats.maxHp = p.hp = 1e6;

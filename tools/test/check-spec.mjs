@@ -1,5 +1,5 @@
 // 九元素普通专精（ES-SPEC-01，Codex 单系进化第一稿 docs/art/single-evolution-v1.md）回归：
-//   候选：非起始技能满级 → 专精卡，和融合合成一张卡；起始技能不出专精卡；卡上带本局放弃的融合配方
+//   候选：任何技能满级（含主角技能）→ 两张觉醒卡（甲 / 乙，ES-MAIN-01 12-24 起），和融合合成一张卡；卡上带本局放弃的融合配方
 //   应用：只能一次；专精后退出融合候选（主体 / 材料都不行）；旧卡提交被拒；快照恢复
 //   机制：九个技能各自的专精效果（直接调用技能方法，不依赖 CI 帧率）
 //   界面：融合 / 专精组 → 专精卡 → 确认页（列出放弃的配方）→ 确认后生效
@@ -37,13 +37,13 @@ try {
     window.__open = gs.openLevelUp.bind(gs);
     gs.openLevelUp = () => {};
     const w = gs.weapons, u = gs.upgrades;
-    gs.run.endless = true; // D16：无尽两项专精，才能测「一个专精后另一个还出」；闯关一项的上限在 check-modes
-    w.owned.get('flame').level = 5; // 起始技能满级：只出觉醒，不出专精
+    gs.run.endless = true;
+    w.owned.get('flame').level = 5; // 主角技能满级：和别的一样，融合或觉醒
     for (const id of ['chain', 'nova']) { w.add(id); w.owned.get(id).level = 5; }
     const cands = () => u.candidates();
     const r = {};
     let c = cands();
-    r.specIds = c.filter((x) => x.kind === 'spec').map((x) => x.id).sort();
+    r.specIds = c.filter((x) => x.kind === 'spec').map((x) => x.spec.key).sort();
     r.fusions = c.filter((x) => x.kind === 'fusion').length;
     r.chainForfeits = (c.find((x) => x.kind === 'spec' && x.id === 'chain') || {}).forfeits || [];
     let grouped = null;
@@ -55,7 +55,7 @@ try {
     r.apply = u.apply(card);
     r.chainSpec = w.owned.get('chain').spec && w.owned.get('chain').spec.name;
     c = cands();
-    r.after = { fusions: c.filter((x) => x.kind === 'fusion').length, specIds: c.filter((x) => x.kind === 'spec').map((x) => x.id) };
+    r.after = { fusions: c.filter((x) => x.kind === 'fusion').length, chain: c.some((x) => x.kind === 'fusion' && (x.id === 'chain' || x.material === 'chain')), specIds: c.filter((x) => x.kind === 'spec').map((x) => x.spec.key).sort() };
     r.applyAgain = u.apply(card);
     r.history = u.history.some((h) => h.kind === 'spec');
     r.targetsAdd = w.owned.get('chain').mod('targetsAdd', 0);
@@ -226,7 +226,7 @@ try {
     for (let i = 0; i < 150 && !(ps.sys.isActive() && ps.detail); i++) await new Promise((res) => setTimeout(res, 100)); // 慢的机器要隔好几帧才建好，等真的建好
     ps.select('tornado'); // T-032：点开旋风那一格
     const texts = ps.children.list.filter((o) => o.type === 'Text').map((o) => o.text);
-    return texts.some((x) => x.includes('精·长风'));
+    return texts.some((x) => x.includes('觉醒 · 长风'));
   });
   await page.screenshot({ path: `${out}/pause-spec.png` });
   await page.evaluate(() => {
@@ -280,12 +280,12 @@ try {
 }
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const L = report.logic || {};
-A(L.specIds && L.specIds.join() === 'chain,nova', 'logic: 两个满级副技出专精卡，起始技能不出');
+A(L.specIds && L.specIds.join() === 'chain,chain.b,flame,flame.b,nova,nova.b', 'logic: 三个满级技能（含主角）各出甲乙两张觉醒卡');
 A(L.fusions >= 1, 'logic: 融合候选照常');
 A(L.chainForfeits && L.chainForfeits.length >= 1, 'logic: 专精卡列出放弃的融合配方');
 A(L.group && L.group.kinds.join() === 'fusion,spec' && L.oneSlot, 'logic: 融合和专精合成一张卡、只占一个候选位');
 A(L.apply !== false && L.chainSpec, 'logic: 专精生效');
-A(L.after && L.after.fusions === 0 && L.after.specIds.join() === 'nova', 'logic: 专精后退出融合候选，不再出专精卡');
+A(L.after && L.after.fusions >= 1 && !L.after.chain && L.after.specIds.join() === 'flame,flame.b,nova,nova.b', 'logic: 觉醒后退出融合候选，不再出觉醒卡');
 A(L.applyAgain === false, 'logic: 不能专精两次');
 A(L.history && L.targetsAdd === 2, 'logic: 构筑路径记一笔，mods 生效');
 A(L.restored && L.restoredNova, 'logic: 专精进快照，未专精的不变');
@@ -306,7 +306,7 @@ A(H.cleared && H.cleared.kind === 'max' && H.restored && H.restored.kind === 'sp
 A(H.active && H.active.kind === 'active' && H.active.badge === 'cyan', 'T-019 / T-024A: 主动专精是青冠');
 A(H.pause === true, 'T-019: 暂停页显示专精名');
 const U = report.ui || {};
-A(U.kind === 'inspect' && U.ok === '确认专精' && U.specCard && /专精名额/.test(U.desc) && (U.after || []).some((t) => /放弃|不放弃/.test(t)), 'ui: 专精详情写名额、放弃的配方，确认按钮「确认专精」');
+A(U.kind === 'inspect' && U.ok === '确认觉醒' && U.specCard && /觉醒名额/.test(U.desc) && (U.after || []).some((t) => /放弃|不放弃/.test(t)), 'ui: 专精详情写名额、放弃的配方，确认按钮「确认专精」');
 A(U.confirm && U.confirm.spec, 'ui: 确认后专精生效');
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));
