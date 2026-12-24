@@ -126,7 +126,7 @@ try {
     // 暗「坍缩」：消失前收拢一次，Boss 除外
     const vo = give('voidorb');
     const e4 = sp(200, 0);
-    const b = { x: p.x + 100, y: p.y };
+    const b = { x: p.x + 100, y: p.y, grip: 0.35 };
     const d0 = Math.hypot(e4.x - b.x, e4.y - b.y);
     gs.update(0, 33);
     const d1 = Math.hypot(e4.x - b.x, e4.y - b.y);
@@ -164,6 +164,13 @@ try {
     // 光「灼星」：专注更快、满专注加伤，三枚金菱
     const L = give('laser');
     L.drawFocusGems(p.x, p.y, 1, 0, 220, 1, true);
+    // 暗「坍缩」再用真的黑洞走一遍：出手 → 展开 → 消失前收拢，要真的拽到怪（上面的假黑洞只量拽多远，正式代码改了写法它不会知道）
+    gs.enemies.releaseAll && gs.enemies.releaseAll();
+    for (let i = 0; i < 6; i++) sp(230 + (i % 3) * 22, (i >> 1) * 22 - 22);
+    vo.tightens = vo.tightenPulled = 0;
+    let grip = null;
+    for (let i = 0; i < 500 && !vo.tightenPulled; i++) { gs.update(0, 33); vo.pool.forEachActive((o) => { grip = o.grip; }); }
+    r.voidReal = { tightens: vo.tightens, pulled: vo.tightenPulled, grip };
     r.laser = { rate: +L.mod('rampRateMul', 1).toFixed(3), max: L.mod('rampMaxMul', 1), tail: L.mod('rampTail', 0), full: L.mod('focusFullMul', 1), gems: L.focusGems.filter((g) => g.visible).length };
     return r;
   });
@@ -285,6 +292,7 @@ A(M.orbit && M.orbit.mid === M.orbit.chill0 && M.orbit.third === M.orbit.chill0 
 A(M.flame && M.flame.first === 1 && Math.abs(M.flame.hot - 1.6) < 1e-6 && Math.abs(M.flame.cooled - 1.3) < 1e-6 && M.flame.other === 1, 'flame: 升温到 ×1.6，断火 1 秒降两层，敌人分别计时');
 A(M.tornado && Math.abs(M.tornado.one.ext - 0.2) < 1e-6 && Math.abs(M.tornado.ext - 1) < 1e-6 && Math.abs(M.tornado.radius - 80) < 1e-6 && Math.abs(M.tornado.life - 3) < 1e-6, 'tornado: 新敌人续时、上限 1 秒、半径 ×1.25、同一敌人不重复');
 A(M.voidorb && M.voidorb.d2 < M.voidorb.d1 * 0.7 && M.voidorb.inner === 1.35 && M.voidorb.tightens === 1, 'voidorb: 收拢一次、内圈吸力 ×1.35');
+A(M.voidReal && M.voidReal.pulled > 0 && M.voidReal.grip > 0, `voidorb: 真的放一个，消失前收拢拽到怪 ${JSON.stringify(M.voidReal)}`);
 A(M.guard && M.guard.mul.join() === '0.92,0.8464,0.7787,0.7787' && M.guard.plates < 3, 'guard: 三层岩甲 ×0.92³，3 秒后逐层消退');
 A(M.trail && M.trail.s1 === 1 && M.trail.s1b === 1 && M.trail.s2gap === 1 && M.trail.s3 === 2 && Math.abs(M.trail.time - 5) < 1e-6, 'trail: 新毒斑额外叠层、间隔 0.5 秒、中毒多 1 秒');
 A(M.nova && M.nova.echoes >= 1, 'nova: 最后一道波后补近浪');
