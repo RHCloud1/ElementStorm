@@ -67,8 +67,8 @@ export const MAIN_WEAPONS = [
     // 风的守势 · D25（负责人确认，T-076）：第一次觉醒就给主动「破阵风暴」（和副技能主动专精同一套按钮 / 冷却 / 教学），
     // 第二次只强化同一个按钮（持续 1.65 → 2 秒，冷却不变）。旧的自动路线「侧风 → 开路」只留给更新前开的局续玩（legacy）。
     alt: { route: 'defense', offer: false, awaken: [
-      { name: '破阵风暴', desc: '获得主动按钮「破阵」：身边狂风 1.65 秒，把靠近的敌人推开（移动时往两侧分开），每只一次，冷却 5.5 秒', active: 'tornado.active', mods: {}, dmgMul: 1 },
-      { name: '风暴延长', desc: '破阵风暴同一个按钮：每次狂风持续 1.65 → 2 秒，同一只敌人仍只推一次，冷却不变', activeMods: { dur: 2 }, mods: {}, dmgMul: 1 },
+      { name: '破阵风暴', desc: '获得主动按钮「破阵」：身边狂风 1.65 秒，不断推开靠近的敌人，每秒三下（移动时往两侧分开），冷却 5.5 秒', active: 'tornado.active', mods: {}, dmgMul: 1 },
+      { name: '风暴延长', desc: '破阵风暴同一个按钮：每次狂风持续 1.65 → 2 秒，多推一下，冷却不变', activeMods: { dur: 2 }, mods: {}, dmgMul: 1 },
     ], legacy: [
       { name: '侧风', desc: '每 1.2 秒沿移动方向两侧各刮一道侧风，把两边的怪往外吹开（正后方护不到），伤害 ×1.2', mods: { sideEvery: 1.2, sideReach: 200, sideLen: 130, sidePush: 260, sideMul: 0.8 }, dmgMul: 1.2 },
       { name: '开路', desc: '侧风之后在前方缺口两边再推一次，把挡路的怪推出路线，伤害 ×1.2', mods: { openPath: 1, openPush: 240 }, dmgMul: 1.2 },

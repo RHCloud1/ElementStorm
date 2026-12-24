@@ -1,6 +1,6 @@
 // 主动专精（ES-ACT-01，Codex 第四轮评审 docs/art/element-review-04.md）回归：
 //   候选：风 / 冰满级时各出「自动专精」和「主动专精」两张；学了一个主动后另一个元素只剩自动专精（每局一个主动）
-//   破阵风暴：按下进入冷却、冷却中按无效；站着时径向推开 1360、精英减半、首领不推、同一次每只怪只推一次；移动时往两侧推 875
+//   破阵风暴：按下进入冷却、冷却中按无效；站着时径向推开 1360、精英减半、首领不推；还在圈里的每 1/3 秒再推一下（负责人 12-24，力气一样、不叠加），中间不推；移动时往两侧推 875
 //   寒潮封界：全场已生成的怪（含屏外）普通冻 3 秒、精英 1.5 秒、首领只减速；之后出生的不冻
 //   快照：主动专精和剩余冷却续局保留；教学：首次学会后弹出，可关闭，暂停菜单可重看；HUD 按钮显示
 // 用法（CI：tools/test/ci.sh）：node check-active.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）。
@@ -67,7 +67,11 @@ try {
     for (const e of [e1, e2, e3]) { e.kbX = 0; e.kbY = 0; }
     A.lastX = p.x; A.lastY = p.y;
     A.update(0.02);
-    r.once = { kb: Math.hypot(e1.kbX, e1.kbY) + Math.hypot(e3.kbX, e3.kbY), pushed: A.stats.pushed };
+    for (let i = 0; i < 6; i++) { A.lastX = p.x; A.lastY = p.y; A.update(0.05); } // 第 0.34 秒：离第一下还不到 1/3 秒
+    r.gap = { kb: Math.hypot(e1.kbX, e1.kbY) + Math.hypot(e3.kbX, e3.kbY), pushed: A.stats.pushed };
+    A.lastX = p.x; A.lastY = p.y;
+    A.update(0.05);
+    r.second = { e1: Math.round(e1.kbX), e2: Math.round(e2.kbX), e3: Math.round(e3.kbY), boss: Math.round(Math.hypot(boss.kbX, boss.kbY)), pushed: A.stats.pushed };
     e2.elite = false; boss.boss = false;
     // 移动：向右走，前方偏下的怪往下推
     A.endGale(); A.cd = 0;
@@ -133,7 +137,8 @@ A(L.apply !== false && L.after && L.after.join() === 'orbit', 'logic: 学了一�
 A(L.tip === 'tornado.active' && L.cfg === 'tornado.active', 'logic: 首次学会主动 → 待播放教学');
 A(L.trigger === true && Math.abs(L.cd - 5.5) < 1e-6 && L.again === false, 'gale: 按下进入冷却、冷却中按无效');
 A(L.stand && L.stand.e1 === 1360 && L.stand.e2 === -680 && L.stand.e3 === 1360 && L.stand.boss === 0, 'gale: 站着径向推 1360、精英减半、首领不推');
-A(L.once && L.once.kb === 0 && L.once.pushed === L.stand.pushed, 'gale: 同一次每只怪只推一次');
+A(L.gap && L.gap.kb === 0 && L.gap.pushed === L.stand.pushed, `gale: 1/3 秒内不重复推（${JSON.stringify(L.gap)}）`);
+A(L.second && L.second.e1 === 1360 && L.second.e2 === -680 && L.second.e3 === 1360 && L.second.boss === 0 && L.second.pushed === L.stand.pushed * 2, `gale: 还在圈里的 1/3 秒后再推一下，力气一样、不叠加，首领不推（${JSON.stringify(L.second)}）`);
 A(L.move && L.move.kbX === 0 && L.move.kbY === 875, 'gale: 移动时往两侧推 875');
 A(L.galeEnded, 'gale: 1.65 秒后结束');
 A(L.restored && L.restored.key === 'tornado.active' && Math.abs(L.restored.cd - 3.25) < 1e-6, 'save: 主动专精和剩余冷却续局保留');
