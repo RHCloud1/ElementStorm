@@ -1,6 +1,6 @@
 // 训练场（ES-TRAIN-01，systems/training.js；负责人 12-24：「加一个训练模式，就是开局就刷大量血厚怪，并且主角无敌没有经验，就用来测试技能效果」）。全程真实点按：
 //   1. 主界面右边「训练场」点一下就进，不耗能量、不用确认（有进行中的一局也不动它）；场地 = 主界面选中的那一关
-//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能（再点是专精，再点拿掉）/ 等级 / 被动满级 / 毒沼叠加都生效（暗吸力的切换收起来了），「开 打」后开始
+//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能（再点是专精，再点拿掉）/ 等级 / 被动满级 / 暗吸力 / 毒沼叠加都生效，「开 打」后开始
 //   3. 开局画面里就铺满怪，种类、只数、血量和 config/training.js 一致；死了从屏幕边补满
 //   4. 主角被围着打、吃子弹都不掉血；岩盾照样挡；没有经验、金币、道具、升级窗口、首领、精英，也不弹「图鉴新发现」
 //   5. 顶上写每秒伤害，和记账对得上
@@ -130,15 +130,17 @@ try {
   R.plain = (await look()).stats;
   A(R.passive.area > R.pick.stats.area && R.passive.dmg > R.pick.stats.dmg && R.passive.cd < R.pick.stats.cd && R.passive.multi > R.pick.stats.multi, `被动满级真的生效 ${JSON.stringify(R.passive)}`);
   A(JSON.stringify(R.plain) === JSON.stringify(R.pick.stats), `再点一下还原 ${JSON.stringify(R.plain)}`);
-  // 暗的吸力规则（ES-PULL-01）：负责人定了引力，面板上不再有切换按钮
+  // 暗的吸力规则（ES-PULL-01）：默认引力，点一下换直线，再点回来
   const law = () => page.evaluate(async () => (await import('./src/config/pull.js')).PULL.law);
-  R.law = [await law(), await page.evaluate(() => { let n = 0; for (const o of window.__ES.scene.getScene('Debug').layer.list) for (const t of o.list || [o]) if (t.type === 'Text' && t.text.includes('暗吸力')) n++; return n; })];
-  A(R.law.join() === 'gravity,0', `暗用引力，面板上没有「暗吸力」 ${R.law}`);
+  R.law = [await law()];
+  await panelBtn('暗吸力：引力'); R.law.push(await law());
+  await panelBtn('暗吸力：直线'); R.law.push(await law());
+  A(R.law.join() === 'gravity,linear,gravity', `暗吸力点一下换一种 ${R.law}`);
   // 毒沼的叠加规则：默认「只算一团」（ES-BAL-13），点一下换原来的「每团都算」，再点回来
   const stack = () => page.evaluate(async () => (await import('./src/config/weapons.js')).WEAPONS.trail.pure.stack);
   R.stack = [await stack()];
-  await panelBtn('毒沼叠在一起：只算一团'); R.stack.push(await stack());
-  await panelBtn('毒沼叠在一起：每团都算'); R.stack.push(await stack());
+  await panelBtn('毒沼：只算一团'); R.stack.push(await stack());
+  await panelBtn('毒沼：每团都算'); R.stack.push(await stack());
   A(R.stack.join() === 'one,all,one', `毒沼的叠加规则点一下换一种 ${R.stack}`);
   // 元素技能：普通 → 专精 → 主动专精（风、冰才有）→ 拿掉；专精不跟着「等级」变
   const wind = () => page.evaluate(() => { const i = window.__ES.scene.getScene('Game').weapons.owned.get('tornado'); return i ? `${i.level}${i.spec ? i.spec.name : ''}` : '没有'; });

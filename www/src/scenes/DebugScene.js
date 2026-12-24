@@ -136,7 +136,7 @@ export class DebugScene extends Phaser.Scene {
     }, '24px');
   }
 
-  // 训练场：元素技能的等级 + 被动满级开关 + 毒沼的叠加规则（暗的吸力规则定了，按钮收起来）
+  // 训练场：元素技能的等级 + 被动满级开关 + 暗的吸力规则 + 毒沼的叠加规则
   drawTrainRow(y) {
     this.layer.add(this.add.text(24, y, '等级', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
     for (let k = 1; k <= 5; k++) this.btn(44 + k * 44, y, 40, 44, String(k), { color: HEX.gold, lit: this.lv === k }, () => this.setLevel(k), '22px');
@@ -145,7 +145,7 @@ export class DebugScene extends Phaser.Scene {
     if (TRAINING.pullSwitch) this.btn(474, y, 136, 44, `暗吸力：${PULL.law === 'linear' ? '直线' : '引力'}`, { color: HEX.voidEl }, () => { PULL.law = PULL.law === 'linear' ? 'gravity' : 'linear'; }, '18px');
     // 几团毒沼叠在一起：同一只怪只吃一团 / 每团都打（原来的规则）；只管纯毒（config/weapons.js trail.pure.stack）
     const T = WEAPONS.trail.pure;
-    this.btn(571, y, 250, 44, `毒沼叠在一起：${T.stack === 'one' ? '只算一团' : '每团都算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
+    this.btn(623, y, 146, 44, `毒沼：${T.stack === 'one' ? '只算一团' : '每团都算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
   }
 
   setLevel(k) {
