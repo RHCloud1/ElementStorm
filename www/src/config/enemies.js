@@ -2,6 +2,9 @@
 // behavior（可选，systems/behaviors.js）：ranged 保持距离射击 / exploder 冲过来自爆 / charger 蓄力冲刺 / blink 瞬移靠近；没有 = 追击。
 // eye：发光眼睛的颜色，死亡碎屑也用这个颜色；anim：待机动画（squash 软泥伸缩 / flap 扇翅）
 // elementMul（可选）：元素抗性 / 弱点倍数，例如 { fire: 0.5, water: 1.5 } = 火伤减半、水伤 ×1.5（P3 关卡新怪使用）
+// tenacity（可选，ES-TOUGH-01）：韧性 0～100，每 1 点让所有控制少 1%：吸力、冻结 / 眩晕 / 浮空 / 致盲的时间、减速、击退；伤害不变。没写 = 0。
+//   负责人 12-24：「给怪加上韧性机制 韧性越强抵抗控制的能力越强」。分四档：0 又轻又成群的，20 普通，40 硬壳的，60 石头和铁；
+//   精英 = 自己的 +20（至少 50、最多 70），首领 70（config/bosses.js TENACITY）。40 以上的怪血条带银边，图鉴里写着数。数值 REVIEW
 import { HEX } from './palette.js';
 
 // 光克制瞬移（ES-COUNTER-01；负责人 12-24：对应的机制需要有对应的克制方式，光可以提前发现那种「隐身」的怪）。
@@ -29,8 +32,7 @@ export const ENEMIES = {
   beetle: {
     name: '甲壳虫', texture: 'beetle',
     hp: 330, speed: 52, damage: 12, radius: 24, xp: 22,
-    knockbackResist: 0.6, eye: HEX.eyeEmber, anim: 'squash',
-    ccMul: 0.7, slowResist: 0.2,   // 韧性：控制时长 / 吸力 / 击退 ×0.7
+    tenacity: 40, knockbackResist: 0.6, eye: HEX.eyeEmber, anim: 'squash',
     elementMul: { earth: 0.7, poison: 0.8, fire: 1.25 },
   },
   // 金属（ES-ACID-01，Codex D13 评审）：铆甲爬虫——混入第 2 关起的波次（config/elements.js METAL）。怕酸、抗电（材质默认倍率），
@@ -38,14 +40,14 @@ export const ENEMIES = {
   riveter: {
     name: '铆甲爬虫', texture: 'beetle', art: 'riveter', material: 'metal', // T-034：独立贴图，不再借甲壳虫 + 钢灰 tint
     hp: 260, speed: 58, damage: 11, radius: 22, xp: 18,
-    knockbackResist: 0.5, eye: HEX.eyeEmber, anim: 'squash', ccMul: 0.8,
+    tenacity: 40, knockbackResist: 0.5, eye: HEX.eyeEmber, anim: 'squash',
     tip: '怕酸、抗电',
   },
   // 金属重装精英的底子（只作为精英出现，bosses.js spawnElite 按 METAL.eliteChance 选它）
   ironclad: {
     name: '铁甲重卫', texture: 'beetle', art: 'ironclad', material: 'metal',
     hp: 520, speed: 44, damage: 16, radius: 28, xp: 30,
-    knockbackResist: 0.7, eye: HEX.eyeEmber, anim: 'squash', ccMul: 0.7, slowResist: 0.2,
+    tenacity: 60, knockbackResist: 0.7, eye: HEX.eyeEmber, anim: 'squash',
     tip: '怕酸、抗电',
   },
   // 沼泽：水蛭——成群、快、一直潮湿（电系的好靶子）
@@ -59,7 +61,7 @@ export const ENEMIES = {
   toad: {
     name: '毒蟾', texture: 'toad',
     hp: 170, speed: 78, damage: 8, radius: 22, xp: 15,
-    knockbackResist: 0.2, eye: HEX.eyeToxic, anim: 'squash',
+    tenacity: 20, knockbackResist: 0.2, eye: HEX.eyeToxic, anim: 'squash',
     elementMul: { poison: 0.3, fire: 1.3 },
     behavior: { type: 'ranged', keep: 280, every: 2.6, speed: 230, damage: 9, radius: 12, color: HEX.poison, core: HEX.poisonCore },
   },
@@ -83,7 +85,7 @@ export const ENEMIES = {
   wolf: {
     name: '冰狼', texture: 'wolf',
     hp: 210, speed: 100, damage: 12, radius: 24, xp: 16, group: 2,
-    knockbackResist: 0.2, eye: HEX.eyeFrost, anim: 'squash',
+    tenacity: 20, knockbackResist: 0.2, eye: HEX.eyeFrost, anim: 'squash',
     elementMul: { ice: 0.4, fire: 1.4 },
     behavior: { type: 'charger', range: 400, every: 3.6, windup: 0.6, dashSpeed: 640, dashTime: 0.45 },
   },
@@ -91,8 +93,7 @@ export const ENEMIES = {
   crystal: {
     name: '冰晶怪', texture: 'crystal',
     hp: 180, speed: 58, damage: 8, radius: 22, xp: 16,
-    knockbackResist: 0.35, eye: HEX.eyeFrost, anim: 'squash',
-    ccMul: 0.8,
+    tenacity: 20, knockbackResist: 0.35, eye: HEX.eyeFrost, anim: 'squash',
     elementMul: { ice: 0.2, water: 0.7, fire: 1.5, earth: 1.3 },
     behavior: { type: 'ranged', keep: 320, every: 4.2, speed: 220, damage: 7, radius: 11, count: 2, spread: 0.35, color: HEX.ice, core: 0xffffff }, // 用户：第四关子弹太多 → 3 发 / 3 秒 → 2 发 / 4.2 秒
   },
@@ -109,8 +110,7 @@ export const ENEMIES = {
   gargoyle: {
     name: '石像鬼', texture: 'gargoyle',
     hp: 560, speed: 66, damage: 16, radius: 30, xp: 32,
-    knockbackResist: 0.8, eye: HEX.eyeVoid, anim: 'flap',
-    ccMul: 0.5, slowResist: 0.3,   // 韧性高（又厚又硬）
+    tenacity: 60, knockbackResist: 0.8, eye: HEX.eyeVoid, anim: 'flap',
     elementMul: { earth: 0.5, poison: 0.5, thunder: 1.4 },
   },
   // ---- 12-13 新关卡的怪（用户：做一做新的关卡）----
@@ -125,8 +125,7 @@ export const ENEMIES = {
   shroom: {
     name: '孢子菇', texture: 'shroom',
     hp: 260, speed: 45, damage: 10, radius: 24, xp: 20,
-    knockbackResist: 0.4, eye: HEX.eyeToxic, anim: 'squash',
-    ccMul: 0.8,
+    tenacity: 40, knockbackResist: 0.4, eye: HEX.eyeToxic, anim: 'squash',
     elementMul: { poison: 0.2, fire: 1.5, wind: 1.3 },
     behavior: { type: 'ranged', keep: 300, every: 3.2, speed: 200, damage: 8, radius: 12, count: 3, spread: 0.5, color: HEX.poison, core: HEX.poisonCore },
   },
@@ -134,7 +133,7 @@ export const ENEMIES = {
   shade: {
     name: '暗影', texture: 'shade',
     hp: 150, speed: 120, damage: 10, radius: 20, xp: 14,
-    knockbackResist: 0, eye: HEX.voidRim, anim: 'squash',
+    tenacity: 20, knockbackResist: 0, eye: HEX.voidRim, anim: 'squash',
     elementMul: { void: 0.3, light: 1.6 },
     behavior: { type: 'blink', every: 4.0, minDist: 240, near: [140, 200] },
   },
@@ -142,7 +141,7 @@ export const ENEMIES = {
   eyeling: {
     name: '小眼魔', texture: 'eyeling',
     hp: 160, speed: 80, damage: 8, radius: 20, xp: 15,
-    knockbackResist: 0.1, eye: HEX.voidEl, anim: 'squash',
+    tenacity: 20, knockbackResist: 0.1, eye: HEX.voidEl, anim: 'squash',
     flying: true,             // T-070：按贴图算飞行；只影响暗研修额外牵引
     elementMul: { void: 0.3, light: 1.5, thunder: 1.2 },
     behavior: { type: 'ranged', keep: 300, every: 2.8, speed: 250, damage: 10, radius: 13, color: HEX.voidEl, core: HEX.voidRim },

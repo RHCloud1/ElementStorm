@@ -1,5 +1,5 @@
 // 极寒奇点（冰暗融合）吸怪（ES-FUSE-09；负责人 12-24：冻在黑洞外圈的怪吸不到、还有点往外推）：
-//   1. 冰环以内的怪都被拖进黑洞；冰环以外只受伤，不拖、不冻（身上潮湿也不冻）
+//   1. 整个外圈都往里拖，越近拖得越狠（ES-PULL-01）；冰环以外只拖、只受伤，不冻（身上潮湿也不冻），拖进冰环待够了才冻
 //   2. 冻结的一瞬间、坍缩的时候都不往外推；坍缩后没冻住的怪身上不留冰壳
 //   3. 一群怪走过来：不会在黑洞外面冻成一圈墙；坍缩前大部分冻住的怪都贴着黑球
 //   4. 范围满级 + 巨大化：冰环半径 131 左右（只跟着涨一半）
@@ -70,12 +70,12 @@ try {
     const foes = { inner: at(h * 0.5, 0.4), edge: at(h * 0.6 + 14, 2.2), outer: at(h * 0.9, 3.9), wet: at(h * 0.92, 5.3, { wet: 30 }) };
     const D = (e) => Math.hypot(e.x - b.x, e.y - b.y);
     const seen = {};
-    for (const k in foes) seen[k] = { frozen: false, max: 0 };
+    for (const k in foes) seen[k] = { frozen: false, max: 0, wall: 0 };
     let end = null;
     for (let i = 0; i < 200 && !end; i++) {
       F.tick();
       if (b.life <= 0) end = true;
-      for (const k in foes) { const e = foes[k]; if (e.frozen > 0) seen[k].frozen = true; seen[k].max = Math.max(seen[k].max, D(e)); }
+      for (const k in foes) { const e = foes[k]; if (e.frozen > 0) { seen[k].frozen = true; if (D(e) > h * 0.6 + e.radius + 2) seen[k].wall++; } seen[k].max = Math.max(seen[k].max, D(e)); }
       if (!end) for (const k in foes) seen[k].last = D(foes[k]);
     }
     const x = b.x, y = b.y, push = {}; // 坍缩那一刻身上还有没有往外的力
@@ -84,7 +84,7 @@ try {
     const res = { h: Math.round(h), core: Math.round(h * 0.35) };
     for (const k in foes) {
       const e = foes[k];
-      res[k] = { from: Math.round(e.d0), max: Math.round(seen[k].max), last: Math.round(seen[k].last), after: Math.round(Math.hypot(e.x - x, e.y - y)), frozen: seen[k].frozen, hurt: e.hp < e.maxHp, shell: e.ice.visible && !(e.frozen > 0), r: Math.round(e.radius) };
+      res[k] = { from: Math.round(e.d0), max: Math.round(seen[k].max), last: Math.round(seen[k].last), after: Math.round(Math.hypot(e.x - x, e.y - y)), frozen: seen[k].frozen, wall: seen[k].wall, hurt: e.hp < e.maxHp, shell: e.ice.visible && !(e.frozen > 0), r: Math.round(e.radius) };
       res[k].push = push[k];
       res[k].moved = Math.round(Math.hypot(e.x - e.x0, e.y - e.y0)); // 黑洞自己会慢慢飘，外圈的怪看它自己动没动
     }
@@ -95,7 +95,7 @@ try {
     A(e.frozen && e.last <= R.rule.core, `${k}的怪冻住并被拖进黑洞 ${JSON.stringify(e)}`);
     A(e.max <= e.from + 4 && e.push <= 5, `${k}的怪从头到尾没被往外推 ${JSON.stringify(e)}`);
   }
-  for (const [k, e] of [['外圈', outer], ['外圈潮湿', wet]]) A(!e.frozen && e.hurt && e.moved <= 2, `${k}的怪只受伤，不冻、不拖 ${JSON.stringify(e)}`);
+  for (const [k, e] of [['外圈', outer], ['外圈潮湿', wet]]) A(e.hurt && !e.wall && e.last < e.from * 0.7 && e.max <= e.from + 4 && e.push <= 5, `${k}的怪慢慢被拖进来，在外圈不冻、不往外推 ${JSON.stringify(e)}`);
   A([inner, edge, outer, wet].every((e) => !e.shell), `坍缩后不留冰壳 ${JSON.stringify(R.rule)}`);
 
   // 3) 一群怪朝主角走，黑洞自己找位置，连开几轮
@@ -154,7 +154,7 @@ try {
     vo.timer = 0;
     let b = null;
     for (let i = 0; i < 200 && !(b && !b.flying && b.age > 1.2); i++) { F.tick(); b = F.hole(); }
-    return b && { ring: Math.round(b.r * vo.def.horizon * b.grip), outer: Math.round(b.r * vo.def.horizon) };
+    return b && { ring: Math.round(b.r * vo.def.horizon * b.ice), outer: Math.round(b.r * vo.def.horizon) };
   });
   await shot('max');
   A(R.max && R.max.outer >= 250 && R.max.ring >= 125 && R.max.ring <= 135, `全满时冰环约 131（外圈 259） ${JSON.stringify(R.max)}`);

@@ -207,7 +207,7 @@ const measure = () => page.evaluate(async () => {
       b.x = b.tx; b.y = b.ty; b.vx = 0; b.vy = 0;
       vo.open(b);
       b.age = 1; b.life = b.maxLife = 30;
-      const h = b.r * vo.def.horizon; // 怪的半径 0.5 h：在 0.8 h 处身体碰得到黑洞实体（0.35 h），在 1.08 h 处碰不到
+      const h = b.r * vo.def.horizon; // 0.8 h 处有吸力，1.08 h 处（外圈外面）没有
       const at = (ang, k, elite) => { const e = mk(b.x - p.x + Math.cos(ang) * h * k, b.y - p.y + Math.sin(ang) * h * k); e.radius = h * 0.5; if (elite) { e.elite = true; } return { e, x: e.x, y: e.y }; };
       const a = at(0.3, 0.8, false), el = at(2.4, 0.8, true), o = at(4.2, 1.08, false);
       // T-062：蝙蝠（飞行）只吃基础吸力；首领也不加

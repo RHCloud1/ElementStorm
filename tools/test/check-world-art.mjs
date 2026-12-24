@@ -55,7 +55,7 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
       const E = gs.enemies;
       const elite = (e, affix) => {
         e.elite = true; e.sizeMul = ELITE.sizeMul; e.radius *= ELITE.sizeMul;
-        const t = TENACITY.elite; e.ccMul = t.ccMul; e.slowResist = t.slowResist; e.frostMax = t.frostMax; e.frostFreeze = t.frostFreeze;
+        const t = TENACITY.elite; gs.enemies.setTenacity(e, t.tenacity); e.frostMax = t.frostMax; e.frostFreeze = t.frostFreeze;
         e.rim.setVisible(true);
         if (affix && gs.bosses.affixes) gs.bosses.affixes.apply(e);
         return e;

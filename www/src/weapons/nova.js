@@ -207,7 +207,7 @@ export class Nova extends WeaponBase {
         if (!live(e, serial) || e.boss || e.dashing) continue;
         const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy);
         if (d <= ring) continue;
-        const v = Math.min(d - ring, (C.maxMove * (e.elite ? 0.5 : 1) * step) / C.time);
+        const v = Math.min(d - ring, (C.maxMove * e.ccMul * step) / C.time); // × 韧性（精英一半或更少）
         e.kbX = e.kbY = 0; // 浪的击退余势到此为止，不然和退潮互相抵消
         e.x += (dx / d) * v;
         e.y += (dy / d) * v;
