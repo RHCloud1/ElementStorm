@@ -12,7 +12,7 @@
 //   5. 伤害：hurtK(e) = 黑球里 near 倍、外圈边上 far 倍。按怪的身体离中心最近的地方算，首领个子大，贴着黑球就吃满。
 //
 // 接到一个技能上：
-//   constructor：this.hole = new BlackHole(this, { core: 0.35, swirl: 1.3, sink: 0.35, spin: 0.8, near: 1.5, far: 0.6 });
+//   constructor：this.hole = new BlackHole(this, { core: 0.35, swirl: 1.3, sink: 0.5, spin: 0.8, near: 1.5, far: 0.6 });
 //   每帧：       this.hole.at(x, y, 外圈半径).suck(dt, 黑球里的吸力);
 //   打伤害：     this.hit(e, dmg * this.hole.hurtK(e), ...);      往中间猛拽一把：this.hole.gather(e, 几成);
 // 有一条规则不一样，就 class XxxHole extends BlackHole，只覆盖那一个方法（例：voidorb.js 的 VoidHole 只改了 force）。

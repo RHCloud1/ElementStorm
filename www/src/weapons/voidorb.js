@@ -66,7 +66,7 @@ export class VoidOrb extends WeaponBase {
     this.implosions = new Pool(() => scene.add.image(0, 0, 'ring').setDepth(DEPTH.effect).setBlendMode(ADD), 6);
     this.tintedAs = null;
     this._near = [];
-    this.hole = new VoidHole(this, { core: CORE, swirl: 1.3, sink: 0.35, spin: 0.8, boss: true, cover: true });
+    this.hole = new VoidHole(this, { core: CORE, swirl: 1.3, sink: 0.5, spin: 0.8, boss: true, cover: true });
   }
 
   update(dt) {
