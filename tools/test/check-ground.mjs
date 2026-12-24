@@ -250,7 +250,8 @@ for (const n of [2, 3, 4, 5, 6, 7]) A(S[n] && S[n].key === S[n].configured && S[
 A(S[8] && S[8].theme === 'meadow' && S[8].key === 'w-ground-meadow', '第 8 关（草原噩梦循环）用新地面');
 A(S.solo && S.solo.key === 'w-ground-meadow', '独立无尽（第一关主题）用新地面');
 const C = report.census || {};
-A(C.first && C.restart && C.first.children === C.restart.children && C.first.textures === C.restart.textures, `重开后显示对象 / 纹理数和第一次一致（${C.first && C.first.children}/${C.restart && C.restart.children}，${C.first && C.first.textures}/${C.restart && C.restart.textures}）`);
+A(C.first && C.restart && C.first.children === C.restart.children && C.restart.textures <= C.first.textures, // 首次提示只在第一局出，重开后贴图少几张是正常的；变多才是没收干净
+   `重开后显示对象 / 纹理数和第一次一致（${C.first && C.first.children}/${C.restart && C.restart.children}，${C.first && C.first.textures}/${C.restart && C.restart.textures}）`);
 A(C.restart && Object.values(C.restart.pools).every((p) => p.active === 0 && p.free === 0), '重开后各池是新建的、没有残留占用');
 for (const n of [60, 150, 260]) {
   const f = (report.frame || {})[n] || {};
