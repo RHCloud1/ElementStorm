@@ -537,9 +537,10 @@ export class FxPorts {
       if (u > life - 0.4) { const z = cl((u - (life - 0.4)) * 3); P.glow(0, 0, 90, '#8dceff', z).star(0, 0, 90 * z, '#ffffff', z); }
       P.restore();
     });
-    // 冻住的怪身上的冰晶
+    // 冻住的怪身上的冰晶。掉进黑球里的只画几颗：几十颗叠在一起会把黑球糊成一团白（ES-HOLE-01 以后装得下几十只）
+    let sunk = 0;
     for (const e of game.enemies.list) {
-      if (e.dead || !(e.frozen > 0)) continue;
+      if (e.dead || !(e.frozen > 0) || (e.covered && ++sunk > 6)) continue;
       let inHole = false;
       w.pool.forEachActive((s) => { if (!s.flying && s.stay && s.stay.get(e.serial) >= w.mod('freezeStay', 1.1)) inHole = true; });
       if (inHole) this.gem(P, e.x, e.y - 6, 16, 0.4, 0.84);

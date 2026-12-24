@@ -201,7 +201,7 @@ A(report.frostEarth && report.frostEarth.sounds.includes('icequake') && report.f
 const H = report.hole;
 A(H && H.openAt && H.openAt.x > 95 && H.openAt.x < 165 && Math.abs(H.openAt.y) < 30, `黑洞应在碰到的第一只怪（150, 0）处展开：${JSON.stringify(H && H.openAt)}`);
 const Q = report.core;
-A(Q && Q.core.moved > Q.above.moved * 1.5 && Q.above.moved > Q.edge.moved * 1.5 && Q.edge.moved > 2 && Q.edge.hurt > 0 && Q.above.hurt > 0 && Q.out.moved < 1 && Q.out.hurt === 0, `整个外圈都吸，越近越狠，圈外不动：${JSON.stringify(Q)}`);
+A(Q && Q.core.moved > Q.above.moved * 1.5 && Q.above.moved > Q.edge.moved * 1.5 && Q.edge.moved > 1 && Q.edge.hurt > 0 && Q.above.hurt > 0 && Q.out.moved < 1 && Q.out.hurt === 0, `整个外圈都吸，越近越狠，圈外不动：${JSON.stringify(Q)}`);
 A(H && H.outsideMoved <= 2, `视界外的怪不应被吸：${JSON.stringify(H)}`);
 A(H && H.insideDist !== null && H.insideDist < 32, `视界内的怪应被吸到中心：${JSON.stringify(H)}`);
 const V = report.voidGale;

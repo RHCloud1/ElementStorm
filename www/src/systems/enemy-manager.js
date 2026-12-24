@@ -131,7 +131,7 @@ export class EnemyManager {
     // 被黑洞拉着（weapons/black-hole.js 每帧写 roomTo / pin / covered，update 里用完清掉）
     e.room = GROWN;         // 身子占多大地方（别叫 body：Phaser 的精灵自己有 body，销毁时会去调它）：0 不占（别的怪能穿过去），1 以上 = 原来的大小
     e.roomTo = GROWN;
-    e.pin = false;          // 掉进黑球，走不动
+    e.pin = false;          // 被黑洞抓住了，走不动
     e.covered = false;      // 被画出来的黑球盖住了（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;

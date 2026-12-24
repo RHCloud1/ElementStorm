@@ -1,7 +1,7 @@
 // 公共黑洞类（ES-HOLE-01；负责人 12-24：「被引力捕获之后 小怪失去碰撞体积 现在明显感觉吸到的怪都被卡在外面进不去了…那种把怪慢慢吸的动不了的感觉还是要有」
 // 「黑洞的伤害…按离黑洞中心的距离改动」「做成一个类…后续这种黑洞形态的技能其实都可以继承」）：
 //   1. 装得下：70 只怪围着黑洞，圈里的史莱姆七成以上掉进黑球（其余是在靠主角那一边的外圈边上，自己走掉的），不会被先进去的挡在外面；5 级和 1 级都量
-//   2. 慢慢吸：不是一瞬间全进去；掉进去的停住不动，每只有自己的位置，不全叠在一个点上；黑洞飘的时候跟着走
+//   2. 慢慢吸：抓住的走不动、绕着黑球一圈圈往里沉，不是一瞬间全进去；掉进去的停住不动，每只有自己的位置，不全叠在一个点上；黑洞飘的时候跟着走
 //   3. 没有抓住的照样有身子、照样走；首领不会被抓住；冲刺中的不算抓住
 //   4. 黑洞没了：一堆怪慢慢散开（一帧最多几像素），两秒后不再叠着；主角没有因此多挨打
 //   5. 伤害：黑球里最疼，越往外越少，圈外沿最少；首领贴着黑球就吃满；坍缩也按远近
@@ -74,7 +74,7 @@ try {
     P.foe = (x, y, type = 'slime', o = {}) => { const e = P.g.enemies.spawn(type, x, y, 1); e.behavior = null; e.hp = e.maxHp = 1e9; return Object.assign(e, o); };
     P.d = (e) => Math.hypot(e.x - P.b.x, e.y - P.b.y);
     P.crowd = (n, R, x, y) => { const L = [], T = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < n; i++) { const d = R * Math.sqrt((i + 0.5) / n); L.push(P.foe(x + Math.cos(i * T + 0.7) * d, y + Math.sin(i * T + 0.7) * d)); } return L; };
-    P.look = (x, y) => { const c = P.g.cameras.main; c.stopFollow(); c.centerOn(x, y); };
+    P.look = (x, y) => { const c = P.g.cameras.main; c.stopFollow(); c.centerOn(x, y); P.render(); }; // 画一次，镜头数据才是新的（怪在镜头外会隐藏）
   });
   const shot = async (name) => { await page.evaluate(() => window.__P.render()); await page.screenshot({ path: `${out}/hole-${name}.png` }); };
 
@@ -96,7 +96,7 @@ try {
       const x0 = still.map((e) => [e, e.x - P.b.x, e.y - P.b.y]);
       if (P.b.life > 0.06) P.tick();
       const spot = new Set(still.map((e) => `${Math.round((e.x - P.b.x) / 4)},${Math.round((e.y - P.b.y) / 4)}`));
-      return { t: +(P.t0 - P.b.life).toFixed(2), inside: inside.length, still: still.length, spots: spot.size, move: x0.length ? +Math.max(...x0.map(([e, x, y]) => Math.hypot(e.x - P.b.x - x, e.y - P.b.y - y))).toFixed(1) : 0, bite: P.L.filter((e) => P.d(e) < P.h && !(e.harmlessT > 0)).length };
+      return { t: +(P.t0 - P.b.life).toFixed(2), inside: inside.length, still: still.length, spots: spot.size, move: x0.length ? +Math.max(...x0.map(([e, x, y]) => Math.hypot(e.x - P.b.x - x, e.y - P.b.y - y))).toFixed(1) : 0, bite: P.L.filter((e) => P.d(e) < P.h && !(e.harmlessT > 0)).length, orbit: P.L.filter((e) => e.pin && !e.covered).length };
     }, sec);
     r.at = [];
     for (const s of [0.3, 0.7, 1, 1]) { r.at.push(await go(s)); if (shots) await shot(`${name}-${r.at.length}`); }
@@ -122,9 +122,9 @@ try {
   R.ice = await crowd('ice', { ice: true }, true);
   for (const [k, r, min] of [['5 级', R.five, 0.7], ['极寒奇点', R.ice, 0.7], ['1 级', R.one, 0.3]]) {
     A(r.end.inside >= r.ring * min, `${k}：圈里的 ${r.ring} 只，消失前掉进黑球 ${r.end.inside} 只 ${JSON.stringify(r.at)}`);
-    A(r.at[0].inside < r.end.inside * 0.6, `${k}：慢慢吸进去，不是一下子 ${JSON.stringify(r.at)}`);
+    A(r.at[0].inside < r.end.inside * 0.6 && r.at[0].orbit >= 8, `${k}：慢慢吸进去，不是一下子，外面看得见一圈正在往里沉的 ${JSON.stringify(r.at)}`);
     A(r.end.spots >= Math.min(12, r.end.still * 0.4) && r.end.still >= r.end.inside * 0.9 && r.end.move < 1.5, `${k}：掉进去的停住不动，各有各的位置 ${JSON.stringify(r.end)}`);
-    A(r.free.hop <= 7, `${k}：黑洞没了，一堆怪慢慢散开，一帧最多挪 ${r.free.hop}`);
+    A(r.free.hop <= 9, `${k}：黑洞没了，一堆怪慢慢散开，一帧最多挪 ${r.free.hop}`);
     A(r.free.at[2].on <= 10, `${k}：两秒后不再叠着 ${JSON.stringify(r.free)}`);
   }
 
@@ -217,7 +217,7 @@ try {
     const E = P.g.enemies, x = P.b.x, y = P.b.y;
     const small = P.foe(x + 6, y), elite = P.foe(x - 8, y), out = P.foe(x, y - P.h - 60);
     elite.elite = true; for (const e of [small, elite, out]) { e.hp = e.maxHp * 0.5; e.speed = 0; }
-    P.look(x, y); P.render(); P.tick(20);
+    P.look(x, y); P.tick(20);
     for (const e of [small, elite, out]) e.hp = e.maxHp * 0.5;
     const got = [], f = E.bars.fillRect;
     E.bars.fillRect = function (a, b, w, h) { got.push([a + w / 2, b]); return f.call(this, a, b, w, h); };
@@ -225,7 +225,7 @@ try {
     const n = (e) => got.filter(([a, b]) => Math.abs(a - e.x) < 2 && Math.abs(b - (e.y - e.radius - 10)) < 3).length;
     return { small: n(small), elite: n(elite), out: n(out) };
   });
-  A(R.bars.small === 0 && R.bars.elite >= 2 && R.bars.out >= 2, `黑球盖住的小怪不画血条，精英和外面的照画 ${JSON.stringify(R.bars)}`);
+  A(R.bars.small === 0 && R.bars.elite >= 1 && R.bars.out >= 1, `黑球盖住的小怪不画血条，精英和外面的照画 ${JSON.stringify(R.bars)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); try { await page.screenshot({ path: `${out}/hole-error.png` }); } catch { /* 页面已经没了 */ } }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

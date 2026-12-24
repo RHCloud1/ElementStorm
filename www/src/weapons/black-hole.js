@@ -4,14 +4,15 @@
 //
 //   外圈 R 以内吸得到，中间是黑球（R × core）。吸力和伤害用同一条曲线（config/pull.js）：黑球里最强，越往外越弱。
 //   1. 拉：往中心拉，一边绕着转；× 韧性。拉不动的只是走得歪一点、慢一点，照样咬人、照样走得出去。
-//   2. 抓住：吸力比它走路快 = 抓住了。不咬人、推不走、身子不占地方（别的怪能从它身上过去），所以装得下多少只不看黑洞多大。
+//   2. 抓住：吸力比它走路快 = 抓住了。走不动、不咬人、推不走，绕着黑球一圈圈慢慢往里沉（sink），黑洞飘到哪跟到哪；
+//      身子不占地方（别的怪能从它身上过去），所以装得下多少只不看黑洞多大。
 //      还没抓住的，拉力越接近走路的速度身子越小，怪是一点点挤到一起的，不会突然穿过去。
-//   3. 掉进黑球：走不动了，停在黑球里自己的位置（每只离中心不一样远，不会全叠成一个点），黑洞飘到哪跟到哪。
+//   3. 掉进黑球：停在黑球里自己的位置（每只离中心不一样远，不会全叠成一个点）。
 //   4. 黑洞没了：身子在一秒里慢慢长回来，一堆怪自己散开，不会一下子弹开（systems/enemy-manager.js、config/pull.js BODY）。
 //   5. 伤害：hurtK(e) = 黑球里 near 倍、外圈边上 far 倍。按怪的身体离中心最近的地方算，首领个子大，贴着黑球就吃满。
 //
 // 接到一个技能上：
-//   constructor：this.hole = new BlackHole(this, { core: 0.35, swirl: 1.3, near: 1.5, far: 0.6 });
+//   constructor：this.hole = new BlackHole(this, { core: 0.35, swirl: 1.3, sink: 0.35, spin: 0.8, near: 1.5, far: 0.6 });
 //   每帧：       this.hole.at(x, y, 外圈半径).suck(dt, 黑球里的吸力);
 //   打伤害：     this.hit(e, dmg * this.hole.hurtK(e), ...);      往中间猛拽一把：this.hole.gather(e, 几成);
 // 有一条规则不一样，就 class XxxHole extends BlackHole，只覆盖那一个方法（例：voidorb.js 的 VoidHole 只改了 force）。
@@ -40,7 +41,9 @@ export class BlackHole {
     this.vx = 0;          // 黑洞自己飘的速度，黑球里的怪跟着走
     this.vy = 0;
     this.core = 0.35;     // 黑球半径 ÷ 外圈半径
-    this.swirl = 0;       // 绕着转的速度（× 这里的吸力）：外面慢、里面快
+    this.swirl = 0;       // 没抓住的绕着转多快（× 这里的吸力）：外面慢、里面快
+    this.sink = 1;        // 抓住的往里沉多快（× 这里的吸力）：小于 1 = 慢慢沉，看得见它被一点点拖进去
+    this.spin = 0;        // 抓住的绕着转多快（× 这里的吸力）
     this.boss = false;    // 首领拉不拉得动（拉得动也抓不住）
     this.lock = false;    // 掉进黑球的完全锁住，击退也推不动
     this.cover = false;   // 画面上黑球盖住掉进去的怪 → 小怪的血条不画
@@ -85,15 +88,17 @@ export class BlackHole {
       const v = pull * k * cc * this.force(e, d);
       const walk = e.speed * (e.slowMul ?? 1);
       const held = v >= walk;
-      const inside = held && !e.boss && d < ball;
+      const mine = held && !e.boss; // 抓住了；首领拉得动、抓不住
+      const inside = mine && d < ball;
       // 往里拉，到自己的位置为止
       const left = Math.max(0, d - this.seat(e));
-      let go = Math.min(left, v * dt);
+      let go = Math.min(left, v * (mine ? this.sink : 1) * dt);
       if (inside && this.lock) go += (left - go) * Math.min(1, cc * 6 * dt) * 0.5;
       e.x += (dx / d) * go;
       e.y += (dy / d) * go;
-      if (this.swirl > 0 && d > ball * SEAT) {
-        const sw = Math.min(d * 0.5, v * this.swirl * dt);
+      const turn = mine ? this.spin : this.swirl;
+      if (turn > 0 && d > ball * SEAT) {
+        const sw = Math.min(d * 0.5, v * turn * dt);
         e.x += (-dy / d) * sw;
         e.y += (dx / d) * sw;
       }
@@ -102,13 +107,12 @@ export class BlackHole {
       const kb = inside && this.lock ? 0 : 0.5;
       e.kbX *= kb;
       e.kbY *= kb;
-      if (e.boss) continue;
+      if (!mine) continue;
       e.harmlessT = Math.max(e.harmlessT || 0, this.calm);
-      if (!inside) continue;
       e.x += this.vx * dt;
       e.y += this.vy * dt;
       e.pin = true;
-      e.covered = this.cover;
+      e.covered = inside && this.cover;
     }
   }
 
