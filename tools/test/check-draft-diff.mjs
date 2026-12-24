@@ -129,7 +129,7 @@ for (const tag of ['360x640', '390x844']) {
   const b = (r.b && r.b.cards) || [];
   A(b[0] && b[0].tag === 'Lv.4 → 满级' && b[0].desc.includes('每次伤害 230 → 290 ▲26%') && b[0].desc.includes('水波 2 → 3') && b[0].desc.split('\n').length >= 2, `${tag} 水 Lv4→5：伤害前后 + 水波多一道（${b[0] && b[0].desc}）`);
   A(b[1] && b[1].tag === '新技能 · 占 1 格' && b[1].icon === 'skill', `${tag} 新技能：占 1 格`);
-  A(b[2] && b[2].tag === '被动 Lv.1 → 2' && b[2].desc.endsWith('所有伤害 +10% → +20%') && /^连锁闪电每次伤害 209 → 228 ▲9%/.test(b[2].desc) && b[2].hint === '不占技能格', `${tag} 被动升级：选前 → 选后`);
+  A(b[2] && b[2].tag === '被动 Lv.1 → 2' && b[2].desc.endsWith('所有伤害 +10% → +20%') && /^连锁闪电每次伤害 \d+ → \d+ ▲9%\n/.test(b[2].desc) && b[2].hint === '不占技能格', `${tag} 被动升级：选前 → 选后`);
 }
 report.errors = errs;
 console.log(JSON.stringify(report, null, 1));

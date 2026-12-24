@@ -119,7 +119,7 @@ try {
   R.c2 = await cards([['awaken', 'laser'], ['weapon', 'chain'], ['passive', 'vitality']]);
   await page.screenshot({ path: `${out}/num-cards-2.png` });
   const text2 = R.c2.map((c) => `${c.desc} ${c.hint}`).join(' ');
-  A(R.c2.some((c) => /最大生命 \+200 → \+400，每秒回血 3 → 6/.test((c.desc || '').replace(/\n/g, ''))) && !/\d\.\d/.test(text2), `生命水晶写整数 ${JSON.stringify(R.c2)}`);
+  A(R.c2.some((c) => /^最大生命 \+200 → \+400\n每秒回血 3 → 6$/.test(c.desc || '')) && !/\d\.\d/.test(text2), `生命水晶写整数 ${JSON.stringify(R.c2)}`);
 
   // 觉醒：方向详情里写前后；二觉、蓄能词缀直接写在卡上
   R.more = await page.evaluate(async () => {
@@ -128,7 +128,7 @@ try {
     const { nowNumber } = await import('./src/systems/skill-numbers.js');
     const r0 = c.routes[0];
     s.inspect({ kind: 'route', id: c.id, name: 'x', desc: r0.cfg.desc, color: c.color, icon: c.icon, route: r0, pick: c }, null);
-    const route = s.sheet && s.sheet.body ? s.sheet.body.text : null;
+    const route = s.sheet ? s.sheet.body : null;
     const text = (k, id) => s.mainLine(k, id)[0];
     const fire = w.owned.get('laser');
     return { route, dmg: r0.cfg.dmgMul, tier2: s.viewOf({ kind: 'awaken', id: 'laser', tier: 2, desc: 'd', awaken: { dmgMul: 2 } }).stats, charge: s.viewOf({ kind: 'affix', id: 'chain', affix: 'charge', desc: 'd', name: 'n' }).stats, now: nowNumber(g, fire).v, text: text({ dmg: 1.45, cd: 1.2 }, 'laser') };
@@ -142,6 +142,7 @@ try {
   await open('flame', 2);
   await page.evaluate(() => {
     const g = window.__G, p = g.player, w = g.weapons;
+    g.openLevelUp = () => {}; // 打死怪升级会弹窗，挡住后面的暂停页
     w.owned.get('flame').level = 4; w.add('nova'); w.owned.get('nova').level = 4; w.add('trail'); w.owned.get('trail').level = 3; g.upgrades.recalcPlayer();
     for (let i = 0; i < 26; i++) { const a = i * 0.61, r = 90 + (i % 5) * 42; g.enemies.spawn(i % 3 ? 'slime' : 'toad', p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 2); }
     window.__hurt = []; const old = g.combat.showHurt.bind(g.combat); g.combat.showHurt = (x, y, t) => { window.__hurt.push(t); old(x, y, t); };

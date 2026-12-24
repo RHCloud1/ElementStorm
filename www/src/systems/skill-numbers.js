@@ -101,14 +101,14 @@ export function newAbility(desc) {
   return String(desc || '').split('；').map((s) => s.split('，').filter((x) => x && !NUMERIC.test(x.trim())).join('，')).filter(Boolean).join('；');
 }
 
-// 「所有伤害 +10%」「所有伤害 +20%」→「所有伤害 +10% → +20%」；句子对不上的整句并排
+// 「所有伤害 +10%」「所有伤害 +20%」→「所有伤害 +10% → +20%」，一项一行；句子对不上的整句并排
 export function mergeDesc(a, b) {
   const A = String(a).split('，'), B = String(b).split('，'), re = /^(\D*?)([+−-]?\d.*)$/;
   if (A.length !== B.length) return `${a} → ${b}`;
   return A.map((x, i) => {
     const m = re.exec(x), n = re.exec(B[i]);
     return x === B[i] ? x : m && n && m[1] === n[1] ? `${m[1]}${m[2]} → ${n[2]}` : `${x} → ${B[i]}`;
-  }).join('，');
+  }).join('\n');
 }
 
 // 每种元素的起始技能（研修页举例用）
