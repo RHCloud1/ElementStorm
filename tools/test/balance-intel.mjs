@@ -20,7 +20,8 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
-const SEEDS = +(process.argv[4] || 6);
+const [S0, S1] = String(process.argv[4] || 6).includes('-') ? String(process.argv[4]).split('-').map(Number) : [1, +(process.argv[4] || 6)]; // 40 = 种子 1～40；41-80 = 只打这一段，几个任务分着打
+const SEEDS = S1 - S0 + 1;
 const IDS = (process.argv[5] || 'laser').split(',').map((s) => s.trim()).filter(Boolean);
 const STAGE = +(process.argv[6] || 2);
 const BOT = process.argv[7] || 'kite';
@@ -175,7 +176,7 @@ for (const spec of IDS) {
   const [what, ...tw] = spec.split('@'), tweak = tw.map((s) => { const [k, v] = s.split('='); return [k, +v]; });
   const [id, only] = what.split('.'), tag = tw.length ? '@' + tw.join('@') : '', KINDS = only ? only.split('+') : ALL_KINDS;
   const samples = [];
-  for (const kind of KINDS) for (let seed = 1; seed <= SEEDS; seed++) samples.push({ id, kind, seed, tag, ...(await runOne(id, kind, seed, tweak)) });
+  for (const kind of KINDS) for (let seed = S0; seed <= S1; seed++) samples.push({ id, kind, seed, tag, ...(await runOne(id, kind, seed, tweak)) });
   let md = `| 起始 | 开局 | 死亡 | 30 秒等级 | 60 秒等级 | 90 秒等级 | 90 秒击杀 | 杀出的经验 | 场上剩的血（平均） | 第一次升级 | 掉血 | 身边怪数 | 刷出 / 突进怪 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const kind of KINDS) {
     const L = samples.filter((s) => s.kind === kind), at = (t, k) => med(L.map((s) => s.marks[t]?.[k]));

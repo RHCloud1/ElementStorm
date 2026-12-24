@@ -38,7 +38,7 @@ export class BlackHole {
     this.y = 0;
     this.R = 0;           // 外圈半径（这一刻，展开和收起时会变小）
     this.full = 0;        // 外圈半径（完全展开时）
-    this.vx = 0;          // 黑洞自己飘的速度，黑球里的怪跟着走
+    this.vx = 0;          // 黑洞自己飘的速度，抓住的怪跟着走
     this.vy = 0;
     this.core = 0.35;     // 黑球半径 ÷ 外圈半径
     this.swirl = 0;       // 没抓住的绕着转多快（× 这里的吸力）：外面慢、里面快
