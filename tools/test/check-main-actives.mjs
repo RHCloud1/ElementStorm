@@ -118,7 +118,7 @@ try {
     const { A, go, ring, mob, lost, p } = window.T;
     const near = ring(16, 200), far = ring(6, 560); go(0.05);
     const n = new Map(); const h0 = A.hit.bind(A); A.hit = (e, ...a) => { n.set(e.serial, (n.get(e.serial) || 0) + 1); return h0(e, ...a); };
-    A.trigger(); go(0.55); const half = near.filter((e) => n.get(e.serial)).length; return { half, near, far, n: [...n.values()], x: p.x };
+    A.trigger(); go(0.55); const half = near.filter((e) => n.get(e.serial)).length; return { half }; // 只传数字：把怪传出来会把整个游戏一起搬到测试进程里
   }).then(async (r) => { await shot('light'); return { half: r.half, ...(await page.evaluate(() => { const { A, go, g } = window.T; go(1.5); const L = g.enemies.list.filter((e) => !e.dead); const hit = L.filter((e) => e.maxHp > e.hp); return { hit: hit.length, max: Math.max(...hit.map((e) => window.T.far(e))), done: !A.fx, all: L.length }; })) }; });
   A(R.sweep.half > 3 && R.sweep.half < 13 && R.sweep.hit === 16 && R.sweep.max < 480 && R.sweep.done, `扫光：转着扫，一圈 16 只都扫到，远的不碰 ${JSON.stringify(R.sweep)}`);
 

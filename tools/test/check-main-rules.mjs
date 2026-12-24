@@ -35,6 +35,7 @@ const start = async (id) => {
     const sc = window.__ES.scene;
     for (const k of ['Hud', 'Pause', 'LevelUp']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k);
     const g = sc.getScene('Game');
+    if (g) delete g.step; // 上一局可能定住过画面
     (g && (sc.isActive('Game') || sc.isPaused('Game')) ? g : sc.getScene('Menu')).scene.start('Game', { stage: 3, main: id });
   }, id);
   await page.waitForFunction((id) => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.mainWeapon === id && g.actives && g.run.time > 0.05 && g.run.time < 30 && window.__ES.scene.getScene('Hud')?.gs === g; }, id, { timeout: 60000, polling: 50 });
@@ -44,7 +45,9 @@ const start = async (id) => {
     g.scene.pause();
     g.spawner.update = () => {}; g.bosses.update = () => {}; window.__open = g.openLevelUp.bind(g); g.openLevelUp = () => {}; g.openRelic = () => {}; if (g.encounters) g.encounters.update = () => {};
     p.stats.maxHp = p.hp = 1e6;
+    g.inputCtl.getDirection = () => (window.T.walk ? { x: Math.cos(g.run.time * 2), y: Math.sin(g.run.time * 2) } : { x: 0, y: 0 }); // 毒要走着才留毒沼
     window.T = {
+      walk: false,
       g, p, w, u, PAIRS,
       go: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { g.snapT = 1e9; p.invuln = 0; p.hp = p.stats.maxHp; g.step(0, 1000 / 60); } },
       give: (...ids) => { for (const id of ids) { if (!w.owned.has(id)) w.add(id); w.owned.get(id).level = 5; } },
@@ -139,7 +142,7 @@ try {
         g.enemies.releaseAll(); mobs(12, 110); g.actives.cd = 0;
         const src = g.combat.ledger.src, name = (await import('./src/config/weapons.js')).WEAPONS[id].name;
         const e0 = src.get(name) ? src.get(name).eff : 0;
-        go(eaten ? 4 : 0.5);
+        window.T.walk = id === 'trail'; go(eaten ? 4 : 0.5); window.T.walk = false;
         if (eaten && !((src.get(name) ? src.get(name).eff : 0) > e0)) o.bad.push(`${tag}：留下的主角技能没打出伤害`);
         if (!g.actives.trigger()) o.bad.push(`${tag}：按钮按不动`);
         go(0.3);
@@ -211,7 +214,7 @@ try {
       for (const [k, v] of Object.entries(c.mods)) if (JSON.stringify(i.mod(k)) !== JSON.stringify(v)) bad.push(`${c.key}：${k} 没生效`);
       if (cards('spec').some((x) => x.id === id) || cards('fusion').some((x) => x.id === id || x.material === id)) bad.push(`${c.key}：觉醒后还能再觉醒 / 融合`);
       g.enemies.releaseAll(); mobs(14, 130);
-      const h = g.enemies.list.filter((e) => !e.dead); go(5);
+      const h = g.enemies.list.filter((e) => !e.dead); window.T.walk = id === 'trail'; go(5); window.T.walk = false;
       if (!h.some((e) => e.hp < e.maxHp)) bad.push(`${c.key}：5 秒没打出伤害`);
       restore(g, JSON.parse(JSON.stringify(snapshot(g))));
       const j = w.owned.get(id); if (!j.spec || j.spec.key !== c.key) bad.push(`${c.key}：读档没了`);
