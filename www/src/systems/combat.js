@@ -253,7 +253,7 @@ export class Combat {
     }
     if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
-    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e);
+    this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e, !!opts.small);
     if (e.hp <= 0) this.kill(e);
   }
 
@@ -307,7 +307,8 @@ export class Combat {
    */
   // e（可选）：同一只怪 NUMBER_MERGE 秒内同颜色、同大小的数字合并成一个（设计指导 v2 §15，ES-PERF-05）——
   // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
-  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
+  // dot = 持续伤害的一跳（打到弱点时字号会放大，所以和 small 分开传）
+  showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null, dot = small) {
     if (!Settings.numbers) return; // 设置：伤害数字关
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
     // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
@@ -323,7 +324,7 @@ export class Combat {
     }
     if (crowded) { this.numbersThrottled++; return; }
     // 一跳太小的先攒着，够了再飘（负责人 12-24：不能小到 1 和 2）。攒的数不丢，合在下一次里；对象池复用时按 serial 清零
-    if (small && !crit && e) {
+    if (dot && !crit && e) {
       if (e.dotOf !== e.serial) { e.dotOf = e.serial; e.dotAcc = 0; }
       e.dotAcc += amount;
       if (e.dotAcc < DOT_POP) return;
