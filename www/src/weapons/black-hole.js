@@ -90,8 +90,8 @@ export class BlackHole {
       const held = v >= walk;
       const mine = held && !e.boss; // 抓住了；首领拉得动、抓不住
       const inside = mine && d < ball;
-      // 往里拉，到自己的位置为止
-      const left = Math.max(0, d - this.seat(e));
+      // 往里拉：抓住的拉到自己的位置为止，没抓住的一直往正中间拉（飞快的怪在黑球里也要一路逆着吸力走）
+      const left = Math.max(0, d - (mine ? this.seat(e) : 0));
       let go = Math.min(left, v * (mine ? this.sink : 1) * dt);
       if (inside && this.lock) go += (left - go) * Math.min(1, cc * 6 * dt) * 0.5;
       e.x += (dx / d) * go;
