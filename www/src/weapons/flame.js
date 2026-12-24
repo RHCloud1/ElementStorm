@@ -438,7 +438,7 @@ export class Flame extends WeaponBase {
       if (d < arc.r - 50) continue;
       if (Math.abs(angDiff(Math.atan2(e.y - arc.y, e.x - arc.x), arc.a)) > arc.half + 0.2) continue;
       done.add(e.serial);
-      this.hit(e, dmg, arc.x, arc.y, kb);
+      this.hit(e, dmg, arc.x, arc.y, kb, { blast: true }); // 弧心是留弧时主角站的地方，主角走开后不能把怪往新位置推（ES-BLAST-01）
     }
     for (let i = -1; i <= 1; i++) {
       const a = arc.a + i * arc.half * 0.7;

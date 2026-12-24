@@ -122,7 +122,7 @@ export class Meteor extends WeaponBase {
     const kb = this.mod('knockback', 200);
     for (const e of grid.queryCircle(m.x, m.y, m.r, this._near)) {
       if (e.dead) continue;
-      this.hit(e, dmg, m.x, m.y, kb * knockFalloff(Math.hypot(e.x - m.x, e.y - m.y), m.r)); // 土：越靠近落点震得越远
+      this.hit(e, dmg, m.x, m.y, kb * knockFalloff(Math.hypot(e.x - m.x, e.y - m.y), m.r), { blast: true }); // 土：越靠近落点震得越远；不往主角那边震（ES-BLAST-01）
       if (!e.dead && this.mod('stun', 0) > 0) this.ctx.combat.status.stun(e, this.mod('stun', 0));
     }
     const pal = this.palette;

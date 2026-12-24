@@ -113,6 +113,8 @@ export class Combat {
     o.knockback = (opts.knockback || 0) * (element && !opts.rawKnock ? this.traits.knockbackMul(element) : 1);
     this.traits.stunMul = opts.stunMul ?? 1;
     o.small = opts.small || false;
+    o.blast = opts.blast || false;     // 爆心在怪身上的爆炸：不往主角这边推（ES-BLAST-01）
+    o.noReact = opts.noReact || false; // 这一击不触发元素反应（极寒奇点外圈：潮湿的怪不会被冻在黑洞外面）
     o.weapon = w;
     o.fx = element || w.def.mainElement || 'light'; // 没有元素的命中来自主武器（光 / 暗）→ 对应击杀特效
     o.color = element ? ELEMENTS[element].text : (opts.color || (MAIN_ELEMENTS[o.fx] || LIGHT).text);
@@ -178,7 +180,7 @@ export class Combat {
     return null;
   }
 
-  // opts: { element, direct, fromX, fromY, knockback, color, small }
+  // opts: { element, direct, fromX, fromY, knockback, color, small, blast, noReact }
   // direct（武器直接命中）时判定暴击；带 element 时结算元素反应（可能改变伤害、触发额外效果）。
   // 持续伤害、反应连带伤害、电弧都不带 element，不会再触发反应。
   // fx：击杀特效用的元素（没有 element 的连带伤害也可以指定，例如灼烧跳伤 = fire）
@@ -235,7 +237,7 @@ export class Combat {
     }
     // 关卡元素环境（config/stages.js elementBias）：例如沼泽 电 ×1.3、火 ×0.8
     if (fxEl && this.elementBias && this.elementBias[fxEl] !== undefined) amount *= this.elementBias[fxEl];
-    if (opts.element) {
+    if (opts.element && !opts.noReact) {
       const pre = amount;
       amount = this.reactions.resolve(e, amount, opts.element, opts);
       if (amount > pre && this.reactionMul !== 1) amount *= this.reactionMul; // 天赋「元素」：增伤反应再加成
@@ -248,7 +250,8 @@ export class Combat {
       const eff = Math.max(0, Math.min(amount, hpBefore));
       this.bus.emit('damage', { e, amount, eff, over: amount - eff, element: fxEl || null, direct: !!opts.direct, crit, src: e.lastSrc || null });
     }
-    if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
+    if (opts.blast) this.enemies.blastReact(e, opts.fromX, opts.fromY, opts.knockback || 0); // 爆心在怪身上的爆炸（ES-BLAST-01）
+    else if (!opts.small) this.enemies.hitReact(e, opts.fromX ?? e.x, opts.fromY ?? e.y, opts.knockback || 0);
     // 被抵抗的伤害数字变灰
     this.showNumber(e.x, e.y - e.radius, amount, crit ? CRIT_COLOR : elMul < 1 ? RESIST_COLOR : opts.color, opts.small && elMul <= 1, crit, e);
     if (e.hp <= 0) this.kill(e);
@@ -292,6 +295,7 @@ export class Combat {
   // 持续伤害、连锁、扩散叠在一起时不再刷满屏，暴击单独显示。合并后数字回弹一下，表示又加了。
   showNumber(x, y, amount, color = '#ffffff', small = false, crit = false, e = null) {
     if (!Settings.numbers) return; // 设置：伤害数字关
+    if (e && e.mute && small && !crit) return; // 黑洞里挤了一堆怪：只留几只飘数字，不糊成一片（enemy-manager.sinkInto）
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
     // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
     const m = e && !crit ? e.numText : null;

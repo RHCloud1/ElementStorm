@@ -24,7 +24,8 @@ const errs = [], R = {};
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
-const shot = async (name) => { await page.evaluate(() => window.__fh.render()); await page.screenshot({ path: `${out}/frosthole-${name}.png` }); };
+// 冲击环是按真实时间走的补间：等一下再推进一帧，让它播完，不然手动推帧时会一直停在画面上
+const shot = async (name) => { await page.waitForTimeout(360); await page.evaluate(() => { window.__fh.tick(1); window.__fh.render(); }); await page.screenshot({ path: `${out}/frosthole-${name}.png` }); };
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 25000, polling: 100 });
@@ -35,13 +36,13 @@ try {
     const game = window.__ES, g = game.scene.getScene('Game'), p = g.player, w = g.weapons, DT = 1000 / 30;
     game.loop.sleep(); game.scene.stop('Hud');
     g.spawner.update = () => {}; g.bosses.update = () => {}; g.openLevelUp = () => { g.xp.pending = 0; }; g.openRelic = () => {}; g.openActiveTip = () => { g.activeTip = null; };
-    g.inputCtl.getDirection = () => ({ x: 0, y: 0 });
+    g.inputCtl.getDirection = () => window.__fh.dir;
     p.stats.maxHp = p.hp = 1e9; p.takeDamage = () => false;
     w.owned.get('laser').update = () => {}; // 只看黑洞
     for (const id of ['voidorb', 'orbit']) { if (!w.owned.has(id)) w.add(id); w.owned.get(id).level = 5; }
     w.fuse('voidorb', 'orbit', pairByKey('ice+void'));
     const vo = w.owned.get('voidorb');
-    const F = (window.__fh = { g, vo, t: 1e6, seed: 7 });
+    const F = (window.__fh = { g, vo, t: 1e6, seed: 7, dir: { x: 0, y: 0 } });
     F.rnd = () => { F.seed = (F.seed * 16807) % 2147483647; return F.seed / 2147483647; };
     F.render = () => { const r = game.renderer; r.preRender(); game.scene.render(r); r.postRender(); };
     F.tick = (n = 1) => { for (let i = 0; i < n; i++) { F.t += DT; game.scene.update(F.t, DT); } };
@@ -96,9 +97,11 @@ try {
     F.clear();
     vo.timer = 0;
     const kinds = ['slime', 'slime', 'bat', 'beetle'];
-    for (let i = 0; i < 44; i++) { const a = -0.9 + F.rnd() * 1.8, d = 300 + F.rnd() * 330; F.foe(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { type: kinds[i % 4] }); }
+    for (let i = 0; i < 44; i++) { const a = -0.9 + F.rnd() * 1.8, d = 260 + F.rnd() * 300; F.foe(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { type: kinds[i % 4] }).maxHp = 4000; }
+    F.dir = { x: -0.32, y: 0 }; // 主角慢慢往左退，怪一直跟着
     F.rounds = []; F.near = 1e9; F.wallT = 0; F.frames = 0; F.shells = 0; F.wait = 0;
     F.sample = () => {
+      for (const e of g.enemies.list) if (!e.dead) e.hp = e.maxHp * 0.6; // 打不死，数字大小接近真实
       F.tick();
       const b = F.hole();
       F.frames++;

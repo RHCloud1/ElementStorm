@@ -206,6 +206,8 @@ export class WeaponBase {
     o.color = this.palette.text;
     o.small = extra?.small || false;
     o.noTrait = extra?.noTrait || false;
+    o.blast = extra?.blast || false;          // 爆心在怪身上的爆炸（ES-BLAST-01）：不往主角这边推、不叠加
+    o.noReact = extra?.noReact || false;      // 不触发元素反应
     o.pctHp = extra?.pctHp;                   // 这一击的最大生命百分比伤害（不传 = 融合配方的 pctHp）
     o.rawKnock = extra?.rawKnock || false;   // 击退不再 × 元素击退倍率（岩盾按像素算好的击退）
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
