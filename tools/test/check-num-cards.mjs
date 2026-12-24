@@ -141,7 +141,7 @@ try {
   await page.evaluate(() => { const g = window.__G, w = g.weapons; w.owned.get('nova').level = 4; w.owned.get('laser').level = 2; g.upgrades.passives.set('power', 1); g.upgrades.recalcPlayer(); for (const x of w.owned.values()) x.update = () => {}; });
   R.c1 = await cards([['weapon', 'nova'], ['weapon', 'orbit'], ['passive', 'power']]);
   await page.screenshot({ path: `${out}/num-cards-1.png` });
-  A(R.c1[0] && /每次伤害 \d+ → \d+ ▲26%/.test(R.c1[0].desc) && R.c1[0].desc.includes('水波 2 → 3'), `水满级卡 ${JSON.stringify(R.c1[0])}`);
+  A(R.c1[0] && /每次伤害 \d+ → \d+ ▲4%/.test(R.c1[0].desc) && R.c1[0].desc.includes('水波 2 → 3'), `水满级卡 ${JSON.stringify(R.c1[0])}`);
   A(R.c1[1] && /^每秒伤害 \d+/.test(R.c1[1].hint || ''), `新技能写基础伤害 ${JSON.stringify(R.c1[1])}`);
   A(R.c1[2] && /^激光每秒伤害 \d+ → \d+ ▲9%/.test(R.c1[2].desc) && R.c1[2].desc.includes('所有伤害 +10% → +20%'), `元素之力拿起始技能举例 ${JSON.stringify(R.c1[2])}`);
   await open('laser');

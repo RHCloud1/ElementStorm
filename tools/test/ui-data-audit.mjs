@@ -46,7 +46,7 @@ try {
     const { FUSION_ART_FRAME, FUSION_SOLO_ART } = await import('./src/config/fusion-art.js');
     const weapons = [];
     for (const [el, id] of Object.entries(ELS)) {
-      const L = WEAPONS[id].levels;
+      const L = WEAPONS[id].pureLevels || WEAPONS[id].levels; // 升级卡上的技能都没融合
       for (let i = 1; i < L.length; i++) {
         const a = L[i - 1], b = L[i];
         const diff = {};
@@ -104,7 +104,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
   const wallet = () => page.evaluate(() => window.__S.gold);
   const snap = (label) => page.evaluate((label) => { const gs = window.__ES.scene.getScene('Game'), run = gs.run, S = window.__S; return { label, runGold: run.gold, pending: run.endlessPendGold || 0, credited: (run.gold || 0) - (run.endlessPendGold || 0), wallet: S.gold, mat: { ...(run.endlessMat || {}) } }; }, label);
-  const die = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; }); await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 }); };
+  const die = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; }); await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 }).catch(async (e) => { throw new Error(`死了没进结算页：${JSON.stringify(await page.evaluate(() => { const sm = window.__ES.scene, g = sm.getScene('Game'); return { on: sm.scenes.filter((s) => sm.isActive(s.sys.settings.key) || sm.isPaused(s.sys.settings.key)).map((s) => s.sys.settings.key + (sm.isPaused(s.sys.settings.key) ? '(停)' : '')), alive: g.player.alive, over: g.run && g.run.over, pending: g.xp.pending, meet: !!(g.encounters && g.encounters.pending) }; }))}\n${e.message}`); }); };
   const toMenu = async () => { await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu()); await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 }); };
   R.settle = {};
   // a 首通转无尽
@@ -164,8 +164,8 @@ try {
 A(R.weapons && R.weapons.length === 36, `九元素各 4 段相邻等级（${R.weapons && R.weapons.length}）`);
 A(R.passiveCount === 8 && R.passives.length === 40, `八个被动各 5 级（${R.passiveCount} / ${R.passives && R.passives.length}）`);
 A(R.recipes && R.recipes.length === 36, `36 组配方（${R.recipes && R.recipes.length}）`);
-const ch = (R.weapons || []).find((x) => x.id === 'chain' && x.from === 3);
-A(ch && ch.diff.damage && ch.diff.damage.join() === '32,39' && ch.claim === '+6' && ch.mismatch, `连锁闪电 Lv3→4：32→39，旧文案 +6（${JSON.stringify(ch)}）`);
+const off = (R.weapons || []).filter((x) => x.mismatch).map((x) => `${x.name} ${x.from}→${x.to} 写 ${x.claim} 实际 ${x.actual}`);
+A(!off.length, `升级卡上写的伤害和实际一样（纯技能表；T-072 时电的旧文案对不上，ES-BAL-13 起全部对齐）：${off.join('；')}`);
 let md = '# T-072 升级与结算数据核对（ui-data-audit.mjs，只输出、不改规则）\n\n## 1 九元素技能相邻等级\n\n| 技能 | 等级 | 真实变化 | 旧文案 | 文案写的伤害 | 实际伤害变化 | 差异 |\n|---|---|---|---|---|---|---|\n';
 for (const x of R.weapons || []) md += `| ${x.name} | ${x.from}→${x.to} | ${Object.entries(x.diff).map(([k, [a, b]]) => `${k} ${a}→${b}`).join('，')} | ${x.desc} | ${x.claim ?? '—'} | ${x.actual ?? '—'} | ${x.mismatch ? '**不一致**' : ''} |\n`;
 md += `\n文案和实际伤害不一致：${(R.weapons || []).filter((x) => x.mismatch).map((x) => `${x.name} Lv${x.from}→${x.to}（写 ${x.claim}，实际 ${x.actual}）`).join('；') || '无'}。\n`;

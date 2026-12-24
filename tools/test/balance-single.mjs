@@ -1,7 +1,7 @@
 // 单元素平衡评估（负责人 12-24：「看看能不能对目前的平衡性做一下评估 只做单元素的 普通 专精 觉醒 融合元素先不管」「每个元素都要有自己的长处 不可替代的地方」）。
 // 只带这一个技能，没有被动、没有别的技能；怪的弱点 / 抗性和关卡环境全部去掉（只比技能本身）。怪用第 4 分钟的真实血量，会死，死了从屏幕外补上。
 // 形态：1级 / 满级 / 专精 / 主动专精（风、冰）/ 觉醒·<路线>（两档都点）/ 拉满（原路线觉醒两档 + 伤害、冷却、范围、多重四个被动满级 = 训练场里点「觉醒版」和「被动满级」）
-//   毒多一种「只算一团」：几团毒沼叠在一起时，同一只怪每 0.5 秒只吃一团的伤害（查「毒为什么这么高」用，正式游戏不是这样）
+//   毒从 12-24 起几团叠在一起只算一团（ES-BAL-13）；原来的规则用 trail~try 量
 //   风的主动多一种「只推一次」：改之前的规则，每次风暴每只怪只推一下（现在圈里的怪每秒推三下）
 // 场景（怪都是真的会走、会冲、会射）：
 //   boss   一个石巨人（第 5 分钟的血量，不召小怪），最多打 60 秒；dps 只算打在它身上的
@@ -65,14 +65,12 @@ const install = async (id) => {
   // 试的改法（只在这里换着量，没进正式数值）：[用哪几种形态, 名字, 改什么]
   const undo = [], put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
   const W = WEAPONS[id], LV = W.pureLevels || W.levels, dmg = (k, from = 0) => () => LV.forEach((L, i) => { if (i >= from) put(L, L.dps ? 'dps' : 'damage', +((L.dps || L.damage) * k).toFixed(1)); });
+  // 第一轮的五条（毒只算一团、冰 28、风、土、光和水的 1 级）12-24 已经进游戏；这里只留「原来的规则」和觉醒加成的几种，做对照用
+  const aw = (r, a, b) => () => { const t = routesOf(id)[r].tiers; put(t[0], 'dmgMul', a); put(t[1], 'dmgMul', b); };
   const TRY = {
-    trail: [[['1级'], '只算一团', () => put(W, 'stack', 'one')], [['1级'], '只算一团，伤害 ×1.5', () => { put(W, 'stack', 'one'); dmg(1.5)(); }]],
-    laser: [[['1级'], '伤害 ×1.5', dmg(1.5)]],
-    orbit: [[['满级', '专精'], '满级伤害 40→28', dmg(0.7, 4)], [['满级'], '满级冻结 0.5→0.25 秒', () => put(W, 'maxFreeze', 0.25)], [['满级'], '伤害 28、冻结 0.25', () => { put(W, 'maxFreeze', 0.25); dmg(0.7, 4)(); }],
-      [['满级'], '满级冻结 0.5→0.4 秒', () => put(W, 'maxFreeze', 0.4)], [['满级'], '满级冻结 0.5→0.35 秒', () => put(W, 'maxFreeze', 0.35)], [['满级'], '伤害 28、冻结 0.4', () => { put(W, 'maxFreeze', 0.4); dmg(0.7, 4)(); }]],
-    tornado: [[['1级', '满级', '觉醒·风暴眼'], '伤害 ×1.5', dmg(1.5)], [['满级'], '浮空 0.8→1.2 秒', () => put(W, 'airTime', 1.2)], [['满级', '觉醒·风暴眼', '拉满'], '伤害 ×2', dmg(2)]],
-    guard: [[['1级', '满级', '觉醒·不动如山'], '伤害 ×2', dmg(2)]],
-    nova: [[['1级'], '伤害 ×2', dmg(2)]],
+    trail: [[['1级', '满级', '拉满'], '叠着算（原来的规则）', () => put(W.pure, 'stack', 'all')]],
+    guard: [[['觉醒·不动如山', '拉满'], '觉醒加成 1.4、1.6（原来的）', aw(0, 1.4, 1.6)], [['觉醒·不动如山', '拉满'], '觉醒加成 1.2、1.4', aw(0, 1.2, 1.4)]],
+    tornado: [[['觉醒·风暴延长'], '两档都不加伤害（原来的）', aw(1, 1, 1)]],
   }[id] || [];
 
   const R = window.__single = {};
@@ -82,7 +80,6 @@ const install = async (id) => {
     for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
     list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
     if (trying) return TRY.flatMap(([bases, name], i) => (trying !== 'try' && !trying.split('+').includes(String(i + 1)) ? [] : bases).map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
-    if (id === 'trail') for (const f of list.filter((x) => x.lv === 5)) list.push({ ...f, key: `${f.key}（只算一团）`, one: 1 });
     if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
     return list;
   };
@@ -159,7 +156,6 @@ const install = async (id) => {
     if (cfg.spec) inst.specWith(SPECS[id]);
     if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
     if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
-    if (cfg.one) put(WEAPONS.trail, 'stack', 'one'); // 几团叠在一起只算一团（训练场里那个开关）
     gs.upgrades.passives.clear();
     if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
     gs.upgrades.recalcPlayer();

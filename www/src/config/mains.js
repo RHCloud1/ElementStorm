@@ -67,22 +67,23 @@ export const MAIN_WEAPONS = [
     // 风的守势 · D25（负责人确认，T-076）：第一次觉醒就给主动「破阵风暴」（和副技能主动专精同一套按钮 / 冷却 / 教学），
     // 第二次只强化同一个按钮（持续 1.65 → 2 秒，冷却不变）。旧的自动路线「侧风 → 开路」只留给更新前开的局续玩（legacy）。
     alt: { route: 'defense', offer: false, awaken: [
-      { name: '破阵风暴', desc: '获得主动按钮「破阵」：身边刮一阵狂风，不断推开靠近的敌人，每秒三下（移动时往两侧分开），冷却 5 秒半', active: 'tornado.active', mods: {}, dmgMul: 1 },
-      { name: '风暴延长', desc: '破阵风暴同一个按钮：每次狂风更久（2 秒），多推一下，冷却不变', activeMods: { dur: 2 }, mods: {}, dmgMul: 1 },
+      { name: '破阵风暴', desc: '获得主动按钮「破阵」：身边刮一阵狂风，不断推开靠近的敌人，每秒三下（移动时往两侧分开），冷却 5 秒半；旋风伤害 +20%', active: 'tornado.active', mods: {}, dmgMul: 1.2 },
+      { name: '风暴延长', desc: '破阵风暴同一个按钮：每次狂风更久（2 秒），多推一下，冷却不变；旋风伤害 +20%', activeMods: { dur: 2 }, mods: {}, dmgMul: 1.2 },
     ], legacy: [
       { name: '侧风', desc: '每 6 秒 5 次，沿移动方向两侧各刮一道侧风，把两边的怪往外吹开（正后方护不到），伤害 +20%', mods: { sideEvery: 1.2, sideReach: 200, sideLen: 130, sidePush: 260, sideMul: 0.8 }, dmgMul: 1.2 },
       { name: '开路', desc: '侧风之后在前方缺口两边再推一次，把挡路的怪推出路线，伤害 +20%', mods: { openPath: 1, openPush: 240 }, dmgMul: 1.2 },
     ] } },
   { id: 'orbit', route: 'defense', el: 'ice', tag: '贴身 · 减速冻结', unlock: { stage: 3 },
     awaken: [
-      { name: '冰锥环阵', desc: '冰锥 +2、变大，伤害 +20%', mods: { countAdd: 2, sizeMul: 1.2 }, dmgMul: 1.2 },
-      { name: '极寒新星', desc: '每 3 秒爆出一圈寒潮，把周围的敌人冻住，伤害 +30%', mods: { frostNova: 3, novaRadius: 210 }, dmgMul: 1.3 },
+      // ES-BAL-13：纯冰满级伤害 40 → 28，觉醒加成 ×1.2 / ×1.3 → ×1.4 / ×1.6，觉醒以后和原来一样（28 × 1.4 × 1.6 ≈ 40 × 1.2 × 1.3）
+      { name: '冰锥环阵', desc: '冰锥 +2、变大，伤害 +40%', mods: { countAdd: 2, sizeMul: 1.2 }, dmgMul: 1.4 },
+      { name: '极寒新星', desc: '每 3 秒爆出一圈寒潮，把周围的敌人冻住，伤害 +60%', mods: { frostNova: 3, novaRadius: 210 }, dmgMul: 1.6 },
     ],
     // 冰的攻势 · D25（负责人确认，T-077）：第一次觉醒就给主动「寒潮封界」（同副技能主动专精），第二次只强化同一个按钮
     // （冷却 32 → 28 秒，冻结时长不变）。基础冰锥挡弹照旧，不叠裂晶 / 棱枪 / 冰守新星。旧的「裂晶 → 棱枪」只留给更新前开的局续玩（legacy）。
     alt: { route: 'offense', offer: false, awaken: [
-      { name: '寒潮封界', desc: '获得主动按钮「寒潮」：冻住战场上已出现的普通敌人 3 秒、精英 1 秒半，首领只减速，冷却 32 秒', active: 'orbit.active', mods: {}, dmgMul: 1 },
-      { name: '寒潮加速', desc: '寒潮封界同一个按钮：冷却 32 → 28 秒，冻结时长不变', activeMods: { cd: 28 }, mods: {}, dmgMul: 1 },
+      { name: '寒潮封界', desc: '获得主动按钮「寒潮」：冻住战场上已出现的普通敌人 3 秒、精英 1 秒半，首领只减速，冷却 32 秒；冰锥伤害 +20%', active: 'orbit.active', mods: {}, dmgMul: 1.2 },
+      { name: '寒潮加速', desc: '寒潮封界同一个按钮：冷却 32 → 28 秒，冻结时长不变；冰锥伤害 +20%', activeMods: { cd: 28 }, mods: {}, dmgMul: 1.2 },
     ], legacy: [
       { name: '裂晶', desc: '每 2 秒取一枚外轨冰锥射向冻住的敌人，命中后碎裂、向前扇射碎晶，伤害 +20%', mods: { lanceEvery: 2, lanceRange: 320, lanceMul: 2.5, fanCount: 5, fanLen: 170, fanMul: 0.8 }, dmgMul: 1.2 },
       { name: '棱枪', desc: '冰锥变成棱枪，穿透路上的敌人，碎晶更多更远，伤害 +30%', mods: { lancePierce: 1, fanCount: 7, fanLen: 220 }, dmgMul: 1.3 },
@@ -100,8 +101,9 @@ export const MAIN_WEAPONS = [
   { id: 'guard', route: 'defense', el: 'earth', tag: '防御 · 震地', unlock: { stage: 4 },
     awaken: [
       // 用户 12-13：震地范围太大 → 范围加成收紧（×1.3 → ×1.12、×1.15 → ×1.08），换成更频繁 / 更高伤害
-      { name: '山岳', desc: '震地范围 +8%、更频繁，伤害 +40%', mods: { quakeRadiusMul: 1.08, pulseMul: 0.75 }, dmgMul: 1.4 },
-      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 +5%，伤害 +60%', mods: { drAdd: 0.15, quakeRadiusMul: 1.05 }, dmgMul: 1.6 },
+      // ES-BAL-13：纯土伤害翻倍，觉醒加成 ×1.4 / ×1.6 → ×1.2 / ×1.2：土被动点满后涨得最多，不收就又肉又痛
+      { name: '山岳', desc: '震地范围 +8%、更频繁，伤害 +20%', mods: { quakeRadiusMul: 1.08, pulseMul: 0.75 }, dmgMul: 1.2 },
+      { name: '不动如山', desc: '碰撞减伤再 +15%，震地范围 +5%，伤害 +20%', mods: { drAdd: 0.15, quakeRadiusMul: 1.05 }, dmgMul: 1.2 },
     ],
     // 设计指导 §3 土攻（试验值）
     alt: { route: 'offense', offer: true, awaken: [

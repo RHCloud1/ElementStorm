@@ -4,6 +4,18 @@
 // 新增技能：这里加数值 + weapons/ 下写类 + 在 weapon-manager.js 的 REGISTRY 注册。
 
 // 平衡原则（用户）：范围越小伤害越高，范围越大伤害越低；激光单体伤害最高；连锁闪电是多目标不是 AOE，伤害可以高一些。
+// levels = 融合用的表（没写 pureLevels 的，纯技能也用它）；pureLevels / pure = 没融合时用的表和常数（weapon-base.js stats / dv）。
+/**
+ * @module M01
+ * @feature ES-BAL-13
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 单元素平衡第一轮（负责人 12-24 同意）：毒沼叠在一起只算一团、冰满级 28、风 ×1.5～×2、土 ×3～×2、光和水只加 1～4 级；只动 pureLevels / pure 和觉醒加成，融合一个数都不变；中间几级只升不降
+ * @depends M03/WeaponBase.stats, M03/WeaponBase.dv, M01/mains
+ * @verify tools/test/check-pure-tables.mjs
+ * @evidence docs/balance-single-elements.md
+ * @completed 2026-12-24
+ */
 export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕边）。
@@ -27,12 +39,13 @@ export const WEAPONS = {
       { dps: 169, range: 300, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +10' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯光结算 0.2 → 0.1（每秒伤害不变），射程比融合用的表长一些；融合光束仍用上面的表
+    // ES-BAL-13（负责人 12-24 同意，REVIEW）：1 级打单个还不如暗 → 1 级 64 → 96，每级 +15% 到满级，满级 169 不变
     pure: { tick: 0.1 },
     pureLevels: [
-      { dps: 64,  range: 300, width: 1.25,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
-      { dps: 85,  range: 315, width: 1.3,  pierce: 0, desc: '伤害 +30%，射程 +15' },
-      { dps: 104, range: 330, width: 1.4, pierce: 0, desc: '伤害 +23%，射程 +15' },
-      { dps: 130, range: 345, width: 1.5, pierce: 0, desc: '伤害 +25%，射程 +15' },
+      { dps: 96,  range: 300, width: 1.25,  pierce: 0, desc: '持续照射近处的敌人，单体伤害高' },
+      { dps: 110, range: 315, width: 1.3,  pierce: 0, desc: '伤害 +15%，射程 +15' },
+      { dps: 127, range: 330, width: 1.4, pierce: 0, desc: '伤害 +15%，射程 +15' },
+      { dps: 146, range: 345, width: 1.5, pierce: 0, desc: '伤害 +15%，射程 +15' },
       { dps: 169, range: 360, width: 1.6,  pierce: 0, ramp: true, desc: '专注：对同一目标持续照射伤害越来越高；射程 +15' },
     ],
   },
@@ -231,16 +244,18 @@ export const WEAPONS = {
     desc: '走过的地方留下毒沼，踩到的敌人叠加中毒（持续伤害、受伤加深，死亡时传染给周围）',
     step: 26,                // 每移动多少像素留下一团毒沼
     tick: 0.5,               // 每团毒沼的结算间隔
-    // 几团叠在一起怎么算：all 每团都打（现在的规则，来回踩同一块地会叠好几倍）；one 同一只怪每次结算只吃一团。
-    // 负责人 12-24 问「满级毒元素怎么伤害这么高」：训练场的技能面板里可以换着比（docs/balance-single-elements.md），正式打用这里写的
+    // 几团叠在一起怎么算：all 每团都打；one 同一只怪每次结算只吃一团。
+    // 纯毒用 one（ES-BAL-13，负责人 12-24：「满级毒元素怎么伤害这么高」→ 量过、同意改，docs/balance-single-elements.md）：
+    // 原来 all，满级时首领平均同时踩着 19 团。融合（蚀魂毒沼）先不动，照旧 all。训练场的技能面板里可以换着比
     stack: 'all',
+    pure: { stack: 'one' },
     glow: 0.2,               // 发光层透明度（毒暗）
     levels: [
       { damage: 8,  radius: 38, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
       { damage: 10,  radius: 42, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 13, radius: 46, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 17, radius: 50, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
-      { damage: 21, radius: 56, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+      { damage: 13, radius: 46, duration: 3.5, desc: '伤害 +3，毒沼更宽、持续更久' },
+      { damage: 17, radius: 50, duration: 4.0, desc: '伤害 +4，毒沼更宽、持续更久' },
+      { damage: 21, radius: 56, duration: 5.0, desc: '伤害 +4，毒沼大幅加宽、持续 5 秒' },
     ],
   },
 
@@ -283,12 +298,14 @@ export const WEAPONS = {
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯土震地间隔 ×0.75（满级 3.2 → 2.4）、每击同比例下调（36 → 27），每级每秒伤害不变；
     // 三段间隔 0.3、接触减伤不变。融合仍用上面的表
+    // ES-BAL-13（负责人 12-24 同意，REVIEW）：1 级几乎打不动怪（第 1 关 90 秒还是 1 级）→ 伤害 1 级 ×3、往后收到满级 ×2（15～27 → 45～54）；
+    // 觉醒的伤害加成相应收小（config/mains.js），被动点满后和原来差不多，不会又肉又痛
     pureLevels: [
-      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 15, radius: 106, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
-      { dr: 0.16, pulse: 2.85, waves: 1, damage: 18, radius: 108, desc: '碰撞伤害 -16%，伤害 +3' },
-      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 20, radius: 109, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
-      { dr: 0.25, pulse: 2.55, waves: 2, damage: 23, radius: 110, desc: '碰撞伤害 -25%，伤害 +3，震得更频繁' },
-      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 27, radius: 112, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
+      { dr: 0.12, pulse: 3.0,  waves: 1, damage: 45, radius: 106, desc: '碰撞伤害 -12%，每 3 秒震地一次（眩晕 + 击退，越近震得越远）' },
+      { dr: 0.16, pulse: 2.85, waves: 1, damage: 47, radius: 108, desc: '碰撞伤害 -16%，伤害 +2' },
+      { dr: 0.20, pulse: 2.7,  waves: 2, damage: 49, radius: 109, desc: '震地变成两段（第二段更大），碰撞伤害 -20%' },
+      { dr: 0.25, pulse: 2.55, waves: 2, damage: 51, radius: 110, desc: '碰撞伤害 -25%，伤害 +2，震得更频繁' },
+      { dr: 0.30, pulse: 2.4,  waves: 3, damage: 54, radius: 112, desc: '满级：震地三段一圈比一圈大，碰撞伤害 -30%' },
     ],
   },
 
@@ -321,7 +338,7 @@ export const WEAPONS = {
     levels: [
       { damage: 6,  tick: 0.2,  length: 205, half: 0.5, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
       { damage: 8,  tick: 0.2,  length: 218, half: 0.52, desc: '伤害 +33%，喷得更远' },
-      { damage: 9,  tick: 0.18, length: 232, half: 0.55, desc: '伤害 +12%，结算更快，火焰更宽' },
+      { damage: 9,  tick: 0.18, length: 232, half: 0.55, desc: '伤害 +13%，结算更快，火焰更宽' },
       { damage: 11, tick: 0.18, length: 246, half: 0.57, desc: '伤害 +22%，喷得更远、更宽' },
       { damage: 13, tick: 0.16, length: 262, half: 0.6,  desc: '伤害 +18%，结算更快，火焰大幅加长' },
     ],
@@ -355,6 +372,15 @@ export const WEAPONS = {
       { damage: 19, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
       { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
     ],
+    // ES-BAL-13（负责人 12-24 同意，REVIEW）：1 级太弱（第 1 关 90 秒才 2 级）→ 纯水 1 级伤害 10 → 20，满级 24 不变，
+    // 中间几级跟着挪（不然升级反而变弱），其他数同上。融合照旧用上面的表
+    pureLevels: [
+      { damage: 20, cooldown: 2.6, radius: 210, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 21, cooldown: 2.4, radius: 220, waves: 1, knockback: 210, desc: '伤害 +1，范围扩大，冷却缩短' },
+      { damage: 22, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1，伤害 +1' },
+      { damage: 23, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +1，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +1' },
+    ],
   },
 
   // 风 · 旋风：朝最近的敌人方向直线推进的龙卷风（多个时扇形散开），卷到的敌人被击飞，并被龙卷风带着远离主角
@@ -386,6 +412,15 @@ export const WEAPONS = {
       { damage: 12, cooldown: 2.2, count: 2, radius: 60, life: 2.1, pull: 0, push: 220, desc: '龙卷风 +1（扇形推出）' },
       { damage: 14, cooldown: 2.0, count: 2, radius: 66, life: 2.4, pull: 0, push: 250, desc: '龙卷风变大，吹得更远' },
       { damage: 18, cooldown: 1.8, count: 2, radius: 72, life: 2.6, pull: 0, push: 320, desc: '龙卷风更大，把周围的敌人远远吹开' },
+    ],
+    // ES-BAL-13（负责人 12-24 同意，REVIEW）：风是辅助、机制为主，伤害不用高，但不能越到后面越垫底 →
+    // 纯风伤害 1 级 ×1.5、逐级加到满级 ×2（8～18 → 12～36），其他数同上。融合（含保留的那份旋风）照旧用上面的表
+    pureLevels: [
+      { damage: 12, cooldown: 2.4, count: 1, radius: 56, life: 2.0, pull: 0, push: 200, desc: '向敌人推出龙卷风，卷到的敌人被击飞并被吹开' },
+      { damage: 16, cooldown: 2.2, count: 1, radius: 58, life: 2.0, pull: 0, push: 210, desc: '伤害 +4，冷却缩短' },
+      { damage: 20, cooldown: 2.2, count: 2, radius: 60, life: 2.1, pull: 0, push: 220, desc: '龙卷风 +1（扇形推出），伤害 +4' },
+      { damage: 26, cooldown: 2.0, count: 2, radius: 66, life: 2.4, pull: 0, push: 250, desc: '伤害 +6，龙卷风变大，吹得更远' },
+      { damage: 36, cooldown: 1.8, count: 2, radius: 72, life: 2.6, pull: 0, push: 320, desc: '伤害 +10，龙卷风更大，把周围的敌人远远吹开' },
     ],
   },
 
@@ -434,6 +469,15 @@ export const WEAPONS = {
       { damage: 26, count: 3, orbit: 134, spin: 3.1, desc: '伤害 +3，环绕半径扩大、转得更快' },
       { damage: 33, count: 4, orbit: 134, spin: 3.1, desc: '冰锥 +1，伤害 +7' },
       { damage: 40, count: 5, orbit: 142, spin: 3.4, desc: '冰锥 +1，被冰锥打中会短暂冻结' },
+    ],
+    // ES-BAL-13（负责人 12-24 同意，REVIEW）：冻怪、挡子弹已经是最强的，满级清虫潮的伤害还排第二 → 纯冰满级伤害 40 → 28，
+    // 1 级不变、中间几级跟着压，冻结不动。觉醒的伤害加成相应加大（config/mains.js），觉醒以后和原来一样。融合照旧用上面的表
+    pureLevels: [
+      { damage: 18, count: 2, orbit: 126, spin: 2.8, desc: '2 枚冰锥环绕自身，寒冷减速，叠 3 层冻结；冰锥能挡住飞来的子弹' },
+      { damage: 20, count: 3, orbit: 126, spin: 2.8, desc: '冰锥 +1，伤害 +2' },
+      { damage: 22, count: 3, orbit: 134, spin: 3.1, desc: '伤害 +2，环绕半径扩大、转得更快' },
+      { damage: 25, count: 4, orbit: 134, spin: 3.1, desc: '冰锥 +1，伤害 +3' },
+      { damage: 28, count: 5, orbit: 142, spin: 3.4, desc: '冰锥 +1，伤害 +3，被冰锥打中会短暂冻结' },
     ],
   },
 };

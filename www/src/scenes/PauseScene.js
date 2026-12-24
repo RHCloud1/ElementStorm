@@ -351,7 +351,7 @@ export class PauseScene extends Phaser.Scene {
     } else {
       const max = inst.level >= 5;
       tag = `${elName(el)} · Lv.${inst.level}${max ? ' 满级' : ''}`;
-      const l5 = newAbility(def.levels && def.levels[4] && def.levels[4].desc); // 只写新能力，数值下面有
+      const T = def.pureLevels || def.levels, l5 = newAbility(T && T[4] && T[4].desc); // 只写新能力，数值下面有
       desc = def.desc + (max && l5 && l5 !== def.desc ? `\n满级：${l5}` : '');
     }
     // 现在打多少（和战斗里飘的数字同一套，ES-NUM-02）

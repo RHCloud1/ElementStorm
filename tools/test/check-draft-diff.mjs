@@ -116,7 +116,7 @@ for (const tag of ['360x640', '390x844']) {
   const r = report[tag] || {};
   const a = (r.a && r.a.cards) || [];
   const items = (d) => (d || '').split(/\n|　/);
-  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc)[0] === '每次伤害 165 → 209 ▲27%' && a[0].desc.includes('范围 +4%') && a[0].icon === 'skill', `${tag} 水 Lv3→4：现在打多少 → 选了以后打多少（${a[0] && a[0].desc}）`);
+  A(a[0] && a[0].tag === 'Lv.3 → 4' && items(a[0].desc)[0] === '每次伤害 242 → 253 ▲5%' && a[0].desc.includes('范围 +4%') && a[0].icon === 'skill', `${tag} 水 Lv3→4：现在打多少 → 选了以后打多少（${a[0] && a[0].desc}）`);
   A(a[1] && a[1].tag === '查看 ›' && a[1].desc.includes('融合') && a[1].desc.includes('腾出 1 格') && a[1].icon === 'fusion', `${tag} 多配方分组入口只写种数和代价方向（${a[1] && a[1].tag} / ${a[1] && a[1].desc}）`);
   A(a[2] && a[2].tag === '新被动' && a[2].hint === '不占技能格' && a[2].icon === 'passive', `${tag} 新被动：不占技能格、被动图标`);
   A(r.a && r.a.cap && r.a.cap.includes('在场已满'), `${tag} 满格原因单独说明（${r.a && r.a.cap}）`);
@@ -127,7 +127,7 @@ for (const tag of ['360x640', '390x844']) {
   A(r.back && r.back.tools === r.a.tools0 && r.back.pending === 1 && !r.back.picked && r.back.count === 3, `${tag} 返回不扣工具次数、不扣升级`);
   A(r.pick && r.pick.level === 4 && r.pick.pending === 0 && r.pick.keys.length === 0, `${tag} 选卡真的升级、选项对象没被写字段`);
   const b = (r.b && r.b.cards) || [];
-  A(b[0] && b[0].tag === 'Lv.4 → 满级' && b[0].desc.includes('每次伤害 230 → 290 ▲26%') && b[0].desc.includes('水波 2 → 3') && b[0].desc.split('\n').length >= 2, `${tag} 水 Lv4→5：伤害前后 + 水波多一道（${b[0] && b[0].desc}）`);
+  A(b[0] && b[0].tag === 'Lv.4 → 满级' && b[0].desc.includes('每次伤害 278 → 290 ▲4%') && b[0].desc.includes('水波 2 → 3') && b[0].desc.split('\n').length >= 2, `${tag} 水 Lv4→5：伤害前后 + 水波多一道（${b[0] && b[0].desc}）`);
   A(b[1] && b[1].tag === '新技能 · 占 1 格' && b[1].icon === 'skill', `${tag} 新技能：占 1 格`);
   A(b[2] && b[2].tag === '被动 Lv.1 → 2' && b[2].desc.endsWith('所有伤害 +10% → +20%') && /^连锁闪电每次伤害 \d+ → \d+ ▲9%\n/.test(b[2].desc) && b[2].hint === '不占技能格', `${tag} 被动升级：选前 → 选后`);
 }

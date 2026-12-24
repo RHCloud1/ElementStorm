@@ -142,8 +142,8 @@ export class DebugScene extends Phaser.Scene {
     this.btn(344, y, 108, 44, '被动满级', { color: HEX.gold, on: this.passivesOn() }, () => this.togglePassives(), '18px'); // 伤害 冷却 范围 多重
     // 暗的吸力随距离怎么变弱（ES-PULL-01）：点一下换另一种，马上生效
     this.btn(474, y, 136, 44, `暗吸力：${PULL.law === 'linear' ? '直线' : '引力'}`, { color: HEX.voidEl }, () => { PULL.law = PULL.law === 'linear' ? 'gravity' : 'linear'; }, '18px');
-    // 几团毒沼叠在一起：每团都打 / 同一只怪只吃一团（config/weapons.js trail.stack）
-    const T = WEAPONS.trail;
+    // 几团毒沼叠在一起：同一只怪只吃一团 / 每团都打（原来的规则）；只管纯毒（config/weapons.js trail.pure.stack）
+    const T = WEAPONS.trail.pure;
     this.btn(623, y, 146, 44, `毒沼：${T.stack === 'one' ? '算一团' : '叠着算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
   }
 
