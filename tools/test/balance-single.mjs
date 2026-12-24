@@ -15,6 +15,7 @@
 //   held 260 以内的怪平均百分之几动不了（冻住 / 眩晕 / 浮空）；tame 动得了但咬不了人的（被黑洞吸住、刚被推开）；slow 平均慢了百分之几；vuln 平均多吃百分之几的伤害；near 90 以内平均几只
 //   hit / dot / other 伤害里 直接命中 / 持续毒伤火伤 / 其他（毒发、爆燃、反应）各占百分之几；layers 踩在毒里的怪平均同时踩着几团
 //   stormIn / stormEnd 破阵风暴刮着的时候 / 刮完的那一刻圈里平均还有几只；stormHurt 每次风暴期间挨多少碰撞伤害；storms 放了几次
+// id 后面加 ~try（例如 orbit~try）= 只量下面 TRY 里写的几种「试的改法」：打之前临时换数、打完还原，正式数值不动；同样的种子，可以和不改的直接比。
 // 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10 或 11-20] [id=trail] → single-<id>.json
 /**
  * @module M10
@@ -32,7 +33,8 @@ import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
 const [S0, S1] = (/^\d+-\d+$/.test(process.argv[4] || '') ? process.argv[4] : `1-${process.argv[4] || 10}`).split('-').map(Number); // 10 = 第 1～10 个种子；11-20 = 第 11～20 个（分几次并行跑）
-const [ID, ONLY] = (process.argv[5] || 'trail').split('.'); // trail.boss+swarm = 只跑这几个场景
+const [ID0, ONLY] = (process.argv[5] || 'trail').split('.'); // trail.boss+swarm = 只跑这几个场景
+const [ID, TRYING] = ID0.split('~');
 const PAGES = 4;
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -60,12 +62,25 @@ const install = async (id) => {
   let dir = { x: 0, y: 0 };
   gs.inputCtl.getDirection = () => dir;
 
+  // 试的改法（只在这里换着量，没进正式数值）：[用哪几种形态, 名字, 改什么]
+  const undo = [], put = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
+  const W = WEAPONS[id], LV = W.pureLevels || W.levels, dmg = (k, from = 0) => () => LV.forEach((L, i) => { if (i >= from) put(L, L.dps ? 'dps' : 'damage', +((L.dps || L.damage) * k).toFixed(1)); });
+  const TRY = {
+    trail: [[['1级'], '只算一团', () => put(W, 'stack', 'one')], [['1级'], '只算一团，伤害 ×1.5', () => { put(W, 'stack', 'one'); dmg(1.5)(); }]],
+    laser: [[['1级'], '伤害 ×1.5', dmg(1.5)]],
+    orbit: [[['满级', '专精'], '满级伤害 40→28', dmg(0.7, 4)], [['满级'], '满级冻结 0.5→0.25 秒', () => put(W, 'maxFreeze', 0.25)], [['满级'], '伤害 28、冻结 0.25', () => { put(W, 'maxFreeze', 0.25); dmg(0.7, 4)(); }]],
+    tornado: [[['1级', '满级', '觉醒·风暴眼'], '伤害 ×1.5', dmg(1.5)], [['满级'], '浮空 0.8→1.2 秒', () => put(W, 'airTime', 1.2)]],
+    guard: [[['1级', '满级', '觉醒·不动如山'], '伤害 ×2', dmg(2)]],
+    nova: [[['1级'], '伤害 ×2', dmg(2)]],
+  }[id] || [];
+
   const R = window.__single = {};
-  R.forms = () => {
+  R.forms = (trying) => {
     const rs = routesOf(id), list = [{ key: '1级', lv: 1 }, { key: '满级', lv: 5 }, { key: '专精', lv: 5, spec: 1 }];
     if (ACTIVE_SPECS[id]) list.push({ key: '主动专精', lv: 5, act: 1 });
     for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
     list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
+    if (trying) return TRY.flatMap(([bases, name], i) => bases.map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
     if (id === 'trail') for (const f of list.filter((x) => x.lv === 5)) list.push({ ...f, key: `${f.key}（只算一团）`, one: 1 });
     if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
     return list;
@@ -124,6 +139,10 @@ const install = async (id) => {
   };
 
   R.run = (cfg, scene, seed) => {
+    if (cfg.fix) TRY[cfg.fix - 1][2]();
+    try { return play(cfg, scene, seed); } finally { while (undo.length) { const [o, k, v] = undo.pop(); o[k] = v; } }
+  };
+  const play = (cfg, scene, seed) => {
     const sc = SC[scene], A = gs.actives;
     let s0 = seed * 0x9e3779b9;
     Math.random = () => { s0 |= 0; s0 = (s0 + 0x6d2b79f5) | 0; let t = Math.imul(s0 ^ (s0 >>> 15), 1 | s0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -139,7 +158,7 @@ const install = async (id) => {
     if (cfg.spec) inst.specWith(SPECS[id]);
     if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
     if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
-    WEAPONS.trail.stack = cfg.one ? 'one' : 'all'; // 几团叠在一起只算一团（训练场里那个开关）
+    if (cfg.one) put(WEAPONS.trail, 'stack', 'one'); // 几团叠在一起只算一团（训练场里那个开关）
     gs.upgrades.passives.clear();
     if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
     gs.upgrades.recalcPlayer();
@@ -218,7 +237,7 @@ const open = async () => {
 };
 try {
   const pages = await Promise.all(Array.from({ length: PAGES }, open));
-  const [forms, scenes] = await pages[0].evaluate(() => [window.__single.forms(), window.__single.scenes]);
+  const [forms, scenes] = await pages[0].evaluate((t) => [window.__single.forms(t), window.__single.scenes], !!TRYING);
   const queue = [];
   for (let seed = S0; seed <= S1; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
   await Promise.all(pages.map(async (page) => {
@@ -233,6 +252,6 @@ const KEYS = ['dps', 'kills', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', '
 const rows = {};
 for (const x of samples) ((rows[`${x.scene} ${x.form}`] ||= [])).push(x);
 console.log(Object.entries(rows).map(([k, L]) => `${ID} ${k} n=${L.length} ` + KEYS.map((q) => `${q}=${med(L.map((x) => x[q]))}`).join(' ')).join('\n'));
-fs.writeFileSync(`${out}/single-${ID}.json`, JSON.stringify({ id: ID, seeds: `${S0}-${S1}`, samples, errors: errs }));
+fs.writeFileSync(`${out}/single-${ID}${TRYING ? '-try' : ''}.json`, JSON.stringify({ id: ID, seeds: `${S0}-${S1}`, samples, errors: errs }));
 console.log(JSON.stringify({ samples: samples.length, errors: errs.slice(0, 5) }));
 if (errs.length) process.exit(1);
