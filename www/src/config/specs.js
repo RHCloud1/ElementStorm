@@ -33,7 +33,7 @@ export const SPECS = {
     name: '焚潮', el: 'fire',
     line: '同一只越烧越热，最多多疼六成',
     desc: '持续烧同一个敌人 1 秒后逐渐升温，每半秒伤害 +15%（最多 +60%），断火逐层降温',
-    dmgMul: 1.3,
+    dmgMul: 1.6,
     mods: { heatStart: 1, heatStep: 0.5, heatAdd: 0.15, heatMax: 4 },
   },
   // 04 水 · 叠浪：每轮最后一波后 0.45 秒追加一道近浪（半径 65%、完整击退），近浪不再触发补浪。
@@ -121,7 +121,7 @@ export const AWAKEN_B = {
     name: '双向喷射', el: 'fire', from: 'fire.offense',
     line: '身后也喷一道火，前后都烧',
     desc: '身后同时喷出第二道火焰，前后都烧',
-    dmgMul: 1.3,
+    dmgMul: 1.6,
     mods: { twinCone: true },
   },
   nova: {
