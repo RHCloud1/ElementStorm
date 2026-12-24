@@ -429,7 +429,7 @@ export class Nova extends WeaponBase {
       for (const e of grid.queryCircle(x, y, R, this._near)) {
         if (e.dead || done.has(e.serial)) continue;
         done.add(e.serial);
-        this.hit(e, dmg, x, y, 120);
+        this.hit(e, dmg, x, y, 120, { blast: true });
       }
     }
     this.crests = (this.crests || 0) + 1;

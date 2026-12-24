@@ -1,11 +1,15 @@
-// 血包（ES-POTION-01，systems/potions.js；负责人 12-24：技能学完后升级只剩药水，一直弹窗很卡 → 攒起来自己用，还能换坦度）：
-//   1. 还有卡可选：升级照常弹窗，不存血包，按钮不出现
-//   2. 能学的都学完：升级不弹窗、不暂停，每级存 1 个，升级自带的 20% 回血照旧；提示只出一次；又有得选时照常弹
-//   3. 真的点按钮：喝一个回 30%、数量 -1；3 秒内再点无效；满血不喝；断愈不能喝；暂停时点不到
-//   4. 存满 9 个以后自动换成属性，两样轮着加，都满了就回血；属性有上限
-//   5. 点「强化」：两张卡 + 先留着；换一次扣一个、还有就接着开；生命上限 +5%、减伤 2% 真的生效
-//   6. 快照存取：数量、换过的次数、属性都对；旧快照没有 = 没开始攒
-//   截图 potion-hud / potion-endless / potion-cards.png
+// 技能点（ES-POTION-01，systems/potions.js；负责人 12-24：技能学完后升级只剩药水，一直弹窗很卡 → 攒起来自己用，还能换坦度；
+// 同日改：存成技能点，一有得学就弹选择窗口，没得学才是点一下回血；按钮缩小上移）：
+//   1. 还有卡可选：升级照常弹窗，不存点，按钮不出现
+//   2. 能学的都学完：升级不弹窗、不暂停，每级存 1 点，升级自带的 20% 回血照旧；提示只出一次
+//   3. 又有得学了：窗口自己弹出来，写着还剩几点；「先存着」不扣点、不给金币、也不再弹（按钮写「学」，点它重新打开），或者等下次升级真的学了东西再弹；一点选一次
+//   4. 真的点按钮：用一点回 30%；3 秒内再点无效；满血不用；断愈不能用；暂停时点不到
+//   5. 存满 30 点以后自动换成属性，两样轮着加，都满了就回血；属性有上限
+//   6. 点「强化」：两张卡 + 先留着；换一次扣一点、还有就接着开；生命上限 +5%、减伤 2% 真的生效
+//   7. 快照存取：点数、换过的次数、属性都对；旧快照没有 = 没开始攒
+//   8. 真的通关一次再选无尽：主线里存着的点一个个弹出来选，选完存数归零
+//   9. 按钮：画出来的不超过原来的一半大，贴着右边、比主角高，和别的按钮不重叠
+//   截图 potion-hud / potion-endless / potion-cards / potion-again / potion-endless-pick .png
 // 用法（CI：tools/test/ci.sh）：node check-potion.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M02
@@ -90,26 +94,72 @@ try {
     return { got, heal, paused, tips: sc.getScene('Hud').discoverQueue.length };
   });
   Object.assign(R.stored, await look());
-  A(R.stored.n === 3 && R.stored.pending === 0 && !R.stored.paused && !R.stored.card, `三次升级存成 3 个血包、不弹窗不暂停 ${JSON.stringify(R.stored)}`);
+  A(R.stored.n === 3 && R.stored.pending === 0 && !R.stored.paused && !R.stored.card, `三次升级存成 3 点、不弹窗不暂停 ${JSON.stringify(R.stored)}`);
   A(near(R.stored.got, R.stored.heal, 0.5), `升级自带的回血照旧 ${R.stored.got} / ${R.stored.heal}`);
   A(R.stored.btn && R.stored.grow && R.stored.num === '3', `按钮出现、数字对 ${R.stored.num}`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/potion-hud.png` });
 
-  // 3) 点按钮喝
+  // 2b) 又有得学了（放回一个被动）：窗口自己弹
+  const opened = (ms = 15000) => page.waitForFunction(() => { const L = window.__ES.scene.getScene('LevelUp'); return L?.sys.isActive() && L.choices && !L.picked; }, null, { timeout: ms, polling: 60 }).then(() => true, () => false);
+  const win = () => page.evaluate(() => {
+    const L = window.__ES.scene.getScene('LevelUp'), g = window.__G, on = window.__ES.scene.isActive('LevelUp');
+    return { on, crown: on ? (L.children.list.find((o) => o.type === 'Text' && /^(第 \d+ 级|技能点)/.test(o.text)) || {}).text : null, skip: on && L.hits.skip ? L.hits.skip.label : null,
+      n: g.potions.n, pending: g.xp.pending, gold: g.run.gold, lv: g.upgrades.passives.get(window.__pid) || 0, cards: on ? L.choices.map((c) => c.name) : [] };
+  });
+  await page.evaluate(() => { const u = window.__G.upgrades, c = u.candidates().find((x) => x.kind === 'passive' && !(u.passives.get(x.id) > 0)); window.__pid = c.id; u.banned.delete(u.constructor.keyOf(c)); });
+  R.again = { popped: await opened(5000) };
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${out}/potion-again.png` });
+  R.again.first = await win();
+  A(R.again.popped && R.again.first.crown === '技能点 3 点' && R.again.first.skip === '先存着', `又有得学：窗口自己弹，写着 3 点，「先存着」 ${JSON.stringify(R.again)}`);
+  await page.evaluate(() => window.__ES.scene.getScene('LevelUp').tool('skip'));
+  await step(700);
+  R.again.kept = await win();
+  await page.waitForTimeout(1600);
+  R.again.quiet = await win();
+  A(!R.again.kept.on && R.again.kept.n === 3 && R.again.kept.pending === 0 && R.again.kept.gold === R.again.first.gold && !R.again.quiet.on, `先存着：不扣点、不给金币、不再弹 ${JSON.stringify([R.again.kept, R.again.quiet])}`);
+  R.again.label = await page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { learn: h.potLearn.visible, icon: h.potIcon.visible, alpha: h.potBtn.alpha }; });
+  A(R.again.label.learn && !R.again.label.icon && R.again.label.alpha === 1, `先存着以后按钮上写「学」 ${JSON.stringify(R.again.label)}`);
+  await page.evaluate(() => { const p = window.__G.player; window.__hp0 = p.hp; });
+  await tap('potBtn');
+  R.again.reopen = { popped: await opened(5000), hpSame: await page.evaluate(() => Math.abs(window.__G.player.hp - window.__hp0) < 1) };
+  await page.waitForTimeout(350);
+  Object.assign(R.again.reopen, await win());
+  A(R.again.reopen.popped && R.again.reopen.hpSame && R.again.reopen.crown === '技能点 3 点', `还有得学时点按钮：重新打开选择窗口，不是回血 ${JSON.stringify(R.again.reopen)}`);
+  await page.evaluate(() => window.__ES.scene.getScene('LevelUp').tool('skip'));
+  await step(700);
+  await page.evaluate(() => { window.__G.xp.pending = 1; }); // 真的升一级
+  await opened(); await page.waitForTimeout(350);
+  R.again.level = await win();
+  A(/^第 \d+ 级$/.test(R.again.level.crown || '') && R.again.level.n === 3, `升级的窗口照常写第几级 ${JSON.stringify(R.again.level)}`);
+  await pick(0);
+  R.again.steps = [];
+  for (let k = 0; k < 2; k++) { A(await opened(5000), '学了东西以后存着的点接着弹'); await page.waitForTimeout(350); R.again.steps.push(await win()); await pick(0); }
+  await page.evaluate(() => { const u = window.__G.upgrades; u.banned.add('passive:' + window.__pid); }); // 又没得学了
+  await opened(1500);
+  if (await page.evaluate(() => window.__ES.scene.isActive('LevelUp'))) await page.evaluate(() => { const L = window.__ES.scene.getScene('LevelUp'); if (!L.picked) L.tool('skip'); });
+  await step(700);
+  R.again.end = await win();
+  A(R.again.steps[0].crown === '技能点 3 点' && R.again.steps[1].crown === '技能点 2 点' && R.again.steps[1].lv === 2, `一点选一次 ${JSON.stringify(R.again.steps)}`);
+  A(R.again.end.n === 1 && R.again.end.lv === 3 && R.again.end.pending === 0, `用掉 2 点还剩 1 点 ${JSON.stringify(R.again.end)}`);
+  await page.evaluate(() => { const po = window.__G.potions; po.n = 3; po.hold = false; });
+  await step();
+
+  // 3) 点按钮回血
   await page.evaluate(() => { const p = window.__G.player; p.hp = p.stats.maxHp * 0.3; });
   await tap('potBtn');
   R.drink = await look();
-  A(R.drink.n === 2 && near(R.drink.hp / R.drink.max, 0.6, 0.01) && R.drink.wait, `点一下喝一个、回 30% ${JSON.stringify(R.drink)}`);
+  A(R.drink.n === 2 && near(R.drink.hp / R.drink.max, 0.6, 0.01) && R.drink.wait, `点一下用一点、回 30% ${JSON.stringify(R.drink)}`);
   await tap('potBtn');
   R.twice = await look();
-  A(R.twice.n === 2, `3 秒内再点不会连喝 ${R.twice.n}`);
+  A(R.twice.n === 2, `3 秒内再点不会连用 ${R.twice.n}`);
   await page.evaluate(() => { const g = window.__G; g.potions.wait = 0; g.player.hp = g.player.stats.maxHp; });
   await tap('potBtn');
-  A((await look()).n === 2, '满血不喝');
+  A((await look()).n === 2, '满血不用');
   await page.evaluate(() => { const g = window.__G; g.player.noHeal = true; g.player.hp = 10; });
   await tap('potBtn');
-  A((await look()).n === 2, '断愈不能喝');
+  A((await look()).n === 2, '断愈不能用');
   await page.evaluate(() => { window.__G.player.noHeal = false; window.__ES.scene.pause('Game'); });
   await tap('potBtn');
   A((await look()).n === 2, '暂停时点不到');
@@ -119,17 +169,17 @@ try {
   // 4) 存满自动换属性、都满了回血
   R.full = await page.evaluate(() => {
     const g = window.__G, po = g.potions, p = g.player, max0 = p.stats.maxHp / (1 + 0.05 * po.lv.hp);
-    while (po.n < 9) po.add();
-    const at9 = { n: po.n, ...po.lv };
+    while (po.n < 30) po.add();
+    const at30 = { n: po.n, ...po.lv };
     for (let i = 0; i < 4; i++) po.add();
-    const at13 = { n: po.n, ...po.lv };
+    const at34 = { n: po.n, ...po.lv };
     for (let i = 0; i < 40; i++) po.add();
     p.hp = 5; po.add();
-    return { at9, at13, end: { n: po.n, ...po.lv }, healed: (p.hp - 5) / p.stats.maxHp, max: p.stats.maxHp / max0, taken: p.stats.takenMul, canGrow: ['hp', 'dr'].some((k) => po.canGrow(k)) };
+    return { at30, at34, end: { n: po.n, ...po.lv }, healed: (p.hp - 5) / p.stats.maxHp, max: p.stats.maxHp / max0, taken: p.stats.takenMul, canGrow: ['hp', 'dr'].some((k) => po.canGrow(k)) };
   });
-  A(R.full.at9.n === 9 && R.full.at9.hp === 0 && R.full.at9.dr === 0, `存到 9 个前不自动换 ${JSON.stringify(R.full.at9)}`);
-  A(R.full.at13.n === 9 && R.full.at13.hp === 2 && R.full.at13.dr === 2, `存满以后两样轮着加 ${JSON.stringify(R.full.at13)}`);
-  A(R.full.end.hp === 10 && R.full.end.dr === 10 && R.full.end.n === 9 && near(R.full.healed, 0.3, 0.01) && !R.full.canGrow, `属性有上限、都满了改成回血 ${JSON.stringify(R.full)}`);
+  A(R.full.at30.n === 30 && R.full.at30.hp === 0 && R.full.at30.dr === 0, `存到 30 点前不自动换 ${JSON.stringify(R.full.at30)}`);
+  A(R.full.at34.n === 30 && R.full.at34.hp === 2 && R.full.at34.dr === 2, `存满以后两样轮着加 ${JSON.stringify(R.full.at34)}`);
+  A(R.full.end.hp === 10 && R.full.end.dr === 10 && R.full.end.n === 30 && near(R.full.healed, 0.3, 0.01) && !R.full.canGrow, `属性有上限、都满了改成回血 ${JSON.stringify(R.full)}`);
   A(near(R.full.max, 1.5, 0.001) && near(R.full.taken, 0.8, 1e-6), `封顶：生命 +50%、受伤 -20% ${JSON.stringify([R.full.max, R.full.taken])}`);
   await step();
   A(!(await look()).grow, '都加满后「强化」收起');
@@ -151,7 +201,7 @@ try {
   await pick(1);
   await step(300);
   R.shop.two = await look();
-  A(R.shop.two.n === 0 && R.shop.two.lv.dr === 1 && near(R.shop.two.taken, 0.98) && !R.shop.two.card && !R.shop.two.grow && R.shop.two.btn, `用完自动收起 ${JSON.stringify(R.shop.two)}`);
+  A(R.shop.two.n === 0 && R.shop.two.lv.dr === 1 && near(R.shop.two.taken, 0.98) && !R.shop.two.card && !R.shop.two.grow && !R.shop.two.btn, `用完自动收起 ${JSON.stringify(R.shop.two)}`);
   R.hurt = await page.evaluate(() => { const g = window.__G, p = g.player; g.potions.lv.dr = 10; g.upgrades.recalcPlayer(); p.invuln = 0; p.shieldT = 0; p.charAbsorb = p.absorbHit = null; p.hp = 100; p.takeDamage(20, 'shot'); return 100 - p.hp; });
   A(near(R.hurt, 16, 0.01), `减伤加满：20 点伤害只掉 16 ${R.hurt}`);
 
@@ -170,9 +220,9 @@ try {
   R.back = await resume('__snap');
   A(R.back.n === 4 && R.back.lv.hp === 3 && R.back.lv.dr === 2 && R.back.used === 5 && R.back.on && near(R.back.max, R.snap.max, 0.01) && near(R.back.taken, 0.96) && near(R.back.hp, 77, 0.01), `续局：数量、属性、血量都对 ${JSON.stringify([R.snap, R.back])}`);
   R.backOld = await resume('__snapOld');
-  A(R.backOld.n === 0 && !R.backOld.on && R.backOld.text === null && near(R.backOld.taken, 1), `旧快照没有血包 = 没开始攒 ${JSON.stringify(R.backOld)}`);
+  A(R.backOld.n === 0 && !R.backOld.on && R.backOld.text === null && near(R.backOld.taken, 1), `旧快照没有技能点 = 没开始攒 ${JSON.stringify(R.backOld)}`);
 
-  // 无尽模式的位置：不和主动按钮、清场按钮、底栏叠在一起
+  // 9) 按钮位置：不和主动按钮、清场按钮叠在一起；贴着右边、比主角（画面正中）高，画出来不到原来（半径 50）的一半
   R.layout = await page.evaluate(async () => {
     const { BAR_LAYOUT } = await import('./src/scenes/SkillBar.js');
     const g = window.__G, h = window.__ES.scene.getScene('Hud'), out = {};
@@ -180,15 +230,55 @@ try {
     for (const m of ['stage', 'endless']) {
       h.placeControls(m); h.updatePotions();
       const box = (b, hw, hh) => ({ l: b.x - hw, r: b.x + hw, t: b.y - hh, b: b.y + hh });
-      const P = box(h.potBtn, 50, 50), G = box(h.growBtn, 48, 26), Act = box(h.actBtn, 63, 63), C = box(h.clearBtn, 75, 38);
+      const T = h.potBtn.tap, W = h.growBtn.tap, P = box(h.potBtn, T.r, T.r), G = box(h.growBtn, W.w / 2, W.h / 2), Act = box(h.actBtn, 63, 63), C = box(h.clearBtn, 75, 38);
       const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-      out[m] = { p: P, overlap: [hit(P, Act), hit(P, C), hit(G, Act), hit(G, P)], inside: P.r <= 720 && G.l >= 360 && P.t > 640, want: BAR_LAYOUT[m].potion };
+      const draw = h.potBg.displayWidth / 2;
+      out[m] = { p: P, g: G, draw, hitR: T.r, overlap: [hit(P, Act), hit(P, C), hit(G, Act), hit(G, C), hit(G, P)], inside: P.r <= 720 && G.r <= 720, edge: Math.min(P.l, G.l) >= 620, high: G.b <= 580 && P.t >= 330, small: draw * draw <= 0.5 * 50 * 50, want: BAR_LAYOUT[m].potion };
     }
     return out;
   });
-  for (const m of ['stage', 'endless']) A(R.layout[m].overlap.every((x) => !x) && R.layout[m].inside, `${m}：按钮不重叠、在屏幕右边 ${JSON.stringify(R.layout[m])}`);
+  for (const m of ['stage', 'endless']) A(R.layout[m].overlap.every((x) => !x) && R.layout[m].inside && R.layout[m].edge && R.layout[m].high && R.layout[m].small && R.layout[m].hitR >= 44, `${m}：按钮不重叠、贴右边、比主角高、画小了但还好点 ${JSON.stringify(R.layout[m])}`);
   await step(300);
   await page.screenshot({ path: `${out}/potion-endless.png` });
+
+  // 8) 真的通关一次：主线里全学完、存 4 点 → 选无尽 → 自动弹 4 次
+  await page.evaluate(() => { const sc = window.__ES.scene, g = sc.getScene('Game'); window.__oldRun = g.run; sc.getScenes(true)[0].scene.start('Game', { stage: 1, main: 'laser', seed: 11 }); });
+  await playing();
+  R.endless = await page.evaluate(() => {
+    const g = (window.__G = window.__ES.scene.getScene('Game')), u = g.upgrades;
+    g.spawner.update = () => {}; g.enemies.releaseAll();
+    g.player.stats.maxHp = g.player.hp = 1e7; g.player.takeDamage = () => false;
+    let n = 0; // 主线能学的全学完
+    while (!u.onlyPotions() && n < 400) {
+      const cs = u.choices(3), c0 = cs.find((c) => c.kind !== 'heal'); if (!c0) break;
+      const c = c0.pairs ? c0.pairs[n % c0.pairs.length] : c0.routes ? { ...c0, route: c0.routes[0].id } : c0;
+      u.apply(c); n++;
+    }
+    const cap = u.capStatus();
+    g.xp.pending = 4;
+    return { learned: n, slots: cap.slots, only: u.onlyPotions(), elements: cap.elements };
+  });
+  await page.waitForFunction(() => window.__G.potions.n === 4, null, { timeout: 8000, polling: 60 });
+  await page.evaluate(() => { const g = window.__G; g.bosses.schedule = [{ at: g.run.time + 0.05, id: 'golem', final: true }]; g.bosses.bossIndex = 0; });
+  await page.waitForFunction(() => !!window.__G.bosses.boss, null, { timeout: 30000, polling: 60 });
+  await page.evaluate(() => { const g = window.__G, b = g.bosses.boss; g.combat.damage(b, b.hp + 1, {}); while (g.enemies.count > 0) { const e = g.enemies.list.find((x) => !x.dead); if (!e) break; g.combat.damage(e, e.hp + 1, {}); } });
+  await page.waitForFunction(() => window.__ES.scene.isActive('GameOver'), null, { timeout: 30000, polling: 60 });
+  await page.waitForTimeout(400);
+  Object.assign(R.endless, await page.evaluate(() => { const g = window.__G, u = g.upgrades, sum = () => [...g.weapons.owned.values()].reduce((a, w) => a + w.level, 0); window.__sum = sum; const real = u.apply.bind(u); window.__applied = 0; u.apply = (c) => { window.__applied++; return real(c); }; return { atEnd: g.potions.n, sum0: sum(), ok: g.startEndless() }; }));
+  R.endless.shown = [];
+  for (let k = 0; k < 4; k++) {
+    if (!(await opened(6000))) break;
+    await page.waitForTimeout(450);
+    if (k === 0) await page.screenshot({ path: `${out}/potion-endless-pick.png` });
+    const w = await win(); R.endless.shown.push({ crown: w.crown, cards: w.cards });
+    await page.evaluate(() => { const L = window.__ES.scene.getScene('LevelUp'), c = L.choices.find((x) => x.kind === 'weapon') || L.choices[0]; L.onPick(c.pairs ? c.pairs[0] : c.routes ? { ...c, route: c.routes[0].id } : c); });
+    await step(260);
+  }
+  await page.waitForTimeout(1300);
+  Object.assign(R.endless, await page.evaluate(() => { const g = window.__G; return { left: g.potions.n, pending: g.xp.pending, card: window.__ES.scene.isActive('LevelUp'), sum1: window.__sum(), applied: window.__applied, running: window.__ES.scene.isActive('Game') }; }));
+  A(R.endless.only && R.endless.learned > 20 && R.endless.atEnd === 4 && R.endless.ok, `主线全学完、存了 4 点 ${JSON.stringify(R.endless)}`);
+  A(R.endless.shown.map((x) => x.crown).join() === '技能点 4 点,技能点 3 点,技能点 2 点,技能点 1 点', `进无尽：存着的 4 点一个个弹出来 ${JSON.stringify(R.endless.shown)}`);
+  A(R.endless.left === 0 && R.endless.pending === 0 && !R.endless.card && R.endless.running && R.endless.applied === 4 && R.endless.sum1 > R.endless.sum0, `选完归零、继续打 ${JSON.stringify(R.endless)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); try { await page.screenshot({ path: `${out}/potion-error.png` }); } catch { /* 页面已经没了 */ } }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

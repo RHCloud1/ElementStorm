@@ -71,13 +71,13 @@ export const BAR_LAYOUT = {
   stage: {
     plate: { x: 40, y: 1170, w: 640, h: 68 }, starter: { x: 132, y: 1204, s: 62 }, slot: 50,
     slots: [[244, 1204], [320, 1204], [396, 1204], [472, 1204]], dividers: [190, 528], count: { x: 598, y: [1190, 1218] },
-    active: { x: 628, y: 890 }, clear: { x: 625, y: 1010 }, potion: { x: 628, y: 768 },
+    active: { x: 628, y: 890 }, clear: { x: 625, y: 1010 }, potion: { x: 674, y: 440 },
   },
   endless: {
     plate: { x: 54, y: 1078, w: 612, h: 156 }, starter: { x: 140, y: 1156, s: 112 }, slot: 60,
     slots: [[250, 1120], [330, 1120], [410, 1120], [490, 1120], [250, 1192], [330, 1192], [410, 1192], [490, 1192]],
     dividers: [198, 542], count: { x: 604, y: [1120, 1192] },
-    active: { x: 628, y: 822 }, clear: { x: 625, y: 938 }, potion: { x: 628, y: 700 },
+    active: { x: 628, y: 822 }, clear: { x: 625, y: 938 }, potion: { x: 674, y: 440 },
   },
 };
 
@@ -90,7 +90,6 @@ export function barLayout(mode, dy = 0) {
     ...L,
     plate: { ...L.plate, y: L.plate.y - dy }, starter: { ...L.starter, y: L.starter.y - dy }, slots: L.slots.map(up),
     count: { ...L.count, y: L.count.y.map((y) => y - dy) }, active: { ...L.active, y: L.active.y - dy }, clear: { ...L.clear, y: L.clear.y - dy },
-    potion: { ...L.potion, y: L.potion.y - dy }, // 血包按钮（ES-POTION-01）
   };
 }
 

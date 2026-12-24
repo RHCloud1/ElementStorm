@@ -188,7 +188,7 @@ for (const id of IDS) {
             if (u.apply(pick(ch[0])) !== false) gs.xp.pending--;
           }
           gs.xp.pending = 0;
-          if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级变成血包（ES-POTION-01）：半血以下就喝
+          if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
           const tw = run.time - (run.endlessAt || 0);
           if (tw >= 295 && tw <= 315) { const c = E.crowd(); for (const k of ['elites', 'ranged', 'slams']) E.peak[k] = Math.max(E.peak[k], c[k]); }
           // T-061：远程到上限的时间占比（5 分钟后才有远程，按 5 分钟后算）、每秒子弹峰值

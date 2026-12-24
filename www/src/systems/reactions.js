@@ -6,7 +6,8 @@
 //   传导 电 → 潮湿            目标电伤害 ×1.6，并电到附近所有潮湿的敌人（潮湿不消耗）
 //   毒爆 火 ↔ 毒(中毒)        引爆毒素，范围伤害（层数越多越痛）
 //   碎裂 土 → 冻结            本次伤害 ×2.5，敲碎冰雕
-//   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 强击退
+//   超载 火 ↔ 电(感电)        以目标为中心小范围爆炸 + 小击退
+//   （毒爆 / 超载的爆心在怪身上：不往主角那边推，几个一起炸也不叠加，见 enemy-manager.blastReact）
 //   扩散 风 → 任意状态        把目标身上的状态扩散给周围敌人（甩出对应颜色的风卷），并造成少量伤害
 //   （"传染"是毒的特性：中毒的敌人死亡时毒传给周围，见 status.contagion）
 //
@@ -162,17 +163,17 @@ export class Reactions {
     const r = REACTIONS.overload;
     const c = this.combat;
     c.showReaction(e, r);
-    if (!this.areaOk(e)) { c.enemies.hitReact(e, e.x - 1, e.y, r.knockback); return; } // 预算用完：只炸开目标本身
+    // 目标本身也被炸开：往离主角远的方向（以前固定往右，主角在右边时正好炸到脸上）
+    c.enemies.hitReact(e, c.player.x, c.player.y, r.knockback);
+    if (!this.areaOk(e)) return; // 预算用完：只炸开目标本身
     c.flash(e.x, e.y, r.radius * 2.6, 0xff8a2a, 0.7, 260); // 超载 = 火 + 电的爆炸：橙色闪光（原来电的靛紫和火红叠在一起偏粉）
     c.shockwave(e.x, e.y, r.radius, 0xffa040);
     c.burst(e.x, e.y, ELEMENTS.thunder.core, 8, 'spark', { speed: 340, life: 280, scale: 0.9 });
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     for (const o of near) {
       if (o === e || o.dead) continue;
-      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, color: '#ffb36b', fx: 'fire' });
+      c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#ffb36b', fx: 'fire' });
     }
-    // 目标本身也被炸开
-    c.enemies.hitReact(e, e.x - 1, e.y, r.knockback);
   }
 
   // 毒爆：引爆目标身上的毒素，周围爆出毒雾，伤害随毒层数增加；清除毒层
@@ -190,7 +191,7 @@ export class Reactions {
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
     for (const o of near) {
       if (o === e || o.dead) continue;
-      c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: 120, color: '#c8ec78', fx: 'poison' });
+      c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#c8ec78', fx: 'poison' });
     }
   }
 

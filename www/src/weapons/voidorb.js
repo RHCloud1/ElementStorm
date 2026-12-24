@@ -12,6 +12,7 @@ import { Sound } from '../systems/sound.js';
 import { DEPTH, UNDER_FOES } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { blockCircle } from '../systems/shotblock.js';
+import { STATUS } from '../config/elements.js';
 import { rand, fxRand } from '../core/rng.js';
 import { inView } from '../core/view.js';
 
@@ -24,8 +25,11 @@ const FLY_SPEED = 520;  // 小球飞向落点的速度
 const SWIRL = 1.3;      // 被吸住的怪绕着转的速度（相对吸力）
 // 负责人 12-24：吸怪的范围太大（范围 + 巨大化后几乎半个屏幕），改成怪的身体碰到中间的黑洞实体才被吸；外圈照旧只受伤，
 // 冰的挡弹 / 极寒奇点的吸弹范围不变。CORE = 画面上黑色实体的半径 ÷ 外圈（视界）半径，和 fx-ports.js gravity、element-art.js eclipse 画的一致
+// 极寒奇点例外：吸到冰环为止（配方 mods.iceRing，也是冻人的范围）——冻在哪儿就从哪儿拖进来
 const CORE = 0.35;
 const BIG = 70;         // 最大的怪（首领）半径，查附近的怪时多留这么多
+const SINK_MIN = 0.42;  // 极寒奇点：被吸到中心的怪画成原来的多大（只是画面，松开恢复）
+const SINK_NUMS = 5;    // 吸进去的怪里最多几只飘伤害数字
 
 export class VoidOrb extends WeaponBase {
   constructor(ctx) {
@@ -232,8 +236,11 @@ export class VoidOrb extends WeaponBase {
     this.pool.release(b);
   }
 
-  // 怪的身体碰到黑洞实体了没有；h = 外圈半径
-  touches(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * CORE + e.radius; }
+  // 吸怪的半径 ÷ 外圈半径
+  get grip() { return this.mod('iceRing', CORE); }
+
+  // 怪的身体碰到黑洞实体（极寒奇点 = 冰环）了没有；h = 外圈半径
+  touches(b, e, h) { return Math.hypot(e.x - b.x, e.y - b.y) <= h * this.grip + e.radius; }
 
   // 小球展开成黑洞：一圈向外扩散的冲击环 + 闪光 + 展开音效（从这里开始吸 / 伤害 / 计寿命）
   open(b) {
@@ -246,15 +253,16 @@ export class VoidOrb extends WeaponBase {
     b.ring.setVisible(false);
     if (this.mod('frostHole', false)) for (const o of b.parts) o.setVisible(false); // 极寒奇点由 ElementArt（fx-ports darkIce）整体绘制
     const h = b.r * this.def.horizon;
-    combat.flash(b.x, b.y, h * 2.4, 0x7a3cff, 0.7, 240);
-    combat.shockwave(b.x, b.y, h * 1.25, this.fused ? this.palette.color : 0xb57aff);
+    const frost = this.mod('frostHole', false);
+    combat.flash(b.x, b.y, h * 2.4, frost ? 0x4a7cff : 0x7a3cff, 0.7, 240);
+    combat.shockwave(b.x, b.y, frost ? h * this.grip * 1.1 : h * 1.25, frost ? 0x9fe9ff : this.fused ? this.palette.color : 0xb57aff);
     combat.burst(b.x, b.y, 0xe0c4ff, 10, 'spark', { speed: 300, life: 260, scale: 0.7 });
     Sound.play('hole');
     this.opened = (this.opened || 0) + 1; // 测试脚本读取
   }
 
   updateOrbs(dt) {
-    const { grid } = this.ctx;
+    const { grid, enemies } = this.ctx;
     const d = this.def;
     const near = this._near;
     this.pool.forEachActive((b) => {
@@ -318,7 +326,9 @@ export class VoidOrb extends WeaponBase {
       const hole = !!this.stats.blackHole;
       const pull0 = hole ? Math.max(b.pull, d.holePull * this.mod('pullMul', 1)) : b.pull;
       const voidMul = this.ctx.combat.traits.voidMul; // 暗研修特性（T-046）：只加快普通小怪的牵引
-      for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * CORE + BIG), near)) {
+      const frost = !!this.mod('frostHole', false);
+      let sunk = 0;
+      for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), near)) {
         if (e.dead || e.airborne > 0 || !this.touches(b, e, h)) continue;
         const pull = e.elite || e.boss || e.def.flying ? pull0 : pull0 * voidMul; // 飞行怪（蝙蝠）只吃基础吸力（T-062）
         const dx = b.x - e.x;
@@ -346,6 +356,13 @@ export class VoidOrb extends WeaponBase {
           e.y += (b.y - e.y) * k * 0.5;
         }
         if (!e.boss) e.harmlessT = Math.max(e.harmlessT || 0, 0.2);
+        // 极寒奇点：越往里拖画得越小，像被吞进去（精英 / 首领不缩，看得见）
+        if (frost && !e.boss && !e.elite) {
+          const in0 = h * CORE * 0.3, to = h * this.grip + e.radius;
+          const k = SINK_MIN + (1 - SINK_MIN) * Math.min(1, Math.max(0, (Math.hypot(e.x - b.x, e.y - b.y) - in0) / (to - in0)));
+          if (k < 0.72) sunk++;
+          enemies.sinkInto(e, k, k < 0.72 && sunk > SINK_NUMS);
+        }
       }
       if (this.hasElement('ice') && !this.mod('frostHole', false)) blockCircle(this.ctx.scene, b.x, b.y, h); // 冰（永冻奇点）：旋涡挡子弹（极寒奇点改为大范围吸弹）
       // 伤害：视界内的敌人每 tick 秒一次，附带最大生命百分比
@@ -354,7 +371,7 @@ export class VoidOrb extends WeaponBase {
         const next = b.hits.get(e);
         if (next !== undefined && b.age < next) continue;
         b.hits.set(e, b.age + this.dv('tick'));
-        this.hit(e, this.tickDamage(b, e), b.x, b.y, 0, { small: true });
+        this.bite(b, e, h, 1, true);
         this.ticks = (this.ticks || 0) + 1; // 测试读取
       }
 
@@ -375,8 +392,9 @@ export class VoidOrb extends WeaponBase {
   /**
    * 暗冰 · 极寒奇点（Codex 首批融合试映 docs/art/fusion-review-01.md T-009，首测值在 config/fusions.js）：
    *   - 黑洞存在期间（展开后、坍缩前）吸走半径 absorbR 内敌方可拦截的飞行道具：立刻取消碰撞并回收，记一条弯曲冰蓝拖尾（frostTrails，ElementArt 画）
-   *   - 敌人在视界里累计停留 freezeStay 秒冻结到这一轮结束（普通怪；精英 / 首领走冻结条，沿用暗系首领抗性，不会永久冻结）
-   *   - 坍缩时碎冰：冻住的怪解冻并向外弹开 shatterKnock，记碎冰位置（frostShards）
+   *   - 冰环（视界 × iceRing）以内：怪被拖进黑洞，累计停留 freezeStay 秒冻结到这一轮结束（普通怪；精英 / 首领走冻结条，沿用暗系首领抗性，不会永久冻结）；
+   *     冰环以外只受伤、减速。负责人 12-24：以前整个视界都冻、却只吸碰到黑球的，冻在外圈的怪堵成一圈墙，还一直往外推
+   *   - 坍缩时碎冰：冻住的怪解冻，留在原地（不再往外弹），记碎冰位置（frostShards）
    * @module M03
    * @feature ES-FUSE-09
    * @owner Claude（主要开发者，直接推 main；设计 Codex）
@@ -409,44 +427,55 @@ export class VoidOrb extends WeaponBase {
           scene.shotsBlocked = (scene.shotsBlocked || 0) + 1;
         }
       }
-      // 累计停留冻结
+      // 冰环里累计停留冻结
       const h = b.r * this.def.horizon;
-      for (const e of this.ctx.grid.queryCircle(b.x, b.y, h, this._near)) {
-        if (e.dead) continue;
+      for (const e of this.ctx.grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), this._near)) {
+        if (e.dead || !this.touches(b, e, h)) continue;
         const t = (b.stay.get(e.serial) || 0) + dt;
         b.stay.set(e.serial, t);
         if (t >= stay && t - dt < stay) {
+          const kx = e.kbX, ky = e.kbY;
           this.ctx.combat.status.freeze(e, Math.max(0.2, b.life + 0.05));
+          e.kbX = kx; // 不要冻结自带的外推
+          e.kbY = ky;
           this.frostFrozen = (this.frostFrozen || 0) + 1;
         }
       }
     });
   }
 
-  // 坍缩碎冰：这一轮冻住的怪解冻、向外弹开
+  // 坍缩碎冰：这一轮冻住的怪解冻（冰壳一起收掉），留在原地等下一个黑洞，不往外弹
   shatter(b, h) {
-    const { grid, combat, enemies } = this.ctx;
+    const { grid, combat } = this.ctx;
     const shards = this.frostShards || (this.frostShards = []);
-    const kb = this.mod('shatterKnock', 240);
     for (const e of grid.queryCircle(b.x, b.y, h * 1.02, this._near)) {
       if (e.dead || !(e.frozen > 0) || !b.stay.has(e.serial)) continue;
-      e.frozen = 0;
-      enemies.refreshTint(e);
-      const d = Math.hypot(e.x - b.x, e.y - b.y) || 1;
-      if (!e.boss) { e.kbX = (kb * (e.x - b.x)) / d; e.kbY = (kb * (e.y - b.y)) / d; }
+      combat.status.clearChill(e);
       if (shards.length < 40) shards.push({ x: e.x, y: e.y, at: this.time });
     }
     this.frostBursts = this.frostBursts || [];
-    this.frostBursts.push({ x: b.x, y: b.y, at: this.time });
+    this.frostBursts.push({ x: b.x, y: b.y, at: this.time, r: h * this.grip });
     if (this.frostBursts.length > 4) this.frostBursts.shift();
     combat.burst(b.x, b.y, 0x9fe6ff, 14, 'shard', { speed: 260, life: 420, scale: 0.22 });
+  }
+
+  // 黑洞打一下（每跳 ×1 / 坍缩 ×3）。极寒奇点：冰环外面只受伤和减速，不冻（冻住的怪不会走，会在黑洞外面堵成一圈）；
+  // 首领照旧攒冻结条；冻结自带的那一下外推（STATUS.freezePush）不要
+  bite(b, e, h, mul, small) {
+    const dmg = this.tickDamage(b, e) * mul;
+    if (!this.mod('frostHole', false)) { this.hit(e, dmg, b.x, b.y, 0, { small }); return; }
+    const outer = !e.boss && !this.touches(b, e, h);
+    const kx = e.kbX, ky = e.kbY;
+    this.hit(e, dmg, b.x, b.y, 0, { small, noTrait: outer && e.chill >= STATUS.chillMaxStacks - 1, noReact: outer && e.wet > 0 && !(e.burnTime > 0) });
+    e.kbX = kx;
+    e.kbY = ky;
   }
 
   tighten(b, h) {
     const { grid, combat } = this.ctx;
     const k0 = this.mod('tightenK', 0.45);
     let n = 0;
-    for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * CORE + BIG), this._near)) {
+    for (const e of grid.queryCircle(b.x, b.y, Math.max(h, h * this.grip + BIG), this._near)) {
       if (e.dead || e.boss || e.airborne > 0 || !this.touches(b, e, h)) continue;
       const k = k0 * (e.ccMul ?? 1);
       e.x += (b.x - e.x) * k;
@@ -487,7 +516,7 @@ export class VoidOrb extends WeaponBase {
         e.x += (b.x - e.x) * k;
         e.y += (b.y - e.y) * k;
       }
-      this.hit(e, this.tickDamage(b, e) * 3, b.x, b.y, 0); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
+      this.bite(b, e, b.r * this.def.horizon, 3, false); // T-083：纯暗坍缩 = 封顶后整跳 × 3（融合照旧 3 倍基础 + 3 倍百分比）
     }
     combat.flash(b.x, b.y, R * 2, pal.color, 0.8, 260);
     combat.burst(b.x, b.y, pal.core, 12, 'spark', { speed: 260, life: 320, scale: 0.8 });

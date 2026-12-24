@@ -67,7 +67,7 @@ export function snapshot(gs) {
     relicPending: gs.relicPending || 0,
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
-    potions: gs.potions ? gs.potions.saveState() : undefined, // 血包（ES-POTION-01）：手里几个、换过几次属性；旧快照没有 = 还没开始攒
+    potions: gs.potions ? gs.potions.saveState() : undefined, // 技能点（ES-POTION-01）：存着几点、换过几次属性；旧快照没有 = 还没开始攒
     encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,

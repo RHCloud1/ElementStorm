@@ -145,7 +145,7 @@ export class Buildup {
         c.burst(x, y, el.color, 10, 'ember', { speed: 200, life: 420, scale: 0.9 });
         for (const o of c.enemies.grid.queryCircle(x, y, cfg.radius, this._near)) {
           if (o.dead || o === e) continue;
-          c.enemies.hitReact(o, x, y, cfg.push * knockFalloff(Math.hypot(o.x - x, o.y - y), cfg.radius)); // 土：越近震得越远
+          c.enemies.blastReact(o, x, y, cfg.push * knockFalloff(Math.hypot(o.x - x, o.y - y), cfg.radius)); // 土：越近震得越远；不往主角那边震（ES-BLAST-01）
         }
         c.damage(e, e.maxHp * (e.boss ? cfg.bossPct : cfg.pct), { color: el.text, fx: 'earth' });
         break;
