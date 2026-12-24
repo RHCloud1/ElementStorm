@@ -108,7 +108,7 @@ export class BossDirector {
     let type = spawner.draw(seg, true);
     // 金属重装精英（ES-ACID-01）：开了金属混入的关卡里，精英有 METAL.eliteChance 换成铁甲重卫
     if (spawner.metalShare > 0 && rand() < METAL.eliteChance) type = METAL.elite;
-    const p = spawner.ringPoint(0, 0, SPAWN.elite);
+    const p = spawner.ringPoint(SPAWN.elite);
     return this.makeElite(type, p, affixIds);
   }
 
@@ -136,7 +136,7 @@ export class BossDirector {
     if (!id) return;
     this.bossFinal = this.nextBossFinal;
     this.bossIndex++;
-    const p = spawner.ringPoint(0, 0, SPAWN.boss);
+    const p = spawner.ringPoint(SPAWN.boss);
     const hpMul = enemyHpMul(run.time) * (this.press ? this.press.bossHpMul(this.bossIndex - 1) : 1);
     const e = enemies.spawn(id, p.x, p.y, hpMul, enemyDmgMul(run.time));
     if (!e) return;

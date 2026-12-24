@@ -31,6 +31,8 @@ export class Player {
     this.contactDR = 0;  // 碰撞（接触）伤害减免比例，由 土 · 岩盾 设置（0～1）
     this.alive = true;
     this.radius = PLAYER_BASE.radius;
+    this.runX = 0;      // 最近半秒多往哪边跑（长度 0~1，站着或来回转接近 0）：刷怪避开这一边（systems/spawner.js）
+    this.runY = 0;
     this.facingX = 1;   // 最近一次移动方向（风刃等技能会用）
     this.facingY = 0;
   }
@@ -70,6 +72,9 @@ export class Player {
     // 减速（12-13 霜冠女巫的寒冰弹）：slowT 秒内移速 × (1 - slowMul)
     if (this.slowT > 0) this.slowT -= dt;
     const speed = this.stats.moveSpeed * (this.slowT > 0 ? 1 - (this.slowMul || 0) : 1);
+    const turn = Math.min(1, dt / 0.6);
+    this.runX += (dir.x - this.runX) * turn;
+    this.runY += (dir.y - this.runY) * turn;
     if (dir.x !== 0 || dir.y !== 0) {
       this.sprite.x += dir.x * speed * dt;
       this.sprite.y += dir.y * speed * dt;

@@ -56,14 +56,15 @@ try {
       let turn = 0;
       g.inputCtl.getDirection = () => ({ x: Math.cos((turn += 1.5 / 60)), y: Math.sin(turn) });
       const foes = [];
-      for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283 * 2.4, d = 130 + i * 8, e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + 150 + Math.sin(a) * d, 1); if (e) { e.maxHp = e.hp = 1e7; foes.push(e); } }
+      for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283 * 2.4, d = 130 + i * 8, e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + 150 + Math.sin(a) * d, 1); if (e) { e.maxHp = e.hp = 12000; foes.push(e); } }
       let booms = 0;
       const re = g.combat.reactions, real = re.toxic.bind(re);
       re.toxic = (e, a) => { booms++; return real(e, a); };
-      const h0 = foes.reduce((s, e) => s + e.hp, 0);
-      tick(8);
-      const lost = h0 - foes.reduce((s, e) => s + e.hp, 0), n8 = booms;
-      const R = game.renderer; R.preRender(); game.scene.render(R); R.postRender();
+      let lost = 0;
+      const R = game.renderer, draw = () => { R.preRender(); game.scene.render(R); R.postRender(); };
+      for (let i = 0; i < 80; i++) { draw(); tick(0.1); for (const e of foes) if (!e.dead) { lost += e.maxHp - e.hp; e.hp = e.maxHp; } } // 镜头范围（worldView）要画过才对，不然「不在画面里」的特效不画
+      const n8 = booms;
+      draw();
       const cv = game.canvas, s = document.createElement('canvas'); s.width = 520; s.height = 620;
       const k = cv.width / 720;
       s.getContext('2d').drawImage(cv, 100 * k, 330 * k, 520 * k, 620 * k, 0, 0, 520, 620);

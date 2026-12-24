@@ -1,4 +1,4 @@
-// 刷怪：按刷怪表（关卡的 spawn，默认 SPAWN_TABLE）贴着屏幕边外面一圈生成敌人；把跑太远的敌人挪到玩家前方。
+// 刷怪：按刷怪表（关卡的 spawn，默认 SPAWN_TABLE）贴着屏幕边外面一圈生成敌人；把跑太远的敌人拉回它那一侧的屏幕边。主角跑的方向上少刷，留出走位的空间。
 import { SPAWN_TABLE, ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { HALF_W, HALF_H, edgeDist } from '../core/view.js';
 import { randRange } from '../core/math.js';
@@ -87,13 +87,35 @@ export class Spawner {
     return calm.length ? this.pickType({ types: calm }) : id;
   }
 
-  // 屏幕边外面 margin 像素那一圈上的随机点；biasX/biasY 不为 0 时偏向该方向（玩家前方）
-  ringPoint(biasX = 0, biasY = 0, margin = SPAWN.margin) {
+  /**
+   * 屏幕边外面 margin 像素那一圈上的随机点。主角在跑时，跑的方向上只留 SPAWN.ahead 成，其余换到两侧和身后
+   * （负责人 12-24：「不能在主角逃跑的方向上大量刷怪 要给一点操作空间 要能稍微拉怪」）。
+   * @module M05
+   * @feature ES-SPAWN-02
+   * @owner Claude（主要开发者，直接推 main；数值 Codex）
+   * @status REVIEW
+   * @contract 站着不动时和原来一样四周均匀；跑动时前方明显比两侧、身后少；总数不变，只换位置
+   * @depends config/enemies SPAWN, entities/player.runX
+   * @verify tools/test/check-kite.mjs
+   * @evidence docs/design-spawn-kite.md
+   * @completed pending
+   */
+  ringPoint(margin = SPAWN.margin) {
+    let pt = this.anyPoint(margin);
+    if (this.ahead(pt) && rand() >= SPAWN.ahead) for (let i = 0; i < 8 && this.ahead(pt); i++) pt = this.anyPoint(margin);
+    return pt;
+  }
+
+  // 这个点是不是在主角正在跑的方向上
+  ahead(pt) {
+    const p = this.player, run = Math.hypot(p.runX, p.runY);
+    if (run < 0.25) return false;
+    const dx = pt.x - p.x, dy = pt.y - p.y;
+    return dx * p.runX + dy * p.runY > Math.cos(SPAWN.cone) * Math.hypot(dx, dy) * run;
+  }
+
+  anyPoint(margin) {
     const p = this.player;
-    if (biasX !== 0 || biasY !== 0) {
-      const a = Math.atan2(biasY, biasX) + randRange(-0.9, 0.9);
-      return this.edgePoint(a, margin);
-    }
     const w = HALF_W + margin, h = HALF_H + margin;
     const ends = rand() < SPAWN.ends;            // 上下两边 / 左右两边
     const side = rand() < 0.5 ? -1 : 1;
@@ -121,7 +143,7 @@ export class Spawner {
     }
     const wide = squad > 1 ? Math.round(26 * Math.sqrt(n)) : 40; // 一队散开多宽
     const line = n > 1 && seg.spread;                            // 重甲：沿屏幕边一字排开，隔 spread 像素一只
-    const pt = this.ringPoint(0, 0, SPAWN.margin + (n > 1 && !line ? Math.max(SPAWN.groupPad, wide - 10) : 0));
+    const pt = this.ringPoint(SPAWN.margin + (n > 1 && !line ? Math.max(SPAWN.groupPad, wide - 10) : 0));
     const flat = Math.abs(pt.y - this.player.y) >= HALF_H;       // 从上下两边来
     for (let i = 0; i < n; i++) {
       if (this.enemies.count >= this.enemies.pool.max) return;
@@ -141,9 +163,10 @@ export class Spawner {
     return this.enemies.spawn(typeId, x, y, hpMul);
   }
 
+  // 被甩掉的怪：还从它那一侧的屏幕边追上来。以前会挪到主角前进方向，往哪跑哪里就堵上（负责人 12-24）
   recycle(e) {
     const p = this.player;
-    const pt = this.ringPoint(p.facingX, p.facingY, e.boss ? SPAWN.boss : e.elite ? SPAWN.elite : SPAWN.margin);
+    const pt = this.edgePoint(Math.atan2(e.y - p.y, e.x - p.x) + randRange(-0.35, 0.35), e.boss ? SPAWN.boss : e.elite ? SPAWN.elite : SPAWN.margin);
     e.x = pt.x;
     e.y = pt.y;
     e.kbX = 0;
