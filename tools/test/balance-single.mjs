@@ -1,10 +1,10 @@
 // 单元素平衡评估（负责人 12-24：「看看能不能对目前的平衡性做一下评估 只做单元素的 普通 专精 觉醒 融合元素先不管」「每个元素都要有自己的长处 不可替代的地方」）。
 // 只带这一个技能，没有被动、没有别的技能；怪的弱点 / 抗性和关卡环境全部去掉（只比技能本身）。怪用第 4 分钟的真实血量，会死，死了从屏幕外补上。
-// 形态：1级 / 满级 / 专精 / 主动专精（风、冰）/ 觉醒·<路线>（两档都点）/ 拉满（原路线觉醒两档 + 法术范围满 + 巨大化）
+// 形态：1级 / 满级 / 专精 / 主动专精（风、冰）/ 觉醒·<路线>（两档都点）/ 拉满（原路线觉醒两档 + 伤害、冷却、范围、多重四个被动满级 = 训练场里点「觉醒版」和「被动满级」）
 //   毒多一种「只算一团」：几团毒沼叠在一起时，同一只怪每 0.5 秒只吃一团的伤害（查「毒为什么这么高」用，正式游戏不是这样）
 //   风的主动多一种「只推一次」：改之前的规则，每次风暴每只怪只推一下（现在圈里的怪每秒推三下）
 // 场景（怪都是真的会走、会冲、会射）：
-//   boss   一个石巨人（第 5 分钟的血量），最多打 60 秒
+//   boss   一个石巨人（第 5 分钟的血量，不召小怪），最多打 60 秒；dps 只算打在它身上的
 //   swarm  虫潮：始终 45 只史莱姆 / 蝙蝠        heavy  重甲：始终 8 只石像鬼 / 甲壳虫
 //   rush   突袭：始终 16 只冰狼 / 蝙蝠          shoot  远程：始终 10 只毒蟾 / 火焰小鬼
 //   stand  被围住、站着不动：始终 45 只史莱姆
@@ -12,10 +12,10 @@
 // 前 6 秒让怪走过来，不计；之后 30 秒记（首领从头记到打死）：
 //   dps 每秒打掉的血（只算真的打掉的）；kills 打死几只；ttk 首领几秒打死（没打死 = null，left 还剩百分之几）
 //   hurt 每分钟挨多少伤害，contact 碰撞 / shot 子弹 / skill 首领技能；far 打死怪的时候它离主角平均多远
-//   held 260 以内的怪平均百分之几动不了（冻住 / 眩晕 / 浮空）；slow 平均慢了百分之几；vuln 平均多吃百分之几的伤害；near 90 以内平均几只
+//   held 260 以内的怪平均百分之几动不了（冻住 / 眩晕 / 浮空）；tame 动得了但咬不了人的（被黑洞吸住、刚被推开）；slow 平均慢了百分之几；vuln 平均多吃百分之几的伤害；near 90 以内平均几只
 //   hit / dot / other 伤害里 直接命中 / 持续毒伤火伤 / 其他（毒发、爆燃、反应）各占百分之几；layers 踩在毒里的怪平均同时踩着几团
 //   stormIn / stormEnd 破阵风暴刮着的时候 / 刮完的那一刻圈里平均还有几只；stormHurt 每次风暴期间挨多少碰撞伤害；storms 放了几次
-// 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10] [id=trail] → single-<id>.json
+// 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10 或 11-20] [id=trail] → single-<id>.json
 /**
  * @module M10
  * @feature ES-BAL-12
@@ -31,7 +31,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
-const SEEDS = +(process.argv[4] || 10);
+const [S0, S1] = (/^\d+-\d+$/.test(process.argv[4] || '') ? process.argv[4] : `1-${process.argv[4] || 10}`).split('-').map(Number); // 10 = 第 1～10 个种子；11-20 = 第 11～20 个（分几次并行跑）
 const [ID, ONLY] = (process.argv[5] || 'trail').split('.'); // trail.boss+swarm = 只跑这几个场景
 const PAGES = 4;
 fs.mkdirSync(out, { recursive: true });
@@ -55,6 +55,7 @@ const install = async (id) => {
   if (gs.encounters) gs.encounters.update = () => {};
   gs.combat.elementBias = null;
   gs.xp.drop = () => {};
+  gs.combat.showNumber = () => {}; gs.combat.showReaction = () => {}; // 飘字不影响结果；几千局下来文字画布不够用
   let dir = { x: 0, y: 0 };
   gs.inputCtl.getDirection = () => dir;
 
@@ -137,13 +138,12 @@ const install = async (id) => {
     if (cfg.spec) inst.specWith(SPECS[id]);
     if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
     if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
-    if (cfg.full) inst.setAffix('giant');
     if (cfg.one) { // 几团叠在一起只算一团
       const h = inst.hit.bind(inst), next = new Map();
       inst.hit = (e, ...a) => { if ((next.get(e.serial) || 0) > gs.run.time) return; next.set(e.serial, gs.run.time + inst.def.tick - 0.02); h(e, ...a); };
     }
     gs.upgrades.passives.clear();
-    if (cfg.full) gs.upgrades.passives.set('area', 5);
+    if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
     gs.upgrades.recalcPlayer();
     A.cd = 0; A.galeT = 0; A.lastX = A.lastY = null;
     p.stats.maxHp = p.hp = 1000; p.alive = true; p.invuln = 0; p.contactDR = 0; p.contactMul = 1; p.taken = null;
@@ -157,8 +157,9 @@ const install = async (id) => {
       gs.run.time = T0 === 240 ? 300 : 60;
       gs.bosses.nextBossFinal = false; gs.bosses.spawnBoss('golem'); boss = gs.bosses.boss;
       boss.x = p.x + 260; boss.y = p.y;
+      delete gs.bosses.skills.summon; delete gs.bosses.timers.summon;
     } else for (let i = 0; i < sc.keep; i++) spawn(pick(sc.kinds));
-    const dt = 1 / 30, zero = () => ({ dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0 });
+    const dt = 1 / 30, zero = () => ({ dealt: 0, hit: 0, dot: 0, other: 0, kills: 0, far: 0, hurt: 0, hits: 0, frames: 0, held: 0, tame: 0, slow: 0, vuln: 0, seen: 0, near: 0, layers: 0, inPool: 0, storms: 0, stormF: 0, stormIn: 0, stormEnd: 0, stormHurt: 0 });
     M = zero();
     let t = 0, ttk = null, galeHurt = null;
     const hp0 = boss ? boss.maxHp : 0;
@@ -188,7 +189,7 @@ const install = async (id) => {
         if (d > 260 && !e.boss) return;
         M.seen++;
         if (e.frozen > 0 || e.stun > 0 || e.airborne > 0) M.held++;
-        else M.slow += 1 - Math.min(1, e.slowMul ?? 1);
+        else { M.slow += 1 - Math.min(1, e.slowMul ?? 1); if (e.harmlessT > 0) M.tame++; }
         M.vuln += (1 + (e.poison || 0) * TRAITS.poison.vuln) * (1 + (e.brittleT > 0 ? e.brittleVuln : 0)) - 1;
         if (id === 'trail') { let n = 0; inst.pool.forEachActive((f) => { if (Math.hypot(e.x - f.x, e.y - f.y) < f.r + e.radius) n++; }); if (n) { M.inPool++; M.layers += n; } }
       });
@@ -198,9 +199,9 @@ const install = async (id) => {
     M = null;
     Math.random = window.__realRandom;
     return {
-      dps: r(L.dealt / sec, 0), kills: L.kills, ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
+      dps: r((boss ? hp0 - Math.max(0, ttk === null ? boss.hp : 0) : L.dealt) / sec, 0), kills: L.kills, ttk: ttk === null ? null : r(ttk), left: boss ? (ttk === null ? r((boss.hp / hp0) * 100, 0) : 0) : undefined,
       hurt: r((L.hurt / sec) * 60, 0), contact: r(((L.contact || 0) / sec) * 60, 0), shot: r(((L.shot || 0) / sec) * 60, 0), skill: r(((L.skill || 0) / sec) * 60, 0), hits: r((L.hits / sec) * 60),
-      far: L.kills ? r(L.far / L.kills, 0) : null, held: pc(L.held, L.seen), slow: pc(L.slow, L.seen - L.held), vuln: pc(L.vuln, L.seen), near: r(L.near / L.frames),
+      far: L.kills ? r(L.far / L.kills, 0) : null, held: pc(L.held, L.seen), tame: pc(L.tame, L.seen), slow: pc(L.slow, L.seen - L.held), vuln: pc(L.vuln, L.seen), near: r(L.near / L.frames),
       hit: pc(L.hit, L.dealt), dot: pc(L.dot, L.dealt), other: pc(L.other, L.dealt), layers: L.inPool ? r(L.layers / L.inPool) : undefined,
       ...(L.storms ? { storms: L.storms, stormIn: r(L.stormIn / Math.max(1, L.stormF)), stormEnd: r(L.stormEnd / L.storms), stormHurt: r(L.stormHurt / L.storms) } : {}),
     };
@@ -221,7 +222,7 @@ try {
   const pages = await Promise.all(Array.from({ length: PAGES }, open));
   const [forms, scenes] = await pages[0].evaluate(() => [window.__single.forms(), window.__single.scenes]);
   const queue = [];
-  for (let seed = 1; seed <= SEEDS; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
+  for (let seed = S0; seed <= S1; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
   await Promise.all(pages.map(async (page) => {
     for (let j = queue.shift(); j; j = queue.shift()) {
       try { samples.push({ form: j[0].key, offer: j[0].offer, scene: j[1], seed: j[2], ...(await page.evaluate(([f, s, k]) => window.__single.run(f, s, k), j)) }); } catch (e) { errs.push(`${j[0].key} ${j[1]} ${j[2]}: ${String(e.stack || e).slice(0, 500)}`); }
@@ -230,10 +231,10 @@ try {
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-const KEYS = ['dps', 'kills', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt'];
+const KEYS = ['dps', 'kills', 'ttk', 'left', 'hurt', 'contact', 'shot', 'far', 'held', 'tame', 'slow', 'vuln', 'near', 'hit', 'dot', 'other', 'layers', 'storms', 'stormIn', 'stormEnd', 'stormHurt'];
 const rows = {};
 for (const x of samples) ((rows[`${x.scene} ${x.form}`] ||= [])).push(x);
 console.log(Object.entries(rows).map(([k, L]) => `${ID} ${k} n=${L.length} ` + KEYS.map((q) => `${q}=${med(L.map((x) => x[q]))}`).join(' ')).join('\n'));
-fs.writeFileSync(`${out}/single-${ID}.json`, JSON.stringify({ id: ID, seeds: SEEDS, samples, errors: errs }));
+fs.writeFileSync(`${out}/single-${ID}.json`, JSON.stringify({ id: ID, seeds: `${S0}-${S1}`, samples, errors: errs }));
 console.log(JSON.stringify({ samples: samples.length, errors: errs.slice(0, 5) }));
 if (errs.length) process.exit(1);
