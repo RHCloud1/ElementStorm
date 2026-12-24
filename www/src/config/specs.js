@@ -163,7 +163,7 @@ export const AWAKEN_B = {
     name: '迟滞带', el: 'poison', from: 'poison.defense',
     line: '毒沼变黏，踩进去走不动',
     desc: '毒沼变黏：怪踩进去一眨眼就走不动，慢一半多',
-    dmgMul: 1.5,
+    dmgMul: 1.7,
     mods: { mireDelay: 0.4, mireSlow: 0.55 },
   },
 };

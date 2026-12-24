@@ -31,14 +31,14 @@ const REACH = { laser: 200, voidorb: 210, flame: 130, nova: 105, chain: 230, tor
 const ALL_KINDS = ['base', 'swarm', 'armor', 'rush'];
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const errs = [], pages = [];
-for (let i = 0; i < 4; i++) { // 四个页面一起打（各自一份存档）
+const errs = [];
+const pages = await Promise.all([0, 1, 2, 3].map(async () => { // 四个页面一起打（各自一份存档）；同时开，先开的先画起来会把后开的拖到超时
   const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
   page.on('pageerror', (e) => errs.push(String(e.stack || e)));
-  await page.goto(url);
-  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 40000 });
-  pages.push(page);
-}
+  await page.goto(url, { timeout: 90000 });
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 90000 });
+  return page;
+}));
 
 async function runOne(page, id, kind, seed, tweak) {
   await page.evaluate(() => {
@@ -46,7 +46,7 @@ async function runOne(page, id, kind, seed, tweak) {
     for (const k of ['LevelUp', 'Pause', 'ActiveTip', 'GameOver', 'Hud', 'Game']) { const sc = sm.getScene(k); if (sc && (sc.sys.isActive() || sc.sys.isPaused())) sm.stop(k); }
     if (!sm.getScene('Menu').sys.isActive()) sm.start('Menu');
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 60000 });
   await page.waitForTimeout(60);
   await page.evaluate(async ({ id, kind, seed, stage, tweak }) => {
     const { Rng } = await import('./src/core/rng.js');
@@ -81,7 +81,7 @@ async function runOne(page, id, kind, seed, tweak) {
     };
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
   }, { id, kind, seed, stage: STAGE, tweak });
-  await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
+  await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 60000 });
   return page.evaluate(async ({ limit, id, bot, reach, T }) => {
     const { isDasher } = await import('./src/config/intel.js');
     const gs = window.__ES.scene.getScene('Game');
