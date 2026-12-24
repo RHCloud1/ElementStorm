@@ -55,7 +55,7 @@ export const WEAPONS = {
   // Lv5 坍缩：球消散时向内塌缩，吸住并重创周围敌人。和激光不分强弱，只是玩法不同（群体控制 + 打厚血怪）。
   voidorb: {
     name: '虚空', icon: '暗', element: null, main: true, mainElement: 'void',
-    desc: '发射缓慢的虚空球，穿过的敌人持续受伤并被吸向球心',
+    desc: '发射缓慢的虚空球，范围里的敌人持续受伤，碰到黑洞的被吸住',
     range: 380,              // 索敌距离（融合用；420 → 380，负责人 12-24 射程削弱，REVIEW）
     speed: 150,              // 飞行速度（慢）
     tick: 0.3,               // 同一个敌人在球里的伤害间隔
@@ -73,7 +73,7 @@ export const WEAPONS = {
       { damage: 15, cooldown: 0.8, count: 1, radius: 53, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
       { damage: 18, cooldown: 0.8, count: 1, radius: 58, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
       { damage: 22, cooldown: 0.7, count: 1, radius: 63, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
-      { damage: 28, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
+      { damage: 28, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把碰到的怪完全吸住直到消失，最后坍缩重创' },
     ],
     // T-083（Codex 12-21，首轮试调 REVIEW）：纯暗结算 0.3 → 0.6、基础 ×1.25（满级 28 → 35）、投放距离 420 → 350；
     // 每跳 = 基础 + min(最大生命 × 2%，基础 × pctCap)，坍缩 = 封顶后整跳 × 3。吸力 / 持续 / 空档不变。融合仍用上面的表和原百分比
@@ -84,7 +84,7 @@ export const WEAPONS = {
       { damage: 22, cooldown: 0.8, count: 1, radius: 53, life: 3.0, pull: 65, desc: '黑洞更大，吸力增强' },
       { damage: 23, cooldown: 0.8, count: 1, radius: 58, life: 3.2, pull: 122, desc: '黑洞更大，吸力增强' },
       { damage: 28, cooldown: 0.7, count: 1, radius: 63, life: 3.4, pull: 210, desc: '黑洞更大，吸力增强，持续更久' },
-      { damage: 35, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把周围的怪完全吸住直到消失，最后坍缩重创' },
+      { damage: 35, cooldown: 0.7, count: 1, radius: 68, life: 3.8, pull: 250, collapse: true, blackHole: true, desc: '完全黑洞：几乎停在敌群里，把碰到的怪完全吸住直到消失，最后坍缩重创' },
     ],
   },
 
