@@ -59,7 +59,7 @@ const start = async (id) => {
 };
 // 按下、走 sec 秒，画一帧，截图
 const shot = async (name) => {
-  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.scene.resume(); g.__step = g.sys.sceneUpdate; g.sys.sceneUpdate = () => { g.elementArt.update(0); }; }); // 引擎在开局时就把 update 记下来了，换 g.update 没用，画面会接着走
+  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.scene.resume(); g.__step = g.sys.sceneUpdate; g.sys.sceneUpdate = () => { g.elementArt.update(g); }; }); // 引擎在开局时就把 update 记下来了，换 g.update 没用，画面会接着走
   const f = await page.evaluate(() => window.__ES.loop.frame);
   await page.waitForFunction((f) => window.__ES.loop.frame >= f + 3, f, { timeout: 60000, polling: 30 });
   await page.screenshot({ path: `${out}/main-act-${name}.png` });
