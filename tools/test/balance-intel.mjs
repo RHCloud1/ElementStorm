@@ -151,7 +151,7 @@ async function runOne(id, kind, seed, tweak) {
         if (u.apply(pick(own)) !== false) gs.xp.pending--;
       }
       gs.xp.pending = 0;
-      if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级变成血包（ES-POTION-01）：半血以下就喝
+      if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
       let n = 0;
       gs.enemies.pool.forEachActive((e) => { if (e.dead) return; if (run.time < 90) aliveHp += e.hp; if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
       near += n; frames++;

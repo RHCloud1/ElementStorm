@@ -110,8 +110,8 @@ export const REACTIONS = {
   freeze:    { name: '冻结', css: CSS.ice,         time: 2 },                         // 冰 → 潮湿
   conduct:   { name: '传导', css: CSS.thunderCore, mul: 1.6, radius: 360, max: 10, spread: 0.6, gap: 0.3 },
   // 电 → 潮湿：目标电伤害 ×1.6，并且电到附近所有潮湿的敌人（每只 = 本次伤害 × 0.6 × 1.6，同一只 0.3 秒内只吃一次）；潮湿不消耗
-  overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 280 }, // 火 ↔ 电
-  toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12 }, // 火 ↔ 毒：引爆毒素，层数越多越痛
+  overload:  { name: '超载', css: CSS.fire,        radius: 90, mul: 0.8, knockback: 120 }, // 火 ↔ 电（负责人 12-24：推得太远，280 → 120 ≈ 16 像素）
+  toxic:     { name: '毒爆', css: CSS.poisonCore,  radius: 110, mul: 0.7, perStack: 0.12, knockback: 60 }, // 火 ↔ 毒：引爆毒素，层数越多越痛（击退 120 → 60 ≈ 8 像素，同时好几个不叠加）
   shatter:   { name: '碎裂', css: CSS.earthCore,   mul: 2.5 },                         // 土 → 冻结：一击敲碎冰雕
   swirl:     { name: '扩散', css: CSS.windCore,    radius: 200, mul: 0.5, max: 8 },   // 风 → 任意状态：把状态扩散给周围（中间改名过"传染"，用户要求改回扩散，传染给毒）
   contagion: { name: '传染', css: CSS.poisonCore },                                   // 毒：中毒的敌人死亡时毒传给周围

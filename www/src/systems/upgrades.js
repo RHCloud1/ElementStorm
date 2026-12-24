@@ -523,12 +523,13 @@ export class UpgradeSystem {
     return picked;
   }
 
-  // 能学的都学完了，升级卡只剩药水（ES-POTION-01：这时升级存成血包，不弹窗）
-  onlyPotions() {
+  // 能学的都学完了，升级卡只剩药水（ES-POTION-01：这时升级存成技能点，不弹窗）
+  // quiet：只看一眼，不写 T-079 的日志（存着技能点时每秒看一次）
+  onlyPotions(quiet = false) {
     this.sanitizeBanned();
     const all = this.candidates();
     if (all.some((c) => !this.banned.has(UpgradeSystem.keyOf(c)))) return false;
-    this.notePotionOnly(all, []);
+    if (!quiet) this.notePotionOnly(all, []);
     return true;
   }
 
@@ -797,7 +798,7 @@ export class UpgradeSystem {
     }
     if (this.extraMods) mods.push(...this.extraMods());
     if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
-    if (this.potionMods) mods.push(...this.potionMods()); // 用血包换的基础属性（ES-POTION-01，systems/potions.js）
+    if (this.potionMods) mods.push(...this.potionMods()); // 用技能点换的基础属性（ES-POTION-01，systems/potions.js）
     this.player.recalc(mods);
   }
 }

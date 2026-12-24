@@ -12,6 +12,8 @@ import { HALF_W, HALF_H } from '../core/view.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
+const SUNK = 0.72;            // 被黑洞吸到这么小就算进去了：不画血条（一堆红条盖住黑洞）
+const SUNK_TINT = 0x86c4ff;   // 冻在黑洞里的怪：蓝色调，保留原来的样子
 const ADD = Phaser.BlendModes.ADD;
 // 待机动画：squash 软泥上下伸缩，flap 扇翅（横向缩放）
 const ANIM = {
@@ -125,6 +127,9 @@ export class EnemyManager {
     e.frostFreeze = ten ? ten.frostFreeze : 0;
     e.frost = 0;
     e.frostIdle = 0;
+    e.sink = e.sinkShown = 1; // 被黑洞吸进去时画得多小（sinkInto）
+    e.sinkT = 0;
+    e.mute = false;
     e.harmlessT = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中 / 刚瞬移落地）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;
@@ -159,10 +164,61 @@ export class EnemyManager {
     this.pool.release(e);
   }
 
-  // 受击：闪白 + 击退
-  hitReact(e, fromX, fromY, force) {
+  // 被黑洞吸进去的样子（极寒奇点，ES-FUSE-09；只是画面，不改判定）：k = 画得多小（越靠近中心越小），mute = 不飘小数字。
+  // 每帧调一次；松开 0.1 秒后自己恢复
+  sinkInto(e, k, mute) {
+    e.sink = k;
+    e.sinkT = 0.1;
+    e.mute = mute;
+  }
+
+  hitFlash(e) {
     e.flash = 0.08;
     e.setTintFill(0xffffff);
+  }
+
+  /**
+   * 以怪为中心的爆炸推人（毒爆 / 超载 / 崩裂 / 陨火 / 回燃 / 破浪 / 地刺）。负责人 12-24：推得太远，爆心在怪身上，有时把怪炸到脸上来。
+   *   往爆心外面推，但朝主角的那部分去掉（夹在爆心和主角之间的怪原地不动，旁边的只往两边让）；
+   *   好几个爆炸同时炸到同一只不叠加：这个方向上已经有的速度够了就不再加。
+   * @module M05
+   * @feature ES-BLAST-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只改推人的方向和叠加，不改伤害；照样 × 击退抗性 / 韧性；以主角为中心的击退（水波、岩盾、炸弹）不走这里
+   * @depends M04/combat.damage opts.blast
+   * @verify tools/test/check-blast.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  blastReact(e, x, y, force) {
+    this.hitFlash(e);
+    if (!(force > 0)) return;
+    let ux = e.x - x, uy = e.y - y;
+    const len = Math.hypot(ux, uy) || 1;
+    ux /= len;
+    uy /= len;
+    const px = this.player.x - e.x, py = this.player.y - e.y, pd = Math.hypot(px, py) || 1;
+    const toward = (ux * px + uy * py) / pd;
+    if (toward > 0) { ux -= (px / pd) * toward; uy -= (py / pd) * toward; }
+    const n = Math.hypot(ux, uy);
+    if (n < 0.05) return;
+    ux /= n;
+    uy /= n;
+    const want = force * n * (1 - (e.kbResist ?? (e.def.knockbackResist || 0))) * Math.min(1, e.ccMul ?? 1);
+    const add = want - (e.kbX * ux + e.kbY * uy);
+    if (add <= 0) return;
+    // 几个爆炸从不同方向来，合起来也不超过最大的那一下
+    const cap = Math.max(want, Math.hypot(e.kbX, e.kbY));
+    e.kbX += ux * add;
+    e.kbY += uy * add;
+    const k = cap / Math.hypot(e.kbX, e.kbY);
+    if (k < 1) { e.kbX *= k; e.kbY *= k; }
+  }
+
+  // 受击：闪白 + 击退
+  hitReact(e, fromX, fromY, force) {
+    this.hitFlash(e);
     if (force > 0) {
       const resist = e.kbResist ?? (e.def.knockbackResist || 0);
       const dx = e.x - fromX;
@@ -177,7 +233,8 @@ export class EnemyManager {
   // 受击闪白结束 / 冻结开始或结束时调用：冻结 = 整体填充冰色（冰雕），否则恢复原色
   refreshTint(e) {
     if (e.flash > 0) return;
-    if (e.frozen > 0) e.setTintFill(HEX.frozen);
+    if (e.frozen > 0 && e.sinkT > 0) e.setTint(SUNK_TINT); // 冻在黑洞里：看得见是什么怪，不是一片白
+    else if (e.frozen > 0) e.setTintFill(HEX.frozen);
     else if (e.rustT > 0) e.setTint(RUST_TINT); // 锈蚀：铜褐色
     else if (e.def && e.def.tint && e.texScale === 1) e.setTint(e.def.tint); // 借用贴图的怪（金属）用色调区分
     else e.clearTint();
@@ -265,21 +322,32 @@ export class EnemyManager {
       const vis = e.x > vx0 && e.x < vx1 && e.y > vy0 && e.y < vy1;
       if (e.visible !== vis) e.setVisible(vis);
       if (!vis) off++;
+      if (e.sinkT > 0) {
+        e.sinkT -= dt;
+        if (e.sinkT <= 0) { e.sink = 1; e.mute = false; }
+      }
       // 待机动画（缩放），flipX 用负缩放实现，避免与动画缩放冲突
       const anim = ANIM[e.def.anim];
       if (!vis) {
         // 镜头外：不算动画
       } else if (e.frozen > 0 || e.airborne > 0 || e.stun > 0) {
-        // 冻结 / 浮空：保持当前姿势
+        // 冻结 / 浮空：保持当前姿势（被黑洞拖着的照样越拖越小）
+        if (e.sink !== e.sinkShown) {
+          const m = e.sizeMul * (e.texScale || 1) * e.sink;
+          e.setScale(e.facing * m, m);
+          e.sinkShown = e.sink;
+        }
       } else if (anim) {
         const w = Math.sin(t * anim.speed + e.phase) * anim.amount;
-        const m = e.sizeMul * (e.texScale || 1);
+        const m = e.sizeMul * (e.texScale || 1) * e.sink;
+        e.sinkShown = e.sink;
         if (e.def.anim === 'flap') e.setScale((1 - Math.abs(w)) * e.facing * m, (1 + w * 0.15) * m);
         else e.setScale((1 - w * 0.6) * e.facing * m, (1 + w) * m);
       } else {
         // 没有待机动画（Boss）：轻微呼吸
         const br = 1 + Math.sin(t * 2 + e.phase) * 0.02;
-        const m = e.sizeMul * (e.texScale || 1);
+        const m = e.sizeMul * (e.texScale || 1) * e.sink;
+        e.sinkShown = e.sink;
         e.setScale(e.facing * m, br * m);
       }
 
@@ -345,13 +413,13 @@ export class EnemyManager {
     // 先画底，再画血（两次批量填充，减少状态切换）
     g.fillStyle(0x12060c, 0.75);
     for (const e of list) {
-      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.boss || e.hp >= e.maxHp || e.sink < SUNK || !view.contains(e.x, e.y)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 11, w + 2, 6);
     }
     g.fillStyle(HEX.hp, 1);
     for (const e of list) {
-      if (e.boss || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      if (e.boss || e.hp >= e.maxHp || e.sink < SUNK || !view.contains(e.x, e.y)) continue;
       const w = e.radius * 1.7;
       g.fillRect(e.x - w / 2, e.y - e.radius - 10, w * Math.max(0, e.hp / e.maxHp), 4);
     }
