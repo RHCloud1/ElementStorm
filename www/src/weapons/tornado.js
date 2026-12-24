@@ -67,7 +67,8 @@ export class Tornado extends WeaponBase {
   crowdDim() {
     const host = this.avoidOf || this;
     let area = 0;
-    for (const w of [host, host.gale]) if (w) w.pool.forEachActive((t) => { area += t.radius * t.radius * 4.4; }); // 漏斗宽 2r、高约 2.2r
+    // 风土 / 风光融合后主体是沙尘暴 / 激光，不是旋风：只算旋风类的
+    for (const w of [host, host.gale]) if (w instanceof Tornado) w.pool.forEachActive((t) => { area += t.radius * t.radius * 4.4; }); // 漏斗宽 2r、高约 2.2r
     return Math.max(0.5, Math.min(1, 1.1 - area / (GAME_WIDTH * GAME_HEIGHT)));
   }
 
