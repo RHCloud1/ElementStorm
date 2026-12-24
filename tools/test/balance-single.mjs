@@ -242,7 +242,13 @@ try {
   for (let seed = S0; seed <= S1; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
   await Promise.all(pages.map(async (page) => {
     for (let j = queue.shift(); j; j = queue.shift()) {
-      try { samples.push({ form: j[0].key, offer: j[0].offer, scene: j[1], seed: j[2], ...(await page.evaluate(([f, s, k]) => window.__single.run(f, s, k), j)) }); } catch (e) { errs.push(`${j[0].key} ${j[1]} ${j[2]}: ${String(e.stack || e).slice(0, 500)}`); }
+      let timer; // 一局平时不到 2 秒；60 秒还没完就是卡死了：记下是哪一局，换一个新页面接着跑
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('HANG')), 60000); });
+      try { samples.push({ form: j[0].key, offer: j[0].offer, scene: j[1], seed: j[2], ...(await Promise.race([page.evaluate(([f, s, k]) => window.__single.run(f, s, k), j), late])) }); } catch (e) {
+        errs.push(`${j[0].key} ${j[1]} ${j[2]}: ${String(e.stack || e).slice(0, 500)}`);
+        if (String(e.message).includes('HANG')) page = await open();
+      }
+      clearTimeout(timer);
     }
   }));
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
