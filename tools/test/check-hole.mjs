@@ -215,17 +215,21 @@ try {
   R.bars = await page.evaluate(() => {
     const P = window.__P; P.make(); P.open(300, 0, 9);
     const E = P.g.enemies, x = P.b.x, y = P.b.y;
-    const small = P.foe(x + 6, y), elite = P.foe(x - 8, y), out = P.foe(x, y - P.h - 60);
-    elite.elite = true; for (const e of [small, elite, out]) { e.hp = e.maxHp * 0.5; e.speed = 0; }
+    const small = P.foe(x + 6, y), elite = P.foe(x - 8, y), out = P.foe(x, y - P.h - 60), all = [small, elite, out];
+    elite.elite = true; for (const e of all) e.speed = 0;
     P.look(x, y); P.tick(20);
-    for (const e of [small, elite, out]) e.hp = e.maxHp * 0.5;
-    const got = [], f = E.bars.fillRect;
-    E.bars.fillRect = function (a, b, w, h) { got.push([a + w / 2, b]); return f.call(this, a, b, w, h); };
-    E.drawBars(); delete E.bars.fillRect;
-    const n = (e) => got.filter(([a, b]) => Math.abs(a - e.x) < 2 && Math.abs(b - (e.y - e.radius - 10)) < 3).length;
-    return { small: n(small), elite: n(elite), out: n(out) };
+    const bar = (e) => { // 这一帧画了几笔在它头上
+      for (const q of all) q.hp = q.maxHp * 0.5;
+      let n = 0; const f = E.bars.fillRect;
+      E.bars.fillRect = function (a, b, w, h) { if (Math.abs(a + w / 2 - e.x) < 2 && Math.abs(b - (e.y - e.radius - 10)) < 3) n++; return f.call(this, a, b, w, h); };
+      E.drawBars(); delete E.bars.fillRect; return n;
+    };
+    const r = { small: bar(small), elite: bar(elite), out: bar(out) };
+    P.b.life = 0.01; P.tick(30); r.half = bar(small); // 黑洞没了半秒：还叠着，先不画
+    P.tick(45); r.later = bar(small);
+    return r;
   });
-  A(R.bars.small === 0 && R.bars.elite >= 1 && R.bars.out >= 1, `黑球盖住的小怪不画血条，精英和外面的照画 ${JSON.stringify(R.bars)}`);
+  A(R.bars.small === 0 && R.bars.elite >= 1 && R.bars.out >= 1 && R.bars.half === 0 && R.bars.later >= 1, `黑球盖住的小怪不画血条，精英和外面的照画；黑洞没了一秒后画回来 ${JSON.stringify(R.bars)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); try { await page.screenshot({ path: `${out}/hole-error.png` }); } catch { /* 页面已经没了 */ } }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

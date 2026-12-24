@@ -103,6 +103,7 @@ export class BlackHole {
         e.y += (dx / d) * sw;
       }
       if (!e.boss) e.roomTo = Math.min(e.roomTo, held ? 0 : 1 - v / walk);
+      e.covered = inside && this.cover;
       if (!held) continue;
       const kb = inside && this.lock ? 0 : 0.5;
       e.kbX *= kb;
@@ -112,7 +113,6 @@ export class BlackHole {
       e.x += this.vx * dt;
       e.y += this.vy * dt;
       e.pin = true;
-      e.covered = inside && this.cover;
     }
   }
 

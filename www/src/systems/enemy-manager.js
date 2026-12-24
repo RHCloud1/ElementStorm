@@ -132,7 +132,7 @@ export class EnemyManager {
     e.room = GROWN;         // 身子占多大地方（别叫 body：Phaser 的精灵自己有 body，销毁时会去调它）：0 不占（别的怪能穿过去），1 以上 = 原来的大小
     e.roomTo = GROWN;
     e.pin = false;          // 被黑洞抓住了，走不动
-    e.covered = false;      // 被画出来的黑球盖住了（血条不画）
+    e.covered = false;      // 被画出来的黑球盖住了，或者刚放出来还叠在一起（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
@@ -357,7 +357,8 @@ export class EnemyManager {
       // 被黑洞拉着的怪身子马上变小，没人拉了慢慢长回来（ES-HOLE-01）
       e.room = e.roomTo < e.room ? e.roomTo : Math.min(e.roomTo, e.room + dt / BODY.back);
       e.roomTo = GROWN;
-      e.pin = e.covered = false;
+      e.pin = false;
+      if (e.room >= 1) e.covered = false; // 黑洞没了以后散开之前也先不画血条，几十条叠在一起是一坨红
       if (e.room < GROWN) { e.roomX = e.x; e.roomY = e.y; soft.push(e); }
 
       if (e.harmlessT > 0) e.harmlessT -= dt;
