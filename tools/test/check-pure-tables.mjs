@@ -33,6 +33,8 @@ try {
     const fused = (p) => { const i = pure(p.host, 5); i.fuse(p.els.find((e) => e !== elementOfSkill(WEAPONS[p.host])), p); return i; };
 
     r.tables = Object.fromEntries(NINE.map((id) => [id, [1, 2, 3, 4, 5].map((lv) => dmg(pure(id, lv).stats))]));
+    // 黑洞：中间和边上分开看，每升一级两头都不能变少（ES-HOLE-01）
+    for (const k of ['near', 'far']) r.tables[`voidorb ${k}`] = [1, 2, 3, 4, 5].map((lv) => { const i = pure('voidorb', lv), H = i.place({ x: 0, y: 0, r: 100, vx: 0, vy: 0 }, 130); return +(i.stats.damage * H[k]).toFixed(2); });
     r.fusions = [];
     for (const p of PAIRS) {
       if (p.reserved || p.result || !WEAPONS[p.host]) continue;
