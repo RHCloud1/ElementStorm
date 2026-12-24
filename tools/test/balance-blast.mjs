@@ -1,7 +1,8 @@
 // 爆炸推怪改弱以后，火毒 / 火电会不会更容易死（ES-BLAST-01；负责人 12-24 要求减弱以怪为中心的爆炸击退）。
 //   old = 原来的推法：毒爆 120、超载 280，从爆心往外推，几个一起炸会叠加，也会推向主角
 //   new = 现在的推法：毒爆 60、超载 120，不推向主角、不叠加
-// 同一个会躲的机器人、同一批种子，从第 4 分钟的局面打 60 秒，每格 40 局。只看不断言。
+// 同一个会躲的机器人、同一批种子，从第 100 秒的局面打 60 秒，每格 40 局。只看不断言。
+// （先试过从第 4 分钟开始：两种推法 40 局都撑不到 60 秒，看不出差别，所以换成轻一点的局面）
 // 用法（check.yml，only=balance-blast）：node balance-blast.mjs [url] [outDir] → JSON
 /**
  * @module M04
@@ -43,7 +44,7 @@ const run = async (page, c) => {
     if (c.b.fuse) w.fuse(c.b.fuse[0], c.b.fuse[1], pairByKey(c.b.fuse[2]));
     for (const id of Object.keys(PASSIVES)) u.passives.set(id, 3);
     if (c.rule === 'old') { const E = g.enemies, R = g.combat.reactions; E.blastReact = (e, x, y, f) => E.hitReact(e, x, y, f * (f === 60 ? 2 : f === 120 ? 280 / 120 : 1)); const hr = R.overload.bind(R); R.overload = (e, a) => { const kx = e.kbX, ky = e.kbY; hr(e, a); e.kbX = kx + 280 * (1 - (e.kbResist || 0)); e.kbY = ky; }; }
-    g.run.level = 24; g.run.xpNext = xpToNext(24); u.recalcPlayer(); p.hp = p.stats.maxHp; g.run.time = 240;
+    g.run.level = 24; g.run.xpNext = xpToNext(24); u.recalcPlayer(); p.hp = p.stats.maxHp; g.run.time = 100;
     let dir = { x: 0, y: 0 }; g.inputCtl.getDirection = () => dir;
     let hurt = 0, boom = 0, closer = 0; const td = p.takeDamage.bind(p);
     p.takeDamage = (a, k) => { const h = p.hp, ok = td(a, k); hurt += Math.max(0, h - p.hp); return ok; };
@@ -83,6 +84,6 @@ try {
 } catch (e) { errs.push(String(e.stack || e)); }
 await browser.close();
 const table = {};
-for (const b in T) for (const r of ['old', 'new']) { const L = T[b][r] || []; (table[b] || (table[b] = {}))[r] = { games: L.length, deaths: L.filter((x) => x.dead).length, hurt: med(L.map((x) => x.hurt)), kills: med(L.map((x) => x.kills)), booms: med(L.map((x) => x.boom)), pushedAtMe: med(L.map((x) => x.closer)), close: med(L.map((x) => x.close)) }; }
+for (const b in T) for (const r of ['old', 'new']) { const L = T[b][r] || []; (table[b] || (table[b] = {}))[r] = { games: L.length, deaths: L.filter((x) => x.dead).length, sec: med(L.map((x) => x.sec)), hurt: med(L.map((x) => x.hurt)), kills: med(L.map((x) => x.kills)), booms: med(L.map((x) => x.boom)), pushedAtMe: med(L.map((x) => x.closer)), close: med(L.map((x) => x.close)) }; }
 console.log(JSON.stringify({ errors: errs, table }, null, 1));
 process.exit(errs.length ? 1 : 0);

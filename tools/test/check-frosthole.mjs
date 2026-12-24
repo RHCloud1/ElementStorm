@@ -2,7 +2,8 @@
 //   1. 冰环以内的怪都被拖进黑洞；冰环以外只受伤，不拖、不冻（身上潮湿也不冻）
 //   2. 冻结的一瞬间、坍缩的时候都不往外推；坍缩后没冻住的怪身上不留冰壳
 //   3. 一群怪走过来：不会在黑洞外面冻成一圈墙；坍缩前大部分冻住的怪都贴着黑球
-//   截图 frosthole-*.png（展开 / 冻住 / 坍缩前 / 坍缩后）
+//   4. 范围满级 + 巨大化：冰环半径 131 左右（只跟着涨一半）
+//   截图 frosthole-*.png（展开 / 冻住 / 坍缩前 / 坍缩后 / 全满）
 // 用法（CI：tools/test/ci.sh）：node check-frosthole.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M03
@@ -143,6 +144,20 @@ try {
   A(R.crowd.rounds.length >= 5, `连开五轮 ${R.crowd.rounds.length}`);
   A(sum('wall') <= sum('frozen') * 0.35, `坍缩前冻在黑洞外面的不超过三分之一 ${JSON.stringify(R.crowd.rounds)}`);
   A(R.crowd.shells === 0, `没冻住的怪身上没有冰壳 ${R.crowd.shells}`);
+  // 4) 范围满级 + 巨大化：冰环只涨一半，不会又吸半个屏幕
+  R.max = await page.evaluate(() => {
+    const F = window.__fh, { g, vo } = F, p = g.player;
+    F.clear(); F.dir = { x: 0, y: 0 };
+    vo.setAffix('giant'); g.upgrades.passives.set('area', 5); g.upgrades.recalcPlayer();
+    p.stats.maxHp = p.hp = 1e9;
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; F.foe(p.x + 250 + Math.cos(a) * 330, p.y + Math.sin(a) * 330, { still: true }); }
+    vo.timer = 0;
+    let b = null;
+    for (let i = 0; i < 200 && !(b && !b.flying && b.age > 1.2); i++) { F.tick(); b = F.hole(); }
+    return b && { ring: Math.round(b.r * vo.def.horizon * b.grip), outer: Math.round(b.r * vo.def.horizon) };
+  });
+  await shot('max');
+  A(R.max && R.max.outer >= 250 && R.max.ring >= 125 && R.max.ring <= 135, `全满时冰环约 131（外圈 259） ${JSON.stringify(R.max)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); try { await page.screenshot({ path: `${out}/frosthole-error.png` }); } catch { /* 页面已经没了 */ } }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

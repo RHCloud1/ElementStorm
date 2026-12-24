@@ -501,7 +501,7 @@ export class FxPorts {
       const k = cl(u / 0.35) * (1 - cl((u - (life - 0.4)) / 0.4) ** 2);
       const r = s.r * w.def.horizon * 0.88 * k;
       if (k <= 0) return;
-      const ice = s.r * w.def.horizon * w.grip * k;
+      const ice = s.r * w.def.horizon * s.grip * k;
       const ball = r * 0.365;
       P.save().translate(s.x, s.y);
       P.glow(0, 0, r * 1.37, '#4932c6', 0.64);

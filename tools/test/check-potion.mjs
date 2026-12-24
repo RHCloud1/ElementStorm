@@ -223,6 +223,7 @@ try {
   A(R.backOld.n === 0 && !R.backOld.on && R.backOld.text === null && near(R.backOld.taken, 1), `旧快照没有技能点 = 没开始攒 ${JSON.stringify(R.backOld)}`);
 
   // 9) 按钮位置：不和主动按钮、清场按钮叠在一起；贴着右边、比主角（画面正中）高，画出来不到原来（半径 50）的一半
+  await learnAll(); // 没得学，不然窗口会弹出来挡住
   R.layout = await page.evaluate(async () => {
     const { BAR_LAYOUT } = await import('./src/scenes/SkillBar.js');
     const g = window.__G, h = window.__ES.scene.getScene('Hud'), out = {};
@@ -238,7 +239,8 @@ try {
     return out;
   });
   for (const m of ['stage', 'endless']) A(R.layout[m].overlap.every((x) => !x) && R.layout[m].inside && R.layout[m].edge && R.layout[m].high && R.layout[m].small && R.layout[m].hitR >= 44, `${m}：按钮不重叠、贴右边、比主角高、画小了但还好点 ${JSON.stringify(R.layout[m])}`);
-  await step(300);
+  await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !h.banner || !h.banner.active; }, null, { timeout: 15000 }).catch(() => {});
+  A(!(await page.evaluate(() => window.__ES.scene.isActive('LevelUp'))), '没得学：不弹窗');
   await page.screenshot({ path: `${out}/potion-endless.png` });
 
   // 8) 真的通关一次：主线里全学完、存 4 点 → 选无尽 → 自动弹 4 次
