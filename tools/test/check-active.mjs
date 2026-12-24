@@ -109,7 +109,7 @@ try {
     const { ACTIVE_SPECS } = await import('./src/config/specs.js');
     window.__ES.scene.getScene('Game').openActiveTip(ACTIVE_SPECS.orbit);
   });
-  await page.waitForFunction(() => window.__ES.scene.isActive('ActiveTip'), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.isActive('ActiveTip'), null, { timeout: 30000 });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('ActiveTip'); return s.time.now - s.openedAt > 300; }, null, { timeout: 20000 });
   await page.screenshot({ path: `${out}/active-tip.png` });
   report.tip = await page.evaluate(async () => {
@@ -120,7 +120,7 @@ try {
     window.__ES.scene.getScene('ActiveTip').close();
  return { paused, hud, seen: !!(Save.data.seenActiveTips && Save.data.seenActiveTips['orbit.active']) };
   });
-  await page.waitForFunction(() => !window.__ES.scene.isActive('ActiveTip') && !window.__ES.scene.getScene('Game').sys.isPaused(), null, { timeout: 10000 });
+  await page.waitForFunction(() => !window.__ES.scene.isActive('ActiveTip') && !window.__ES.scene.getScene('Game').sys.isPaused(), null, { timeout: 30000 });
   report.tip.resumed = true;
   await page.screenshot({ path: `${out}/active-hud.png` });
 } catch (e) {

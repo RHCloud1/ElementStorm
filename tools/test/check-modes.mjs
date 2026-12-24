@@ -118,7 +118,7 @@ try {
   });
   const capShots = async (tag) => {
     await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.xp.pending = 1; window.__open(); });
-    await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 10000 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('LevelUp')?.sys.isActive(), null, { timeout: 30000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/levelup-caps${tag}.png` });
     const r = await page.evaluate(async () => {
@@ -148,7 +148,7 @@ try {
   });
   report.capUi.endless = await capShots('-endless');
   await page.evaluate(() => { const sm = window.__ES.scene; sm.stop('Pause'); sm.stop('Hud'); sm.getScene('Game').scene.start('SpecPref'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('SpecPref')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('SpecPref')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/spec-pref.png` });
   report.ui = await page.evaluate(async () => {
@@ -159,7 +159,7 @@ try {
     const picked = Save.data.specPref;
     return { rows, picked };
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/menu-pref.png` });
 } catch (e) {

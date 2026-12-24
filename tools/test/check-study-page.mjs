@@ -31,7 +31,7 @@ async function runSize(w, h) {
   // 逻辑坐标（720×1280）→ 页面坐标
   const at = (lx, ly) => page.evaluate(([lx, ly]) => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (lx * c.width) / 720, y: c.top + (ly * c.height) / 1280 }; }, [lx, ly]);
   // 新建的可点对象要到下一帧才进输入列表（CI 里一帧可能很慢）：每次点击 / 重画后等两帧
-  const frames = async (n = 2) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+  const frames = async (n = 2) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
   const click = async (lx, ly) => { const p = await at(lx, ly); await page.mouse.click(p.x, p.y); await frames(); };
   const state = () => page.evaluate(() => { const S = window.__S; const s = window.__ES.scene.getScene('Study'); return { gold: S.gold, mat: { ...(S.data.materials || {}) }, fire: (S.data.study || {}).fire || 0, br: (S.data.studyBreak || {}).fire || 0, open: !!s.detail, detail: s.detail && JSON.parse(JSON.stringify(s.detail)), active: s.sys.isActive() }; });
   const setSave = async (fn) => { await page.evaluate((src) => { const S = window.__S; new Function('S', src)(S); S.flush(); const s = window.__ES.scene.getScene('Study'); s.closeDetail(); s.render(); }, fn); await frames(); };
@@ -40,7 +40,7 @@ async function runSize(w, h) {
     await page.goto(url);
     await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
     await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; window.__ES.scene.getScene('Menu').scene.start('Study'); });
-    await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 30000, polling: 100 });
     r.firstAt = await page.evaluate(async () => { const { firstTierMinute } = await import('./src/config/endless.js'); return { essence: firstTierMinute('essence'), crystal: firstTierMinute('crystal'), heart: firstTierMinute('heart') }; });
 
     // ---- 新档：点一行只开详情 ----

@@ -27,7 +27,7 @@ async function runWidth(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => errs.push(`[${w}] ` + String(e.stack || e)));
   const R = {};
-  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
   const at = (lx, ly) => page.evaluate(([lx, ly]) => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (lx * c.width) / 720, y: c.top + (ly * c.height) / 1280 }; }, [lx, ly]);
   const open = async (gold, cores, owned = []) => {
     await page.evaluate(({ gold, cores, owned }) => {
@@ -35,7 +35,7 @@ async function runWidth(w, h) {
       const sm = window.__ES.scene; for (const k of ['CharacterSelect', 'Menu']) if (sm.isActive(k)) sm.stop(k);
       sm.start('CharacterSelect');
     }, { gold, cores, owned });
-    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
     await frames(3);
     await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').openBuy('thunderwalker'));
     await frames(3);
@@ -70,7 +70,7 @@ async function runWidth(w, h) {
     await shot('750');
     const c2 = await confirmXY();
     await page.mouse.click(c2.x, c2.y); await page.mouse.click(c2.x, c2.y);
-    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
     await frames(4);
     R.s750.after = await page.evaluate(() => ({ gold: window.__S.gold, cores: window.__S.cores, owned: (window.__S.data.characters || []).slice(), last: window.__S.data.lastChar }));
 

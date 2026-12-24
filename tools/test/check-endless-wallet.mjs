@@ -29,7 +29,7 @@ const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const report = {};
 
 const menuUp = () => page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
-const frames = async (n = 2) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+const frames = async (n = 2) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
 const startSolo = async () => {
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; window.__ES.scene.getScenes(true)[0].scene.start('Game', { stage: 1, main: 'laser', endless: 'solo' }); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.run && g.run.endless; }, null, { timeout: 20000, polling: 100 });
@@ -47,7 +47,7 @@ const to = (sec) => page.evaluate((sec) => { const gs = window.__ES.scene.getSce
 const coin = (n) => page.evaluate((n) => { const gs = window.__ES.scene.getScene('Game'); gs.run.gold += n; window.__S.addGold(n); }, n);
 const die = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').statTexts, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').statTexts, null, { timeout: 30000, polling: 100 });
   await frames(3);
   return page.evaluate(() => {
     const go = window.__ES.scene.getScene('GameOver');

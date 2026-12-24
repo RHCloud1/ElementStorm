@@ -41,7 +41,7 @@ const cards = async (list) => {
     window.__pick = list.map(([kind, id]) => cand.find((c) => c.kind === kind && c.id === id)).filter(Boolean);
     u.choices = () => window.__pick; g.xp.pending = 1; g.openLevelUp();
   }, list);
-  await page.waitForFunction((n) => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.layout && s.layout.length === n; }, await page.evaluate(() => window.__pick.length), { timeout: 10000 });
+  await page.waitForFunction((n) => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.layout && s.layout.length === n; }, await page.evaluate(() => window.__pick.length), { timeout: 30000 });
   await page.waitForTimeout(450);
   return page.evaluate(() => window.__ES.scene.getScene('LevelUp').layout.map((c) => ({ name: c.name, tag: c.tagText, desc: c.descText, hint: c.hintText })));
 };

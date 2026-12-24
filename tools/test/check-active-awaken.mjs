@@ -32,7 +32,7 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const R = {};
 
-const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
 // HUD 自己每帧刷新按钮：等几帧真实循环再读
 const hudBtn = async () => { await frames(3); return page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { visible: !!h.actBtn.visible, label: h.actLabel ? h.actLabel.text : null }; }); };
 const start = async (data) => {

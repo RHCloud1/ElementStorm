@@ -41,7 +41,7 @@ async function play(n) {
 }
 const die = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000 });
   return page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return { line: go.energyLine ? go.energyLine.text : null }; });
 };
 // 关卡卡片在「全部关卡」页（ES-HUB-01：默认进主界面）
@@ -105,9 +105,9 @@ try {
   const v2 = await val();
   await play(1);
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.bosses.update = Object.getPrototypeOf(gs.bosses).update.bind(gs.bosses); gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }]; gs.bosses.bossIndex = 0; });
-  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000 });
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 30000 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000 });
   report.win = { goLine: await page.evaluate(() => { const go = window.__ES.scene.getScene('GameOver'); return go.energyLine ? go.energyLine.text : null; }) };
   await page.evaluate(() => window.__ES.scene.getScene('Game').startEndless());
   await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000 });

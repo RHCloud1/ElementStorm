@@ -509,7 +509,7 @@ export class LevelUpScene extends Phaser.Scene {
       if (c.routes && c.routes.length > 1) v.hint = '选择一种形态 · 本局锁定';
       else if (c.awaken && c.awaken.dmgMul > 1) v.stats = this.mainLine({ dmg: c.awaken.dmgMul }, c.id);
     } else {
-      v.tag = { affix: '词缀', heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
+      v.tag = c.tag || { affix: '词缀', heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
       const a = c.kind === 'affix' ? SKILL_AFFIXES[c.affix] : null;
       if (a && a.damageMul) v.stats = this.mainLine({ dmg: a.damageMul, cd: a.cooldownMul }, c.id);
     }

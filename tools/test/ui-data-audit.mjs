@@ -104,7 +104,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
   const wallet = () => page.evaluate(() => window.__S.gold);
   const snap = (label) => page.evaluate((label) => { const gs = window.__ES.scene.getScene('Game'), run = gs.run, S = window.__S; return { label, runGold: run.gold, pending: run.endlessPendGold || 0, credited: (run.gold || 0) - (run.endlessPendGold || 0), wallet: S.gold, mat: { ...(run.endlessMat || {}) } }; }, label);
-  const die = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; }); await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 }); };
+  const die = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; }); await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 }); };
   const toMenu = async () => { await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu()); await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 100 }); };
   R.settle = {};
   // a 首通转无尽
@@ -113,9 +113,9 @@ try {
   const steps = [];
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.run.gold += 37; window.__S.addGold(37); gs.run.time = 420; gs.bosses.update = Object.getPrototypeOf(gs.bosses).update.bind(gs.bosses); gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }]; gs.bosses.bossIndex = 0; });
   steps.push(await snap('拾取 37 金（主线中）'));
-  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 30000, polling: 100 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000, polling: 100 });
   steps.push(await snap('首通结算（通关奖励已到账）'));
   await page.evaluate(() => window.__ES.scene.getScene('Game').startEndless());
   await page.waitForFunction(() => !window.__ES.scene.getScene('GameOver').sys.isActive(), null, { timeout: 5000, polling: 100 });

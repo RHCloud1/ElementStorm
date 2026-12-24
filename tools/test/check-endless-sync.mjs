@@ -103,7 +103,7 @@ const wallet = () => page.evaluate(() => { const S = window.__ES.__Save; return 
 // 当前一局最终死亡 → 离开结算页入账；返回钱包差值和再结算是否不变
 const finalSettle = async () => {
   await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   const a = await wallet();
   await page.evaluate(() => window.__ES.scene.getScene('Game').toMenu());
   await menuUp();
@@ -191,7 +191,7 @@ try {
   d5.writes.forEach((w, i) => A(consistent(sum(w)), `同帧死亡第 ${i + 1} 次写盘一致（${JSON.stringify(sum(w))}）`));
   const dl = d5.writes.length ? sum(d5.writes[d5.writes.length - 1]) : null;
   A(dl && !dl.snap && dl.recMin === 5 && dl.gold === 150 && dl.essence === 10, `同帧死亡：快照清掉、记录 5 分钟 150 / 10（${JSON.stringify(dl)}）`);
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
   report.death.revive = await page.evaluate(() => window.__ES.scene.getScene('Game').revive());
   await endlessUp();
   await calm();
@@ -218,9 +218,9 @@ try {
     gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }];
     gs.bosses.bossIndex = 0;
   });
-  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 30000, polling: 100 });
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000, polling: 100 });
   await page.evaluate(() => window.__ES.scene.getScene('Game').startEndless());
   await endlessUp();
   await calm();

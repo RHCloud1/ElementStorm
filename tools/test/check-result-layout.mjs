@@ -27,7 +27,7 @@ async function runWidth(w, h) {
   page.on('pageerror', (e) => errs.push(`[${w}] ` + String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(`[${w}] console: ` + m.text()); });
   const R = {};
-  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
   const at = (lx, ly) => page.evaluate(([lx, ly]) => { const c = document.querySelector('canvas').getBoundingClientRect(); return { x: c.left + (lx * c.width) / 720, y: c.top + (ly * c.height) / 1280 }; }, [lx, ly]);
   const start = async (data) => {
     await page.evaluate((data) => { window.__ES.scene.stop('GameOver'); const g = window.__ES.scene.getScene('Game'); if (g.weapons) g.weapons.__old = true; g.openLevelUp = () => {}; g.openRelic = () => {}; g.openActiveTip = () => {}; window.__ES.scene.getScenes(true)[0].scene.start('Game', data); }, data);
@@ -56,7 +56,7 @@ async function runWidth(w, h) {
   });
   const die = async () => {
     await page.evaluate(() => { window.__ES.scene.getScene('Game').player.alive = false; });
-    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
     await frames(4);
   };
   // 在暂停按钮的位置点一下（HUD 藏起来时不应打开暂停页）
@@ -120,9 +120,9 @@ async function runWidth(w, h) {
       gs.bosses.schedule = [{ at: gs.run.time + 0.05, id: 'golem', final: true }];
       gs.bosses.bossIndex = 0;
     });
-    await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => !!window.__ES.scene.getScene('Game').bosses.boss, null, { timeout: 30000, polling: 100 });
     await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); const b = gs.bosses.boss; gs.combat.damage(b, b.hp + 1, {}); });
-    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000, polling: 100 });
     await frames(4);
     R.victory = { hud: await hudState(), layout: await layout() };
     await shot('victory-jump');

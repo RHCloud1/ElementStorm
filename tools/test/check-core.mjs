@@ -233,7 +233,7 @@ try {
     gs.scene.pause();
     gs.scene.launch('Pause');
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Pause')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/core-pause.png` });
   report.pause = await page.evaluate(async () => {

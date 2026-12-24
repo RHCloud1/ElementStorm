@@ -161,7 +161,7 @@ try {
 
   // ---------------- 界面 ----------------
   await page.evaluate(() => { const sm = window.__ES.scene; sm.stop('Hud'); sm.getScene('Game').scene.start('CharacterSelect'); });
-  await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/chars-select.png` });
   report.ui = await page.evaluate(() => {

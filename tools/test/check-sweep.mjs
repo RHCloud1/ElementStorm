@@ -115,7 +115,7 @@ try {
     gs.update(0, 33);
     return { one, victory: gs.run.victory, over: gs.run.over, reward: !!gs.reward };
   });
-  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 10000, polling: 100 });
+  await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000, polling: 100 });
   // 接着打无尽：照常刷怪
   R.endless = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');

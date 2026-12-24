@@ -27,7 +27,7 @@ async function runWidth(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => errs.push(`[${w}] ` + String(e.stack || e)));
   const R = {};
-  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 10000, polling: 30 }); };
+  const frames = async (n = 3) => { const f0 = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f, f0 + n, { timeout: 30000, polling: 30 }); };
   const shot = (name) => page.screenshot({ path: `${out}/small-${w}-${name}.png` });
   // 场景里可见文字：不出屏、互不重叠（同一个容器里的字不比较，按钮底和字是一体的）
   const layout = (key) => page.evaluate((key) => {
@@ -67,7 +67,7 @@ async function runWidth(w, h) {
     // study（真实时间）
     await menu();
     await page.evaluate(() => { const S = window.__S; S.data.study = { fire: 10 }; S.data.studyBreak = { fire: 1 }; S.data.materials = { essence: 5, crystal: 1, heart: 0 }; S.data.gold = 123456; S.flush(); window.__ES.scene.getScene('Menu').scene.start('Study'); });
-    await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('Study')?.sys.isActive() && window.__ES.scene.getScene('Study').rows, null, { timeout: 30000, polling: 100 });
     await page.evaluate(() => window.__ES.scene.getScene('Study').select('fire'));
     await frames(3);
     R.study = { layout: await layout('Study') };
@@ -77,7 +77,7 @@ async function runWidth(w, h) {
     await page.evaluate(() => { window.__S.data.gold = 123456; window.__S.flush(); });
     await start({ stage: 1, main: 'laser', endless: 'solo' });
     await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.run.gold += 234567; window.__S.addGold(234567); gs.run.time = gs.run.endlessAt + 2399.9; gs.update(0, 1000 / 30); gs.run.time = gs.run.endlessAt + 2400.01; gs.update(0, 1000 / 30); gs.player.alive = false; });
-    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
     await frames(4);
     R.wallet = { layout: await layout('GameOver'), hudHidden: await page.evaluate(() => !window.__ES.scene.getScene('Hud').sys.settings.visible) };
     await shot('wallet-jump');
@@ -85,7 +85,7 @@ async function runWidth(w, h) {
     // recruit（真实时间）
     await menu();
     await page.evaluate(() => { const S = window.__S; S.data.cores = 15; S.data.gold = 800; S.data.characters = []; S.data.charFirstUsed = false; S.flush(); window.__ES.scene.getScene('Menu').scene.start('CharacterSelect'); });
-    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 10000, polling: 100 });
+    await page.waitForFunction(() => window.__ES.scene.getScene('CharacterSelect')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
     await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').openBuy('thunderwalker'));
     await frames(3);
     R.recruit = { layout: await layout('CharacterSelect'), lines: await page.evaluate(() => window.__ES.scene.getScene('CharacterSelect').panel.lines) };

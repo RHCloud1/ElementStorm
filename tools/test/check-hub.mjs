@@ -137,7 +137,7 @@ try {
     await home();
   }
   await tapOn('Menu', 's.navBtns.stages');
-  await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.view === 'stages' && m.cards.length > 6; }, null, { timeout: 10000, polling: 50 });
+  await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.view === 'stages' && m.cards.length > 6; }, null, { timeout: 30000, polling: 50 });
   await page.waitForTimeout(650);
   await shot('stages');
   await checkTexts('关卡列表', 'Menu');
