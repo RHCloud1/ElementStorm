@@ -26,7 +26,7 @@ const levelsOf = (d) => d.pureLevels || d.levels;
 const PER_SEC = {
   laser: (L) => L.dps, // 间隔变短时每下也按比例变少，每秒不变
   vacuum: (L) => L.dps,
-  voidorb: (L, o) => L.damage / o.tick,
+  voidorb: (L, o) => (L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick, // 每跳另加怪最大生命的 2%（voidorb.tickDamage）
   trail: (L, o) => L.damage / o.tick,
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
@@ -37,8 +37,10 @@ const PER_SEC = {
 // inst 不写 = 还没学的技能（只有等级表）；cd = 再乘的冷却倍数（蓄能词缀预告用）
 function envOf(id, inst, cd = 1) {
   const d = WEAPONS[id], s = inst && inst.ctx.player.stats;
-  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, tickMul: 1, extra: 0 };
+  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, tickMul: 1, extra: 0, foePct: 0 };
+  const gs = inst.ctx.scene, dm = s.damageMul * (inst.affix && s !== inst._own ? inst.affix.dmg : 1);
   return {
+    foePct: d.pct && gs && gs.run ? (foeHp(gs) * d.pct) / dm : 0, pctCap: inst.dv('pctCap'), // 按这一刻普通小怪的血；最后会再乘 dmgNow，先除掉伤害倍数
     tick: inst.dv('tick'), hitInterval: d.hitInterval, tickMul: inst.mod('tickMul', 1), extra: s.projectileBonus + inst.mod('countAdd', 0),
     cd: cd * s.cooldownMul * (inst.affix && s !== inst._own ? inst.affix.cd : 1),
   };

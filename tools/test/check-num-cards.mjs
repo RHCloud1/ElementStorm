@@ -116,6 +116,17 @@ try {
   A(R.hit.card[0] === `每次伤害 ${R.hit.a} → ${R.hit.b} ▲27%`, `卡上的数 = 飘出来的数 ${JSON.stringify(R.hit)}`);
   A(R.hit.k === R.hit.need && (R.hit.said === null || R.hit.said === R.hit.k), `打死小怪的下数是真的 ${JSON.stringify(R.hit)}`);
 
+  // 黑洞每跳另加怪最大生命的 2%：卡上写的每秒 = 一跳飘出来的数 ÷ 间隔
+  R.orb = await page.evaluate(async () => {
+    const { nowNumber, foeHp } = await import('./src/systems/skill-numbers.js');
+    const g = window.__G, w = g.weapons, C = g.combat, p = g.player; g.scene.pause();
+    w.add('voidorb'); const o = w.owned.get('voidorb'); o.level = 3;
+    const e = g.enemies.spawn('slime', p.x + 230, p.y, 100); e.speed = 0; e.hp = 1e6; e.maxHp = foeHp(g);
+    const h0 = e.hp; o.hit(e, o.tickDamage({ dmg: o.stats.damage * p.stats.damageMul }, e), p.x, p.y, 0, { small: true, noTrait: true });
+    const r = { card: nowNumber(g, o).v, real: (h0 - e.hp) / o.dv('tick') }; C.enemies.release(e); g.scene.resume(); return r;
+  });
+  A(Math.abs(R.orb.card / R.orb.real - 1) < 0.01, `黑洞每秒伤害算上按生命加的那部分 ${JSON.stringify(R.orb)}`);
+
   // 持续伤害：一跳 0.4（显示 4）攒够 50 才飘，加起来不丢
   R.dot = await page.evaluate(() => {
     const g = window.__G, C = g.combat, p = g.player; g.scene.pause();
