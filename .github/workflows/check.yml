@@ -39,7 +39,7 @@ jobs:
         run: |
           npm init -y >/dev/null
           npm install --no-save playwright@1.49.1
-          # 偶尔会卡在这一步不动（12-24 一天里五次）：平时 20 秒，3 分钟没装完就掐掉重来
+          # 偶尔会卡在这一步不动（12-24 一天里六次）：平时 20 秒，3 分钟没装完就掐掉重来
           for i in 1 2 3; do
             timeout -k 5 180 npx playwright install --with-deps chromium && exit 0
             echo "install attempt $i did not finish, trying again"
