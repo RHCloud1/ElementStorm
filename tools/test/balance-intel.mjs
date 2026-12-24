@@ -3,7 +3,7 @@
 //   1. 选对元素是不是更快（90 秒时的等级、击杀、打掉的血）；2. 选错是不是只慢一点（不会暴毙）；3. 突袭会不会比原来难太多（掉血、死亡率）。
 // 机器人（像真人那样边躲边打）：每 0.2 秒看 16 个方向，不让怪贴到身上，又把最近的怪留在起始技能打得到的距离（REACH），顺路捡经验；预警圈里往外跑。
 //   升级先拿起始技能的升级卡，没有就拿第一张；选卡不暂停。首领、精英照常。bot=circle：绕圈（半径 120、速度 60%，不躲普通怪），当「站着不太动」的下限看。
-// ids 里可以写 laser.armor+rush 只测这几类（省时间）；后面加 @thick=2@weak=1.5 临时换这一类的数值（config/intel.js INTEL 里的字段），调数用；@dmg1=1.4 = 起始技能 1 级伤害 ×1.4（@dmg2 ～ @dmg5 同理），也只在这一页里换。
+// ids 里可以写 laser.armor+rush 只测这几类（省时间）；后面加 @thick=2@weak=1.5 临时换这一类的数值（config/intel.js INTEL 里的字段），调数用；@dmg1=1.4 = 起始技能 1 级伤害 ×1.4（@dmg2 ～ @dmg5 同理）；@crowd=30 = 开局场上满 30 只就先不来（正式是 config/intel.js CROWD）。都只在这一页里换。
 // 用法（GitHub Actions balance.yml，groups=intel / intel-circle）：node balance-intel.mjs [url] [outDir] [seeds=6] [ids=laser] [stage=2] [bot=kite] → intel-<id>.json / intel-<id>.md
 /**
  * @module M10
@@ -54,7 +54,7 @@ async function runOne(id, kind, seed, tweak) {
       base[id] = base[id] || T.map((L) => L.damage);
       T.forEach((L, i) => { const m = tweak.find(([k]) => k === `dmg${i + 1}`); if (base[id][i]) L.damage = base[id][i] * (m ? m[1] : 1); });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (!/^dmg/.test(k)) INTEL[kind][k] = v;
+    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd)/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -73,7 +73,7 @@ async function runOne(id, kind, seed, tweak) {
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
   }, { id, kind, seed, stage: STAGE, tweak });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
-  return page.evaluate(async ({ limit, id, bot, reach }) => {
+  return page.evaluate(async ({ limit, id, bot, reach, crowd }) => {
     const { isDasher } = await import('./src/config/intel.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.scene.pause();
@@ -88,6 +88,7 @@ async function runOne(id, kind, seed, tweak) {
     let hurt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
     p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) hurt += Math.min(amount, hp0); return ok; };
+    if (crowd) { const S = gs.spawner, from = S.spawnFrom.bind(S); S.spawnFrom = (seg, m) => (seg.fears && run.time < 90 && gs.enemies.count >= crowd ? null : from(seg, m)); }
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
     let dealt = 0, xpOut = 0, firstLv = null;
@@ -158,7 +159,7 @@ async function runOne(id, kind, seed, tweak) {
     }
     Math.random = window.__realRandom;
     return { firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
-  }, { limit: LIMIT, id, bot: BOT, reach: REACH[id] || 150 });
+  }, { limit: LIMIT, id, bot: BOT, reach: REACH[id] || 150, crowd: (tweak.find(([k]) => k === 'crowd') || [])[1] || 0 });
 }
 
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
