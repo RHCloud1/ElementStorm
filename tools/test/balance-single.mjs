@@ -15,7 +15,7 @@
 //   held 260 以内的怪平均百分之几动不了（冻住 / 眩晕 / 浮空）；tame 动得了但咬不了人的（被黑洞吸住、刚被推开）；slow 平均慢了百分之几；vuln 平均多吃百分之几的伤害；near 90 以内平均几只
 //   hit / dot / other 伤害里 直接命中 / 持续毒伤火伤 / 其他（毒发、爆燃、反应）各占百分之几；layers 踩在毒里的怪平均同时踩着几团
 //   stormIn / stormEnd 破阵风暴刮着的时候 / 刮完的那一刻圈里平均还有几只；stormHurt 每次风暴期间挨多少碰撞伤害；storms 放了几次
-// id 后面加 ~try（例如 orbit~try）= 只量下面 TRY 里写的几种「试的改法」：打之前临时换数、打完还原，正式数值不动；同样的种子，可以和不改的直接比。
+// id 后面加 ~try（例如 orbit~try；orbit~4+5 = 只量第 4、5 种）= 只量下面 TRY 里写的几种「试的改法」：打之前临时换数、打完还原，正式数值不动；同样的种子，可以和不改的直接比。
 // 只看不断言。用法（GitHub Actions balance.yml，groups=single）：node balance-single.mjs [url] [outDir] [seeds=10 或 11-20] [id=trail] → single-<id>.json
 /**
  * @module M10
@@ -68,8 +68,9 @@ const install = async (id) => {
   const TRY = {
     trail: [[['1级'], '只算一团', () => put(W, 'stack', 'one')], [['1级'], '只算一团，伤害 ×1.5', () => { put(W, 'stack', 'one'); dmg(1.5)(); }]],
     laser: [[['1级'], '伤害 ×1.5', dmg(1.5)]],
-    orbit: [[['满级', '专精'], '满级伤害 40→28', dmg(0.7, 4)], [['满级'], '满级冻结 0.5→0.25 秒', () => put(W, 'maxFreeze', 0.25)], [['满级'], '伤害 28、冻结 0.25', () => { put(W, 'maxFreeze', 0.25); dmg(0.7, 4)(); }]],
-    tornado: [[['1级', '满级', '觉醒·风暴眼'], '伤害 ×1.5', dmg(1.5)], [['满级'], '浮空 0.8→1.2 秒', () => put(W, 'airTime', 1.2)]],
+    orbit: [[['满级', '专精'], '满级伤害 40→28', dmg(0.7, 4)], [['满级'], '满级冻结 0.5→0.25 秒', () => put(W, 'maxFreeze', 0.25)], [['满级'], '伤害 28、冻结 0.25', () => { put(W, 'maxFreeze', 0.25); dmg(0.7, 4)(); }],
+      [['满级'], '满级冻结 0.5→0.4 秒', () => put(W, 'maxFreeze', 0.4)], [['满级'], '满级冻结 0.5→0.35 秒', () => put(W, 'maxFreeze', 0.35)], [['满级'], '伤害 28、冻结 0.4', () => { put(W, 'maxFreeze', 0.4); dmg(0.7, 4)(); }]],
+    tornado: [[['1级', '满级', '觉醒·风暴眼'], '伤害 ×1.5', dmg(1.5)], [['满级'], '浮空 0.8→1.2 秒', () => put(W, 'airTime', 1.2)], [['满级', '觉醒·风暴眼', '拉满'], '伤害 ×2', dmg(2)]],
     guard: [[['1级', '满级', '觉醒·不动如山'], '伤害 ×2', dmg(2)]],
     nova: [[['1级'], '伤害 ×2', dmg(2)]],
   }[id] || [];
@@ -80,7 +81,7 @@ const install = async (id) => {
     if (ACTIVE_SPECS[id]) list.push({ key: '主动专精', lv: 5, act: 1 });
     for (const r of rs) list.push({ key: `觉醒·${r.tiers[1].name}`, lv: 5, route: r.id, offer: r.offer });
     list.push({ key: '拉满', lv: 5, route: rs[0].id, full: 1 });
-    if (trying) return TRY.flatMap(([bases, name], i) => bases.map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
+    if (trying) return TRY.flatMap(([bases, name], i) => (trying !== 'try' && !trying.split('+').includes(String(i + 1)) ? [] : bases).map((b) => ({ ...list.find((f) => f.key === b), key: `${b}（试：${name}）`, fix: i + 1 })));
     if (id === 'trail') for (const f of list.filter((x) => x.lv === 5)) list.push({ ...f, key: `${f.key}（只算一团）`, one: 1 });
     if (id === 'tornado') for (const f of list.filter((x) => x.act || x.route === 'wind.defense')) list.push({ ...f, key: `${f.key}（只推一次）`, once: 1 });
     return list;
@@ -237,7 +238,7 @@ const open = async () => {
 };
 try {
   const pages = await Promise.all(Array.from({ length: PAGES }, open));
-  const [forms, scenes] = await pages[0].evaluate((t) => [window.__single.forms(t), window.__single.scenes], !!TRYING);
+  const [forms, scenes] = await pages[0].evaluate((t) => [window.__single.forms(t), window.__single.scenes], TRYING);
   const queue = [];
   for (let seed = S0; seed <= S1; seed++) for (const f of forms) for (const s of scenes) if (!ONLY || ONLY.split('+').includes(s)) queue.push([f, s, seed]);
   await Promise.all(pages.map(async (page) => {
