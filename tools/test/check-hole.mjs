@@ -165,6 +165,18 @@ try {
   A(B.out === 1 && B.edge > 0.2 && B.edge < 0.8 && B.held === 0 && B.boss === 1 && B.dash === 1 && !B.bossCalm, `身子：圈外 1、边上小一点、抓住 0、首领和冲刺中 1 ${JSON.stringify(B)}`);
   A(Math.abs(B.after - B.near) <= 3, `抓住的不占地方 ${JSON.stringify(B)}`);
 
+  // 4) 快到抓不住的怪（1 级对蝙蝠）：到了黑球正中间也照样往回拉，要逆着吸力走出去，不会一到自己的位置就松手
+  R.fast = await page.evaluate(() => {
+    const P = window.__P, v = P.make({ lv: 1 }); P.open(330, 0, 9);
+    const e = P.foe(P.b.x - 8, P.b.y, 'bat'); e.speed = 0;
+    P.g.enemies.update(1 / 60);
+    const H = v.place(P.b, P.h);
+    e.speed = 1000; e.x = P.b.x - 8; e.y = P.b.y;
+    H.suck(1 / 60, P.b.pull);
+    return { back: +(8 - Math.hypot(e.x - P.b.x, e.y - P.b.y)).toFixed(2), want: +(P.b.pull / 60).toFixed(2), seat: Math.round(H.seat(e)), room: +e.roomTo.toFixed(2) };
+  });
+  A(Math.abs(R.fast.back - R.fast.want) < 0.1, `抓不住的快怪在正中间照样往回拉 ${JSON.stringify(R.fast)}`);
+
   // 5) 伤害按远近
   R.hurt = await page.evaluate(() => {
     const P = window.__P, res = {};
