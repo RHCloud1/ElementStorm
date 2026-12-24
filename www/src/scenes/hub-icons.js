@@ -1,4 +1,4 @@
-// 主界面图标（ES-HUB-01）：没有现成原画的几个（商城摊位、书、罗盘星、日历、齿轮、闪电、锁、∞）运行时用 Canvas 画一次存成贴图，
+// 主界面图标（ES-HUB-01）：没有现成原画的几个（商城摊位、书、罗盘星、日历、齿轮、闪电、锁、∞、靶子）运行时用 Canvas 画一次存成贴图，
 // 渐变 + 深色描边 + 高光，和图集里的原画图标摆在一起不突兀；元素 / 资源 / 融合 / 法师 / 关卡远景直接用现成原画，不重画。
 // hubIcon(s, name) 返回贴图键；vistaDisc / endlessBanner 从 storm-worlds（2×4 格，每格 512×384）里裁远景。
 import { FONT } from '../config/game.js';
@@ -198,6 +198,27 @@ const DRAW = {
     c.rect(68, 92, 8, 20);
     c.fillStyle = '#3a1f14';
     c.fill();
+  },
+
+  // 靶子：红白几圈，中间插一支箭
+  target(c) {
+    for (const [r, hi, lo, w] of [[56, '#fffaf0', '#dcbf90', 7], [43, '#ff9474', '#bf2c44', 4], [29, '#fffaf0', '#e2c69b', 3], [15, '#ff9474', '#b0223c', 3]]) {
+      c.beginPath();
+      c.arc(64, 80, r, 0, TAU);
+      ink(c, vg(c, 80 - r, 80 + r, hi, lo), w);
+    }
+    for (const f of [[[106, 38], [104, 18], [122, 2], [123, 21]], [[106, 38], [126, 40], [142, 22], [123, 21]]]) {
+      path(c, f);
+      ink(c, vg(c, 2, 40, '#d9b3ff', '#7a35d6'), 5);
+    }
+    for (const [w, color] of [[15, INK], [7, vg(c, 24, 80, '#fff6cf', '#e09a34')]]) {
+      c.beginPath();
+      c.moveTo(66, 78);
+      c.lineTo(120, 24);
+      c.lineWidth = w;
+      c.strokeStyle = color;
+      c.stroke();
+    }
   },
 
   // ∞：先粗深色再金色，最后一道细高光

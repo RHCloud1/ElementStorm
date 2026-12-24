@@ -36,6 +36,7 @@ import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EndlessPressure } from '../systems/endless-pressure.js';
 import { FirstTips } from '../systems/first-tips.js';
 import { Sweep } from '../systems/sweep.js';
+import { Training } from '../systems/training.js';
 import { Energy } from '../systems/energy.js';
 import { ENERGY } from '../config/energy.js';
 import { EliteAffixes } from '../systems/affixes.js';
@@ -67,7 +68,8 @@ export class GameScene extends Phaser.Scene {
     this.stageN = this.resumeSnap?.stage || (data && data.stage) || 1;
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
-    this.trial = !this.resumeSnap && !!(data && data.trial); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
+    this.trainArg = !this.resumeSnap && !!(data && data.training); // 训练场（ES-TRAIN-01，systems/training.js）：厚血怪、无敌、没有经验
+    this.trial = this.trainArg || (!this.resumeSnap && !!(data && data.trial)); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
     // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
     this.solo = this.resumeSnap ? this.resumeSnap.run?.endlessMode === 'solo' : !this.trial && !!(data && data.endless === 'solo');
     if (this.solo) this.stageN = 1;
@@ -92,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     // 关卡（config/stages.js）：地面、氛围、刷怪表、倍率、Boss 时间表、元素环境
     this.stage = stageAt(this.stageN);
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
+    if (this.trainArg) this.stage = { ...this.stage, training: true };
     if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
     // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
     const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
@@ -218,12 +221,13 @@ export class GameScene extends Phaser.Scene {
       this.setupEndlessBosses();
       this.bosses.bossIndex = 0;
     }
+    this.training = this.trainArg ? new Training(this) : null;
     // 继续上一局：恢复构筑和进度
     if (this.resumeSnap) restore(this, this.resumeSnap);
     // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
     if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
     if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
-    Save.setLast(this.stageN, this.mainWeapon);
+    if (!this.training) Save.setLast(this.stageN, this.mainWeapon);
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
@@ -289,6 +293,7 @@ export class GameScene extends Phaser.Scene {
     this.updateAmbient(dt);
     if (run.clearCd > 0) run.clearCd -= dt;
     this.sweep.update();
+    if (this.training) this.training.update(dt);
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
@@ -755,7 +760,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）
@@ -778,6 +783,6 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) Save.setRun(snapshot(this), true); // 训练场不存快照
     this.scene.stop('LevelUp');
     this.scene.stop('Hud');
-    this.scene.start('Menu');
+    this.scene.start('Menu', this.training ? { stage: this.stageN } : {}); // 训练场：回去还是选着那一关
   }
 }

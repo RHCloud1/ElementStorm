@@ -60,7 +60,7 @@ export class PauseScene extends Phaser.Scene {
 
     // 页头：地图 · 时间，「战斗暂停」
     this.add.image(cx, 100, 'glow').setTint(HEX.uiAccent).setBlendMode(ADD).setScale(3.6, 1.3).setAlpha(0.12);
-    const where = gs && gs.stage ? (gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
+    const where = gs && gs.stage ? (gs.stage.training ? '训练场' : gs.stage.solo ? '无尽挑战' : gs.stage.daily ? '每日挑战' : gs.stage.title || gs.stage.name) : '';
     this.add.text(cx, 50, `${where}  ·  ${gs && gs.run ? formatTime(gs.run.time) : ''}`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#c9d4ee' }).setOrigin(0.5);
     this.add.text(cx, 108, '战斗暂停', { fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: GOLD })
       .setOrigin(0.5).setPadding(20).setShadow(0, 0, '#d9a15a', 16, false, true);
@@ -399,6 +399,10 @@ export class PauseScene extends Phaser.Scene {
     cont.add([g, t]).setSize(W, 92);
     this.tap(cont, () => this.resumeGame(), cont);
     this.continueBtn = cont;
+    if (gs.training) { // 训练场不存进度，也没有结算
+      this.leaveBtn = this.smallButton(cx, 1196, '退出训练场', '#f2f5ff', () => { this.scene.stop(); gs.saveAndQuit(); });
+      return;
+    }
     this.saveBtn = this.smallButton(X0 + (W / 2 - 8) / 2, 1196, '保存并退出', '#f2f5ff', () => { this.scene.stop(); gs.saveAndQuit(); });
     this.abandonBtn = this.smallButton(GAME_WIDTH - X0 - (W / 2 - 8) / 2, 1196, '放弃本局', '#ff9f9f', () => this.askAbandon());
   }
