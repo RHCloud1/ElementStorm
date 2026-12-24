@@ -3,7 +3,7 @@
 //   1. 选对元素是不是更快（90 秒时的等级、击杀、打掉的血）；2. 选错是不是只慢一点（不会暴毙）；3. 突袭会不会比原来难太多（掉血、死亡率）。
 // 机器人（像真人那样边躲边打）：每 0.2 秒看 16 个方向，不让怪贴到身上，又把最近的怪留在起始技能打得到的距离（REACH），顺路捡经验；预警圈里往外跑。
 //   升级先拿起始技能的升级卡，没有就拿第一张；选卡不暂停。首领、精英照常。bot=circle：绕圈（半径 120、速度 60%，不躲普通怪），当「站着不太动」的下限看。
-// ids 里可以写 laser.armor+rush 只测这几类（省时间）；后面加 @thick=2@weak=1.5 临时换这一类的数值（config/intel.js INTEL 里的字段），调数用。
+// ids 里可以写 laser.armor+rush 只测这几类（省时间）；后面加 @thick=2@weak=1.5 临时换这一类的数值（config/intel.js INTEL 里的字段），调数用；@dmg1=1.4 = 起始技能 1 级伤害 ×1.4（@dmg2 ～ @dmg5 同理），也只在这一页里换。
 // 用法（GitHub Actions balance.yml，groups=intel / intel-circle）：node balance-intel.mjs [url] [outDir] [seeds=6] [ids=laser] [stage=2] [bot=kite] → intel-<id>.json / intel-<id>.md
 /**
  * @module M10
@@ -48,7 +48,13 @@ async function runOne(id, kind, seed, tweak) {
     const { Rng } = await import('./src/core/rng.js');
     const { Save } = await import('./src/systems/save.js');
     const { applyIntel, INTEL } = await import('./src/config/intel.js');
-    if (kind !== 'base') for (const [k, v] of tweak) INTEL[kind][k] = v;
+    if (tweak.some(([k]) => /^dmg\d$/.test(k))) { // 起始技能某一级的伤害临时乘一下（每局从原值算，不累乘）
+      const { WEAPONS } = await import('./src/config/weapons.js');
+      const T = WEAPONS[id].pureLevels || WEAPONS[id].levels, base = (window.__dmg0 = window.__dmg0 || {});
+      base[id] = base[id] || T.map((L) => L.damage);
+      T.forEach((L, i) => { const m = tweak.find(([k]) => k === `dmg${i + 1}`); if (base[id][i]) L.damage = base[id][i] * (m ? m[1] : 1); });
+    }
+    if (kind !== 'base') for (const [k, v] of tweak) if (!/^dmg/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
