@@ -88,13 +88,13 @@ export class Spawner {
   }
 
   /**
-   * 屏幕边外面 margin 像素那一圈上的随机点。主角在跑时，跑的方向上只留 SPAWN.ahead 成，其余换到两侧和身后
+   * 屏幕边外面 margin 像素那一圈上的随机点。主角在跑时，正前方那条路上只留 SPAWN.ahead 成，其余换到别的方向
    * （负责人 12-24：「不能在主角逃跑的方向上大量刷怪 要给一点操作空间 要能稍微拉怪」）。
    * @module M05
    * @feature ES-SPAWN-02
    * @owner Claude（主要开发者，直接推 main；数值 Codex）
    * @status REVIEW
-   * @contract 站着不动时和原来一样四周均匀；跑动时前方明显比两侧、身后少；总数不变，只换位置
+   * @contract 站着不动时和原来一样四周均匀；跑动时正前方明显比别处少；总数不变，只换位置
    * @depends config/enemies SPAWN, entities/player.runX
    * @verify tools/test/check-kite.mjs
    * @evidence docs/design-spawn-kite.md
@@ -106,12 +106,12 @@ export class Spawner {
     return pt;
   }
 
-  // 这个点是不是在主角正在跑的方向上
+  // 这个点是不是在主角正在跑的路上
   ahead(pt) {
     const p = this.player, run = Math.hypot(p.runX, p.runY);
     if (run < 0.25) return false;
     const dx = pt.x - p.x, dy = pt.y - p.y;
-    return dx * p.runX + dy * p.runY > Math.cos(SPAWN.cone) * Math.hypot(dx, dy) * run;
+    return dx * p.runX + dy * p.runY > Math.cos(SPAWN.lane) * Math.hypot(dx, dy) * run;
   }
 
   anyPoint(margin) {
@@ -163,10 +163,15 @@ export class Spawner {
     return this.enemies.spawn(typeId, x, y, hpMul);
   }
 
-  // 被甩掉的怪：还从它那一侧的屏幕边追上来。以前会挪到主角前进方向，往哪跑哪里就堵上（负责人 12-24）
+  // 被甩掉的怪：还从它那一侧的屏幕边追上来，小怪有 SPAWN.flank 成绕到斜前方两侧。以前全挪到主角前进方向，往哪跑哪里就堵上（负责人 12-24）
   recycle(e) {
     const p = this.player;
-    const pt = this.edgePoint(Math.atan2(e.y - p.y, e.x - p.x) + randRange(-0.35, 0.35), e.boss ? SPAWN.boss : e.elite ? SPAWN.elite : SPAWN.margin);
+    let a = Math.atan2(e.y - p.y, e.x - p.x) + randRange(-0.35, 0.35);
+    if (!e.boss && !e.elite && Math.hypot(p.runX, p.runY) >= 0.25 && rand() < SPAWN.flank) {
+      const [near, far] = SPAWN.shoulder;
+      a = Math.atan2(p.runY, p.runX) + randRange(near, far) * (rand() < 0.5 ? -1 : 1);
+    }
+    const pt = this.edgePoint(a, e.boss ? SPAWN.boss : e.elite ? SPAWN.elite : SPAWN.margin);
     e.x = pt.x;
     e.y = pt.y;
     e.kbX = 0;
