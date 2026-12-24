@@ -114,7 +114,7 @@ export function stageTips(st, names) {
     if (!d || !d.elementMul) continue;
     for (const [el, m] of Object.entries(d.elementMul)) if (m >= 1.3 && (!best || m > best.m)) best = { name: d.name, el, m };
   }
-  if (best) tips.push(`${best.name}怕${names[best.el] || best.el}（×${best.m}）`);
+  if (best) tips.push(`${best.name}怕${names[best.el] || best.el}（伤害 +${Math.round((best.m - 1) * 100)}%）`);
   return tips.slice(0, 2);
 }
 

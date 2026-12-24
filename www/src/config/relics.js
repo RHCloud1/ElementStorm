@@ -14,7 +14,7 @@ export const RELICS = {
   },
   perpetual: {
     name: '永动核心', color: HEX.thunder,
-    desc: '每次元素反应，随机一个技能的冷却缩短 0.3 秒（每 0.2 秒最多一次）',
+    desc: '每 10 次元素反应，技能冷却一共缩短 3 秒（每次随机分给一个技能，每秒最多算 5 次）',
     haste: 0.3, gap: 0.2,
   },
   still: {

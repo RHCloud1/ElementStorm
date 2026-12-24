@@ -14,7 +14,7 @@ import { pageBackdrop, goldTitle } from './hub-kit.js';
 const PER_PAGE = 10;
 const ROW_H = 92;
 const TOP = 250;
-const k = (n) => (n >= 10000 ? `${(n / 10000).toFixed(1)}万` : String(Math.round(n)));
+const k = (n) => (n >= 100000 ? `${Math.round(n / 10000)}万` : String(Math.round(n))); // 不写小数（ES-NUM-02）
 
 export class CodexScene extends Phaser.Scene {
   constructor() {

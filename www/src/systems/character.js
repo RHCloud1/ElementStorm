@@ -254,9 +254,9 @@ export class CharacterSystem {
   hudText() {
     const d = this.def;
     if (!d.resource) return '';
-    if (this.id === 'thunderwalker') return this.overT > 0 ? `${d.name} · 超载 ${this.overT.toFixed(1)}s` : `${d.name} · 电能 ${Math.floor(this.res)}%`;
+    if (this.id === 'thunderwalker') return this.overT > 0 ? `${d.name} · 超载 ${Math.ceil(this.overT)} 秒` : `${d.name} · 电能 ${Math.floor(this.res)}%`;
     if (this.id === 'frostknight') return `${d.name} · 霜甲 ${this.res}/${d.resource.max}`;
-    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${this.overT.toFixed(1)}s` : `${d.name} · 磁能 ${Math.floor(this.charge * 100)}%`;
+    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${Math.ceil(this.overT)} 秒` : `${d.name} · 磁能 ${Math.floor(this.charge * 100)}%`;
     if (this.id === 'abyssal') return `${d.name} · 深渊 +${Math.round(this.res * 100)}%`;
     return '';
   }

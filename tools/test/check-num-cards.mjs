@@ -4,6 +4,7 @@
 //   3. 卡上写的数 = 战斗里飘出来的数：升级前后各打一只没有抗性的史莱姆，飘字 = 卡上的 A 和 B（乘了元素之力、研修）
 //   4. 「打死小怪 N 下」：真的打 N 下就死，N - 1 下死不了
 //      中毒、灼烧一跳太小的先攒着，飘出来的数不小于 50，也不丢
+//      所有给玩家看的说明文字（觉醒、融合、专精、词缀、遗物、角色、被动、天赋、研修特性）里没有小数
 //   5. 元素之力、觉醒、新技能、生命水晶的写法；主角挨打飘红字；暂停页写现在打多少和生命
 //   截图 num-cards-1/2.png、num-battle.png、num-pause.png
 // 用法（CI：tools/test/ci.sh）：node check-num-cards.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
@@ -51,6 +52,24 @@ try {
   // 1) 换算
   R.num = await page.evaluate(async () => { const { num, numTotal } = await import('./src/core/num.js'); return [num(6), num(6.3), num(0.04), num(12345), num(114), numTotal(0), numTotal(4523.4)]; });
   A(R.num.join() === '60,63,1,12万,1140,0,45234', `换算 ${R.num}`);
+
+  // 说明文字里没有小数（配置里含中文、又给玩家看的字段）
+  R.texts = await page.evaluate(async () => {
+    const m = await Promise.all(['mains', 'fusions', 'specs', 'affixes', 'relics', 'characters', 'upgrades', 'talents', 'study', 'calamity', 'encounters', 'weapons'].map((f) => import(`./src/config/${f}.js`).catch(() => ({}))));
+    const bad = [], seen = new Set(); let n = 0;
+    const KEYS = new Set(['desc', 'detail', 'brief', 'hint', 'tip', 'descCd', 'opens', 'effect', 'tag']);
+    const walk = (o, path) => {
+      if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+      for (const [k, v] of Object.entries(o)) {
+        if (typeof v === 'string' && (KEYS.has(k) || Array.isArray(o)) && /[一-龥]/.test(v)) { n++; if (/\d\.\d/.test(v)) bad.push(`${path}.${k}: ${v}`); }
+        else if (typeof v === 'function' && (k === 'desc' || k === 'levelDesc')) for (let i = 1; i <= 5; i++) { n++; const t = String(v(i)); if (/\d\.\d/.test(t)) bad.push(`${path}.${k}(${i}): ${t}`); }
+        else if (typeof v === 'object') walk(v, `${path}.${k}`);
+      }
+    };
+    m.forEach((x, i) => walk({ ...x }, `#${i}`));
+    return { n, bad };
+  });
+  A(R.texts.n > 200 && R.texts.bad.length === 0, `说明文字没有小数 ${JSON.stringify(R.texts)}`);
 
   // 2) 每个技能每一档的写法
   await open('laser');

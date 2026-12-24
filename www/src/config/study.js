@@ -29,18 +29,18 @@ export const BREAKS = [
 ];
 export const TIER2 = { from: 6, to: 10, gold: 250, shard: [60, 75, 90, 105, 120], per: 0.01, cap: 0.15 };
 export const TIER3 = { from: 11, to: 15, gold: 300, shard: [140, 160, 180, 200, 220] };
-// Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用。base：有基础秒数的（研修页写秒数），没有的写百分比；
+// Lv11～15 强化的元素特性（每级）；没有的元素第二次突破禁用。base：有基础秒数的（测试对照用）；研修页一律写百分比；
 // 名字带上生效条件（光只对精英 / 首领的主光束直击、暗只对普通小怪），不能读成全伤害
 export const STUDY_TRAITS = {
   fire: { name: '灼烧持续', per: 0.02, base: () => TRAITS.fire.burnTime, desc: (n) => `灼烧持续时间 +${Math.round(n * 2)}%` },
   water: { name: '基础潮湿', per: 0.02, base: () => STATUS.wetTime, desc: (n) => `基础潮湿时间 +${Math.round(n * 2)}%` },
   ice: { name: '寒冷保留', per: 0.02, base: () => STATUS.chillTime, desc: (n) => `寒冷层保留时间 +${Math.round(n * 2)}%` },
-  thunder: { name: '跳跃距离', per: 0.015, desc: (n) => `相邻目标跳跃距离 +${+(n * 1.5).toFixed(1)}%` },
+  thunder: { name: '跳跃距离', per: 0.015, desc: (n) => `相邻目标跳跃距离 +${Math.round(n * 1.5)}%` },
   wind: { name: '主旋风半径', per: 0.01, desc: (n) => `主旋风半径 +${n}%（风系主体的融合同样只加一次）` },
   earth: { name: '土眩晕基础', per: 0.01, base: () => TRAITS.earth.time, desc: (n) => `土特性基础眩晕 +${n}%` },
   poison: { name: '基础中毒', per: 0.02, base: () => TRAITS.poison.time, desc: (n) => `基础中毒持续 +${Math.round(n * 2)}%` },
   light: { name: '主束直击精英 / 首领', per: 0.01, desc: (n) => `主光束直击精英 / 首领伤害 +${n}%` },
-  void: { name: '黑洞牵引地面小怪', per: 0.015, desc: (n) => `黑洞牵引普通地面小怪 +${+(n * 1.5).toFixed(1)}%（飞行怪、精英、首领不加）` },
+  void: { name: '黑洞牵引地面小怪', per: 0.015, desc: (n) => `黑洞牵引普通地面小怪 +${Math.round(n * 1.5)}%（飞行怪、精英、首领不加）` },
 };
 
 export function studyLevel(save, el) {
@@ -98,12 +98,12 @@ export function studyNext(save, el) {
   return { kind: 'max', level: lv, cost: {}, enabled: false, label: '已满', effect: '' };
 }
 
-// 特性在某个研修等级的值（研修页显示）：有基础秒数的写秒数（4 → 4.4 秒），其余写百分比（+7.5%）
+// 特性在某个研修等级的值（研修页显示）：整数百分比
 export function studyTraitText(el, lv) {
   const t = STUDY_TRAITS[el];
   if (!t) return '';
   const m = 1 + Math.max(0, lv - TIER2.to) * t.per;
-  return t.base ? `${+(t.base() * m).toFixed(3)} 秒` : `+${+((m - 1) * 100).toFixed(1)}%`;
+  return `+${Math.round((m - 1) * 100)}%`; // 12-24 负责人：不要小数（以前有基础秒数的写「3.06 秒」）
 }
 
 // 研修页详情（T-047）：下一步的前后值。升级到 Lv10 以内 = 伤害；Lv11～15 = 特性；突破 = 开放内容
