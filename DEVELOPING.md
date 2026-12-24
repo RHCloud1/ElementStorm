@@ -50,7 +50,7 @@
 ## 3. 设计红线（用户反复强调，改任何战斗内容前对照）
 
 1. **视觉是第一竞争力**：效果必须一眼看得出来；看不出来的效果，用户会要求重做。现在的风格是暗黑霓虹（ADD 叠加发光：白热芯 + 主色 + 泛光），**但美术风格待定、不写死，交给 Codex**（设计指导 v2 D5）。
-2. **元素定位不能串**：
+2. **元素定位不能串，每个元素都要有一件别人替代不了的事**（负责人 12-24）：长处表见 `docs/ELEMENT_STORM_GUIDE.md` §4.1，改任何一个元素的数值前先看，改完用 `tools/test/balance-single.mjs`（balance.yml `groups=single`）再量一遍。
 
 | 元素 | 定位 | 禁忌 |
 |---|---|---|
@@ -351,6 +351,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 平衡 / 节奏测量都走 `balance.yml`（手动触发，不影响 main）：
   - `groups=pace`：首关节奏，T-021。
   - `groups=t022`：路线对照。
+  - `groups=single`：单元素平衡（`balance-single.mjs`，结果和读法见 `docs/balance-single-elements.md`）。九个技能各一个任务，种子分几份并行：`-f ids="laser,voidorb,flame,nova,chain,tornado,orbit,trail,guard" -f seeds=1-10`、`11-20`…；想试一种改法，写进脚本里的 `TRY`，用 `ids=orbit~try` 量，正式数值不用动。每格至少 40 局。
+  - `groups=intel` 量开局时，ids 要写真正会遇到的那一类（第 2 关 `.swarm`、第 3、5 关 `.armor`、第 7 关 `.rush`；`.base` 是旧刷怪表，只有第 1 关还在用）。
   - `groups=r3` / `all`：觉醒路线。
   - 结果在 artifact 的 `*.md` / `*.json`，整理后写进 `docs/balance-*.md`。
 - 测试里取 HUD 技能栏角标：`hud.updateSkills(gs.weapons)` 之后读 `hud.skillIcons[i].kind / lv.text`（T-019）。容量说明文字用 `upgrades.capText()`，选卡页和暂停页共用（T-020）。
