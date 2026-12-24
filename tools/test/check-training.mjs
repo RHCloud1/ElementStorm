@@ -1,6 +1,6 @@
 // 训练场（ES-TRAIN-01，systems/training.js；负责人 12-24：「加一个训练模式，就是开局就刷大量血厚怪，并且主角无敌没有经验，就用来测试技能效果」）。全程真实点按：
 //   1. 主界面右边「训练场」点一下就进，不耗能量、不用确认（有进行中的一局也不动它）；场地 = 主界面选中的那一关
-//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能 / 等级 / 被动满级 / 暗吸力都生效，「开 打」后开始
+//   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能（再点是专精，再点拿掉）/ 等级 / 被动满级 / 暗吸力 / 毒沼叠加都生效，「开 打」后开始
 //   3. 开局画面里就铺满怪，种类、只数、血量和 config/training.js 一致；死了从屏幕边补满
 //   4. 主角被围着打、吃子弹都不掉血；岩盾照样挡；没有经验、金币、道具、升级窗口、首领、精英，也不弹「图鉴新发现」
 //   5. 顶上写每秒伤害，和记账对得上
@@ -8,7 +8,7 @@
 //   7. 之后开正常的一局：不无敌、照常刷怪掉经验
 //   8. 正式版（DEBUG_PANEL 关）：训练场里有「技」按钮，正常局没有
 //   R.speed：几种配法打一只要多久、每秒多少伤害（只记录，不判定）
-//   截图 training-menu / training-panel / training-start / training-fight / training-pause .png
+//   截图 training-menu / training-panel / training-spec / training-start / training-fight / training-pause .png
 // 用法（CI：tools/test/ci.sh）：node check-training.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M12
@@ -136,6 +136,23 @@ try {
   await panelBtn('暗吸力：引力'); R.law.push(await law());
   await panelBtn('暗吸力：直线'); R.law.push(await law());
   A(R.law.join() === 'gravity,linear,gravity', `暗吸力点一下换一种 ${R.law}`);
+  // 毒沼的叠加规则：默认叠着算，点一下换「算一团」，再点回来
+  const stack = () => page.evaluate(async () => (await import('./src/config/weapons.js')).WEAPONS.trail.stack);
+  R.stack = [await stack()];
+  await panelBtn('毒沼：叠着算'); R.stack.push(await stack());
+  await panelBtn('毒沼：算一团'); R.stack.push(await stack());
+  A(R.stack.join() === 'all,one,all', `毒沼的叠加规则点一下换一种 ${R.stack}`);
+  // 元素技能：普通 → 专精 → 主动专精（风、冰才有）→ 拿掉；专精不跟着「等级」变
+  const wind = () => page.evaluate(() => { const i = window.__ES.scene.getScene('Game').weapons.owned.get('tornado'); return i ? `${i.level}${i.spec ? i.spec.name : ''}` : '没有'; });
+  const windName = await page.evaluate(async () => (await import('./src/config/weapons.js')).WEAPONS.tornado.name);
+  await panelBtn(windName); R.cycle = [await wind()];
+  await panelBtn(`${windName} Lv5`); R.cycle.push(await wind());
+  await panelBtn('2'); R.cycle.push(await wind());
+  await panelBtn('专精·长风'); R.cycle.push(await wind());
+  await shot('spec');
+  await panelBtn('专精·破阵风暴'); R.cycle.push(await wind());
+  await panelBtn('5');
+  A(R.cycle.join() === '5,5长风,5长风,5破阵风暴,没有', `元素技能点几下的顺序 ${R.cycle}`);
   R.panelOut = await page.evaluate(() => {
     const L = [];
     for (const o of window.__ES.scene.getScene('Debug').layer.list) for (const t of o.list || [o]) if (t.type === 'Text' && t.text) { const b = t.getBounds(); if (b.x < -1 || b.right > 721 || b.bottom > 1281) L.push(t.text); }
@@ -224,9 +241,31 @@ try {
     d.clearAll();
     return o;
   });
+  // 五团毒沼叠在一只怪脚下 1.5 秒：叠着算 = 五团各打各的；算一团 = 每 0.5 秒一下
+  R.patches = await page.evaluate(async () => {
+    const { WEAPONS } = await import('./src/config/weapons.js');
+    const g = window.__ES.scene.getScene('Game'), d = window.__ES.scene.getScene('Debug'), o = {};
+    for (const rule of ['all', 'one']) {
+      WEAPONS.trail.stack = rule;
+      g.enemies.releaseAll();
+      g.training.fill(true);
+      d.toggleSkill('trail');
+      g.step(0, 1000 / 60);
+      const t = g.weapons.owned.get('trail'), e = g.enemies.list.find((x) => !x.dead);
+      let n = 0;
+      t.hit = (x) => { if (x === e) n++; };
+      for (let i = 0; i < 5; i++) t.drop(e.x, e.y);
+      for (let i = 0; i < 90; i++) t.updatePatches(1 / 60);
+      o[rule] = n;
+      d.clearAll();
+    }
+    WEAPONS.trail.stack = 'all';
+    return o;
+  });
+  A(R.patches.all >= 15 && R.patches.one >= 3 && R.patches.one <= 4, `五团叠在一起：叠着算 / 算一团 打几下 ${JSON.stringify(R.patches)}`);
 
   // ---- 6. 暂停、退出 ----
-  await page.evaluate(async () => { (await import('./src/config/pull.js')).PULL.law = 'linear'; }); // 换成直线再退出：正式打不受影响
+  await page.evaluate(async () => { (await import('./src/config/pull.js')).PULL.law = 'linear'; (await import('./src/config/weapons.js')).WEAPONS.trail.stack = 'one'; }); // 两个规则都换掉再退出：正式打不受影响
   await tapOn('Hud', 's.pauseBtn');
   await up('Pause');
   R.pause = await page.evaluate(() => { const p = window.__ES.scene.getScene('Pause'); return { leave: !!p.leaveBtn && p.leaveBtn.active, save: !!(p.saveBtn && p.saveBtn.active), drop: !!(p.abandonBtn && p.abandonBtn.active), where: p.children.list.filter((o) => o.type === 'Text').map((o) => o.text)[0] }; });
@@ -238,8 +277,8 @@ try {
   const after = await save();
   if (after !== before) { const a = JSON.parse(before), b = JSON.parse(after); R.diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => [k, JSON.stringify(a[k])?.slice(0, 120), JSON.stringify(b[k])?.slice(0, 120)]); }
   A(after === before, `存档没有变 ${JSON.stringify(R.diff)}`);
-  R.lawBack = await law();
-  A(R.lawBack === 'gravity', `退出训练场，暗的吸力规则换回来 ${R.lawBack}`);
+  R.lawBack = [await law(), await stack()];
+  A(R.lawBack.join() === 'gravity,all', `退出训练场，暗的吸力、毒沼的叠加规则换回来 ${R.lawBack}`);
   A(R.back.cont && !R.back.over, `「继续上一局」还在，没有结算页 ${JSON.stringify(R.back)}`);
 
   // ---- 7. 正常的一局不受影响 ----

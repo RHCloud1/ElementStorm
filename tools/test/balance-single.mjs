@@ -45,6 +45,7 @@ const install = async (id) => {
   const { ENEMIES, enemyHpMul, enemyDmgMul } = await import('./src/config/enemies.js');
   const { Rng } = await import('./src/core/rng.js');
   const { TRAITS } = await import('./src/config/elements.js');
+  const { WEAPONS } = await import('./src/config/weapons.js');
   for (const e of Object.values(ENEMIES)) { delete e.elementMul; delete e.material; delete e.alwaysWet; }
   const gs = window.__ES.scene.getScene('Game'), p = gs.player, w = gs.weapons;
   gs.scene.pause();
@@ -138,10 +139,7 @@ const install = async (id) => {
     if (cfg.spec) inst.specWith(SPECS[id]);
     if (cfg.act) inst.specWith({ ...ACTIVE_SPECS[id], act: { ...ACTIVE_SPECS[id].act } });
     if (cfg.once) (inst.activeCfg || inst.spec).act.every = 1e9;
-    if (cfg.one) { // 几团叠在一起只算一团
-      const h = inst.hit.bind(inst), next = new Map();
-      inst.hit = (e, ...a) => { if ((next.get(e.serial) || 0) > gs.run.time) return; next.set(e.serial, gs.run.time + inst.def.tick - 0.02); h(e, ...a); };
-    }
+    WEAPONS.trail.stack = cfg.one ? 'one' : 'all'; // 几团叠在一起只算一团（训练场里那个开关）
     gs.upgrades.passives.clear();
     if (cfg.full) for (const k of ['power', 'haste', 'area', 'multicast']) gs.upgrades.passives.set(k, 5); // DebugScene BUILD
     gs.upgrades.recalcPlayer();
