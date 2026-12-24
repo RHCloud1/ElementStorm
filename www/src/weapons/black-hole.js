@@ -21,7 +21,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 只挪怪、记「抓住 / 身子多大 / 走不动」，不扣血；首领抓不住；浮空和冲刺中的怪不管；伤害倍数只由距离决定
- * @depends M01/config.pull, M05/enemy-manager（body / bodyTo / pin / covered）、setTenacity
+ * @depends M01/config.pull, M05/enemy-manager（room / roomTo / pin / covered）、setTenacity
  * @verify tools/test/check-hole.mjs
  * @evidence pending
  * @completed pending
@@ -97,7 +97,7 @@ export class BlackHole {
         e.x += (-dy / d) * sw;
         e.y += (dx / d) * sw;
       }
-      if (!e.boss) e.bodyTo = Math.min(e.bodyTo, held ? 0 : 1 - v / walk);
+      if (!e.boss) e.roomTo = Math.min(e.roomTo, held ? 0 : 1 - v / walk);
       if (!held) continue;
       const kb = inside && this.lock ? 0 : 0.5;
       e.kbX *= kb;

@@ -20,7 +20,7 @@ const ANIM = {
   flap: { speed: 18, amount: 0.22 },
 };
 
-const GROWN = 1 + BODY.rest / BODY.back; // body 到这个数 = 身子早就长好了，不用再管
+const GROWN = 1 + BODY.rest / BODY.back; // room 到这个数 = 身子早就长好了，不用再管
 
 const OFFSCREEN_MARGIN = 100; // 镜头外多少像素以外算「屏幕外」（ES-PERF-04）
 
@@ -128,9 +128,9 @@ export class EnemyManager {
     e.frost = 0;
     e.frostIdle = 0;
     e.harmlessT = 0;        // >0 时不造成碰撞伤害（被漩涡吸住 / 抛飞中 / 刚瞬移落地）
-    // 被黑洞拉着（weapons/black-hole.js 每帧写 bodyTo / pin / covered，update 里用完清掉）
-    e.body = GROWN;         // 身子占多大地方：0 不占（别的怪能穿过去），1 以上 = 原来的大小
-    e.bodyTo = GROWN;
+    // 被黑洞拉着（weapons/black-hole.js 每帧写 roomTo / pin / covered，update 里用完清掉）
+    e.room = GROWN;         // 身子占多大地方（别叫 body：Phaser 的精灵自己有 body，销毁时会去调它）：0 不占（别的怪能穿过去），1 以上 = 原来的大小
+    e.roomTo = GROWN;
     e.pin = false;          // 掉进黑球，走不动
     e.covered = false;      // 被画出来的黑球盖住了（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
@@ -355,10 +355,10 @@ export class EnemyManager {
       }
 
       // 被黑洞拉着的怪身子马上变小，没人拉了慢慢长回来（ES-HOLE-01）
-      e.body = e.bodyTo < e.body ? e.bodyTo : Math.min(e.bodyTo, e.body + dt / BODY.back);
-      e.bodyTo = GROWN;
+      e.room = e.roomTo < e.room ? e.roomTo : Math.min(e.roomTo, e.room + dt / BODY.back);
+      e.roomTo = GROWN;
       e.pin = e.covered = false;
-      if (e.body < GROWN) { e.bodyX = e.x; e.bodyY = e.y; soft.push(e); }
+      if (e.room < GROWN) { e.roomX = e.x; e.roomY = e.y; soft.push(e); }
 
       if (e.harmlessT > 0) e.harmlessT -= dt;
       if (e.flash > 0) {
@@ -375,17 +375,17 @@ export class EnemyManager {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (odd && !e.visible) continue; // 镜头外隔帧推挤
-      if (e.body <= 0) continue; // 被黑洞抓住的：不挤别人，也不被挤
+      if (e.room <= 0) continue; // 被黑洞抓住的：不挤别人，也不被挤
       grid.queryRadius(e.x, e.y, e.radius, near);
-      const most = e.body < GROWN ? 24 : 8; // 刚从黑洞里放出来的一堆叠得很密，多看几只才散得开
+      const most = e.room < GROWN ? 24 : 8; // 刚从黑洞里放出来的一堆叠得很密，多看几只才散得开
       let checked = 0;
       for (let j = 0; j < near.length && checked < most; j++) {
         const o = near[j];
-        if (o === e || o.body <= 0) continue;
+        if (o === e || o.room <= 0) continue;
         checked++;
         const dx = e.x - o.x;
         const dy = e.y - o.y;
-        const min = (e.radius + o.radius) * Math.min(1, e.body, o.body); // 两只里身子小的那只说了算
+        const min = (e.radius + o.radius) * Math.min(1, e.room, o.room); // 两只里身子小的那只说了算
         const d2 = dx * dx + dy * dy;
         if (d2 >= min * min || d2 === 0) continue;
         const d = Math.sqrt(d2);
@@ -400,12 +400,12 @@ export class EnemyManager {
     // 一堆叠着的怪身子长回来时慢慢散开，不许一下子弹开
     const far = BODY.spread * dt;
     for (const e of soft) {
-      const dx = e.x - e.bodyX;
-      const dy = e.y - e.bodyY;
+      const dx = e.x - e.roomX;
+      const dy = e.y - e.roomY;
       const d = Math.hypot(dx, dy);
       if (d <= far) continue;
-      e.x = e.bodyX + (dx / d) * far;
-      e.y = e.bodyY + (dy / d) * far;
+      e.x = e.roomX + (dx / d) * far;
+      e.y = e.roomY + (dy / d) * far;
     }
 
     // 3) 接触伤害

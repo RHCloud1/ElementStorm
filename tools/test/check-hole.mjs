@@ -149,13 +149,13 @@ try {
     const at = (k, a, type, o) => P.foe(P.b.x + Math.cos(a) * P.h * k, P.b.y + Math.sin(a) * P.h * k, type, o);
     const L = { out: at(1.3, 1), edge: at(0.95, 2), held: at(0.45, 3), boss: at(0.5, 4.2, 'golem'), dash: at(0.5, 5.4) };
     P.tick(2);
-    L.dash.dashing = true; L.dash.dashPX = null; L.dash.body = L.dash.bodyTo = 2;
+    L.dash.dashing = true; L.dash.dashPX = null; L.dash.room = L.dash.roomTo = 2;
     P.tick(1);
-    const r = {}; for (const k in L) r[k] = +Math.min(1, L[k].body).toFixed(2);
+    const r = {}; for (const k in L) r[k] = +Math.min(1, L[k].room).toFixed(2);
     r.bossCalm = L.boss.harmlessT > 0; r.dashCalm = L.dash.harmlessT;
     // 一只被抓住的和一只路过的叠在一起：谁也不推谁
     const p = L.held, q = P.foe(p.x + 4, p.y, 'slime', { speed: 0 });
-    q.bodyTo = q.body = 2;
+    q.roomTo = q.room = 2;
     r.near = Math.round(Math.hypot(q.x - p.x, q.y - p.y));
     P.g.enemies.update(1 / 60);
     r.after = Math.round(Math.hypot(q.x - p.x, q.y - p.y));

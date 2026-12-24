@@ -201,6 +201,12 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 技能词缀（ES-AFFIX-01，`config/affixes.js SKILL_AFFIXES`）靠这条生效：`WeaponManager.update` 在有词缀的技能更新期间把 `player.stats` 换成带这个技能倍率的副本。所以范围 / 伤害 / 冷却一律在 `update` 里现读 `player.stats`，别在构造函数里缓存；在 `update` 外面结算的伤害不吃词缀倍率。
 - 注册：在 `weapon-manager.js` 里 import，加进 `REGISTRY`。新贴图见 §6.6。
 - 可以直接继承别的技能复用逻辑。例：`Tempest extends Tornado`，构造时传 `super(ctx, 'tempest')`。
+- **黑洞样子的技能都用 `weapons/black-hole.js` 的 `BlackHole`**（ES-HOLE-01，负责人 12-24：做成一个类，以后黑洞形态的技能都继承，不重复做）。普通暗、极寒奇点、虚空龙卷已经在用。它管：怎么拉、抓住以后不咬人不占地方、掉进黑球停在哪、伤害随距离怎么变。接法：
+  - 构造函数里 `this.hole = new BlackHole(this, { core, swirl, near, far, … })`，每个选项的意思写在类的构造函数里。
+  - 每帧 `this.hole.at(x, y, 外圈半径).suck(dt, 黑球里的吸力)`；会变大变小、会飘的，把完整半径和速度也传给 `at`。
+  - 打伤害时乘 `this.hole.hurtK(e)`；要往中间猛拽一把用 `this.hole.gather(e, 几成)`。
+  - 只有一条规则不一样，就 `class XxxHole extends BlackHole` 覆盖那一个方法（`k` 吸力曲线 / `force` 额外倍数 / `seat` 停在哪 / `hurtK` 伤害）。例：`voidorb.js` 的 `VoidHole` 只覆盖了 `force`。
+  - 画面自己画。画了黑球盖住怪的，传 `cover: true`，被盖住的小怪不画血条。
 
 ### 6.2 融合
 - 在 `config/fusions.js` 的 `PAIRS` 里加一项：`{ els:[a,b], host:'技能id', name, desc, dmgMul?, dual?, mods:{…} }`。
@@ -240,7 +246,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 距离衰减统一用 `core/math.js` 的 `inverseFalloff(d, r, d0, k)`，取值范围 [1 → 0]，形状是 `(1−t)/(1+k·t)`。土系从接触距离 `d0 = player.radius + e.radius` 开始算 t。
 - **爆心在怪身上的爆炸**（毒爆、超载、崩裂、陨火、回燃、破浪、地刺，ES-BLAST-01）：`combat.damage` 传 `blast: true`，走 `enemy-manager.blastReact`——往爆心外推，但不推向主角；几个一起炸不叠加。新做这类爆炸都要带上。以主角为中心的击退（水波、岩盾、炸弹）不用。
 - 一切控制都要乘 `ccMul`，击退还要乘 `(1 − kbResist)`。都在 `hitReact` / `status` 里统一处理，新技能不要绕过 `combat.hit` 直接改敌人坐标。黑洞吸附这类「拖拽」也要按 `ccMul` 缩放（`check-tenacity` 会拿韧性 0 和 50 的怪逐项比）。
-- **吸力**（ES-PULL-01）：离中心多远吸多狠统一问 `config/pull.js` 的 `pullAt(距离, 黑球半径, 外圈半径)`。吸力比怪走路快才算抓住：抓住的不咬人、推不走；没抓住的只是走得慢一点，照样会咬人。
+- **吸力**（ES-PULL-01）：离中心多远吸多狠统一问 `config/pull.js` 的 `pullAt(距离, 黑球半径, 外圈半径)`。吸力比怪走路快才算抓住：抓住的不咬人、推不走、身子不占地方；没抓住的只是走得慢一点，照样会咬人。这些都在 `BlackHole` 里，新技能不要自己再写一份。
+- **怪的身子占多大地方**：`e.room`，0 = 不占（别的怪能穿过去），1 以上 = 原来大小。黑洞每帧写 `e.roomTo`，`enemy-manager.update` 用完清掉；没人拉了在一秒里慢慢长回来，散开的速度有上限（`config/pull.js BODY`），不会一下子弹开。判定打没打中仍然用 `e.radius`，不受影响。
 
 ### 6.5 音效（`systems/sound.js`）
 - 调用：`Sound.play(name, arg)`。会先检查 `MIN_GAP`（同名声音的最小间隔），再按 `DUCK` 压音量：0.6 秒内同名声音每多响一次，音量 ×1/(1+k·n)。
