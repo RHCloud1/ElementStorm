@@ -98,16 +98,17 @@ try {
   await start({ ...cfg, scene: 'charge', load: null });
   R.weak = (await play(10, 1000 / 30)).report;
   A(R.weak.firstHurt !== null && R.weak.hurts > 0 && R.weak.hurtSum > 0, `突进场有受击记录 ${JSON.stringify(R.weak)}`);
-  // 重开不残留
+  // 重开不残留。对象数在第 4 秒取（固定步长推过去，每次都一样）；刚重开时取会差几帧，数就跳
   R.leak = [];
   for (let i = 0; i < 4; i++) {
     await start({ ...cfg, scene: 'charge' });
-    R.leak.push(await page.evaluate(() => {
+    const at0 = await page.evaluate(() => {
       const g = window.__ES; g.loop.sleep(); const gs = g.scene.getScene('Game');
       const L = Object.values(gs.bus.listeners).reduce((n, a) => n + a.length, 0);
-      return { children: gs.children.length, bus: L, ev: gs.events.eventNames().reduce((n, k) => n + gs.events.listenerCount(k), 0), game: g.events.eventNames().reduce((n, k) => n + g.events.listenerCount(k), 0), shots: gs.behaviors.shots.filter((s) => s.life > 0).length, enemies: gs.enemies.list.length };
-    }));
+      return { first: gs.children.length, bus: L, ev: gs.events.eventNames().reduce((n, k) => n + gs.events.listenerCount(k), 0), game: g.events.eventNames().reduce((n, k) => n + g.events.listenerCount(k), 0), shots: gs.behaviors.shots.filter((s) => s.life > 0).length, enemies: gs.enemies.list.length };
+    });
     await play(4, 1000 / 30);
+    R.leak.push({ ...at0, children: await page.evaluate(() => window.__ES.scene.getScene('Game').children.length) });
   }
   const L0 = R.leak[1], L3 = R.leak[3];
   A(L3.bus === L0.bus && L3.ev === L0.ev && L3.game === L0.game && L3.children <= Math.max(R.leak[0].children, L0.children) + 3 && L3.shots === 0 && L3.enemies === 16, `重开不残留 ${JSON.stringify(R.leak)}`);
