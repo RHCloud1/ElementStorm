@@ -207,7 +207,13 @@ export class EnemyManager {
     uy /= n;
     const want = force * n * (1 - (e.kbResist ?? (e.def.knockbackResist || 0))) * Math.min(1, e.ccMul ?? 1);
     const add = want - (e.kbX * ux + e.kbY * uy);
-    if (add > 0) { e.kbX += ux * add; e.kbY += uy * add; }
+    if (add <= 0) return;
+    // 几个爆炸从不同方向来，合起来也不超过最大的那一下
+    const cap = Math.max(want, Math.hypot(e.kbX, e.kbY));
+    e.kbX += ux * add;
+    e.kbY += uy * add;
+    const k = cap / Math.hypot(e.kbX, e.kbY);
+    if (k < 1) { e.kbX *= k; e.kbY *= k; }
   }
 
   // 受击：闪白 + 击退
