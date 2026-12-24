@@ -67,6 +67,7 @@ export function snapshot(gs) {
     relicPending: gs.relicPending || 0,
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
+    potions: gs.potions ? gs.potions.saveState() : undefined, // 血包（ES-POTION-01）：手里几个、换过几次属性；旧快照没有 = 还没开始攒
     encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
@@ -194,6 +195,7 @@ export function restore(gs, snap) {
     u.sanitizeBanned(); // T-079：旧版本放逐掉的已学未满技能放回来
   }
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
+  if (gs.potions) gs.potions.loadState(snap.potions); // 在 recalcPlayer 之前，换来的属性才算得进去
   if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）
   if (gs.pickups) gs.pickups.loadChests(snap.chests);
   gs.upgrades.recalcPlayer();

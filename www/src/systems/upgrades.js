@@ -523,6 +523,15 @@ export class UpgradeSystem {
     return picked;
   }
 
+  // 能学的都学完了，升级卡只剩药水（ES-POTION-01：这时升级存成血包，不弹窗）
+  onlyPotions() {
+    this.sanitizeBanned();
+    const all = this.candidates();
+    if (all.some((c) => !this.banned.has(UpgradeSystem.keyOf(c)))) return false;
+    this.notePotionOnly(all, []);
+    return true;
+  }
+
   // T-079：只给药水、手里却有没满级的技能 → 测试版把当时的状态记进存档（Save.data.draftLog，最近 5 条），下次能定位
   notePotionOnly(all, out) {
     const w = this.weapons;
@@ -788,6 +797,7 @@ export class UpgradeSystem {
     }
     if (this.extraMods) mods.push(...this.extraMods());
     if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
+    if (this.potionMods) mods.push(...this.potionMods()); // 用血包换的基础属性（ES-POTION-01，systems/potions.js）
     this.player.recalc(mods);
   }
 }

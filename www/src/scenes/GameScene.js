@@ -1,5 +1,6 @@
 // 主场景：只负责创建各系统，并在每帧按固定顺序调用它们。具体逻辑都在 systems/ 等模块里。
 import { ActiveSkills } from '../systems/actives.js';
+import { Potions } from '../systems/potions.js';
 import { GAME_WIDTH, GAME_HEIGHT, DEPTH, LIMITS, SPATIAL_CELL } from '../config/game.js';
 import { stageAt, starsOf } from '../config/stages.js';
 import { groundFor } from '../config/world-art.js';
@@ -166,6 +167,8 @@ export class GameScene extends Phaser.Scene {
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
+    this.potions = new Potions(this);       // 血包（ES-POTION-01）：技能学完后升级存成血包，自己点着用
+    this.upgrades.potionMods = () => this.potions.mods();
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
@@ -272,6 +275,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);
     this.actives.update(dt);
+    this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);
     this.elementArt.update(this);
@@ -316,7 +320,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.relicPending > 0) this.openRelic();
     else if (this.encounters && this.encounters.pending) this.openEncounter();
-    else if (this.xp.pending > 0) this.openLevelUp();
+    else if (this.xp.pending > 0) { if (!this.potions.collect()) this.openLevelUp(); }
+    else if (this.potions.again) this.openPotions();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
   }
 
@@ -513,6 +518,8 @@ export class GameScene extends Phaser.Scene {
     }
     const act = this.actives.formStats();
     if (act) forms.push(`主动：${act}`);
+    const po = this.potions.summary();
+    if (po) forms.push(`血包：${po}`);
     const t = this.player.taken || {};
     return {
       ...sum,
@@ -530,6 +537,24 @@ export class GameScene extends Phaser.Scene {
       endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames() } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
+  }
+
+  // 用血包换基础属性（ES-POTION-01）：HUD 的「强化」打开，和事件 / 遗物同一套卡片；换完一次还有得换就接着开，点「先留着」收起
+  openPotions() {
+    const po = this.potions;
+    po.again = false;
+    if (!po.canSpend || this.run.over || !this.player.alive) return;
+    this.scene.pause();
+    this.scene.launch('LevelUp', {
+      choices: po.cards(),
+      title: '强 化',
+      subtitle: `用 1 个血包换一次，这一局有效（还有 ${po.n} 个血包）`,
+      onPick: (c) => {
+        if (c.stat && po.spend(c.stat)) po.again = po.canSpend;
+        this.scene.stop('LevelUp');
+        this.scene.resume();
+      },
+    });
   }
 
   openLevelUp() {

@@ -1,6 +1,7 @@
 // HUD：暗角、经验条、等级、计时、击杀数、玩家脚下血条。只读取 GameScene 的状态，不修改。
 import { GAME_WIDTH, GAME_HEIGHT, FONT, levelColor, DEBUG_PANEL, SPEC_COLOR, ACTIVE_COLOR } from '../config/game.js';
-import { SkillBar, barLayout, HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { SkillBar, barLayout, BAR_LAYOUT, HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { POTION } from '../config/upgrades.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Sound } from '../systems/sound.js';
 import { biasText } from '../config/stages.js';
@@ -54,6 +55,8 @@ const CLEAR_Y = GAME_HEIGHT - 200;
 const SKILL_R = 22;
 const ACT_R = 63;            // 主动专精按钮（ES-ACT-01），在清场按钮上面；T-024B：v4 圆钮直径 126
 const ACT_HIT = ACT_R;
+const POT_R = 50;            // 血包按钮（ES-POTION-01），在主动按钮上面；「强化」胶囊在它左边
+const GROW_W = 96, GROW_H = 52, GROW_DX = 108;
 const ACT_X = GAME_WIDTH - 96;
 const ACT_Y = GAME_HEIGHT - 200 - 150;
 const SKILL_Y = 128;
@@ -250,6 +253,7 @@ export class HudScene extends Phaser.Scene {
     }, cface);
     this.clearBtn = cb;
     this.makeActiveButton();
+    this.makePotionButton();
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -568,6 +572,7 @@ export class HudScene extends Phaser.Scene {
     if (this.skillBar.mode !== this.barMode) this.placeControls(this.skillBar.mode);
     this.updateEconomy(run);
     this.updateActive();
+    this.updatePotions();
 
     // 镜头紧跟玩家，玩家始终在屏幕中央（读 camera.scrollX 会慢一帧导致血条抖动）
     const sx = GAME_WIDTH / 2;
@@ -641,6 +646,8 @@ export class HudScene extends Phaser.Scene {
     const L = barLayout(mode || 'stage', this.barDy);
     this.clearBtn.setPosition(L.clear.x, L.clear.y);
     this.actBtn.setPosition(L.active.x, L.active.y);
+    this.potBtn.setPosition(L.potion.x, L.potion.y);
+    this.growBtn.setPosition(L.potion.x - GROW_DX, L.potion.y);
     this.perfText.setY(L.plate.y - 8);
   }
 
@@ -738,6 +745,52 @@ export class HudScene extends Phaser.Scene {
       g.arc(0, 0, 60, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, a.cd / cfg.act.cd), false);
       g.strokePath();
     }
+  }
+
+  // 血包按钮（ES-POTION-01，systems/potions.js）：技能都学完、开始攒血包以后才出现。点一下喝一个，不暂停；左边「强化」用血包换生命上限 / 减伤
+  makePotionButton() {
+    const c = this.add.container(BAR_LAYOUT.stage.potion.x, BAR_LAYOUT.stage.potion.y).setVisible(false);
+    this.potGlow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(HEX.hp).setScale((POT_R * 2.6) / 128).setAlpha(0);
+    this.potBg = this.add.image(0, 0, 'hud4-active-cd').setDisplaySize(POT_R * 2, POT_R * 2);
+    this.potIcon = this.add.image(0, -3, 'item_heal').setDisplaySize(58, 58);
+    this.potArc = this.add.graphics();
+    this.potDot = this.add.circle(34, 32, 19, 0x9c1f35, 1).setStrokeStyle(2, 0xffb3bf, 0.9);
+    this.potNum = this.add.text(34, 32, '0', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#fff8eb' }).setOrigin(0.5);
+    const face = this.add.container(0, 0, [this.potGlow, this.potBg, this.potIcon, this.potArc, this.potDot, this.potNum]);
+    c.add(face);
+    this.bindTap(c, POT_R, () => {
+      const gs = this.gs;
+      if (gs && gs.potions && this.gameRunning()) gs.potions.drink();
+    }, face);
+    this.potBtn = c;
+
+    const g = this.add.container(c.x - GROW_DX, c.y).setVisible(false);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x0d1526, 0.92).fillRoundedRect(-GROW_W / 2, -GROW_H / 2, GROW_W, GROW_H, GROW_H / 2);
+    bg.lineStyle(2, HEX.gold, 0.85).strokeRoundedRect(-GROW_W / 2, -GROW_H / 2, GROW_W, GROW_H, GROW_H / 2);
+    const t = this.add.text(0, 0, '强化', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+    const gface = this.add.container(0, 0, [bg, t]);
+    g.add(gface);
+    this.bindTap(g, { w: GROW_W, h: GROW_H }, () => {
+      const gs = this.gs;
+      if (gs && gs.potions && this.gameRunning()) gs.openPotions();
+    }, gface);
+    this.growBtn = g;
+  }
+
+  updatePotions() {
+    const gs = this.gs, po = gs && gs.potions;
+    const on = !!po && po.on;
+    this.potBtn.setVisible(on);
+    this.growBtn.setVisible(on && po.canSpend);
+    if (!on) return;
+    const p = gs.player, ready = po.n > 0 && po.wait <= 0 && !p.noHeal;
+    this.potIcon.setAlpha(ready ? 1 : 0.4);
+    this.potNum.setText(String(po.n));
+    // 血少、又有得喝：亮起来提醒（按血量深浅，不闪）
+    this.potGlow.setAlpha(ready ? Math.max(0, 0.6 - p.hp / p.stats.maxHp) : 0);
+    const a = this.potArc.clear();
+    if (po.wait > 0) a.lineStyle(5, HEX.hp, 0.9).beginPath().arc(0, 0, POT_R - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, po.wait / POTION.gap), false).strokePath();
   }
 
   updateEconomy(run) {

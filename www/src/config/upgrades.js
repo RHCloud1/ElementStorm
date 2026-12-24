@@ -67,6 +67,18 @@ export const DRAFT_STARVE = 3;
 
 export const HEAL_FALLBACK = 0.3; // 全部满级时的选项：回复 30% 生命
 
+// 血包（ES-POTION-01，负责人 12-24，systems/potions.js）：能学的都学完以后，升级不弹窗、存成血包，战斗里自己点着用。数值 REVIEW
+export const POTION = {
+  heal: HEAL_FALLBACK, // 喝一个回多少（最大生命的比例）
+  gap: 3,              // 两次至少隔几秒
+  cap: 9,              // 最多存几个；存满以后再升级自动换成下面的属性
+  // 用血包换的基础属性，本局有效。有上限：脆的角色能扛一点，但站着不动照样会死
+  stats: {
+    hp: { name: '生命上限', icon: '命', color: HEX.hp, max: 10, text: (n) => `+${n * 5}%`, apply: (s, n) => { s.maxHp *= 1 + 0.05 * n; } },
+    dr: { name: '减伤', icon: '盾', color: HEX.earth, max: 10, text: (n) => `受到的伤害 -${n * 2}%`, apply: (s, n) => { s.takenMul *= 1 - 0.02 * n; } },
+  },
+};
+
 // 升级卡工具（设计指导 v2 §7.1，ES-DRAFT-02）：每局次数。蓝图里次数来自局外天赋「命运」线（ES-TALENT-01）和刷新券，
 // 那些还没做，先给试验值让功能能用；数值 REVIEW，等负责人 / Codex 定（可以改成 0，界面会显示成灰色）。
 //   refresh 刷新：重新抽这一次的选项（锁定的卡保留）
