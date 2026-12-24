@@ -116,11 +116,9 @@ export class EnemyManager {
     e.boss = !!def.boss;
     e.sizeMul = 1;
     e.kbResist = def.knockbackResist || 0;
-    // 韧性（精英在 bosses.js 里设置；Boss 用 TENACITY.boss）：控制时长倍数 / 减速抵抗 / 冻结条
+    // 韧性（def.tenacity；精英在 bosses.js 里设置，Boss 用 TENACITY.boss）和冻结条
     const ten = def.boss ? TENACITY.boss : null;
-    // 普通怪也可以有韧性（用户：越强的怪韧性越高）：def.ccMul / def.slowResist（甲壳虫、石像鬼、冰晶怪…）
-    e.ccMul = ten ? ten.ccMul : (def.ccMul ?? 1);
-    e.slowResist = ten ? ten.slowResist : (def.slowResist ?? 0);
+    this.setTenacity(e, ten ? ten.tenacity : def.tenacity || 0);
     e.frostMax = ten ? ten.frostMax : 0;   // 0 = 普通怪，冻结效果直接冻住
     e.frostFreeze = ten ? ten.frostFreeze : 0;
     e.frost = 0;
@@ -157,6 +155,25 @@ export class EnemyManager {
     e.aura.setVisible(false);
     e.auraKind = null;
     this.pool.release(e);
+  }
+
+  /**
+   * 韧性（负责人 12-24：「给怪加上韧性机制 韧性越强抵抗控制的能力越强」）：n = 0～100，每 1 点让所有控制少 1%。
+   *   ccMul：吸力、冻结 / 眩晕 / 浮空 / 致盲的时间、击退乘它；slowResist：减速少这么多（status.update）。只管控制，不管伤害。
+   * @module M05
+   * @feature ES-TOUGH-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 一只怪只有一个韧性数，所有控制都乘它；改韧性只走这里
+   * @depends M01/config.enemies tenacity, M01/config.bosses TENACITY
+   * @verify tools/test/check-tenacity.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  setTenacity(e, n) {
+    e.tenacity = n;
+    e.ccMul = 1 - n / 100;
+    e.slowResist = n / 100;
   }
 
   hitFlash(e) {
@@ -385,6 +402,13 @@ export class EnemyManager {
     if (!this.showBars) return;
     const view = this.scene.cameras.main.worldView;
     const list = this.pool.active;
+    // 韧性高的血条带银边（ES-TOUGH-01）：一眼看出谁不好控
+    g.fillStyle(0xb9c7dc, 0.9);
+    for (const e of list) {
+      if (e.boss || e.tenacity < 40 || e.hp >= e.maxHp || !view.contains(e.x, e.y)) continue;
+      const w = e.radius * 1.7;
+      g.fillRect(e.x - w / 2 - 2, e.y - e.radius - 12, w + 4, 8);
+    }
     // 先画底，再画血（两次批量填充，减少状态切换）
     g.fillStyle(0x12060c, 0.75);
     for (const e of list) {

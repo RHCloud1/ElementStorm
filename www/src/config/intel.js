@@ -29,7 +29,7 @@ import { THEMES } from './stages.js';
 const WARM = 20, WEAK = 1.5;
 export const INTEL = {
   swarm: { name: '虫潮', color: 0x9fe870, css: '#b4f08a', desc: '一团一团涌过来，血少数量多', fit: ['fire', 'water', 'thunder', 'poison'], weak: WEAK, counter: 'armor', tough: 1 },
-  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢', fit: ['light', 'void'], weak: WEAK, counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（半径约 50）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
+  armor: { name: '重甲', color: 0xffc46b, css: '#ffcf85', desc: '三只一队，血厚走得慢，韧性高', fit: ['light', 'void'], weak: WEAK, counter: 'swarm', tough: 0.8, thick: 1.6, spread: 70, warm: WARM }, // 隔 70：一级黑洞（外圈 100）罩得住两三只；隔 130 时只罩一只，暗反而最慢（实测）
   rush: { name: '突袭', color: 0xff8f7a, css: '#ffa593', desc: '快怪从四面扑来，混一两只会突进的', fit: ['ice', 'earth', 'wind'], weak: WEAK, counter: 'armor', tough: 0.55, warm: WARM },
 };
 export const INTEL_IDS = Object.keys(INTEL);

@@ -1,4 +1,4 @@
-// 12-14 一批改动的回归：土系击退反比例（贴身震到第二环外、远的只小眩晕）+ 冻土玄冰阵、黑洞（碰到第一只怪展开、只吸视界内）、
+// 12-14 一批改动的回归：土系击退反比例（贴身震到第二环外、远的只小眩晕）+ 冻土玄冰阵、黑洞（碰到第一只怪展开、只吸视界内、越近越狠）、
 // 暴风雨（全图潮湿 + 范围内随机龙卷风 + 雨）、正式版融合照常消耗、新音效全部能合成（不报错）。
 // 用法（CI：tools/test/ci.sh）：node check-1214.mjs [url] [outDir] → 打印 JSON，截图写到 outDir。
 import { chromium } from 'playwright';
@@ -71,7 +71,7 @@ for (const fused of [false, true]) {
 
 // 2) 黑洞：一只单独的怪挡在路上（离主角 150），远处 400 有一堆怪（最密）。小球应在单独那只怪处展开；
 //    视界外的怪不被吸，视界内的被吸进去
-report.core = await page.evaluate(() => { // 身体碰到中间的黑洞实体才被吸；外圈（包括上下没有吸积盘的地方）只受伤、不被拉（负责人 12-24）
+report.core = await page.evaluate(() => { // 整个外圈（包括上下没有吸积盘的地方）都吸，越靠近黑球越狠，圈外不动（ES-PULL-01，负责人 12-24）
   const gs = window.__ES.scene.getScene('Game');
   window.__reset(['voidorb']);
   const v = gs.weapons.owned.get('voidorb'), px = gs.player.x, py = gs.player.y;
@@ -83,8 +83,8 @@ report.core = await page.evaluate(() => { // 身体碰到中间的黑洞实体�
   b.age = 1; b.life = b.maxLife = 30;
   const h = b.r * v.def.horizon, R = 20;
   const mk = (ang, d) => { const e = gs.enemies.spawn('slime', b.x + Math.cos(ang) * d, b.y + Math.sin(ang) * d, 1e6); e.speed = 0; e.radius = R; return { e, x: e.x, y: e.y, hp: e.hp }; };
-  const all = { touch: mk(0.4, h * 0.35 + R - 4), ring: mk(2, h * 0.35 + R + 10), above: mk(-Math.PI / 2, h * 0.7) };
-  for (let i = 0; i < 8; i++) gs.update(0, 33);
+  const all = { core: mk(0.4, h * 0.34), above: mk(-Math.PI / 2, h * 0.65), edge: mk(2.4, h * 0.95), out: mk(4.2, h + R + 6) };
+  for (let i = 0; i < 2; i++) gs.update(0, 33); // 只看一瞬间：时间长了近的已经到中心
   return Object.fromEntries(Object.entries(all).map(([k, q]) => [k, { moved: +Math.hypot(q.e.x - q.x, q.e.y - q.y).toFixed(1), hurt: Math.round(q.hp - q.e.hp) }]));
 });
 report.hole = await page.evaluate(() => {
@@ -96,10 +96,10 @@ report.hole = await page.evaluate(() => {
   const mk = (x, y) => { const e = gs.enemies.spawn('slime', x, y, 1e6); e.speed = 0; return e; };
   const first = mk(px + 150, py);
   for (let i = 0; i < 10; i++) mk(px + 400 + (Math.random() - 0.5) * 40, py + (Math.random() - 0.5) * 40);
-  // 在单独那只怪附近放两只"见证者"：一只身体碰得到黑洞实体，一只在视界外（视界 + 50）
+  // 在单独那只怪附近放两只"见证者"：一只在黑洞正中，一只在视界外（放在右下角：离主角太远、黑洞不会去瞄准它，也不挨着那一堆怪、不会被挤开）
   const h = v.stats.radius * v.area * v.def.horizon;
   const inside = mk(px + 150, py + 12);
-  const outside = mk(px + 150, py + h + 50);
+  const outside = mk(px + 360, py + 130);
   const out0 = { x: outside.x, y: outside.y };
   let openAt = null;
   for (let i = 0; i < 60 && !openAt; i++) {
@@ -117,7 +117,7 @@ report.hole = await page.evaluate(() => {
   };
 });
 await page.screenshot({ path: `${out}/1214-hole.png` });
-// 2b) 虚空龙卷（暗 + 风）：同一个规则，身体碰到龙卷风才被吸；原来半径 × 1.9 以内都吸（负责人 12-24）
+// 2b) 虚空龙卷（暗 + 风）：同一个规则，半径 × 1.9 以内都吸，出了龙卷风越远越弱（ES-PULL-01，负责人 12-24）
 report.voidGale = await page.evaluate(async () => {
   const { PAIRS } = await import('./src/config/fusions.js');
   const gs = window.__ES.scene.getScene('Game');
@@ -134,9 +134,9 @@ report.voidGale = await page.evaluate(async () => {
   t.x = t.cx = gs.player.x + 260; t.y = t.cy = gs.player.y;
   const R = 20;
   const mk = (ang, d) => { const e = gs.enemies.spawn('slime', t.x + Math.cos(ang) * d, t.y + Math.sin(ang) * d, 1e6); e.speed = 0; e.radius = R; return { e, x: e.x, y: e.y, d }; };
-  const all = { touch: mk(0.4, 100 + R - 3), near: mk(2.4, 100 + R + 8), far: mk(-Math.PI / 2, 165) };
+  const all = { touch: mk(0.4, 96), near: mk(2.4, 130), far: mk(-Math.PI / 2, 180), out: mk(4, 190 + R + 6) };
   const res = {};
-  for (let i = 0; i < 8; i++) gs.update(0, 33);
+  gs.update(0, 33); // 只看第一帧：碰到龙卷风的随后会被卷上天，浮空时不吸
   for (const [k, q] of Object.entries(all)) res[k] = { in: +(q.d - Math.hypot(q.e.x - t.x, q.e.y - t.y)).toFixed(1), moved: +Math.hypot(q.e.x - q.x, q.e.y - q.y).toFixed(1) };
   v.def.sway = sway;
   return { ...res, gale: v.gale.pool.size, pools: v.pool.size };
@@ -201,11 +201,11 @@ A(report.frostEarth && report.frostEarth.sounds.includes('icequake') && report.f
 const H = report.hole;
 A(H && H.openAt && H.openAt.x > 95 && H.openAt.x < 165 && Math.abs(H.openAt.y) < 30, `黑洞应在碰到的第一只怪（150, 0）处展开：${JSON.stringify(H && H.openAt)}`);
 const Q = report.core;
-A(Q && Q.touch.moved > 1.5 && Q.ring.moved < 1 && Q.above.moved < 1 && Q.ring.hurt > 0 && Q.above.hurt > 0, `碰到黑洞实体才被吸，外圈只受伤：${JSON.stringify(Q)}`);
+A(Q && Q.core.moved > Q.above.moved * 1.5 && Q.above.moved > Q.edge.moved * 1.5 && Q.edge.moved > 2 && Q.edge.hurt > 0 && Q.above.hurt > 0 && Q.out.moved < 1 && Q.out.hurt === 0, `整个外圈都吸，越近越狠，圈外不动：${JSON.stringify(Q)}`);
 A(H && H.outsideMoved <= 2, `视界外的怪不应被吸：${JSON.stringify(H)}`);
 A(H && H.insideDist !== null && H.insideDist < 32, `视界内的怪应被吸到中心：${JSON.stringify(H)}`);
 const V = report.voidGale;
-A(V && V.touch.in > 1.5 && V.near.moved < 1 && V.far.moved < 1, `虚空龙卷：碰到才吸，旁边的不动：${JSON.stringify(V)}`);
+A(V && V.touch.in > V.near.in * 1.2 && V.near.in > V.far.in * 1.2 && V.far.in > 1 && V.out.moved < 1, `虚空龙卷：两侧都吸，越近越狠，1.9 倍以外不动：${JSON.stringify(V)}`);
 const T = report.tempest;
 A(T && T.keys.join() === 'tempest' && T.consumed.length === 2, `正式流程融合应消耗旋风和潮汐环：${JSON.stringify(T && T.keys)} ${T && T.consumed}`);
 A(T && T.farWet === T.farTotal, `暴风雨应让全图（屏幕外）的怪潮湿：${T && T.farWet}/${T && T.farTotal}`);

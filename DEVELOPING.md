@@ -55,7 +55,7 @@
 | 元素 | 定位 | 禁忌 |
 |---|---|---|
 | 光 | 单体、打 Boss，专注叠伤，射程重要 | 不给穿透（只有光暗、光风射线有）；其他射线射程不能超过光电 |
-| 暗 | 黑洞 = **吸**。小球飞出，碰到第一只怪展开；怪的身体碰到中间的黑洞实体才被吸，外圈只受伤（负责人 12-24，虚空龙卷同理：碰到龙卷风才吸；**极寒奇点的冰环放大到 0.6，环里冻住的都要被拖进黑洞**，环外只受伤 + 减速，不冻、不往外推）；场上只有一个；附带最大生命百分比伤害 | 别的元素尽量不吸 |
+| 暗 | 黑洞 = **吸**。小球飞出，碰到第一只怪展开；**整个外圈都吸，黑球里最强，越远越弱**（平方反比，`config/pull.js`，ES-PULL-01；负责人 12-24：范围不是问题，是吸力太强。虚空龙卷同理）；普通暗觉醒后和极寒奇点一样大（180）；**极寒奇点只在里面的冰环（0.6）冻人，环里冻住的都要被拖进黑洞**，不往外推；场上只有一个；附带最大生命百分比伤害 | 别的元素尽量不吸 |
 | 电 | 多目标、远、亮 | |
 | 火 | 爆炸、扇形范围 | |
 | 冰 | 减速、冻结，**挡飞行道具** | |
@@ -68,7 +68,7 @@
 3. **融合后绝不比原来弱，但材料必须真的被消耗**（正式版）。融合技是**双属性伤害**：两个数字、两种颜色，两个元素的特殊效果都要有。暗参与的融合以另一个元素的形态为主。
 4. **测试版例外**：测试面板里技能可以随便叠、不消耗，**只限测试版**。正式版靠升级学技能，不会有重复。
 5. **吸附不能负收益**：不能把远处的怪吸到主角脸上（吸的中心离主角远，被吸的怪不造成碰撞伤害）。
-6. **所有控制都乘韧性 `ccMul`**：精英 0.5、Boss 0.3、重型怪 0.5～0.8。击退还要乘 `kbResist`。
+6. **所有控制都要扣韧性**（ES-TOUGH-01）：每种怪一个数 `tenacity`（0～100，`config/enemies.js`；小怪 0，硬壳 40，石头和铁 60，精英 50～70，首领 70），每 1 点让吸力、冻结 / 眩晕 / 浮空 / 致盲的时间、减速、击退少 1%，伤害不变。代码里乘 `e.ccMul`（= 1 − 韧性 / 100），减速由 `status.update` 统一打折；改一只怪的韧性只走 `enemies.setTenacity`。击退还要乘 `kbResist`。
 7. **平衡**：范围越小伤害越高；后期主要追求「看着爽」，人和怪都厚、特效铺满；不能一个技能通吃；怪不要死在屏幕外；站着不动要会死；**一局最好不超过 15 分钟**（更久走无尽模式）；**Boss 抗性不低于 0.5**。
    满级特效不能盖住怪：盖住半个屏幕的东西画在 `UNDER_FOES`（怪的下面），改大小先看 `docs/design-skill-size.md`。
 8. **不抄别的游戏的招牌技能**：机制可以参考（用户自己也会说「参考黑洞枪 / 玄冰阵」），名字和外观要做成自己的。
@@ -119,6 +119,7 @@ www/
       mains.js          起始元素、解锁条件、两档觉醒、MAX_SKILLS
       enemies.js / bosses.js / stages.js   怪物数值与抗性 / Boss 技能 / 关卡主题与刷怪表、元素环境
       upgrades.js / pickups.js / economy.js 被动、道具、金币与价格
+      pull.js           吸力随距离怎么变弱（黑洞、虚空龙卷共用）
       palette.js        自动生成（tools/art/palette.py），不要手改
     core/               math.js（clamp、inverseFalloff、knockFalloff、KB_PER_PX…）、pool.js、spatial-grid.js、rng.js（逻辑 / 表现随机）、view.js（屏幕范围：inView / edgeDist）
     entities/player.js  属性重算、受伤、护盾、contactDR
@@ -157,7 +158,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `character.js` | 角色（ES-CHAR-01）：`CharacterSystem` 开局按 `equippedChar` / 快照建；属性走 `upgrades.charMods`，机制走事件总线 / 每帧 update / `player.charAbsorb`；`hudText()` `summary()` `saveState()`。新角色：`config/characters.js` 加一项 + 这里按 id 写机制。外观暂时是同一张法师换袍子颜色：表里的 `robe` + `systems/hero-art.js heroTex(scene, id)`，有单独原画时在那里换贴图键。 |
 | `affixes.js` | 精英词缀（ES-ELITE-01）：`BossDirector.spawnElite` 时 `apply`，每帧 `update`（再生 / 狂乱 / 头顶名字），击杀时 `onKill`（分裂）；元素护盾在 `combat.damage` 按 `e.wardEl`。新词缀：`config/affixes.js` 加一项 + 这里实现；敌人字段在 `enemy-manager.spawn` 里清零（对象池复用）。 |
 | `daily.js` | 每日挑战（ES-MODE-01）：`Daily.of(日期键)` → 关卡 / 起始元素 / 灾变 / 种子；`Daily.settle` 记当天最好成绩、首通发奖励。GameScene 看 `this.daily`（和 `solo` 一样跳过主线结算 / 能量）。 |
-| `training.js` | 训练场（ES-TRAIN-01）：主界面右边「训练场」→ `start('Game', { training: true })`。建在 `trial` 之上，规则全在这个文件里：场上一直 80 只厚血怪（`config/training.js`）、主角 `player.immortal`、没有经验和掉落、不写存档，进来先开技能面板。**只管怪和主角，不碰技能的效果和数值。** |
+| `training.js` | 训练场（ES-TRAIN-01）：主界面右边「训练场」→ `start('Game', { training: true })`。建在 `trial` 之上，规则全在这个文件里：场上一直 80 只厚血怪（`config/training.js`）、主角 `player.immortal`、没有经验和掉落、不写存档，进来先开技能面板。**只管怪和主角，不碰技能的效果和数值**；面板里能把暗的吸力换成直线来比，退出就换回来。 |
 | `perf.js` | 性能监控（ES-PERF-03）：`gs.perf.summary()`；测试版暂停菜单开 HUD 面板。性能相关的预算 / 降频 / 合并分别在 `reactions.areaOk`、`enemy-manager.update`（镜头外）、`combat.showNumber`（同一只怪 0.2 秒内合并）。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `energy.js` / `farm.js` | 能量和每日材料（ES-FARM-01，数值在 `config/farm.js`）：`Energy.deal(n)` 给出这一关花多少能量、掉不掉碎片（`free` 今天第一次 ×2 / `first` 没通关过 / `paid` 花能量 / `none` 不够）；开局第一帧 `Energy.charge` 写进 `run.loot`；`Farm.onKill` 记精英 / 首领掉的，`Farm.settle` 通关才入账，`Farm.claim` 三星直接领。碎片存 `Save.data.shards`，研修 6 级以后用。 |
@@ -239,7 +240,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 击退位移约等于 `kb × 0.1335` 像素（60 fps，衰减 e^-8/s），即 `KB_PER_PX = 7.5`。要把怪推到某个距离，就用 `目标像素 × KB_PER_PX` 算 kb，并传 `rawKnock: true`。
 - 距离衰减统一用 `core/math.js` 的 `inverseFalloff(d, r, d0, k)`，取值范围 [1 → 0]，形状是 `(1−t)/(1+k·t)`。土系从接触距离 `d0 = player.radius + e.radius` 开始算 t。
 - **爆心在怪身上的爆炸**（毒爆、超载、崩裂、陨火、回燃、破浪、地刺，ES-BLAST-01）：`combat.damage` 传 `blast: true`，走 `enemy-manager.blastReact`——往爆心外推，但不推向主角；几个一起炸不叠加。新做这类爆炸都要带上。以主角为中心的击退（水波、岩盾、炸弹）不用。
-- 一切控制都要乘 `ccMul`，击退还要乘 `(1 − kbResist)`。都在 `hitReact` / `status` 里统一处理，新技能不要绕过 `combat.hit` 直接改敌人坐标。黑洞吸附这类「拖拽」也要按 `ccMul` 缩放。
+- 一切控制都要乘 `ccMul`，击退还要乘 `(1 − kbResist)`。都在 `hitReact` / `status` 里统一处理，新技能不要绕过 `combat.hit` 直接改敌人坐标。黑洞吸附这类「拖拽」也要按 `ccMul` 缩放（`check-tenacity` 会拿韧性 0 和 50 的怪逐项比）。
+- **吸力**（ES-PULL-01）：离中心多远吸多狠统一问 `config/pull.js` 的 `pullAt(距离, 黑球半径, 外圈半径)`。吸力比怪走路快才算抓住：抓住的不咬人、推不走；没抓住的只是走得慢一点，照样会咬人。
 
 ### 6.5 音效（`systems/sound.js`）
 - 调用：`Sound.play(name, arg)`。会先检查 `MIN_GAP`（同名声音的最小间隔），再按 `DUCK` 压音量：0.6 秒内同名声音每多响一次，音量 ×1/(1+k·n)。

@@ -249,7 +249,7 @@ export class StatusSystem {
       this.frostBuild(e, time);
       return;
     }
-    this.applyFreeze(e, time);
+    this.applyFreeze(e, time * e.ccMul); // 韧性高的冻得短
   }
 
   // 累计冻结条（精英 / Boss）；普通怪直接冻结

@@ -4,7 +4,7 @@
 // 技能：slam 预警圈砸地 / summon 召唤 / volley 扇形弹幕 / pools 熔岩池（持续伤害地面），按 BOSS_SKILLS 里有哪些键执行。
 // 12-13 新 Boss 的技能：ring 环形 / 螺旋弹幕、bolts 天雷预警圈、blink 瞬移、pull 引力、chill 弹幕减速、enrage 狂暴（多阶段）。
 // HUD 读取 this.boss（血条）、this.warnT 和 this.nextBossId（"BOSS 来袭"预告）。
-import { ELITE, BOSS, BOSS_SKILLS, TENACITY } from '../config/bosses.js';
+import { ELITE, BOSS, BOSS_SKILLS, TENACITY, eliteTenacity } from '../config/bosses.js';
 import { ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -123,8 +123,7 @@ export class BossDirector {
     e.kbResist = Math.max(e.kbResist, ELITE.knockbackResist);
     e.xpValue *= ELITE.xpMul;
     const ten = TENACITY.elite;
-    e.ccMul = ten.ccMul;
-    e.slowResist = ten.slowResist;
+    enemies.setTenacity(e, eliteTenacity(e.def));
     e.frostMax = ten.frostMax;
     e.frostFreeze = ten.frostFreeze;
     e.rim.setVisible(true);

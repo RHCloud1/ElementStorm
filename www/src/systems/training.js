@@ -17,6 +17,7 @@
  */
 import { TRAINING } from '../config/training.js';
 import { ENEMIES } from '../config/enemies.js';
+import { PULL } from '../config/pull.js';
 
 const TOTAL = TRAINING.crowd.reduce((n, [, k]) => n + k, 0);
 const TURN = Math.PI * (3 - Math.sqrt(5)); // 黄金角：一圈圈铺开不扎堆
@@ -41,6 +42,8 @@ export class Training {
     for (const inst of gs.weapons.owned.values()) inst.destroy();
     gs.weapons.owned.clear();
     gs.weapons.starter = null;
+    const law = PULL.law; // 技能面板里能换暗的吸力规则，只在训练场里算数
+    gs.events.once('shutdown', () => { PULL.law = law; });
     this.fill(true);
   }
 

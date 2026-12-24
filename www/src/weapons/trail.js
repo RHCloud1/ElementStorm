@@ -70,7 +70,7 @@ export class Trail extends WeaponBase {
       else if (e.mireT) e.mireT = Math.max(0, e.mireT - dt * 3);
       if ((e.mireT || 0) >= delay) {
         if (!e.mired) { e.mired = true; this.mires = (this.mires || 0) + 1; }
-        e.fieldSlow = Math.max(e.fieldSlow || 0, slow * (e.ccMul ?? 1));
+        e.fieldSlow = Math.max(e.fieldSlow || 0, slow); // 韧性在 status.update 里统一打折
         e.fieldSlowT = Math.max(e.fieldSlowT || 0, 0.15);
       } else e.mired = false;
     }
