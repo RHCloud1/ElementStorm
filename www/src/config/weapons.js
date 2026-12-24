@@ -253,9 +253,9 @@ export const WEAPONS = {
     levels: [
       { damage: 8,  radius: 38, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
       { damage: 10,  radius: 42, duration: 3.0, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 13, radius: 46, duration: 3.5, desc: '伤害 +2，毒沼更宽、持续更久' },
-      { damage: 17, radius: 50, duration: 4.0, desc: '伤害 +3，毒沼更宽、持续更久' },
-      { damage: 21, radius: 56, duration: 5.0, desc: '伤害 +3，毒沼大幅加宽、持续 5 秒' },
+      { damage: 13, radius: 46, duration: 3.5, desc: '伤害 +3，毒沼更宽、持续更久' },
+      { damage: 17, radius: 50, duration: 4.0, desc: '伤害 +4，毒沼更宽、持续更久' },
+      { damage: 21, radius: 56, duration: 5.0, desc: '伤害 +4，毒沼大幅加宽、持续 5 秒' },
     ],
   },
 
@@ -338,7 +338,7 @@ export const WEAPONS = {
     levels: [
       { damage: 6,  tick: 0.2,  length: 205, half: 0.5, desc: '朝敌人最密集的方向持续喷出扇形火焰，高频灼烧' },
       { damage: 8,  tick: 0.2,  length: 218, half: 0.52, desc: '伤害 +33%，喷得更远' },
-      { damage: 9,  tick: 0.18, length: 232, half: 0.55, desc: '伤害 +12%，结算更快，火焰更宽' },
+      { damage: 9,  tick: 0.18, length: 232, half: 0.55, desc: '伤害 +13%，结算更快，火焰更宽' },
       { damage: 11, tick: 0.18, length: 246, half: 0.57, desc: '伤害 +22%，喷得更远、更宽' },
       { damage: 13, tick: 0.16, length: 262, half: 0.6,  desc: '伤害 +18%，结算更快，火焰大幅加长' },
     ],
