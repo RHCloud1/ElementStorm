@@ -156,6 +156,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `character.js` | 角色（ES-CHAR-01）：`CharacterSystem` 开局按 `equippedChar` / 快照建；属性走 `upgrades.charMods`，机制走事件总线 / 每帧 update / `player.charAbsorb`；`hudText()` `summary()` `saveState()`。新角色：`config/characters.js` 加一项 + 这里按 id 写机制。外观暂时是同一张法师换袍子颜色：表里的 `robe` + `systems/hero-art.js heroTex(scene, id)`，有单独原画时在那里换贴图键。 |
 | `affixes.js` | 精英词缀（ES-ELITE-01）：`BossDirector.spawnElite` 时 `apply`，每帧 `update`（再生 / 狂乱 / 头顶名字），击杀时 `onKill`（分裂）；元素护盾在 `combat.damage` 按 `e.wardEl`。新词缀：`config/affixes.js` 加一项 + 这里实现；敌人字段在 `enemy-manager.spawn` 里清零（对象池复用）。 |
 | `daily.js` | 每日挑战（ES-MODE-01）：`Daily.of(日期键)` → 关卡 / 起始元素 / 灾变 / 种子；`Daily.settle` 记当天最好成绩、首通发奖励。GameScene 看 `this.daily`（和 `solo` 一样跳过主线结算 / 能量）。 |
+| `training.js` | 训练场（ES-TRAIN-01）：主界面右边「训练场」→ `start('Game', { training: true })`。建在 `trial` 之上，规则全在这个文件里：场上一直 80 只厚血怪（`config/training.js`）、主角 `player.immortal`、没有经验和掉落、不写存档，进来先开技能面板。**只管怪和主角，不碰技能的效果和数值。** |
 | `perf.js` | 性能监控（ES-PERF-03）：`gs.perf.summary()`；测试版暂停菜单开 HUD 面板。性能相关的预算 / 降频 / 合并分别在 `reactions.areaOk`、`enemy-manager.update`（镜头外）、`combat.showNumber`（同一只怪 0.2 秒内合并）。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `energy.js` / `farm.js` | 能量和每日材料（ES-FARM-01，数值在 `config/farm.js`）：`Energy.deal(n)` 给出这一关花多少能量、掉不掉碎片（`free` 今天第一次 ×2 / `first` 没通关过 / `paid` 花能量 / `none` 不够）；开局第一帧 `Energy.charge` 写进 `run.loot`；`Farm.onKill` 记精英 / 首领掉的，`Farm.settle` 通关才入账，`Farm.claim` 三星直接领。碎片存 `Save.data.shards`，研修 6 级以后用。 |
@@ -296,8 +297,9 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
   手里攒满 30 点、不换强化（同一天，上限从 9 提到 30 以后测的；贴身流 / 远程流）：第 3 关 28 / 74（关底首领被打死，过关），第 7 关 14 / 77，无尽 21 / 49。点再多，每 3 秒也只能回 30%，站着不动照样死。
 - 机器人脚本自己处理升级的，要自己回血：`if (gs.potions && p.hp < p.stats.maxHp * 0.5) gs.potions.drink()`。
 
-### 6.8 测试面板（只在测试版）
-- `scenes/DebugScene.js`，入口是 HUD 的「技」按钮。
+### 6.8 测试面板（测试版）和训练场
+- `scenes/DebugScene.js`，入口是 HUD 的「技」按钮。训练场（`gs.training`）里正式版也有这个按钮，面板多一行「技能等级 1～5」和「被动满级」。
+- **看技能效果、对比数值先用训练场**：怪的种类、只数、血量固定，没有元素环境，顶上写最近 5 秒的每秒伤害；天赋、研修、角色按自己的存档算。
 - 点了直接获得技能，**不做冲突判定、不消耗**。组合技是独立实例，键为 `pair:n`；觉醒版键为 `awk:id`。
 - 存档快照（`run-save.js`）会保存这些独立实例。
 - 改 `owned` 的键结构时，`run-save` 和 `check-1213` 要一起改。

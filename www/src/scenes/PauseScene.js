@@ -168,11 +168,11 @@ export class PauseScene extends Phaser.Scene {
       if (i) g.fillStyle(0x33405e, 1).fillRect(X0 + (W / 3) * i, L.div + 18, 1, 24);
     });
     const cap = (this.capInfo = gs.upgrades.capText());
-    const why = this.own('skills', this.add.text(GAME_WIDTH / 2, L.div + 62, cap.why, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim }).setOrigin(0.5));
+    const why = this.own('skills', this.add.text(GAME_WIDTH / 2, L.div + 62, gs.training ? '训练场不限数量，回去点右上角「技」随时换' : cap.why, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim }).setOrigin(0.5));
     if (why.width > W - 40) why.setScale((W - 40) / why.width);
     this.capLabel = why; // 旧测试读取
     this.panelBottom = top + L.h;
-    this.select('starter');
+    this.select(main || !list.length ? 'starter' : list[0][0]);
   }
 
   cell(box, key, x, y, s) {

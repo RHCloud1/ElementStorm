@@ -96,6 +96,7 @@ export class CodexTracker {
   }
 
   hit(cat, id, name) {
+    if (this.gs.trial) return; // 训练场 / 角色试用不记图鉴（反应和击杀走事件，以前漏了）
     if (!Codex.discover(cat, id)) return;
     this.found.push({ cat, id, name });
     if (this.gs.onDiscover) this.gs.onDiscover(`图鉴新发现：${name}`);

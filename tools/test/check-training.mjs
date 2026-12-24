@@ -2,7 +2,7 @@
 //   1. 主界面右边「训练场」点一下就进，不耗能量、不用确认（有进行中的一局也不动它）；场地 = 主界面选中的那一关
 //   2. 一进来就是技能面板，身上没有技能；点组合技 / 元素技能 / 等级 / 被动满级都生效，「开 打」后开始
 //   3. 开局画面里就铺满怪，种类、只数、血量和 config/training.js 一致；死了从屏幕边补满
-//   4. 主角被围着打、吃子弹都不掉血；岩盾照样挡；没有经验、金币、道具、升级窗口、首领、精英
+//   4. 主角被围着打、吃子弹都不掉血；岩盾照样挡；没有经验、金币、道具、升级窗口、首领、精英，也不弹「图鉴新发现」
 //   5. 顶上写每秒伤害，和记账对得上
 //   6. 暂停页只有「继续」和「退出训练场」；退出后存档一个字都没变，「继续上一局」还在
 //   7. 之后开正常的一局：不无敌、照常刷怪掉经验
@@ -70,7 +70,8 @@ const panelBtn = (str) => tapOn('Debug', `s.layer.list.find((c) => c.list && c.l
 const up = (k) => page.waitForFunction((k) => window.__ES.scene.isActive(k), k, { timeout: 60000, polling: 50 });
 const home = () => page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.homeGroups && m.sideBtns; }, null, { timeout: 60000, polling: 50 }).then(() => page.waitForTimeout(500));
 const shot = async (n) => { await frames(2); await page.screenshot({ path: `${out}/training-${n}.png` }); };
-const save = () => page.evaluate(() => JSON.stringify({ ...window.__S.data, perf: undefined }));
+// 存档（能量的恢复计时在主界面上本来就一直走，不比）
+const save = () => page.evaluate(() => { const { at, last, ...energy } = window.__S.data.energy || {}; return JSON.stringify({ ...window.__S.data, energy }); });
 // 快进：直接推进逻辑 sec 秒（每步 1/60 秒）
 const ff = (sec) => page.evaluate((sec) => { const g = window.__ES.scene.getScene('Game'); for (let i = 0; i < sec * 60 && !g.run.over; i++) g.step(0, 1000 / 60); }, sec);
 const look = () => page.evaluate(() => {
@@ -145,9 +146,14 @@ try {
   await shot('start');
 
   // ---- 4. 无敌、没有经验 + 5. 每秒伤害 ----
+  await page.evaluate(() => window.__ES.scene.getScene('Debug').clearAll()); // 先不带技能，让怪走到身边
   await ff(9);
   R.fight = await look();
+  await page.evaluate(async () => { const { PAIRS } = await import('./src/config/fusions.js'); window.__ES.scene.getScene('Debug').togglePair(PAIRS.find((p) => p.name === '极寒奇点')); });
+  await ff(6);
   await shot('fight');
+  R.toast = await page.evaluate(() => { const h = window.__ES.scene.getScene('Hud'); return { queue: h.discoverQueue.length, text: h.discoverText.text, found: window.__ES.scene.getScene('Game').codex.found.length }; });
+  A(!R.toast.queue && !R.toast.text && !R.toast.found, `不弹图鉴新发现 ${JSON.stringify(R.toast)}`);
   A(R.fight.close > 0, `怪已经贴到主角身上 ${R.fight.close}`);
   A(R.fight.alive && R.fight.hp === R.fight.max && R.fight.hits === 0, `围着打 9 秒不掉血 ${R.fight.hp}/${R.fight.max}`);
   R.window = await page.evaluate(() => { const t = window.__ES.scene.getScene('Game').training, m = t.marks; return { shown: t.dps, real: (m[m.length - 1] - m[0]) / window.__T.dpsWindow, n: m.length }; });
