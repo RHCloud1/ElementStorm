@@ -8,7 +8,9 @@
 //   技能（9 个元素技能 + 36 个组合技）：点了直接获得（满级），**不做冲突判定**——选了的技能就都在，
 //     同一个主体的几个组合技可以同时存在、也不消耗元素技能（每个组合技是独立的实例）；再点移除
 //   工具：全部满级、清空全部（包括起始技能）、清除筛选
-//   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管元素技能；觉醒版和组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）
+//     元素技能点第二下 = 换成它的专精（风、冰第三下是主动专精），再点移除
+//   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管普通的元素技能；觉醒版、专精、组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）、
+//     暗的吸力规则、毒沼的叠加规则（两个都只在训练场里算数，退出就还原）
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -18,6 +20,7 @@ import { MAIN_WEAPONS, ROUTE_NAMES, routesOf } from '../config/mains.js';
 import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { PULL } from '../config/pull.js';
+import { SPECS, ACTIVE_SPECS } from '../config/specs.js';
 
 function cssOf(hex) {
   return '#' + hex.toString(16).padStart(6, '0');
@@ -64,7 +67,7 @@ export class DebugScene extends Phaser.Scene {
     const filtering = this.sel.length > 0;
     const train = !!this.gs.training;
     L.add(this.add.text(cx, 36, train ? '训练场 · 选技能' : '测试 · 技能面板', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiAccent }).setOrigin(0.5));
-    L.add(this.add.text(cx, 70, train ? '点一下带上，再点拿掉，能同时带好几个；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
+    L.add(this.add.text(cx, 70, train ? '点一下带上，元素技能再点是专精，再点拿掉；开打以后点右上角「技」随时换' : '技能点了直接获得（满级、不检查冲突），元素技能再点是专精，再点移除', { fontFamily: FONT, fontSize: '17px', color: CSS.uiDim }).setOrigin(0.5));
 
     if (!train) this.btn(GAME_WIDTH - 88, 38, 150, 44, '实验场 ›', { color: HEX.gold, on: !!this.gs.lab }, () => { this.scene.start('Lab'); }, '19px'); // T-089
 
@@ -102,9 +105,9 @@ export class DebugScene extends Phaser.Scene {
       const el = elOf(m.el);
       const inst = w.owned.get(m.id);
       const owned = !!inst && !(inst.awaken > 0) && !inst.fusion;
-      const label = `${el.name} ${WEAPONS[m.id].name}${owned ? ` Lv${inst.level}` : ''}`;
+      const label = owned && inst.spec ? `${el.name} 专精·${inst.spec.name}` : `${el.name} ${WEAPONS[m.id].name}${owned ? ` Lv${inst.level}` : ''}`;
       this.btn(col(i), y + Math.floor(i / 3) * 44, COL_W, 39, label,
-        { color: el.color, on: owned, lit: this.litSkill(m.el), dim: filtering && !this.litSkill(m.el) }, () => this.toggleSkill(m.id), '18px');
+        { color: el.color, on: owned, lit: this.litSkill(m.el), dim: filtering && !this.litSkill(m.el) }, () => this.cycleSkill(m.id), '18px');
     });
 
     // 组合技 3 列（36 个）
@@ -132,19 +135,22 @@ export class DebugScene extends Phaser.Scene {
     }, '24px');
   }
 
-  // 训练场：元素技能的等级 + 被动满级开关 + 暗的吸力规则
+  // 训练场：元素技能的等级 + 被动满级开关 + 暗的吸力规则 + 毒沼的叠加规则
   drawTrainRow(y) {
-    this.layer.add(this.add.text(24, y, '技能等级', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
-    for (let k = 1; k <= 5; k++) this.btn(94 + k * 50, y, 44, 44, String(k), { color: HEX.gold, lit: this.lv === k }, () => this.setLevel(k), '22px');
-    this.btn(455, y, 130, 44, '被动满级', { color: HEX.gold, on: this.passivesOn() }, () => this.togglePassives(), '18px'); // 伤害 冷却 范围 多重
+    this.layer.add(this.add.text(24, y, '等级', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
+    for (let k = 1; k <= 5; k++) this.btn(44 + k * 44, y, 40, 44, String(k), { color: HEX.gold, lit: this.lv === k }, () => this.setLevel(k), '22px');
+    this.btn(344, y, 108, 44, '被动满级', { color: HEX.gold, on: this.passivesOn() }, () => this.togglePassives(), '18px'); // 伤害 冷却 范围 多重
     // 暗的吸力随距离怎么变弱（ES-PULL-01）：点一下换另一种，马上生效
-    this.btn(610, y, 164, 44, `暗吸力：${PULL.law === 'linear' ? '直线' : '引力'}`, { color: HEX.voidEl }, () => { PULL.law = PULL.law === 'linear' ? 'gravity' : 'linear'; }, '18px');
+    this.btn(474, y, 136, 44, `暗吸力：${PULL.law === 'linear' ? '直线' : '引力'}`, { color: HEX.voidEl }, () => { PULL.law = PULL.law === 'linear' ? 'gravity' : 'linear'; }, '18px');
+    // 几团毒沼叠在一起：每团都打 / 同一只怪只吃一团（config/weapons.js trail.stack）
+    const T = WEAPONS.trail;
+    this.btn(623, y, 146, 44, `毒沼：${T.stack === 'one' ? '算一团' : '叠着算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
   }
 
   setLevel(k) {
     this.lv = k;
     const w = this.gs.weapons;
-    for (const inst of w.owned.values()) if (!inst.fusion && !(inst.awaken > 0)) inst.level = Math.min(k, w.maxLevel(inst.id));
+    for (const inst of w.owned.values()) if (!inst.fusion && !(inst.awaken > 0) && !inst.spec) inst.level = Math.min(k, w.maxLevel(inst.id));
   }
 
   passivesOn() {
@@ -248,6 +254,18 @@ export class DebugScene extends Phaser.Scene {
       w.owned.set(to, inst);
     }
     w.owned.set(id, this.spawn(id, this.lv));
+  }
+
+  // 面板上点元素技能：没有 → 普通 → 专精（风、冰再点一下是主动专精）→ 拿掉。专精要满级才有，不跟着「等级」走
+  cycleSkill(id) {
+    const w = this.gs.weapons, inst = w.owned.get(id);
+    const list = [SPECS[id], ACTIVE_SPECS[id]].filter(Boolean);
+    const next = inst && !(inst.awaken > 0) && !inst.fusion ? list[list.indexOf(inst.spec) + 1] : null;
+    this.toggleSkill(id);
+    if (!next) return;
+    const a = this.spawn(id);
+    a.specWith(next);
+    w.owned.set(id, a);
   }
 
   // 已有这个组合技：测试面板加的独立实例 / 正常流程融合的主体 / 合成技能

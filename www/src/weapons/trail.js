@@ -115,6 +115,7 @@ export class Trail extends WeaponBase {
     const near = this._near;
     const tick = this.def.tick;
     const deep = this.mod('patchStack', 0) > 0;
+    const one = this.def.stack === 'one';
     this.time = (this.time || 0) + dt;
     this.pool.forEachActive((f) => {
       f.life -= dt;
@@ -130,12 +131,21 @@ export class Trail extends WeaponBase {
         f.tickT = tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {
           if (e.dead) continue;
-          this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
+          if (!one || this.oneDue(e, tick)) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
           if (!e.dead && deep) this.deepen(e, f);
         }
       }
       if (f.life <= 0) this.release(f);
     });
+  }
+
+  // stack = 'one'：几团叠在一起，同一只怪每 tick 秒只吃一团（怪会回收再用，按编号认）
+  oneDue(e, tick) {
+    const m = this.nextHit || (this.nextHit = new Map());
+    const k = m.get(e);
+    if (k && k.serial === e.serial && this.time < k.at) return false;
+    m.set(e, { serial: e.serial, at: this.time + tick - 0.02 });
+    return true;
   }
 
   /**

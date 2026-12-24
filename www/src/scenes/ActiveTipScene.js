@@ -34,7 +34,7 @@ export class ActiveTipScene extends Phaser.Scene {
       const a = (i / 10) * Math.PI * 2;
       return { a, o: this.add.circle(0, 0, 11, 0xd06070, 1) };
     });
-    this.add.text(cx, 790, cfg.tip, {
+    this.add.text(cx, 790, cfg.tip.replace(/ /g, '\u00a0'), { // 不间断空格：不然数字后面的空格会提前折行，剩半行空着
       fontFamily: FONT, fontSize: '27px', color: CSS.uiText, lineSpacing: 10,
       wordWrap: { width: GAME_WIDTH - 120, useAdvancedWrap: true },
     }).setOrigin(0.5, 0);

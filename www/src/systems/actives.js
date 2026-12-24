@@ -16,7 +16,8 @@ const HURT_WINDOW = 3; // 统计「施放后 3 秒内受伤」
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 每局最多一个主动；按下即进入冷却，冷却中按无效（长按 / 连点不会重复施放）；计时只随游戏时间走（暂停冻结），续局保留剩余冷却和风暴剩余时间；
- *           破阵风暴：同一次施放每只怪只推一次（按 serial 去重），移动时往两侧分流，精英 ×eliteMul，首领不推；
+ *           破阵风暴：刮着的时候，圈里的怪每 act.every 秒推一次，直到出圈（负责人 12-24「应该能短时间内重复触发击退」，原来每次施放每只只推一次）；
+ *           每次把击退初速设成同一个值、不叠加；移动时往两侧分流，精英 ×eliteMul，韧性越高每下推得越短，首领不推；
  *           寒潮封界：按下瞬间结算一次——全场已生成的普通怪冻 freeze 秒、精英 eliteFreeze 秒（绕过冻结条）、首领只减速，之后出生的不补冻
  * @depends M02/upgrades.specChoices（主动卡）, M07/HudScene 按钮, M08/run-save active 字段
  * @verify tools/test/check-active.mjs
@@ -28,7 +29,8 @@ export class ActiveSkills {
     this.gs = gs;
     this.cd = 0;          // 剩余冷却
     this.galeT = 0;       // 破阵风暴剩余时间
-    this.galeHit = new Set();
+    this.galeAge = 0;     // 这次风暴刮了多久
+    this.galeNext = new Map(); // 怪的 serial → 刮到第几秒可以再推它
     this.stats = { uses: 0, pushed: 0, frozen: 0, slowed: 0, hurtAfter: 0 };
     this.watch = [];      // 施放后受伤统计 { t, base }
     this.lastX = null;
@@ -91,7 +93,8 @@ export class ActiveSkills {
   // ---- 风守 · 破阵风暴 ----
   startGale(c) {
     this.galeT = c.act.dur;
-    this.galeHit.clear();
+    this.galeAge = 0;
+    this.galeNext.clear();
     Sound.play('whoosh');
     const scene = this.gs;
     if (!this.leaves) {
@@ -108,6 +111,7 @@ export class ActiveSkills {
       return;
     }
     this.galeT = Math.max(0, this.galeT - dt);
+    this.galeAge += dt;
     const a = c.act;
     const R = a.radius * p.stats.areaMul;
     const sp = Math.hypot(this.mvX, this.mvY);
@@ -115,8 +119,8 @@ export class ActiveSkills {
     const fx = moving ? this.mvX / sp : 0;
     const fy = moving ? this.mvY / sp : 0;
     for (const e of gs.enemies.grid.queryCircle(p.x, p.y, R, this._near || (this._near = []))) {
-      if (e.dead || e.boss || this.galeHit.has(e.serial)) continue;
-      this.galeHit.add(e.serial);
+      if (e.dead || e.boss || this.galeAge < (this.galeNext.get(e.serial) || 0)) continue;
+      this.galeNext.set(e.serial, this.galeAge + a.every);
       if (gs.enemies.behaviors && gs.enemies.behaviors.endDash(e, 'gale')) this.stats.dashCut = (this.stats.dashCut || 0) + 1; // T-082：主动风终止冲刺，再按移动方向推开
       let dx = e.x - p.x;
       let dy = e.y - p.y;
