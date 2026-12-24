@@ -12,7 +12,7 @@
 //   （"传染"是毒的特性：中毒的敌人死亡时毒传给周围，见 status.contagion）
 //
 // 反应造成的额外伤害不带元素，不会再触发新的反应（避免连锁失控）。
-import { REACTIONS, ELEMENTS } from '../config/elements.js';
+import { REACTIONS, ELEMENTS, FIRE_POISON } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 
 // 风能扩散的状态：灼烧、中毒（低伤害持续效果）+ 潮湿（主要用来增强闪电）；冻结/寒冷只有暴雪旋风能扩散
@@ -56,7 +56,7 @@ export class Reactions {
           return this.mul(e, amount, 'vaporize');
         }
         if (e.poison > 0) {
-          this.toxic(e, amount);
+          if (!this.catalyze(e, e.burnTime > 0)) this.toxic(e, amount);
           return amount;
         }
         if (e.shock > 0) {
@@ -66,7 +66,7 @@ export class Reactions {
         return amount;
 
       case 'poison':
-        if (e.burnTime > 0) {
+        if (e.burnTime > 0 && !this.catalyze(e, e.poison > 0)) {
           st.clearBurn(e);
           this.toxic(e, amount);
         }
@@ -174,6 +174,25 @@ export class Reactions {
       if (o === e || o.dead) continue;
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#ffb36b', fx: 'fire' });
     }
+  }
+
+  /**
+   * 催化（试，config/elements.js FIRE_POISON）：火和毒同时在身上，毒发作更快、叠层更快（status.js），谁也不清掉谁、也不炸。
+   * 规则是毒爆时返回 false。already：两种都已经在身上了（只在刚凑齐时冒一次字）
+   * @module M04
+   * @feature ES-CATA-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 不产生范围伤害；伤害只随这只怪自己的毒层数变，怪再多也不会互相叠
+   * @depends M04/status（催化中的毒跳得快、叠得快）
+   * @verify tools/test/check-blast.mjs（催化）
+   * @evidence docs/balance-fire-poison.md
+   * @completed pending
+   */
+  catalyze(e, already) {
+    if (FIRE_POISON.rule !== 'cata') return false;
+    if (!already) this.combat.showReaction(e, FIRE_POISON);
+    return true;
   }
 
   // 毒爆：引爆目标身上的毒素，周围爆出毒雾，伤害随毒层数增加；清除毒层

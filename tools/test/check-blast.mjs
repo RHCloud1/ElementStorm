@@ -2,6 +2,7 @@
 //   1. 毒爆 / 超载 / 崩裂 / 陨火 / 回燃 / 破浪：站在爆炸和主角之间的怪不会被推向主角；另一边的照样往外推
 //   2. 毒爆一次推开约 8 像素、超载约 16 像素；同一瞬间好几个爆炸炸到同一只不叠加
 //   3. 腐炎喷射烧一群怪 4 秒：没有一只被炸飞，也没有一只被炸到主角跟前
+//   4. 催化（ES-CATA-01，训练场里能换着比）：不炸周围、灼烧和毒都留着、着火的怪毒发作快一倍、叠层快一倍；换回毒爆照旧
 // 用法（CI：tools/test/ci.sh）：node check-blast.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M04
@@ -103,6 +104,38 @@ try {
   });
   A(R.crowd.name === '腐炎喷射' && R.crowd.boom > 20, `真的一直在毒爆 ${JSON.stringify(R.crowd)}`);
   A(R.crowd.nearer >= -12, `没有怪被炸到跟前 ${JSON.stringify(R.crowd)}`);
+
+  // 催化：一只着火、一只没着火，各挂 4 层毒，比 2 秒里跳的伤害；再互相打一下看谁也没清掉谁、旁边那只不受伤
+  R.cata = await page.evaluate(async () => {
+    const B = window.__B, { g } = B, st = g.combat.status, { FIRE_POISON } = await import('./src/config/elements.js'), o = {};
+    for (const w of g.weapons.owned.values()) w.update = () => {};
+    for (const rule of ['cata', 'burst']) {
+      FIRE_POISON.rule = rule;
+      g.enemies.releaseAll(); B.tick(20);
+      const a = B.foe(200, -300), b = B.foe(-200, -300), c = B.foe(200, 100), d = B.foe(240, 100);
+      B.tick();
+      for (const e of [a, b]) for (let i = 0; i < 4; i++) st.poisonStack(e, 10, 4, 10);
+      const layers0 = [a.poison, b.poison];
+      st.burn(a, 0.0001, 4);
+      const h = [a.hp, b.hp];
+      B.tick(60);
+      const drop = [h[0] - a.hp, h[1] - b.hp].map(Math.round);
+      st.poisonStack(a, 10, 4, 10); st.poisonStack(b, 10, 4, 10);
+      const layers = [a.poison - layers0[0], b.poison - layers0[1]];
+      for (let i = 0; i < 3; i++) st.poisonStack(c, 10, 4, 10);
+      const hd = d.hp;
+      g.combat.damage(c, 100, { element: 'fire', fx: 'fire' });
+      const afterFire = [c.poison, d.hp < hd];
+      st.burn(c, 1, 4); st.poisonStack(c, 10, 4, 10);
+      g.combat.damage(c, 100, { element: 'poison', fx: 'poison' });
+      o[rule] = { drop, layers, afterFire, both: [c.poison > 0, c.burnTime > 0], hurtNext: d.hp < hd };
+    }
+    return o;
+  });
+  const C = R.cata.cata, U = R.cata.burst;
+  A(Math.abs(C.drop[0] / C.drop[1] - 2) < 0.3 && C.layers.join() === '2,1', `催化：毒发作快一倍、叠层快一倍 ${JSON.stringify(C)}`);
+  A(C.afterFire[0] >= 3 && !C.hurtNext && C.both.every(Boolean), `催化：不清层、不清火、不炸旁边 ${JSON.stringify(C)}`);
+  A(Math.abs(U.drop[0] / U.drop[1] - 1) < 0.1 && U.layers.join() === '1,1' && U.hurtNext, `毒爆照旧 ${JSON.stringify(U)}`);
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));

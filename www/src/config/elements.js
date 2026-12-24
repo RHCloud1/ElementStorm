@@ -117,6 +117,11 @@ export const REACTIONS = {
   contagion: { name: '传染', css: CSS.poisonCore },                                   // 毒：中毒的敌人死亡时毒传给周围
 };
 
+// 火 × 毒怎么配合（ES-CATA-01，试，REVIEW）。负责人 12-24：「火和酸的配合效果其实就是加快反应速度 表现上来说还是增伤」。
+//   burst = 毒爆（现行）：引爆毒素，炸周围    cata = 催化（试）：不炸、不清层，着火的怪毒发作快 speed 倍、每次多叠 layers 层
+// 正式打用 rule 这一种；训练场的技能面板里能换着比，退出就换回来
+export const FIRE_POISON = { rule: 'burst', name: '催化', css: CSS.poisonCore, speed: 2, layers: 1 };
+
 // 材质（设计指导 D13 + Codex 评审 docs/design-review-d12-d14.md，负责人 2026-12-15 同意试做；ES-ACID-01）：
 // 元素仍叫「毒」（内部 poison 不变），伤害性质叫「酸性」，可叠状态叫「腐蚀」（原中毒层数，每层易伤 2% 照旧）。
 // 怪物配置 material: 'metal' → 按下表取材质默认倍率；怪物自己的 elementMul 有同元素的值时优先用自己的（不重复相乘）；Boss 仍有 0.5 下限。

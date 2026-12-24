@@ -1,7 +1,7 @@
 // 元素状态：灼烧(火) / 潮湿(水) / 寒冷叠层(冰) / 感电(电) / 冻结 / 中毒叠层(毒) / 眩晕(土)；另有控制状态 击飞（旋风）。
 // 负责：挂状态、每帧倒计时、灼烧跳伤害、算减速、敌人背后的状态色光（暗色剪影上着色看不出，改用背光）。
 // 敌人身上的字段在 enemy-manager.js 的 spawn() 里初始化。
-import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS, MATERIALS } from '../config/elements.js';
+import { STATUS, BURN_TICK, ELEMENTS, TRAITS, REACTIONS, MATERIALS, FIRE_POISON } from '../config/elements.js';
 import { Sound } from './sound.js';
 import { HEX } from '../config/palette.js';
 import { rand, fxRand } from '../core/rng.js';
@@ -15,6 +15,7 @@ const AIR_SPIN = 9;      // 浮空时的旋转速度
 const FROST_DECAY_DELAY = 1.5; // 冻结条多久没涨开始回落（秒）
 const FROST_DECAY = 0.5;       // 回落速度（冻结秒数 / 秒）
 const RESIST = { name: '抵抗', css: '#c8c4d8' };
+const hot = (e) => FIRE_POISON.rule === 'cata' && e.burnTime > 0; // 催化（ES-CATA-01）：着火的怪，毒发作快、叠层快
 const RUST = { name: '锈蚀', css: '#e0a070' }; // 金属 × 酸（ES-ACID-01）
 
 // 同时有多个状态时，背光显示优先级最高的那个
@@ -181,7 +182,7 @@ export class StatusSystem {
     this.origin(e, 'poison', e.poison > 0);
     if (this.combat.hitSrc) e.poisonSrc = this.combat.hitSrc; // 记账：中毒跳伤算给挂上它的技能
     e.poisonPer = Math.max(e.poisonPer, dpsPerStack);
-    e.poison = Math.min(maxStacks, e.poison + 1);
+    e.poison = Math.min(maxStacks, e.poison + 1 + (hot(e) ? FIRE_POISON.layers : 0));
     this.emit(e, 'poison');
     e.poisonTime = time;
     // 锈蚀（ES-ACID-01）：金属怪腐蚀叠到 rustStacks 层 → 锈蚀 rustTime 秒；持续命中只刷新
@@ -374,7 +375,7 @@ export class StatusSystem {
       // 中毒跳伤害（冒黑绿气泡）
       if (e.poisonTime > 0) {
         e.poisonTime -= dt;
-        e.poisonTick += dt;
+        e.poisonTick += hot(e) ? dt * FIRE_POISON.speed : dt;
         if (e.poisonTick >= STATUS.poisonTick) {
           e.poisonTick -= STATUS.poisonTick;
           combat.burst(e.x, e.y - e.radius * 0.2, HEX.poisonCore, 1, 'ember', { speed: 40, life: 600, scale: 0.6 });

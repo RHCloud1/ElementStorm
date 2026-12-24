@@ -19,6 +19,7 @@ import { TRAINING } from '../config/training.js';
 import { ENEMIES } from '../config/enemies.js';
 import { PULL } from '../config/pull.js';
 import { WEAPONS } from '../config/weapons.js';
+import { FIRE_POISON } from '../config/elements.js';
 
 const TOTAL = TRAINING.crowd.reduce((n, [, k]) => n + k, 0);
 const TURN = Math.PI * (3 - Math.sqrt(5)); // 黄金角：一圈圈铺开不扎堆
@@ -43,8 +44,8 @@ export class Training {
     for (const inst of gs.weapons.owned.values()) inst.destroy();
     gs.weapons.owned.clear();
     gs.weapons.starter = null;
-    const law = PULL.law, poison = WEAPONS.trail.pure, stack = poison.stack; // 技能面板里能换暗的吸力、毒沼的叠加规则，只在训练场里算数
-    gs.events.once('shutdown', () => { PULL.law = law; poison.stack = stack; });
+    const law = PULL.law, poison = WEAPONS.trail.pure, stack = poison.stack, rule = FIRE_POISON.rule; // 技能面板里能换暗的吸力、毒沼的叠加、火碰上毒的规则，只在训练场里算数
+    gs.events.once('shutdown', () => { PULL.law = law; poison.stack = stack; FIRE_POISON.rule = rule; });
     this.fill(true);
   }
 

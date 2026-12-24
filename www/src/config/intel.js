@@ -105,13 +105,14 @@ const cuts = (T, a, b) => [a, ...T.map((s) => s.time).filter((t) => t > a && t <
 // 这一类怪的一段：每秒总血量、总经验跟原来的表一样
 function cast(T, a, b, kind, types) {
   const I = INTEL[kind], thick = I.thick || 1;
+  if (I.calm) types = [...types, ['slime', types.reduce((n, [, w]) => n + w, 0) * I.calm, 1]]; // 掺平常的慢怪
   const mix = perSpawn(types);
   mix.hp *= thick;
   const flow = (t) => { const { s, rate } = at(T, t), o = perSpawn(s.types); return { hp: rate * o.hp, xp: o.xp / o.hp }; };
   const x = flow(a), y = flow(b - 0.01);
   return {
     time: a, span: b - a, rate: (x.hp * I.tough) / mix.hp, rateEnd: (y.hp * I.tough) / mix.hp, types,
-    intel: kind, fears: I, thick, spread: I.spread, xpMul: +(x.xp / I.tough / (mix.xp / mix.hp)).toFixed(3),
+    intel: kind, fears: I, thick, spread: I.spread, xpMul: +((x.xp * (I.xp || 1)) / I.tough / (mix.xp / mix.hp)).toFixed(3),
   };
 }
 

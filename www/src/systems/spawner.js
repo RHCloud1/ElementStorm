@@ -52,7 +52,7 @@ export class Spawner {
     this.dmgMul = enemyDmgMul(t);
     while (this.acc >= 1) {
       this.acc -= 1;
-      if (seg.fears && t < OPEN && this.enemies.count >= CROWD) continue; // 敌情的开局：场上够多了先不来
+      if (seg.fears && t < OPEN && this.enemies.count >= (seg.fears.crowd || CROWD)) continue; // 敌情的开局：场上够多了先不来
       this.spawnFrom(seg, hpMul);
     }
   }
