@@ -54,7 +54,12 @@ async function runOne(id, kind, seed, tweak) {
       base[id] = base[id] || T.map((L) => L.damage);
       T.forEach((L, i) => { const m = tweak.find(([k]) => k === `dmg${i + 1}`); if (base[id][i]) L.damage = base[id][i] * (m ? m[1] : 1); });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd)/.test(k)) INTEL[kind][k] = v;
+    const T = Object.fromEntries(tweak);
+    if (id === 'voidorb') { // 黑洞（ES-HOLE-01）：@near1= / @far= 换远近倍数
+      const { WEAPONS } = await import('./src/config/weapons.js'), W = WEAPONS.voidorb, h0 = (window.__hole0 = window.__hole0 || { far: W.hurtFar, near1: W.pureLevels[0].near });
+      W.hurtFar = T.far ?? h0.far; W.pureLevels[0].near = T.near1 ?? h0.near1;
+    }
+    if (kind !== 'base') for (const [k, v] of tweak) if (!/^(dmg|crowd|near1|far|brave|nopin|noroom|sink)/.test(k)) INTEL[kind][k] = v;
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -73,7 +78,7 @@ async function runOne(id, kind, seed, tweak) {
     sm.getScene('Menu').scene.start('Game', { stage, main: id });
   }, { id, kind, seed, stage: STAGE, tweak });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 30000 });
-  return page.evaluate(async ({ limit, id, bot, reach, crowd }) => {
+  return page.evaluate(async ({ limit, id, bot, reach, crowd, T }) => {
     const { isDasher } = await import('./src/config/intel.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.scene.pause();
@@ -84,6 +89,9 @@ async function runOne(id, kind, seed, tweak) {
     gs.settle = () => {};
     let dir = { x: 0, y: 0 };
     gs.inputCtl.getDirection = () => dir;
+    const H = gs.weapons.owned.get(id) && gs.weapons.owned.get(id).hole; // @sink= 换下沉速度；@nopin=1 抓住的照样走路；@noroom=1 抓住的照样占地方
+    if (H && T.sink) H.sink = T.sink;
+    if (H && (T.nopin || T.noroom)) { const s = H.suck.bind(H); H.suck = (dt, pull) => { s(dt, pull); for (const e of gs.enemies.list) { if (T.nopin) e.pin = false; if (T.noroom) e.roomTo = 2; } }; }
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
     let hurt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
@@ -105,7 +113,7 @@ async function runOne(id, kind, seed, tweak) {
       if (wait-- > 0) return dir;
       wait = 5;
       const near = [];
-      gs.enemies.pool.forEachActive((e) => { if (!e.dead && Math.abs(e.x - p.x) < 700 && Math.abs(e.y - p.y) < 800) near.push(e); });
+      gs.enemies.pool.forEachActive((e) => { if (!e.dead && !(T.brave && e.harmlessT > 0.05) && Math.abs(e.x - p.x) < 700 && Math.abs(e.y - p.y) < 800) near.push(e); }); // @brave=1：知道被抓住的怪不咬人，不绕着它们走
       const gems = [];
       gs.xp.pool.forEachActive((g) => { const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < 420) gems.push(g); });
       let best = 1e18, pickK = -1;
@@ -159,7 +167,7 @@ async function runOne(id, kind, seed, tweak) {
     }
     Math.random = window.__realRandom;
     return { firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
-  }, { limit: LIMIT, id, bot: BOT, reach: REACH[id] || 150, crowd: (tweak.find(([k]) => k === 'crowd') || [])[1] || 0 });
+  }, { limit: LIMIT, id, bot: BOT, reach: REACH[id] || 150, crowd: (tweak.find(([k]) => k === 'crowd') || [])[1] || 0, T: Object.fromEntries(tweak) });
 }
 
 const med = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
