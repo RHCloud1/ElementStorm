@@ -360,7 +360,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - Phaser 3.60+ 的 TileSprite：`tileSprite.texture` 是它自己生成的画布（键是 UUID），原贴图在 `displayTexture`。测试里读地面 / 雾用的贴图要读 `displayTexture.key`；`setTexture()` 照常可用。
 - Phaser 的 `removeInteractive()` 要到下一帧才真正移除，紧接着 `setInteractive()` 会被一起清掉。要换热区就直接改 `obj.input.hitArea` / `hitAreaCallback`。
 - Phaser 对 touchcancel 也发 pointerup（`pointer.wasCanceled = true`）。按钮成交前要检查它。
-- T-083 起光 / 暗 / 电 / 土的数值分两套：纯技能读 `WEAPONS[id].pureLevels` / `pure`（`inst.stats`、`inst.dv(key)`），融合照旧读 `levels` 和 def。改这四个技能的数值要先看清改哪套；测试里取射程等常数用 `inst.dv('range')`，不要直接读 `def.range`。
+- 数值分两套：没融合的技能读 `WEAPONS[id].pureLevels` / `pure`（`inst.stats`、`inst.dv(key)`），融合照旧读 `levels` 和 def。光 / 暗 / 电 / 土（T-083）和水 / 风 / 冰（ES-BAL-13）有自己的 `pureLevels`，毒只有 `pure.stack`（叠在一起算一团），火还是一套。改数值要先看清改哪套，`check-pure-tables.mjs` 守着：等级只升不降，改单元素时融合一个数都不能变；测试里取射程等常数用 `inst.dv('range')`，不要直接读 `def.range`。
 - T-082 冰狼冲刺（`e.dashing`）免疫被动控制：要让技能打断冲刺，调 `gs.enemies.behaviors.endDash(e, 原因)`，不要直接改 `bState`。
 - 升级界面（T-081）的控件都走 `LevelUpScene.bindTap`（同一指针按下抬起、滑出 / 移动 / 第二根手指作废、换层后 300 ms 内不收）。测试点控件读 `s.hits[id]`（游戏坐标中心 + 宽高：`card0` `more` `roll` `skip` `load` `undo` `row0` `back` `ok` `next` `block`），面板内容读 `s.sheet`（`kind` `rows` `ok` `desc` `after`），程序调用用 `choose / inspect / manage / openMore / back`。旧的 `toolButtons / setMode / useOn` 已删。
 - `waitForFunction` 的条件要能区分新旧状态：12-16 check-build 等共鸣文字时写成「包含'电'」，旧文字本来就有，等于没等。
