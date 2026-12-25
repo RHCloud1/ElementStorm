@@ -837,7 +837,6 @@ export class UpgradeSystem {
     if (this.extraMods) mods.push(...this.extraMods());
     if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
     if (this.potionMods) mods.push(...this.potionMods()); // 用技能点换的基础属性（ES-POTION-01，systems/potions.js）
-    if (this.wardMods) mods.push(...this.wardMods()); // 元素护体（ES-WARD-01，systems/resonance.js）
     this.player.recalc(mods);
   }
 }

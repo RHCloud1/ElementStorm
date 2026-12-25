@@ -30,7 +30,7 @@ export class ResonanceSystem {
     this.extra = {};    // 元素 -> 额外点（遗物 / 事件 / 符文以后用）
     this.kinds = 0;     // 身上有几种不同的元素（融合用掉的也算）
     this.ward = 0;      // 元素护体几层（config/resonance.js WARD）
-    this.onWard = null; // 层数变了 → 重算主角属性（GameScene 设置）
+    this.onWard = null; // 层数变了 → 写进主角、HUD 提示一句（GameScene 设置）
   }
 
   static elementsOf(inst) {
@@ -84,22 +84,32 @@ export class ResonanceSystem {
     }
   }
 
-  // 元素护体（ES-WARD-01）：数一遍身上有几种元素
+  /**
+   * 元素护体：数一遍身上有几种元素，换成主角少受的伤害和每秒回血（entities/player.js 读 player.ward）。
+   * @module M03
+   * @feature ES-WARD-01
+   * @owner Claude（主要开发者，直接推 main；数值 REVIEW）
+   * @status REVIEW
+   * @contract 一两种元素没有任何加成；融合用掉的元素照算；只在种数变化时更新；12-25 以前按老规则开的局没有；断愈时不回血
+   * @depends config/resonance WARD, entities/player.ward, M07/HudScene.showDiscovery, PauseScene
+   * @verify tools/test/check-ward.mjs
+   * @evidence docs/design-main-element.md 第七节
+   * @completed pending
+   */
   countKinds() {
-    const w = this.weapons, set = new Set(w.consumed);
+    const w = this.weapons, set = new Set(w.consumed), fresh = !this.kinds; // fresh：刚开局 / 刚读档，不用提示
     for (const inst of w.live()) for (const el of ResonanceSystem.elementsOf(inst)) set.add(el);
     this.kinds = set.size;
     const n = this.wardOff ? 0 : wardTier(this.kinds);
     if (n === this.ward) return;
-    const up = n > this.ward;
+    const up = n > this.ward && !fresh;
     this.ward = n;
     if (this.onWard) this.onWard(n, up);
   }
 
-  // 主角属性：少受伤、慢慢回血（排在最后，按最终的最大生命算）
-  wardMods() {
-    const n = this.ward;
-    return n ? [(s) => { s.takenMul *= 1 - WARD.dr * n; s.regen += s.maxHp * WARD.regen * n; }] : [];
+  // 例如 "受到的伤害 -24%，每秒回 2% 生命"
+  static wardText(n) {
+    return `受到的伤害 -${Math.round(WARD.dr * n * 100)}%，每秒回 ${+(WARD.regen * n * 100).toFixed(1)}% 生命`;
   }
 
   // HUD 文字，例如 "共鸣 火3 · 电1"（阶数从高到低）

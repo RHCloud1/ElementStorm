@@ -24,6 +24,7 @@ import { BossDirector } from '../systems/bosses.js';
 import { CoinSystem } from '../systems/coins.js';
 import { RelicSystem } from '../systems/relics.js';
 import { ResonanceSystem } from '../systems/resonance.js';
+import { WARD } from '../config/resonance.js';
 import { CodexTracker } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
@@ -170,8 +171,10 @@ export class GameScene extends Phaser.Scene {
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）、元素护体（ES-WARD-01）
-    this.upgrades.wardMods = () => this.resonance.wardMods();
-    this.resonance.onWard = () => this.upgrades.recalcPlayer();
+    this.resonance.onWard = (n, up) => {
+      this.player.ward = n ? { dr: WARD.dr * n, regen: WARD.regen * n } : null;
+      if (up && this.onDiscover) this.onDiscover(`元素护体 ${n} 层：${ResonanceSystem.wardText(n)}`);
+    };
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选
     this.upgrades.potionMods = () => this.potions.mods();

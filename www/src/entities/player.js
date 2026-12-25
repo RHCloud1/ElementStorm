@@ -30,6 +30,7 @@ export class Player {
     this.hp = this.stats.maxHp;
     this.invuln = 0;
     this.contactDR = 0;  // 碰撞（接触）伤害减免比例，由 土 · 岩盾 设置（0～1）
+    this.ward = null;    // 元素护体 { dr, regen }（ES-WARD-01，systems/resonance.js）：身上元素种类多时少受伤、慢慢回血
     this.alive = true;
     this.radius = PLAYER_BASE.radius;
     this.runX = 0;      // 最近半秒多往哪边跑（长度 0~1，站着或来回转接近 0）：刷怪避开这一边（systems/spawner.js）
@@ -90,7 +91,8 @@ export class Player {
     }
     this.syncVisuals();
 
-    if (this.stats.regen > 0) this.heal(this.stats.regen * dt);
+    const regen = this.stats.regen + (this.ward ? this.stats.maxHp * this.ward.regen : 0);
+    if (regen > 0) this.heal(regen * dt);
     this.updateShield(dt);
 
     if (this.invuln > 0) {
@@ -152,7 +154,7 @@ export class Player {
   // 分开记进 this.taken（设计指导 §6：分开统计弹伤与碰撞伤，避免误判岩盾）
   takeDamage(amount, kind = 'other') {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
-    amount *= this.stats.takenMul;
+    amount *= this.stats.takenMul * (this.ward ? 1 - this.ward.dr : 1);
     if (this.actGuard && (amount = this.actGuard(amount, kind)) <= 0) return false; // 主角按钮：火甲挡碰撞、反震减伤（systems/main-actives.js）
     // 角色能力（寒霜骑士的霜甲，systems/character.js）：抵挡这次伤害
     if (this.charAbsorb && this.charAbsorb(amount, kind)) {

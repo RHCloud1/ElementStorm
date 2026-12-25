@@ -24,6 +24,8 @@ import { HEX, CSS } from '../config/palette.js';
 import { SkillBar } from './SkillBar.js';
 import { skillLabel } from '../systems/ledger.js';
 import { PASSIVES } from '../config/upgrades.js';
+import { WARD, wardTier } from '../config/resonance.js';
+import { ResonanceSystem } from '../systems/resonance.js';
 import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
@@ -263,6 +265,8 @@ export class PauseScene extends Phaser.Scene {
   drawPassives(y, keep) {
     const gs = this.gs;
     const passives = [...gs.upgrades.passives];
+    if (gs.resonance && gs.resonance.ward) passives.unshift(['ward', gs.resonance.ward]); // 元素护体（ES-WARD-01）排在最前面，点开看说明
+    const nameOf = (id) => (id === 'ward' ? '元素护体' : PASSIVES[id].name);
     const relics = gs.relics ? gs.relics.owned.map((id) => RELICS[id].name) : [];
     const h = relics.length ? 112 : 80;
     const g = keep(this.add.graphics());
@@ -275,7 +279,7 @@ export class PauseScene extends Phaser.Scene {
     const pages = [[]];
     let x = X0 + 110;
     for (const p of passives) {
-      const wEst = (PASSIVES[p[0]].name.length * 25) + 70;
+      const wEst = (nameOf(p[0]).length * 25) + 70;
       if (x + wEst > maxX && pages[pages.length - 1].length) { pages.push([]); x = X0 + 110; }
       pages[pages.length - 1].push(p);
       x += wEst + 24;
@@ -285,7 +289,7 @@ export class PauseScene extends Phaser.Scene {
     x = X0 + 110;
     for (const [id, lv] of pages[this.passivePage] || []) {
       const on = this.selected === `passive:${id}`;
-      const t = keep(this.add.text(x, cy, PASSIVES[id].name, { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: on ? GOLD : '#e8eefc', padding: { y: 14 } }).setOrigin(0, 0.5));
+      const t = keep(this.add.text(x, cy, nameOf(id), { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: on ? GOLD : '#e8eefc', padding: { y: 14 } }).setOrigin(0, 0.5));
       const lt = keep(this.add.text(t.x + t.width + 8, cy + 2, `Lv.${lv}`, { fontFamily: FONT, fontSize: '20px', color: '#ffd788' }).setOrigin(0, 0.5));
       this.tap(t, () => this.select(`passive:${id}`));
       x = lt.x + lt.width + 26;
@@ -315,6 +319,10 @@ export class PauseScene extends Phaser.Scene {
     const w = gs.weapons;
     if (key.startsWith('passive:')) {
       const id = key.slice(8);
+      if (id === 'ward') {
+        const R = gs.resonance, more = R.ward < wardTier(WARD.max) ? `再多一种元素，再加一层（最多 ${wardTier(WARD.max)} 层）。` : '已经满层。';
+        return { title: '元素护体', tag: `${R.ward} 层 · ${R.kinds} 种元素`, desc: `身上有 ${WARD.from} 种以上不同的元素时自动生效，融合用掉的也算。现在${ResonanceSystem.wardText(R.ward)}。${more}`, none: '不用学，也不占升级' };
+      }
       const lv = gs.upgrades.passives.get(id) || 0;
       const p = PASSIVES[id];
       return { title: p.name, tag: `被动 · Lv.${lv}`, desc: p.levelDesc(lv), none: '被动加成不单独统计伤害' };
