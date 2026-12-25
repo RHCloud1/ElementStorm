@@ -91,7 +91,8 @@ async function device(name, { cloud = true, save = null } = {}) {
       Object.assign(window, { __S: Save, __C: Cloud, __P: AccountPanel });
       await Cloud.queue; // 启动时的核对
       window.__ES.registry.set('storm-entered', true); // 跳过标题
-      window.__ES.scene.getScene('Menu').scene.restart();
+      const m = window.__ES.scene.getScene('Menu');
+      await new Promise((ok) => { m.events.once('create', ok); m.scene.restart(); }); // 重开排在下一帧，不等的话后面看到的还是旧界面
     });
     await d.home();
   };
