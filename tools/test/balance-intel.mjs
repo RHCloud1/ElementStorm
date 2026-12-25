@@ -51,7 +51,7 @@ async function runOne(page, id, kind, seed, tweak) {
   await page.evaluate(async ({ id, kind, seed, stage, tweak }) => {
     const { Rng } = await import('./src/core/rng.js');
     const { Save } = await import('./src/systems/save.js');
-    const { applyIntel, INTEL, DASH } = await import('./src/config/intel.js');
+    const { applyIntel, applyTide, INTEL, DASH } = await import('./src/config/intel.js');
     if (tweak.some(([k]) => /^dmg\d$/.test(k))) { // 起始技能某一级的伤害临时乘一下（每局从原值算，不累乘）
       const { WEAPONS } = await import('./src/config/weapons.js');
       const T = WEAPONS[id].pureLevels || WEAPONS[id].levels, base = (window.__dmg0 = window.__dmg0 || {});
@@ -69,7 +69,7 @@ async function runOne(page, id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune|auto|mate|bosslog|pc)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune|auto|mate|bosslog|pc|tide)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     { // @rune=5：带三枚这一档的元素核心（1 白～5 橙），起始元素一枚 + 按种子轮的另外两种；不写 = 没带（ES-RUNE-01）
@@ -91,7 +91,8 @@ async function runOne(page, id, kind, seed, tweak) {
       Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       Rng.seed(seed * 0x9e3779b9);
       const r = proto.create.call(this, data);
-      this.spawner.table = applyIntel(stageAt(stage), kind === 'base' ? null : kind).spawn; // 换成这次要测的那一类
+      const st = applyIntel(stageAt(stage), kind === 'base' ? null : kind); // 换成这次要测的那一类
+      this.spawner.table = (kind === 'base' || T.tide === 0 ? st : applyTide(st)).spawn; // @tide=0：没有怪潮（ES-WAVE-01），同种子对照
       this.spawner.seg = null;
       return r;
     };
@@ -145,6 +146,11 @@ async function runOne(page, id, kind, seed, tweak) {
     };
     const rank = (c) => pre(c) || (c.kind === 'awaken' ? 0 : c.kind === 'fusion' || (c.pairs && (NEW || c.pairs.some((x) => x.kind === 'fusion'))) ? 1 : c.pairs ? 7 : c.kind === 'weapon' && c.id === id ? 2 : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'weapon' ? 4 : c.kind === 'affix' ? 5 : c.kind === 'spec' ? 7 : 6);
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
+    const cnt = { elites: 0, reacts: 0, fuse: 0, awake: 0, chains: [], peak: 0, ms: [0, 0, 0, 0], at: {} }; // 任务 / 连杀 / 怪潮用的数：精英、反应、融合、觉醒、每串连杀（≥ 20）、怪潮时最多几只、每帧耗时（怪潮前 60 秒 / 怪潮）
+    gs.bus.on('kill', (ev) => { if (ev.e.elite) cnt.elites++; });
+    gs.bus.on('reaction', () => cnt.reacts++);
+    gs.bus.on('chainEnd', (ev) => { if (ev.count >= 20) cnt.chains.push(ev.count); });
+    const tideTo = gs.stage.bosses[gs.stage.bosses.length - 1].at - 45, tideFrom = tideTo - 30;
     const afkBy = {};
     let hurt = 0, hurtAt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
@@ -223,7 +229,10 @@ async function runOne(page, id, kind, seed, tweak) {
         if (close ? c1 >= 3 : c2 >= 8 || boss) A.trigger();
       }
       gs.snapT = 1e9;
+      const w0 = performance.now();
       window.__gameUpdate.call(gs, 0, dt * 1000);
+      if (run.time > tideFrom - 60 && run.time < tideTo) { const i = run.time < tideFrom ? 0 : 2; cnt.ms[i] += performance.now() - w0; cnt.ms[i + 1]++; if (i) cnt.peak = Math.max(cnt.peak, gs.enemies.count); }
+      for (const [k, t] of [['a', tideFrom], ['b', tideTo], ['c', tideTo + 45]]) if (!cnt.at[k] && run.time >= t) cnt.at[k] = { kills: run.kills, lv: run.level, gold: run.gold, alive: gs.enemies.count, hurt: Math.round(hurt) };
       gs.cameras.main.preRender(); // 场景停着，镜头要自己推着跟主角走（按屏幕找怪的技能、屏幕外回收都看它）
       while (gs.relicPending > 0) { gs.relicPending--; const cards = gs.relics.offer(3); if (cards.length) gs.relics.add(cards[0].id); else gs.xp.pending++; }
       let guard = 0;
@@ -237,6 +246,7 @@ async function runOne(page, id, kind, seed, tweak) {
         if (T.whole === 1 && own.pairs) own = { ...own, pairs: [...own.pairs].sort((a, b) => (T.mate && !mated() ? (isMate(b) ? 1 : 0) - (isMate(a) ? 1 : 0) || spoil(a) - spoil(b) : 0) || order(a) - order(b)) }; // 能融合就不专精
         const card = pick(own);
         if (u.apply(card) !== false) gs.xp.pending--;
+        if (card.kind === 'fusion') cnt.fuse++; else if (card.kind === 'spec' || card.kind === 'awaken') cnt.awake++;
         if (T.whole) log.push([+run.time.toFixed(1), run.level, card.kind === 'weapon' ? (card.isNew ? 'new' : 'up') : card.kind, card.kind === 'fusion' ? card.fusion.key : card.id, ch.filter((c) => c.kind !== 'heal').length]);
       }
       gs.xp.pending = 0;
@@ -249,7 +259,7 @@ async function runOne(page, id, kind, seed, tweak) {
       for (const t of [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 420, 480]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
     }
     Math.random = window.__realRandom;
-    const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), last: gs.stage.bosses[gs.stage.bosses.length - 1].at, afk: T.afk, bossLeft: gs.bosses.boss ? +(gs.bosses.boss.hp / gs.bosses.boss.maxHp).toFixed(2) : null, bossId: gs.bosses.boss ? gs.bosses.boss.typeId : null, skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
+    const build = T.whole ? { log, cnt: { ...cnt, best: gs.bus.bestChain, bosses: run.bossKills, gold: run.gold }, won: !!run.victory, t: +run.time.toFixed(0), last: gs.stage.bosses[gs.stage.bosses.length - 1].at, afk: T.afk, bossLeft: gs.bosses.boss ? +(gs.bosses.boss.hp / gs.bosses.boss.maxHp).toFixed(2) : null, bossId: gs.bosses.boss ? gs.bosses.boss.typeId : null, skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
     for (const x of bossLog) for (const k in x.by) x.by[k] = Math.round(x.by[k]);
     return { build, bossLog: T.bosslog ? bossLog : undefined, firstLv, firstKill, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkBy, afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
   }, { limit: tweak.some(([k]) => k === 'whole') ? 900 : LIMIT, id, bot: BOT, reach: REACH[id] || 150, T: Object.fromEntries(tweak) });
