@@ -115,7 +115,7 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
   d.back = async ({ day = false, late = false } = {}) => {
     await page.evaluate(async ({ day, late }) => {
       const c = window.__C, m = window.__ES.scene.getScene('Menu');
-      if (day) c.st.day = '2000-1-1';
+      if (day) { c.st.day = '2000-1-1'; c.keep(); } // 存下来：后面重开页面也算过了一天
       if (day || late) c.triedAt = 0;
       await new Promise((ok) => { m.events.once('create', ok); m.scene.restart(); });
     }, { day, late });
