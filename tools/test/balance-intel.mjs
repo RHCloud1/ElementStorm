@@ -93,7 +93,7 @@ async function runOne(page, id, kind, seed, tweak) {
   }, { id, kind, seed, stage: STAGE, tweak });
   await page.waitForFunction(() => { const g = window.__ES?.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 1; }, null, { timeout: 60000 });
   return page.evaluate(async ({ limit, id, bot, reach, T }) => {
-    const { isDasher } = await import('./src/config/intel.js');
+    const { isDasher } = await import('./src/config/intel.js'), { WEAPONS } = await import('./src/config/weapons.js');
     const gs = window.__ES.scene.getScene('Game');
     gs.scene.pause();
     window.__ES.scene.getScene('Hud')?.scene.pause();
@@ -128,7 +128,15 @@ async function runOne(page, id, kind, seed, tweak) {
     const order = (x) => (!NEW ? (x.kind === 'fusion' ? 0 : 1) : x.kind === 'spec' ? (x.id === id ? 0 : 2) : [x.id, x.material].includes(id) ? 3 : 1); // 新规则：主角觉醒 > 不带主角的融合 > 别的觉醒 > 带主角的融合
     // @mate=voidorb：整局专门去凑「起始 + 这个技能」的融合：先学、先升它们两个，第一次融合就选这一对（T-102 真实首领战）
     const isMate = (x) => T.mate && x.kind === 'fusion' && [x.id, x.material].includes(id) && [x.id, x.material].includes(T.mate);
-    const pre = (c) => (!T.mate ? 0 : (c.pairs && c.pairs.some(isMate)) || isMate(c) ? -3 : c.kind === 'weapon' && [id, T.mate].includes(c.id) ? -2 : 0);
+    const mateKey = T.mate && [id, T.mate].map((k) => WEAPONS[k].mainElement || WEAPONS[k].element).sort().join('+');
+    const mated = () => [...gs.weapons.owned.values()].some((w) => w.fusion && w.fusion.key === mateKey);
+    const spoil = (x) => !isMate(x) && [x.id, x.material].some((k) => k === id || k === T.mate); // 会用掉这两个之一（觉醒，或者和别的融合）：没凑成之前不选
+    const pre = (c) => {
+      if (!T.mate || mated()) return 0;
+      if ((c.pairs && c.pairs.some(isMate)) || isMate(c)) return -3;
+      if (c.kind === 'weapon') return [id, T.mate].includes(c.id) ? -2 : 0;
+      return (c.pairs ? c.pairs.every(spoil) : ['spec', 'fusion', 'awaken'].includes(c.kind) && spoil(c)) ? 60 : 0;
+    };
     const rank = (c) => pre(c) || (c.kind === 'awaken' ? 0 : c.kind === 'fusion' || (c.pairs && (NEW || c.pairs.some((x) => x.kind === 'fusion'))) ? 1 : c.pairs ? 7 : c.kind === 'weapon' && c.id === id ? 2 : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'weapon' ? 4 : c.kind === 'affix' ? 5 : c.kind === 'spec' ? 7 : 6);
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
     const afkBy = {};
@@ -220,7 +228,7 @@ async function runOne(page, id, kind, seed, tweak) {
         let own = ch.find((c) => c.id === id) || ch[0]; // 起始技能自己的升级 / 专精 / 觉醒卡优先
         if (T.whole === 1) own = [...ch].sort((a, b) => rank(a) - rank(b))[0];
         if (T.whole === 2) own = ch[Math.floor(Math.random() * ch.length)];
-        if (T.whole === 1 && own.pairs) own = { ...own, pairs: [...own.pairs].sort((a, b) => (isMate(b) ? 1 : 0) - (isMate(a) ? 1 : 0) || order(a) - order(b)) }; // 能融合就不专精
+        if (T.whole === 1 && own.pairs) own = { ...own, pairs: [...own.pairs].sort((a, b) => (T.mate && !mated() ? (isMate(b) ? 1 : 0) - (isMate(a) ? 1 : 0) || spoil(a) - spoil(b) : 0) || order(a) - order(b)) }; // 能融合就不专精
         const card = pick(own);
         if (u.apply(card) !== false) gs.xp.pending--;
         if (T.whole) log.push([+run.time.toFixed(1), run.level, card.kind === 'weapon' ? (card.isNew ? 'new' : 'up') : card.kind, card.kind === 'fusion' ? card.fusion.key : card.id, ch.filter((c) => c.kind !== 'heal').length]);
