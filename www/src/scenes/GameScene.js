@@ -173,7 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）、元素护体（ES-WARD-01）
     this.resonance.onWard = (n, up) => {
       this.player.ward = n ? { dr: WARD.dr * n, regen: WARD.regen * n } : null;
-      if (up && this.onDiscover) this.onDiscover(`元素护体 ${n} 层：${ResonanceSystem.wardText(n)}`);
+      if (up && this.onDiscover) this.onDiscover(`元素护体 ${n} 层：${ResonanceSystem.wardText(n, this.player.stats.maxHp)}`);
     };
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选

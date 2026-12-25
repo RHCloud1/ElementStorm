@@ -16,6 +16,7 @@
  */
 import { RES_POINTS, RES_THRESHOLDS, RES_TIERS, RES_DMG_PER_TIER, WARD, wardTier } from '../config/resonance.js';
 import { elementOfSkill } from '../config/fusions.js';
+import { num } from '../core/num.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 
 const REFRESH = 0.25;
@@ -107,9 +108,9 @@ export class ResonanceSystem {
     if (this.onWard) this.onWard(n, up);
   }
 
-  // 例如 "受到的伤害 -24%，每秒回 2% 生命"
-  static wardText(n) {
-    return `受到的伤害 -${Math.round(WARD.dr * n * 100)}%，每秒回 ${+(WARD.regen * n * 100).toFixed(1)}% 生命`;
+  // 例如 "受到的伤害 -24%，每秒回 32 点生命"（回血写实际点数，不写带小数的百分比；maxHp = 现在的最大生命）
+  static wardText(n, maxHp) {
+    return `受到的伤害 -${Math.round(WARD.dr * n * 100)}%，每秒回 ${num(maxHp * WARD.regen * n)} 点生命`;
   }
 
   // HUD 文字，例如 "共鸣 火3 · 电1"（阶数从高到低）

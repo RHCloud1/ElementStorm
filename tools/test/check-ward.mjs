@@ -121,7 +121,7 @@ try {
   A(R.said.length === top && R.said.every((t, i) => t.startsWith(`元素护体 ${i + 1} 层`)), `每升一层提示一次：${JSON.stringify(R.said)}`);
   R.fused.forEach((x) => A(x.kinds === 6 && right(x, top), `融合用掉的元素照算：${JSON.stringify(x)}`));
   A(R.noHeal.healed === 0 && Math.abs(R.noHeal.lost - 100 * (1 - dr * top)) < 0.01, `断愈：不回血、减伤还在 ${JSON.stringify(R.noHeal)}`);
-  A(R.toast.w <= 700 && !/\.\d{2,}|NaN|undefined/.test(R.toast.text), `提示放得下：${JSON.stringify(R.toast)}`);
+  A(R.toast.w <= 700 && !/\d\.\d|NaN|undefined/.test(R.toast.text) && !R.said.some((t) => /\d\.\d/.test(t)), `提示放得下：${JSON.stringify(R.toast)}`);
   A(R.pause.has && R.pause.tag === `${top} 层 · 6 种元素` && !R.pause.truncated && R.pause.desc.includes('融合用掉的也算'), `暂停页写着护体：${JSON.stringify(R.pause)}`);
   A(R.back.kinds === 6 && right(R.back, top) && R.back.said === 0, `接着打：层数回来、不提示 ${JSON.stringify(R.back)}`);
   A(R.old.rules === 1 && R.old.ward === 0 && R.old.lost === 100 && R.old.healed === 0, `老规则的局没有护体 ${JSON.stringify(R.old)}`);

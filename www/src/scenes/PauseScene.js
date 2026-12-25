@@ -321,7 +321,7 @@ export class PauseScene extends Phaser.Scene {
       const id = key.slice(8);
       if (id === 'ward') {
         const R = gs.resonance, more = R.ward < wardTier(WARD.max) ? `再多一种元素，再加一层（最多 ${wardTier(WARD.max)} 层）。` : '已经满层。';
-        return { title: '元素护体', tag: `${R.ward} 层 · ${R.kinds} 种元素`, desc: `身上有 ${WARD.from} 种以上不同的元素时自动生效，融合用掉的也算。现在${ResonanceSystem.wardText(R.ward)}。${more}`, none: '不用学，也不占升级' };
+        return { title: '元素护体', tag: `${R.ward} 层 · ${R.kinds} 种元素`, desc: `身上有${WARD.from}种以上不同的元素就会生效，融合用掉的也算。\n现在：${ResonanceSystem.wardText(R.ward, gs.player.stats.maxHp)}。\n${more}`, none: '不用学，也不占升级' };
       }
       const lv = gs.upgrades.passives.get(id) || 0;
       const p = PASSIVES[id];
