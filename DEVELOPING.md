@@ -163,6 +163,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `perf.js` | 性能监控（ES-PERF-03）：`gs.perf.summary()`；测试版暂停菜单开 HUD 面板。性能相关的预算 / 降频 / 合并分别在 `reactions.areaOk`、`enemy-manager.update`（镜头外）、`combat.showNumber`（同一只怪 0.2 秒内合并）。 |
 | `settings.js` | 设置：特效强度（自动缩所有粒子数量）、震动、伤害数字；存在 `Save.data.settings`。要让别的效果也跟着特效强度变，读 `Settings.fxMul`。 |
 | `energy.js` / `farm.js` | 能量和每日材料（ES-FARM-01，数值在 `config/farm.js`）：`Energy.deal(n)` 给出这一关花多少能量、掉不掉碎片（`free` 今天第一次 ×2 / `first` 没通关过 / `paid` 花能量 / `none` 不够）；开局第一帧 `Energy.charge` 写进 `run.loot`；`Farm.onKill` 记精英 / 首领掉的，`Farm.settle` 通关才入账，`Farm.claim` 三星直接领。碎片存 `Save.data.shards`，研修 6 级以后用。 |
+| `runes.js` | 元素核心（ES-RUNE-01，词缀和数值在 `config/runes.js`，页面 `scenes/RuneScene.js`）：代码里叫 rune，`cores` 是风暴晶核，别混。开局 `Runes.begin` 抄一份带着的三枚进 `run.runes`（快照照旧），之后 `Runes.dmg / trait / card / main / mods` 都读这一份；中途换装不影响手上这局。加新词缀：`LINES` 加一项（三档整数 + 短句 + 长句；「学会以后」的基础属性写 `mod` 就行，别的自己找地方读 `Runes.sum`）。伤害和研修、力量天赋合计封顶 `RUNE.cap`。 |
 | `ledger.js` | 战斗记账：`combat.ledger` 记每次扣血的有效 / 溢出伤害、来源技能、击杀、反应次数；结算战报（`GameScene.battleReport()`）和平衡脚本读它。新写的伤害路径如果在 `combat.hit` 之外（比如定时器里的击飞落地），要把来源传进去（`opts.src` 或 `status.knockup(…, src)`），否则会记成「某元素·其他」。 |
 | `combat.js` | **所有伤害的唯一入口**。`hit(e, amount, opts)` 依次处理：元素 → 暴击 → 反应 → `damage()`（抗性、环境、易伤）→ 特性 → 飘字。还提供特效工具：`bolt()`（闪电，自带音效）、`flash()`、`emitter(tex, color, cfg)`、冲击波。 |
 | `status.js` / `reactions.js` / `traits.js` / `buildup.js` | 依次是：元素状态（灼烧、潮湿、寒冷、冻结、感电、中毒、眩晕、击飞）、8 种反应、命中特性（土的眩晕乘 `traits.stunMul`）、累积条满了触发的效果。 |
