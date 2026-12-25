@@ -3,7 +3,7 @@
 //   - 没通关过的关一直免费；每张图每天第一次通关碎片 ×2 并用掉当天免费（普通和噩梦共用）；之后每次 10 点能量、碎片 ×1；能量不够照样能打、不掉碎片，说明当天只弹一次
 //   - 战败 / 放弃不带走碎片、不算用掉免费次数；通关才入账；续战无尽、每日挑战、独立无尽、训练场不掉
 //   - 掉落：精英两种元素轮流、中途首领各一份、关底算在通关里；碎片飞到身上 HUD 才加；灾变加成
-//   - 换日重置、时钟回拨不多给、跨零点的旧局算昨天的；三星直接领（底数 ×2，一天一次，全部领取）；领过以后手上那局按一倍算；快照续局
+//   - 换日重置、时钟回拨不多给（回拨着打也只有一次）、跨零点的旧局算昨天的；三星直接领（底数 ×2，一天一次，全部领取）；领过以后手上那局按一倍算；快照续局
 //   - 研修：Lv6～15 用自己的碎片，不够不扣
 //   截图 farm-home / farm-panel / farm-hud / farm-win / farm-lose / farm-short / farm-study / farm-study-detail / farm-stages.png
 // 用法（CI：tools/test/ci.sh）：node check-farm.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
@@ -87,6 +87,7 @@ try {
     window.__S = (await import('./src/systems/save.js')).Save; window.__E = (await import('./src/systems/energy.js')).Energy; window.__F = (await import('./src/systems/farm.js')).Farm;
     window.__now = new Date(2026, 11, 24, 12).getTime();
     window.__E.clock = () => window.__now;
+    window.__S.data.energy = null; // 从假日期重新记：进页面时已经按真实日期记过一次，真实日期晚于假日期就成了「时间往回拨」
     window.__ES.registry.set('storm-entered', true);
     window.__S.data.gold = 5000;
   });
@@ -159,6 +160,12 @@ try {
     return r;
   });
   A(R.days.today === 'free' && R.days.after === 'paid' && R.days.back === 'paid' && R.days.backUse === false && R.days.next === 'free', `换日、回拨 ${JSON.stringify(R.days)}`);
+  // 手机时间往回拨一天再打：今天的免费照样只有一次（以前会被当成昨天开的局，×2 能一直刷）
+  await page.evaluate(() => { window.__E.daily(); window.__now -= 864e5; });
+  g = await go(2);
+  const wb = await win();
+  R.back = await page.evaluate(() => { const r = { again: window.__E.deal(2).why }; window.__now += 2 * 864e5; r.next = window.__E.deal(2).why; return r; });
+  A(g.loot.why === 'free' && wb.used[1] === 1 && R.back.again === 'paid' && R.back.next === 'free', `回拨后免费只有一次 ${JSON.stringify([g.loot, wb.used, R.back])}`);
   g = await go(2);
   await kill(2);
   const before = await page.evaluate(async () => {
