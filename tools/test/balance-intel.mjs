@@ -121,7 +121,7 @@ async function runOne(page, id, kind, seed, tweak) {
       Object.assign(WARD, { dr: T.wdr || 0, regen: T.wreg || 0, from: T.wfrom || WARD.from });
     }
     if (T.afk && T.afk < 1) T.afk *= gs.stage.bosses[gs.stage.bosses.length - 1].at; // @afk=0.75 = 关底首领出场时间的 75%
-    if (T.auto) gs.xp.auto = Object.values((await import('./src/config/characters.js')).CHARACTERS).map((c) => c.fly || Object.values(c).find((v) => v && v.fly)?.fly).find(Boolean); // @auto=1：经验一掉就飞过来，把「打不动」和「捡不到」分开（机器人一直往外绕，远处掉的捡不到）
+    if (T.auto) gs.xp.auto = Object.values((await import('./src/config/characters.js')).CHARACTERS).map((c) => c.fly || Object.values(c).find((v) => v && v.fly)?.fly).find(Boolean); // @auto=1：经验一掉就飞过来（@auto=30 = 只有前 30 秒），把「打不动」和「捡不到」分开（机器人一直往外绕，远处掉的捡不到）
     if (T.rules) gs.setRules(T.rules); // @rules=1：12-24 以前的规则（两档觉醒、起始不能融合、没有按钮），和新规则（ES-MAIN-01）同种子对照
     if (T.btn === 0) gs.actives.setMain(null); // @btn=0：不用主角按钮
     const A = gs.actives, NEW = gs.run.rules === 2;
@@ -218,6 +218,7 @@ async function runOne(page, id, kind, seed, tweak) {
       if (!idle && gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
       let n = 0;
       gs.enemies.pool.forEachActive((e) => { if (e.dead) return; if (run.time < 90) aliveHp += e.hp; if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
+      if (T.auto > 1 && run.time > T.auto) gs.xp.auto = null;
       if (firstKill === null && run.kills > 0) firstKill = +run.time.toFixed(1);
       near += n; frames++;
       for (const t of [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 420, 480]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
