@@ -34,6 +34,10 @@ const start = async (data) => {
     window.__ES.loop.wake();
     window.__ES.scene.getScenes(true).find((s) => s.sys.settings.key !== 'Hud').scene.start('Game', data);
   }, data);
+  if (data.training) { // 训练场一进来先开技能面板、战斗停着：关掉面板再接着
+    await page.waitForFunction(() => window.__ES.scene.getScene('Debug')?.sys.isActive(), null, { timeout: 20000, polling: 100 });
+    await page.evaluate(() => { window.__ES.scene.stop('Debug'); window.__ES.scene.resume('Game'); });
+  }
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && !g.weapons.__old && g.shards && window.__ES.scene.getScene('Hud')?.sys.isActive(); }, null, { timeout: 20000, polling: 100 });
   return page.evaluate(() => {
     const game = window.__ES, gs = game.scene.getScene('Game');
