@@ -14,7 +14,7 @@
  * @evidence pending
  * @completed pending
  */
-import { RES_POINTS, RES_THRESHOLDS, RES_TIERS, RES_DMG_PER_TIER } from '../config/resonance.js';
+import { RES_POINTS, RES_THRESHOLDS, RES_TIERS, RES_DMG_PER_TIER, WARD, wardTier } from '../config/resonance.js';
 import { elementOfSkill } from '../config/fusions.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 
@@ -28,6 +28,9 @@ export class ResonanceSystem {
     this.sig = '';
     this.t = 0;
     this.extra = {};    // 元素 -> 额外点（遗物 / 事件 / 符文以后用）
+    this.kinds = 0;     // 身上有几种不同的元素（融合用掉的也算）
+    this.ward = 0;      // 元素护体几层（config/resonance.js WARD）
+    this.onWard = null; // 层数变了 → 重算主角属性（GameScene 设置）
   }
 
   static elementsOf(inst) {
@@ -66,6 +69,7 @@ export class ResonanceSystem {
     if (w.kept) { const el = elementOfSkill(w.kept.def); pts[el] = (pts[el] || 0) + RES_POINTS.starter - RES_POINTS.skill; } // 主角融合掉了：主角元素多的那一点还在
     for (const [el, n] of Object.entries(this.extra)) pts[el] = (pts[el] || 0) + n;
     this.points = pts;
+    this.countKinds();
     this.tiers = {};
     for (const [el, p] of Object.entries(pts)) this.tiers[el] = RES_THRESHOLDS.filter((t) => p >= t).length;
     for (const inst of w.live()) {
@@ -78,6 +82,24 @@ export class ResonanceSystem {
       if (table) for (let i = 0; i < best; i++) if (table[i] && table[i].mods) mods = { ...(mods || {}), ...table[i].mods };
       inst.resMods = mods;
     }
+  }
+
+  // 元素护体（ES-WARD-01）：数一遍身上有几种元素
+  countKinds() {
+    const w = this.weapons, set = new Set(w.consumed);
+    for (const inst of w.live()) for (const el of ResonanceSystem.elementsOf(inst)) set.add(el);
+    this.kinds = set.size;
+    const n = this.wardOff ? 0 : wardTier(this.kinds);
+    if (n === this.ward) return;
+    const up = n > this.ward;
+    this.ward = n;
+    if (this.onWard) this.onWard(n, up);
+  }
+
+  // 主角属性：少受伤、慢慢回血（排在最后，按最终的最大生命算）
+  wardMods() {
+    const n = this.ward;
+    return n ? [(s) => { s.takenMul *= 1 - WARD.dr * n; s.regen += s.maxHp * WARD.regen * n; }] : [];
   }
 
   // HUD 文字，例如 "共鸣 火3 · 电1"（阶数从高到低）

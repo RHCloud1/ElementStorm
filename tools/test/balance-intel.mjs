@@ -63,7 +63,7 @@ async function runOne(page, id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -106,6 +106,10 @@ async function runOne(page, id, kind, seed, tweak) {
     const log = [], stop = T.whole ? gs.stage.bosses[gs.stage.bosses.length - 1].at + 180 : limit;
     if (T.whole && !T.mortal) gs.player.immortal = true; // @mortal=1：会死
     // @afk=240：前 240 秒照常打（不会死），之后站着不动、不按按钮、不喝血，看成型的整套能不能挂机（负责人 12-25）
+    if (T.wdr !== undefined || T.wreg !== undefined) { // @wdr=0.06@wreg=0.005：元素护体每种减伤 / 每秒回血（config/resonance.js WARD）；都写 0 = 没有护体
+      const { WARD } = await import('./src/config/resonance.js');
+      Object.assign(WARD, { dr: T.wdr || 0, regen: T.wreg || 0, from: T.wfrom || WARD.from });
+    }
     if (T.afk && T.afk < 1) T.afk *= gs.stage.bosses[gs.stage.bosses.length - 1].at; // @afk=0.75 = 关底首领出场时间的 75%
     if (T.rules) gs.setRules(T.rules); // @rules=1：12-24 以前的规则（两档觉醒、起始不能融合、没有按钮），和新规则（ES-MAIN-01）同种子对照
     if (T.btn === 0) gs.actives.setMain(null); // @btn=0：不用主角按钮

@@ -169,7 +169,9 @@ export class GameScene extends Phaser.Scene {
     this.player.noHeal = this.calamity.noHeal;          // 灾变「断愈」
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
-    this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
+    this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）、元素护体（ES-WARD-01）
+    this.upgrades.wardMods = () => this.resonance.wardMods();
+    this.resonance.onWard = () => this.upgrades.recalcPlayer();
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选
     this.upgrades.potionMods = () => this.potions.mods();
@@ -255,6 +257,7 @@ export class GameScene extends Phaser.Scene {
   // 1 = 12-24 以前开的局（起始两档觉醒、专精另算、没有主角按钮），2 = 主角按钮 + 觉醒合并（ES-MAIN-01）。续局按开局时的规则打完
   setRules(n) {
     this.run.rules = n;
+    this.resonance.wardOff = n < 2; // 12-25 以前按老规则开的局没有元素护体
     this.actives.setMain(n >= 2 && !this.trainArg ? this.mainWeapon : null); // 训练场在技能面板里挑按钮
   }
 
