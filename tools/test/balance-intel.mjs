@@ -63,7 +63,7 @@ async function runOne(page, id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune|auto)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     { // @rune=5：带三枚这一档的元素核心（1 白～5 橙），起始元素一枚 + 按种子轮的另外两种；不写 = 没带（ES-RUNE-01）
@@ -121,6 +121,7 @@ async function runOne(page, id, kind, seed, tweak) {
       Object.assign(WARD, { dr: T.wdr || 0, regen: T.wreg || 0, from: T.wfrom || WARD.from });
     }
     if (T.afk && T.afk < 1) T.afk *= gs.stage.bosses[gs.stage.bosses.length - 1].at; // @afk=0.75 = 关底首领出场时间的 75%
+    if (T.auto) gs.xp.auto = Object.values((await import('./src/config/characters.js')).CHARACTERS).map((c) => c.fly || Object.values(c).find((v) => v && v.fly)?.fly).find(Boolean); // @auto=1：经验一掉就飞过来，把「打不动」和「捡不到」分开（机器人一直往外绕，远处掉的捡不到）
     if (T.rules) gs.setRules(T.rules); // @rules=1：12-24 以前的规则（两档觉醒、起始不能融合、没有按钮），和新规则（ES-MAIN-01）同种子对照
     if (T.btn === 0) gs.actives.setMain(null); // @btn=0：不用主角按钮
     const A = gs.actives, NEW = gs.run.rules === 2;
@@ -140,7 +141,7 @@ async function runOne(page, id, kind, seed, tweak) {
     } return ok; };
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
-    let dealt = 0, xpOut = 0, firstLv = null;
+    let dealt = 0, xpOut = 0, firstLv = null, firstKill = null; // firstKill：第几秒打死第一只
     gs.combat.onKill((e) => { xpOut += e.xpValue || 0; });
     const dmg = gs.combat.damage.bind(gs.combat);
     gs.combat.damage = (e, v, o) => { const h0 = Math.max(0, e.hp); const r = dmg(e, v, o); dealt += Math.max(0, h0 - Math.max(0, e.hp)); return r; };
@@ -217,12 +218,13 @@ async function runOne(page, id, kind, seed, tweak) {
       if (!idle && gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
       let n = 0;
       gs.enemies.pool.forEachActive((e) => { if (e.dead) return; if (run.time < 90) aliveHp += e.hp; if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
+      if (firstKill === null && run.kills > 0) firstKill = +run.time.toFixed(1);
       near += n; frames++;
       for (const t of [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 420, 480]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
     }
     Math.random = window.__realRandom;
     const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), last: gs.stage.bosses[gs.stage.bosses.length - 1].at, afk: T.afk, bossLeft: gs.bosses.boss ? +(gs.bosses.boss.hp / gs.bosses.boss.maxHp).toFixed(2) : null, bossId: gs.bosses.boss ? gs.bosses.boss.typeId : null, skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
-    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkBy, afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
+    return { build, firstLv, firstKill, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkBy, afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
   }, { limit: tweak.some(([k]) => k === 'whole') ? 900 : LIMIT, id, bot: BOT, reach: REACH[id] || 150, T: Object.fromEntries(tweak) });
 }
 
