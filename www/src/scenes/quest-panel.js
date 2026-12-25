@@ -45,14 +45,14 @@ export function questPanel(s) {
     const t = text(s, -292, -18, name, 25, got ? CSS.uiDim : CSS.uiText, true).setOrigin(0, 0.5);
     c.add(t);
     if (desc) c.add(fit(text(s, -292 + t.width + 14, -17, desc, 20, got ? CSS.uiDim : '#c9d6ee').setOrigin(0, 0.5), 330 - t.width));
-    const g = s.add.graphics(), W = 210, k = Math.max(0, Math.min(1, now / need));
+    const g = s.add.graphics(), W = 186, k = Math.max(0, Math.min(1, now / need));
     g.fillStyle(0x0a1020, 1).fillRoundedRect(-292, 12, W, 14, 7);
     if (k > 0.03) g.fillStyle(now >= need ? 0x6fd6a0 : 0x5cc8ff, got ? 0.5 : 1).fillRoundedRect(-292, 12, W * k, 14, 7);
     const num = (n) => (time ? formatTime(n) : String(n));
     c.add([g, text(s, -292 + W + 12, 19, `${num(now)} / ${num(need)}`, 18, CSS.uiDim).setOrigin(0, 0.5)]);
     const dim = got ? 0.5 : 1;
-    if (gold) c.add([s.add.image(92, 0, 'coin').setDisplaySize(30, 30).setAlpha(dim), text(s, 112, 0, String(gold), 25, CSS.gold, true).setOrigin(0, 0.5).setAlpha(dim)]);
-    else c.add([s.add.image(92, 0, runeTex(s, 'fire', 4)).setDisplaySize(46, 46).setAlpha(dim), text(s, 118, 0, `×${DAILY_QUEST.cores}`, 25, '#c9b8ff', true).setOrigin(0, 0.5).setAlpha(dim)]);
+    if (gold) c.add([s.add.image(98, 0, 'coin').setDisplaySize(30, 30).setAlpha(dim), text(s, 118, 0, String(gold), 25, CSS.gold, true).setOrigin(0, 0.5).setAlpha(dim)]);
+    else c.add([s.add.image(98, 0, runeTex(s, 'fire', 4)).setDisplaySize(46, 46).setAlpha(dim), text(s, 124, 0, `×${DAILY_QUEST.cores}`, 25, '#c9b8ff', true).setOrigin(0, 0.5).setAlpha(dim)]);
     let btn = null;
     if (can) {
       btn = darkButton(s, 240, 0, 116, 60, '领取', { size: 26 });

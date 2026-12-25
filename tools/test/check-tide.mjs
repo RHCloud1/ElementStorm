@@ -114,15 +114,17 @@ try {
     gs.run.time = gs.stage.tide[0] - 1;
     gs.spawner.seg = null;
     gs.enemies.releaseAll();
+    if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; } // 开局横幅别挡着截图
     let peak = 0, dash = 0, fears = 0, n0 = 0;
-    for (let i = 0; i < 30 * 32; i++) {
+    while (gs.run.time < gs.stage.tide[1] - 0.1) {
       step(1);
+      const i = Math.round((gs.run.time - gs.stage.tide[0] + 1) * 30);
       if (i === 60) n0 = gs.enemies.count;
       peak = Math.max(peak, gs.enemies.count);
       if (gs.run.time > gs.stage.tide[0] + 1 && gs.run.time < gs.stage.tide[1]) for (const e of gs.enemies.list) { if (I.isDasher(e.typeId)) dash++; if (e.fears) fears++; }
       if (i === 30 * 9) window.__mid = gs.enemies.count;
     }
-    return { said, crowd: I.TIDE.crowd, peak, dash, fears, n0, mid: window.__mid, t: gs.run.time };
+    return { said, crowd: I.TIDE.crowd, peak, dash, fears, n0, mid: window.__mid, t: gs.run.time, seen: gs.enemies.list.filter((e) => !e.dead && Math.abs(e.x - gs.player.x) < 380 && Math.abs(e.y - gs.player.y) < 660).length, dist: gs.enemies.list.map((e) => Math.round(Math.hypot(e.x - gs.player.x, e.y - gs.player.y))).sort((a, b) => a - b).filter((_, k) => k % 20 === 0) };
   });
   A(R.run.said.filter((s) => /^怪潮来了/.test(s)).length === 1, `弹一次怪潮提示 ${JSON.stringify(R.run.said)}`);
   A(R.run.peak >= 120 && R.run.peak <= R.run.crowd + 8 && !R.run.dash && !R.run.fears, `场上数量、怪种 ${JSON.stringify(R.run)}`);
