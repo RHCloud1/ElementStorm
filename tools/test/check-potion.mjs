@@ -106,7 +106,8 @@ try {
     const got = p.hp - h0;
     g.xp.pending += 2; // 再加两次（宝箱的免费升级也走这里）
     let paused = false;
-    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 40)); paused = paused || sc.isPaused('Game') || sc.isActive('LevelUp'); }
+    // 看够 12 帧（只等固定时间的话，测试机忙时可能一帧都没过，按钮还没来得及画出来）
+    for (const f = window.__ES.loop.frame, t = Date.now(); window.__ES.loop.frame < f + 12 && Date.now() - t < 30000;) { await new Promise((r) => setTimeout(r, 40)); paused = paused || sc.isPaused('Game') || sc.isActive('LevelUp'); }
     return { got, heal, paused, tips: sc.getScene('Hud').discoverQueue.length };
   });
   Object.assign(R.stored, await look());
