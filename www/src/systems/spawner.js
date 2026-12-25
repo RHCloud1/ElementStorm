@@ -53,6 +53,7 @@ export class Spawner {
     while (this.acc >= 1) {
       this.acc -= 1;
       if (seg.fears && t < OPEN && this.enemies.count >= (seg.fears.crowd || CROWD)) continue; // 敌情的开局：场上够多了先不来
+      if (seg.crowd && this.enemies.count >= seg.crowd) continue; // 怪潮（ES-WAVE-01）
       this.spawnFrom(seg, hpMul);
     }
   }
@@ -133,7 +134,7 @@ export class Spawner {
   spawnFrom(seg, hpMul) {
     let typeId = this.draw(seg);
     // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）；敌情那几段自己定怪种，不混
-    if (!seg.intel && this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
+    if (!seg.intel && !seg.crowd && this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
     else if (this.press) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
     const squad = seg.types.find(([id]) => id === typeId)?.[2]; // 敌情：一队几只
     let n = squad || ENEMIES[typeId].group || 1;
@@ -151,8 +152,8 @@ export class Spawner {
       const ox = line ? (flat ? k : 0) : n > 1 ? randRange(-wide, wide) : 0;
       const oy = line ? (flat ? 0 : k) : n > 1 ? randRange(-wide, wide) : 0;
       const e = this.enemies.spawn(typeId, pt.x + ox, pt.y + oy, hpMul * (seg.thick || 1), this.dmgMul || 1);
-      if (!e || !seg.fears) continue;
-      e.fears = seg.fears;                   // 敌情：怕哪几种元素（combat.damage × weak）
+      if (!e) continue;
+      if (seg.fears) e.fears = seg.fears;    // 敌情：怕哪几种元素（combat.damage × weak）
       if (seg.xpMul) e.xpValue *= seg.xpMul; // 换了怪，给的总经验不变
       if (seg.thick > 1) { e.sizeMul = THICK_SIZE; e.radius *= THICK_SIZE; }
     }

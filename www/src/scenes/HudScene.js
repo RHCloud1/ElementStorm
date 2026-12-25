@@ -83,6 +83,8 @@ function fitText(t, maxW) {
   t.setScale(1);
   if (t.width > maxW) t.setScale(maxW / t.width);
 }
+// 连杀提示：从第几个开始显示、到哪一档变什么颜色（到档时数字弹一下）
+const STREAK = [[20, '#f2f5ff'], [50, '#ffe08a'], [100, '#ffb84d'], [300, '#ff8a5c'], [500, '#ff6f91'], [1000, '#cf9bff']];
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
@@ -182,6 +184,7 @@ export class HudScene extends Phaser.Scene {
     this.endlessText = this.add.text(GAME_WIDTH - 24, SKILL_Y + (OLD_SKILL_ROW ? 34 : -10) + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd28a' })
       .setOrigin(1, 0).setStroke(CSS.void, 4).setVisible(false);
     this.endlessShown = '';
+    this.makeStreak();
 
 
     // 玩家脚下血条
@@ -359,6 +362,46 @@ export class HudScene extends Phaser.Scene {
   updateTraining(t) {
     const str = this.gs.weapons.owned.size ? `每秒伤害 ${Math.round(t.dps * NUM_SCALE)}` : '点右上角「技」选技能';
     if (str !== this.dpsText.text) this.dpsText.setText(str);
+  }
+
+  /**
+   * 连杀提示（设计指导 §2 支柱「爽感」的缺口）：屏幕左边写现在连着杀了多少，断了就淡出。数字是战斗总线本来就在记的（结算页「最高连锁击杀」同一个数）。
+   * @module M07
+   * @feature ES-STREAK-01
+   * @owner Claude（主要开发者，直接推 main；外观 Codex）
+   * @status REVIEW
+   * @contract 只读 gs.bus.chain，不改战斗；少于 STREAK[0] 不显示；断了 0.6 秒内淡出
+   * @depends M13/events（chain）
+   * @verify tools/test/check-tide.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  makeStreak() {
+    const label = this.add.text(0, 0, '连杀', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#d8e0f2' }).setOrigin(0, 1).setStroke(CSS.void, 4);
+    this.streakNum = this.add.text(0, 24, '', { fontFamily: FONT, fontSize: '44px', fontStyle: 'bold', color: STREAK[0][1] }).setOrigin(0, 0.5).setStroke(CSS.void, 6);
+    this.streak = this.add.container(24, 440 + this.topDy, [label, this.streakNum]).setAlpha(0);
+    this.streakN = 0;
+    this.streakTier = -1;
+    this.streakPop = 0;
+  }
+
+  updateStreak(dt) {
+    const n = this.gs.bus ? this.gs.bus.chain : 0;
+    if (n >= STREAK[0][0]) {
+      if (n !== this.streakN) {
+        let tier = 0;
+        while (tier + 1 < STREAK.length && n >= STREAK[tier + 1][0]) tier++;
+        if (n < this.streakN) this.streakTier = -1; // 断过，重新数
+        this.streakPop = tier > this.streakTier && tier > 0 ? 0.6 : Math.max(this.streakPop, 0.12);
+        if (tier !== this.streakTier) this.streakNum.setColor(STREAK[tier][1]);
+        this.streakTier = tier;
+        this.streakN = n;
+        this.streakNum.setText(String(n));
+      }
+      this.streak.setAlpha(1);
+    } else if (this.streak.alpha > 0) this.streak.setAlpha(Math.max(0, this.streak.alpha - dt / 0.6));
+    if (this.streakPop > 0) this.streakPop = Math.max(0, this.streakPop - dt * 2.4);
+    this.streakNum.setScale(1 + this.streakPop);
   }
 
   updateShards(run) {
@@ -586,6 +629,7 @@ export class HudScene extends Phaser.Scene {
     if (gs.resonance && this.resSig !== gs.resonance.sig) { this.resSig = gs.resonance.sig; this.resText.setText(gs.resonance.tiersText()); }
     this.updateEndlessLine(run);
     this.updateShards(run);
+    this.updateStreak(deltaMs / 1000);
     if (gs.training) this.updateTraining(gs.training);
 
     this.updateSkills(gs.weapons);

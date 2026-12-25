@@ -52,7 +52,7 @@ import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
 import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
-import { INTEL, applyIntel, intelFor } from '../config/intel.js';
+import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
@@ -104,6 +104,7 @@ export class GameScene extends Phaser.Scene {
     // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
     const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
     this.stage = applyIntel(this.stage, intel);
+    if (intel) this.stage = applyTide(this.stage); // 怪潮（ES-WAVE-01）：和敌情一样只有主线有，第 1 关第一次通关前没有
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
@@ -154,7 +155,7 @@ export class GameScene extends Phaser.Scene {
     this.spawner.table = this.stage.spawn;
     this.spawner.rateMul = this.stage.spawnMul * this.calamity.spawnMul;
     this.spawner.metalShare = this.stageN >= METAL.fromStage ? METAL.share : 0; // 金属怪混入（ES-ACID-01）
-    this.spawner.onWave = (id) => this.onDiscover(`${INTEL[id].name}来了：${INTEL[id].desc}`); // 中段那一波
+    this.spawner.onWave = (id) => { const w = id === 'tide' ? TIDE : INTEL[id]; this.onDiscover(`${w.name}来了：${w.desc}`); }; // 中段那一波、关底前的怪潮
     this.behaviors = new Behaviors(this, this.player, this.combat);
     this.enemies.behaviors = this.behaviors;
     this.enemies.buildup = this.combat.buildup;

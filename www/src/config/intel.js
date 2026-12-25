@@ -82,7 +82,7 @@ function perSpawn(types) {
 function at(T, t) {
   let i = 0;
   while (i + 1 < T.length && T[i + 1].time <= t) i++;
-  const s = T[i], span = T[i + 1] ? T[i + 1].time - s.time : 300;
+  const s = T[i], span = s.span || (T[i + 1] ? T[i + 1].time - s.time : 300);
   return { s, end: s.time + span, rate: s.rate + (s.rateEnd - s.rate) * Math.min(1, (t - s.time) / span) };
 }
 
@@ -94,7 +94,7 @@ function own(T, a, b) {
     const last = s === T[T.length - 1], stop = last ? b : Math.min(b, end);
     const full = Math.max(1, end - t); // 最后一段照旧 300 秒爬到顶
     const k = Number.isFinite(stop) ? Math.min(1, (stop - t) / full) : 1;
-    out.push({ time: t, span: Number.isFinite(stop) ? stop - t : full, rate, rateEnd: rate + (s.rateEnd - rate) * k, types: s.types });
+    out.push({ ...s, time: t, span: Number.isFinite(stop) ? stop - t : full, rate, rateEnd: rate + (s.rateEnd - rate) * k, wave: t === s.time ? s.wave : undefined });
     t = stop;
   }
   return out;
@@ -104,8 +104,8 @@ function own(T, a, b) {
 const cuts = (T, a, b) => [a, ...T.map((s) => s.time).filter((t) => t > a && t < b), b];
 
 // 这一类怪的一段：每秒总血量、总经验跟原来的表一样
-function cast(T, a, b, kind, types) {
-  const I = INTEL[kind], thick = I.thick || 1;
+function cast(T, a, b, kind, types, I = INTEL[kind]) {
+  const thick = I.thick || 1;
   if (I.calm) types = [...types, ['slime', types.reduce((n, [, w]) => n + w, 0) * I.calm, 1]]; // 掺平常的慢怪
   const mix = perSpawn(types);
   mix.hp *= thick;
@@ -122,6 +122,41 @@ export function waveAt(stage) {
   const mid = Math.round(stage.bosses[stage.bosses.length - 1].at * WAVE.at);
   const a = Math.max(mid, ...stage.bosses.filter((b) => b.at <= mid).map((b) => b.at + WAVE.gap));
   return [a, a + WAVE.last];
+}
+
+/**
+ * 怪潮（ES-WAVE-01，设计指导 §9「缺高密度怪潮阶段」）：关底首领来之前，一大群血很少的小怪从四周涌过来，给一段放开了割的时间。
+ *   关底前 before 秒开始、一共 last 秒，剩下的时间够清场和捡经验；怪用这张图「虫潮」那几种，单只血 ×thin，每秒总血量是原来的 hp 倍，
+ *   所以只数多好几倍；总经验 ×xp。场上到 crowd 只就先不来。不带「怕什么元素」，谁都能割。
+ *   没有会突进的怪，主角跑的方向上照样少刷（M05/spawner ringPoint）。只给主线；第 1 关第一次通关前没有（保持原样）。
+ * @module M05
+ * @feature ES-WAVE-01
+ * @owner Claude（主要开发者，直接推 main；数值 Codex）
+ * @status REVIEW
+ * @contract 只有主线有；整段在最后一个首领之前结束；没有会突进的怪；场上不超过 crowd 只
+ * @depends config/stages.js（刷怪表、首领时间）, M05/spawner（crowd / thick / xpMul）
+ * @verify tools/test/check-tide.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const TIDE = { before: 75, last: 30, hp: 1.4, thin: 0.45, xp: 1.4, crowd: 200, name: '怪潮', desc: '数量很多，血很少' };
+
+// 怪潮的起止（秒）
+export function tideAt(stage) {
+  const a = stage.bosses[stage.bosses.length - 1].at - TIDE.before;
+  return [a, a + TIDE.last];
+}
+
+export function applyTide(stage) {
+  const kinds = CAST[stage.key];
+  if (!kinds) return stage;
+  const [a, b] = tideAt(stage), T = stage.spawn, c = cuts(T, a, b);
+  const seg = c.slice(1).map((t, i) => {
+    const { fears, intel, ...s } = cast(T, c[i], t, null, kinds.swarm, { tough: TIDE.hp, thick: TIDE.thin, xp: TIDE.xp });
+    return { ...s, crowd: TIDE.crowd };
+  });
+  seg[0].wave = 'tide';
+  return { ...stage, tide: [a, b], spawn: [...own(T, 0, a), ...seg, ...own(T, b, Infinity)] };
 }
 
 // 关卡 + 敌情 → 换过刷怪表的关卡（id = null 原样返回）
