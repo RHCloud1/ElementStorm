@@ -2,10 +2,11 @@
 //   没填地址    没有入口，不发请求
 //   注册        发验证码（倒计时）、填错提示、注册成功 → 本机进度传上去；画质 / 音效不上传
 //   第一次提醒  没登录到主界面弹一次，之后不再弹；没填地址的包不弹
-//   登录        本机是新档 → 用账号的，没登录时玩的先收着；退出 → 还回来；换账号登录不串进度；两边都有进度 → 选一份（两种都试）
+//   登录        账号里有进度 → 一律换成账号里的，不管本机打到哪，画质留本机的；换账号登录不串进度；没拿到账号里的进度不算登录
 //   每天一次    当天第一次到主界面才传，同一天不再传；没传上去隔 10 分钟再试；点「立即同步」马上传
-//   本机为准    云端更新了也不自己换：打到一半不弹、不换，回主界面才让选；「以后再选」今天不再弹；上次传到了但没收到回复，不当成别的设备
-//   出错        断网、登录失效、云端来自新版本：照常玩，本机进度不丢，恢复后补传
+//   本机为准    两台都登录着：打到一半不打断、不换，重开也不换，后传的盖掉先传的；登录失效后重新登录同一个账号也以本机为准
+//   退出        先传完，退完是新档
+//   出错        断网、登录失效、云端来自新版本、服务器用旧备份恢复过：照常玩，本机进度不丢，恢复后补传
 //   输入        打过一局之后 W A S D 还能打进输入框；点面板不会点到后面的游戏；返回键先关面板；面板不出屏
 // 用法（CI：tools/test/ci.sh）：node check-cloud.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 cloud-*.png
 /**
@@ -72,11 +73,10 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
     const q = r.request(), path = new URL(q.url()).pathname;
     if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
     if (S.down) return r.abort('internetdisconnected');
-    const lost = S.lose; S.lose = false; // 服务器收到了，回复丢在路上
+    if (S.noSave && new URL(q.url()).pathname === '/v1/save') return r.abort('connectionreset');
     const body = q.postData() ? JSON.parse(q.postData()) : null;
     const [status, data] = answer(q.method(), path, body, (q.headers().authorization || '').slice(7));
     S.log.push({ name, m: q.method(), path, status, body });
-    if (lost) return r.abort('connectionreset');
     return r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(data) });
   });
   if (save) await ctx.addInitScript((s) => { if (!localStorage.getItem('es.save')) localStorage.setItem('es.save', JSON.stringify(s)); }, save);
@@ -115,7 +115,7 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
   d.back = async ({ day = false, late = false } = {}) => {
     await page.evaluate(async ({ day, late }) => {
       const c = window.__C, m = window.__ES.scene.getScene('Menu');
-      if (day) { c.st.day = '2000-1-1'; if (c.st.later) c.st.later = '2000-1-1'; }
+      if (day) c.st.day = '2000-1-1';
       if (day || late) c.triedAt = 0;
       await new Promise((ok) => { m.events.once('create', ok); m.scene.restart(); });
     }, { day, late });
@@ -123,7 +123,6 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
     await d.idle();
   };
   d.shows = (text) => page.evaluate((t) => (document.querySelector('#es-account')?.textContent || '').includes(t), text);
-  d.pick = async (which) => { await page.click(`#es-account [data-pick=${which}]`); await d.go('就用这份'); };
   d.tapAccount = async () => {
     const p = await page.evaluate(() => { const b = window.__ES.scene.getScene('Menu').accountBtn, t = b.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
     const cdp = await ctx.newCDPSession(page);
@@ -215,23 +214,32 @@ try {
   A(await a.shows('每天自动存一次'), '账号页写清多久存一次');
   await a.go('关闭');
 
-  // 卸载重装 / 新手机（第 1 关没通关过）：登录就用账号的，自己的画质不变，没登录时玩的收好
-  const b = await device('b', { save: seed(42, { unlocked: 1, best: {}, settings: { fx: 'mid', shake: true, numbers: true } }) });
+  // 别的设备登录：本机也有进度，一样换成账号里的；自己的画质不变；换掉的留一份
+  const b = await device('b', { save: seed(42, { unlocked: 2, settings: { fx: 'mid', shake: true, numbers: true } }) });
   await b.tapAccount();
+  A(await b.shows('这台设备上现在的进度不保留'), '登录前写清会换掉本机进度');
   await b.type('email', 'wasd@example.com');
   await b.type('password', 'password2');
   await b.go('登录');
   await b.msg('邮箱或密码不对');
   await b.type('password', 'password1');
+  S.noSave = true;
+  await b.go('登录');
+  await b.msg('连不上服务器');
+  st = await b.state();
+  eq([st.signedIn, st.gold, S.saves[id].data.gold], [false, 42, 1501], '没拿到账号里的进度：不算登录，两边都没动');
+  S.noSave = false;
   await b.go('登录');
   await b.msg('上次同步');
   await b.home();
-  let st2 = await b.state();
-  eq([st2.gold, st2.disk, st2.unlocked, st2.fx], [1501, 1501, 3, 'mid'], '新档登录后换成账号里的进度，画质留本机的');
-  eq(await b.page.evaluate(() => JSON.parse(localStorage.getItem('es.save.guest')).gold), 42, '没登录时玩的收在 es.save.guest');
+  const note = await b.page.evaluate(() => window.__ES.scene.getScene('Menu').toastT?.text || '');
+  A(/已换成账号里的进度/.test(note), `换了要说一声，得到「${note}」`);
+  st = await b.state();
+  eq([st.gold, st.disk, st.unlocked, st.fx], [1501, 1501, 3, 'mid'], '登录后换成账号里的进度，画质留本机的');
+  eq(await b.page.evaluate(() => JSON.parse(localStorage.getItem('es.save.local')).gold), 42, '换掉的本机进度留一份');
   await b.page.evaluate(() => window.__P.close());
 
-  // b 传过，a 正打到一半：不打断、不换；回主界面才让选
+  // 两台都登录着：b 传过，a 正打到一半 → 不打断、不换；a 再传就以 a 的为准；b 重开也不换
   await b.gold(2000);
   eq(await b.now(), { ok: true }, 'b 上传');
   await focus(a);
@@ -239,81 +247,17 @@ try {
   await a.page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && g.run.time > 1; }, null, { timeout: 30000, polling: 100 });
   await a.page.evaluate(() => { window.__S.data.gold = 1600; window.__ES.scene.getScene('Hud').openPause(); });
   await a.page.waitForFunction(() => window.__ES.scene.isActive('Pause'), null, { timeout: 5000 });
-  eq(await a.now(), { ok: false, error: 'choose' }, 'a 打到一半时发现云端有别的进度');
+  eq((await a.page.evaluate(() => window.__C.signIn('login', { email: 'wasd@example.com', password: 'password1' }))).error, 'busy', '打到一半不换存档');
+  eq(await a.now(), { ok: true }, 'a 打到一半时上传');
   st = await a.state();
-  eq([st.gold, st.scenes.includes('Game'), st.panel], [1600, true, false], '打到一半不换存档、不弹窗');
+  eq([st.gold, st.scenes.includes('Game'), st.panel, S.saves[id].data.gold], [1600, true, false, 1600], '不打断、不换，云端以后传的为准');
   await a.page.evaluate(() => { const sm = window.__ES.scene; window.__S.setRun(null, true); for (const k of ['Pause', 'Hud', 'Game']) sm.stop(k); sm.start('Menu'); });
   await a.home();
-  A(await a.shows('用哪份进度'), '回到主界面才弹选择');
-  A((await a.shows('金币 1600')) && (await a.shows('金币 2000')) && (await a.shows('通关到第 2 关')), '两份都写清打到哪、多少金币');
-  await a.fits('choice');
-  A(await a.page.evaluate(() => document.querySelector('#es-account .main').disabled), '没选之前「就用这份」按不动');
-
-  // 以后再选：今天不再弹，也不传；第二天再弹
-  await a.go('以后再选');
-  const n1 = puts('a');
-  await a.back({ late: true });
-  eq([(await a.state()).panel, puts('a') - n1], [false, 0], '以后再选：今天不再弹、不传');
-  await a.back({ day: true });
-  A(await a.shows('用哪份进度'), '第二天再弹');
-  eq([S.saves[id].data.gold, (await a.state()).gold], [2000, 1600], '没选之前两边都没动');
-
-  // 用这台设备上的
-  await a.pick('local');
-  await a.msg('上次同步');
-  st = await a.state();
-  eq([S.saves[id].data.gold, st.gold, st.fx, st.sfx], [1600, 1600, 'low', false], '选本机：云端换成本机的');
-  await a.page.evaluate(() => window.__P.close());
-
-  // b 今天没变化也会看一眼：账号里有别的进度，选账号里的；弹窗放着时云端又变了，拿最新的
   await focus(b);
+  await b.boot();
+  eq([(await b.state()).gold, S.saves[id].data.gold], [2000, 1600], 'b 重开：还是自己的进度');
   await b.back({ day: true });
-  A(await b.shows('用哪份进度'), 'b 第二天回主界面弹选择');
-  put(id, { ...S.saves[id].data, gold: 1700 });
-  await b.pick('cloud');
-  await b.msg('上次同步');
-  await b.home();
-  st2 = await b.state();
-  eq([st2.gold, st2.disk, st2.run, st2.scenes, st2.fx], [1700, 1700, false, ['Menu'], 'mid'], '选账号里的：换成最新那份');
-  eq(await b.page.evaluate(() => JSON.parse(localStorage.getItem('es.save.local')).gold), 2000, '换掉的本机进度留一份');
-  const note = await b.page.evaluate(() => window.__ES.scene.getScene('Menu').toastT?.text || '');
-  A(/已换成账号里的进度/.test(note), `换了要说一声，得到「${note}」`);
-  await b.page.evaluate(() => window.__P.close());
-  await focus(a);
-  eq((await a.now()).error, 'choose', 'a 再同步又撞上');
-  await a.page.waitForSelector('#es-account [data-pick=local]', { timeout: 5000 });
-  await a.gold(2000);
-  await a.pick('local');
-  await a.msg('上次同步');
-  await a.page.evaluate(() => window.__P.close());
-
-  // 上次传到了但回复丢了：接着传，不当成别的设备
-  await a.gold(2010);
-  S.lose = true;
-  eq((await a.now()).error, 'offline', '回复丢在路上（这次丢的是查询）');
-  await a.page.evaluate(() => { window.__C.st.sum = ''; });
-  S.lose = true;
-  await a.back({ day: true });
-  eq(S.saves[id].data.gold, 2010, '服务器其实收到了');
-  await a.gold(2020);
-  await a.back({ late: true });
-  eq([S.saves[id].data.gold, (await a.state()).panel], [2020, false], '隔 10 分钟再传，不弹选择');
-
-  // 两边都有进度时登录：可以先不选；还没选的时候退出，本机这份留着
-  const c = await device('c', { save: seed(777) });
-  await c.page.evaluate(() => localStorage.removeItem('es.cloud.hint'));
-  await c.back();
-  await c.go('注册 / 登录');
-  await c.go('已有账号，去登录');
-  await c.type('email', 'wasd@example.com');
-  await c.type('password', 'password1');
-  await c.go('登录');
-  await c.msg('用哪份进度');
-  await c.go('退出登录');
-  await c.msg('忘记密码');
-  st2 = await c.state();
-  eq([st2.gold, st2.signedIn, S.saves[id].data.gold], [777, false, 2020], '没选就退出：本机和云端都没动');
-  await c.close();
+  eq([(await b.state()).gold, S.saves[id].data.gold, (await b.state()).panel], [2000, 2000, false], 'b 第二天上传：以 b 的为准，不弹窗');
   await focus(a);
 
   // 打过一局之后还能打 W A S D 和空格
@@ -349,9 +293,8 @@ try {
   // 断网：照常存本机，重开还在，连上后补传；断网时不让退出登录
   S.down = true;
   await a.gold(2300);
-  const n2 = puts('a');
   await a.back({ day: true });
-  eq([(await a.state()).problem !== '', puts('a') - n2], [true, 0], '断网：传不上去');
+  A(/连不上/.test((await a.state()).problem), '断网：传不上去');
   await a.tapAccount();
   await a.go('退出登录');
   await a.msg('进度还没传上去');
@@ -365,24 +308,16 @@ try {
   await a.back({ late: true });
   eq(S.saves[id].data.gold, 2300, '隔 10 分钟回主界面补传');
 
-  // 重开不再换成云端的
-  put(id, { ...S.saves[id].data, gold: 3000 });
-  await a.boot();
-  eq([(await a.state()).gold, (await a.state()).panel, S.saves[id].data.gold], [2300, false, 3000], '当天重开：还是本机的，不弹窗');
-  await a.back({ day: true });
-  await a.pick('cloud');
-  await a.msg('上次同步');
-  await a.page.evaluate(() => window.__P.close());
-
   // 服务器用旧备份恢复过：本机更新，补传
   S.saves[id] = { rev: 1, data: seed(5), device: 'x' };
+  await a.gold(3000);
   eq(await a.now(), { ok: true }, '云端版本变低时补传');
   eq([S.saves[id].rev, S.saves[id].data.gold], [2, 3000], '云端补齐');
 
   // 云端来自更新的游戏版本：不换、不盖，提示更新
   put(id, { ...S.saves[id].data, v: 99, gold: 9999 });
   await a.gold(3100);
-  eq((await a.now()).error, 'older_game', '核对到新版本的存档');
+  eq((await a.now()).error, 'older_game', '云端来自更新的版本');
   await a.back({ day: true });
   A(/请先更新游戏/.test((await a.state()).problem), '每天那次也不盖');
   eq([(await a.state()).gold, S.saves[id].data.gold], [3100, 9999], '两边都没动');
@@ -390,13 +325,15 @@ try {
   await a.msg('请先更新游戏');
   await a.close();
 
-  // b 退出：先传完，再把没登录时玩的还回来；换另一个空账号登录，不串进度
+  // 账号里的进度来自更新的游戏：登录不上，本机不动
   await focus(b);
+  await b.page.evaluate(() => { window.__C.st = {}; localStorage.removeItem('es.cloud'); });
+  eq((await b.page.evaluate(() => window.__C.signIn('login', { email: 'wasd@example.com', password: 'password1' }))).error, 'older_game', '旧版游戏登录有新版进度的账号');
+  eq([(await b.state()).signedIn, (await b.state()).gold], [false, 2000], '没登录上，本机不动');
+
+  // 退出：先传完，退完是新档；换另一个空账号登录，不串进度
   S.saves[id] = { rev: S.saves[id].rev + 1, data: seed(4000), device: 'x' };
-  await b.now();
-  await b.page.waitForSelector('#es-account [data-pick=cloud]', { timeout: 5000 });
-  await b.pick('cloud');
-  await b.msg('上次同步');
+  await b.page.evaluate(() => window.__C.signIn('login', { email: 'wasd@example.com', password: 'password1' }));
   await b.home();
   await b.gold(4100);
   await b.page.evaluate(() => { if (!window.__P.isOpen) window.__P.open(); });
@@ -404,7 +341,7 @@ try {
   await b.msg('忘记密码');
   await b.home();
   st = await b.state();
-  eq([S.saves[id].data.gold, st.gold, st.unlocked, st.signedIn, st.button], [4100, 42, 1, false, '登录'], '退出：先传完，本机还原成没登录时的');
+  eq([S.saves[id].data.gold, st.gold !== 4100, st.unlocked, st.signedIn, st.button], [4100, true, 1, false, '登录'], '退出：先传完，本机变成新档');
   const two = addUser('two@example.com', 'password2');
   await b.page.evaluate(() => window.__C.signIn('login', { email: 'wasd@example.com', password: 'password1' }));
   eq((await b.state()).gold, 4100, '再登录第一个账号');
@@ -417,6 +354,13 @@ try {
   await b.page.evaluate(() => { if (window.__P.isOpen) window.__P.close(); });
   await b.page.evaluate(() => window.__C.signOut());
   await b.home();
+
+  // 提醒里的按钮
+  await b.page.evaluate(() => localStorage.removeItem('es.cloud.hint'));
+  await b.back();
+  await b.go('注册 / 登录');
+  await b.msg('已有账号，去登录');
+  await b.go('关闭');
 
   // 验证码登录、忘记密码两页能打开；关闭按钮
   await b.tapAccount();

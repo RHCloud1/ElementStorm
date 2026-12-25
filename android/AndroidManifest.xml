@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 元素风暴 安卓外壳：一个全屏 WebView，离线加载 APK 里的 assets/www（见 MainActivity.java）。只要联网权限：登录账号、同步存档（ES-CLOUD-01），不登录不联网。 -->
+<!-- 元素风暴 安卓外壳：一个全屏 WebView，离线加载 APK 里的 assets/www（见 MainActivity.java）。只要联网权限：登录账号、同步存档（ES-CLOUD-01），不登录不联网。
+     allowBackup 关着：系统自动备份会在重装后还原旧的存档和登录状态，被当成登录后的本机进度传上去，盖掉账号里较新的。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cc.rhcloud.elementstorm">
   <uses-permission android:name="android.permission.INTERNET" />
   <application
@@ -8,7 +9,7 @@
       android:roundIcon="@mipmap/ic_launcher"
       android:theme="@style/AppTheme"
       android:hardwareAccelerated="true"
-      android:allowBackup="true">
+      android:allowBackup="false">
     <activity
         android:name="cc.rhcloud.elementstorm.MainActivity"
         android:exported="true"

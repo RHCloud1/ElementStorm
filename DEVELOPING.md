@@ -175,7 +175,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `main-actives.js` | 九个主角按钮的效果和画面（ES-MAIN-01，§6.3），由 `actives.js` 调度。 |
 | `first-tips.js` | 首局条件教学（T-055）：`GameScene.update` 每帧调 `update`，开局几秒没按过主角按钮 / 在场满 / 累计元素满 / 第一次见觉醒卡 / 第一次进无尽时排队，一次一条交给 `HudScene.showFirstTip`；游戏暂停时不出、主动教学待播时让路；`Save.data.seenTips` 出现即记已看，训练场不出。 |
 | `endless-pressure.js` | 无尽压力分段（D18 §3）：`GameScene.updateEndless` 每帧调 `update`，按无尽有效秒数进段（读档直接定位、不重弹提醒）。刷怪混入走 `Spawner.press.pick`（只有进到有份额的段才消耗 `rand()`，主线随机序列不变）；高压波改 `spawner.waveMul`；精英节奏改 `bosses.eliteFrom / elitePair`；独立无尽早期首领血量 `bossHpMul`。状态都能由时间推出，快照不用存。数值在 `config/endless.js PRESSURE`。 |
-| `cloud.js` | 账号和云存档（ES-CLOUD-01）：平时以本机为准，每天到主界面时传一次；两边都有进度时弹窗让玩家选，打到一半不换；要整份换存档只走 `Save.replace`。地址在 `config/cloud.js`，仓库里永远是空的（公开仓库）。界面是网页表单 `scenes/account-panel.js`。 |
+| `cloud.js` | 账号和云存档（ES-CLOUD-01）：平时以本机为准，每天到主界面时传一次；只有登录那一下会换成账号里的，打到一半不换；要整份换存档只走 `Save.replace`。地址在 `config/cloud.js`，仓库里永远是空的（公开仓库）。界面是网页表单 `scenes/account-panel.js`。 |
 | `save.js` / `run-save.js` | `localStorage` 键 `es.save`，版本 4，迁移链 `MIGRATIONS`（加字段见 §6.11）/ 进行中一局的快照（继续游戏，含逻辑随机状态）。 |
 | `upgrades.js` | 三选一卡池、技能名额、融合卡出现条件；刷新 / 锁定 / 放逐 / 跳过（`tools` `banned` `lockKey`）；构筑路径 `history`（`note()`）。 |
 | `weapon-manager.js` | `REGISTRY`（id → 类）、`add` / `levelUp` / `fuse(host, material, pair)`，以及 `owned` 和 `consumed`。 |

@@ -57,11 +57,6 @@ Cloud.onChange = () => {
   const m = game.scene.getScene('Menu');
   if (m && m.sys.isActive() && m.view === 'home') m.refreshAccount();
 };
-// 要玩家选用哪份进度：只在主界面弹；这时不在主界面的话，下次回来再弹（MenuScene.arrive）
-Cloud.onChoice = () => {
-  const m = game.scene.getScene('Menu');
-  if (m && m.sys.isActive() && m.view === 'home' && !m.picked) AccountPanel.arrive();
-};
 Cloud.inRun = () => { const s = game.scene.getScene('Game'); return !!s && s.sys.settings.status >= Phaser.Scenes.START && s.sys.settings.status < Phaser.Scenes.SHUTDOWN; };
 
 // 安卓返回键（android/…/MainActivity.java 调用）：返回 true = 游戏处理了；false = 外壳把 App 切到后台
