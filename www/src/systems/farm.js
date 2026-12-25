@@ -3,6 +3,7 @@
  *   - 一局能不能掉、翻不翻倍在开局第一帧定好（Energy.charge 写 run.loot），进快照，续局照旧
  *   - 路上掉的先记在 run.loot.got，通关才一起入账；战败 / 放弃什么都不带走，也不算用掉今天的免费次数
  *   - 三星过的图可以直接领当天免费的那份（只有通关的底数）
+ *   - 当天免费的那次、第一次通关某一关，各掉一枚元素核心（ES-RUNE-01，systems/runes.js）；直接领也给
  * @module M08
  * @feature ES-FARM-01
  * @owner Claude（主要开发者，直接推 main；数值 Codex）
@@ -23,6 +24,7 @@ import { Save } from './save.js';
 import { Settings } from './settings.js';
 import { Sound } from './sound.js';
 import { shardTex } from './shard-art.js';
+import { Runes } from './runes.js';
 
 const cleared = (n) => !!(Save.best(n) && Save.best(n).cleared);
 
@@ -38,7 +40,7 @@ export const Farm = {
     return got;
   },
 
-  // 这一局结束：通关 → 底数 + 一路掉的一起入账，用掉当天免费次数。返回结算页要写的 { won, why, mul, got: { 元素: 数量 } }
+  // 这一局结束：通关 → 底数 + 一路掉的一起入账，用掉当天免费次数。返回结算页要写的 { won, why, mul, got: { 元素: 数量 }, rune: 掉的核心（没有 = null）, scrap }
   settle(gs) {
     const run = gs.run, L = run.loot;
     if (!L || L.done) return null;
@@ -50,7 +52,8 @@ export const Farm = {
     const got = {};
     if (mul) for (const el of L.els) got[el] = Math.round(((L.got[el] || 0) + FARM.clear * lootMul(gs.stageN) * gs.calamity.goldMul * L.mul) * (mul / L.mul));
     Save.addShards(got);
-    return { won: true, why: L.why, mul, got };
+    const core = L.why === 'first' || (L.why === 'free' && mul === L.mul); // 今天的已经直接领过 → 那边给过核心了
+    return { won: true, why: L.why, mul, got, ...(core ? Runes.drop(gs.stageN, L.els) : { rune: null, scrap: null }) };
   },
 
   // 第 i 张图（0～6）今天的情况。n：去打哪一关（通关过的最高一关，噩梦也算；都没通关就是开放的那一关）；take：能直接领的那一关（没有 = 0）
@@ -73,14 +76,15 @@ export const Farm = {
     return got;
   },
 
-  // 直接领第 i 张图今天免费的那份；不能领返回 null
+  // 直接领第 i 张图今天免费的那份：{ got: { 元素: 数量 }, rune: 掉的核心 }；不能领返回 null
   claim(i) {
     const m = this.map(i);
     if (!m.take || !Energy.useFree(m.take)) return null;
     const got = this.worth(m.take);
     Save.addShards(got);
+    const { rune } = Runes.drop(m.take, m.els);
     Save.flush();
-    return got;
+    return { got, rune };
   },
 
   // 有没有能直接领的（主界面红点）

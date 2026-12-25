@@ -13,6 +13,9 @@ import { TRAITS } from '../config/elements.js';
 import { WeaponBase } from '../weapons/weapon-base.js';
 import { EFFECTS, DRAW_DEPTH } from './main-actives.js';
 import { Settings } from './settings.js';
+import { WEAPONS } from '../config/weapons.js';
+import { elementOfSkill } from '../config/fusions.js';
+import { Runes } from './runes.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const HURT_WINDOW = 3; // 统计「施放后 3 秒内受伤」
@@ -130,6 +133,12 @@ export class ActiveSkills {
     return null;
   }
 
+  // 按一次要转多久：主角按钮吃元素核心的「按钮冷却」（ES-RUNE-01）
+  get cdMax() {
+    const c = this.cfg;
+    return c ? c.act.cd * (this.main ? Runes.main(elementOfSkill(WEAPONS[this.gs.mainWeapon])) : 1) : 0;
+  }
+
   get ready() {
     return !!this.cfg && this.cd <= 0 && this.gs.player.alive && !this.gs.run.over;
   }
@@ -139,7 +148,7 @@ export class ActiveSkills {
     const c = this.cfg;
     if (!c || !this.ready) return false;
     if (this.main && !this.startMain()) return false;
-    this.cd = c.act.cd;
+    this.cd = this.cdMax;
     this.stats.uses++;
     this.watch.push({ t: HURT_WINDOW, base: this.hurtTotal() });
     if (this.main) return true;

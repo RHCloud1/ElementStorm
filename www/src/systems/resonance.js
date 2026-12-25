@@ -87,8 +87,10 @@ export class ResonanceSystem {
   countKinds() {
     const w = this.weapons, set = new Set(w.consumed);
     for (const inst of w.live()) for (const el of ResonanceSystem.elementsOf(inst)) set.add(el);
+    const grown = set.size !== this.els.length;
     this.els = [...set];
     this.kinds = set.size;
+    if (grown && this.onEls) this.onEls(); // 学会了新元素：元素核心的「学会以后」要重算（ES-RUNE-01）
   }
 
   // HUD 文字，例如 "共鸣 火3 · 电1"（阶数从高到低）
