@@ -40,6 +40,9 @@ const calm = () => page.evaluate(() => {
   gs.spawner.update = () => {}; gs.bosses.update = () => {}; gs.enemies.releaseAll();
 });
 const start = async (data) => {
+  // 上一局存着技能点又有得学时，每一帧都可能去开选择窗口；开窗要等下一帧才生效，这时换局的话窗口会盖在新的一局上 → 先不让它再开，等两帧，再关窗换局
+  const f = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); if (g.potions) g.potions.takeBack = () => false; return window.__ES.loop.frame; });
+  await page.waitForFunction((f) => window.__ES.loop.frame >= f + 2, f, { timeout: 30000, polling: 40 });
   await page.evaluate((data) => { const sc = window.__ES.scene, g = sc.getScene('Game'); window.__oldRun = g.run; if (sc.isActive('LevelUp')) sc.stop('LevelUp'); const from = sc.getScenes(true)[0]; from.scene.start('Game', data); }, data);
   await playing();
   await calm();
@@ -249,7 +252,8 @@ try {
   });
   for (const m of ['stage', 'endless']) A(R.layout[m].overlap.every((x) => !x) && R.layout[m].inside && R.layout[m].edge && R.layout[m].high && R.layout[m].small && R.layout[m].hitR >= 44, `${m}：按钮不重叠、贴右边、比主角高、画小了但还好点 ${JSON.stringify(R.layout[m])}`);
   await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !h.banner || !h.banner.active; }, null, { timeout: 15000 }).catch(() => {});
-  A(!(await page.evaluate(() => window.__ES.scene.isActive('LevelUp'))), '没得学：不弹窗');
+  const pop = await page.evaluate(() => { const g = window.__G, L = window.__ES.scene.getScene('LevelUp'); return L.sys.isActive() ? { cards: (L.choices || []).map((c) => c.name), n: g.potions.n, pending: g.xp.pending, t: g.run.time, only: g.upgrades.onlyPotions(true) } : null; });
+  A(!pop, `没得学：不弹窗 ${JSON.stringify(pop)}`);
   await page.screenshot({ path: `${out}/potion-endless.png` });
 
   // 8) 真的通关一次：主线里全学完、存 4 点 → 选无尽 → 自动弹 4 次
