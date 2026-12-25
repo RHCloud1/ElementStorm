@@ -46,14 +46,17 @@ fusions() {
 	cat "$out/check-fusions.txt"
 	tail -1 "$out/check-fusions.txt" | grep -qx 'errors \[\]'
 }
-for t in ${ONLY:-$ALL}; do
+one() {
+	if [ "$1" = check-fusions ]; then fusions; return; fi
+	node "$1.mjs" "$url" "$out" > "$out/$1.json" || { cat "$out/$1.json"; return 1; }
+	cat "$out/$1.json"
+	json_ok "$out/$1.json"
+}
+# 有一项没过也接着跑完，最后一起报（12-25 以前第一个失败就停，后面的问题要修完再跑一轮才看得到）
+bad=""
+for t in ${ONLY:-$ALL check-fusions}; do
 	echo "== $t"
-	if [ "$t" = check-fusions ]; then fusions; continue; fi
-	node "$t.mjs" "$url" "$out" > "$out/$t.json"
-	cat "$out/$t.json"
-	json_ok "$out/$t.json"
+	one "$t" || { echo "FAILED $t"; bad="$bad $t"; }
 done
-[ -n "${ONLY:-}" ] && { echo "ONLY=$ONLY PASSED"; exit 0; }
-echo "== check-fusions"
-fusions
-echo "ALL CHECKS PASSED"
+[ -z "$bad" ] || { echo "FAILED:$bad"; exit 1; }
+echo "${ONLY:-ALL CHECKS} PASSED"

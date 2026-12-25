@@ -21,38 +21,16 @@ permissions:
   contents: write
 
 jobs:
-  # 构建前先检查游戏（12-13：测试机过期了，改在这里跑）：JS 语法 + 无头浏览器跑 check-1213 / check-1214 / smoke / check-fusions，
-  # 有页面报错就不打包。截图作为 artifact ElementStorm-ci-shots 上传。
+  # 构建前先过全套检查（check.yml）：分 13 组并行；同样的内容 30 天内已经全套通过就不再重跑，直接打包。没过就不打包。
   check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 20
-      - name: Install Playwright
-        working-directory: tools/test
-        run: |
-          npm init -y >/dev/null
-          npm install --no-save playwright@1.49.1
-          # 偶尔会卡在这一步不动（12-24 一天里六次）：平时 20 秒，3 分钟没装完就掐掉重来
-          for i in 1 2 3; do
-            timeout -k 5 180 npx playwright install --with-deps chromium && exit 0
-            echo "install attempt $i did not finish, trying again"
-            sudo killall -9 apt-get dpkg 2>/dev/null || true
-            sudo dpkg --configure -a || true
-          done
-          exit 1
-      - name: Game checks
-        run: ./tools/test/ci.sh ci-shots
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: ElementStorm-ci-shots
-          path: ci-shots/
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/check.yml
 
   apk:
     needs: check
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
