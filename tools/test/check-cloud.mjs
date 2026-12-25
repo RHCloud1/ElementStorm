@@ -95,7 +95,7 @@ async function device(name, { cloud = true, save = null } = {}) {
     });
     await d.home();
   };
-  d.home = async () => { await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.view === 'home' && m.homeGroups; }, null, { timeout: 15000, polling: 50 }); await page.waitForTimeout(420); };
+  d.home = async () => { await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.view === 'home' && m.homeGroups && Object.values(m.homeGroups).every((g) => g.alpha === 1) && m.homeGroups.left.x === 0; }, null, { timeout: 30000, polling: 50 }); }; // 进场动画停了才点得准
   d.state = () => page.evaluate(() => ({
     gold: window.__S.data.gold, unlocked: window.__S.data.unlocked, fx: window.__S.data.settings.fx, sfx: window.__S.data.sfx, run: !!window.__S.data.run,
     disk: JSON.parse(localStorage.getItem('es.save') || '{}').gold, signedIn: window.__C.signedIn, expired: window.__C.expired, problem: window.__C.problem, rev: window.__C.st.rev || 0,
