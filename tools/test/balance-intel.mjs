@@ -117,9 +117,17 @@ async function runOne(page, id, kind, seed, tweak) {
     const order = (x) => (!NEW ? (x.kind === 'fusion' ? 0 : 1) : x.kind === 'spec' ? (x.id === id ? 0 : 2) : [x.id, x.material].includes(id) ? 3 : 1); // 新规则：主角觉醒 > 不带主角的融合 > 别的觉醒 > 带主角的融合
     const rank = (c) => (c.kind === 'awaken' ? 0 : c.kind === 'fusion' || (c.pairs && (NEW || c.pairs.some((x) => x.kind === 'fusion'))) ? 1 : c.pairs ? 7 : c.kind === 'weapon' && c.id === id ? 2 : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'weapon' ? 4 : c.kind === 'affix' ? 5 : c.kind === 'spec' ? 7 : 6);
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
+    const afkBy = {};
     let hurt = 0, hurtAt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
-    p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) hurt += Math.min(amount, hp0); return ok; };
+    p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) {
+      hurt += Math.min(amount, hp0);
+      if (T.afk && run.time >= T.afk) { // 站着的时候是谁打的：碰撞算贴着的怪里最疼的那只（精英加 *）
+        let who = kind, top = 0;
+        if (kind === 'contact') gs.enemies.pool.forEachActive((e) => { if (!e.dead && e.damage > top && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius + 6) { top = e.damage; who = (e.boss ? '首领' : e.typeId) + (e.elite ? '*' : ''); } });
+        afkBy[who] = Math.round((afkBy[who] || 0) + Math.min(amount, hp0));
+      }
+    } return ok; };
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
     let dealt = 0, xpOut = 0, firstLv = null;
@@ -204,7 +212,7 @@ async function runOne(page, id, kind, seed, tweak) {
     }
     Math.random = window.__realRandom;
     const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), last: gs.stage.bosses[gs.stage.bosses.length - 1].at, afk: T.afk, bossLeft: gs.bosses.boss ? +(gs.bosses.boss.hp / gs.bosses.boss.maxHp).toFixed(2) : null, bossId: gs.bosses.boss ? gs.bosses.boss.typeId : null, skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
-    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
+    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkBy, afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
   }, { limit: tweak.some(([k]) => k === 'whole') ? 900 : LIMIT, id, bot: BOT, reach: REACH[id] || 150, T: Object.fromEntries(tweak) });
 }
 
