@@ -55,9 +55,8 @@ jobs:
       - name: Build APKs
         env:
           ELEMENTSTORM_KEYSTORE_PASS: ${{ secrets.ELEMENTSTORM_KEYSTORE_PASS }}
-          CLOUD_URL: ${{ secrets.ELEMENTSTORM_CLOUD_URL }}
+          CLOUD_URL: https://element.ffhy.uk:2053 # 账号服务器（正式）。负责人 12-25：域名直接写在仓库里；换服务器改这一行
         run: |
-          [ -n "$CLOUD_URL" ] || echo "::warning::ELEMENTSTORM_CLOUD_URL not set, the APKs have no accounts"
           VARIANT=normal ./android/build.sh dist
           VARIANT=test ./android/build.sh dist
       - uses: actions/upload-artifact@v6
@@ -73,5 +72,5 @@ jobs:
           [ "${{ inputs.prerelease }}" = "true" ] && flags="--prerelease"
           gh release create "${{ inputs.version }}" dist/*.apk $flags \
             --title "元素风暴 ${{ inputs.version }}" \
-            --notes "安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，存档保存在本机。" \
+            --notes "安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，不联网也能玩；存档在本机，注册登录后每天同步一次到账号。" \
             || gh release upload "${{ inputs.version }}" dist/*.apk --clobber
