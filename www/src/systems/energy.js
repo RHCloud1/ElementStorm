@@ -186,7 +186,7 @@ export const Energy = {
     const e = this.data();
     this.sync();
     const deal = this.deal(n), cost = deal.why === 'paid' ? deal.cost : 0;
-    run.loot = { why: deal.why, mul: deal.mul, day: this.today(), els: dropsOf(gs.stage), got: {}, turn: 0 };
+    run.loot = { why: deal.why, mul: deal.mul, day: this.daily().day, /* 用记录里的那天，不用手机上的：手机时间往回拨时两者不同，写手机的会被当成昨天开的局，免费的能一直刷 */ els: dropsOf(gs.stage), got: {}, turn: 0 };
     if (cost > 0) {
       const wasFull = e.value >= ENERGY.max;
       e.value = Math.max(0, e.value - cost);
