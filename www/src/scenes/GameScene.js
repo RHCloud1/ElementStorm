@@ -284,6 +284,7 @@ export class GameScene extends Phaser.Scene {
     if (!run.energyDone) Energy.charge(this);
 
     run.time += dt;
+    if (!this.trial) Save.addPlayed(dt);
     this.bus.update(dt);
 
     const dir = this.inputCtl.getDirection();

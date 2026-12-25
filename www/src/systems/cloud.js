@@ -3,8 +3,9 @@
  * 负责人 2026-12-25 晚：「不强制登陆 但是第一次可以弹窗提醒一下 不注册数据会丢失 然后登陆之后优先使用本地数据 数据可以按日同步先 然后卸载重装之后拉取云端数据」
  *   平时   以本机为准，云端的不会换进来，更不会打断正在打的一局。两台设备都登录着就各玩各的，后传的盖掉先传的（服务器留着最近几份旧的）
  *   上传   每天一次：当天第一次到主界面时，有变化就传；没传上去，隔 10 分钟以上再到主界面时再试。账号面板里可以「立即同步」
- *   登录   账号里有进度 → 一律换成账号里的，不管本机打到哪（负责人：没登录时玩的「本来就应该丢失」；卸载重装走的也是这条）；账号是空的 → 把本机的传上去
- *          登录失效后重新登录同一个账号 → 本机这份是登录后玩的，按「平时」算
+ *   登录   账号是空的（刚注册）→ 把本机的传上去。账号里有进度 → 两份比一比，留多的；分不出来才让玩家选（负责人：「哪个存档数据多内容多 游玩时间长
+ *          综合评估 留哪个 实在无法判断再让用户判断」），规则见 compareSaves。卸载重装、新手机走的也是这条：账号里的多，直接换上
+ *          登录失效后重新登录同一个账号 → 本机这份是登录后玩的，按「平时」算；换了另一个账号 → 本机是上一个账号的，不参加比较
  *   退出   先传完再退，传不上去就不让退，免得丢进度；退完本机是新档
  *   断网 / 登录失效   照常玩、照常存本机，连上或重新登录后再传
  * 画质、音效这类跟着设备走的设置不上传，也不会被云端的盖掉。
@@ -12,7 +13,7 @@
  * @feature ES-CLOUD-01
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
- * @contract 登录后以本机为准，只有登录那一下会换成云端的；没拿到账号里的进度就不算登录；网络出错不影响游戏、不丢本机存档；一局打到一半不换存档；一个账号的进度不会传进另一个账号；CLOUD_URL 为空时什么都不做
+ * @contract 登录后以本机为准，只有登录那一下可能换成云端的；分不出哪份多时必须玩家自己选，没选就不算登录；没拿到账号里的进度就不算登录；网络出错不影响游戏、不丢本机存档；一局打到一半不换存档；一个账号的进度不会传进另一个账号；CLOUD_URL 为空时什么都不做
  * @depends config/cloud.js, systems/save.js
  * @verify tools/test/check-cloud.mjs
  * @evidence pending
@@ -45,6 +46,29 @@ function sumOf(text) {
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
+const total = (o) => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
+
+// 一份存档有多少内容。前三样只增不减，用来比多少（金币、材料会花掉，不能拿来比）；at 只给玩家看
+export function progressOf(data) {
+  const runs = Array.isArray(data.runStats) ? data.runStats : [];
+  return {
+    cleared: Object.values(data.best || {}).filter((b) => b && b.cleared).length,
+    study: total(data.study) + total(data.studyBreak),
+    chars: (data.characters || []).length,
+    played: Number.isFinite(data.played) ? data.played : null, // 旧存档没记
+    at: Math.max(0, ...runs.map((x) => x.id || 0), (data.run && data.run.savedAt) || 0),
+  };
+}
+
+// 比通关了几关、养成（研修 + 突破 + 招募的角色）、玩了多久：1 = a 样样不少于 b，-1 = b 样样不少于 a，0 = 全一样，null = 有多有少，分不出。
+// 有一份没记玩了多久就不比这一样。不打分：说不清为什么留这份，也难测
+export function compareSaves(a, b) {
+  const x = progressOf(a), y = progressOf(b), d = [x.cleared - y.cleared, x.study + x.chars - y.study - y.chars];
+  if (x.played !== null && y.played !== null) d.push(x.played - y.played);
+  const more = d.some((v) => v > 0), less = d.some((v) => v < 0);
+  return more && less ? null : more ? 1 : less ? -1 : 0;
+}
+
 function deviceName() {
   const m = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?[;)]/.exec(navigator.userAgent);
   return (m ? m[1] : /iPhone|iPad/.exec(navigator.userAgent)?.[0] || '网页').slice(0, 60);
@@ -63,6 +87,7 @@ class CloudStore {
     // { token, uid, email, rev 云端第几版, sum 上次同步的内容, at 什么时候, day 哪天传过 }；登录失效后 token 没了，其余留着
     this.st = (this.enabled && readJson(KEY)) || {};
     this.problem = '';  // 最近一次同步的问题（给账号面板显示），空 = 正常
+    this.asking = null; // 分不出留哪份，等玩家选：{ token, user, cloud }，这时还不算登录
     this.queue = Promise.resolve();
     this.triedAt = 0;
     this.onChange = null;  // 登录状态 / 同步结果变了（刷新界面）
@@ -193,18 +218,51 @@ class CloudStore {
         return { ok: true };
       }
       if (cloud.rev && cloud.save_version > SAVE_VERSION) return { ok: false, error: 'older_game', message: '账号里的进度来自更新的版本，请先更新游戏再登录' };
-      this.st = { token, uid: user.id, email: user.email };
-      this.problem = '';
-      if (cloud.rev || before) write(LOCAL_BACKUP, Save.data);
-      if (cloud.rev) {
-        this.replace(cloud.data, '已换成账号里的进度', () => this.synced(cloud.rev, sumOf(JSON.stringify(payload()))));
-        return { ok: true, replaced: true };
+      if (before) { // 登录失效后换了另一个账号：本机现在的进度是上一个账号的，不能算到这个账号头上
+        write(LOCAL_BACKUP, Save.data);
+        return this.enter(token, user, cloud, 'cloud');
       }
-      if (before) this.replace(null, ''); // 本机现在的进度是上一个账号的：不能算到这个账号头上
-      this.keep();
-      await this.push();
-      return { ok: true };
+      const who = cloud.rev ? compareSaves(Save.data, cloud.data) : 1;
+      if (who === null) {
+        this.asking = { token, user, cloud };
+        return { ok: false, error: 'choose', message: '' };
+      }
+      return this.enter(token, user, cloud, who > 0 ? 'local' : 'cloud');
     });
+  }
+
+  // 登录成立，留这一份：local 本机的（从云端那一版接着传）/ cloud 账号里的（账号是空的 = 新档）
+  async enter(token, user, cloud, keep) {
+    this.st = { token, uid: user.id, email: user.email, rev: cloud.rev };
+    this.problem = '';
+    this.asking = null;
+    if (keep === 'cloud' && cloud.rev) {
+      write(LOCAL_BACKUP, Save.data);
+      this.replace(cloud.data, '已换成账号里的进度', () => this.synced(cloud.rev, sumOf(JSON.stringify(payload()))));
+      return { ok: true, kept: 'cloud' };
+    }
+    if (keep === 'cloud') this.replace(null, '');
+    this.keep();
+    const sent = await this.push(); // 没传上去也算登录成功，到主界面会再试；原因写在 problem 里
+    return { ok: true, kept: sent.ok && cloud.rev && keep === 'local' ? 'local' : undefined };
+  }
+
+  // 玩家选了留哪份
+  choose(keep) {
+    return this.run(() => {
+      const a = this.asking;
+      if (!a) return { ok: false, message: '请重新登录' };
+      if (this.inRun()) return { ok: false, message: '请回到主界面再登录' };
+      return this.enter(a.token, a.user, a.cloud, keep);
+    });
+  }
+
+  // 没选就关掉：不算登录，两份都不动
+  dropChoice() {
+    const a = this.asking;
+    if (!a) return;
+    this.asking = null;
+    this.run(() => this.call('POST', '/v1/logout', {}, a.token));
   }
 
   signOut() {
