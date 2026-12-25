@@ -63,15 +63,21 @@ export class MenuScene extends Phaser.Scene {
       const calm = Settings.fxMul < 0.4;
       if (!this.registry.get('storm-entered') && !energyShort) {
         this.registry.set('storm-entered', true);
-        showStormTitle(this, (fast) => { enterHome(this, fast ? 'fast' : 'title'); this.showNote(); });
+        showStormTitle(this, (fast) => { enterHome(this, fast ? 'fast' : 'title'); this.arrive(); });
       } else {
         enterHome(this, calm ? 'fast' : 'back');
-        this.showNote();
+        this.arrive(!!energyShort);
       }
     }
     // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
     if (energyShort) this.showEnergyShort(energyShort);
-    Cloud.nudge();
+  }
+
+  // 到了主界面（标题收起以后）：账号的提醒、每天一次的上传都从这里开始；quiet = 已经有别的弹窗，这次不弹
+  arrive(quiet = false) {
+    this.showNote();
+    if (!quiet) AccountPanel.arrive();
+    Cloud.daily();
   }
 
   // 存档刚换成账号里的（main.js 留的话）：到主界面说一声
