@@ -226,6 +226,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 条件（`UpgradeSystem.specChoices`）：满级、未融合、不是合成技能、没专精过。专精后 `fusionChoices` 跳过它（主体 / 材料都不行）。
 - 选卡：专精卡和融合卡一起进 `draft` 的同一个候选位，`groupFusion` 合成一张卡（`pairs` 里 kind 可能是 `fusion` 也可能是 `spec`）；`LevelUpScene.inspect`（底部面板详情，`openSpec` 是旧名字）写名额、是否主动、`forfeits`（本局放弃的配方，超过 5 种可展开），点「确认觉醒」才生效。
 - 存档：快照里每个技能的 `spec` 字段（值是技能 id）；有内部状态的（土岩甲层数）放 `saveState`。
+- 站着不动能不能活（ES-WARD-01，`systems/ward.js`）：改控制、击退、挡弹、回血或融合以后，跑 balance.yml `groups=afk`（单个元素，必须都会死）和 `groups=intel` 的 `@whole=1@rules=2@afk=0.75`（整套，不该比设计文档第七节低）。护体只在站定时有，别改成一直生效。
 - 新增 / 改一种觉醒：改 `config/specs.js` → 技能类里读 mod → `check-spec.mjs`（机制）、`check-main-rules.mjs`（十八种都能选、存得回来）。
 
 ### 6.2c 移植 Codex 试映特效（fx-pen / fx-ports）

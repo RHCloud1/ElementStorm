@@ -20,7 +20,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
 import { num } from '../core/num.js';
 
-const RX = 46, RY = 20, FEET = 26; // 光点绕脚下转的椭圆
+const RX = 58, RY = 26, FEET = 24; // 光点绕脚下转的椭圆
 
 export class Ward {
   constructor(gs) {
@@ -44,7 +44,7 @@ export class Ward {
     const gs = this.gs, kinds = gs.resonance.kinds;
     if (kinds !== this.kinds) {
       const fresh = !this.kinds, n = gs.run.rules < 2 ? 0 : wardTier(kinds); // fresh：刚开局 / 刚读档，不提示
-      if (n > this.tier && !fresh && gs.onDiscover) gs.onDiscover(`元素护体 ${n} 层：站着不动时${this.text(n)}`);
+      if (n > this.tier && !fresh && gs.onDiscover) gs.onDiscover(`元素护体 ${n} 层：站着不动时少受伤、慢慢回血`);
       this.kinds = kinds;
       this.tier = n;
     }
@@ -66,8 +66,8 @@ export class Ward {
       d.setVisible(!!el && this.show > 0);
       if (!el || !this.show) continue;
       const a = this.t * 1.6 + (i / els.length) * Math.PI * 2;
-      d.setTint(el.color).setPosition(p.x + Math.cos(a) * RX, p.y + FEET + Math.sin(a) * RY)
-        .setDepth(Math.sin(a) > 0 ? DEPTH.player + 1 : DEPTH.player - 1).setScale(24 / 128).setAlpha(0.9 * this.show);
+      d.setTint(els[i] === 'void' ? el.core : el.color).setPosition(p.x + Math.cos(a) * RX, p.y + FEET + Math.sin(a) * RY)
+        .setDepth(Math.sin(a) > 0 ? DEPTH.player + 1 : DEPTH.player - 1).setScale(44 / 128).setAlpha(this.show);
     }
   }
 }
