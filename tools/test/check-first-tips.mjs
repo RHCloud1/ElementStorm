@@ -44,7 +44,8 @@ const tip = () => page.evaluate(() => {
   const txt = t ? t.list.find((o) => o.type === 'Text').text : null;
   return { text: txt, visible: !!(t && t.visible), cur: gs.firstTips.cur, queue: gs.firstTips.queue.slice(), shown: gs.firstTips.shown || 0, seen: { ...(window.__S.data.seenTips || {}) } };
 });
-const bannerGone = () => page.waitForFunction(() => !window.__ES.scene.getScene('Hud').banner, null, { timeout: 30000, polling: 100 });
+// 开场横幅和发现提示都过去（首次提示要等它们；元素多了会有一条「元素护体」）
+const bannerGone = () => page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return !h.banner && !(h.discoverT > 0) && !h.discoverQueue.length; }, null, { timeout: 30000, polling: 100 });
 const close = () => page.evaluate(() => { const hud = window.__ES.scene.getScene('Hud'); const bg = hud.firstTip && hud.firstTip.list[0]; if (bg) bg.emit('pointerup'); });
 const fill = (n) => page.evaluate((n) => { const w = window.__ES.scene.getScene('Game').weapons; for (const id of ['flame', 'nova', 'orbit', 'tornado', 'chain', 'guard', 'trail'].slice(0, n)) if (!w.owned.has(id)) { w.add(id); w.owned.get(id).update = () => {}; } }, n);
 
