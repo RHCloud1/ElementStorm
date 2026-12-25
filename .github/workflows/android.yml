@@ -55,7 +55,9 @@ jobs:
       - name: Build APKs
         env:
           ELEMENTSTORM_KEYSTORE_PASS: ${{ secrets.ELEMENTSTORM_KEYSTORE_PASS }}
+          CLOUD_URL: ${{ secrets.ELEMENTSTORM_CLOUD_URL }}
         run: |
+          [ -n "$CLOUD_URL" ] || echo "::warning::ELEMENTSTORM_CLOUD_URL not set, the APKs have no accounts"
           VARIANT=normal ./android/build.sh dist
           VARIANT=test ./android/build.sh dist
       - uses: actions/upload-artifact@v6

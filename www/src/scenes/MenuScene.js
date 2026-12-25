@@ -16,12 +16,14 @@ import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
+import { Cloud } from '../systems/cloud.js';
+import { AccountPanel } from './account-panel.js';
 import { settleOrphan } from '../systems/endless-rewards.js';
 import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
-import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame } from './hub-kit.js';
+import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -60,13 +62,37 @@ export class MenuScene extends Phaser.Scene {
       const calm = Settings.fxMul < 0.4;
       if (!this.registry.get('storm-entered') && !energyShort) {
         this.registry.set('storm-entered', true);
-        showStormTitle(this, (fast) => enterHome(this, fast ? 'fast' : 'title'));
+        showStormTitle(this, (fast) => { enterHome(this, fast ? 'fast' : 'title'); this.showNote(); });
       } else {
         enterHome(this, calm ? 'fast' : 'back');
+        this.showNote();
       }
     }
     // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
     if (energyShort) this.showEnergyShort(energyShort);
+    Cloud.nudge();
+  }
+
+  // 存档刚换成账号里的（main.js 留的话）：到主界面说一声
+  showNote() {
+    const note = this.registry.get('hub-note');
+    if (!note) return;
+    this.registry.remove('hub-note');
+    toast(this, note);
+  }
+
+  // 登录状态变了：按钮上的字和红点跟着变
+  refreshAccount() {
+    const b = this.sideBtns && this.sideBtns.account;
+    if (!b || !b.active) return;
+    b.text.setText(Cloud.signedIn ? '账号' : '登录');
+    if (b.dot) b.dot.setVisible(Cloud.expired);
+  }
+
+  openAccount() {
+    if (this.settingsLayer || this.picked) return;
+    Sound.play('pick');
+    AccountPanel.open();
   }
 
   // 主界面默认选中哪一关：上次打的那关；已经通关、下一关解锁了还没过 → 下一关

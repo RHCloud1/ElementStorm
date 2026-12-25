@@ -18,6 +18,8 @@ import { TalentScene } from './scenes/TalentScene.js';
 import { CharacterSelectScene } from './scenes/CharacterSelectScene.js';
 import { ShopScene } from './scenes/ShopScene.js';
 import { installSettingsHooks } from './systems/settings.js';
+import { Cloud } from './systems/cloud.js';
+import { AccountPanel } from './scenes/account-panel.js';
 
 installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
 
@@ -40,10 +42,27 @@ const game = new Phaser.Game({
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
 window.__ES = game;
 
+// 账号同步（ES-CLOUD-01）：存档要换成云端的 → 先收掉所有正在跑的页面（一局里的快照不会再写进来），换好再回主界面
+Cloud.onReplace = (swap, note) => {
+  const sm = game.scene, { RUNNING, SHUTDOWN } = Phaser.Scenes;
+  const open = sm.scenes.filter((s) => s.sys.settings.status >= RUNNING && s.sys.settings.status < SHUTDOWN);
+  for (const s of open) sm.stop(s.sys.settings.key);
+  swap();
+  if (note) game.registry.set('hub-note', note);
+  if (open.length) sm.start('Menu'); // 还在加载：主界面稍后自己会出来
+};
+Cloud.onChange = () => {
+  AccountPanel.refresh();
+  const m = game.scene.getScene('Menu');
+  if (m && m.sys.isActive() && m.view === 'home') m.refreshAccount();
+};
+Cloud.start();
+
 // 安卓返回键（android/…/MainActivity.java 调用）：返回 true = 游戏处理了；false = 外壳把 App 切到后台
 window.__esBack = () => {
   const sm = game.scene;
   const on = (k) => sm.isActive(k);
+  if (AccountPanel.isOpen) { AccountPanel.close(); return true; }
   if (on('Lab')) { sm.getScene('Lab').close(); return true; }
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }

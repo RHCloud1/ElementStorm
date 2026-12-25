@@ -10,6 +10,8 @@
 #   normal（默认）→ ElementStorm-<ver>.apk，正式版：测试技能面板关掉（DEBUG_PANEL = false）
 #   test          → ElementStorm-<ver>-test.apk，测试版：技能面板打开（随便选技能），
 #                   包名 cc.rhcloud.elementstorm.test、桌面名"元素风暴测试"，可以和正式版同时装在一台手机上（存档各自独立）
+#
+# CLOUD_URL：账号服务器地址（ES-CLOUD-01），填进 config/cloud.js。没给 = 这个包没有登录功能
 set -eu
 variant=${VARIANT:-normal}
 out=$(mkdir -p "${1:-dist}" && cd "${1:-dist}" && pwd)
@@ -47,6 +49,11 @@ test)
 	;;
 *) echo "unknown VARIANT $variant" >&2; exit 1 ;;
 esac
+if [ -n "${CLOUD_URL:-}" ]; then
+	tools/set-cloud-url.sh "$work/assets/www" "$CLOUD_URL"
+else
+	echo "WARNING: no CLOUD_URL, this APK has no accounts"
+fi
 
 "$BT/aapt2" compile --dir "$work/res" -o "$work/res.zip"
 # shellcheck disable=SC2086
