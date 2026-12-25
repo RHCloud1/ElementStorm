@@ -470,9 +470,10 @@ export class VoidOrb extends WeaponBase {
   }
 
   // 每跳伤害：基础 + 最大生命 pct。T-083 纯暗：百分比部分最多 基础 × pctCap（基础随攻击成长，公共倍率在 hit 里只算一次）
+  // 极寒奇点（T-102）：百分比部分和别的融合一样精英一半、首领四分之一，再封顶（配方 mods 的 pctElite / pctBoss / pctCap）
   tickDamage(b, e) {
-    const extra = e.maxHp * this.def.pct;
-    const cap = this.dv('pctCap');
+    const extra = e.maxHp * this.def.pct * (e.boss ? this.mod('pctBoss', 1) : e.elite ? this.mod('pctElite', 1) : 1);
+    const cap = this.mod('pctCap', 0) || this.dv('pctCap');
     return b.dmg + (cap ? Math.min(extra, b.dmg * cap) : extra);
   }
 

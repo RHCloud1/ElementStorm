@@ -58,12 +58,18 @@ async function runOne(page, id, kind, seed, tweak) {
       base[id] = base[id] || T.map((L) => L.damage);
       T.forEach((L, i) => { const m = tweak.find(([k]) => k === `dmg${i + 1}`); if (base[id][i]) L.damage = base[id][i] * (m ? m[1] : 1); });
     }
+    if (tweak.some(([k]) => /^pc(ap|boss)$/.test(k))) { // @pcap=12 @pcboss=0.25：极寒奇点百分比伤害的上限（基础的几倍，0 = 不封顶）和首领减免（T-102）
+      const { PAIRS } = await import('./src/config/fusions.js');
+      const m = PAIRS.find((p) => p.host === 'voidorb' && p.els.includes('ice')).mods, q = Object.fromEntries(tweak);
+      if (q.pcap !== undefined) m.pctCap = q.pcap;
+      if (q.pcboss !== undefined) m.pctBoss = q.pcboss;
+    }
     const T = Object.fromEntries(tweak);
     if (id === 'voidorb') { // 黑洞（ES-HOLE-01）：@near1= / @far= 换远近倍数（far 每一级都换）
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune|auto|mate|bosslog)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune|auto|mate|bosslog|pc)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     { // @rune=5：带三枚这一档的元素核心（1 白～5 橙），起始元素一枚 + 按种子轮的另外两种；不写 = 没带（ES-RUNE-01）

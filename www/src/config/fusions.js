@@ -61,9 +61,10 @@ export const PAIRS = [
   // 暗冰 · 极寒奇点（Codex 首批融合试映 docs/art/fusion-review-01.md T-009，首测值）：保留黑洞聚怪；每轮存在 3.2 秒、间隙 0.25 秒，视界半径 180；
   // 黑洞存在期间吸走半径 390 内敌方可拦截的飞行道具（不画范围圈）。配方键不变。
   // 负责人 12-24：冻在外圈的怪吸不到、还往外推 → 冰环 iceRing = 视界的 0.6（基础 108，只跟着范围涨一半，全满 131；黑球是 0.35）：环里累计 1.1 秒冻结（× 韧性；精英 / 首领走冻结条），
+  // T-102（12-26）：百分比伤害补上精英一半、首领四分之一（以前漏了，首领多厚都是 7～9 秒），每跳最多基础的 pctCap 倍；小怪不受影响。REVIEW
   // 环外只受伤、减速、被慢慢拖进来（ES-PULL-01：整个外圈都吸，越近越狠）；冻结和坍缩都不再往外推（原 shatterKnock 240 去掉）
   { els: ['void', 'ice'],     host: 'voidorb', name: '极寒奇点', desc: '黑洞带着极寒：冰环里的敌人冻住并拖进黑洞，附近的飞行道具也被吸走，最后坍缩碎冰，伤害 +120%',
-    mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, iceRing: 0.6, freezeStay: 1.1, absorbR: 390 }, dual: true, dmgMul: 2.2 },
+    mods: { frostHole: true, lifeOverride: 3.2, cdOverride: 0.25, horizonR: 180, iceRing: 0.6, freezeStay: 1.1, absorbR: 390, pctElite: 0.5, pctBoss: 0.25, pctCap: 12 }, dual: true, dmgMul: 2.2 },
   { els: ['void', 'thunder'], host: 'chain', name: '虚空雷链', desc: '黑紫色的闪电：每跳额外造成最大生命 2% 伤害，弹跳 +1，伤害 +120%', mods: { pctHp: 0.02, targetsAdd: 1, boltColor: 0xa02cff, boltCore: 0xa6b4ff }, dmgMul: 2.2 }, // 外层暗紫、内芯电蓝（负责人 12-24：两种颜色都留）
   // 旧版暗水（保留）：{ els: ['void', 'water'],   host: 'nova', name: '深渊潮汐', desc: '深渊的潮水：水波命中额外造成最大生命 3% 伤害，被冲到的敌人陷入深渊减速 40%（2 秒），伤害 +120%', mods: { pctHp: 0.03, novaSlow: 0.4, novaSlowTime: 2 }, dmgMul: 2.2 },
   // 暗水 · 退潮（负责人 12-23 选定，docs/design-fusion-claude.md 一.3 路线 A；数值 REVIEW）：浪照常推开，本轮最后一道浪到头后 delay 秒，
