@@ -3,7 +3,7 @@
 //      前后和没有怪潮时一样；不撞上别的首领
 //   2) 进游戏：主线有，第 1 关第一次通关前没有，无尽 / 每日 / 训练场没有；到点弹「怪潮来了」，场上不超过上限，怪不带「怕」
 //   3) 连杀：20 个以下不显示，到档换颜色，断了淡出
-//   截图 tide.png、streak.png
+//   截图 tide.png、tide-fight-2.png、tide-fight-5.png、streak.png
 // 用法（CI：tools/test/ci.sh）：node check-tide.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M05
@@ -129,6 +129,34 @@ try {
   A(R.run.said.filter((s) => /^怪潮来了/.test(s)).length === 1, `弹一次怪潮提示 ${JSON.stringify(R.run.said)}`);
   A(R.run.peak >= 120 && R.run.peak <= R.run.crowd + 8 && !R.run.dash && !R.run.fears, `场上数量、怪种 ${JSON.stringify(R.run)}`);
   await shot('tide');
+
+  // 带着三个 5 级技能边打边绕圈：怪要散得开，看得出是一大片（cells = 场上的怪占了几个 40 像素的格子）
+  R.fight = [];
+  for (const [n, main, more] of [[2, 'flame', ['nova', 'chain']], [5, 'laser', ['orbit', 'guard']]]) {
+    await start({ stage: n, main });
+    R.fight.push(await page.evaluate(async ({ more, n }) => {
+      const { gs, hud, step } = window.__B, r = { stage: n };
+      if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; }
+      gs.bosses.update = () => {};
+      for (const id of more) gs.weapons.add(id);
+      for (const w of gs.weapons.owned.values()) w.level = 5;
+      let a = 0;
+      gs.inputCtl.getDirection = () => ({ x: Math.cos(a), y: Math.sin(a) });
+      gs.run.time = gs.stage.tide[0] - 20;
+      gs.spawner.seg = null;
+      gs.enemies.releaseAll();
+      const look = () => {
+        const p = gs.player, L = gs.enemies.list.filter((e) => !e.dead), on = L.filter((e) => Math.abs(e.x - p.x) < 380 && Math.abs(e.y - p.y) < 660);
+        return { alive: L.length, seen: on.length, cells: new Set(on.map((e) => `${Math.floor(e.x / 40)},${Math.floor(e.y / 40)}`)).size };
+      };
+      const go = (s) => { const k = gs.run.kills; for (let i = 0; i < s * 30; i++) { a += 0.012; step(1); } return { ...look(), perSec: +((gs.run.kills - k) / s).toFixed(1) }; };
+      r.before = go(19);
+      r.at8 = go(9);
+      r.at20 = go(12);
+      return r;
+    }, { more, n }));
+    await shot(`tide-fight-${n}`);
+  }
 
   // ---- 3) 连杀 ----
   R.streak = await page.evaluate(() => {
