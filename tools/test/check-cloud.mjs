@@ -100,13 +100,13 @@ async function device(name, { cloud = true, save = null } = {}) {
     gold: window.__S.data.gold, unlocked: window.__S.data.unlocked, fx: window.__S.data.settings.fx, sfx: window.__S.data.sfx, run: !!window.__S.data.run,
     disk: JSON.parse(localStorage.getItem('es.save') || '{}').gold, signedIn: window.__C.signedIn, expired: window.__C.expired, problem: window.__C.problem, rev: window.__C.st.rev || 0,
     scenes: window.__ES.scene.getScenes(false).filter((s) => s.sys.settings.status >= 5 && s.sys.settings.status < 8).map((s) => s.sys.settings.key),
-    button: window.__ES.scene.getScene('Menu').sideBtns?.account?.text?.text ?? null, panel: window.__P.isOpen,
+    button: window.__ES.scene.getScene('Menu').accountBtn?.text?.text ?? null, panel: window.__P.isOpen,
   }));
   d.gold = (n) => page.evaluate((n) => { window.__S.data.gold = n; window.__S.flush(); }, n);
   d.upload = () => page.evaluate(() => window.__C.upload().then((r) => (r ? { ok: r.ok, error: r.error, replaced: r.replaced } : null)));
   d.check = () => page.evaluate(() => window.__C.check().then((r) => (r ? { ok: r.ok, error: r.error, replaced: r.replaced } : null)));
   d.tapAccount = async () => {
-    const p = await page.evaluate(() => { const b = window.__ES.scene.getScene('Menu').sideBtns.account, t = b.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
+    const p = await page.evaluate(() => { const b = window.__ES.scene.getScene('Menu').accountBtn, t = b.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...p, id: 1 }] });
     await page.waitForTimeout(90);

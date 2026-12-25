@@ -55,6 +55,7 @@ import { Daily } from '../systems/daily.js';
 import { INTEL, applyIntel, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
+import { Runes } from '../systems/runes.js';
 
 const GAME_OVER_DELAY = 700; // 死亡后多久弹出结算（毫秒）
 const SNAP_EVERY = 5;        // 每隔多少秒（游戏时间）给进行中的一局拍快照（继续游戏用）
@@ -146,6 +147,7 @@ export class GameScene extends Phaser.Scene {
     this.grid = new SpatialGrid(SPATIAL_CELL);
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
+    this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : Runes.equipped()); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
@@ -177,6 +179,8 @@ export class GameScene extends Phaser.Scene {
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选
     this.upgrades.potionMods = () => this.potions.mods();
+    this.upgrades.runeMods = () => Runes.mods(this.resonance.els);
+    this.resonance.onEls = () => this.upgrades.recalcPlayer();
     this.activeTip = null;                  // 首次学会主动后待播放的教学（配置）
     this.upgrades.onActive = (cfg) => { if (this.labCfg) return; if (!Save.data.seenActiveTips || !Save.data.seenActiveTips[cfg.key]) this.activeTip = cfg; };
     this.setRules(this.labCfg ? 1 : MAIN_RULES); // 实验场按老规则：那里还能挑旧的两档觉醒

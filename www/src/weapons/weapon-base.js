@@ -8,6 +8,7 @@ import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
 import { studyBonus } from '../config/study.js';
 import { Save } from '../systems/save.js';
+import { Runes } from '../systems/runes.js';
 import { specDef } from '../config/specs.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 
@@ -241,7 +242,7 @@ export class WeaponBase {
     if (this._studyAt !== undefined && t - this._studyAt < 1000) return this._studyMul;
     const els = this.fusion && this.fusion.els ? this.fusion.els : [this.def.element || this.def.mainElement || 'light'];
     this._studyAt = t;
-    this._studyMul = 1 + studyBonus(Save, els);
+    this._studyMul = 1 + studyBonus(Save, els) + Runes.dmg(els); // 元素核心（ES-RUNE-01）的伤害和研修加在一起
     return this._studyMul;
   }
 

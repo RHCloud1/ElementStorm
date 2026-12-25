@@ -768,7 +768,7 @@ export class HudScene extends Phaser.Scene {
     if (cd) {
       g.lineStyle(5, color, 0.9);
       g.beginPath();
-      g.arc(0, 0, 60, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, a.cd / cfg.act.cd), false);
+      g.arc(0, 0, 60, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, a.cd / a.cdMax), false);
       g.strokePath();
     }
   }

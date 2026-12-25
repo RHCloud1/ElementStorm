@@ -18,6 +18,7 @@ import { WeaponBase } from '../weapons/weapon-base.js';
 import { weightedSample } from '../core/math.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { rand } from '../core/rng.js';
+import { Runes } from './runes.js';
 
 export class UpgradeSystem {
   constructor(player, weapons) {
@@ -665,7 +666,7 @@ export class UpgradeSystem {
         name: def.name, desc: lv === 0 ? def.desc : (def.pureLevels || def.levels)[lv].desc,
         color: def.element ? ELEMENTS[def.element].color : MAIN_ELEMENTS[def.mainElement].color, icon: def.icon,
         hint: lv === 0 ? this.newSkillHint(id) : null,
-        weight: lv === 0 ? CHOICE_WEIGHTS.weaponNew * newScale : CHOICE_WEIGHTS.weaponUpgrade,
+        weight: (lv === 0 ? CHOICE_WEIGHTS.weaponNew * newScale : CHOICE_WEIGHTS.weaponUpgrade) * Runes.card(elementOfSkill(def)), // 元素核心「更容易抽到」
       });
     }
 
@@ -836,6 +837,7 @@ export class UpgradeSystem {
     }
     if (this.extraMods) mods.push(...this.extraMods());
     if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
+    if (this.runeMods) mods.push(...this.runeMods()); // 元素核心：学会这个元素以后的生命、减伤、移速、经验（ES-RUNE-01）
     if (this.potionMods) mods.push(...this.potionMods()); // 用技能点换的基础属性（ES-POTION-01，systems/potions.js）
     this.player.recalc(mods);
   }

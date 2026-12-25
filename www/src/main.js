@@ -17,6 +17,7 @@ import { CodexScene } from './scenes/CodexScene.js';
 import { TalentScene } from './scenes/TalentScene.js';
 import { CharacterSelectScene } from './scenes/CharacterSelectScene.js';
 import { ShopScene } from './scenes/ShopScene.js';
+import { RuneScene } from './scenes/RuneScene.js';
 import { installSettingsHooks } from './systems/settings.js';
 import { Cloud } from './systems/cloud.js';
 import { AccountPanel } from './scenes/account-panel.js';
@@ -36,7 +37,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene, ShopScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene, ShopScene, RuneScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
@@ -79,7 +80,7 @@ window.__esBack = () => {
     if (s.panel) s.closeBuy(); else s.scene.start('Menu');
     return true;
   }
-  if (on('Study')) { sm.getScene('Study').back(); return true; }
+  for (const k of ['Study', 'Rune']) if (on(k)) { sm.getScene(k).back(); return true; }
   if (on('SpecPref')) { const s = sm.getScene('SpecPref'); s.scene.start(s.from); return true; }
   for (const k of ['Codex', 'Talent', 'WeaponSelect']) if (on(k)) { sm.getScene(k).scene.start('Menu'); return true; }
   if (on('Menu')) return sm.getScene('Menu').back();

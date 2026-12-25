@@ -11,6 +11,8 @@ import { MATERIALS } from '../config/endless.js';
 import { ENERGY } from '../config/energy.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { shardTex } from '../systems/shard-art.js';
+import { runeTex } from '../systems/rune-art.js';
+import { runeName, scoreOf, tierOf } from '../config/runes.js';
 import { RES_FRAME } from './SkillBar.js';
 import { fit } from './hub-kit.js';
 import { CALAMITY } from '../config/calamity.js';
@@ -67,9 +69,10 @@ export class GameOverScene extends Phaser.Scene {
     ];
     this.statTexts = {};
     const loot = this.lootRow(data);
-    const step = loot ? 60 : 70; // 多一行碎片：行距收一点，面板大小不变
+    const rune = loot && loot.rune;
+    const step = rune ? 53 : loot ? 60 : 70, first = rune ? 2.5 : loot ? 2 : 1.5; // 多了碎片、核心：行距收一点，面板大小不变
     stats.forEach(([k, v], i) => {
-      const y = panelY - step * (loot ? 2 : 1.5) + i * step;
+      const y = panelY - step * first + i * step;
       const kt = this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
       const vt = this.add.text(cx + 220, y, v, {
         fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.uiText,
@@ -79,7 +82,7 @@ export class GameOverScene extends Phaser.Scene {
       this.statTexts[k] = vt;
     });
     if (loot) {
-      const y = panelY + step * 2, row = this.add.container(0, y);
+      const y = panelY + step * (stats.length - first), row = this.add.container(0, y);
       const kt = this.add.text(cx - 220, 0, '元素碎片', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
       row.add(kt);
       const parts = loot.got.flatMap(([el, n]) => [
@@ -92,6 +95,13 @@ export class GameOverScene extends Phaser.Scene {
       let x = 0;
       for (const o of parts) { o.setX(x); x += o.displayWidth + 8; }
       row.add(box);
+    }
+    if (rune) { // 元素核心（ES-RUNE-01）：图标 + 档位和元素 + 评分
+      const y = panelY + step * (stats.length + 1 - first), color = tierOf(rune).color;
+      this.add.text(cx - 220, y, '元素核心', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      const t = this.add.text(cx + 220, y, `${runeName(rune)}　${scoreOf(rune)} 分`, { fontFamily: FONT, fontSize: '27px', fontStyle: 'bold', color: '#' + color.toString(16).padStart(6, '0') }).setOrigin(1, 0.5);
+      const img = this.add.image(cx + 220 - t.width - 30, y, runeTex(this, rune.el, rune.q)).setDisplaySize(54, 54);
+      this.tweens.add({ targets: img, scale: { from: img.scale * 1.7, to: img.scale }, duration: 420, ease: 'Back.easeOut' });
     }
     this.lootInfo = loot; // 测试脚本读取
 
@@ -233,7 +243,7 @@ export class GameOverScene extends Phaser.Scene {
     const won = data.reward && data.reward.loot, L = data.loot;
     if (won && won.won) {
       const got = Object.entries(won.got).filter(([, n]) => n > 0);
-      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '' };
+      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null };
     }
     if (data.victory || !L || L.done || !L.mul) return null;
     return { got: [], note: L.why === 'free' ? '通关才能带走，今天的免费还在' : '通关才能带走' };

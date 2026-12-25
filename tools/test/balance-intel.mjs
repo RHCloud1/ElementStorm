@@ -63,9 +63,19 @@ async function runOne(page, id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom|rune)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
+    { // @rune=5：带三枚这一档的元素核心（1 白～5 橙），起始元素一枚 + 按种子轮的另外两种；不写 = 没带（ES-RUNE-01）
+      const { Runes } = await import('./src/systems/runes.js'), C = await import('./src/config/runes.js'), { WEAPONS } = await import('./src/config/weapons.js'), { elementOfSkill } = await import('./src/config/fusions.js');
+      Save.data.runes = { list: [], on: [], next: 1, seen: 0 };
+      if (T.rune) {
+        let k = seed * 7919 + 13;
+        const rnd = () => ((k = (k * 48271) % 2147483647) / 2147483647), own = elementOfSkill(WEAPONS[id]), rest = C.RUNE_ELEMENTS.filter((e) => e !== own);
+        const els = [own, rest.splice(Math.floor(rnd() * rest.length), 1)[0], rest.splice(Math.floor(rnd() * rest.length), 1)[0]];
+        for (const el of els) Runes.equip(Runes.add(C.rollRune(el, T.rune, rnd)).rune.id);
+      }
+    }
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
     window.__gameUpdate = proto.update;
     window.__realRandom = window.__realRandom || Math.random;

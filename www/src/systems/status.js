@@ -7,6 +7,7 @@ import { HEX } from '../config/palette.js';
 import { rand, fxRand } from '../core/rng.js';
 import { Save } from './save.js';
 import { studyTraitMul } from '../config/study.js';
+import { Runes } from './runes.js';
 
 const AURA_SCALE = 2.8 / 128;  // 背光直径 = 半径 × 2.8
 const AURA_ALPHA = 0.55;
@@ -38,10 +39,10 @@ export class StatusSystem {
   constructor(combat) {
     this.combat = combat;
     // 研修 Lv11～15 特性（T-043，局外成长，每局开局读一次）：水 = 基础潮湿时长（显式传时长的浸透等不变），冰 = 寒冷层保留时间（冻结门槛 / 时长不变）
-    this.wetMul = studyTraitMul(Save, 'water');
-    this.chillMul = studyTraitMul(Save, 'ice');
+    this.wetMul = studyTraitMul(Save, 'water') + Runes.trait('water'); // Runes：元素核心的特性词缀，和研修加在一起（下面几处一样）
+    this.chillMul = studyTraitMul(Save, 'ice') + Runes.trait('ice');
     this.clock = 0; // 状态时钟（游戏时间，再冻间隔用）
-    this.poisonMul = studyTraitMul(Save, 'poison'); // T-045：基础中毒持续（TRAITS.poison.time 的那一段；额外延时另加）
+    this.poisonMul = studyTraitMul(Save, 'poison') + Runes.trait('poison'); // T-045：基础中毒持续（TRAITS.poison.time 的那一段；额外延时另加）
     // 灼烧火苗：往上飘、由大变小
     this.sand = combat.emitter('ember', 0xe0bf86, { speed: 40, life: 500, scale: 0.55 });
     this.flames = combat.emitter('ember', HEX.fire, { speed: 30, life: 520, scale: 1.1, gravityY: -240 });

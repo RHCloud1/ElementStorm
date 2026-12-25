@@ -26,6 +26,7 @@ function fresh() {
     charFirstUsed: false, // 首次招募折扣用掉了没有（历史免费解锁不算）
     // v4（D18 §4 无尽时长奖励，T-014；systems/endless-rewards.js）
     materials: { essence: 0, crystal: 0, heart: 0 }, // 研究院库存：元素精华 / 共鸣结晶 / 风暴之心（钱包只显示金币和晶核）
+    runes: { list: [], on: [], next: 1, seen: 0 }, // 元素核心（ES-RUNE-01，systems/runes.js）；旧档没有 = 一枚都没有
     shards: {},           // 元素碎片 { 元素: 数量 }（ES-FARM-01，config/farm.js）：主线掉落，研修 6 级以后用
     endlessFirsts: {},    // 无尽首次达成 { 分钟: 达成时间 }（全档一次，独立 / 续战共享；外观类只存标记）
     endlessPending: null, // 无尽本局待领记录（最终死亡 / 确认退出时入账后清空）
@@ -216,6 +217,14 @@ class SaveStore {
     const s = this.data.shards || (this.data.shards = {});
     for (const [el, n] of Object.entries(got)) if (n > 0) s[el] = (s[el] || 0) + n;
     this.markDirty();
+  }
+
+  // 花碎片（重洗元素核心）；不够就不扣、返回 false
+  spendShards(el, n) {
+    if (this.shards(el) < n) return false;
+    this.data.shards[el] = this.shards(el) - n;
+    this.markDirty();
+    return true;
   }
 
   // T-015 研修下一步（config/study.js studyNext）：普通升级或突破。未开放 / 演出未就绪 / 金币、材料或碎片不够 → 什么都不扣。
