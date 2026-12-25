@@ -20,7 +20,7 @@
 | 仓库可见性 | **当前公开**，用户实机测试通过后改回私有 |
 
 ### 0.1 必须遵守的工作规则
-- 服务器只有 1 vCPU / 1.9G RAM：**本机不跑 Gradle / 安卓构建 / node**，也不要装 JDK、node。APK 一律在 GitHub Actions 构建，**只有用户明确说"构建"才触发**（`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=true`，版本号每次加一）。
+- 服务器只有 1 vCPU / 1.9G RAM：**本机不跑 Gradle / 安卓构建 / node**，也不要装 JDK、node。APK 一律在 GitHub Actions 构建，**只有用户明确说"构建"才触发**（`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=vX.Y.Z -f release=true -f prerelease=false`，版本号每次加一）。
 - 平时只 commit + push（直接推 main，不开分支 / PR）。**小步提交**，每批改动在第 8 节记日志（保留用户原话要点），同时更新 0.3 和第 4 节，最后更新记忆文件的 Status 行（最新提交号）。
 - 游戏是纯 ES Module + 预置 Phaser，不需要打包工具。**JS 只能在测试服务器上用无头浏览器跑**（第 9 节）。每次改完：部署 → 跑相关测试 → 截图看效果（`Read` 工具可以直接看 PNG）→ 提交。
 - 仓库公开期间：**不提交密钥、服务器 IP、域名、支付接口地址**。签名密钥在私有仓库 `RHCloud-secrets/ElementStorm/android-signing/`。
@@ -953,7 +953,7 @@ P1.1～P1.6、V1.1～V1.4、P2.1～P2.7、R.1～R.5、R2.1～R2.3、R3.1～R3.5�
 ### 9.4 安卓 APK
 - 工程：`android/`（`AndroidManifest.xml` 包名 `cc.rhcloud.elementstorm`、minSdk 24 / targetSdk 35、`MainActivity.java`、`res/`）。`android/build.sh dist`：把 `www/` 原样打进 assets/www → aapt2 → javac → d8 → zipalign → apksigner。
 - **两版**（用户 12-13：之后构建都构建两版）：工作流里 `VARIANT=normal` 和 `VARIANT=test` 各跑一次 `android/build.sh`——正式版 `ElementStorm-X.apk`（构建时把拷进 APK 的 `config/game.js` 改成 `DEBUG_PANEL = false`）、测试版 `ElementStorm-X-test.apk`（`DEBUG_PANEL = true`，aapt2 `--rename-manifest-package cc.rhcloud.elementstorm.test`、桌面名"元素风暴测试"，能和正式版同时安装、存档各自独立）。仓库里的 `game.js` 保持 `true`（测试网址要用面板）。
-- 构建（**只有用户说"构建"才做**）：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=v0.1.1 -f release=true -f prerelease=true`，然后 `gh run watch <id> -R RHCloud1/ElementStorm --exit-status`，完成后 `gh release view vX -R RHCloud1/ElementStorm` 拿下载地址给用户。版本号每次递增（versionCode = 工作流运行号，自动递增）。
+- 构建（**只有用户说"构建"才做**）：`gh workflow run android.yml -R RHCloud1/ElementStorm -f version=v0.1.1 -f release=true -f prerelease=false`，然后 `gh run watch <id> -R RHCloud1/ElementStorm --exit-status`，完成后 `gh release view vX -R RHCloud1/ElementStorm` 拿下载地址给用户。版本号每次递增（versionCode = 工作流运行号，自动递增）。
 - 签名：工作流读仓库 Secrets `ELEMENTSTORM_KEYSTORE_B64`、`ELEMENTSTORM_KEYSTORE_PASS`；没有就用临时密钥（日志里 `CN=throwaway` + 警告）。**截至 2026-12-12 还没设置**，用户需要在终端执行：
   ```
   ! cd ~/workspaces/scratch/RHCloud-secrets/ElementStorm/android-signing && base64 -w0 release.p12 | ~/.local/bin/gh secret set ELEMENTSTORM_KEYSTORE_B64 -R RHCloud1/ElementStorm

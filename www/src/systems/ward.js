@@ -44,7 +44,7 @@ export class Ward {
     const gs = this.gs, kinds = gs.resonance.kinds;
     if (kinds !== this.kinds) {
       const fresh = !this.kinds, n = gs.run.rules < 2 ? 0 : wardTier(kinds); // fresh：刚开局 / 刚读档，不提示
-      if (n > this.tier && !fresh && gs.onDiscover) gs.onDiscover(`元素护体 ${n} 层：站着不动时少受伤、慢慢回血`);
+      if (n && !this.tier && !fresh && gs.onDiscover) gs.onDiscover('元素护体：站着不动时少受伤、慢慢回血'); // 一局只说一次，加层不再弹（层数看暂停页）；弹多了会把首次提示往后挤
       this.kinds = kinds;
       this.tier = n;
     }

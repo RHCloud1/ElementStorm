@@ -13,9 +13,9 @@ on:
         type: boolean
         default: true
       prerelease:
-        description: 作为预发布（测试版）
+        description: 作为预发布（负责人 2026-12-25：直接发正式版，不用预发布）
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: write

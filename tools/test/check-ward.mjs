@@ -95,7 +95,7 @@ try {
   });
   R.noHeal = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.player.noHeal = true; const r = window.look(); g.player.noHeal = false; return r; });
   // 画面：提示、暂停页
-  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); window.said.length = 0; window.__ES.scene.getScene('Hud').discoverQueue.length = 0; g.ward.tier = 3; g.ward.kinds = 5; g.player.hp = g.player.stats.maxHp = 160; g.scene.resume(); });
+  await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); window.said.length = 0; window.__ES.scene.getScene('Hud').discoverQueue.length = 0; g.ward.tier = 0; g.ward.kinds = 5; g.player.hp = g.player.stats.maxHp = 160; g.scene.resume(); });
   await page.waitForFunction(() => { const h = window.__ES.scene.getScene('Hud'); return h.discoverText.alpha > 0.9 && h.discoverText.text.includes('元素护体'); }, null, { timeout: 30000, polling: 50 });
   await page.screenshot({ path: `${out}/ward-toast.png` });
   R.toast = await page.evaluate(() => { const t = window.__ES.scene.getScene('Hud').discoverText; return { text: t.text, w: Math.round(t.displayWidth) }; });
@@ -134,7 +134,7 @@ try {
   A(R.move.ward === top && !R.move.on && R.move.lost === 100 && R.move.healed === 0, `走着的时候没有护体 ${JSON.stringify(R.move)}`);
   A(Math.abs(R.delay.at - R.cfg.still) < 0.06 && !R.delay.moved, `站定 ${R.cfg.still} 秒生效、一动就没 ${JSON.stringify(R.delay)}`);
   A(R.dots.n === 6 && R.dots.els === 6 && R.dots.colors === 6 && R.gone === 0, `六颗光点、颜色不同、走动就散 ${JSON.stringify([R.dots, R.gone])}`);
-  A(R.said.length === top && R.said.every((t, i) => t.startsWith(`元素护体 ${i + 1} 层`)), `每升一层提示一次：${JSON.stringify(R.said)}`);
+  A(R.said.length === 1 && R.said[0].startsWith('元素护体：'), `一局只提示一次、加层不再弹：${JSON.stringify(R.said)}`);
   R.fused.forEach((x) => A(x.kinds === 6 && right(x, top), `融合用掉的元素照算：${JSON.stringify(x)}`));
   A(R.noHeal.healed === 0 && Math.abs(R.noHeal.lost - 100 * (1 - dr * top)) < 0.01, `断愈：不回血、减伤还在 ${JSON.stringify(R.noHeal)}`);
   A(R.toast.w <= 620 && !/\d\.\d|NaN|undefined/.test(R.toast.text) && !R.said.some((t) => /\d\.\d/.test(t)), `提示放得下：${JSON.stringify(R.toast)}`);
