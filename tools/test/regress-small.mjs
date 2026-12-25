@@ -59,7 +59,8 @@ async function runWidth(w, h) {
     // tip（真实时间）
     await start({ stage: 1, main: 'laser' });
     await page.evaluate(() => { const w = window.__ES.scene.getScene('Game').weapons; for (const id of ['flame', 'nova', 'orbit', 'tornado']) if (!w.owned.has(id)) { w.add(id); w.owned.get(id).update = () => {}; } });
-    await page.waitForFunction(() => !!window.__ES.scene.getScene('Hud').firstTip, null, { timeout: 15000, polling: 100 }).catch(() => {});
+    // 横幅和「元素护体」提示先播完才轮到它；CI 机器慢时 15 秒里游戏只走 1 秒（12-25 遇到），放宽到 90 秒
+    await page.waitForFunction(() => !!window.__ES.scene.getScene('Hud').firstTip, null, { timeout: 90000, polling: 100 }).catch(() => {});
     await frames(3);
     R.tip = { shown: await page.evaluate(() => !!window.__ES.scene.getScene('Hud').firstTip), layout: await layout('Hud') };
     await shot('tip-live');
