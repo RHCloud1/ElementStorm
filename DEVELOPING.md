@@ -90,7 +90,8 @@
 ```
 
 - `tools/test/ci.sh` 依次做三件事：所有 `www/src/**/*.js` 的 `node --check`、起 `serve.py`、用 Playwright 跑 `check-claims`（纯 Node）+ `check-1213`、`check-1214`、`check-cards`、`check-forms`、`check-ledger`、`check-pressure`、`smoke`、`check-fusions`。JSON 里 `errors` 非空就失败。
-- `check.yml` 在推送（或向 main 发 PR）改了 `www/**` 或 `tools/test/**` 时自动跑，不打包。`android.yml` 打包前也会先跑一遍 `ci.sh`。
+- `check.yml` 在推送（或向 main 发 PR）改了 `www/**` 或 `tools/test/**` 时自动跑，不打包。全套按用时分 13 组并行（`tools/test/plan.py`，用时表 `tools/test/times.json`，新脚本不写按 60 秒算）。
+- **打包不重复测**（12-25）：全套通过后留一个 30 天的记号 `tested-<www 和 tools/test 的内容>`；`android.yml` 打包前调用同一个 `check.yml`，内容没变就直接出包，变了才并行测一遍。所以打包前先跑 `gh workflow run check.yml --ref <分支>`（不填 `only`）；填了 `only` 的不算全套、不留记号。要强制重跑加 `-f force=true`。
 - 新写的回归脚本记得加进 `ci.sh`。命名惯例是 `check-<月日>.mjs`，每批改动一个。
 - 平衡对照：`gh workflow run balance.yml -R RHCloud1/ElementStorm -f seeds=10`（手动；每个起始技能一个并行任务），下载 artifact `ElementStorm-balance-<技能>` 里的 `balance.md`。`-f groups=r3` 跑第三轮试验组（技能里的 `exp*` 开关，默认关、只在对照里打开；新加试验组照这个办法，别直接改正式数值）。
 - 其他脚本（`check-starter` / `check-stages` / `check-bosses` / `check-economy` / `check-round`、`vis-*.mjs` 截图）不在 CI 里。需要时临时加进 `ci.sh`，或者写一个一次性的 workflow 步骤。各脚本内容见 `PROJECT_GUIDE.md` §9.2。
@@ -361,7 +362,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 本机不要 `pkill -f <文件名>`，会把自己的 shell 也杀掉。远程杀进程写成 `pkill -9 -f '[h]eadless_shell'`。
 - 用 Python 批量替换代码时，旧字符串要逐字匹配（中文注释的措辞也一样）。脚本里写成「有一处没匹配上就整体放弃」。
 - `gh secret set` 会被本机的自动权限拦截，要让用户自己在终端用 `! 命令` 执行。
-- `tools/test/ci.sh` 是 `set -e`：**第一个失败的测试就停**，后面的测试那次都没跑。修完一个失败要重跑整轮再看下一个。
+- `tools/test/ci.sh` 有一项没过也会跑完剩下的，最后一行 `FAILED: …` 列出全部没过的（12-25 起；以前第一个失败就停）。
 - 升级卡的融合组 `pairs` 里现在混有专精卡（没有 `fusion` 字段）。测试或界面代码遍历 `pairs` 时先判断 `kind === 'fusion'`（12-15 check-ban 就是这样挂的）。
 - **怪、子弹这些精灵就是 Phaser 的 Image，自己加的字段名别和 Phaser 撞**：`body`（物理身体，销毁时会去调 `body.destroy()`）、`state`、`data`、`input`、`scale`、`parentContainer`…… 12-24 给怪加了个数字字段叫 `body`，第一局正常，一重开就报错。加之前在 `lib/phaser.min.js` 里搜一下。
 - 技能实例上的字段名别和 `WeaponManager` 撞：`w.absorbed` 是「被吸收后继续生效的技能」列表（会被遍历），12-15 极寒奇点用它当吸弹计数，一跑就报错。计数器加后缀（`absorbedShots`）。
