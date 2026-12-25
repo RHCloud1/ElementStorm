@@ -368,14 +368,16 @@ export const WEAPONS = {
     desc: '以自身为中心扩散水波，击退并使敌人潮湿',
     // 负责人 12-24：满级后打得太远（完全觉醒 + 范围满级 559，屏幕半宽只有 360）→ 半径 200～270 → 195～250，
     // 觉醒的范围加成也调小（config/mains.js）；基础体积偏小 → 1 级 195 → 210。满级 + 范围满级 405 → 312。REVIEW
+    // ES-MAIN-01 规则 4（起步慢单独调一级数值）：1～4 级伤害 10/13/15/19 → 15/17/18/20，5 级不动（水满级已经偏强）。
+    // 第 7 关突袭开局打死第一只怪 24 → 14 秒；第 4 关整关同种子 162 局死 64 → 47。REVIEW
     expandTime: 0.55,        // 水波从 0 扩到最大半径的时间
     waveGap: 0.3,            // 多道水波之间的间隔
     levels: [
-      { damage: 10, cooldown: 2.6, radius: 210, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
-      { damage: 13, cooldown: 2.4, radius: 220, waves: 1, knockback: 210, desc: '伤害 +3，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +3、Lv4 +4、Lv5 +5）
-      { damage: 15, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
-      { damage: 19, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +4，范围扩大，冷却缩短' },
-      { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +5' },
+      { damage: 15, cooldown: 2.6, radius: 210, waves: 1, knockback: 200, desc: '以自身为中心扩散水波，击退并潮湿' },
+      { damage: 17, cooldown: 2.4, radius: 220, waves: 1, knockback: 210, desc: '伤害 +2，范围扩大' }, // T-028：说明和实际伤害差同步（Lv2 +2、Lv4 +2、Lv5 +4）
+      { damage: 18, cooldown: 2.2, radius: 230, waves: 2, knockback: 220, desc: '水波 +1' },
+      { damage: 20, cooldown: 2.0, radius: 240, waves: 2, knockback: 240, desc: '伤害 +2，范围扩大，冷却缩短' },
+      { damage: 24, cooldown: 1.8, radius: 250, waves: 3, knockback: 260, desc: '水波 +1，伤害 +4' },
     ],
     // 负责人 12-24：「水不融合比较强 因为有个比较强的击退 几乎可以挂机」→ 同一只怪接连被推，一次比一次推得近：
     // 每次 × mul，最少 min，隔 rest 秒没被推就恢复。1、2 级的浪隔得久（2.4 秒以上），不受影响。只管纯水，融合照旧。REVIEW
