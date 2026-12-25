@@ -151,8 +151,8 @@ export const AccountPanel = {
     }
     root = document.createElement('div');
     root.id = 'es-account';
-    // Phaser 在 window 上收键盘，会把 W A S D 吃掉，打不进输入框
-    for (const type of ['keydown', 'keyup', 'keypress']) root.addEventListener(type, (e) => e.stopPropagation());
+    // Phaser 在 window 上收键盘和触摸：不拦住的话 W A S D 打不进输入框，点面板会点到后面的游戏按钮
+    for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchcancel', 'wheel']) root.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
     root.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     root.addEventListener('input', (e) => { if (e.target.name === 'email') email = e.target.value.trim(); });
     root.addEventListener('click', (e) => {

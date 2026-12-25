@@ -5,7 +5,7 @@
 //   定期上传    有变化才传；没变化不传
 //   云端为准    别的设备传过 → 换成云端的并回主界面，打到一半也一样；旧快照不会再写进来
 //   出错        断网、登录失效、云端来自新版本：照常玩，本机进度不丢，恢复后补传
-//   输入        打过一局之后 W A S D 还能打进输入框；返回键先关面板；面板不出屏
+//   输入        打过一局之后 W A S D 还能打进输入框；点面板不会点到后面的游戏；返回键先关面板；面板不出屏
 // 用法（CI：tools/test/ci.sh）：node check-cloud.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 cloud-*.png
 /**
  * @module M08
@@ -59,6 +59,11 @@ function answer(method, path, body, token) {
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT' };
 
 // ---- 一台设备 ----
+// 两个页面一起软件渲染会把 CI 机器占满（第二个页面 30 秒都打不开）：只让正在用的那台画，其他的停掉主循环
+const devices = [];
+async function focus(d) {
+  for (const x of devices) await x.page.evaluate((on) => { const l = window.__ES?.loop; if (l) { if (on) l.wake(); else l.sleep(); } }, x === d);
+}
 async function device(name, { cloud = true, save = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   if (cloud) await ctx.route('**/src/config/cloud.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const CLOUD_URL = '${API}';` }));
@@ -77,7 +82,7 @@ async function device(name, { cloud = true, save = null } = {}) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
   const d = { ctx, page, name };
   d.boot = async () => {
-    await page.goto(url);
+    await page.goto(url, { timeout: 60000 });
     await page.waitForFunction(() => window.__ES && window.__ES.scene.isActive('Menu'), null, { timeout: 30000, polling: 50 });
     await page.evaluate(async () => {
       const { Save } = await import('./src/systems/save.js');
@@ -116,7 +121,10 @@ async function device(name, { cloud = true, save = null } = {}) {
     A(r.l >= 0 && r.r >= 0 && r.t >= 0 && r.b >= 0 && !r.wide.length, `${what}：面板出屏或按钮文字放不下 ${JSON.stringify(r)}`);
     await page.screenshot({ path: `${out}/cloud-${what}.png` });
   };
+  await focus(null);
   await d.boot();
+  devices.push(d);
+  d.close = async () => { devices.splice(devices.indexOf(d), 1); await ctx.close(); };
   return d;
 }
 const puts = (name) => S.log.filter((x) => x.name === name && x.m === 'PUT').length;
@@ -130,7 +138,7 @@ try {
   await plain.gold(77);
   eq(await plain.upload(), null, '没填地址时不上传');
   A(!S.log.length, '没填地址时不该发请求');
-  await plain.ctx.close();
+  await plain.close();
 
   // 注册：本机进度传上去
   const a = await device('a', { save: seed(1111, { settings: { fx: 'low', shake: true, numbers: true }, sfx: false }) });
@@ -165,6 +173,7 @@ try {
   A(await a.page.evaluate(() => window.__esBack()), '返回键由面板处理');
   let st = await a.state();
   eq([st.panel, st.button, st.signedIn], [false, '账号', true], '返回键关掉面板，按钮变成「账号」');
+  eq([st.scenes, await a.page.evaluate(() => !!window.__ES.scene.getScene('Menu').settingsLayer)], [['Menu'], false], '点面板不能点到后面的游戏');
 
   // 定期上传：有变化才传
   const n0 = puts('a');
@@ -192,6 +201,7 @@ try {
   // b 玩了一会儿上传，a 正打到一半：a 换成云端的并回主界面，旧的一局不会再写进来
   await b.gold(2000);
   eq(await b.upload(), { ok: true }, 'b 上传');
+  await focus(a);
   await a.page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1, true));
   await a.page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.run && g.run.time > 1; }, null, { timeout: 30000, polling: 100 });
   await a.page.evaluate(() => { window.__S.data.gold = 1600; window.__ES.scene.getScene('Hud').openPause(); });
@@ -271,9 +281,10 @@ try {
   eq([(await a.state()).gold, S.saves[id].data.gold], [3100, 9999], '两边都没动');
   await a.tapAccount();
   await a.msg('请先更新游戏');
-  await a.ctx.close();
+  await a.close();
 
   // b 退出：先传完，再把没登录时玩的还回来；换另一个空账号登录，不串进度
+  await focus(b);
   S.saves[id] = { rev: S.saves[id].rev + 1, data: seed(4000), device: 'x' };
   await b.check();
   await b.home();
@@ -312,7 +323,7 @@ try {
   await b.fits('reset');
   await b.go('关闭');
   A(!(await b.state()).panel, '关闭按钮');
-  await b.ctx.close();
+  await b.close();
   R.requests = S.log.length;
 } catch (e) {
   errs.push('CRASH: ' + (e.stack || e));
