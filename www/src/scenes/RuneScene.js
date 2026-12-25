@@ -160,7 +160,7 @@ export class RuneScene extends Phaser.Scene {
 
   footer(total, pages) {
     const junk = Runes.junk();
-    this.junkBtn = this.put(darkButton(this, 176, 1206, 292, 72, junk.length ? `分解 ${junk.length} 枚白、绿` : '没有白、绿可分解', { size: 25, color: junk.length ? 0x9fc3ff : 0x7080a4 }));
+    this.junkBtn = this.put(darkButton(this, 164, 1206, 268, 72, junk.length ? `分解 ${junk.length} 枚白、绿` : '没有白、绿可分解', { size: 25, color: junk.length ? 0x9fc3ff : 0x7080a4 }));
     if (junk.length) {
       this.junkBtn.setInteractive({ useHandCursor: true });
       let sure = false; // 分解要点两次
@@ -169,11 +169,11 @@ export class RuneScene extends Phaser.Scene {
         this.scrap(junk.map((r) => r.id));
       });
     }
-    this.put(text(this, CX + 20, 1206, `${total} / ${RUNE.bag} 枚`, 21, total >= RUNE.bag ? BAD : '#aebbd4').setOrigin(0.5));
+    this.put(text(this, CX + 16, 1206, `${total} / ${RUNE.bag} 枚`, 21, total >= RUNE.bag ? BAD : '#aebbd4').setOrigin(0.5));
     this.pager = [];
     if (pages < 2) return;
-    this.put(text(this, W - 118, 1206, `${this.page + 1} / ${pages}`, 24, CSS.uiText, true).setOrigin(0.5));
-    for (const [dx, d, label] of [[-196, -1, '‹'], [-42, 1, '›']]) {
+    this.put(text(this, W - 134, 1206, `${this.page + 1} / ${pages}`, 24, CSS.uiText, true).setOrigin(0.5));
+    for (const [dx, d, label] of [[-212, -1, '‹'], [-58, 1, '›']]) {
       const ok = this.page + d >= 0 && this.page + d < pages, b = this.put(darkButton(this, W + dx, 1206, 68, 68, label, { size: 38, color: ok ? GOLD : 0x55618a }));
       if (ok) { b.setInteractive({ useHandCursor: true }); tapper(b, () => { Sound.play('pick'); this.page += d; this.render(); }); }
       this.pager.push(b);
@@ -202,8 +202,9 @@ export class RuneScene extends Phaser.Scene {
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {
       const row = panel(this, 624, 60, 0x18213f, 0.95, 12).setStrokeStyle(1, 0x55618a, 0.5).setPosition(cx, y);
-      const b = darkButton(this, cx + 234, y, 140, 48, `重洗　　${cost}`, { size: 20, color: can ? GOLD : 0x7080a4 });
-      b.add(this.add.image(b.label.displayWidth / 2 - 12 - String(cost).length * 11, 0, shardTex(this, r.el)).setDisplaySize(28, 28).setAlpha(can ? 1 : 0.5));
+      const b = darkButton(this, cx + 234, y, 140, 48, '重洗', { size: 20, color: can ? GOLD : 0x7080a4 });
+      b.label.setX(-34);
+      b.add([this.add.image(12, 0, shardTex(this, r.el)).setDisplaySize(28, 28).setAlpha(can ? 1 : 0.5), text(this, 28, 0, String(cost), 20, cssOf(can ? GOLD : 0x7080a4), true).setOrigin(0, 0.5)]);
       b.setInteractive({ useHandCursor: true });
       tapper(b, () => this.reroll(r, i));
       layer.add([row, pips(this, L + 12, y, ln[1], 8), fit(text(this, L + 66, y, lineText(r.el, ln), 23, '#f2f5ff').setOrigin(0, 0.5), 386), b]);
