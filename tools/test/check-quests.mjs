@@ -163,7 +163,7 @@ try {
     S.data.quests = null; S.data.gold = 500; S.data.soloBest = 700; S.data.study = { fire: 10 };
     window.__day(28);
     const [a, b] = Q.tasks();
-    Q.add({ [a.key]: a.need, [b.key]: Math.floor(b.need / 3), kills: 5200, streak: 700 });
+    Q.add({ [a.key]: a.need, [b.key]: Math.floor(b.need / 3), elites: 1, streak: 700 });
   });
   await menu();
   await shot('quest-home');

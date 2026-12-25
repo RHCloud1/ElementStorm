@@ -122,10 +122,10 @@ try {
       if (gs.run.time > gs.stage.tide[0] + 1 && gs.run.time < gs.stage.tide[1]) for (const e of gs.enemies.list) { if (I.isDasher(e.typeId)) dash++; if (e.fears) fears++; }
       if (i === 30 * 9) window.__mid = gs.enemies.count;
     }
-    return { said, peak, dash, fears, n0, mid: window.__mid, t: gs.run.time };
+    return { said, crowd: I.TIDE.crowd, peak, dash, fears, n0, mid: window.__mid, t: gs.run.time };
   });
   A(R.run.said.filter((s) => /^怪潮来了/.test(s)).length === 1, `弹一次怪潮提示 ${JSON.stringify(R.run.said)}`);
-  A(R.run.peak >= 120 && R.run.peak <= 200 + 8 && !R.run.dash && !R.run.fears, `场上数量、怪种 ${JSON.stringify(R.run)}`);
+  A(R.run.peak >= 120 && R.run.peak <= R.run.crowd + 8 && !R.run.dash && !R.run.fears, `场上数量、怪种 ${JSON.stringify(R.run)}`);
   await shot('tide');
 
   // ---- 3) 连杀 ----

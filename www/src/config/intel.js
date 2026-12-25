@@ -139,7 +139,7 @@ export function waveAt(stage) {
  * @evidence pending
  * @completed pending
  */
-export const TIDE = { before: 75, last: 30, hp: 1.4, thin: 0.45, xp: 1.4, crowd: 200, name: '怪潮', desc: '数量很多，血很少' };
+export const TIDE = { before: 75, last: 30, hp: 1.4, thin: 0.45, xp: 1.4, crowd: 160, name: '怪潮', desc: '数量很多，血很少' };
 
 // 怪潮的起止（秒）
 export function tideAt(stage) {

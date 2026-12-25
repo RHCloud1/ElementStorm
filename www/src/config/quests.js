@@ -3,6 +3,7 @@
 //   - 第 1 关通关后开放；每天三件（轻松的 / 打怪的 / 搭配的各抽一件），按日期抽，同一天所有人一样，换一天重置；
 //   - 每件给 DAILY_QUEST.gold 金币，三件都领完再给一枚元素核心。都是平常打就会顺手做完的，不逼人换打法；
 //   - 成就只算一次，只给金币（不给晶核，D17）；进度大多直接看存档，老玩家打过的都算。
+//   - 门槛按机器人整局数据定：一局（第 2～5 关）杀 4800～5500、精英 6～8、首领 2～3、反应 9000～22000、最高连杀 2300～3800，每件大约一局做完；
 //   计数（Save.data.quests.n / life）由 systems/quests.js 的 QuestTracker 记：
 //     time 战斗秒数、kills 击败、elites 精英、bosses 首领、clears 通关、fuse 融合、awake 觉醒、reacts 元素反应、streak 最高连杀（取最大，不累加）
 export const DAILY_QUEST = {
@@ -16,14 +17,14 @@ export const DAILY_QUEST = {
       { id: 'awake', key: 'awake', need: 1, text: '觉醒 1 个技能' },
     ],
     [
-      { id: 'kills', key: 'kills', need: 4000, text: '击败 4000 个敌人' },
-      { id: 'elites', key: 'elites', need: 10, text: '击败 10 个精英' },
+      { id: 'kills', key: 'kills', need: 5000, text: '击败 5000 个敌人' },
+      { id: 'elites', key: 'elites', need: 8, text: '击败 8 个精英' },
       { id: 'bosses', key: 'bosses', need: 2, text: '击败 2 个首领' },
     ],
     [
       { id: 'fuse', key: 'fuse', need: 2, text: '融合 2 次' },
-      { id: 'reacts', key: 'reacts', need: 500, text: '触发 500 次元素反应' },
-      { id: 'streak', key: 'streak', need: 200, text: '一口气连杀 200 个' },
+      { id: 'reacts', key: 'reacts', need: 5000, text: '触发 5000 次元素反应' },
+      { id: 'streak', key: 'streak', need: 1000, text: '一口气连杀 1000 个' },
     ],
   ],
 };
@@ -41,8 +42,8 @@ export const ACHIEVEMENTS = [
   { id: 'star21', name: '满天星', desc: '累计 21 颗星', need: 21, gold: 200, of: (x) => x.stars },
   { id: 'kill1', name: '万敌', desc: '累计击败 10000 个敌人', need: 1e4, gold: 100, of: (x) => x.kills },
   { id: 'kill2', name: '十万敌', desc: '累计击败 100000 个敌人', need: 1e5, gold: 300, of: (x) => x.kills },
-  { id: 'streak1', name: '停不下来', desc: '一口气连杀 500 个', need: 500, gold: 100, of: (x) => x.streak },
-  { id: 'streak2', name: '割草机', desc: '一口气连杀 1500 个', need: 1500, gold: 200, of: (x) => x.streak },
+  { id: 'streak1', name: '停不下来', desc: '一口气连杀 2000 个', need: 2000, gold: 100, of: (x) => x.streak },
+  { id: 'streak2', name: '割草机', desc: '一口气连杀 5000 个', need: 5000, gold: 200, of: (x) => x.streak },
   { id: 'boss50', name: '弑王者', desc: '累计击败 50 个首领', need: 50, gold: 200, of: (x) => x.bosses },
   { id: 'fuse5', name: '融合学徒', desc: '发现 5 种融合', need: 5, gold: 100, of: (x) => x.fusions },
   { id: 'fuse20', name: '融合大师', desc: '发现 20 种融合', need: 20, gold: 300, of: (x) => x.fusions },

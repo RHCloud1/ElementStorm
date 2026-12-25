@@ -84,7 +84,7 @@ function fitText(t, maxW) {
   if (t.width > maxW) t.setScale(maxW / t.width);
 }
 // 连杀提示：从第几个开始显示、到哪一档变什么颜色（到档时数字弹一下）
-const STREAK = [[20, '#f2f5ff'], [50, '#ffe08a'], [100, '#ffb84d'], [300, '#ff8a5c'], [500, '#ff6f91'], [1000, '#cf9bff']];
+const STREAK = [[20, '#f2f5ff'], [100, '#ffe08a'], [300, '#ffb84d'], [1000, '#ff8a5c'], [2000, '#ff6f91'], [4000, '#cf9bff']];
 const HP_BAR_W = 64;
 const HP_BAR_H = 7;
 const ADD = Phaser.BlendModes.ADD;
