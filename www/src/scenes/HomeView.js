@@ -1,7 +1,7 @@
 /**
  * 主界面（负责人 2026-12-24：「进游戏之后缺少一个主界面，应该有商城、角色选择、关卡选择、技能更换、无尽模式等等，现在上来就是五个关卡略显单调」）。
  * 底图就是标题那张画（法师站在断桥上），点「开始游戏」后标题收起、按钮从四边滑进来，中间留给人物：
- *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置；左边 每日挑战、灾变、今日材料；右边 天赋、研修、图鉴、训练场；
+ *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置；左边 每日挑战、灾变、今日材料、元素核心；右边 天赋、研修、图鉴、训练场；
  *   人物脚下 当前角色（点人物也行）；下面 选中的关卡（左右翻，点卡片进全部关卡）+「出战」，有进行中的一局时换成「继续上一局」+「新的一局」；
  *   底栏五格 商城、角色、关卡、技能、无尽，每格一行当前状态；没开放的变暗并写清条件。
  * 只负责画和跳转，开局 / 弹窗 / 扣费都在 MenuScene。画好的分组放在 s.homeGroups（进场动画和测试脚本用）。
@@ -28,6 +28,8 @@ import { calamityOpen } from '../config/calamity.js';
 import { INTEL, intelFor } from '../config/intel.js';
 import { FUSION_ATLAS, FUSION_ART_FRAME } from '../config/fusion-art.js';
 import { Save } from '../systems/save.js';
+import { Runes } from '../systems/runes.js';
+import { runeTex } from '../systems/rune-art.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Talents } from '../systems/talents.js';
@@ -137,6 +139,8 @@ function drawSides(s, left, right) {
   const pair = s.add.container(0, 0, ['ice', 'fire'].map((el, i) => s.add.image(i * 24 - 12, i * 6 - 3, shardTex(s, el)).setDisplaySize(50, 50)));
   const farmOpen = s.soloOpen();
   s.sideBtns.farm = sideButton(s, left, 66, 548, pair, '今日材料', farmOpen ? () => s.openFarm() : () => toast(s, `今日材料 · ${LOCK_TIP}`), { dot: farmOpen && Farm.ready(), locked: !farmOpen });
+  // 元素核心（ES-RUNE-01）：红点 = 有没看过的
+  s.sideBtns.rune = sideButton(s, left, 66, 672, img(runeTex(s, 'fire', 4), undefined, 66), '元素核心', farmOpen ? () => s.go('Rune', { stage: s.sel }) : () => toast(s, `元素核心 · ${LOCK_TIP}`), { dot: farmOpen && Runes.fresh(), locked: !farmOpen });
   const pts = Talents.free();
   s.sideBtns.talent = sideButton(s, right, W - 66, 300, img(hubIcon(s, 'star')), pts ? `天赋 ${pts}` : '天赋', () => s.go('Talent'), { dot: pts > 0 });
   s.sideBtns.study = sideButton(s, right, W - 66, 424, img('hud-resources', RES_FRAME.essence, 62), '研修', () => s.go('Study'));

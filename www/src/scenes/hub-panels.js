@@ -15,6 +15,7 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
+import { runeCount } from '../systems/runes.js';
 import { shardTex } from '../systems/shard-art.js';
 import { Sound } from '../systems/sound.js';
 import { formatTime } from '../core/math.js';
@@ -167,7 +168,7 @@ export function farmPanel(s) {
   const maps = Farm.maps(), many = maps.filter((m) => m.take).length > 1;
   const RH = 104, h = 170 + maps.length * RH + (many ? 200 : 120);
   const { layer, cx, top } = dialogFrame(s, h, '今日材料');
-  layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍\n碎片用在「研修」：元素升 6 级以后每级都要`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
+  layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍，还掉一枚元素核心\n碎片用在「研修」升 6 级以后，也用来重洗核心`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
   const names = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el]);
   const say = (got) => {
     const a = Object.entries(got).map(([el, n]) => `${names(el).name}碎片 +${n}`), w = a.length > 5 ? 4 : 5; // 多了分两三行，别缩成蚂蚁字
@@ -175,14 +176,19 @@ export function farmPanel(s) {
   };
   // 领完刷新这一页，下面主界面的红点和出战按钮也跟着变
   const claim = (list) => {
-    const sum = {};
-    for (const m of list) for (const [el, n] of Object.entries(Farm.claim(m.i) || {})) sum[el] = (sum[el] || 0) + n;
-    if (!Object.keys(sum).length) return;
+    const sum = {}, runes = [];
+    for (const m of list) {
+      const r = Farm.claim(m.i);
+      if (!r) continue;
+      for (const [el, n] of Object.entries(r.got)) sum[el] = (sum[el] || 0) + n;
+      runes.push(r.rune);
+    }
+    if (!runes.length) return;
     s.closeSettings();
     s.farmClaimed();
     s.openFarm();
     Sound.play('coin');
-    toast(s, say(sum));
+    toast(s, `${say(sum)}\n元素核心：${runeCount(runes)}`);
   };
   s.farmRows = maps.map((m, k) => {
     const row = s.add.container(cx, top + 170 + RH / 2 + k * RH);

@@ -14,6 +14,7 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
+import { Runes } from '../systems/runes.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
 import { settleOrphan } from '../systems/endless-rewards.js';
@@ -21,7 +22,7 @@ import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
-import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame } from './hub-kit.js';
+import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, redDot } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -298,6 +299,7 @@ export class MenuScene extends Phaser.Scene {
     if (this.view !== 'home') return;
     const { dot } = this.sideBtns.farm;
     if (dot) dot.setVisible(Farm.ready());
+    if (!this.sideBtns.rune.dot && Runes.fresh()) this.sideBtns.rune.add((this.sideBtns.rune.dot = redDot(this, 30, -42))); // 领到了新的元素核心
     drawAction(this);
   }
 

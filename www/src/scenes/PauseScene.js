@@ -31,6 +31,8 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
 import { nowNumber, newAbility } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
+import { Runes } from '../systems/runes.js';
+import { RUNE, elOf, tierOf, lineText, valueOf } from '../config/runes.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const X0 = 36;
@@ -265,7 +267,8 @@ export class PauseScene extends Phaser.Scene {
     const gs = this.gs;
     const passives = [...gs.upgrades.passives];
     if (gs.ward && gs.ward.tier) passives.unshift(['ward', gs.ward.tier]); // 元素护体（ES-WARD-01）排在最前面，点开看说明
-    const nameOf = (id) => (id === 'ward' ? '元素护体' : PASSIVES[id].name);
+    if (Runes.live.length) passives.unshift(['rune', Runes.live.length]); // 元素核心（ES-RUNE-01）：这一局带的几枚
+    const nameOf = (id) => ({ ward: '元素护体', rune: '元素核心' }[id] || PASSIVES[id].name);
     const relics = gs.relics ? gs.relics.owned.map((id) => RELICS[id].name) : [];
     const h = relics.length ? 112 : 80;
     const g = keep(this.add.graphics());
@@ -289,7 +292,7 @@ export class PauseScene extends Phaser.Scene {
     for (const [id, lv] of pages[this.passivePage] || []) {
       const on = this.selected === `passive:${id}`;
       const t = keep(this.add.text(x, cy, nameOf(id), { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: on ? GOLD : '#e8eefc', padding: { y: 14 } }).setOrigin(0, 0.5));
-      const lt = keep(this.add.text(t.x + t.width + 8, cy + 2, `Lv.${lv}`, { fontFamily: FONT, fontSize: '20px', color: '#ffd788' }).setOrigin(0, 0.5));
+      const lt = keep(this.add.text(t.x + t.width + 8, cy + 2, id === 'rune' ? `×${lv}` : `Lv.${lv}`, { fontFamily: FONT, fontSize: '20px', color: '#ffd788' }).setOrigin(0, 0.5));
       this.tap(t, () => this.select(`passive:${id}`));
       x = lt.x + lt.width + 26;
     }
@@ -312,6 +315,16 @@ export class PauseScene extends Phaser.Scene {
     this.contentBottom = bottom; // 测试读取：不能压到固定按钮
   }
 
+  // 元素核心（ES-RUNE-01）：这一局带了哪几枚、各加什么；还没学会的元素写清楚
+  runeInfo() {
+    const els = this.gs.resonance.els;
+    const one = (r) => {
+      const dmg = r.l.find(([k]) => k === 'dmg'), cut = dmg && Math.round(Runes.dmgOf[r.el] * 100) < valueOf(r.el, dmg);
+      return `${tierOf(r).name}${elOf(r.el).name}${els.includes(r.el) ? '' : '（还没学会）'}：${r.l.map((x) => lineText(r.el, x, true)).join('，')}${cut ? `（伤害到顶，实际 +${Math.round(Runes.dmgOf[r.el] * 100)}%）` : ''}`;
+    };
+    return { title: '元素核心', tag: `带了 ${Runes.live.length} / ${RUNE.slots} 枚`, desc: Runes.live.map(one).join('\n'), none: '开战前在主界面换' };
+  }
+
   // 展开内容（纯数据）：标题、标签、正文、贡献
   describe(key) {
     const gs = this.gs;
@@ -322,6 +335,7 @@ export class PauseScene extends Phaser.Scene {
         const n = gs.ward.tier, top = wardTier(WARD.max);
         return { title: '元素护体', tag: `${n} 层 · ${gs.ward.kinds} 种元素`, desc: `站着不动${WARD.still}秒后生效，一走动就没有。身上有${WARD.from}种以上不同的元素才有，融合用掉的也算。\n现在：${gs.ward.text()}。\n${n < top ? `再多一种元素再加一层，最多${top}层。` : '已经满层。'}`, none: '不用学，也不占升级' };
       }
+      if (id === 'rune') return this.runeInfo();
       const lv = gs.upgrades.passives.get(id) || 0;
       const p = PASSIVES[id];
       return { title: p.name, tag: `被动 · Lv.${lv}`, desc: p.levelDesc(lv), none: '被动加成不单独统计伤害' };
@@ -346,7 +360,7 @@ export class PauseScene extends Phaser.Scene {
       desc = inst.fusion ? inst.fusion.desc : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
       if (inst === w.kept) desc += `\n已经融合进别的技能，自己还留在场上${inst.keptMul < 1 ? '，伤害减半' : ''}`;
       const act = gs.actives && gs.actives.main;
-      if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${act.act.cd} 秒）`;
+      if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${gs.actives.cdMax < 10 ? +gs.actives.cdMax.toFixed(1) : Math.round(gs.actives.cdMax)} 秒）`;
     } else if (inst.fusion) {
       title = inst.fusion.name;
       tag = `融合 · ${inst.fusion.els.map(elName).join(' + ')}`;

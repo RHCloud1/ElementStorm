@@ -6,11 +6,12 @@
 import { TRAITS, ELEMENTS, WET_PRIORITY } from '../config/elements.js';
 import { Save } from './save.js';
 import { studyTraitMul } from '../config/study.js';
+import { Runes } from './runes.js';
 
 // 研修 Lv11～15 的火特性（T-015）：灼烧持续 × (1 + 每级 2%)；局外成长，开局后不变，每局第一次用时算一次
 let burnMul = null;
 export function resetStudyTraits() { burnMul = null; }
-const burnTime = (t) => t.burnTime * (burnMul === null ? (burnMul = studyTraitMul(Save, 'fire')) : burnMul);
+const burnTime = (t) => t.burnTime * (burnMul === null ? (burnMul = studyTraitMul(Save, 'fire') + Runes.trait('fire')) : burnMul);
 
 export class ElementTraits {
   constructor(combat) {
@@ -21,11 +22,11 @@ export class ElementTraits {
     this._near = [];
     this.stunMul = 1; // combat.hit 设置：这一击的眩晕时间倍数（岩盾：越远越短）
     // 研修 Lv11～15 特性（T-044，每局读一次）：电 = 相邻跳跃距离（元素电弧 range、连锁闪电 bounceRange 各乘一次），风 = 主旋风半径（weapons/tornado.js）
-    this.arcMul = studyTraitMul(Save, 'thunder');
-    this.galeMul = studyTraitMul(Save, 'wind');
-    this.quakeMul = studyTraitMul(Save, 'earth'); // T-045：土特性眩晕的基础时长（不含技能等级加成）
-    this.lumenMul = studyTraitMul(Save, 'light'); // T-046：激光主光束直击精英 / 首领（weapons/laser.js）
-    this.voidMul = studyTraitMul(Save, 'void');   // T-046：黑洞对普通地面小怪的牵引速度（weapons/voidorb.js；T-062 飞行怪不加）
+    this.arcMul = studyTraitMul(Save, 'thunder') + Runes.trait('thunder');
+    this.galeMul = studyTraitMul(Save, 'wind') + Runes.trait('wind');
+    this.quakeMul = studyTraitMul(Save, 'earth') + Runes.trait('earth'); // T-045：土特性眩晕的基础时长（不含技能等级加成）
+    this.lumenMul = studyTraitMul(Save, 'light') + Runes.trait('light'); // T-046：激光主光束直击精英 / 首领（weapons/laser.js）
+    this.voidMul = studyTraitMul(Save, 'void') + Runes.trait('void');   // T-046：黑洞对普通地面小怪的牵引速度（weapons/voidorb.js；T-062 飞行怪不加）
   }
 
   knockbackMul(element) {
