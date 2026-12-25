@@ -1,7 +1,7 @@
 /**
  * 主界面（负责人 2026-12-24：「进游戏之后缺少一个主界面，应该有商城、角色选择、关卡选择、技能更换、无尽模式等等，现在上来就是五个关卡略显单调」）。
  * 底图就是标题那张画（法师站在断桥上），点「开始游戏」后标题收起、按钮从四边滑进来，中间留给人物：
- *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置 / 账号；左边 每日挑战、灾变、今日材料、元素核心；右边 天赋、研修、图鉴、训练场；
+ *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置 / 账号；左边 任务、每日挑战、灾变、今日材料、元素核心；右边 天赋、研修、图鉴、训练场；
  *   人物脚下 当前角色（点人物也行）；下面 选中的关卡（左右翻，点卡片进全部关卡）+「出战」，有进行中的一局时换成「继续上一局」+「新的一局」；
  *   底栏五格 商城、角色、关卡、技能、无尽，每格一行当前状态；没开放的变暗并写清条件。
  * 只负责画和跳转，开局 / 弹窗 / 扣费都在 MenuScene。画好的分组放在 s.homeGroups（进场动画和测试脚本用）。
@@ -34,6 +34,7 @@ import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Talents } from '../systems/talents.js';
 import { Farm } from '../systems/farm.js';
+import { Quests } from '../systems/quests.js';
 import { shardTex } from '../systems/shard-art.js';
 import { Settings } from '../systems/settings.js';
 import { Cloud } from '../systems/cloud.js';
@@ -131,28 +132,32 @@ function sideButton(s, box, x, y, icon, label, fn, { dot = false, locked = false
 function drawSides(s, left, right) {
   const img = (key, frame, d = 60) => s.add.image(0, 0, key, frame).setDisplaySize(d, d);
   s.sideBtns = {};
+  // 任务（ES-QUEST-01）：每日三件 + 成就；红点 = 有能领的。左边五个钮间距 121（右边四个还是 124）
+  s.sideBtns.quest = Quests.open()
+    ? sideButton(s, left, 66, 188, img(hubIcon(s, 'quest')), '任务', () => s.openQuests(), { dot: Quests.ready() > 0 })
+    : sideButton(s, left, 66, 188, img(hubIcon(s, 'quest')), '任务', () => toast(s, `任务 · ${LOCK_TIP}`), { locked: true });
   // 每日挑战（ES-MODE-01）、灾变（ES-DIFF-01）：第 1 关通关后开放
   const day = Daily.key(Energy.now());
   const cal = img(calendarIcon(s, Number(day.split('-')[2])), undefined, 58);
   if (Daily.open(Save)) {
     const r = Daily.record(Save, day);
-    s.sideBtns.daily = sideButton(s, left, 66, 300, cal, r.cleared ? '每日 ✓' : '每日挑战', () => s.openDaily(), { dot: !r.cleared, color: r.cleared ? '#c3cbe0' : '#ffe08a' });
+    s.sideBtns.daily = sideButton(s, left, 66, 309, cal, r.cleared ? '每日 ✓' : '每日挑战', () => s.openDaily(), { dot: !r.cleared, color: r.cleared ? '#c3cbe0' : '#ffe08a' });
     s.dailyBtn = s.sideBtns.daily.text;
   } else {
-    s.sideBtns.daily = sideButton(s, left, 66, 300, cal, '每日挑战', () => toast(s, `每日挑战 · ${LOCK_TIP}`), { locked: true });
+    s.sideBtns.daily = sideButton(s, left, 66, 309, cal, '每日挑战', () => toast(s, `每日挑战 · ${LOCK_TIP}`), { locked: true });
   }
   const meteor = img(FUSION_ATLAS.key, FUSION_ART_FRAME['earth+fire'], 66);
   if (calamityOpen(Save)) {
-    s.sideBtns.calamity = sideButton(s, left, 66, 424, meteor, '', () => s.openCalamity());
+    s.sideBtns.calamity = sideButton(s, left, 66, 430, meteor, '', () => s.openCalamity());
     s.calBtn = s.sideBtns.calamity.text;
     s.calLabel();
   } else {
-    s.sideBtns.calamity = sideButton(s, left, 66, 424, meteor, '灾变', () => toast(s, `灾变 · ${LOCK_TIP}`), { locked: true });
+    s.sideBtns.calamity = sideButton(s, left, 66, 430, meteor, '灾变', () => toast(s, `灾变 · ${LOCK_TIP}`), { locked: true });
   }
   // 今日材料（ES-FARM-01）：每张图每天免费一次；红点 = 有能直接领的
   const pair = s.add.container(0, 0, ['ice', 'fire'].map((el, i) => s.add.image(i * 24 - 12, i * 6 - 3, shardTex(s, el)).setDisplaySize(50, 50)));
   const farmOpen = s.soloOpen();
-  s.sideBtns.farm = sideButton(s, left, 66, 548, pair, '今日材料', farmOpen ? () => s.openFarm() : () => toast(s, `今日材料 · ${LOCK_TIP}`), { dot: farmOpen && Farm.ready(), locked: !farmOpen });
+  s.sideBtns.farm = sideButton(s, left, 66, 551, pair, '今日材料', farmOpen ? () => s.openFarm() : () => toast(s, `今日材料 · ${LOCK_TIP}`), { dot: farmOpen && Farm.ready(), locked: !farmOpen });
   // 元素核心（ES-RUNE-01）：红点 = 有没看过的
   s.sideBtns.rune = sideButton(s, left, 66, 672, img(runeTex(s, 'fire', 4), undefined, 66), '元素核心', farmOpen ? () => s.go('Rune', { stage: s.sel }) : () => toast(s, `元素核心 · ${LOCK_TIP}`), { dot: farmOpen && Runes.fresh(), locked: !farmOpen });
   const pts = Talents.free();

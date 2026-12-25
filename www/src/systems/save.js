@@ -35,6 +35,7 @@ function fresh() {
     energyStats: {},      // 能量耗尽后的去向统计（T-013 首测观察：耗尽次数、转无尽、取消、次日回访）
     calamity: [],         // 主菜单勾选的灾变条目（ES-DIFF-01，config/calamity.js）；旧档没有 = 不勾
     daily: null,          // 每日挑战今天的记录（ES-MODE-01，systems/daily.js）：{ key, best, cleared, claimed, plays }；旧档没有 = 没玩过
+    quests: null,         // 每日任务和成就（ES-QUEST-01，systems/quests.js）；旧档没有 = 第一次读时建，长期击败数用每关最好成绩打底
     played: 0,            // 总共玩了多少秒（训练场不算；ES-CLOUD-01 登录时比哪份进度多）；旧档没有 = 用最近几局的时间打底
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };

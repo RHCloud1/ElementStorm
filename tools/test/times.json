@@ -34,6 +34,8 @@
   "check-energy-sync": 71,
   "check-exp": 3,
   "check-farm": 45,
+  "check-tide": 40,
+  "check-quests": 45,
   "check-first-tips": 28,
   "check-flame-near": 6,
   "check-flame-turn": 23,

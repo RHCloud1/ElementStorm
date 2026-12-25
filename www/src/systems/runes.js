@@ -37,6 +37,8 @@ export const Runes = {
   isOn(id) { return this.data().on.includes(id); },
   // 带着的里面和它同一种元素的那枚
   rival(r) { return this.equipped().find((x) => x.el === r.el) || null; },
+  // 得到过的最好一档（1 白～5 橙；分解掉了也算，成就用）
+  bestTier() { const d = this.data(); return d.list.reduce((m, r) => Math.max(m, r.q), d.best || 0); },
   // 有没有还没看过的（主界面红点）
   fresh() { const d = this.data(); return d.list.some((r) => r.id > d.seen); },
   markSeen() { const d = this.data(); if (this.fresh()) { d.seen = d.next - 1; Save.markDirty(); } },
@@ -48,6 +50,7 @@ export const Runes = {
   add(rune) {
     const d = this.data();
     rune.id = d.next++;
+    d.best = Math.max(this.bestTier(), rune.q);
     d.list.push(rune);
     let scrap = null;
     if (d.list.length > RUNE.bag) {

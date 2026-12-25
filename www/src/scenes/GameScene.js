@@ -26,6 +26,7 @@ import { RelicSystem } from '../systems/relics.js';
 import { ResonanceSystem } from '../systems/resonance.js';
 import { Ward } from '../systems/ward.js';
 import { CodexTracker } from '../systems/codex.js';
+import { QuestTracker } from '../systems/quests.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
 import { heroTex } from '../systems/hero-art.js';
@@ -190,6 +191,7 @@ export class GameScene extends Phaser.Scene {
     this.upgrades.autoPickup = !!this.xp.auto; // 磁环不用捡经验 → 不出「磁石」卡、地上不刷磁铁
     this.talentInfo = this.labCfg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
+    this.quests = this.trial ? null : new QuestTracker(this); // 每日任务 / 成就的计数（ES-QUEST-01）；训练场和试用不算
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
     this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
     this.lastResearch = [];
@@ -299,6 +301,7 @@ export class GameScene extends Phaser.Scene {
     this.ward.update(dt, dir);
     if (this.encounters && (!run.sweep || this.encounters.active)) this.encounters.update(dt); // 清场阶段：场上已有的事件点还能走进去，不出新的
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
+    if (this.quests) this.quests.update(dt);
     this.character.update(dt);
     this.actives.update(dt);
     this.potions.update(dt);
@@ -344,6 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.snapT -= dt;
     if (this.snapT <= 0 && !this.trial) {
       this.snapT = SNAP_EVERY;
+      if (this.quests) this.quests.flush();
       Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
@@ -679,6 +683,8 @@ export class GameScene extends Phaser.Scene {
       this.grantResearch();
       this.noteEndlessBest();
       Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : this.daily ? 'daily' : undefined });
+      if (victory) this.quests.up('clears');
+      this.quests.flush();
       if (!victory) Energy.markDefeat(this); // T-041：登记待返（结算页被关掉时下次进主菜单补返）
       Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     }
@@ -724,6 +730,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
+    this.quests.flush();
     if (this.solo) { // 独立无尽：不写主线成绩 / 首通 / 星级 / 解锁，不发主线存活和通关奖励（无尽每分钟奖励已经即时到账）
       this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, cores: 0, solo: true, best: Save.data.soloBest || 0 };
       Save.setRun(null);
@@ -803,6 +810,7 @@ export class GameScene extends Phaser.Scene {
   // 局内暂停菜单的"保存并退出"：保留快照，回主菜单，下次可以继续
   saveAndQuit() {
     if (this.run.over) return;
+    if (this.quests) this.quests.flush();
     if (!this.trial) Save.setRun(snapshot(this), true); // 训练场不存快照
     this.scene.stop('LevelUp');
     this.scene.stop('Hud');

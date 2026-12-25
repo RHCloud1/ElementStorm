@@ -15,6 +15,7 @@ import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
+import { Quests } from '../systems/quests.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
 import { Cloud } from '../systems/cloud.js';
@@ -23,6 +24,7 @@ import { settleOrphan } from '../systems/endless-rewards.js';
 import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
+import { questPanel } from './quest-panel.js';
 import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, redDot, toast } from './hub-kit.js';
 
@@ -326,12 +328,27 @@ export class MenuScene extends Phaser.Scene {
 
   openFarm() { this.openPanel(farmPanel); }
 
+  openQuests() { this.openPanel(questPanel); }
+
+  // 任务领过奖：钱包、红点跟着变（可能还多了一枚核心）
+  questClaimed() {
+    if (this.view !== 'home') return;
+    this.wallet.refresh();
+    const { dot } = this.sideBtns.quest;
+    if (dot) dot.setVisible(Quests.ready() > 0);
+    this.runeDot();
+  }
+
+  runeDot() {
+    if (!this.sideBtns.rune.dot && Runes.fresh()) this.sideBtns.rune.add((this.sideBtns.rune.dot = redDot(this, 30, -42)));
+  }
+
   // 今日材料领过以后：红点和出战按钮上的花费跟着变
   farmClaimed() {
     if (this.view !== 'home') return;
     const { dot } = this.sideBtns.farm;
     if (dot) dot.setVisible(Farm.ready());
-    if (!this.sideBtns.rune.dot && Runes.fresh()) this.sideBtns.rune.add((this.sideBtns.rune.dot = redDot(this, 30, -42))); // 领到了新的元素核心
+    this.runeDot(); // 领到了新的元素核心
     drawAction(this);
   }
 

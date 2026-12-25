@@ -200,6 +200,30 @@ const DRAW = {
     c.fill();
   },
 
+  // 任务：夹着羊皮纸的木板，三行里两行打了勾
+  quest(c) {
+    rr(c, 26, 20, 92, 112, 12);
+    ink(c, vg(c, 20, 132, '#d99a5a', '#7d4526'), 7);
+    rr(c, 36, 34, 72, 88, 5);
+    ink(c, vg(c, 34, 122, '#fffaf0', '#e6cf9f'), 4);
+    rr(c, 50, 10, 44, 26, 8);
+    ink(c, vg(c, 10, 36, '#fff3c0', '#c98534'), 6);
+    for (let k = 0; k < 3; k++) {
+      const y = 56 + k * 25;
+      c.beginPath();
+      c.moveTo(72, y);
+      c.lineTo(98, y);
+      c.lineWidth = 6;
+      c.strokeStyle = '#a98448';
+      c.stroke();
+      c.beginPath();
+      if (k < 2) { c.moveTo(43, y); c.lineTo(50, y + 8); c.lineTo(63, y - 9); } else c.rect(45, y - 7, 15, 15);
+      c.lineWidth = k < 2 ? 7 : 4;
+      c.strokeStyle = k < 2 ? '#2f9e5a' : '#a98448';
+      c.stroke();
+    }
+  },
+
   // 靶子：红白几圈，中间插一支箭
   // 账号：半身像
   user(c) {

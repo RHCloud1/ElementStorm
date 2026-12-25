@@ -827,6 +827,7 @@ export class UpgradeSystem {
   note(kind, name) {
     this.history.push({ t: Math.round(this.run ? this.run.time : 0), kind, name });
     if (this.history.length > 80) this.history.shift();
+    if (this.onNote) this.onNote(kind);
   }
 
   recalcPlayer() {
