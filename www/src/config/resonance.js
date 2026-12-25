@@ -16,12 +16,9 @@ export const RES_DMG_PER_TIER = 0.03;
 // RES_TIERS[元素] = 6 阶，每阶 { name, desc, mods }；没写的阶 = 只有试验伤害加成
 export const RES_TIERS = {};
 
-/**
- * 元素护体（负责人 2026-12-25：「挂机其实没关系 但是不能一个元素就挂机 最好是几个元素一起能挂机」）：
- * 身上每多一种不同的元素，挨打更轻、回血更快。从第 from 种开始算，最多算到第 max 种；融合用掉的元素也算（它还在融合技能里）。
- *   dr     每种少受百分之几的伤害    regen  每种每秒回最大生命的百分之几
- * 只有一两种元素时什么都没有，所以单个元素照样挂不住；关底首领每秒打得比它回的多得多，照样要躲。数值 REVIEW，量法 tools/test/balance-afk.mjs、balance-intel.mjs（@afk=0.75）。
- */
-export const WARD = { from: 3, max: 6, dr: 0.06, regen: 0.005 };
+// 元素护体（ES-WARD-01，systems/ward.js；负责人 2026-12-25：「不能一个元素就挂机 最好是几个元素一起能挂机」）：
+// 站定 still 秒后生效，一走动就没有。从第 from 种不同的元素开始一种一层，第 max 种封顶。
+//   dr 每层少受多少伤害    regen 每层每秒回最大生命的多少。数值 REVIEW，量法 tools/test/balance-intel.mjs（@afk=0.75）
+export const WARD = { still: 1, from: 3, max: 6, dr: 0.08, regen: 0.01 };
 
 export const wardTier = (n) => Math.max(0, Math.min(n, WARD.max) - WARD.from + 1);

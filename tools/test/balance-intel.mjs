@@ -106,7 +106,7 @@ async function runOne(page, id, kind, seed, tweak) {
     const log = [], stop = T.whole ? gs.stage.bosses[gs.stage.bosses.length - 1].at + 180 : limit;
     if (T.whole && !T.mortal) gs.player.immortal = true; // @mortal=1：会死
     // @afk=240：前 240 秒照常打（不会死），之后站着不动、不按按钮、不喝血，看成型的整套能不能挂机（负责人 12-25）
-    if (T.wdr !== undefined || T.wreg !== undefined) { // @wdr=0.06@wreg=0.005：元素护体每种减伤 / 每秒回血（config/resonance.js WARD）；都写 0 = 没有护体
+    if (T.wdr !== undefined || T.wreg !== undefined) { // @wdr=0.08@wreg=0.01：元素护体（站着不动才有）每层减伤 / 每秒回血（config/resonance.js WARD）；都写 0 = 没有护体
       const { WARD } = await import('./src/config/resonance.js');
       Object.assign(WARD, { dr: T.wdr || 0, regen: T.wreg || 0, from: T.wfrom || WARD.from });
     }

@@ -30,7 +30,7 @@ export class Player {
     this.hp = this.stats.maxHp;
     this.invuln = 0;
     this.contactDR = 0;  // 碰撞（接触）伤害减免比例，由 土 · 岩盾 设置（0～1）
-    this.ward = null;    // 元素护体 { dr, regen }（ES-WARD-01，systems/resonance.js）：身上元素种类多时少受伤、慢慢回血
+    this.ward = null;    // 元素护体 { dr, regen }（ES-WARD-01，systems/ward.js）：站着不动、身上元素多时少受伤、慢慢回血
     this.alive = true;
     this.radius = PLAYER_BASE.radius;
     this.runX = 0;      // 最近半秒多往哪边跑（长度 0~1，站着或来回转接近 0）：刷怪避开这一边（systems/spawner.js）

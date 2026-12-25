@@ -25,7 +25,6 @@ import { SkillBar } from './SkillBar.js';
 import { skillLabel } from '../systems/ledger.js';
 import { PASSIVES } from '../config/upgrades.js';
 import { WARD, wardTier } from '../config/resonance.js';
-import { ResonanceSystem } from '../systems/resonance.js';
 import { RELICS } from '../config/relics.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
@@ -265,7 +264,7 @@ export class PauseScene extends Phaser.Scene {
   drawPassives(y, keep) {
     const gs = this.gs;
     const passives = [...gs.upgrades.passives];
-    if (gs.resonance && gs.resonance.ward) passives.unshift(['ward', gs.resonance.ward]); // 元素护体（ES-WARD-01）排在最前面，点开看说明
+    if (gs.ward && gs.ward.tier) passives.unshift(['ward', gs.ward.tier]); // 元素护体（ES-WARD-01）排在最前面，点开看说明
     const nameOf = (id) => (id === 'ward' ? '元素护体' : PASSIVES[id].name);
     const relics = gs.relics ? gs.relics.owned.map((id) => RELICS[id].name) : [];
     const h = relics.length ? 112 : 80;
@@ -320,8 +319,8 @@ export class PauseScene extends Phaser.Scene {
     if (key.startsWith('passive:')) {
       const id = key.slice(8);
       if (id === 'ward') {
-        const R = gs.resonance, more = R.ward < wardTier(WARD.max) ? `再多一种元素，再加一层（最多 ${wardTier(WARD.max)} 层）。` : '已经满层。';
-        return { title: '元素护体', tag: `${R.ward} 层 · ${R.kinds} 种元素`, desc: `身上有${WARD.from}种以上不同的元素就会生效，融合用掉的也算。\n现在：${ResonanceSystem.wardText(R.ward, gs.player.stats.maxHp)}。\n${more}`, none: '不用学，也不占升级' };
+        const n = gs.ward.tier, top = wardTier(WARD.max);
+        return { title: '元素护体', tag: `${n} 层 · ${gs.ward.kinds} 种元素`, desc: `站着不动${WARD.still}秒后生效，一走动就没有。身上有${WARD.from}种以上不同的元素才有，融合用掉的也算。\n现在：${gs.ward.text()}。\n${n < top ? `再多一种元素再加一层，最多${top}层。` : '已经满层。'}`, none: '不用学，也不占升级' };
       }
       const lv = gs.upgrades.passives.get(id) || 0;
       const p = PASSIVES[id];
