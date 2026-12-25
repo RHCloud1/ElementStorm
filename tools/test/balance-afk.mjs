@@ -1,11 +1,12 @@
 // 站着不动能不能活（负责人 12-25：「挂机其实没关系 但是不能一个元素就挂机 最好是几个元素一起能挂机」）。
 // 真实关卡的后段：这张图自己的怪、精英、首领、血量和刷怪速度都照正式的，主角站着一动不动、不按按钮、不喝血。
-//   窗口 = 关底首领出场前 150 秒到出场后 30 秒（一共 180 秒，正好是技能成型以后）；三种敌情按种子轮着来。
+//   窗口 = 关底首领出场前 150 秒到出场后 30 秒（一共 180 秒，正好是技能成型以后）；三种敌情按种子轮着来。@from=90 = 从第 90 秒开始量（中段，怪还不多）。
 //   主角按「最容易挂机」算：经验自动飞过来（磁环），每升一级照常回两成血；配好的技能满级，不再选卡。
 // 形态（ids 写一个技能，例如 nova）：满级 / 觉醒甲 / 觉醒乙，各自「被动没有」和「被动全满」（八个被动都 5 级）。
 // 几个技能一起（ids 写 nova+orbit+guard）：都满级，前两个觉醒甲；写 nova*orbit 是这两个融合。
 // 结果：死了几局 / 中位第几秒死（180 秒里）、每分钟挨多少（contact 碰撞 / shot 子弹 / skill 首领技能）、每分钟杀几只、身边 90 以内平均几只。
-// ids 后面可以加 @s=14 只打第 1、4 关（默认 1、4、5 关）；@full=1 只量被动全满；@mag=0 经验不自动飞过来；@btn=1 按钮好了就按。
+// ids 后面可以加 @s=14 只打第 1、4 关（默认 1、4、5 关）；@full=1 只量被动全满；@mag=0 经验不自动飞过来；@btn=1 按钮好了就按；
+//   临时换数（正式数值不动）：@W.nova.tire.mul=0.4（config/weapons.js）、@A.guard.mods.plateMul=0.95（觉醒甲）、@B.…（觉醒乙）、@S.refreezeGap=0.8（elements.js STATUS）。
 // 死了不停，回满接着记，这样每一局都有同样长的数据。只看不断言。
 // 用法（GitHub Actions balance.yml，groups=afk）：node balance-afk.mjs [url] [outDir] [seeds=6] [ids=nova] → afk-<id>.json
 /**
@@ -74,6 +75,15 @@ const run = async (page, form, stage, seed) => {
     if (gs.encounters) gs.encounters.update = () => {};
     gs.combat.showNumber = () => {}; gs.combat.showReaction = () => {};
     gs.inputCtl.getDirection = () => ({ x: 0, y: 0 });
+    // 临时换数：路径 = W 技能表 / A 觉醒甲 / B 觉醒乙 / S 状态
+    const ROOT = { W: WEAPONS, A: SPECS, B: AWAKEN_B, S: (await import('./src/config/elements.js')).STATUS };
+    for (const [k, v] of Object.entries(opt)) {
+      const path = k.split('.');
+      if (path.length < 2) continue;
+      let o = ROOT[path[0]];
+      for (const q of path.slice(1, -1)) o = o[q];
+      o[path[path.length - 1]] = +v;
+    }
     // 配技能
     for (const inst of w.owned.values()) inst.destroy();
     w.owned.clear(); w.consumed.clear();
@@ -93,17 +103,19 @@ const run = async (page, form, stage, seed) => {
     gs.upgrades.recalcPlayer();
     p.hp = p.stats.maxHp; p.alive = true;
     if (opt.mag !== '0') gs.xp.auto = { start: 900, accel: 4000, max: 2400 };
-    run.level = 45; run.xp = 0; run.xpNext = xpToNext(45); // 真人打到这时大约 45 级
     // 从关底首领前 150 秒开始；早就该打完的首领不补
-    const end = gs.stage.bosses[gs.stage.bosses.length - 1].at, T0 = end - 150, B = gs.bosses;
+    const last = gs.stage.bosses[gs.stage.bosses.length - 1].at, T0 = opt.from ? +opt.from : last - 150, end = Math.min(last, T0 + 150), B = gs.bosses;
+    // 真人打到这时大约几级（balance-intel 整局实测：90 秒 29 级、150 秒 39、240 秒 53、330 秒 66）
+    run.level = Math.round(T0 < 90 ? 14 + (T0 - 30) / 4 : 29 + (T0 - 90) * 0.155); run.xp = 0; run.xpNext = xpToNext(run.level);
     run.time = T0;
     while (B.schedule[B.bossIndex] && B.schedule[B.bossIndex].at < T0) B.bossIndex++;
     const M = { contact: 0, shot: 0, skill: 0, other: 0 }, deaths = [];
+    let free = 0; // 首领不在场时死了几次
     const td = p.takeDamage.bind(p);
     p.takeDamage = (amount, kind = 'other') => {
       const h0 = p.hp, ok = td(amount, kind);
       if (ok) M[kind] = (M[kind] || 0) + h0 - p.hp;
-      if (!p.alive || p.hp <= 0) { deaths.push(+(run.time - T0).toFixed(1)); p.alive = true; p.hp = p.stats.maxHp; }
+      if (!p.alive || p.hp <= 0) { deaths.push(+(run.time - T0).toFixed(1)); if (!B.boss) free++; p.alive = true; p.hp = p.stats.maxHp; }
       return ok;
     };
     const dt = 1 / 30, k0 = run.kills, l0 = run.level;
@@ -118,8 +130,8 @@ const run = async (page, form, stage, seed) => {
       gs.enemies.pool.forEachActive((e) => { if (!e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 8100) near++; });
     }
     Math.random = window.__realRandom;
-    const pm = (v) => Math.round((v / 180) * 60), hurt = M.contact + M.shot + M.skill + M.other;
-    return { dead: deaths.length ? deaths[0] : null, deaths: deaths.length, maxHp: Math.round(p.stats.maxHp), low: Math.round(low), hurt: pm(hurt), contact: pm(M.contact), shot: pm(M.shot), skill: pm(M.skill), other: pm(M.other), kills: pm(run.kills - k0), lv: run.level - l0, near: +(near / frames).toFixed(1), alive: Math.round(alive / frames) };
+    const pm = (v) => Math.round((v / (end + 30 - T0)) * 60), hurt = M.contact + M.shot + M.skill + M.other;
+    return { dead: deaths.length ? deaths[0] : null, deaths: deaths.length, free, maxHp: Math.round(p.stats.maxHp), low: Math.round(low), hurt: pm(hurt), contact: pm(M.contact), shot: pm(M.shot), skill: pm(M.skill), other: pm(M.other), kills: pm(run.kills - k0), lv: run.level - l0, near: +(near / frames).toFixed(1), alive: Math.round(alive / frames) };
   }, { what: WHAT, form, opt: OPT });
 };
 
