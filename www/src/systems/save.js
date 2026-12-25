@@ -1,4 +1,4 @@
-// 本地存档（localStorage JSON，带版本号；用户：暂时不做云服务，每次进去可以接着上次的玩）。
+// 本地存档（localStorage JSON，带版本号；每次进去可以接着上次的玩）。登录账号后另外同步到云端，见 systems/cloud.js（ES-CLOUD-01）。
 // 存：金币、关卡进度（unlocked 已解锁到第几关、best 每关最好成绩）、上次选的关卡 / 主武器、进行中的一局（run，见 systems/run-save.js）。
 // 用法：Save.gold、Save.addGold(n)、Save.spendGold(n) → 是否成功、Save.flush() 立即写盘（加减金币会自动延迟写盘）；
 //       Save.unlocked、Save.clearStage(n, record) → 是否首通、Save.best(n)、Save.run / Save.setRun(snap)。
@@ -303,6 +303,14 @@ class SaveStore {
     this.data.lastStage = stage;
     this.data.lastMain = main;
     this.markDirty();
+  }
+
+  // 整份换掉（ES-CLOUD-01 换成账号里的进度；data = null → 新档）。keep：这几项留本机现在的
+  replace(data, keep = []) {
+    const old = this.data;
+    this.data = migrate(data);
+    for (const k of keep) if (old[k] !== undefined) this.data[k] = old[k]; else delete this.data[k];
+    this.flush();
   }
 
   // ---- 进行中的一局（继续游戏）----

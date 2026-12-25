@@ -1,7 +1,7 @@
 /**
  * 主界面（负责人 2026-12-24：「进游戏之后缺少一个主界面，应该有商城、角色选择、关卡选择、技能更换、无尽模式等等，现在上来就是五个关卡略显单调」）。
  * 底图就是标题那张画（法师站在断桥上），点「开始游戏」后标题收起、按钮从四边滑进来，中间留给人物：
- *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置；左边 每日挑战、灾变、今日材料、元素核心；右边 天赋、研修、图鉴、训练场；
+ *   顶栏 能量 / 金币 / 晶核（点＝商城）/ 设置 / 账号；左边 每日挑战、灾变、今日材料、元素核心；右边 天赋、研修、图鉴、训练场；
  *   人物脚下 当前角色（点人物也行）；下面 选中的关卡（左右翻，点卡片进全部关卡）+「出战」，有进行中的一局时换成「继续上一局」+「新的一局」；
  *   底栏五格 商城、角色、关卡、技能、无尽，每格一行当前状态；没开放的变暗并写清条件。
  * 只负责画和跳转，开局 / 弹窗 / 扣费都在 MenuScene。画好的分组放在 s.homeGroups（进场动画和测试脚本用）。
@@ -36,6 +36,7 @@ import { Talents } from '../systems/talents.js';
 import { Farm } from '../systems/farm.js';
 import { shardTex } from '../systems/shard-art.js';
 import { Settings } from '../systems/settings.js';
+import { Cloud } from '../systems/cloud.js';
 import { heroTex } from '../systems/hero-art.js';
 import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { formatTime } from '../core/math.js';
@@ -86,13 +87,26 @@ function drawTop(s, box) {
   s.wallet = walletBar(s, 14, ['energy', 'gold', 'cores'], { onCores: () => s.go('Shop') });
   s.energyText = s.wallet.energyText || null;
   s.coresText = s.wallet.coresText;
-  const gear = s.add.container(W - 46, 44);
-  const disc = s.add.graphics();
-  disc.fillStyle(NIGHT, 0.84).fillCircle(0, 0, 29).lineStyle(2, GOLD, 0.9).strokeCircle(0, 0, 29);
-  gear.add([disc, s.add.image(0, 0, hubIcon(s, 'gear')).setDisplaySize(40, 40)]).setSize(76, 76).setInteractive({ useHandCursor: true });
-  tapper(gear, () => s.openSettings());
-  s.gearBtn = gear;
-  box.add([s.wallet.box, gear]);
+  const round = (y, icon, fn) => {
+    const c = s.add.container(W - 46, y);
+    const disc = s.add.graphics();
+    disc.fillStyle(NIGHT, 0.84).fillCircle(0, 0, 29).lineStyle(2, GOLD, 0.9).strokeCircle(0, 0, 29);
+    c.add([disc, s.add.image(0, 0, hubIcon(s, icon)).setDisplaySize(40, 40)]).setSize(76, 76).setInteractive({ useHandCursor: true });
+    tapper(c, fn);
+    return c;
+  };
+  s.gearBtn = round(44, 'gear', () => s.openSettings());
+  box.add([s.wallet.box, s.gearBtn]);
+  // 账号（ES-CLOUD-01）：没填服务器地址的包里不出现；红点 = 登录失效了
+  s.accountBtn = null;
+  if (Cloud.enabled) {
+    const c = (s.accountBtn = round(128, 'user', () => s.openAccount()));
+    c.text = text(s, 0, 43, '', 19, '#fff3d8').setOrigin(0.5).setStroke('#0a0d20', 6);
+    c.dot = redDot(s, 21, -21);
+    c.add([c.text, c.dot]);
+    s.refreshAccount();
+    box.add(c);
+  }
 }
 
 // 两侧圆钮：图标 + 下面的字；locked 变暗带锁，dot 右上角红点

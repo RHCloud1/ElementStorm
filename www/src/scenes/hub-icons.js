@@ -201,6 +201,17 @@ const DRAW = {
   },
 
   // 靶子：红白几圈，中间插一支箭
+  // 账号：半身像
+  user(c) {
+    c.beginPath();
+    c.moveTo(22, 124);
+    c.bezierCurveTo(22, 74, 122, 74, 122, 124);
+    c.closePath();
+    ink(c, vg(c, 82, 124, '#8fd0ff', '#3f6fd0'), 7);
+    c.beginPath();
+    c.arc(72, 50, 27, 0, TAU);
+    ink(c, vg(c, 22, 78, '#fff3d8', '#e0b070'), 7);
+  },
   target(c) {
     for (const [r, hi, lo, w] of [[56, '#fffaf0', '#dcbf90', 7], [43, '#ff9474', '#bf2c44', 4], [29, '#fffaf0', '#e2c69b', 3], [15, '#ff9474', '#b0223c', 3]]) {
       c.beginPath();
