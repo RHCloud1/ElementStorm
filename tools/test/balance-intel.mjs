@@ -63,7 +63,7 @@ async function runOne(page, id, kind, seed, tweak) {
       const { WEAPONS } = await import('./src/config/weapons.js'), P = WEAPONS.voidorb.pureLevels, h0 = (window.__hole0 = window.__hole0 || P.map((L) => ({ near: L.near, far: L.far })));
       P.forEach((L, i) => { L.far = T.far ?? h0[i].far; L.near = (i === 0 && T.near1) || h0[i].near; });
     }
-    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
+    if (kind !== 'base') for (const [k, v] of tweak) if (/^dash/.test(k)) DASH[k.slice(4)] = v; else if (!/^(dmg|near1|far|brave|nopin|noroom|keep|sink|oldspawn|whole|flankopen|rules|mortal|btn|afk|wdr|wreg|wfrom)/.test(k)) INTEL[kind][k] = v; // @crowd= 场上上限、@calm= 掺多少慢怪、@xp= 经验倍数、@dashfrom= / @dashmax= / @dashgap= 突进怪
     const { stageAt } = await import('./src/config/stages.js');
     delete Save.data.best[stage];
     const sm = window.__ES.scene, G = sm.getScene('Game'), proto = Object.getPrototypeOf(G);
@@ -105,15 +105,29 @@ async function runOne(page, id, kind, seed, tweak) {
     // @whole=1：整局打到通关（主角不掉血），看几级几分钟觉醒 / 融合 / 学完；选卡像会玩的人：觉醒 > 融合 > 起始 > 升已有的 > 学新的 > 词缀 > 被动。@whole=2：随便选
     const log = [], stop = T.whole ? gs.stage.bosses[gs.stage.bosses.length - 1].at + 180 : limit;
     if (T.whole && !T.mortal) gs.player.immortal = true; // @mortal=1：会死
+    // @afk=240：前 240 秒照常打（不会死），之后站着不动、不按按钮、不喝血，看成型的整套能不能挂机（负责人 12-25）
+    if (T.wdr !== undefined || T.wreg !== undefined) { // @wdr=0.08@wreg=0.01：元素护体（站着不动才有）每层减伤 / 每秒回血（config/resonance.js WARD）；都写 0 = 没有护体
+      const { WARD } = await import('./src/config/resonance.js');
+      Object.assign(WARD, { dr: T.wdr || 0, regen: T.wreg || 0, from: T.wfrom || WARD.from });
+    }
+    if (T.afk && T.afk < 1) T.afk *= gs.stage.bosses[gs.stage.bosses.length - 1].at; // @afk=0.75 = 关底首领出场时间的 75%
     if (T.rules) gs.setRules(T.rules); // @rules=1：12-24 以前的规则（两档觉醒、起始不能融合、没有按钮），和新规则（ES-MAIN-01）同种子对照
     if (T.btn === 0) gs.actives.setMain(null); // @btn=0：不用主角按钮
     const A = gs.actives, NEW = gs.run.rules === 2;
     const order = (x) => (!NEW ? (x.kind === 'fusion' ? 0 : 1) : x.kind === 'spec' ? (x.id === id ? 0 : 2) : [x.id, x.material].includes(id) ? 3 : 1); // 新规则：主角觉醒 > 不带主角的融合 > 别的觉醒 > 带主角的融合
     const rank = (c) => (c.kind === 'awaken' ? 0 : c.kind === 'fusion' || (c.pairs && (NEW || c.pairs.some((x) => x.kind === 'fusion'))) ? 1 : c.pairs ? 7 : c.kind === 'weapon' && c.id === id ? 2 : c.kind === 'weapon' && !c.isNew ? 3 : c.kind === 'weapon' ? 4 : c.kind === 'affix' ? 5 : c.kind === 'spec' ? 7 : 6);
     const p = gs.player, u = gs.upgrades, run = gs.run, ox = p.x, oy = p.y;
-    let hurt = 0, dashers = 0, spawned = 0;
+    const afkBy = {};
+    let hurt = 0, hurtAt = 0, dashers = 0, spawned = 0;
     const td = p.takeDamage.bind(p);
-    p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) hurt += Math.min(amount, hp0); return ok; };
+    p.takeDamage = (amount, kind = 'other') => { const hp0 = p.hp; const ok = td(amount, kind); if (ok) {
+      hurt += Math.min(amount, hp0);
+      if (T.afk && run.time >= T.afk) { // 站着的时候是谁打的：碰撞算贴着的怪里最疼的那只（精英加 *）
+        let who = kind, top = 0;
+        if (kind === 'contact') gs.enemies.pool.forEachActive((e) => { if (!e.dead && e.damage > top && Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius + 6) { top = e.damage; who = (e.boss ? '首领' : e.typeId) + (e.elite ? '*' : ''); } });
+        afkBy[who] = Math.round((afkBy[who] || 0) + Math.min(amount, hp0));
+      }
+    } return ok; };
     const sp = gs.enemies.spawn.bind(gs.enemies);
     gs.enemies.spawn = (type, ...a) => { spawned++; if (isDasher(type)) dashers++; return sp(type, ...a); };
     let dealt = 0, xpOut = 0, firstLv = null;
@@ -163,8 +177,10 @@ async function runOne(page, id, kind, seed, tweak) {
       for (const s of gs.bosses.slams) { if (s.t < 0) continue; const vx = p.x - s.x, vy = p.y - s.y, dd = Math.hypot(vx, vy); if (dd < s.slam.radius + 40) { danger = true; if (dd > 1) { ex += vx / dd; ey += vy / dd; } else ex += 1; } }
       if (danger) { mx = ex; my = ey; speed = 1; }
       const m = Math.hypot(mx, my) || 1;
-      dir = bot === 'kite' ? kite() : { x: (mx / m) * speed, y: (my / m) * speed };
-      if (A.main && A.ready) { // 主角按钮：身边 / 附近怪多就按，首领靠近也按（和 balance-single 一样）
+      const idle = T.afk && run.time >= T.afk;
+      if (T.afk) { if (idle && p.immortal) { hurtAt = hurt; p.hp = p.stats.maxHp; } p.immortal = !idle; }
+      dir = idle ? { x: 0, y: 0 } : bot === 'kite' ? kite() : { x: (mx / m) * speed, y: (my / m) * speed };
+      if (A.main && A.ready && !idle) { // 主角按钮：身边 / 附近怪多就按，首领靠近也按（和 balance-single 一样）
         const close = ['gale', 'armor', 'bulwark'].includes(A.cfg.active);
         let c1 = 0, c2 = 0, boss = false;
         gs.enemies.pool.forEachActive((e) => { if (e.dead) return; const q = Math.hypot(e.x - p.x, e.y - p.y); if (q < 115) c1++; if (q < 260) { c2++; if (e.boss) boss = true; } });
@@ -188,15 +204,15 @@ async function runOne(page, id, kind, seed, tweak) {
         if (T.whole) log.push([+run.time.toFixed(1), run.level, card.kind === 'weapon' ? (card.isNew ? 'new' : 'up') : card.kind, card.kind === 'fusion' ? card.fusion.key : card.id, ch.filter((c) => c.kind !== 'heal').length]);
       }
       gs.xp.pending = 0;
-      if (gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
+      if (!idle && gs.potions && gs.player.hp < gs.player.stats.maxHp * 0.5) gs.potions.drink(); // 技能学完后升级存成技能点（ES-POTION-01）：半血以下就回血
       let n = 0;
       gs.enemies.pool.forEachActive((e) => { if (e.dead) return; if (run.time < 90) aliveHp += e.hp; if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 150 * 150) n++; });
       near += n; frames++;
       for (const t of [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 420, 480]) if (!marks[t] && run.time >= t) marks[t] = { lv: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), xp: Math.round(xpOut), alive: gs.enemies.count };
     }
     Math.random = window.__realRandom;
-    const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
-    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
+    const build = T.whole ? { log, won: !!run.victory, t: +run.time.toFixed(0), last: gs.stage.bosses[gs.stage.bosses.length - 1].at, afk: T.afk, bossLeft: gs.bosses.boss ? +(gs.bosses.boss.hp / gs.bosses.boss.maxHp).toFixed(2) : null, bossId: gs.bosses.boss ? gs.bosses.boss.typeId : null, skills: [...gs.weapons.owned.values()].map((w) => [w.id, w.level, w.fusion ? w.fusion.key : w.spec ? 'spec' : w.awaken || 0]), passives: [...u.passives] } : undefined;
+    return { build, firstLv, aliveHp: Math.round(aliveHp / Math.max(1, Math.min(frames, 90 * 30))), death: end !== null ? +end.toFixed(1) : null, marks, level: run.level, kills: run.kills, hurt: Math.round(hurt), afkBy, afkHurt: T.afk ? Math.round(hurt - hurtAt) : undefined, dealt: Math.round(dealt), hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), spawned, dashers, near: +(near / frames).toFixed(1) };
   }, { limit: tweak.some(([k]) => k === 'whole') ? 900 : LIMIT, id, bot: BOT, reach: REACH[id] || 150, T: Object.fromEntries(tweak) });
 }
 

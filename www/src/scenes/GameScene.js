@@ -24,6 +24,7 @@ import { BossDirector } from '../systems/bosses.js';
 import { CoinSystem } from '../systems/coins.js';
 import { RelicSystem } from '../systems/relics.js';
 import { ResonanceSystem } from '../systems/resonance.js';
+import { Ward } from '../systems/ward.js';
 import { CodexTracker } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Talents } from '../systems/talents.js';
@@ -172,6 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.relics = new RelicSystem({ player: this.player, weapons: this.weapons, upgrades: this.upgrades, combat: this.combat }); // 遗物（ES-RELIC-01）
     this.relicPending = 0;            // 待选的遗物三选一（精英宝箱）
     this.resonance = new ResonanceSystem(this.weapons); // 元素共鸣（ES-RES-01）
+    this.ward = new Ward(this);             // 元素护体（ES-WARD-01）：站着不动时，身上元素越多越扛
     this.actives = new ActiveSkills(this);  // 主动专精（ES-ACT-01）：风守破阵风暴 / 冰守寒潮封界
     this.potions = new Potions(this);       // 技能点（ES-POTION-01）：技能学完后升级存成技能点，自己点着回血；又有得学时弹出来选
     this.upgrades.potionMods = () => this.potions.mods();
@@ -288,6 +290,7 @@ export class GameScene extends Phaser.Scene {
     this.relics.update(dt);
     this.bosses.affixes.update(dt);
     this.resonance.update(dt);
+    this.ward.update(dt, dir);
     if (this.encounters && (!run.sweep || this.encounters.active)) this.encounters.update(dt); // 清场阶段：场上已有的事件点还能走进去，不出新的
     if (!this.trial) this.codex.update(dt); // 训练场不记图鉴发现
     this.character.update(dt);

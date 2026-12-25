@@ -28,6 +28,8 @@ export class ResonanceSystem {
     this.sig = '';
     this.t = 0;
     this.extra = {};    // 元素 -> 额外点（遗物 / 事件 / 符文以后用）
+    this.els = [];      // 身上有哪几种不同的元素（融合用掉的也算）
+    this.kinds = 0;     // 几种
   }
 
   static elementsOf(inst) {
@@ -66,6 +68,7 @@ export class ResonanceSystem {
     if (w.kept) { const el = elementOfSkill(w.kept.def); pts[el] = (pts[el] || 0) + RES_POINTS.starter - RES_POINTS.skill; } // 主角融合掉了：主角元素多的那一点还在
     for (const [el, n] of Object.entries(this.extra)) pts[el] = (pts[el] || 0) + n;
     this.points = pts;
+    this.countKinds();
     this.tiers = {};
     for (const [el, p] of Object.entries(pts)) this.tiers[el] = RES_THRESHOLDS.filter((t) => p >= t).length;
     for (const inst of w.live()) {
@@ -78,6 +81,14 @@ export class ResonanceSystem {
       if (table) for (let i = 0; i < best; i++) if (table[i] && table[i].mods) mods = { ...(mods || {}), ...table[i].mods };
       inst.resMods = mods;
     }
+  }
+
+  // 身上有哪几种不同的元素（元素护体看它，systems/ward.js）：融合用掉的也算
+  countKinds() {
+    const w = this.weapons, set = new Set(w.consumed);
+    for (const inst of w.live()) for (const el of ResonanceSystem.elementsOf(inst)) set.add(el);
+    this.els = [...set];
+    this.kinds = set.size;
   }
 
   // HUD 文字，例如 "共鸣 火3 · 电1"（阶数从高到低）
