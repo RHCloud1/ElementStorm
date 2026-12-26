@@ -176,7 +176,7 @@ class SaveStore {
     this.markDirty();
   }
 
-  // 用晶核补材料（ES-ECON-02）：gaps = { shard, essence, crystal, heart } 各缺多少，碎片补给元素 el；晶核不够不扣，返回是否成功
+  // 用晶核补材料（ES-MAT-01）：gaps = { shard, essence, crystal, heart } 各缺多少，碎片补给元素 el；晶核不够不扣，返回是否成功
   buyMats(el, gaps) {
     const { items, cores } = matOffer(gaps);
     if (!items.length || this.cores < cores) return false;

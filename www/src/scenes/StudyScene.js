@@ -208,7 +208,7 @@ export class StudyScene extends Phaser.Scene {
     }
     if (reason) T(72, Math.min(y + 8, top + h - 130), reason, { fontSize: '21px', color: '#ffb38a' });
     const by = top + h - 62;
-    // 缺材料：这个按钮换成「补齐材料」，用晶核买（ES-ECON-02）；只缺金币不能买
+    // 缺材料：这个按钮换成「补齐材料」，用晶核买（ES-MAT-01）；只缺金币不能买
     const gaps = Object.fromEntries(cost.filter((c) => c.key !== 'gold' && c.gap).map((c) => [c.key, c.gap]));
     const fill = step.enabled && Object.keys(gaps).length > 0, live = afford || fill;
     const ok = this.add.text(cx - 130, by, fill ? '补齐材料' : step.kind === 'break' ? '确认突破' : '确认升级', {

@@ -1,8 +1,8 @@
 /**
- * 「补齐材料」弹窗（ES-ECON-02）：研修、核心重洗缺材料时用晶核补上。负责人 2026-12-26：「材料没有了可以购买」。
+ * 「补齐材料」弹窗（ES-MAT-01）：研修、核心重洗缺材料时用晶核补上。负责人 2026-12-26：「材料没有了可以购买」。
  * 价格在 config/economy.js MAT_PRICE；扣款在 Save.buyMats。s.matDialog 给测试脚本和返回键用：{ offer, ok, buy(), close() }。
  * @module M08
- * @feature ES-ECON-02
+ * @feature ES-MAT-01
  * @owner Claude（主要开发者，直接推 main；数值 Codex）
  * @status REVIEW
  * @contract 先写清买什么、花多少，点了才扣；晶核不够不扣，带去商城；连点只成交一次
