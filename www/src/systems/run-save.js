@@ -30,6 +30,7 @@ export function snapshot(gs) {
       legacy: inst.legacyForm || undefined,      // 更新前开的局：本局一直按旧路线
       triad: inst.triad ? inst.triad.key : undefined, // 三元素终极技（ES-TRI-01）；旧快照没有 = 没有
       triEl: inst.triEl || undefined,
+      grown: inst.grown.length ? [...inst.grown] : undefined, // 成品成长选过的来源（ES-GROW-01）；旧快照没有 = 没长过
       affix: inst.affix ? inst.affix.id : undefined, // 技能词缀（ES-AFFIX-01）；旧快照没有 = 没有
       affixMode: inst.affix ? inst.affix.mode : undefined, // 复制当时走的是数量还是冷却（旧快照没有 = 按现在的规则定）
       spec: inst.spec ? inst.spec.key : undefined, // 普通专精（ES-SPEC-01）键：技能 id / 主动 = id.active；旧档没有 = 未专精
@@ -172,8 +173,10 @@ export function rebuildWeapons(gs, list, warn = []) {
       if (!specDef(s.spec) || !inst.specWith(specDef(s.spec))) warn.push(`${inst.def.name} 的专精在这个版本里不存在，按未专精恢复`);
     }
   }
-  // 技能词缀（ES-AFFIX-01）：技能都重建完再套（三种重建路径共用）
+  // 技能词缀（ES-AFFIX-01）、成品成长（ES-GROW-01）：技能都重建完再套（三种重建路径共用）
   for (const s of list) {
+    const g = s.grown && w.owned.get(s.key || s.id);
+    if (g && !s.grown.every((el) => g.growWith(el))) warn.push(`${g.fusion ? g.fusion.name : g.def.name} 的成长在这个版本里不一样，认得的照旧`);
     const inst = s.affix && w.owned.get(s.key || s.id);
     if (inst && !inst.setAffix(s.affix, s.affixMode)) warn.push(`${inst.def.name} 的词缀 ${s.affix} 在这个版本里不存在，按没有词缀恢复`);
   }

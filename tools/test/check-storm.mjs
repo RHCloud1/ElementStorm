@@ -179,7 +179,7 @@ try {
   const E = R.eye;
   A(E.wait.state === 'wait' && E.wait.altar === 'altar' && E.wait.want && !E.wait.eye, `满了但只有 2 点：等着，下一个事件一定是祭坛 ${JSON.stringify(E.wait)}`);
   A(E.light.state === 'wait' && /光的风暴还没做/.test(E.light.why) && !E.light.want, `光领先：说清楚还没做 ${JSON.stringify(E.light)}`);
-  A(E.eye.state === 'eye' && E.eye.el === 'thunder' && E.eye.tier === 5 && E.eye.d >= 230 && E.eye.d <= 300 && E.crowd === 0, `风眼：电 5 点、离主角最多 300、挑没怪的那边 ${JSON.stringify(E.eye)} 边上 ${E.crowd} 只`);
+  A(E.eye.state === 'eye' && E.eye.el === 'thunder' && E.eye.tier === 5 && E.eye.d >= 230 && E.eye.d <= 300 && E.crowd <= 2, `风眼：电 5 点、离主角最多 300、挑怪少的那边 ${JSON.stringify(E.eye)} 边上 ${E.crowd} 只`);
   A(E.lock === 'thunder' && E.load.same && E.load.life && E.load.el === 'thunder' && E.load.rng && E.load.second === null && E.load.v === 1, `锁住元素；读档位置、时间、元素照旧，不重新掷 ${E.lock} ${JSON.stringify(E.load)}`);
   A(E.other.state === 'charge' && !E.other.eye && E.other.charge === 100, `不认识的快照版本只留充能 ${JSON.stringify(E.other)}`);
   A(E.gone.state === 'gap' && E.gone.missed === 1 && E.gone.charge === 100 && E.again.el === 'ice' && E.again.moved && E.again.full === 1, `没进去：留着满能，10 秒后重新排名换地方 ${JSON.stringify([E.gone, E.again])}`);

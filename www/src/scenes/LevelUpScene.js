@@ -17,6 +17,7 @@ import { safeInsets, safeShift, SAFE_RESERVE } from '../systems/safe-area.js';
 import { Rng } from '../core/rng.js';
 import { ownedFrame, choiceFrame } from '../config/skill-frame.js';
 import { upgradeNumbers, damageLines, baseDamage, dmgName, nowNumber, mergeDesc } from '../systems/skill-numbers.js';
+import { GROW_MAX } from '../config/growth.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
 
@@ -443,6 +444,7 @@ export class LevelUpScene extends Phaser.Scene {
   hueOf(c) {
     if (c.pairs) return HUE_KIND.pairs;
     if (c.kind === 'passive' || c.kind === 'heal' || c.kind === 'relic' || c.kind === 'upgrade') return HUE_KIND[c.kind];
+    if (c.kind === 'grow') return HUE[c.el] ?? HUE_KIND.other;
     const id = c.kind === 'affix' && this.gs ? (this.gs.weapons.owned.get(c.id) || {}).id || c.id : c.id;
     const el = ['awaken', 'weapon', 'spec', 'affix', 'route'].includes(c.kind) ? elOf(id) : null;
     if (el && HUE[el] !== undefined) return HUE[el];
@@ -512,7 +514,7 @@ export class LevelUpScene extends Phaser.Scene {
       if (c.routes && c.routes.length > 1) v.hint = '选择一种形态 · 本局锁定';
       else if (c.awaken && c.awaken.dmgMul > 1) v.stats = this.mainLine({ dmg: c.awaken.dmgMul }, c.id);
     } else {
-      v.tag = c.tag || { affix: '词缀', heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
+      v.tag = c.tag || { affix: '词缀', grow: `成长 ${c.level}/${GROW_MAX}`, heal: '回复', relic: '遗物', event: '事件', upgrade: '升级' }[c.kind] || null;
       const a = c.kind === 'affix' ? SKILL_AFFIXES[c.affix] : null;
       if (a && a.damageMul) v.stats = this.mainLine({ dmg: a.damageMul, cd: a.cooldownMul }, c.id);
     }
@@ -720,7 +722,7 @@ export class LevelUpScene extends Phaser.Scene {
     }
     const host = c.kind === 'affix' && this.gs ? this.gs.weapons.owned.get(c.id) : null;
     if (host && host.fusion) return put(fusionIcon(this, host.fusion.key, host.fusion.els, d), 'fusion');
-    const el = ['weapon', 'spec', 'awaken', 'affix', 'route'].includes(p.kind) ? elOf(host ? host.id : p.id) : null;
+    const el = c.kind === 'grow' ? c.el : ['weapon', 'spec', 'awaken', 'affix', 'route'].includes(p.kind) ? elOf(host ? host.id : p.id) : null;
     if (el && HUD_ELEMENT_FRAME[el] !== undefined && this.textures.exists('hud-elements')) {
       return put([this.add.image(0, 0, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(d, d)], 'skill');
     }

@@ -85,7 +85,9 @@ async function start(o) {
   const allow = o.els ? new Set([o.main, ...o.els]) : null;
   const ok = (c) => !allow || (c.kind === 'weapon' ? allow.has(c.id) : c.kind === 'fusion' ? o.els.length > 0 : true);
   const special = (c) => (c.kind === 'spec' ? (c.id === o.main ? 0 : 2) : [c.id, c.material].includes(o.main) ? 3 : 1);
-  const rank = (c) => (c.pairs || c.kind === 'spec' || c.kind === 'fusion' || c.kind === 'awaken' ? 0 : c.kind === 'weapon' && c.id === o.main ? 1 : c.kind === 'weapon' && !c.isNew ? 2 : c.kind === 'weapon' ? 3 : c.kind === 'affix' ? 4 : c.kind === 'passive' ? 5 : c.kind === 'heal' ? 8 : 6);
+  // 成品成长（T-116）：side = a 一直选第一种元素 / b 第二种 / m（默认）轮着来
+  const lean = (c) => { const inst = w.owned.get(c.id), els = u.candidates().filter((x) => x.kind === 'grow' && x.id === c.id).map((x) => x.el), i = els.indexOf(c.el); return o.side === 'a' ? i : o.side === 'b' ? 1 - i : i === inst.grown.length % 2 ? 0 : 1; };
+  const rank = (c) => (c.kind === 'grow' ? 0.5 + lean(c) / 10 : c.pairs || c.kind === 'spec' || c.kind === 'fusion' || c.kind === 'awaken' ? 0 : c.kind === 'weapon' && c.id === o.main ? 1 : c.kind === 'weapon' && !c.isNew ? 2 : c.kind === 'weapon' ? 3 : c.kind === 'affix' ? 4 : c.kind === 'passive' ? 5 : c.kind === 'heal' ? 8 : 6);
   const choose = (cards) => {
     const flat = cards.map((c) => (c.pairs ? { ...c, pairs: c.pairs.filter(ok).sort((x, y) => special(x) - special(y)) } : c)).filter((c) => (c.pairs ? c.pairs.length : ok(c)));
     const c = [...flat].sort((x, y) => rank(x) - rank(y))[0];
@@ -103,7 +105,7 @@ async function start(o) {
     pop('level', { n: real, pick: c.kind === 'weapon' ? (c.isNew ? 'new' : 'up') : c.kind, id: c.kind === 'fusion' ? c.fusion.key : c.id, more: burst > 0 || undefined });
     if (!gs.potions.putBack(c) && u.apply(c) !== false) { gs.xp.pending--; gs.potions.learned(c); }
     if (c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'awaken') { mark(c.kind === 'fusion' ? 'fusion' : 'awaken'); mark('final'); }
-    if (c.kind === 'weapon') R.first.lastSkill = +run.time.toFixed(1); // 末张技能卡：一直更新到最后一次
+    if (c.kind === 'weapon' || c.kind === 'grow') R.first.lastSkill = +run.time.toFixed(1); // 末张技能卡：一直更新到最后一次
     if (c.kind !== 'heal' && c.kind !== 'skip') { mark('choice'); R.first.lastChoice = +run.time.toFixed(1); }
   };
   gs.openRelic = () => {

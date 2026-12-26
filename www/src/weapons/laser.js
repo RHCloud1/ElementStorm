@@ -624,7 +624,14 @@ export class Laser extends WeaponBase {
 
   lock(b, t) {
     if (b.target) b.target._laserLock = false;
-    if (b.target !== t) b.focusT = (b.focusT || 0) * this.mod('focusKeep', 0); // 换目标：专注清零（觉醒"余辉"保留一部分）
+    if (b.target !== t) {
+      const had = b.focusT || 0;
+      b.focusT = had * this.mod('focusKeep', 0); // 换目标：专注清零（觉醒"余辉"保留一部分）
+      // 闪电束成长（ES-GROW-01）：主光束换到谁都留一些；分出去的只在转向精英 / 首领时留。丢了目标 1 秒内接上也算
+      if (b.target) { b.lastFocus = had; b.lastAt = this.time; }
+      const keep = !t ? 0 : b === this.beams[0] ? this.mod('mainKeep', 0) : t.elite || t.boss ? this.mod('sideKeep', 0) : 0;
+      if (keep > 0 && b.lastFocus > 0 && this.time - b.lastAt < 1) b.focusT = Math.max(b.focusT, b.lastFocus * keep);
+    }
     b.target = t;
     if (t) t._laserLock = true;
   }

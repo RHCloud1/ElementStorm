@@ -6,6 +6,7 @@
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS, LIGHT } from '../config/elements.js';
 import { FUSION_DMG_MUL } from '../config/fusions.js';
+import { GROWTHS, GROW_MAX } from '../config/growth.js';
 import { studyBonus } from '../config/study.js';
 import { Save } from '../systems/save.js';
 import { Runes } from '../systems/runes.js';
@@ -21,6 +22,8 @@ export class WeaponBase {
     this.def = WEAPONS[id];
     this.level = 1;
     this.fused = null;  // 融合进来的材料元素 id
+    this.grown = [];    // 成品成长选过的来源（元素 id，按先后）
+    this.growMods = null;
     this.fusion = null; // 融合配置（config/fusions.js 的 PAIRS 一项）
     this.awaken = 0;          // 起始技能的觉醒档数（config/mains.js awaken）
     this.route = null;        // 觉醒路线 ID（例如 fire.defense；config/mains.js routesOf），第一次觉醒时确定
@@ -73,6 +76,27 @@ export class WeaponBase {
     this.triad = triad;
     this.triEl = el;
     this._pal = null;
+    return true;
+  }
+
+  /**
+   * 成品成长（T-116，config/growth.js）：再长一次，偏 el 那一边。长满了、这件成品没有成长、元素不对都返回 false
+   * @module M03
+   * @feature ES-GROW-01
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只在融合配方的数上相加；一次都没长时每个数和原来一样；顺序不影响结果；进快照（run-save grown）
+   * @depends config/growth.js, M02/UpgradeSystem（growChoices）, M08/run-save
+   * @verify tools/test/check-grow.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  growWith(el) {
+    const list = this.fusion && !this.triad && GROWTHS[this.fusion.key], g = list && list.find((x) => x.el === el);
+    if (!g || this.grown.length >= GROW_MAX) return false;
+    this.grown.push(el);
+    const m = this.growMods || (this.growMods = {});
+    for (const [k, v] of Object.entries(g.mods)) m[k] = (m[k] || 0) + v;
     return true;
   }
 
@@ -149,9 +173,11 @@ export class WeaponBase {
   // 起始技能不能融合，所以觉醒 mods 和融合 mods 不会同时存在
   // 第三层：普通专精（config/specs.js，和融合 / 觉醒互斥）；第四层：元素共鸣的 mods（systems/resonance.js 写入 resMods）
   mod(key, fallback) {
-    const x = this.affixMods; // 第五层：技能词缀（ES-AFFIX-01），在其余各层结果上相加
-    if (x && x[key] !== undefined) return this.layerMod(key, fallback) + x[key];
-    return this.layerMod(key, fallback);
+    const x = this.affixMods, g = this.growMods; // 第五层：技能词缀（ES-AFFIX-01）、成品成长（ES-GROW-01），在其余各层结果上相加
+    let v = this.layerMod(key, fallback);
+    if (x && x[key] !== undefined) v += x[key];
+    if (g && g[key] !== undefined) v += g[key];
+    return v;
   }
 
   layerMod(key, fallback) {

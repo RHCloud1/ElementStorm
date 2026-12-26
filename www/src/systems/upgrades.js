@@ -19,6 +19,8 @@ import { weightedSample } from '../core/math.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { rand } from '../core/rng.js';
 import { Runes } from './runes.js';
+import { GROWTHS, GROW_MAX } from '../config/growth.js';
+import { Trials } from './trials.js';
 
 export class UpgradeSystem {
   constructor(player, weapons) {
@@ -42,6 +44,7 @@ export class UpgradeSystem {
 
   static keyOf(c) {
     if (c && c.kind === 'affix') return `affix:${c.id}:${c.affix}`; // 技能词缀（ES-AFFIX-01）：按技能 + 词缀，能锁定 / 放逐
+    if (c && c.kind === 'grow') return `grow:${c.id}:${c.el}`; // 成品成长（ES-GROW-01）
     return c && (c.kind === 'weapon' || c.kind === 'passive') ? `${c.kind}:${c.id}` : null;
   }
 
@@ -558,6 +561,35 @@ export class UpgradeSystem {
     }
   }
 
+  // 成品成长（T-116 试验，config/growth.js）：五种融合成品各出两张，偏哪个来源元素；长满 GROW_MAX 次就没了
+  growChoices(out) {
+    if (!Trials.on(this.run, 'grow')) return;
+    for (const [key, inst] of this.weapons.owned) {
+      const list = key === inst.id && inst.fusion && !inst.triad && GROWTHS[inst.fusion.key];
+      if (!list || inst.grown.length >= GROW_MAX) continue;
+      for (const g of list) {
+        const e = ELEMENTS[g.el] || MAIN_ELEMENTS[g.el], had = inst.grown.filter((x) => x === g.el).length;
+        out.push({
+          kind: 'grow', id: key, el: g.el, level: inst.grown.length + 1, isNew: false,
+          name: `${inst.fusion.name} · ${g.name}`, desc: g.desc + (had ? `（已经选过 ${had} 次，叠加）` : ''), color: e.color, icon: e.name,
+          hint: `偏${e.name} · 还能长 ${GROW_MAX - inst.grown.length} 次`, weight: CHOICE_WEIGHTS.weaponUpgrade / 2,
+        });
+      }
+    }
+  }
+
+  // 成长每次是「两边选一边」：抽到一张就把另一边也摆上来（顶掉一张被动 / 新技能 / 词缀，没有就算了）；两件成品都抽到时只留先出的那件
+  pairGrow(picked, out) {
+    const first = picked.find((c) => c.kind === 'grow');
+    if (!first) return;
+    for (let i = picked.length - 1; i >= 0; i--) if (picked[i].kind === 'grow' && picked[i].id !== first.id && !picked[i].lockedCard) picked.splice(i, 1);
+    const other = out.find((c) => c.kind === 'grow' && c.id === first.id && !picked.some((p) => p.kind === 'grow' && p.id === c.id && p.el === c.el));
+    if (!other) return;
+    if (picked.length < 3) { picked.push(other); return; }
+    const easy = (c) => !c.lockedCard && (c.kind === 'passive' || c.kind === 'affix' || (c.kind === 'weapon' && c.isNew));
+    for (let i = picked.length - 1; i >= 0; i--) if (easy(picked[i])) { picked[i] = other; return; }
+  }
+
   // 融合 / 三元素卡上提示词缀去留（Codex 12-21）：主体原地升级保留词缀；材料、合成新技能时两边的词缀都会消失
   affixNote(host, mat, result) {
     const stays = !this.old && (host.id === this.weapons.starter ? host : mat.id === this.weapons.starter ? mat : null); // 主角技能留在场上，词缀跟着它
@@ -594,6 +626,7 @@ export class UpgradeSystem {
       this.lockShown = true;
     }
     this.oneAffix(picked, out);
+    if (n === 3) this.pairGrow(picked, out);
     if (n === 3 && this.choiceCount < 3) UpgradeSystem.trim(picked, this.choiceCount);
     if (n === 3) this.guardStarved(picked, out, this.choiceCount); // T-080：裁完再保底，计数按最终展示的卡
     if (picked.length === 0) {
@@ -646,7 +679,7 @@ export class UpgradeSystem {
   // 灾变「窄选」（ES-DIFF-01）：去掉多出来的卡。先去被动 / 新技能，再去药水，再去技能升级；觉醒、融合 / 专精、锁定卡最后才动
   static trim(picked, count) {
     const rank = (c) => (c.lockedCard ? 9 : c.kind === 'awaken' || c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'triad' ? 8
-      : (c.kind === 'weapon' && !c.isNew) || c.kind === 'affix' ? 3 : c.kind === 'heal' ? 2 : 1);
+      : (c.kind === 'weapon' && !c.isNew) || c.kind === 'affix' || c.kind === 'grow' ? 3 : c.kind === 'heal' ? 2 : 1);
     while (picked.length > count) {
       let j = 0;
       for (let k = 1; k < picked.length; k++) if (rank(picked[k]) <= rank(picked[j])) j = k;
@@ -691,6 +724,7 @@ export class UpgradeSystem {
     this.specChoices(out);
     this.awakenChoice(out);
     this.affixChoices(out);
+    this.growChoices(out);
     const learning = this.learningCount();
     const newScale = learning >= 4 ? 0.25 : learning === 3 ? 0.55 : learning === 0 ? 1.2 : 1;
     const caps = this.caps();
@@ -852,6 +886,9 @@ export class UpgradeSystem {
       const match = valid.find(c => c.id === choice.id && c.affix === choice.affix);
       const inst = match && this.weapons.owned.get(match.id);
       if (!inst || !inst.setAffix(match.affix)) return false;
+    } else if (choice.kind === 'grow') {
+      const inst = Trials.on(this.run, 'grow') && this.weapons.owned.get(choice.id); // 确认时重查资格
+      if (!inst || !inst.growWith(choice.el)) return false;
     } else if (choice.kind === 'awaken') {
       return this.applyAwaken(choice);
     } else if (choice.kind === 'spec') {

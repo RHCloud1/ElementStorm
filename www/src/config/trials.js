@@ -6,4 +6,5 @@ export const TRIALS = {
   storm: { name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（电 / 冰 / 暗）', ready: true },
   clear: { name: '画面清爽', desc: '主角在自己的特效上面看得见，伤害数字错开、合并', ready: true },
   hunt: { name: '定向刷核心', desc: '「今日材料」里选想要的元素，去它的图赢三次内必得一枚', ready: true },
+  grow: { name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
 };

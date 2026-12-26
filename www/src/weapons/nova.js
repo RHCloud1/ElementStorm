@@ -262,9 +262,10 @@ export class Nova extends WeaponBase {
         this.newCast();
       }
     }
-    pools = this.tidePools = pools.filter((p) => t - p.start < C.poolLife && (!p.spent || t - p.spent < 0.28));
+    const poolLife = (this.tidePoolLife = C.poolLife + this.mod('poolLifeAdd', 0)), far = 1 + this.mod('jetFar', 0), jetTime = C.jetTime * far; // 蚀潮成长（ES-GROW-01）：潭留多久、毒浪冲多远（快慢不变）
+    pools = this.tidePools = pools.filter((p) => t - p.start < poolLife && (!p.spent || t - p.spent < 0.28));
     for (let i = waves.length - 1; i >= 0; i--) if (t - waves[i].start >= C.expand) waves.splice(i, 1);
-    jets = this.tideJets = jets.filter((j) => t - j.start < C.jetTime);
+    jets = this.tideJets = jets.filter((j) => t - j.start < jetTime);
     const base = this.stats.damage * player.stats.damageMul;
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     for (const w of waves) {
@@ -295,8 +296,8 @@ export class Nova extends WeaponBase {
       }
     }
     for (const j of jets) {
-      j.u = (t - j.start) / C.jetTime;
-      const v = Math.max(0, (j.u - 0.12) / 0.88), d = C.jetLen * area * (1 - (1 - v) ** 1.45);
+      j.u = (t - j.start) / jetTime;
+      const v = Math.max(0, (j.u - 0.12) / 0.88), d = C.jetLen * far * area * (1 - (1 - v) ** 1.45);
       j.x = j.ox + Math.cos(j.a) * d;
       j.y = j.oy + Math.sin(j.a) * d;
       j.width = (C.jetW0 + v * (C.jetW1 - C.jetW0)) * area;

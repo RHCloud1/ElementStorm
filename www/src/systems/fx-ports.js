@@ -412,7 +412,7 @@ export class FxPorts {
     // 毒潭
     for (const p of w.tidePools || []) {
       const age = t - p.start;
-      const f = cl(age * 7) * cl((3.85 - age) * 1.6) * (p.spent ? cl(1 - (t - p.spent) / 0.28) : 1);
+      const f = cl(age * 7) * cl(((w.tidePoolLife || 3.85) - age) * 1.6) * (p.spent ? cl(1 - (t - p.spent) / 0.28) : 1);
       if (f <= 0.01) continue;
       const seed = p.a * 7 + p.id;
       P.save().translate(p.x, p.y).rotate(p.a + sin(seed)).scale(p.r / 46, p.r / 36);

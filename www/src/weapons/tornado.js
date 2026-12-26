@@ -509,10 +509,11 @@ export class Tornado extends WeaponBase {
       this.fires = new Pool(() => scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setBlendMode(ADD), 40);
       this.flames = this.ctx.combat.emitter('ember', ELEMENTS.fire.color, { speed: 50, life: 600, scale: 0.8 });
     }
+    this.fires.max = 40 + 17 * this.mod('trailLifeAdd', 0); // 烧得久就要多留几处
     const f = this.fires.obtain();
     if (!f) return;
     f.setPosition(x, y).setTint(ELEMENTS.fire.color).setScale((TRAIL.radius * 2.6) / 128).setAlpha(0.55);
-    f.life = TRAIL.life;
+    f.life = TRAIL.life + this.mod('trailLifeAdd', 0);
     f.tickT = 0;
     f.dmg = dmg;
   }

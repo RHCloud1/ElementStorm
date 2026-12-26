@@ -388,9 +388,8 @@ export class VoidOrb extends WeaponBase {
     const trails = this.frostTrails || (this.frostTrails = []);
     for (let i = trails.length - 1; i >= 0; i--) if (this.time - trails[i].at > 0.5) trails.splice(i, 1);
     if (this.frostShards) this.frostShards = this.frostShards.filter((s) => this.time - s.at < 1.6);
-    this.pool.forEachActive((b) => {
-      if (b.flying || b.life <= 0) return;
-      // 吸弹
+    // 吸弹
+    const absorb = (b) => {
       for (const list of [scene.behaviors?.shots, scene.bosses?.shots]) {
         if (!list) continue;
         for (const s of list) {
@@ -403,6 +402,15 @@ export class VoidOrb extends WeaponBase {
           scene.shotsBlocked = (scene.shotsBlocked || 0) + 1;
         }
       }
+    };
+    // 成长「残寒」（ES-GROW-01）：黑洞散了以后原地再吸一小会儿，范围不变
+    if (this.chillSpots && this.chillSpots.length) {
+      this.chillSpots = this.chillSpots.filter((p) => this.time < p.until);
+      for (const p of this.chillSpots) absorb(p);
+    }
+    this.pool.forEachActive((b) => {
+      if (b.flying || b.life <= 0) return;
+      absorb(b);
       // 冰环里累计停留冻结
       const h = b.r * this.def.horizon;
       for (const e of this.ctx.grid.queryCircle(b.x, b.y, Math.max(h, h * b.ice + BIG), this._near)) {
@@ -429,6 +437,8 @@ export class VoidOrb extends WeaponBase {
       combat.status.clearChill(e);
       if (shards.length < 40) shards.push({ x: e.x, y: e.y, at: this.time });
     }
+    const after = this.mod('absorbAfter', 0);
+    if (after > 0) (this.chillSpots || (this.chillSpots = [])).push({ x: b.x, y: b.y, until: this.time + after });
     this.frostBursts = this.frostBursts || [];
     this.frostBursts.push({ x: b.x, y: b.y, at: this.time });
     if (this.frostBursts.length > 4) this.frostBursts.shift();

@@ -118,6 +118,7 @@ try {
       o.left.push(await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'), g = window.__ES.scene.getScene('Game'), c = s.choices.find((x) => ['weapon', 'passive', 'heal'].includes(x.kind)) || s.choices[0]; s.onPick(c); s.picked = true; return [g.xp.pending, window.__ES.scene.isPaused('Game')]; }));
       await page.waitForTimeout(250);
     }
+    await page.waitForFunction(() => !window.__ES.scene.isActive('LevelUp') && window.__ES.scene.isActive('Game'), null, { timeout: 15000, polling: 50 }).catch(() => {});
     o.end = await page.evaluate(() => ({ up: window.__ES.scene.isActive('LevelUp'), game: window.__ES.scene.isActive('Game') }));
     return o;
   })();
