@@ -286,20 +286,20 @@ try {
   const t2 = await topups(() => a.shopPay(), '商城充值');
   A(t1 !== t2, '每次现拿一张新票');
   A(!(await a.state()).panel, '登录了不弹登录');
-  // 到账：付过款的给一次晶核，没付的不给，退掉的那部分不给；再查不重复给；马上存到账号里
+  // 到账：付过款的给一次晶核（按服务器给的数，没给才自己算），没付的不给，退掉的那部分不给；再查不重复给；马上存到账号里
   const cores = () => a.page.evaluate(() => [window.__S.cores, window.__ES.scene.getScene('Shop').wallet.coresText.text]);
   const [c0] = await cores();
-  S.topups[id] = [{ no: 'T3', amount: 500, status: 'unpaid' }, { no: 'T2', amount: 1000, status: 'done', refunded: 400 }, { no: 'T1', amount: 3000, status: 'waiting' }];
+  S.topups[id] = [{ no: 'T3', amount: 500, status: 'unpaid' }, { no: 'T2', amount: 1000, cores: 66, status: 'done', refunded: 400 }, { no: 'T1', amount: 3000, status: 'done' }, { no: 'T0', amount: 2000, cores: 200, status: 'expired' }];
   await a.page.evaluate(() => window.__ES.events.emit('visible'));
-  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 360, { timeout: 8000, polling: 50 });
-  A(/晶核 \+360/.test(await a.page.evaluate(() => window.__ES.scene.getScene('Shop').toastT?.text || '')), '到账说一声');
+  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 366, { timeout: 8000, polling: 50 });
+  A(/晶核 \+366/.test(await a.page.evaluate(() => window.__ES.scene.getScene('Shop').toastT?.text || '')), '到账说一声');
   await a.idle();
-  eq([(await cores())[1], S.saves[id].data.cores, S.saves[id].data.topups], [String(c0 + 360), c0 + 360, { T2: 60, T1: 300 }], '到账：钱包变了、存到账号里');
+  eq([(await cores())[1], S.saves[id].data.cores, S.saves[id].data.topups], [String(c0 + 366), c0 + 366, { T2: 66, T1: 300 }], '到账：钱包变了、存到账号里');
   S.topups[id][0].status = 'done';
   await a.page.evaluate(() => window.__ES.events.emit('visible'));
-  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 410, { timeout: 8000, polling: 50 });
+  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 416, { timeout: 8000, polling: 50 });
   await a.page.evaluate(() => window.__C.collect(true));
-  eq((await cores())[0], c0 + 410, '同一笔不重复给');
+  eq((await cores())[0], c0 + 416, '同一笔不重复给');
   // 招募：晶核不够时可以充值
   const buy = await a.page.evaluate(() => { const s = window.__ES.scene.getScene('Shop'); window.__S.data.cores = 0; window.__S.data.gold = 0; s.openBuy('abyssal'); return s.panel.layer.filter((o) => o.label).map((o) => o.label.text); });
   A(buy[0] === '充值 3 元补晶核', `晶核、金币都不够：第一个按钮是充值，得到 ${buy.join(' / ')}`);
