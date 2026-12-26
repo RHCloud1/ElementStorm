@@ -230,7 +230,7 @@ export class Storm {
     const at = this.spot();
     this.eye = { ...at, el, tier, lv: STORM.strong.filter((n) => tier >= n).length, lock: this.strength(tier), life: STORM.eyeLife };
     this.state = 'eye';
-    this.say(`${STORMS[el].name}风眼出现，走进去：${STORMS[el].tip}`);
+    this.say(`${STORMS[el].name}风眼出现：${STORMS[el].tip}`);
     Sound.play('open');
     return this.eye;
   }
@@ -243,7 +243,7 @@ export class Storm {
     const p = this.gs.player, a0 = rand() * Math.PI * 2, near = this._near || (this._near = []);
     let best = null, low = 1e9;
     for (let k = 0; k < 12; k++) {
-      const a = a0 + (k / 12) * Math.PI * 2, x = p.x + Math.cos(a) * STORM.dist, y = p.y + Math.sin(a) * STORM.dist;
+      const a = a0 + (k / 12) * Math.PI * 2, x = p.x + Math.max(-STORM.side, Math.min(STORM.side, Math.cos(a) * STORM.dist)), y = p.y + Math.sin(a) * STORM.dist;
       let n = 0;
       for (const e of this.gs.grid.queryCircle(x, y, 190, near)) if (!e.dead) n += e.boss ? 20 : e.elite ? 6 : 1;
       if (n < low) { low = n; best = { x, y }; }

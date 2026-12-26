@@ -55,7 +55,7 @@ export const FIELDS = {
       if (s.t < s.next) return;
       s.next += c.every;
       const cb = A.gs.combat, picks = this.choose(A, a);
-      const done = new Set(); // 这一轮被电网打过的
+      const done = new Set(picks.map((e) => e.serial)); // 这一轮打过的（被雷直接劈中的，电网不再打一下：单独一个首领每轮只挨一下）
       let from = s.last && s.t - s.last.at < 1.2 ? s.last : null;
       for (const e of picks) {
         const x = e.x, y = e.y;

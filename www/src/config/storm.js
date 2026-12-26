@@ -15,6 +15,7 @@ export const STORM = {
   strong: [7, 8],  // 7 点机制更强，8 点完整形态（各风暴 lv 0 / 1 / 2）
   first: 1,        // 第一次融合 / 觉醒送的共鸣点（觉醒投自己，融合选一边）
   dist: 300,       // 风眼离主角多远
+  side: 235,       // 左右最多偏这么多：竖屏窄，再远就被屏幕边切掉（那个方向的风眼会近一点）
   eyeR: 62,        // 走进多近算踩到
   eyeLife: 20,
   gap: 10,
@@ -29,15 +30,15 @@ export const STORM_ORDER = ['thunder', 'ice', 'void', 'fire', 'water', 'wind', '
 // 各元素的风暴：name 名字 / tip 出风眼时说一句 / src 伤害算在哪个技能的元素头上 / 其余是效果的数（systems/storm-fields.js）。三个一档 = lv 0 / 1 / 2
 export const STORMS = {
   thunder: {
-    name: '天罚', tip: '紫雷专劈精英和潮湿的怪，劈中的几处连成电网', src: 'chain',
+    name: '天罚', tip: '专劈精英和潮湿的怪', src: 'chain',
     every: 0.55, n: [3, 4, 5], damage: 95, R: 78, link: 300, linkW: 26, linkDamage: 34,
   },
   ice: {
-    name: '绝寒', tip: '地面结霜，怪转弯变慢、子弹变慢，急转身就能甩开', src: 'orbit',
+    name: '绝寒', tip: '怪转弯慢、子弹慢', src: 'orbit',
     turn: [2.2, 1.8, 1.4], shot: [0.6, 0.6, 0.5], every: 0.9, warn: 0.35, len: 560, w: 46, damage: 80, lines: [1, 1, 2],
   },
   void: {
-    name: '永夜', tip: '一轮黑日慢慢收小怪，最后塌下去，绕着外圈打', src: 'voidorb',
+    name: '永夜', tip: '黑日收小怪，绕着外圈打', src: 'voidorb',
     away: 270, R: [400, 430, 460], pull: [200, 220, 240], tick: 0.4, damage: 12, near: 1.5, far: 0.6, follow: 70, collapse: 150, per: 0.04, most: 25,
   },
 };

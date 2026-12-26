@@ -39,7 +39,7 @@ const start = async (data, trials = ['storm']) => {
     if (g) g.__old = g.run;
     if (g && (sc.isActive('Game') || sc.isPaused('Game'))) g.scene.start('Game', data); else sc.getScene('Menu').scene.start('Game', data);
   }, { data, trials });
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run !== g.__old && g.storm && g.run.time > 0.05 && window.__ES.scene.getScene('Hud')?.stormGauge; }, null, { timeout: 60000, polling: 30 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return (g?.sys.isActive() || g?.sys.isPaused()) && g.run && g.run !== g.__old && g.storm && (g.run.time > 0.05 || g.sys.isPaused()) && window.__ES.scene.getScene('Hud')?.stormGauge; }, null, { timeout: 60000, polling: 30 });
   await page.evaluate(async () => {
     const g = window.__ES.scene.getScene('Game'), p = g.player;
     const cfg = await import('./src/config/storm.js'), { Rng } = await import('./src/core/rng.js'), { snapshot } = await import('./src/systems/run-save.js');
@@ -179,7 +179,7 @@ try {
   const E = R.eye;
   A(E.wait.state === 'wait' && E.wait.altar === 'altar' && E.wait.want && !E.wait.eye, `满了但只有 2 点：等着，下一个事件一定是祭坛 ${JSON.stringify(E.wait)}`);
   A(E.light.state === 'wait' && /光的风暴还没做/.test(E.light.why) && !E.light.want, `光领先：说清楚还没做 ${JSON.stringify(E.light)}`);
-  A(E.eye.state === 'eye' && E.eye.el === 'thunder' && E.eye.tier === 5 && E.eye.d === 300 && E.crowd === 0, `风眼：电 5 点、离主角 300、挑没怪的那边 ${JSON.stringify(E.eye)} 边上 ${E.crowd} 只`);
+  A(E.eye.state === 'eye' && E.eye.el === 'thunder' && E.eye.tier === 5 && E.eye.d >= 230 && E.eye.d <= 300 && E.crowd === 0, `风眼：电 5 点、离主角最多 300、挑没怪的那边 ${JSON.stringify(E.eye)} 边上 ${E.crowd} 只`);
   A(E.lock === 'thunder' && E.load.same && E.load.life && E.load.el === 'thunder' && E.load.rng && E.load.second === null && E.load.v === 1, `锁住元素；读档位置、时间、元素照旧，不重新掷 ${E.lock} ${JSON.stringify(E.load)}`);
   A(E.other.state === 'charge' && !E.other.eye && E.other.charge === 100, `不认识的快照版本只留充能 ${JSON.stringify(E.other)}`);
   A(E.gone.state === 'gap' && E.gone.missed === 1 && E.gone.charge === 100 && E.again.el === 'ice' && E.again.moved && E.again.full === 1, `没进去：留着满能，10 秒后重新排名换地方 ${JSON.stringify([E.gone, E.again])}`);
@@ -248,7 +248,7 @@ try {
     // 冲刺照旧；冻住的照样不动，化了照旧走
     const dash = (ice) => { clear(); p.sprite.setPosition(0, 0); if (ice) S.test('ice', 8); const w = mob('wolf', 300, 0, { move: true }); w.hp = w.maxHp = 1e9; w.dashing = true; w.dashPX = null; w.bState = 2; w.bT = 5; w.bX = -1; w.bY = 0; const x = w.x; g.enemies.behaviors.steer = () => ({ x: -1, y: 0, s: 1 }); go(0.2); delete g.enemies.behaviors.steer; const d = +(x - w.x).toFixed(1); if (ice) S.finish(); w.dashing = false; return d; };
     o.dash = [dash(false), dash(true)];
-    clear(); p.sprite.setPosition(0, 0); S.test('ice', 4); const f = mob('slime', 400, 0, { move: true }); f.hp = f.maxHp = 1e9; go(0.2); g.combat.status.freeze ? g.combat.status.freeze(f, 1) : (f.frozen = 1); go(0.1); const fx = f.x; go(0.4); o.frozen = +Math.abs(f.x - fx).toFixed(2); S.finish();
+    clear(); p.sprite.setPosition(0, 0); S.test('ice', 4); const f = mob('slime', 400, 0, { move: true }); f.hp = f.maxHp = 1e9; go(0.2); g.combat.status.freeze ? g.combat.status.freeze(f, 1) : (f.frozen = 1); go(0.6); const fx = f.x; go(0.3); o.frozen = +Math.abs(f.x - fx).toFixed(2); S.finish();
     // 霜线打得到、不会把湿怪冻住
     clear(); p.sprite.setPosition(0, 0); const wet = Array.from({ length: 10 }, (_, k) => mob('slime', 120 + k * 40, (k % 3) * 14, { wet: true })); S.test('ice', 4); let froze = 0; for (let k = 0; k < 100; k++) { go(0.1); if (wet.some((q) => q.frozen > 0)) froze++; } o.line = { hurt: wet.filter((q) => window.T.lost(q) > 0).length, froze };
     clear();
