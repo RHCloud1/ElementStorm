@@ -30,6 +30,7 @@ import { ENERGY } from '../config/energy.js';
 import { FARM, dropsOf, mapOf } from '../config/farm.js';
 import { Save } from './save.js';
 import { Daily } from './daily.js';
+import { Hunt } from './hunt.js';
 
 const MONO_TOL = 2000; // 墙上时间和单调时间差超过 2 秒才算改了时间
 
@@ -187,6 +188,7 @@ export const Energy = {
     this.sync();
     const deal = this.deal(n), cost = deal.why === 'paid' ? deal.cost : 0;
     run.loot = { why: deal.why, mul: deal.mul, day: this.daily().day, /* 用记录里的那天，不用手机上的：手机时间往回拨时两者不同，写手机的会被当成昨天开的局，免费的能一直刷 */ els: dropsOf(gs.stage), got: {}, turn: 0 };
+    Hunt.begin(run); // 定向刷核心（T-125 试验）：这一局刷哪种、运气多少，开局定下
     if (cost > 0) {
       const wasFull = e.value >= ENERGY.max;
       e.value = Math.max(0, e.value - cost);

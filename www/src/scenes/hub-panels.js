@@ -8,7 +8,8 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { isMainUnlocked, mainDef } from '../config/mains.js';
 import { CALAMITIES, calamityOf } from '../config/calamity.js';
 import { DAILY } from '../config/daily.js';
-import { FARM } from '../config/farm.js';
+import { FARM, HUNT, MAPS } from '../config/farm.js';
+import { RUNE_ELEMENTS, elOf } from '../config/runes.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
 import { TRIALS } from '../config/trials.js';
@@ -17,6 +18,7 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
+import { Hunt } from '../systems/hunt.js';
 import { runeCount, Runes } from '../systems/runes.js';
 import { shardTex } from '../systems/shard-art.js';
 import { Sound } from '../systems/sound.js';
@@ -25,7 +27,7 @@ import { drawSettingsRow } from './SettingsRow.js';
 import { RES_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
 import { endlessBanner, vistaDisc, hubIcon } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, toast, flyTo, rollText } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, elementRow, toast, flyTo, rollText } from './hub-kit.js';
 
 const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color });
 
@@ -195,9 +197,27 @@ export function endlessPanel(s) {
  * 今日材料（ES-FARM-01）：七张图各掉哪两种碎片、今天开局来哪一类怪、免费次数还在不在；三星过的图直接领。
  * s.farmRows 给测试脚本读取：[{ m, go, take }]（go / take = 按钮，没有就是 null）。
  */
+// 定向刷核心（T-125 试验）：想要哪种核心，下面能掉它的图描金边；写清赢了几次、第几次一定给
+function huntRow(s, layer, cx, y) {
+  const btns = RUNE_ELEMENTS.map((el, i) => {
+    const on = Hunt.el === el, c = s.add.container(cx + (i - 4) * 68, y), disc = s.add.graphics();
+    disc.fillStyle(on ? 0x2a3566 : 0x0c1530, 0.95).fillCircle(0, 0, 29).lineStyle(on ? 3 : 1.5, on ? GOLD : 0x55618a, on ? 1 : 0.7).strokeCircle(0, 0, 29);
+    c.add([disc, ...elementRow(s, -21, 0, [el], 42)]).setSize(66, 66).setInteractive({ useHandCursor: true });
+    tapper(c, () => { Sound.play('pick'); Hunt.aim(el); s.redrawPanel(farmPanel); });
+    layer.add(c);
+    return { el, box: c };
+  });
+  const say = (hard) => { const n = Hunt.wins(Hunt.el, hard); return `赢了 ${n} 次，${n >= HUNT.sure - 1 ? '下一次必得' : `第 ${HUNT.sure} 次必得`}`; };
+  const info = fit(text(s, cx, y + 48, `想要${elOf(Hunt.el).name}核心：金边的图${say(false)}${Save.unlocked > MAPS ? `；噩梦${say(true)}` : ''}`, 20, CSS.gold).setOrigin(0.5), 620);
+  layer.add(info);
+  btns.info = info;
+  return btns;
+}
+
 export function farmPanel(s) {
   const maps = Farm.maps(), many = maps.filter((m) => m.take).length > 1;
-  const RH = 104, h = 170 + maps.length * RH + (many ? 200 : 120);
+  const HX = Hunt.on ? 88 : 0; // 定向刷核心（T-125 试验）多一行选元素
+  const RH = 104, h = 170 + HX + maps.length * RH + (many ? 200 : 120);
   const { layer, cx, top } = dialogFrame(s, h, '今日材料');
   layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍，还掉一枚元素核心\n碎片用在「研修」升 6 级以后，也用来重洗核心`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
   const names = (el) => (ELEMENTS[el] || MAIN_ELEMENTS[el]);
@@ -224,10 +244,11 @@ export function farmPanel(s) {
     for (const r of s.farmRows) for (const [el, t] of r.counts) rollText(s, t, had[el], Save.shards(el), (n) => `${names(el).name}碎片 ${n}`);
     toast(s, [say(sum), `元素核心：${runeCount(runes)}`, Runes.waitNote()].filter(Boolean).join('\n'));
   };
-  const rowY = (k) => top + 170 + RH / 2 + k * RH;
+  s.huntBtns = HX ? huntRow(s, layer, cx, top + 170) : null;
+  const rowY = (k) => top + 170 + HX + RH / 2 + k * RH;
   s.farmRows = maps.map((m, k) => {
     const row = s.add.container(cx, rowY(k)), counts = [];
-    row.add([panel(s, 624, RH - 8, 0x182240, m.open ? 0.95 : 0.6, 14).setStrokeStyle(1.5, m.st.accent, m.open ? 0.7 : 0.3), s.add.image(-262, 0, vistaDisc(s, m.i)).setDisplaySize(76, 76).setAlpha(m.open ? 1 : 0.45)]);
+    row.add([panel(s, 624, RH - 8, 0x182240, m.open ? 0.95 : 0.6, 14).setStrokeStyle(HX && m.els.includes(Hunt.el) ? 3 : 1.5, HX && m.els.includes(Hunt.el) ? GOLD : m.st.accent, m.open ? 0.8 : 0.3), s.add.image(-262, 0, vistaDisc(s, m.i)).setDisplaySize(76, 76).setAlpha(m.open ? 1 : 0.45)]);
     const name = fit(text(s, -212, -22, m.st.title, 25, m.open ? CSS.uiText : CSS.uiDim, true).setOrigin(0, 0.5), 190);
     row.add(name);
     if (m.intel) row.add(intelChip(s, -212 + name.displayWidth + 12, -22, m.intel, 18));
@@ -254,7 +275,7 @@ export function farmPanel(s) {
     layer.add(row);
     return { m, go, take, counts };
   });
-  const y = top + 170 + maps.length * RH + 26;
+  const y = top + 170 + HX + maps.length * RH + 26;
   layer.add(fit(text(s, cx, y, `${'★'.repeat(FARM.claimStars)} 通关过的图每天可以直接领一份；自己去打，精英和首领还会掉，拿得更多`, 19, '#b9c6de').setOrigin(0.5), 612));
   s.farmAll = null;
   if (many) {

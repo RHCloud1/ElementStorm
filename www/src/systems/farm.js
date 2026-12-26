@@ -25,6 +25,7 @@ import { Settings } from './settings.js';
 import { Sound } from './sound.js';
 import { shardTex } from './shard-art.js';
 import { Runes } from './runes.js';
+import { Hunt } from './hunt.js';
 
 const cleared = (n) => !!(Save.best(n) && Save.best(n).cleared);
 
@@ -53,7 +54,7 @@ export const Farm = {
     if (mul) for (const el of L.els) got[el] = Math.round(((L.got[el] || 0) + FARM.clear * lootMul(gs.stageN) * gs.calamity.goldMul * L.mul) * (mul / L.mul));
     Save.addShards(got);
     const core = L.why === 'first' || (L.why === 'free' && mul === L.mul); // 今天的已经直接领过 → 那边给过核心了
-    return { won: true, why: L.why, mul, got, ...(core ? Runes.drop(gs.stageN, L.els) : { rune: null, scrap: null }) };
+    return { won: true, why: L.why, mul, got, ...(core ? Runes.drop(gs.stageN, L.els) : { rune: null, scrap: null }), hunt: Hunt.settle(L, gs.stageN) };
   },
 
   // 第 i 张图（0～6）今天的情况。n：去打哪一关（通关过的最高一关，噩梦也算；都没通关就是开放的那一关）；take：能直接领的那一关（没有 = 0）

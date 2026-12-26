@@ -12,7 +12,7 @@ import { ENERGY } from '../config/energy.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { shardTex } from '../systems/shard-art.js';
 import { runeTex } from '../systems/rune-art.js';
-import { runeName, scoreOf, tierOf } from '../config/runes.js';
+import { runeName, scoreOf, tierOf, elOf } from '../config/runes.js';
 import { RES_FRAME } from './SkillBar.js';
 import { fit } from './hub-kit.js';
 import { CALAMITY } from '../config/calamity.js';
@@ -70,7 +70,8 @@ export class GameOverScene extends Phaser.Scene {
     this.statTexts = {};
     const loot = this.lootRow(data);
     const rune = loot && loot.rune;
-    const step = rune ? 53 : loot ? 60 : 70, first = rune ? 2.5 : loot ? 2 : 1.5; // 多了碎片、核心：行距收一点，面板大小不变
+    const hunt = loot && loot.hunt; // 定向刷核心（T-125 试验）
+    const step = rune && hunt ? 45 : rune || hunt ? 53 : loot ? 60 : 70, first = rune && hunt ? 3 : rune || hunt ? 2.5 : loot ? 2 : 1.5; // 多了碎片、核心：行距收一点，面板大小不变
     stats.forEach(([k, v], i) => {
       const y = panelY - step * first + i * step;
       const kt = this.add.text(cx - 220, y, k, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
@@ -96,12 +97,23 @@ export class GameOverScene extends Phaser.Scene {
       for (const o of parts) { o.setX(x); x += o.displayWidth + 8; }
       row.add(box);
     }
-    if (rune) { // 元素核心（ES-RUNE-01）：图标 + 档位和元素 + 评分
-      const y = panelY + step * (stats.length + 1 - first), color = tierOf(rune).color;
-      this.add.text(cx - 220, y, '元素核心', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
-      const t = this.add.text(cx + 220, y, `${runeName(rune)}　${scoreOf(rune)} 分`, { fontFamily: FONT, fontSize: '27px', fontStyle: 'bold', color: '#' + color.toString(16).padStart(6, '0') }).setOrigin(1, 0.5);
-      const img = this.add.image(cx + 220 - t.width - 30, y, runeTex(this, rune.el, rune.q)).setDisplaySize(54, 54);
+    // 元素核心（ES-RUNE-01）：图标 + 档位和元素 + 评分；背包满了 / 按玩家的规则分解了要写明
+    const coreRow = (label, r, k, tail) => {
+      const y = panelY + step * (stats.length + k - first), color = tierOf(r).color;
+      const kt = this.add.text(cx - 220, y, label, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      const t = this.add.text(cx + 220, y, `${runeName(r)}　${tail || `${scoreOf(r)} 分`}`, { fontFamily: FONT, fontSize: '27px', fontStyle: 'bold', color: '#' + color.toString(16).padStart(6, '0') }).setOrigin(1, 0.5);
+      const room = 440 - kt.width - 62;
+      if (t.width > room) t.setScale(room / t.width);
+      const img = this.add.image(cx + 220 - t.displayWidth - 30, y, runeTex(this, r.el, r.q)).setDisplaySize(54, 54);
       this.tweens.add({ targets: img, scale: { from: img.scale * 1.7, to: img.scale }, duration: 420, ease: 'Back.easeOut' });
+    };
+    const tail = (x) => (x.wait ? '背包满，待领取' : x.cut || x.scrap ? '已自动分解' : '');
+    if (rune) coreRow('元素核心', rune, 1, tail(loot));
+    if (hunt && hunt.rune) coreRow('定向', hunt.rune, rune ? 2 : 1, tail(hunt));
+    else if (hunt) {
+      const y = panelY + step * (stats.length + (rune ? 2 : 1) - first);
+      this.add.text(cx - 220, y, '定向', { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0, 0.5);
+      this.add.text(cx + 220, y, `${elOf(hunt.el).name}核心没掉，再赢 ${hunt.left} 次${hunt.left > 1 ? '内' : ''}必得`, { fontFamily: FONT, fontSize: '25px', color: CSS.uiText }).setOrigin(1, 0.5);
     }
     this.lootInfo = loot; // 测试脚本读取
 
@@ -243,7 +255,7 @@ export class GameOverScene extends Phaser.Scene {
     const won = data.reward && data.reward.loot, L = data.loot;
     if (won && won.won) {
       const got = Object.entries(won.got).filter(([, n]) => n > 0);
-      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null, wait: !!won.wait, cut: won.scrap };
+      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null, wait: !!won.wait, cut: won.scrap, hunt: won.hunt || null };
     }
     if (data.victory || !L || L.done || !L.mul) return null;
     return { got: [], note: L.why === 'free' ? '通关才能带走，今天的免费还在' : '通关才能带走' };
