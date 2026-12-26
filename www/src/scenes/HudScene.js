@@ -9,6 +9,7 @@ import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
 import { num, NUM_SCALE } from '../core/num.js';
 import { ENEMIES } from '../config/enemies.js';
+import { StormGauge } from './hud-storm.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
 import { Save } from '../systems/save.js';
@@ -263,6 +264,7 @@ export class HudScene extends Phaser.Scene {
     this.clearBtn = cb;
     this.makeActiveButton();
     this.makePotionButton();
+    this.stormGauge = new StormGauge(this); // 风暴量表（ES-STORM-04，试验）
     this.warnText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT * 0.32, 'BOSS 来袭', {
       fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.hp,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, CSS.hp, 24, false, true).setVisible(false);
@@ -638,6 +640,7 @@ export class HudScene extends Phaser.Scene {
     this.updateEconomy(run);
     this.updateActive();
     this.updatePotions();
+    this.stormGauge.update(deltaMs / 1000);
 
     // 镜头紧跟玩家，玩家始终在屏幕中央（读 camera.scrollX 会慢一帧导致血条抖动）
     const sx = GAME_WIDTH / 2;

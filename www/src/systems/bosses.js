@@ -31,6 +31,7 @@ export class BossDirector {
     this.warnT = 0;
     this.slams = [];
     this.shots = [];
+    this.shotMul = 1;  // 子弹走多快（绝寒 T-113）
     this.pools = [];
     this.later = [];   // 延时执行的动作 { t, fn }（螺旋弹幕的后几波）
     this.pullT = 0;    // 引力剩余时间
@@ -344,11 +345,12 @@ export class BossDirector {
 
   updateShots(dt) {
     const { player, combat } = this.ctx;
+    const st = dt * this.shotMul;
     for (const s of this.shots) {
       if (s.life <= 0) continue;
-      s.life -= dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
+      s.life -= st;
+      s.x += s.vx * st;
+      s.y += s.vy * st;
       const pulse = 1 + Math.sin(s.life * 20) * 0.08;
       s.glow.setPosition(s.x, s.y).setScale((s.r * 4 * pulse) / 128);
       s.core.setPosition(s.x, s.y);

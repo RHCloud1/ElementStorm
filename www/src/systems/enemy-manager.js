@@ -31,6 +31,8 @@ export class EnemyManager {
     this.scene = scene;
     this.player = player;
     this.grid = grid;
+    this.slip = 0;          // 绝寒：地面结霜时转弯多快（1/秒），0 = 没有霜
+    this.slipId = 0;
     this.pool = new Pool(() => {
       const e = scene.add.image(0, 0, 'slime').setDepth(DEPTH.enemy);
       // 状态背光（status.js 控制显示与颜色），放在本体后面形成彩色轮廓光
@@ -132,6 +134,7 @@ export class EnemyManager {
     e.room = GROWN;         // 身子占多大地方（别叫 body：Phaser 的精灵自己有 body，销毁时会去调它）：0 不占（别的怪能穿过去），1 以上 = 原来的大小
     e.roomTo = GROWN;
     e.pin = false;          // 被黑洞抓住了，走不动
+    e.slipId = 0;           // 绝寒：在哪一场霜里开始打滑的
     e.covered = false;      // 被画出来的黑球盖住了，或者刚放出来还叠在一起（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;
@@ -319,6 +322,16 @@ export class EnemyManager {
           mx = mv.x;
           my = mv.y;
           sp *= mv.s;
+        }
+        if (this.slip > 0 && !e.dashing) {
+          // 绝寒（T-113，systems/storm-fields.js）：地面结霜，转弯要慢慢转过来；首领只受一半。冲刺照旧直着冲。霜一没有立刻按原来的走法走
+          if (e.slipId !== this.slipId) { e.slipId = this.slipId; e.slipX = mx; e.slipY = my; } else {
+            const k = Math.min(1, this.slip * (e.boss ? 2 : 1) * dt);
+            e.slipX += (mx - e.slipX) * k;
+            e.slipY += (my - e.slipY) * k;
+          }
+          mx = e.slipX;
+          my = e.slipY;
         }
         if (e.def.alwaysWet) e.wet = Math.max(e.wet, 1); // 水蛭等：一直潮湿
         e.x += mx * sp * dt + e.kbX * dt;

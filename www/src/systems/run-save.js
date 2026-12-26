@@ -71,6 +71,7 @@ export function snapshot(gs) {
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
     potions: gs.potions ? gs.potions.saveState() : undefined, // 技能点（ES-POTION-01）：存着几点、换过几次属性；旧快照没有 = 还没开始攒
+    storm: gs.storm ? gs.storm.saveState() : undefined, // 元素风暴（ES-STORM-01）：没打开试验 = 没有
     encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
     charState: gs.character ? gs.character.saveState() : undefined,
@@ -219,6 +220,7 @@ export function restore(gs, snap) {
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
   if (gs.potions) gs.potions.loadState(snap.potions); // 在 recalcPlayer 之前，换来的属性才算得进去
   if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）
+  if (gs.storm) gs.storm.loadState(snap.storm); // 元素风暴（ES-STORM-01）：要在共鸣额外点和技能都恢复以后
   if (gs.pickups) gs.pickups.loadChests(snap.chests);
   gs.upgrades.recalcPlayer();
   const p = gs.player;

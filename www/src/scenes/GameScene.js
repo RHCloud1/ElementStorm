@@ -56,6 +56,7 @@ import { Daily } from '../systems/daily.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
 import { Trials } from '../systems/trials.js';
+import { Storm } from '../systems/storm.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 
@@ -210,6 +211,8 @@ export class GameScene extends Phaser.Scene {
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
+    this.resonance.storm = Trials.on(this.run, 'storm');
+    this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
@@ -306,6 +309,7 @@ export class GameScene extends Phaser.Scene {
     if (this.quests) this.quests.update(dt);
     this.character.update(dt);
     this.actives.update(dt);
+    this.storm.update(dt);
     this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);
@@ -353,6 +357,7 @@ export class GameScene extends Phaser.Scene {
       Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
+    else if (this.storm.pick) this.openCards(this.storm.open());
     else if (this.encounters && this.encounters.pending) this.openEncounter();
     else if (this.xp.pending > 0) { if (!this.potions.collect()) this.openLevelUp(); }
     else if (this.potions.takeBack()) this.openLevelUp(); // 存着的技能点又有得学了（例如进了无尽）
@@ -484,7 +489,11 @@ export class GameScene extends Phaser.Scene {
     const kind = this.encounters.pending;
     this.encounters.pending = null;
     const ev = this.encounters.open(kind);
-    if (!ev) return;
+    if (ev) this.openCards({ ...ev, pick: (c) => { ev.pick(c); if (c.id !== 'leave') this.storm.event(kind); } });
+  }
+
+  // 用升级界面那套卡片选一样：{ title, subtitle, cards, pick(card) }
+  openCards(ev) {
     this.scene.pause();
     this.scene.launch('LevelUp', {
       choices: ev.cards,

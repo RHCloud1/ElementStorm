@@ -21,6 +21,7 @@ import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { PULL } from '../config/pull.js';
 import { TRAINING } from '../config/training.js';
+import { STORM, STORMS } from '../config/storm.js';
 import { SPECS, AWAKEN_B } from '../config/specs.js';
 import { MAIN_ACTIVES } from '../config/actives.js';
 
@@ -121,7 +122,7 @@ export class DebugScene extends Phaser.Scene {
         { color: b.color, color2: a.color, on: this.hasPair(p), lit, dim: filtering && !lit }, () => this.togglePair(p), '17px');
     });
 
-    if (train) this.drawTrainRow(1096);
+    if (train) { this.drawTrainRow(1064); this.drawStormRow(1112); }
 
     // 工具 + 关闭
     const ty = GAME_HEIGHT - 112;
@@ -144,6 +145,15 @@ export class DebugScene extends Phaser.Scene {
     // 几团毒沼叠在一起：同一只怪只吃一团 / 每团都打（原来的规则）；只管纯毒（config/weapons.js trail.pure.stack）
     const T = WEAPONS.trail.pure;
     this.btn(623, y, 146, 44, `毒沼：${T.stack === 'one' ? '只算一团' : '每团都算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
+  }
+
+  // 元素风暴（ES-STORM-01，试验）：点一下马上刮一场，4 点 = 刚够、8 点 = 完整形态
+  drawStormRow(y) {
+    this.layer.add(this.add.text(24, y, '风暴', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
+    const now = this.gs.storm.act;
+    Object.entries(STORMS).forEach(([el, c], i) => [STORM.tier, STORM.strong[1]].forEach((n, j) => {
+      this.btn(122 + (i * 2 + j) * 103, y, 97, 40, `${c.name} ${n}`, { color: elOf(el).color, on: !!now && now.el === el && now.tier === n }, () => this.gs.storm.test(el, n), '18px');
+    }));
   }
 
   setLevel(k) {

@@ -244,7 +244,10 @@ export class Combat {
     if (opts.element && !opts.noReact) {
       const pre = amount;
       amount = this.reactions.resolve(e, amount, opts.element, opts);
-      if (amount > pre && this.reactionMul !== 1) amount *= this.reactionMul; // 天赋「元素」：增伤反应再加成
+      if (amount > pre) {
+        if (this.reactionMul !== 1) amount *= this.reactionMul; // 天赋「元素」：增伤反应再加成
+        if (this.scene.resonance) amount *= this.scene.resonance.reactMul(opts.element); // 共鸣 5 点（风暴试验，T-109）
+      }
       if (e.dead) return; // 反应的连带伤害可能已经把它打死
     }
     const hpBefore = e.hp;

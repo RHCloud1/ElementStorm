@@ -3,4 +3,5 @@
 //   name / desc 给测试的人看；ready = false 还没做完，不显示
 export const TRIALS = {
   pace: { name: '开场节奏', desc: '第一分钟少弹几次选卡，挪到 3 分钟以后', ready: true },
+  storm: { name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（电 / 冰 / 暗）', ready: true },
 };

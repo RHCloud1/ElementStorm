@@ -21,10 +21,11 @@ const play = async (data) => {
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 2; }, null, { timeout: 30000, polling: 50 });
   return page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { trials: g.run.trials || null, pace: g.xp.pace }; });
 };
-// 按真的手指点一下某个对象（弹窗有动画，等它停稳）
+// 按真的手指点一下弹窗里的某个对象：等弹窗完全出来（画面慢时，没出来的弹窗点不到，会点到后面的主界面）
 const tapOn = async (path) => {
-  await page.waitForFunction((path) => { const s = window.__ES.scene.getScene('Menu'), o = new Function('s', `return ${path}`)(s); if (!o || !o.active) return false; const b = o.getBounds(), k = `${b.x.toFixed(1)},${b.y.toFixed(1)}`, same = window.__at === k; window.__at = k; return same; }, path, { timeout: 15000, polling: 120 });
-  const b = await page.evaluate((path) => { const g = window.__ES, s = g.scene.getScene('Menu'), o = new Function('s', `return ${path}`)(s), r = o.getBounds(), c = g.canvas.getBoundingClientRect(), k = c.width / g.scale.gameSize.width; return { x: c.x + r.centerX * k, y: c.y + r.centerY * k }; }, path);
+  await page.waitForFunction((path) => { const s = window.__ES.scene.getScene('Menu'), l = s.settingsLayer, o = new Function('s', `return ${path}`)(s); return l && l.alpha === 1 && l.y === 0 && o && o.active && o.input && o.input.enabled; }, path, { timeout: 15000, polling: 50 });
+  await page.waitForTimeout(150);
+  const b = await page.evaluate((path) => { const g = window.__ES, s = g.scene.getScene('Menu'), o = new Function('s', `return ${path}`)(s), t = o.getWorldTransformMatrix(), c = g.canvas.getBoundingClientRect(), k = c.width / g.scale.gameSize.width; return { x: c.x + t.tx * k, y: c.y + t.ty * k }; }, path);
   await page.mouse.click(b.x, b.y);
 };
 try {
@@ -53,7 +54,7 @@ try {
   // 设置里点开
   await menu();
   await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.closeTitle && m.closeTitle(); m.openSettings(); });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => { const l = window.__ES.scene.getScene('Menu').settingsLayer; return l && l.alpha === 1 && l.y === 0; }, null, { timeout: 15000, polling: 50 });
   await page.screenshot({ path: `${out}/trials-settings.png` });
   await tapOn('s.trialsBtn');
   await tapOn('s.trialRows && s.trialRows.pace');

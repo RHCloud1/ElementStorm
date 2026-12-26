@@ -31,13 +31,13 @@ const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, 
 
 // 音效 / 特效强度 / 震动 / 伤害数字
 export function settingsPanel(s) {
-  const more = DEBUG_PANEL ? 76 : 0;
+  const more = DEBUG_PANEL ? 92 : 0;
   const { layer, cx, top } = dialogFrame(s, 400 + more, '设 置');
   s.settingsRow = drawSettingsRow(s, cx, top + 180, 600);
   for (const c of Object.values(s.settingsRow)) layer.add(c);
   if (more) {
     const n = Trials.picked().length;
-    s.trialsBtn = darkButton(s, cx, top + 300, 420, 62, n ? `试验玩法 · 开着 ${n} 样` : '试验玩法', { size: 26 }).setInteractive({ useHandCursor: true });
+    s.trialsBtn = darkButton(s, cx, top + 322, 420, 62, n ? `试验玩法 · 开着 ${n} 样` : '试验玩法', { size: 26 }).setInteractive({ useHandCursor: true });
     tapper(s.trialsBtn, () => { s.closeSettings(); s.openPanel(trialsPanel); });
     layer.add(s.trialsBtn);
   }

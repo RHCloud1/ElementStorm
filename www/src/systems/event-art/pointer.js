@@ -7,6 +7,10 @@ const BOX = { l: 48, r: GAME_WIDTH - 48, t: 196, b: 1040 };
 const COLORS = { altar: [0x8fe6ff, 0xf4fdff], cursed: [0xff6fc0, 0xffd3ec] };
 
 function icon(g, kind, x, y, c, hi) {
+  if (kind === 'storm') { // 风眼：两道旋着的弧
+    for (const [r, a] of [[12, 0.4], [12, 3.54], [6.5, 1.9], [6.5, 5.04]]) g.lineStyle(3.2, r > 10 ? c : hi, 1).beginPath().arc(x, y, r, a, a + 2.1).strokePath();
+    return;
+  }
   if (kind === 'altar') {
     poly(g, [[x - 9, y + 9], [x - 12, y - 1], [x - 8, y - 6], [x - 4, y], [x - 4, y + 10]], c);
     poly(g, [[x + 9, y + 9], [x + 12, y + 1], [x + 8, y - 3], [x + 4, y + 2], [x + 4, y + 10]], c);
@@ -83,7 +87,7 @@ export class EventPointer {
       this.y += (ty - this.y) * s;
     }
     const x = this.x, y = this.y, ang = Math.atan2(a.y - (v.y + y), a.x - (v.x + x)), al = this.alpha;
-    const [c, hi] = COLORS[a.kind] || COLORS.altar;
+    const [c, hi] = a.tint || COLORS[a.kind] || COLORS.altar; // tint：风眼跟元素走
     const at = (r, o) => [x + Math.cos(ang + o) * r, y + Math.sin(ang + o) * r];
     const tip = [at(39, 0), at(25, 0.62), at(21, 0), at(25, -0.62)];
     poly(g, tip, c, 0.95);

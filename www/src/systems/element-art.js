@@ -132,6 +132,7 @@ export class ElementArt {
     }
     this.flames.end();
     if (p.alive && game.actives?.galeT > 0) this.ports.gale(game.actives, p);
+    if (p.alive && game.storm) game.storm.draw(this.ports); // 元素风暴（ES-STORM-01）
     if (p.alive && game.actives?.fx) game.actives.draw(this.ports); // 主角按钮（ES-MAIN-01）
     for (const { sprites, used } of this.layers.values()) {
       for (let i = used; i < sprites.length && sprites[i].visible; i++) sprites[i].setVisible(false);

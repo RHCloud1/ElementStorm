@@ -213,7 +213,7 @@ A(report.main && report.main.text === '主角技能自带主动按钮「扫光�
 const ST = report.stale || {};
 A(ST.text === null && !ST.seen.slots && ST.queue.length === 0, `显示前复核：条件不成立丢掉、不记已看（${JSON.stringify(ST)}）`);
 const BO = report.both || {};
-A(BO.text === '本局元素已达上限\n融合后也不会出现新元素' && !BO.seen.slots, `在场满 + 累计满只提示累计满（${BO.text}）`);
+A(BO.text && BO.text.startsWith('这一局的新元素学满了\n还能') && !BO.seen.slots, `在场满 + 累计满只提示累计满（${BO.text}）`);
 A(report.bothAfter && report.bothAfter.text === null && !report.bothAfter.queue.includes('slots'), '累计满之后不再引导融合腾格');
 A(report.duringDiscovery && report.duringDiscovery.text === null, '发现提示显示时等它');
 A(report.afterDiscovery && report.afterDiscovery.text === '无尽每 5 分钟获得材料\n本局结束时入账', `发现提示过后才出（${report.afterDiscovery && report.afterDiscovery.text}）`);

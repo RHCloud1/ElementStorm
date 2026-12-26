@@ -79,6 +79,7 @@ export class Encounters {
   // 种类轮换：祭坛 → 宝箱 → 祭坛 …；轮到的那种给不出东西就换另一种，两种都给不出 = null（这次不刷）
   nextKind() {
     const altar = this.altarEls().length > 0, chest = this.chestOk();
+    if (altar && this.gs.storm && this.gs.storm.wantAltar) return 'altar'; // 风暴充满了、共鸣还差几点（T-111）：给一条补点的路
     if (this.count % 2 === 1) return chest ? 'cursed' : altar ? 'altar' : null;
     return altar ? 'altar' : chest ? 'cursed' : null;
   }

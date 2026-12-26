@@ -26,6 +26,7 @@ export class Behaviors {
     this.combat = combat;
     this.mv = { x: 0, y: 0, s: 1 };
     this.shots = [];
+    this.shotMul = 1;   // 敌方子弹走多快（绝寒 T-113 改它；射程不变，只是慢）
     for (let i = 0; i < MAX_SHOTS; i++) {
       // T-023：敌方子弹画在技能特效之上（effect 50 → 51 / 52，仍在伤害数字 60 之下），满屏特效时也看得见
       const glow = scene.add.image(0, 0, 'glow').setDepth(DEPTH.effect + 1).setBlendMode(ADD).setVisible(false);
@@ -275,11 +276,12 @@ export class Behaviors {
       const owned = this.scene.weapons && this.scene.weapons.owned;
       if (owned) for (const w of owned.values()) if (w.hasElement && w.hasElement('light')) { this.lit = true; break; }
     }
+    const st = dt * this.shotMul;
     for (const s of this.shots) {
       if (s.life <= 0) continue;
-      s.life -= dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
+      s.life -= st;
+      s.x += s.vx * st;
+      s.y += s.vy * st;
       s.glow.setPosition(s.x, s.y);
       s.core.setPosition(s.x, s.y);
       let done = s.life <= 0;
