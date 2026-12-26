@@ -648,8 +648,7 @@ export class LevelUpScene extends Phaser.Scene {
     const st = this.capInfo && this.capInfo.st;
     const def = this.choices.length === 1 && this.draft ? '只有一项可选，轻点卡片即可获得'
       : !this.draft ? ''
-        : st && st.blocked === 'elements' ? '本局已学完所有可用元素'
-          : st && st.blocked === 'slots' ? '技能格已满，融合可腾出 1 格' : '';
+        : st && st.blocked ? this.capInfo.short : '';
     this.subtitle.setText(this.note || def);
     if (this.subtitle.width > W - 180) this.subtitle.setScale((W - 180) / this.subtitle.width);
     else this.subtitle.setScale(1);
@@ -1241,8 +1240,8 @@ export class LevelUpScene extends Phaser.Scene {
     const cap = this.capInfo;
     this.drawSheet({
       kind: 'load', title: '当前技能', desc: '主角技能不占副技能格。', rows, grid: true,
-      after: cap ? [`${cap.line}\n${cap.why}`] : [], back: () => this.closeRoutes(),
+      after: cap ? [`${cap.line}\n${cap.why}\n${cap.next}`] : [], back: () => this.closeRoutes(),
     });
-    this.capLabel = this.sheetLayer.find((o) => o.type === 'Text' && cap && o.raw === `${cap.line}\n${cap.why}`) || null;
+    this.capLabel = this.sheetLayer.find((o) => o.type === 'Text' && cap && o.raw === `${cap.line}\n${cap.why}\n${cap.next}`) || null;
   }
 }

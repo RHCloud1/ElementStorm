@@ -163,14 +163,14 @@ export class PauseScene extends Phaser.Scene {
       bar.fillSlot(box, entry ? entry[1] : null, L.slot, emptyKind);
       this.cell(box, entry ? entry[0] : `slot:${i}`, x, y, L.slot);
     });
-    // 分隔线 + 三栏计数 + 原因（和选卡页同一份 capText）
+    // 分隔线 + 四栏计数 + 原因（和选卡页同一份 capText）
     g.fillStyle(0x33405e, 1).fillRect(X0 + 20, L.div, W - 40, 1);
-    const cols = [['在场', st.slots], ['累计元素', st.elements], ['觉醒', st.specs]];
+    const cols = [['在场', st.slots], ['累计元素', st.elements], ['融合', st.fusions], ['觉醒', st.specs]];
     cols.forEach(([k, v], i) => {
-      const x = X0 + (W / 3) * (i + 0.5);
+      const x = X0 + (W / 4) * (i + 0.5);
       const full = v[0] >= v[1];
-      this.own('skills', this.add.text(x, L.div + 30, `${k} ${v[0]}/${v[1]}`, { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: full ? '#fff0c7' : '#b7c4dd' }).setOrigin(0.5));
-      if (i) g.fillStyle(0x33405e, 1).fillRect(X0 + (W / 3) * i, L.div + 18, 1, 24);
+      this.own('skills', this.add.text(x, L.div + 30, `${k} ${v[0]}/${v[1]}`, { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: full ? '#fff0c7' : '#b7c4dd' }).setOrigin(0.5));
+      if (i) g.fillStyle(0x33405e, 1).fillRect(X0 + (W / 4) * i, L.div + 18, 1, 24);
     });
     const cap = (this.capInfo = gs.upgrades.capText());
     const why = this.own('skills', this.add.text(GAME_WIDTH / 2, L.div + 62, gs.training ? '训练场不限数量，回去点右上角「技」随时换' : cap.why, { fontFamily: FONT, fontSize: '20px', color: cap.st.blocked ? '#ffd27a' : CSS.uiDim }).setOrigin(0.5));
@@ -341,11 +341,11 @@ export class PauseScene extends Phaser.Scene {
       return { title: p.name, tag: `被动 · Lv.${lv}`, desc: p.levelDesc(lv), none: '被动加成不单独统计伤害' };
     }
     if (key.startsWith('slot:')) {
-      const st = gs.upgrades.capStatus();
+      const cap = gs.upgrades.capText(), st = cap.st;
       const locked = st.blocked === 'elements';
       return locked
-        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: '本局累计学过的元素已满：融合腾出的格子不会再出新元素，主角技能另算。', none: '空格' }
-        : { title: '空格', tag: `在场 ${st.slots.join('/')}`, desc: st.endless ? '无尽可以继续学新元素，升级时出现。' : '升级时可以学新的元素技能；两个满级技能融合会再腾出一格。', none: '空格' };
+        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: `${cap.why}。主角技能另算。\n${cap.next}`, none: '空着不影响已经学会的技能' }
+        : { title: '空格', tag: `在场 ${st.slots.join('/')}`, desc: `升级时可以学新的元素，这一局还能再学 ${st.elements[1] - st.elements[0]} 种。`, none: '空格' };
     }
     const inst = key === 'starter' ? w.mainInst : w.owned.get(key);
     if (!inst) return { title: '—', tag: '', desc: '', none: '尚未学习' };

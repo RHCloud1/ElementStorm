@@ -105,6 +105,42 @@ try {
     Save.data.study = {}; Save.data.gold = 300;
     return r;
   });
+  // T-106：为什么没有新元素、接下来还能做什么，每种情况说的都要做得到
+  report.t106 = await page.evaluate(async () => {
+    const { PAIRS } = await import('./src/config/fusions.js');
+    const { SPECS } = await import('./src/config/specs.js');
+    const { snapshot, restore } = await import('./src/systems/run-save.js');
+    const gs = window.__ES.scene.getScene('Game'), w = gs.weapons, u = gs.upgrades, out = {};
+    const reset = () => { for (const inst of [...w.owned.values()]) if (inst.id !== w.starter) { inst.destroy(); w.owned.delete(inst.id); } w.consumed.clear(); const m = w.owned.get(w.starter); m.level = 1; m.spec = null; };
+    const add = (ids, lv) => { for (const id of ids) { w.add(id); w.owned.get(id).level = lv; } };
+    const fuse = (a, b) => { const p = PAIRS.find((x) => x.host === a && !x.reserved && x.els.includes(el(b))) || PAIRS.find((x) => x.host === b && !x.reserved && x.els.includes(el(a))); w.fuse(p.host, p.host === a ? b : a, p); };
+    const el = (id) => { const d = w.owned.get(id).def; return d.element || d.mainElement; };
+    const say = () => { const c = u.capText(); return { why: c.why, next: c.next, short: c.short, blocked: c.st.blocked }; };
+    reset(); add(['chain'], 1);
+    out.room = say();
+    reset(); add(['chain', 'nova', 'orbit', 'guard'], 5);
+    out.slots = say(); // 四个满级：融合能腾
+    for (const id of ['chain', 'nova']) w.owned.get(id).specWith(SPECS[id]);
+    out.slotsTwo = say(); // 还剩两个没觉醒：能融合，能腾
+    for (const id of ['chain', 'nova', 'orbit', 'guard']) w.owned.get(id).specWith(SPECS[id]);
+    out.stuck = say(); // 都觉醒了：腾不出来
+    out.stuckFrees = u.candidates().some((c) => c.kind === 'fusion' && c.frees > 0);
+    reset(); add(['chain', 'orbit', 'nova', 'tornado', 'guard'], 5); w.owned.get(w.starter).level = 5;
+    fuse('chain', 'orbit');
+    out.elements = say(); // 5 种，融了一组
+    const snap = JSON.parse(JSON.stringify(snapshot(gs)));
+    restore(gs, snap);
+    out.resumed = say();
+    gs.run.endless = true;
+    out.endless = say();
+    gs.run.endless = false;
+    fuse('nova', 'tornado');
+    for (const id of ['guard', w.starter]) w.owned.get(id).specWith(SPECS[id]);
+    out.done = say(); // 两组融合、两个觉醒
+    out.doneCards = u.candidates().filter((c) => c.kind === 'fusion' || c.kind === 'spec' || (c.kind === 'weapon')).length;
+    reset();
+    return out;
+  });
   // T-020 / T-026：选卡页和暂停页的容量说明。上面的融合上限测试为了测越界强行塞了 laser / voidorb（候选断言保留在上面），
   // 截图前重建合法构筑：主角烈焰 + 两组融合（电冰 / 土毒）+ 潮汐 → 闯关 3/4、5/5、觉醒 0/2、融合 2/2；续战无尽 3/8、5/8、0/3、2/3
   await page.evaluate(async () => {
@@ -185,6 +221,15 @@ A(c4.st && c4.st.slots.join() === '4,4' && c4.st.elements.join() === '4,5' && c4
 A(cf.slots && cf.slots.join() === '3,4' && cf.elements.join() === '4,5' && cf.blocked === null && L.afterFuse.offers > 0, 'T-020: 融合后 3/4、4/5，能再学');
 A(c6.st && c6.st.slots.join() === '3,4' && c6.st.elements.join() === '5,5' && c6.st.blocked === 'elements' && c6.offers === 0 && c6.why.includes('累计元素已满'), 'T-020: 累计 5/5 时腾格也不发新元素，并写明原因');
 A(ce.st && ce.st.elements.join() === '5,8' && ce.st.slots.join() === '3,8' && ce.st.specs[1] === 3 && ce.offers > 0 && ce.line.startsWith('无尽'), 'T-020: 转无尽上限同步到 8 / 8 / 3，能再学');
+const Q = report.t106 || {};
+A(Q.room && Q.room.blocked === null && Q.room.short === '', `T-106: 有空格时不啰嗦 ${JSON.stringify(Q.room)}`);
+A(Q.slots && Q.slots.blocked === 'slots' && Q.slots.why.includes('融合可腾出一格') && Q.slots.next.includes('融合 2 组'), `T-106: 格子满、能腾 ${JSON.stringify(Q.slots)}`);
+A(Q.slotsTwo && Q.slotsTwo.why.includes('融合可腾出一格') && Q.slotsTwo.next.includes('融合 1 组') && !Q.slotsTwo.next.includes('觉醒'), `T-106: 觉醒用完只说融合 ${JSON.stringify(Q.slotsTwo)}`);
+A(Q.stuck && Q.stuck.why.includes('腾不出格子') && !Q.stuck.short.includes('可腾出') && !Q.stuckFrees && Q.stuck.next.includes('无尽'), `T-106: 腾不出来就不说能腾 ${JSON.stringify(Q.stuck)}`);
+A(Q.elements && Q.elements.blocked === 'elements' && Q.elements.why.includes('学过 5 种') && Q.elements.next.includes('融合 1 组') && Q.elements.next.includes('觉醒 2 个'), `T-106: 元素满 ${JSON.stringify(Q.elements)}`);
+A(JSON.stringify(Q.resumed) === JSON.stringify(Q.elements), `T-106: 续局说的一样 ${JSON.stringify(Q.resumed)}`);
+A(Q.endless && Q.endless.blocked === null, `T-106: 无尽放宽 ${JSON.stringify(Q.endless)}`);
+A(Q.done && Q.done.next.startsWith('技能都成型了') && Q.done.short.includes('成型') && Q.doneCards === 0, `T-106: 都用完 ${JSON.stringify(Q.done)} ${Q.doneCards}`);
 const CU = report.capUi || {};
 // T-026：两页分别对照预期数值和原因（不只比较两页相等）
 const CS = CU.stage || {}, CE = CU.endless || {};

@@ -196,8 +196,18 @@ export class UpgradeSystem {
   }
 
   /**
-   * T-020：容量说明（选卡页 / 暂停页共用）。起始技能单列，不算在场格和累计元素。
-   * blocked：为什么不再出新元素 —— 'elements'（累计已满，融合腾格也不会再出）/ 'slots'（在场已满，融合两个满级技能可腾一格）/ null
+   * T-020 / T-106：容量说明（选卡页 / 暂停页 / 空格说明共用）。起始技能单列，不算在场格和累计元素。
+   * blocked：为什么不再出新元素 —— 'elements'（累计已满，融合腾格也不会再出）/ 'slots'（在场已满）/ null
+   * capText：line 四个数，why 为什么没有新元素，next 接下来还能做什么（只写真做得到的），short 选卡页那一行
+   * @module M02
+   * @feature ES-CAP-01
+   * @owner Claude（主要开发者，直接推 main；要求 T-106）
+   * @status REVIEW
+   * @contract 格子满、元素满、融合或觉醒用完分开说；融合腾不出格子时不说能腾；续局、无尽、老规则的局都按当时的上限算
+   * @depends M01/RUN_CAPS OLD_CAPS, M01/PAIRS
+   * @verify tools/test/check-modes.mjs（T-106）
+   * @evidence pending
+   * @completed pending
    */
   capStatus() {
     const caps = this.caps();
@@ -215,10 +225,41 @@ export class UpgradeSystem {
     const w = this.weapons;
     const main = w.mainInst;
     const line = `${st.endless ? '无尽' : '闯关'} · 在场 ${st.slots.join('/')} · 累计元素 ${st.elements.join('/')} · 觉醒 ${st.specs.join('/')} · 融合 ${st.fusions.join('/')}`;
-    const why = st.blocked === 'elements' ? `累计元素已满：融合腾出格子也不再出新元素${main ? '（主角技能另算）' : ''}`
-      : st.blocked === 'slots' ? '在场已满：两个满级技能融合可腾出一格，再学新元素'
+    const more = this.capMore(st);
+    const why = st.blocked === 'elements' ? `累计元素已满：这一局学过 ${st.elements[1]} 种了，空出的格子不再出新元素`
+      : st.blocked === 'slots' ? (more.frees ? '在场已满：两个满级技能融合可腾出一格，再学新元素' : '在场已满：剩下的技能都融合或觉醒过，腾不出格子了')
         : `主角技能${main ? '「' + main.def.name + '」' : ''}另算，不占在场格和累计元素`;
-    return { line, why, st };
+    const short = st.blocked === 'elements' ? `新元素学满了，${more.todo}`
+      : st.blocked === 'slots' ? (more.frees ? '技能格已满，融合可腾出 1 格' : `技能格已满，${more.todo}`) : '';
+    return { line, why, next: more.text, short, st };
+  }
+
+  // 接下来还能做什么：还没融合、没觉醒的技能能凑几组、能觉醒几个，有几个没满级
+  capMore(st = this.capStatus()) {
+    const w = this.weapons, starter = w.starter;
+    const left = [...w.owned.values()].filter((i) => !this.mainLocked(i) && !i.fused && !i.fusion && !i.locked && !i.spec);
+    const up = [...w.owned.values()].filter((i) => i.level < w.maxLevel(i.id)).length;
+    const pairOf = (a, b) => PAIRS.find((p) => !p.reserved && !this.blockedPairs.has(p.key) && [a, b].some((h) => p.host === h.id) && p.els.includes(elementOfSkill(a.def)) && p.els.includes(elementOfSkill(b.def)) && a !== b);
+    const most = (list) => { // 最多能凑几组
+      if (list.length < 2) return 0;
+      const [a, ...rest] = list;
+      let best = most(rest);
+      for (const b of rest) if (pairOf(a, b)) best = Math.max(best, 1 + most(rest.filter((x) => x !== b)));
+      return best;
+    };
+    const fuse = Math.min(st.fusions[1] - st.fusions[0], most(left)), awake = Math.min(st.specs[1] - st.specs[0], left.length);
+    const frees = fuse > 0 && left.some((a) => left.some((b) => {
+      const p = pairOf(a, b);
+      if (!p) return false;
+      const host = p.host === a.id ? a : b, mat = host === a ? b : a;
+      return p.result ? (host.id !== starter) + (mat.id !== starter) > 1 : mat.id !== starter;
+    }));
+    const both = fuse > 0 && awake > 0, joint = fuse * 2 + awake <= left.length ? '、' : '或';
+    const goal = `${fuse > 0 ? `融合 ${fuse} 组` : ''}${both ? joint : ''}${awake > 0 ? `觉醒 ${awake} 个` : ''}`;
+    const todo = goal ? `还能${goal}` : up ? `还有 ${up} 个技能没升满` : '这一局的技能都成型了';
+    const wide = !st.endless && !this.old && st.blocked ? `通关后接着打无尽，能带 ${RUN_CAPS.endless.elements} 种。` : '';
+    const text = goal || up ? `接下来${up ? `先把 ${up} 个没满的技能升满` : ''}${up && goal ? '，' : ''}${goal ? `还能${goal}` : ''}。${wide}` : `技能都成型了，之后升级存成技能点，可以回血或换属性。${wide}`;
+    return { up, fuse, awake, frees, todo, text };
   }
 
   // 已占用的元素技能名额（不含起始技能）：被消耗的元素 + 手上的非合成技能（融合主体算 1，它吸收的材料在 consumed 里）

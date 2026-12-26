@@ -30,7 +30,7 @@ const ENDLESS_DELAY = 4.5; // 开场横幅约 4 秒，之后再提示
 export const FIRST_TIPS = {
   main: (gs) => `主角技能自带主动按钮「${gs.actives.main.name}」\n右下角亮着就能按，越升级越强`,
   slots: () => '技能栏已满\n按配方融合满级技能，腾出一格',
-  elements: () => '本局元素已达上限\n融合后也不会出现新元素',
+  elements: (gs) => `这一局的新元素学满了\n${gs.upgrades.capMore().todo}`,
   spec: (gs) => `满级技能可以融合，也可以觉醒\n本局最多觉醒 ${gs.upgrades.capStatus().specs[1]} 个，选定后不可换`,
   endless: () => `无尽每 ${TIER_EVERY} 分钟获得材料\n本局结束时入账`,
   blink: (gs) => `${gs.behaviors.blinkName}会瞬移到你身边\n带着光能先看到落点，还能照住它`,
@@ -38,7 +38,7 @@ export const FIRST_TIPS = {
 
 // 显示前再核一次：容量类提示要条件还成立（累计满优先于在场满）
 function stillTrue(gs, key) {
-  if (key === 'slots') return gs.upgrades.capStatus().blocked === 'slots';
+  if (key === 'slots') return gs.upgrades.capStatus().blocked === 'slots' && gs.upgrades.capMore().frees; // 腾不出格子就不教
   if (key === 'elements') return gs.upgrades.capStatus().blocked === 'elements';
   if (key === 'main') return !!gs.actives.main && !gs.actives.stats.uses; // 已经自己按过了就不用说
   return true;
