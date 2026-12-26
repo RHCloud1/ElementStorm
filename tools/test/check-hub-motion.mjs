@@ -91,7 +91,7 @@ try {
   R.open = await P(() => { const m = window.__ES.scene.getScene('Menu'); m.openFarm(); const l = m.settingsLayer; window.__L = l; return [l.alpha, l.y]; });
   await until(() => window.__L.alpha === 1 && window.__L.y === 0);
   R.opened = await P(() => [window.__L.alpha, window.__L.y]);
-  A(R.open.join() === '0,20' && R.opened.join() === '1,0', `弹窗浮上来 ${JSON.stringify([R.open, R.opened])}`);
+  A(R.open[0] > 0 && R.open[0] < 0.1 && R.open[1] === 20 && R.opened.join() === '1,0', `弹窗浮上来，头一帧就点得到 ${JSON.stringify([R.open, R.opened])}`);
 
   // ---- 领材料：原地刷新，飞过去，数字对得上 ----
   R.claim = await P(() => {
