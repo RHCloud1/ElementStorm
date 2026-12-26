@@ -9,6 +9,7 @@
 //   本机为准    两台都登录着：打到一半不打断、不换，重开也不换，后传的盖掉先传的；登录失效后重新登录同一个账号也以本机为准
 //   退出        先传完，退完是新档
 //   出错        断网、登录失效、云端来自新版本、服务器用旧备份恢复过：照常玩，本机进度不丢，恢复后补传
+//   充值        账号面板、商城各一个入口：现拿一次性的票，网页版开新标签页，安卓包里直接跳（外壳交给浏览器）；没登录先登录，拿不到票不打开
 //   输入        打过一局之后 W A S D 还能打进输入框；点面板不会点到后面的游戏；返回键先关面板；面板不出屏
 // 用法（CI：tools/test/ci.sh）：node check-cloud.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 cloud-*.png
 /**
@@ -51,6 +52,7 @@ function answer(method, path, body, token) {
   if (path === '/v1/login-code') return S.users[body.email] && body.code === '123456' ? [200, grant(S.users[body.email])] : bad(400, 'bad_code', '验证码不对或已过期');
   const id = S.tokens[token];
   if (!id) return bad(401, 'signed_out', '登录已失效，请重新登录');
+  if (path === '/v1/ticket') return [200, { ok: true, ticket: `${id}.k${++S.n}` }];
   if (path === '/v1/logout') { delete S.tokens[token]; return [200, { ok: true }]; }
   const old = S.saves[id];
   if (method === 'GET') return [200, { ok: true, save: meta(old) }];
@@ -68,12 +70,15 @@ const devices = [];
 async function focus(d) {
   for (const x of devices) await x.page.evaluate((on) => { const l = window.__ES?.loop; if (l) { if (on) l.wake(); else l.sleep(); } }, x === d);
 }
-async function device(name, { cloud = true, save = null, shot = false } = {}) {
+async function device(name, { cloud = true, save = null, shot = false, app = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  // 安卓包里的地址：文件还是从测试服务器拿
+  if (app) await ctx.route('https://appassets.local/**', async (r) => { const q = new URL(r.request().url()); await r.fulfill({ response: await ctx.request.get(new URL(q.pathname.slice(1) + q.search, url).href) }); });
   if (cloud) await ctx.route('**/src/config/cloud.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const CLOUD_URL = '${API}';` }));
   await ctx.route(`${API}/**`, async (r) => {
     const q = r.request(), path = new URL(q.url()).pathname;
     if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
+    if (path === '/topup') return r.fulfill({ contentType: 'text/html', body: '<title>topup</title>' });
     if (S.down) return r.abort('internetdisconnected');
     if (S.noSave && new URL(q.url()).pathname === '/v1/save') return r.abort('connectionreset');
     const body = q.postData() ? JSON.parse(q.postData()) : null;
@@ -87,7 +92,7 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
   const d = { ctx, page, name, shot };
   d.boot = async () => {
-    await page.goto(url, { timeout: 60000 });
+    await page.goto(app ? 'https://appassets.local/' : url, { timeout: 60000 });
     await page.waitForFunction(() => window.__ES && window.__ES.scene.isActive('Menu'), null, { timeout: 30000, polling: 50 });
     await page.evaluate(async () => {
       const { Save } = await import('./src/systems/save.js');
@@ -125,14 +130,27 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
     await d.idle();
   };
   d.shows = (text) => page.evaluate((t) => (document.querySelector('#es-account')?.textContent || '').includes(t), text);
-  d.tapAccount = async () => {
-    const p = await page.evaluate(() => { const b = window.__ES.scene.getScene('Menu').accountBtn, t = b.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
+  d.press = async (p) => {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...p, id: 1 }] });
     await page.waitForTimeout(90);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  d.tapAccount = async () => {
+    const p = await page.evaluate(() => { const b = window.__ES.scene.getScene('Menu').accountBtn, t = b.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
+    await d.press(p);
     await page.waitForSelector('#es-account', { timeout: 5000 });
   };
+  // 去商城点「去充值」
+  d.shopPay = async () => {
+    await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Shop'));
+    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Shop'); return s.sys.isActive() && s.payBtn && s.payBtn.active; }, null, { timeout: 10000, polling: 50 });
+    await page.waitForTimeout(900); // 刚进页面的点按不算
+    if (d.shot) await page.screenshot({ path: `${out}/cloud-shop.png` });
+    const p = await page.evaluate(() => { const t = window.__ES.scene.getScene('Shop').payBtn.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
+    await d.press(p);
+  };
+  d.toMenu = async () => { await page.evaluate(() => window.__ES.scene.getScene('Shop').scene.start('Menu')); await d.home(); };
   d.go = (label) => page.click(`#es-account button:text-is("${label}")`);
   d.type = async (name, value) => { await page.click(`#es-account [name=${name}]`); await page.fill(`#es-account [name=${name}]`, ''); await page.keyboard.type(value); };
   d.msg = async (re) => { try { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#es-account')?.textContent || ''), re, { timeout: 8000, polling: 50 }); return true; } catch (e) { errs.push(`${name}：面板上没出现「${re}」，现在是「${await page.evaluate(() => document.querySelector('#es-account')?.textContent)}」`); return false; } };
@@ -161,6 +179,9 @@ try {
   A(!plain.hinted, '没填地址时不提醒登录');
   await plain.back({ day: true });
   A(!S.log.length, '没填地址时不该发请求');
+  await plain.page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Shop'));
+  await plain.page.waitForFunction(() => window.__ES.scene.getScene('Shop').cards?.length, null, { timeout: 10000, polling: 50 });
+  A(await plain.page.evaluate(() => !window.__ES.scene.getScene('Shop').payBtn), '没填地址时商城没有充值');
   await plain.close();
 
   // 注册：本机进度传上去
@@ -233,8 +254,38 @@ try {
   await a.gold(1501);
   eq(await a.now(), { ok: true }, '改回 1501');
 
+  // 充值：两个入口都开新标签页，票每次现拿
+  const topups = async (act, what) => {
+    const [tab] = await Promise.all([a.ctx.waitForEvent('page', { timeout: 10000 }), act()]);
+    await tab.waitForURL(/topup/, { timeout: 10000 });
+    const at = tab.url();
+    A(new RegExp(`^${API}/topup#${id}\\.k\\d+$`).test(at), `${what}：打开的地址 ${at}`);
+    A(await tab.evaluate(() => !window.opener), `${what}：充值页碰不到游戏页`);
+    await tab.close();
+    return at;
+  };
+  await a.tapAccount();
+  const t1 = await topups(() => a.page.click('#es-account [data-do=topup]'), '账号面板充值');
+  await a.done('正在用浏览器打开充值页面');
+  const t2 = await topups(() => a.shopPay(), '商城充值');
+  A(t1 !== t2, '每次现拿一张新票');
+  A(!(await a.state()).panel, '登录了不弹登录');
+  await a.toMenu();
+  S.down = true; // 拿不到票：说明原因，不打开没票的地址
+  await a.tapAccount();
+  await a.page.click('#es-account [data-do=topup]');
+  await a.msg('连不上服务器');
+  S.down = false;
+  eq(a.ctx.pages().length, 1, '没拿到票就不留空白页');
+  await a.go('关闭');
+
   // 别的设备登录：两份一样多，用账号里的；自己的画质不变；换掉的留一份
   const b = await device('b', { save: seed(42, { unlocked: 2, settings: { fx: 'mid', shake: true, numbers: true } }) });
+  await b.shopPay();
+  await b.msg('登录后才能充值');
+  eq(b.ctx.pages().length, 1, '没登录：先登录，不打开充值页');
+  await b.go('关闭');
+  await b.toMenu();
   await b.tapAccount();
   A(await b.shows('留打得多的那份'), '登录前写清留哪份');
   await b.type('email', 'wasd@example.com');
@@ -449,6 +500,16 @@ try {
   await b.go('关闭');
   A(!(await b.state()).panel, '关闭按钮');
   await b.close();
+
+  // 安卓包里：直接跳（真机上外壳会拦下来交给浏览器，游戏不动）
+  const app = await device('app', { app: true, save: seed(5000) });
+  await app.page.evaluate(() => window.__C.signIn('login', { email: 'two@example.com', password: 'password2' }));
+  await app.home();
+  await app.tapAccount();
+  await app.page.click('#es-account [data-do=topup]');
+  await app.page.waitForURL(/topup/, { timeout: 10000 });
+  A(new RegExp(`^${API}/topup#${two.id}\\.k\\d+$`).test(app.page.url()) && app.ctx.pages().length === 1, `安卓包里直接跳：${app.page.url()}`);
+  await app.close();
   R.requests = S.log.length;
 } catch (e) {
   errs.push('CRASH: ' + (e.stack || e));

@@ -59,6 +59,8 @@ Cloud.onChange = () => {
 };
 AccountPanel.onNote = (text) => {
   if (Cloud.inRun()) return; // 等回复的时候已经开打了：不留到打完再说
+  const shop = game.scene.getScene('Shop'); // 从商城的充值按钮登录的：就在商城说
+  if (shop && shop.sys.isActive()) { shop.toast(text); return; }
   game.registry.set('hub-note', text);
   const m = game.scene.getScene('Menu');
   if (m && m.sys.isActive() && m.view === 'home') m.showNote(); // 主界面正在重开：它出来时自己会说

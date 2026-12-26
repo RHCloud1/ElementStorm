@@ -1,14 +1,15 @@
 /**
- * 商城（负责人 2026-12-24 要求主界面有商城）：把散在各页的花钱入口集中到一处，只用现有的经济规则（D17），不加新货币、没有充值。
+ * 商城（负责人 2026-12-24 要求主界面有商城）：把散在各页的花钱入口集中到一处，只用现有的经济规则（D17），不加新货币。
  *   招募角色：四张角色卡（价格 / 换上 / 使用中），没有的点开是和角色页同一个确认框（招募、按差额凝炼、训练场试用），已经有的点一下直接换上；
  *   凝炼晶核：1 / 5 / 10 枚，50 金币一枚，单向；
- *   元素研修：金币变成元素伤害，跳研修页，返回回到这里。
- * 测试脚本：s.cards（{ id, own, box }）、s.convertBtns、s.studyBtn、s.wallet，以及 WalletScene 的 panel / openBuy / buy / openConvert / convert。
+ *   元素研修：金币变成元素伤害，跳研修页，返回回到这里；
+ *   充值：打开充值网页（ES-CLOUD-01，没填服务器地址就没有这一条）。游戏里得到什么等负责人定。
+ * 测试脚本：s.cards（{ id, own, box }）、s.convertBtns、s.studyBtn、s.payBtn、s.wallet，以及 WalletScene 的 panel / openBuy / buy / openConvert / convert。
  * @module M08
  * @feature ES-HUB-01.shop
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
- * @contract 只走 Save.buyChar / Save.convert；晶核只能招募角色，不卖强化、清场、复活和能量
+ * @contract 只走 Save.buyChar / Save.convert；晶核只能招募角色，不卖强化、清场、复活和能量；充值不改游戏里的钱包
  * @depends scenes/WalletScene, M08/Save, M08/config.economy CORES, scenes/hub-kit
  * @verify tools/test/check-hub.mjs
  * @evidence pending
@@ -23,6 +24,8 @@ import { Sound } from '../systems/sound.js';
 import { panel } from './StormTitle.js';
 import { heroTex } from '../systems/hero-art.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
+import { Cloud } from '../systems/cloud.js';
+import { AccountPanel, TOPUP_NOTE } from './account-panel.js';
 import { WalletScene } from './WalletScene.js';
 import { GOLD, cssOf, fit, tapper, pageBackdrop, pageHeader, backButton, walletBar, goldTitle, stateTag } from './hub-kit.js';
 
@@ -55,7 +58,9 @@ export class ShopScene extends WalletScene {
     this.section(945, '元素研修', '元素越练越强');
     this.studyRow(1031);
 
-    text(this, W / 2, 1160, '金币：打怪掉落、通关结算、每日挑战\n晶核：前七关第一次通关送，也能用金币凝炼\n没有充值，也不卖能量和复活', 21, '#aebbd4').setAlign('center').setLineSpacing(8).setOrigin(0.5);
+    const pay = Cloud.enabled;
+    if (pay) this.payRow(1218); else this.payBtn = null;
+    text(this, W / 2, pay ? 1134 : 1160, `金币：打怪掉落、通关结算、每日挑战\n晶核：前七关第一次通关送，也能用金币凝炼${pay ? '' : '\n没有充值，也不卖能量和复活'}`, 21, '#aebbd4').setAlign('center').setLineSpacing(8).setOrigin(0.5);
     this.greet();
   }
 
@@ -121,6 +126,22 @@ export class ShopScene extends WalletScene {
     box.setSize(CW, CH).setInteractive({ useHandCursor: true });
     tapper(box, () => { if (this.fresh()) return; Sound.play('pick'); this.scene.start('Study', { from: 'Shop' }); }, bg, 0x5fd08a);
     this.studyBtn = box;
+  }
+
+  payRow(y) {
+    const CW = W - 2 * L, CH = 78;
+    const box = this.add.container(W / 2, y);
+    const bg = panel(this, CW, CH, 0x0c1530, 0.97, 18).setStrokeStyle(2, GOLD, 0.8);
+    box.add([bg, text(this, -CW / 2 + 22, 0, '充值', 28, '#ffe9b8', true).setOrigin(0, 0.5), text(this, -CW / 2 + 100, 1, TOPUP_NOTE, 21, '#d8e0f2').setOrigin(0, 0.5),
+      text(this, CW / 2 - 22, 0, '去充值 ›', 26, CSS.gold, true).setOrigin(1, 0.5)]);
+    box.setSize(CW, CH).setInteractive({ useHandCursor: true });
+    tapper(box, async () => {
+      if (this.fresh()) return;
+      Sound.play('pick');
+      const said = await AccountPanel.topup();
+      if (said && this.sys.isActive()) this.toast(said);
+    }, bg, GOLD);
+    this.payBtn = box;
   }
 
   // 凝炼后钱变了：整页重画，价格颜色和余额一起更新，提示留在新页面上（招募成功的重画在 WalletScene.buy 里）

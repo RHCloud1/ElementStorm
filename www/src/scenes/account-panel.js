@@ -36,6 +36,8 @@ const CSS_TEXT = `
 #es-account .pick{display:block;width:100%;height:auto;margin:0 0 10px;padding:10px 14px;border:2px solid #3a4a78;text-align:left;font-weight:normal;font-size:14px;line-height:1.6;color:#a9b8d6;background:#0a1226}
 #es-account .pick b{display:block;font-size:16px;color:#fff}
 #es-account .pick.on{border-color:#f0cd8a;background:#1c2748;color:#e8eefc}
+#es-account .pay{width:100%;margin:0 0 12px;border:1.5px solid #f0cd8a;color:#ffe7a8}
+#es-account .pay small{margin-left:8px;font-size:12px;font-weight:normal;color:#a9b8d6}
 #es-account .who{font-size:16px;color:#fff;text-align:center;word-break:break-all}`;
 
 const EMAIL = '<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="邮箱" maxlength="254" required>';
@@ -45,6 +47,8 @@ const LINK = (to, label) => `<button type="button" data-go="${to}">${label}</but
 const NOTE = '<p>账号里和这台设备上都有进度时，留打得多的那份；分不出来会让你选。</p>';
 const NEW = '<p>注册后，这台设备上的进度会存到账号里，以后每天自动存一次。</p>';
 
+export const TOPUP_NOTE = '用手机浏览器打开'; // 充值在游戏里得到什么还没定，先不写
+
 const VIEWS = {
   login: { title: '登录', how: 'login', go: '登录', body: NOTE + EMAIL + PASS('密码', 'current-password'), links: LINK('login-code', '验证码登录') + LINK('reset', '忘记密码') + LINK('register', '注册账号') },
   'login-code': { title: '验证码登录', how: 'login-code', purpose: 'login', go: '登录', body: NOTE + EMAIL + CODE, links: LINK('login', '密码登录') + LINK('register', '注册账号') },
@@ -52,7 +56,7 @@ const VIEWS = {
   reset: { title: '重设密码', how: 'reset', purpose: 'reset', go: '重设密码并登录', body: NOTE + EMAIL + CODE + PASS('新密码（至少 8 位）', 'new-password'), links: LINK('login', '返回登录') },
   hint: { title: '进度还没有备份', go: '注册 / 登录', body: '<p>没登录时，进度只存在这台手机上，卸载游戏或换手机就会丢。注册一个账号就能存到云端。</p>', close: '先玩再说' },
   choice: { title: '留哪份进度？', go: '就留这份', body: '<p>两份各有多少，选一份接着玩，另一份会被换掉。</p><button type="button" class="pick" data-pick="local"></button><button type="button" class="pick" data-pick="cloud"></button>', close: '先不登录' },
-  me: { title: '账号', go: '立即同步', body: '<p class="who"></p><p class="state"></p><p>退出登录后，这台设备会变成新存档；再登录就能接着玩。</p>', links: LINK('out', '退出登录') },
+  me: { title: '账号', go: '立即同步', body: `<p class="who"></p><p class="state"></p><button type="button" class="pay" data-do="topup">充值<small>${TOPUP_NOTE}</small></button><p>退出登录后，这台设备会变成新存档；再登录就能接着玩。</p>`, links: LINK('out', '退出登录') },
 };
 
 const hhmm = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -174,6 +178,30 @@ function entered(out) {
   else leave(out.kept === 'local' ? '已登录，留的是这台设备上的进度' : '已登录，进度已存到账号里');
 }
 
+// 充值网页要在手机浏览器里打开，游戏的 WebView 拉不起支付宝和微信：安卓包里直接跳，外壳（MainActivity）拦下来交给浏览器；
+// 网页版开新标签页，要在点的那一下先开好，等拿到地址再开会被浏览器拦
+let opening = false;
+async function openTopup() {
+  if (opening) return null;
+  opening = true;
+  const tab = location.hostname === 'appassets.local' ? null : window.open('', '_blank');
+  let out = null;
+  try { out = await Cloud.topupUrl(); } finally {
+    opening = false;
+    if (tab && !(out && out.ok)) tab.close();
+  }
+  if (!out.ok) return out;
+  if (tab) { tab.opener = null; tab.location.replace(out.url); } else location.href = out.url;
+  return out;
+}
+
+const OPENED = '正在用浏览器打开充值页面';
+
+async function topup() {
+  const out = await wait('正在打开…', openTopup);
+  if (out && out.ok) leave(OPENED);
+}
+
 async function signOut() {
   const out = await wait('正在保存并退出…', () => Cloud.signOut());
   if (out && out.ok && root) show('login');
@@ -209,6 +237,7 @@ export const AccountPanel = {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.do === 'code') sendCode();
+      else if (b.dataset.do === 'topup') topup();
       else if (b.dataset.pick) {
         picked = b.dataset.pick;
         for (const x of root.querySelectorAll('.pick')) x.classList.toggle('on', x === b);
@@ -222,6 +251,18 @@ export const AccountPanel = {
     this.timer = setInterval(tick, 500);
     if (!email) email = Cloud.email;
     show(first || (Cloud.signedIn ? 'me' : 'login'));
+  },
+
+  // 商城的充值按钮：没登录先登录。返回要说的话
+  async topup() {
+    if (!Cloud.signedIn) {
+      this.open('login');
+      if (!Cloud.expired) say('登录后才能充值');
+      return '';
+    }
+    const out = await openTopup();
+    if (out && !out.ok && !Cloud.signedIn) { this.open('login'); return ''; }
+    return !out ? '' : out.ok ? OPENED : out.message || '打不开充值页面，请稍后再试';
   },
 
   close() {

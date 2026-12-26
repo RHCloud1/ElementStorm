@@ -1,6 +1,8 @@
 package cc.rhcloud.elementstorm;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,6 +15,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,6 +24,7 @@ import java.io.InputStream;
  * 元素风暴的安卓外壳：全屏 WebView 加载打包进 APK 的网页游戏（assets/www）。
  * 用一个假的 https 地址 https://appassets.local/ 拦截请求、从 assets 里读文件返回——
  * 这样 ES 模块（type="module"）和 localStorage 存档都能正常工作（file:// 下模块会被浏览器拦掉）。
+ * 外面的网页（充值）交给手机浏览器：在这里打开会把游戏换掉，也拉不起支付宝和微信。
  * 返回键：交给游戏处理（window.__esBack：局内打开暂停 / 关掉弹窗），游戏不处理时切到后台。
  */
 public class MainActivity extends Activity {
@@ -44,6 +48,20 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                if (req.isForMainFrame() && "https".equals(u.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "没有找到浏览器", Toast.LENGTH_LONG).show();
+                    }
+                }
+                return true;
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();

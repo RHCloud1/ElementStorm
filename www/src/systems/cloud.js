@@ -265,6 +265,12 @@ class CloudStore {
     this.run(() => this.call('POST', '/v1/logout', {}, a.token));
   }
 
+  // 充值网页的地址，带一张一次性的登录票（10 分钟有效），打开不用再登录。每次现拿；没拿到就没有地址
+  async topupUrl() {
+    const out = await this.call('POST', '/v1/ticket', {});
+    return out.ok ? { ok: true, url: `${CLOUD_URL}/topup#${out.ticket}` } : out;
+  }
+
   signOut() {
     return this.run(async () => {
       if (this.dirty) {
