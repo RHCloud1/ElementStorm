@@ -195,15 +195,17 @@ try {
   await a.tapAccount();
   await a.fits('login');
   const gap = () => a.page.evaluate(() => { const f = document.querySelector('#es-account form').getBoundingClientRect(); return { top: Math.round(f.top), bottom: Math.round(innerHeight - f.bottom) }; });
+  // 等面板停稳再量（CI 上画面慢，滑动要不止 0.2 秒）
+  const settled = (on) => a.page.waitForFunction((v) => { const r = document.querySelector('#es-account'); return r.classList.contains('typing') === v && !r.querySelector('form').getAnimations().length; }, on, { timeout: 8000, polling: 50 }).catch(() => {});
   const g0 = await gap();
   A(Math.abs(g0.top - g0.bottom) <= 2 && g0.top > 60, `登录面板在正中间 ${JSON.stringify(g0)}`);
   A(!/余额/.test(await a.page.evaluate(() => document.querySelector('#es-account').textContent)), '面板不提余额');
   await a.page.click('#es-account [name=email]');
-  await a.page.waitForTimeout(260);
+  await settled(true);
   const g1 = await gap();
   A(g1.top < 50, `打字时移到上面，不被键盘挡住 ${JSON.stringify(g1)}`);
   await a.page.evaluate(() => document.activeElement.blur());
-  await a.page.waitForTimeout(650);
+  await settled(false);
   eq(await gap(), g0, '打完字回到中间');
   await a.go('注册账号');
   await a.go('发送验证码');
