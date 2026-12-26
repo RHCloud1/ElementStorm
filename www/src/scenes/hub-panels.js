@@ -1,6 +1,6 @@
 // 主界面上的弹窗（ES-HUB-01）：设置、灾变、每日挑战、无尽挑战、今日材料（ES-FARM-01）。都放在 s.settingsLayer（同时只开一个，返回键 / 关闭 → s.closeSettings()）。
 // 规则和数值全在 config 里，这里只写给玩家看、改勾选；开局走 MenuScene.startDaily / startSolo。
-import { FONT } from '../config/game.js';
+import { FONT, DEBUG_PANEL } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { stageAt } from '../config/stages.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -11,6 +11,8 @@ import { DAILY } from '../config/daily.js';
 import { FARM } from '../config/farm.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
+import { TRIALS } from '../config/trials.js';
+import { Trials } from '../systems/trials.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
@@ -29,10 +31,39 @@ const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, 
 
 // 音效 / 特效强度 / 震动 / 伤害数字
 export function settingsPanel(s) {
-  const { layer, cx, top } = dialogFrame(s, 400, '设 置');
+  const more = DEBUG_PANEL ? 76 : 0;
+  const { layer, cx, top } = dialogFrame(s, 400 + more, '设 置');
   s.settingsRow = drawSettingsRow(s, cx, top + 180, 600);
   for (const c of Object.values(s.settingsRow)) layer.add(c);
-  closeText(s, layer, cx, top + 348, () => s.closeSettings());
+  if (more) {
+    const n = Trials.picked().length;
+    s.trialsBtn = darkButton(s, cx, top + 300, 420, 62, n ? `试验玩法 · 开着 ${n} 样` : '试验玩法', { size: 26 }).setInteractive({ useHandCursor: true });
+    tapper(s.trialsBtn, () => { s.closeSettings(); s.openPanel(trialsPanel); });
+    layer.add(s.trialsBtn);
+  }
+  closeText(s, layer, cx, top + 348 + more, () => s.closeSettings());
+  return layer;
+}
+
+// 试验玩法（ES-TRIAL-01，只在测试版）：点一行打开 / 关掉，下一局开局生效
+export function trialsPanel(s) {
+  const list = Object.entries(TRIALS).filter(([, t]) => t.ready), rowH = 104;
+  const h = 236 + list.length * rowH;
+  const { layer, cx, top } = dialogFrame(s, h, '试验玩法');
+  layer.add(text(s, cx, top + 104, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
+  s.trialRows = {}; // 测试脚本读取
+  list.forEach(([id, t], i) => {
+    const row = s.add.container(cx, top + 186 + i * rowH), bg = panel(s, 612, rowH - 14, 0x182240, 1, 14);
+    const name = text(s, -286, -18, '', 28, CSS.uiText, true).setOrigin(0, 0.5);
+    row.add([bg, name, fit(text(s, -286, 20, t.desc, 20, CSS.uiDim).setOrigin(0, 0.5), 570)]);
+    const draw = () => { const on = Trials.picked().includes(id); name.setText(`${on ? '☑' : '☐'} ${t.name}`).setColor(on ? '#8fe6ff' : CSS.uiText); bg.setStrokeStyle(2, on ? 0x8fe6ff : HEX.uiBorder, 1); };
+    row.setSize(612, rowH - 14).setInteractive({ useHandCursor: true });
+    tapper(row, () => { Trials.toggle(id); Sound.play('pick'); draw(); });
+    draw();
+    layer.add(row);
+    s.trialRows[id] = row;
+  });
+  closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
   return layer;
 }
 

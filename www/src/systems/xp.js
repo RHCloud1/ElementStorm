@@ -4,6 +4,7 @@ import { Sound } from './sound.js';
 import { DEPTH, LIMITS, xpToNext } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { rand } from '../core/rng.js';
+import { Trials } from './trials.js';
 
 const PULL = { start: 180, accel: 1400, max: 1100 }; // 被吸住后的起步速度 / 加速度 / 最高速度
 
@@ -17,7 +18,8 @@ export class XpSystem {
     this.onEat = null; // 磁环：吃到一枚时调
     this.pool = new Pool(() => scene.add.image(0, 0, 'gem').setDepth(DEPTH.gem), LIMITS.maxGems);
     this.pool.name = 'gems';
-    run.xpNext = xpToNext(run.level);
+    this.pace = Trials.on(run, 'pace'); // T-104 试验曲线
+    run.xpNext = xpToNext(run.level, this.pace);
   }
 
   drop(x, y, value) {
@@ -101,7 +103,7 @@ export class XpSystem {
       run.xp -= run.xpNext;
       run.level++;
       Sound.play('levelup');
-      run.xpNext = xpToNext(run.level);
+      run.xpNext = xpToNext(run.level, this.pace);
       this.pending++;
       // 每次升级回血（用户：20%）
       const p = this.player;

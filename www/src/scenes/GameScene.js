@@ -55,6 +55,7 @@ import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
+import { Trials } from '../systems/trials.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 
@@ -134,6 +135,7 @@ export class GameScene extends Phaser.Scene {
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
       intel: intel || undefined, // 敌情（ES-INTEL-01）
+      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg), // 试验玩法（ES-TRIAL-01）：开局时定下
       // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
 

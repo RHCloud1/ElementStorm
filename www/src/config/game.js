@@ -95,10 +95,32 @@ export const JOYSTICK = {
   deadZone: 8,
 };
 
-// 升到 level+1 需要的经验
-export function xpToNext(level) {
+// 升到 level+1 需要的经验。pace = true 用 T-104 试验的曲线
+export function xpToNext(level, pace = false) {
   // 前期升级快（用户：更快学技能、升技能），后期稍陡，避免太早全满级导致腻
-  return Math.floor(4 + (level - 1) * 3 + Math.pow(level - 1, 1.68));
+  const n = Math.floor(4 + (level - 1) * 3 + Math.pow(level - 1, 1.68));
+  return pace ? Math.max(1, Math.round(n * paceMul(level))) : n;
+}
+
+/**
+ * 开场节奏（T-104，V3.1 第 03 章「优先试保留头几次成长，再拉开中段升级曲线」）：只改每一级要多少经验，不减怪掉的经验。
+ * 前 keep 级照旧（第一次学技能、第一次升级一样快），之后到 mid 级乘 up，再往后到 end 级乘 down 把前面多要的还回来。数值 REVIEW。
+ * @module M01
+ * @feature ES-PACE-01
+ * @owner Claude（主要开发者，直接推 main；要求 T-104）
+ * @status REVIEW
+ * @contract 只在打开试验的局里生效；升到 end 级一共要的经验和原来差不到 5%；每级要的经验不会比上一级少一成以上
+ * @depends M05/XpSystem, M08/Trials
+ * @verify tools/test/check-trials.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const PACE = { keep: 4, mid: 14, end: 36, up: 1.8, down: 0.85 };
+function paceMul(level) {
+  const { keep, mid, end, up, down } = PACE;
+  if (level <= keep || level > end) return 1;
+  if (level <= mid) return up;
+  return up + (down - up) * Math.min(1, (level - mid) / 6);
 }
 
 export const RUN_DURATION = 15 * 60; // 一局时长（秒）

@@ -2,7 +2,7 @@
 //   一、定好的局面：最窄卡池（只剩主角没满）、主角参与融合（当主体 / 当材料）、两副系融合腾位、连续刷新、排除和屏蔽后撤销、续局、无尽九系学满
 //   二、随机打：九个主角 × 主线 / 无尽 × 几个种子，从 1 级一直选到没得选，中间随机刷新、排除、屏蔽配方、存档读档；每一步都查：
 //      还有合法升级时不能只给药水；给的每张都真能选、不重复；没给新元素时说得出原因；名额不超；读档后候选一样
-// 复现：失败信息里有 主角 / 模式 / 种子 / 第几步，本机把 ONLY 设成 "flame:stage:3" 只跑这一局
+// 复现：失败信息里有 主角 / 模式 / 种子 / 第几步，把环境变量 POOL 设成 "flame:stage:3" 只跑这一局
 // 用法（CI：tools/test/ci.sh）：node check-draft-pool.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M02
@@ -145,7 +145,7 @@ try {
   A(R.nine.n === 9 && R.nine.left.length === 0 && R.nine.st.elements.join() === '8,8' && R.nine.st.slots.join() === '8,8', `无尽九系都学得到 ${JSON.stringify(R.nine)}`);
 
   // ---- 二、随机打 ----
-  const only = process.env.ONLY && process.env.ONLY.split(':');
+  const only = process.env.POOL && process.env.POOL.split(':');
   R.fuzz = { runs: 0, steps: 0, potions: 0 };
   for (const m of only ? [only[0]] : ['flame', 'nova', 'orbit', 'chain', 'tornado', 'guard', 'trail', 'laser', 'voidorb']) {
     await start(m);

@@ -38,6 +38,7 @@ function fresh() {
     quests: null,         // 每日任务和成就（ES-QUEST-01，systems/quests.js）；旧档没有 = 第一次读时建，长期击败数用每关最好成绩打底
     topups: {},           // 已经给过晶核的充值 { 单号: 枚数 }（ES-CLOUD-01）；旧档没有 = 没充过
     played: 0,            // 总共玩了多少秒（训练场不算；ES-CLOUD-01 登录时比哪份进度多）；旧档没有 = 用最近几局的时间打底
+    trials: [],           // 设置里打开的试验玩法（ES-TRIAL-01，config/trials.js）；旧档没有 = 全关
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
 }

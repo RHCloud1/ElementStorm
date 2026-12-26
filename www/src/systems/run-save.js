@@ -53,6 +53,7 @@ export function snapshot(gs) {
       intel: run.intel, // 敌情（ES-INTEL-01）：开局时定下的那一类；旧快照没有 = 原来的刷怪表
       loot: run.loot && { ...run.loot, got: { ...run.loot.got } }, // 碎片（ES-FARM-01）：这一局掉不掉、翻几倍、已经掉了多少；旧快照没有 = 不掉
       runes: run.runes && run.runes.length ? run.runes : undefined, // 元素核心（ES-RUNE-01）：开局时带的那三枚；旧快照没有 = 没带
+      trials: run.trials, // 试验玩法（ES-TRIAL-01）：开局时打开的那几样；旧快照没有 = 没有
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
       sweep: run.sweep || undefined, // 关底首领已击败、正在清场

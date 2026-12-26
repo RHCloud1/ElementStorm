@@ -1,0 +1,94 @@
+// 试验玩法开关（ES-TRIAL-01）和开场节奏（T-104）：
+//   默认全关、经验曲线和原来一字不差；设置里能打开，下一局才生效，正在打的那局不变；续局按开局时的；每日挑战、训练场不带；
+//   开场节奏：前几级照旧，到 36 级一共要的经验差不多，每级要的不会突然掉一大截；第一分钟的弹窗变少、3 分钟后还有得选
+// 用法（CI：tools/test/ci.sh）：node check-trials.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）；截图 trials-*.png
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:8080/';
+const out = process.argv[3] || '.';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+const errs = [], R = {};
+page.on('pageerror', (e) => errs.push(String(e.stack || e)));
+page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
+const menu = async () => {
+  await page.evaluate(() => { const sm = window.__ES.scene; for (const k of ['LevelUp', 'GameOver', 'Hud', 'Pause', 'Game']) if (sm.isActive(k) || sm.isPaused(k)) sm.stop(k); if (!sm.isActive('Menu')) sm.start('Menu'); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 50 });
+};
+const play = async (data) => {
+  await menu();
+  await page.evaluate((data) => { window.__ES.scene.getScene('Menu').scene.start('Game', data); }, data);
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 2; }, null, { timeout: 30000, polling: 50 });
+  return page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { trials: g.run.trials || null, pace: g.xp.pace }; });
+};
+// 按真的手指点一下某个对象（弹窗有动画，等它停稳）
+const tapOn = async (path) => {
+  await page.waitForFunction((path) => { const s = window.__ES.scene.getScene('Menu'), o = new Function('s', `return ${path}`)(s); if (!o || !o.active) return false; const b = o.getBounds(), k = `${b.x.toFixed(1)},${b.y.toFixed(1)}`, same = window.__at === k; window.__at = k; return same; }, path, { timeout: 15000, polling: 120 });
+  const b = await page.evaluate((path) => { const g = window.__ES, s = g.scene.getScene('Menu'), o = new Function('s', `return ${path}`)(s), r = o.getBounds(), c = g.canvas.getBoundingClientRect(), k = c.width / g.scale.gameSize.width; return { x: c.x + r.centerX * k, y: c.y + r.centerY * k }; }, path);
+  await page.mouse.click(b.x, b.y);
+};
+try {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 30000, polling: 100 });
+  await page.evaluate(async () => { const { Energy } = await import('./src/systems/energy.js'); Energy.canStart = () => true; const { Save } = await import('./src/systems/save.js'); window.__S = Save; });
+
+  R.curve = await page.evaluate(async () => {
+    const { xpToNext, PACE } = await import('./src/config/game.js');
+    const sum = (n, p) => { let t = 0; for (let l = 1; l <= n; l++) t += xpToNext(l, p); return t; };
+    let drop = 0;
+    for (let l = 2; l <= 60; l++) drop = Math.max(drop, 1 - xpToNext(l, true) / xpToNext(l - 1, true));
+    return {
+      old: [1, 2, 5, 10, 20, 40].map((l) => xpToNext(l)), keep: [1, 2, 3, 4].every((l) => xpToNext(l, true) === xpToNext(l)),
+      early: [sum(PACE.mid), sum(PACE.mid, true)], end: [sum(PACE.end), sum(PACE.end, true)], late: xpToNext(PACE.end + 5, true) === xpToNext(PACE.end + 5), drop: +drop.toFixed(3),
+    };
+  });
+  const C = R.curve;
+  A(C.old.join() === '4,8,26,71,201,591', `没打开时曲线和原来一样 ${C.old}`);
+  A(C.keep && C.late && C.early[1] > C.early[0] * 1.3 && Math.abs(C.end[1] / C.end[0] - 1) < 0.05 && C.drop < 0.1, `试验曲线：前几级照旧、中段多要、总数差不多 ${JSON.stringify(C)}`);
+
+  // 默认全关
+  R.off = await play({ stage: 1, main: 'flame' });
+  A(R.off.trials === null && R.off.pace === false, `默认全关 ${JSON.stringify(R.off)}`);
+
+  // 设置里点开
+  await menu();
+  await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.closeTitle && m.closeTitle(); m.openSettings(); });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/trials-settings.png` });
+  await tapOn('s.trialsBtn');
+  await tapOn('s.trialRows && s.trialRows.pace');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}/trials-panel.png` });
+  R.picked = await page.evaluate(() => window.__S.data.trials);
+  A(R.picked.join() === 'pace', `设置里能打开 ${JSON.stringify(R.picked)}`);
+  await page.evaluate(() => window.__ES.scene.getScene('Menu').closeSettings());
+
+  // 下一局生效；中途关掉不影响这一局，续局也按开局时的
+  R.on = await play({ stage: 1, main: 'flame', seed: 3 });
+  A(R.on.trials && R.on.trials.join() === 'pace' && R.on.pace === true, `下一局生效 ${JSON.stringify(R.on)}`);
+  R.resume = await page.evaluate(async () => {
+    const { snapshot } = await import('./src/systems/run-save.js');
+    const { Trials } = await import('./src/systems/trials.js');
+    const g = window.__ES.scene.getScene('Game');
+    Trials.toggle('pace');
+    g.xp.add(200);
+    const o = { off: window.__S.data.trials.join(), still: g.xp.pace, lv: g.run.level, next: g.run.xpNext };
+    window.__snap = JSON.parse(JSON.stringify(snapshot(g)));
+    return o;
+  });
+  await menu();
+  const again = await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { resume: window.__snap }); }).then(() => page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.resumeSnap && g.run; }, null, { timeout: 30000 })).then(() => page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { trials: g.run.trials, pace: g.xp.pace, lv: g.run.level, next: g.run.xpNext }; }));
+  A(R.resume.off === '' && R.resume.still && again.trials.join() === 'pace' && again.pace && again.lv === R.resume.lv && again.next === R.resume.next, `续局按开局时的 ${JSON.stringify([R.resume, again])}`);
+  R.next = await play({ stage: 1, main: 'flame' });
+  A(R.next.trials === null, '关掉以后下一局没有');
+
+  // 每日挑战、训练场不带
+  await page.evaluate(async () => { const { Trials } = await import('./src/systems/trials.js'); if (!Trials.picked().includes('pace')) Trials.toggle('pace'); });
+  R.daily = await play({ daily: await page.evaluate(async () => { const { Daily } = await import('./src/systems/daily.js'); return Daily.key(Date.now()); }) });
+  R.training = await play({ stage: 1, main: 'flame', training: true, trial: true });
+  A(R.daily.trials === null && R.training.trials === null, `每日挑战、训练场不带 ${JSON.stringify([R.daily, R.training])}`);
+} catch (e) {
+  errs.push('EXCEPTION: ' + (e.stack || e));
+}
+await browser.close();
+console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
