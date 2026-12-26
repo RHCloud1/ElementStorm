@@ -280,7 +280,7 @@ try {
   await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 360, { timeout: 8000, polling: 50 });
   A(/晶核 \+360/.test(await a.page.evaluate(() => window.__ES.scene.getScene('Shop').toastT?.text || '')), '到账说一声');
   await a.idle();
-  eq([(await cores())[1], S.saves[id].data.cores, S.saves[id].data.topups], [String(c0 + 360), c0 + 360, { T1: 300, T2: 60 }], '到账：钱包变了、存到账号里');
+  eq([(await cores())[1], S.saves[id].data.cores, S.saves[id].data.topups], [String(c0 + 360), c0 + 360, { T2: 60, T1: 300 }], '到账：钱包变了、存到账号里');
   S.topups[id][0].status = 'done';
   await a.page.evaluate(() => window.__ES.events.emit('visible'));
   await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 410, { timeout: 8000, polling: 50 });
