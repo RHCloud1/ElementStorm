@@ -55,7 +55,7 @@ jobs:
       - name: Build APKs
         env:
           ELEMENTSTORM_KEYSTORE_PASS: ${{ secrets.ELEMENTSTORM_KEYSTORE_PASS }}
-          CLOUD_URL: https://element.ffhy.uk:2053 # 账号服务器（正式）。负责人 12-25：域名直接写在仓库里；换服务器改这一行
+          CLOUD_URL: https://www.elementstorm.com:2053 # 账号服务器（正式），12-27 换的新域名；旧的 element.ffhy.uk 给装过的老版本用。负责人 12-25：域名直接写在仓库里；换服务器改这一行
         run: |
           VARIANT=normal ./android/build.sh dist
           VARIANT=test ./android/build.sh dist

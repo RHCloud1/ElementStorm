@@ -66,14 +66,17 @@ AccountPanel.onNote = (text) => {
   const m = game.scene.getScene('Menu');
   if (m && m.sys.isActive() && m.view === 'home') m.showNote(); // 主界面正在重开：它出来时自己会说
 };
+Cloud.onAsk = () => AccountPanel.open('choice');
+Cloud.atHome = () => { const m = game.scene.getScene('Menu'); return !document.hidden && !AccountPanel.isOpen && !!m && m.sys.isActive() && m.view === 'home' && !m.settingsLayer && !m.picked; };
 Cloud.inRun = () => { const s = game.scene.getScene('Game'); return !!s && s.sys.settings.status >= Phaser.Scenes.START && s.sys.settings.status < Phaser.Scenes.SHUTDOWN; };
 
-// 充值到账：正在看的那一页按新的晶核数重写。付完从浏览器切回来马上查一次，平时回主界面查（MenuScene.arrive）
+// 充值到账：正在看的那一页按新的晶核数重写；正在打就等回主界面再说
 Cloud.onGranted = (n) => {
   for (const s of game.scene.getScenes(true)) if (s.onCores) s.onCores();
-  AccountPanel.onNote(`充值到账，晶核 +${n}`);
+  const text = `充值到账，晶核 +${n}`;
+  if (Cloud.inRun()) game.registry.set('hub-note', text); else AccountPanel.onNote(text);
 };
-game.events.on('visible', () => Cloud.collect());
+Cloud.start();
 
 // 局外各页之间换页：从夜色淡进来，不是硬切。同一页重画（换角色、招募）不淡；低特效不做。
 const HUB = ['Menu', 'WeaponSelect', 'CharacterSelect', 'Talent', 'Codex', 'SpecPref', 'Study', 'Shop', 'Rune'];

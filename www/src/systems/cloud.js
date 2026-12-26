@@ -1,34 +1,40 @@
 /**
  * 账号和云存档（ES-CLOUD-01）。不登录也能玩，只是存在本机。
- * 负责人 2026-12-25 晚：「不强制登陆 但是第一次可以弹窗提醒一下 不注册数据会丢失 然后登陆之后优先使用本地数据 数据可以按日同步先 然后卸载重装之后拉取云端数据」
- *   平时   以本机为准，云端的不会换进来，更不会打断正在打的一局。两台设备都登录着就各玩各的，后传的盖掉先传的（服务器留着最近几份旧的）
- *   上传   每天一次：当天第一次到主界面时，有变化就传；没传上去，隔 10 分钟以上再到主界面时再试。账号面板里可以「立即同步」
+ * 负责人 2026-12-27：「核心数据都应该在服务端 目前为了减轻服务器压力 可以适当降低同步频率 比如五分钟一次这样 然后如果退游戏也自动同步一次」
+ *   同步   打开游戏第一次到主界面、玩的时候每 5 分钟、切回来、切到后台（退出）时各传一次；账号面板里可以「立即同步」。
+ *          没变化也传：这样才知道别的设备玩没玩过、有没有新买的晶核（服务器在回复的 granted 里给）
+ *   别的设备玩过   本机没有没传的 → 换成云端的；有 → 两份比一比留多的，一样多留本机的，分不出让玩家选。
+ *          只在主界面停着时才换、才问；正在打一局或在别的页面就先放着，回主界面再说
  *   登录   账号是空的（刚注册）→ 把本机的传上去。账号里有进度 → 两份比一比，留多的；分不出来才让玩家选（负责人：「哪个存档数据多内容多 游玩时间长
  *          综合评估 留哪个 实在无法判断再让用户判断」），规则见 compareSaves。卸载重装、新手机走的也是这条：账号里的多，直接换上
- *          登录失效后重新登录同一个账号 → 本机这份是登录后玩的，按「平时」算；换了另一个账号 → 本机是上一个账号的，不参加比较
- *   退出   先传完再退，传不上去就不让退，免得丢进度；退完本机是新档
+ *          登录失效后重新登录同一个账号 → 按「同步」算；换了另一个账号 → 本机是上一个账号的，不参加比较
+ *   退出登录   先传完再退，传不上去就不让退，免得丢进度；退完本机是新档
  *   断网 / 登录失效   照常玩、照常存本机，连上或重新登录后再传
  * 画质、音效这类跟着设备走的设置不上传，也不会被云端的盖掉。
  * @module M08
  * @feature ES-CLOUD-01
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
- * @contract 登录后以本机为准，只有登录那一下可能换成云端的；分不出哪份多时必须玩家自己选，没选就不算登录；没拿到账号里的进度就不算登录；网络出错不影响游戏、不丢本机存档；一局打到一半不换存档；一个账号的进度不会传进另一个账号；CLOUD_URL 为空时什么都不做
+ * @contract 别的设备传过时不能直接盖掉，按 compareSaves 留多的；分不出哪份多时必须玩家自己选，登录时没选就不算登录；没拿到账号里的进度就不算登录；网络出错不影响游戏、不丢本机存档；一局打到一半不换存档、不弹窗；买的晶核一个单号只加一次；一个账号的进度不会传进另一个账号；CLOUD_URL 为空时什么都不做
  * @depends config/cloud.js, systems/save.js
  * @verify tools/test/check-cloud.mjs
  * @evidence pending
  * @completed pending
  */
 import { CLOUD_URL } from '../config/cloud.js';
-import { CORES } from '../config/economy.js';
 import { Save, SAVE_VERSION } from './save.js';
 
 const KEY = 'es.cloud';
 const LOCAL_BACKUP = 'es.save.local'; // 被换掉的本机进度留一份
 const HINT = 'es.cloud.hint'; // 「没登录进度会丢」提醒过了。单独存，不跟着存档换
 const DEVICE_KEYS = ['settings', 'sfx', 'perfHud'];
-const RETRY = 600000;
+const EVERY = 300000;    // 玩的时候多久传一次
+const PAY_EVERY = 30000; // 开过充值网页以后的一刻钟里勤一点，付完很快就能看到
+const PAY_WATCH = 900000;
+const GAP = 10000;       // 切回来、回主界面触发的，至少隔这么久
+const TICK = 15000;
 const TIMEOUT = 15000;
+const KEEPALIVE_MAX = 60000; // 退出时用的 keepalive 请求体最多 64 KB
 
 const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 空间不够：不影响玩 */ } };
@@ -44,8 +50,6 @@ function sumOf(text) {
   }
   return `${text.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
 }
-
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 const total = (o) => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
 
@@ -85,17 +89,23 @@ function payload() {
 class CloudStore {
   constructor() {
     this.enabled = !!CLOUD_URL;
-    // { token, uid, email, rev 云端第几版, sum 上次同步的内容, at 什么时候, day 哪天传过 }；登录失效后 token 没了，其余留着
+    // { token, uid, email, rev 云端第几版, sum 上次同步的内容, at 什么时候 }；登录失效后 token 没了，其余留着
     this.st = (this.enabled && readJson(KEY)) || {};
     this.problem = '';  // 最近一次同步的问题（给账号面板显示），空 = 正常
-    this.asking = null; // 分不出留哪份，等玩家选：{ token, user, cloud }，这时还不算登录
+    this.asking = null; // 分不出留哪份，等玩家选：{ token, user, cloud, synced }。synced = 已经登录着、同步时碰上的；没有就是还不算登录
     this.queue = Promise.resolve();
     this.triedAt = 0;
     this.onChange = null;  // 登录状态 / 同步结果变了（刷新界面）
     this.onReplace = null; // (swap, 提示文字)：main.js 先收掉正在跑的页面，调 swap() 换存档，再回主界面
     this.onGranted = null; // (n)：充值到账给了 n 枚晶核
-    this.noDue = false;     // 查过充值、也没有等付款的了：不用再查
+    this.onAsk = null;     // 同步时分不出留哪份：main.js 打开「留哪份进度」
+    this.payUntil = 0;     // 开过充值网页：到这个时候之前勤一点查
+    this.opened = false;   // 这次打开游戏以后到过主界面了
+    this.later = false;    // 别的设备玩过，但那时不方便换：回主界面再说
+    this.putOff = false;   // 玩家关掉了「留哪份进度」：这次打开游戏不再自己弹
+    this.waiting = false;  // 自己触发的那次还在排队
     this.inRun = () => false; // main.js 填：正在打一局吗（打到一半不换存档）
+    this.atHome = () => true; // main.js 填：停在主界面、没开着弹窗
   }
 
   get signedIn() { return !!this.st.token; }
@@ -118,7 +128,7 @@ class CloudStore {
     if (this.onChange) this.onChange();
   }
 
-  async call(method, path, data, token = this.st.token) {
+  async call(method, path, data, token = this.st.token, keepalive = false) {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), TIMEOUT);
     try {
@@ -126,7 +136,12 @@ class CloudStore {
       if (token) headers.Authorization = `Bearer ${token}`;
       const body = data === undefined ? undefined : JSON.stringify(data);
       if (body !== undefined) headers['Content-Type'] = 'application/json';
-      const res = await fetch(CLOUD_URL + path, { method, headers, body, signal: abort.signal });
+      const send = (more) => fetch(CLOUD_URL + path, { method, headers, body, signal: abort.signal, ...more });
+      let res;
+      if (keepalive && new Blob([body]).size < KEEPALIVE_MAX) { // 应用被划掉也发得出去；老内核不支持就照平常发
+        try { res = await send({ keepalive: true }); } catch (e) { if (abort.signal.aborted) throw e; }
+      }
+      if (!res) res = await send();
       const out = await res.json();
       if (res.status === 401 && token && this.st.token === token) {
         this.st.token = null;
@@ -153,8 +168,8 @@ class CloudStore {
     this.st.rev = rev;
     this.st.sum = sum;
     this.st.at = Date.now();
-    this.st.day = today();
     this.problem = '';
+    this.later = false;
     this.keep();
   }
 
@@ -170,30 +185,88 @@ class CloudStore {
     if (this.onReplace) this.onReplace(swap, text); else swap();
   }
 
-  async push(again = false) {
-    const data = payload();
-    const out = await this.call('PUT', '/v1/save', { base_rev: this.st.rev || 0, data, device: deviceName() });
+  // 和云端对一次。how：'' = 玩家点的；auto = 自己触发的；leave = 切到后台；out = 退出登录
+  async exchange(how = '', tries = 0) {
+    const data = payload(), sum = sumOf(JSON.stringify(data));
+    this.triedAt = Date.now();
+    const out = await this.call('PUT', '/v1/save', { base_rev: this.st.rev || 0, data, device: deviceName() }, this.st.token, how === 'leave');
     if (out.ok) {
-      this.synced(out.save.rev, sumOf(JSON.stringify(data)));
+      this.synced(out.save.rev, sum);
+      this.take(out.granted, sum);
       return out;
     }
-    if (out.error === 'conflict' && !again) { // 别的设备传过，或者服务器用旧备份恢复过：以本机为准，从云端那一版接着传
-      this.st.rev = out.save.rev;
-      return this.push(true);
+    if (out.error !== 'conflict' || tries > 1) return this.fail(out.error === 'older_game' ? { ...out, message: '云端进度来自更新的版本，请先更新游戏' } : out);
+    // 别的设备传过，或者服务器用旧备份恢复过
+    const cloud = out.save, who = this.dirty ? compareSaves(Save.data, cloud.data) : -1;
+    if (who === 0 || who === 1) { // 留本机的：从云端那一版接着传
+      this.st.rev = cloud.rev;
+      return this.exchange(how, tries + 1);
     }
-    return this.fail(out.error === 'older_game' ? { ...out, message: '云端进度来自更新的版本，请先更新游戏' } : out);
+    if (how === 'out') return who === null ? { ok: false, message: '另一台设备上有不一样的进度，先点「立即同步」选一份' } : { ok: true }; // 云端的更多，本机这份反正要清掉
+    if (how === 'leave' || (how === 'auto' && !this.atHome()) || this.inRun()) { this.later = true; return { ok: false, error: 'later', message: '另一台设备玩过，回到主界面再同步' }; }
+    if (who === null) return this.ask(cloud, how);
+    write(LOCAL_BACKUP, Save.data);
+    this.replace(cloud.data, '已换成另一台设备上的进度', () => this.synced(cloud.rev, sumOf(JSON.stringify(payload()))));
+    return { ok: true, kept: 'cloud' };
   }
 
-  // 有变化就传（账号面板的「立即同步」）
+  // 分不出留哪份：打开面板让玩家选。玩家点的由面板自己接着显示，自己触发的由 main.js 打开
+  ask(cloud, how) {
+    if (how === 'auto' && this.putOff) return this.fail({ ok: false, error: 'choose', message: '另一台设备上有不一样的进度，点「立即同步」选一份' });
+    this.asking = { token: this.st.token, user: { id: this.st.uid, email: this.st.email }, cloud, synced: true };
+    if (how === 'auto' && this.onAsk) this.onAsk();
+    return { ok: false, error: 'choose', message: '' };
+  }
+
+  // 买的晶核：服务器说这份里还差哪几笔，照着加（记在存档的 topups 里，一个单号只加一次）
+  take(granted, sum) {
+    const same = sumOf(JSON.stringify(payload())) === sum;
+    let n = 0;
+    for (const [no, k] of Object.entries(granted || {})) n += Save.grantTopup(no, k);
+    if (!n) return;
+    if (same) { this.st.sum = sumOf(JSON.stringify(payload())); this.keep(); } // 云端那份也加了，两边还是一样的
+    if (this.onGranted) this.onGranted(n);
+  }
+
+  // 账号面板的「立即同步」
   now() {
-    return this.run(() => (!this.signedIn ? null : this.dirty ? this.push() : { ok: true }));
+    this.putOff = false;
+    return this.run(() => (this.signedIn ? this.exchange() : null));
   }
 
-  // 每次到主界面调：今天还没传过就传
-  daily() {
-    if (!this.signedIn || this.st.day === today() || Date.now() - this.triedAt < RETRY) return null;
-    this.triedAt = Date.now();
-    return this.now();
+  // 自己触发的：定时、切回来、回主界面
+  auto() {
+    if (!this.signedIn || this.waiting || this.asking) return null;
+    this.waiting = true;
+    return this.run(async () => {
+      this.waiting = false;
+      return this.signedIn && !this.asking ? this.exchange('auto') : null;
+    });
+  }
+
+  // 切到后台或退出：有没传的就传。没传到也不丢，本机还有，下次打开再传
+  leave() {
+    return this.run(() => (this.signedIn && this.dirty ? this.exchange('leave') : null));
+  }
+
+  get paying() { return Date.now() < this.payUntil; }
+
+  // 每次到主界面调：这次打开游戏第一次来、有放着没处理的、刚充过值，才对一次
+  arrive() {
+    if (this.opened && !this.later && !(this.paying && Date.now() - this.triedAt >= GAP)) return null;
+    this.opened = true;
+    return this.auto();
+  }
+
+  // main.js 开机调一次
+  start() {
+    if (!this.enabled) return;
+    // 挂在 window 上：正在打的那一局先记进存档（GameScene 挂在 document 上），再传
+    window.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.leave();
+      else if (this.opened && (this.later || Date.now() - this.triedAt >= GAP)) this.auto();
+    });
+    setInterval(() => { if (this.opened && !document.hidden && Date.now() - this.triedAt >= (this.paying ? PAY_EVERY : EVERY)) this.auto(); }, TICK);
   }
 
   // ---- 账号 ----
@@ -217,8 +290,8 @@ class CloudStore {
         Object.assign(this.st, { token, email: user.email });
         this.problem = '';
         this.keep();
-        if (this.dirty) await this.push(); // 没传上去也算登录成功，到主界面会再试；原因写在 problem 里
-        return { ok: true };
+        const sent = await this.exchange(); // 没传上去也算登录成功，之后会再试；原因写在 problem 里
+        return sent.error === 'choose' ? sent : { ok: true, kept: sent.kept };
       }
       if (cloud.rev && cloud.save_version > SAVE_VERSION) return { ok: false, error: 'older_game', message: '账号里的进度来自更新的版本，请先更新游戏再登录' };
       if (before) { // 登录失效后换了另一个账号：本机现在的进度是上一个账号的，不能算到这个账号头上
@@ -236,6 +309,8 @@ class CloudStore {
 
   // 登录成立，留这一份：local 本机的（从云端那一版接着传）/ cloud 账号里的（账号是空的 = 新档）
   async enter(token, user, cloud, keep) {
+    this.opened = true;
+    this.putOff = false;
     this.st = { token, uid: user.id, email: user.email, rev: cloud.rev };
     this.problem = '';
     this.asking = null;
@@ -246,7 +321,7 @@ class CloudStore {
     }
     if (keep === 'cloud') this.replace(null, '');
     this.keep();
-    const sent = await this.push(); // 没传上去也算登录成功，到主界面会再试；原因写在 problem 里
+    const sent = await this.exchange(); // 没传上去也算登录成功，之后会再试；原因写在 problem 里
     return { ok: true, kept: sent.ok && cloud.rev && keep === 'local' ? 'local' : undefined };
   }
 
@@ -260,11 +335,16 @@ class CloudStore {
     });
   }
 
-  // 没选就关掉：不算登录，两份都不动
+  // 没选就关掉：登录时不算登录；同步时先各玩各的，两份都不动
   dropChoice() {
     const a = this.asking;
     if (!a) return;
     this.asking = null;
+    if (a.synced) {
+      this.putOff = true;
+      this.fail({ message: '另一台设备上有不一样的进度，点「立即同步」选一份' });
+      return;
+    }
     this.run(() => this.call('POST', '/v1/logout', {}, a.token));
   }
 
@@ -272,34 +352,14 @@ class CloudStore {
   async topupUrl() {
     const out = await this.call('POST', '/v1/ticket', {});
     if (!out.ok) return out;
-    this.noDue = false; // 回来要再查一次
+    this.payUntil = Date.now() + PAY_WATCH;
     return { ok: true, url: `${CLOUD_URL}/topup#${out.ticket}` };
-  }
-
-  // 查充值：付过款的每个单号给一次晶核（记在存档里，换设备跟着存档走），给了就马上传一次。
-  // 打开游戏后第一次到主界面查一次；开过充值网页以后，每次切回游戏、回主界面都查，查到为止
-  collect(force = false) {
-    if (!this.signedIn || (this.noDue && !force)) return null;
-    return this.run(async () => {
-      if (!this.signedIn || this.inRun()) return null;
-      const uid = this.st.uid, out = await this.call('GET', '/v1/topup');
-      if (!out.ok || this.st.uid !== uid || this.inRun()) return null;
-      let n = 0;
-      // 给多少晶核听服务器的（买的时候网页上写的数，退掉的已经减了）；服务器没给这个数才自己按比例算
-      for (const t of out.topups || []) if (t.status === 'done') n += Save.grantTopup(t.no, Number.isInteger(t.cores) ? t.cores : Math.floor(((t.amount - (t.refunded || 0)) / 100) * CORES.perYuan));
-      this.noDue = !(out.topups || []).some((t) => t.status === 'unpaid'); // 还有没付完的：下次再看
-      if (n) {
-        if (this.onGranted) this.onGranted(n);
-        await this.push();
-      }
-      return n;
-    });
   }
 
   signOut() {
     return this.run(async () => {
       if (this.dirty) {
-        const out = await this.push();
+        const out = await this.exchange('out');
         if (!out.ok && out.error !== 'older_game') return { ok: false, message: `进度还没传上去，先不能退出：${out.message}` };
       }
       await this.call('POST', '/v1/logout', {});

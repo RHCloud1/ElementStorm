@@ -48,7 +48,7 @@ const PASS = (label, auto) => `<input name="password" type="password" autocomple
 const CODE = '<div class="row"><input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" maxlength="6" required><button type="button" data-do="code">发送验证码</button></div>';
 const LINK = (to, label) => `<button type="button" data-go="${to}">${label}</button>`;
 const NOTE = '<p>账号里和这台设备上都有进度时，留打得多的那份；分不出来会让你选。</p>';
-const NEW = '<p>注册后，这台设备上的进度会存到账号里，以后每天自动存一次。</p>';
+const NEW = '<p>注册后，这台设备上的进度会存到账号里，以后边玩边自动存。</p>';
 
 export const TOPUP_NOTE = `1 元 = ${CORES.perYuan} 晶核`;
 
@@ -100,12 +100,13 @@ function show(name) {
   clearTimeout(typingOff);
   root.classList.remove('typing');
   const v = VIEWS[name];
-  root.innerHTML = `<form novalidate><h2>${v.title}</h2>${v.body}<div class="msg"></div><button class="main">${v.go}</button><div class="links">${v.links || ''}${LINK('close', v.close || '关闭')}</div></form>`;
+  root.innerHTML = `<form novalidate><h2>${v.title}</h2>${v.body}<div class="msg"></div><button class="main">${v.go}</button><div class="links">${v.links || ''}${LINK('close', name === 'choice' && Cloud.asking.synced ? '以后再选' : v.close || '关闭')}</div></form>`;
   if ($('[name=email]')) $('[name=email]').value = email;
   tick();
   if (name === 'choice') {
     const c = Cloud.asking.cloud;
     picked = '';
+    if (Cloud.asking.synced) $('p').textContent = '另一台设备也玩过。两份各有多少，选一份接着玩，另一份会被换掉。';
     $('.main').disabled = true;
     describe($('[data-pick=local]'), '这台设备上的', Save.data);
     describe($('[data-pick=cloud]'), '账号里的', c.data, [`存上去：${hhmm(c.updated_at * 1000)}${c.device ? `，${c.device}` : ''}`]);
@@ -157,10 +158,14 @@ async function sendCode() {
 
 async function submit() {
   if (view === 'hint') { show('register'); return; }
-  if (view === 'choice') { entered(await wait('请稍等…', () => Cloud.choose(picked))); return; }
+  if (view === 'choice') {
+    const again = Cloud.asking && Cloud.asking.synced, out = await wait('请稍等…', () => Cloud.choose(picked));
+    if (again && out && out.ok) leave(out.kept === 'cloud' ? '' : Cloud.problem ? `进度还没存上去，会自动再试\n${Cloud.problem}` : '留的是这台设备上的进度'); else entered(out);
+    return;
+  }
   if (view === 'me') {
     const out = await wait('正在同步…', () => Cloud.now());
-    if (out && out.ok) leave('进度已同步');
+    if (out && out.error === 'choose') { if (root) show('choice'); else Cloud.dropChoice(); } else if (out && out.ok) leave(out.kept === 'cloud' ? '' : '进度已同步');
     return;
   }
   const v = VIEWS[view];
@@ -300,6 +305,6 @@ export const AccountPanel = {
     if (!root || view !== 'me') return;
     if (!Cloud.signedIn) { show('login'); return; }
     $('.who').textContent = Cloud.email;
-    $('.state').textContent = Cloud.problem ? `还没同步：${Cloud.problem}` : Cloud.syncedAt ? `上次同步：${hhmm(Cloud.syncedAt)}。每天自动存一次；卸载或换手机之前，先点一下「立即同步」` : '还没同步';
+    $('.state').textContent = Cloud.problem ? `还没同步：${Cloud.problem}` : Cloud.syncedAt ? `上次同步：${hhmm(Cloud.syncedAt)}。玩的时候每 5 分钟存一次，退出时也存；卸载之前先点一下「立即同步」` : '还没同步';
   },
 };

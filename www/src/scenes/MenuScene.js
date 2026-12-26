@@ -76,12 +76,11 @@ export class MenuScene extends Phaser.Scene {
     if (energyShort) this.showEnergyShort(energyShort);
   }
 
-  // 到了主界面（标题收起以后）：账号的提醒、每天一次的上传都从这里开始；quiet = 已经有别的弹窗，这次不弹
+  // 到了主界面（标题收起以后）：账号的提醒、打开游戏后的第一次同步都从这里开始；quiet = 已经有别的弹窗，这次不弹
   arrive(quiet = false) {
     this.showNote();
     if (!quiet) AccountPanel.arrive();
-    Cloud.daily();
-    Cloud.collect();
+    Cloud.arrive();
   }
 
   // 充值到账（main.js）
