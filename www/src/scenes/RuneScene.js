@@ -1,11 +1,12 @@
 /**
  * 元素核心页（ES-RUNE-01，规则在 config/runes.js、systems/runes.js）：主界面左边进来。
- *   上面三个位置 = 带着的三枚（要不同元素）；中间写选中那一关今天先来哪类怪、怕哪几种元素；下面背包，能按元素筛，绿三角 = 比带着的同元素那枚好。
+ *   上面三个位置 = 带着的三枚（要不同元素）；中间写选中那一关今天先来哪类怪、怕哪几种元素；下面背包，能按元素筛，绿三角 = 比带着的同元素那枚好（只数现在用得上的词缀）。
  *   点一枚开详情：每条词缀几档（◆ 越多越好）、重洗要几枚碎片、和带着的比高多少分、带上 / 卸下、分解（要再点一次确认）。
  *   三个位置满了又没有同元素的，先选换下哪一枚；重洗完新旧两条摆在一起让玩家挑，不挑就是留原来的。
  *   背包满了以后再得到的在「待领取」里（底下中间那个按钮切过去看，T-123），腾出空位再收；详情里能上锁，锁上的不会被分解。
  *   一键分解先列出哪几档各几枚、各得多少碎片，再确认；「以后掉到就分解」默认不开。
- * 测试脚本：s.slots / s.cells（[{ rune, box }]）、s.filters、s.junkBtn、s.detail（{ rune, lines, main, scrap }）、s.swap、s.choice（{ old, line, keep, take }）、s.waitBtn、s.tidy（{ go, autos, plan }）、s.detail.lock。
+ *   词缀现在用不上的写明原因（伤害到顶 / 主角不是它），和带着的比实际差多少；重洗之前先列能洗出什么（T-124）。
+ * 测试脚本：s.slots / s.cells（[{ rune, box }]）、s.filters、s.junkBtn、s.detail（{ rune, lines, main, scrap }）、s.swap、s.choice（{ old, line, keep, take }）、s.waitBtn、s.tidy（{ go, autos, plan }）、s.detail.lock、s.detail.diff、s.wash（{ go, rolls }）、s.choice.againBtn。
  * @module M08
  * @feature ES-RUNE-01.b
  * @owner Claude（主要开发者，直接推 main）
@@ -19,7 +20,7 @@
 import { GAME_WIDTH as W, FONT } from '../config/game.js';
 import { CSS } from '../config/palette.js';
 import { INTEL, intelFor } from '../config/intel.js';
-import { RUNE, RUNE_ELEMENTS, elOf, tierOf, runeName, scoreOf, lineText, valueOf } from '../config/runes.js';
+import { RUNE, RUNE_ELEMENTS, elOf, tierOf, runeName, scoreOf, lineText, valueOf, lineKind, lineNum } from '../config/runes.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Sound } from '../systems/sound.js';
@@ -66,7 +67,7 @@ export class RuneScene extends Phaser.Scene {
   }
 
   create() {
-    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
+    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, wash: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
     this.newFrom = Runes.data().seen; // 这次进来之前没看过的，格子上点个红点
     Runes.markSeen();
     pageBackdrop(this);
@@ -82,6 +83,7 @@ export class RuneScene extends Phaser.Scene {
   back() {
     if (this.matDialog) this.matDialog.close();
     else if (this.tidy) this.closeTidy();
+    else if (this.wash) this.closeWash();
     else if (this.choice) this.choice.keep();
     else if (this.layer) this.close();
     else if (this.tab === 'wait') this.showTab('bag');
@@ -171,7 +173,7 @@ export class RuneScene extends Phaser.Scene {
   }
 
   cell(r, x, y) {
-    const c = this.put(this.add.container(x, y)), rival = Runes.rival(r), better = rival && scoreOf(r) > scoreOf(rival);
+    const c = this.put(this.add.container(x, y)), rival = Runes.rival(r), better = rival && Runes.worth(r) > Runes.worth(rival);
     const bg = panel(this, 124, 114, 0x0f1836, 0.96, 14).setStrokeStyle(2, tierOf(r).color, 0.75);
     c.add([bg, this.add.image(0, -13, runeTex(this, r.el, r.q)).setDisplaySize(80, 80), text(this, 0, 41, `${scoreOf(r)} 分`, 19, '#e8eefc', true).setOrigin(0.5)]);
     if (better) { const g = this.add.graphics(); g.fillStyle(0x0a1226, 1).fillTriangle(34, -26, 60, -26, 47, -51).fillStyle(0x7df08c, 1).fillTriangle(38, -29, 56, -29, 47, -46); c.add(g); }
@@ -217,7 +219,8 @@ export class RuneScene extends Phaser.Scene {
     this.close();
     const inBag = !!Runes.get(r.id), guard = Runes.guard(r);
     const on = Runes.isOn(r.id), rival = on ? null : Runes.rival(r), full = !on && !rival && Runes.equipped().length >= RUNE.slots, el = elOf(r.el);
-    const h = 180 + r.l.length * 68 + (rival ? 54 + Math.ceil(rival.l.length / 2) * 32 : 0) + 230;
+    const diff = rival ? Runes.compare(r, rival) : [];
+    const h = 180 + r.l.length * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
     this.still = still;
     const { layer, cx, top } = dialogFrame(this, h, '', { color: tierOf(r).color });
     this.still = false;
@@ -241,21 +244,24 @@ export class RuneScene extends Phaser.Scene {
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {
       const row = panel(this, 624, 60, 0x18213f, 0.95, 12).setStrokeStyle(1, 0x55618a, 0.5).setPosition(cx, y);
-      const words = [row, pips(this, L + 12, y, ln[1], 8), fit(text(this, L + 66, y, lineText(r.el, ln), 23, '#f2f5ff').setOrigin(0, 0.5), 386)];
+      const why = Runes.real(r.el, ln).why;
+      const words = [row, pips(this, L + 12, y, ln[1], 8), fit(text(this, L + 66, why ? y - 11 : y, lineText(r.el, ln), 23, why ? '#aab4cc' : '#f2f5ff').setOrigin(0, 0.5), 386)];
+      if (why) words.push(fit(text(this, L + 66, y + 15, why, 18, BAD).setOrigin(0, 0.5), 386));
       if (!inBag) { layer.add(words); y += 68; return null; } // 待领取的先收进背包才能洗
       const b = darkButton(this, cx + 234, y, 140, 48, '重洗', { size: 20, color: can ? GOLD : 0x7080a4 });
       b.label.setX(-34);
       b.add([this.add.image(12, 0, shardTex(this, r.el)).setDisplaySize(28, 28).setAlpha(can ? 1 : 0.5), text(this, 28, 0, String(cost), 20, cssOf(can ? GOLD : 0x7080a4), true).setOrigin(0, 0.5)]);
       b.setInteractive({ useHandCursor: true });
-      tapper(b, () => this.reroll(r, i));
+      tapper(b, () => this.openWash(r, i));
       layer.add([...words, b]);
       y += 68;
       return b;
     });
     if (rival) {
       y += 2;
-      layer.add(text(this, L, y, `现在带着：${runeName(rival)}　${scoreOf(rival)} 分`, 21, cssOf(tierOf(rival).color), true).setOrigin(0, 0.5));
-      rival.l.forEach((ln, i) => layer.add([pips(this, L + 8 + (i % 2) * 306, y + 34 + Math.floor(i / 2) * 32, ln[1], 5), fit(text(this, L + 44 + (i % 2) * 306, y + 34 + Math.floor(i / 2) * 32, lineText(rival.el, ln, true), 19, '#c3cee4').setOrigin(0, 0.5), 250)]));
+      layer.add(fit(text(this, L, y, `换下${runeName(rival)}（${scoreOf(rival)} 分），实际变化：`, 21, cssOf(tierOf(rival).color), true).setOrigin(0, 0.5), 600));
+      diff.forEach((d, i) => layer.add(fit(text(this, L + 8 + (i % 2) * 306, y + 34 + Math.floor(i / 2) * 32, `${lineKind(r.el, d.key)} ${lineNum(d.key, d.a)} → ${lineNum(d.key, d.b)}`, 19, d.b > d.a ? GOOD : d.b < d.a ? BAD : '#c3cee4').setOrigin(0, 0.5), 292)));
+      if (!diff.length) layer.add(text(this, L + 8, y + 34, '两枚现在都没有用得上的词缀', 19, '#c3cee4').setOrigin(0, 0.5));
     }
     const by = top + h - 138;
     const main = goldButton(this, on ? cx : cx + 104, by, 380, 88, !inBag ? '收进背包' : on ? '卸下' : rival ? '换上这枚' : '带上', { size: 34 });
@@ -285,11 +291,11 @@ export class RuneScene extends Phaser.Scene {
       layer.add(scrap);
     }
     closeText(this, layer, cx, top + h - 50, () => this.close());
-    this.detail = { rune: r, lines, main, scrap, rival, lock };
+    this.detail = { rune: r, lines, main, scrap, rival, lock, diff };
   }
 
   close() {
-    for (const k of ['choice', 'swap']) if (this[k]) { this[k].layer.destroy(); this[k] = null; }
+    for (const k of ['choice', 'swap', 'wash']) if (this[k]) { this[k].layer.destroy(); this[k] = null; }
     if (this.layer) this.layer.destroy();
     this.layer = this.detail = null;
   }
@@ -359,13 +365,40 @@ export class RuneScene extends Phaser.Scene {
   }
 
   // ---- 重洗：先扣碎片，新旧两条让玩家挑 ----
+  // 重洗之前：先看能洗出哪几种、哪些洗出来也用不上、要花多少
+  openWash(r, i) {
+    if (this.wash || this.choice) return;
+    Sound.play('pick');
+    const cost = Runes.costOf(r), have = Save.shards(r.el), rolls = Runes.rolls(r, i), rows = Math.ceil(rolls.length / 2);
+    const h = 330 + rows * 62, { layer, cx, top } = dialogFrame(this, h, '重洗这一条');
+    layer.add(fit(text(this, cx, top + 104, `现在：${lineText(r.el, r.l[i])}`, 23, '#f2f5ff').setOrigin(0.5), 600));
+    layer.add(text(this, cx, top + 140, '会洗出下面其中一种，洗完再决定要不要', 20, '#aebbd4').setOrigin(0.5));
+    rolls.forEach((x, k) => {
+      const x0 = cx - 306 + (k % 2) * 312, y = top + 192 + Math.floor(k / 2) * 62, n = x.steps.map((v) => lineNum(x.key, v).replace('%', ''));
+      layer.add([fit(text(this, x0, y - 11, lineKind(r.el, x.key), 22, x.why ? '#8d98b6' : '#f2f5ff', true).setOrigin(0, 0.5), 296),
+        fit(text(this, x0, y + 15, `${n.join(' / ')}${x.key === 'hp' ? '' : '%'}${x.why ? `　${x.why}` : ''}`, 18, x.why ? BAD : '#c3cee4').setOrigin(0, 0.5), 296)]);
+    });
+    const go = goldButton(this, cx, top + h - 124, 380, 80, `重洗　花 ${cost} 碎片`, { size: 29 });
+    go.setInteractive({ useHandCursor: true });
+    tapper(go, () => { this.closeWash(); this.reroll(r, i); });
+    layer.add(go);
+    if (have < cost) go.setAlpha(0.75);
+    closeText(this, layer, cx, top + h - 46, () => this.closeWash());
+    this.wash = { layer, go, rolls };
+  }
+
+  closeWash() {
+    if (this.wash) this.wash.layer.destroy();
+    this.wash = null;
+  }
+
   reroll(r, i) {
     if (this.choice) return;
     const line = Runes.reroll(r.id, i);
     if (!line) { buyMats(this, r.el, { shard: Runes.costOf(r) - Save.shards(r.el) }, () => { this.render(); this.open(r, true); }); return; } // 碎片不够：用晶核补
     Sound.play('coin');
     const old = r.l[i];
-    const { layer, cx, top } = dialogFrame(this, 470, '洗出了新的一条');
+    const { layer, cx, top } = dialogFrame(this, 540, '洗出了新的一条');
     const end = (take) => {
       if (take) Runes.keep(r.id, i, line);
       this.choice = (this.choice.layer.destroy(), null);
@@ -374,7 +407,9 @@ export class RuneScene extends Phaser.Scene {
     };
     const row = (y, name, ln, color, label, take) => {
       const c = this.add.container(cx, y), bg = panel(this, 616, 116, take ? 0x20305a : 0x18213f, 1, 16).setStrokeStyle(2, color, 0.95);
-      c.add([bg, text(this, -286, -28, name, 21, cssOf(color), true).setOrigin(0, 0.5), pips(this, -276, 20, ln[1], 8), fit(text(this, -222, 20, lineText(r.el, ln), 24, '#f2f5ff', true).setOrigin(0, 0.5), 356)]);
+      c.add([bg, text(this, -286, -28, name, 21, cssOf(color), true).setOrigin(0, 0.5), pips(this, -276, 16, ln[1], 8), fit(text(this, -222, 16, lineText(r.el, ln), 24, '#f2f5ff', true).setOrigin(0, 0.5), 356)]);
+      const why = Runes.real(r.el, ln).why;
+      if (why) c.add(fit(text(this, -222, 42, why, 17, BAD).setOrigin(0, 0.5), 356));
       const b = darkButton(this, 224, 0, 142, 72, label, { size: 25, color });
       b.setInteractive({ useHandCursor: true });
       tapper(b, () => end(take));
@@ -383,6 +418,11 @@ export class RuneScene extends Phaser.Scene {
     };
     const oldBtn = row(top + 160, '原来的', old, 0x9fb0d8, '留这条', false), newBtn = row(top + 296, '新的', line, GOLD, '用这条', true);
     layer.add(text(this, cx, top + 404, `花了 ${Runes.costOf(r)} 枚${elOf(r.el).name}碎片，还有 ${Save.shards(r.el)} 枚`, 20, '#aebbd4').setOrigin(0.5));
-    this.choice = { layer, old, line, oldBtn, newBtn, keep: () => end(false), take: () => end(true) };
+    // 留原来的，马上再洗一次：不用退回去再点
+    const againBtn = darkButton(this, cx, top + 474, 420, 66, `都不要，再洗一次　${Runes.costOf(r)} 碎片`, { size: 23, color: 0x9fc3ff });
+    againBtn.setInteractive({ useHandCursor: true });
+    tapper(againBtn, () => { end(false); this.reroll(r, i); });
+    layer.add(againBtn);
+    this.choice = { layer, old, line, oldBtn, newBtn, againBtn, keep: () => end(false), take: () => end(true) };
   }
 }

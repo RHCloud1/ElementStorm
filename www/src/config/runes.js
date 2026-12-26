@@ -76,6 +76,12 @@ export const scoreOf = (r) => r.l.reduce((n, [, s]) => n + s, 0) * 10;
 export function valueOf(el, [key, step]) {
   return (key === 'trait' ? TRAIT[el][1] : LINES[key].v)[step - 1];
 }
+// 对比、重洗预告用（T-124）：词缀叫什么、数怎么写
+const KIND = { dmg: '伤害', card: '更容易抽到', main: '主角按钮冷却', hp: '生命', guard: '受伤', speed: '移动速度', xp: '经验' };
+export const lineKind = (el, key) => KIND[key] || TRAIT[el][0];
+export const lineNum = (key, n) => (!n ? '0' : key === 'hp' ? `+${num(n)}` : `${key === 'main' || key === 'guard' ? '−' : '+'}${n}%`);
+// 这一档的核心能洗出来的几档数，例如 [4, 7]（白色洗不出三档）
+export const lineSteps = (el, key, q) => [1, 2, 3].filter((s) => TIERS[q - 1].steps[s - 1] > 0).map((s) => valueOf(el, [key, s]));
 export function lineText(el, line, short = false) {
   return LINES[line[0]][short ? 'short' : 'long'](valueOf(el, line), elOf(el).name, el);
 }

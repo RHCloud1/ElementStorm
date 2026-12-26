@@ -15,7 +15,10 @@
  * @evidence pending
  * @completed pending
  */
-import { RUNE, TIERS, rollRune, rollLine, rollTier, valueOf, lineMod, tierOf } from '../config/runes.js';
+import { RUNE, TIERS, rollRune, rollLine, rollTier, valueOf, lineMod, tierOf, LINE_KEYS, lineSteps, elOf } from '../config/runes.js';
+import { equippedMain } from '../config/mains.js';
+import { WEAPONS } from '../config/weapons.js';
+import { elementOfSkill } from '../config/fusions.js';
 import { studyBonus } from '../config/study.js';
 import { TALENT_LINES } from '../config/talents.js';
 import { rand } from '../core/rng.js';
@@ -140,6 +143,35 @@ export const Runes = {
   },
   // 能一键分解的：背包里的白、绿，受保护的不算
   junk() { return this.data().list.filter((r) => r.q <= 2 && !this.guard(r)); },
+
+  // ---- 真正有多少用（T-124）----
+  // 现在选的主角是哪种元素
+  get hero() { return elementOfSkill(WEAPONS[equippedMain(Save)]); },
+  // 一条词缀写着多少、现在实际多少、为什么少了（why 空 = 全都有用）
+  real(el, line) {
+    const want = valueOf(el, line);
+    if (line[0] === 'dmg') {
+      const n = Math.round(Math.min(want / 100, this.room(el)) * 100);
+      return { want, n, why: n < want ? `伤害到顶了，实际 +${n}%` : '' };
+    }
+    if (line[0] === 'main' && el !== this.hero) return { want, n: 0, why: `现在的主角是${elOf(this.hero).name}，用不上` };
+    return { want, n: want, why: '' };
+  },
+  // 只数有用的词缀，加起来几档（背包里的绿三角按这个比，不按总分）
+  worth(r) { return r.l.reduce((n, ln) => n + (this.real(r.el, ln).n ? ln[1] : 0), 0); },
+  // 把 old 换成 r，每样实际从多少变成多少；两边都是 0 的不列
+  compare(r, old) {
+    const at = (x, key) => { const ln = x.l.find(([k]) => k === key); return ln ? this.real(x.el, ln).n : 0; };
+    return LINE_KEYS.map((key) => ({ key, a: at(old, key), b: at(r, key) })).filter((x) => x.a || x.b);
+  },
+  // 重洗第 i 条能洗出什么：和别的几条不重复；why = 洗出来现在也用不上
+  rolls(r, i) {
+    const have = r.l.filter((_, k) => k !== i).map(([k]) => k);
+    return LINE_KEYS.filter((k) => !have.includes(k)).map((key) => {
+      const last = lineSteps(r.el, key, r.q), x = this.real(r.el, [key, 1]);
+      return { key, steps: last, why: x.n ? '' : key === 'dmg' ? '到顶了' : '主角不是它' };
+    });
+  },
 
   costOf(r) { return tierOf(r).reroll; },
   // 重洗第 i 条：扣碎片，返回新的那一条（要不要由 keep 决定）；碎片不够返回 null、不扣

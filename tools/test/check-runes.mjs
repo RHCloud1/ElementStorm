@@ -146,6 +146,22 @@ try {
   A(U.back === 5 && U.take === 2 && U.full === 60 && U.rest === 3 && U.uniq && U.from && U.scrapWait > 0 && U.waitLeft === 2, `存档读档不丢不重，先来的先收 ${JSON.stringify(U)}`);
   A(U.off && U.auto[0] === 5 && !U.auto[1] && U.auto[2] && U.old.join() === '0,on,0' && U.oldAdd, `自动分解默认关、只管打开的那一档；旧档能用 ${JSON.stringify(U)}`);
 
+  // ---- 真正有多少用（T-124）：到顶 = 0，差一点 = 差的那点；主角按钮那条只有它当主角才算；重洗能洗出什么 ----
+  R.real = await page.evaluate(() => {
+    const N = window.__R, S = window.__S, keep = JSON.stringify([S.data.study, S.data.talents, S.data.lastMain, S.data.runes]), r = {};
+    const at = (el, room) => { N._room = N.room; N.room = () => room; const x = N.real(el, ['dmg', 3]); N.room = N._room; delete N._room; return [x.want, x.n, !!x.why]; };
+    r.dmg = [at('fire', 0), at('fire', 0.04), at('fire', 0.3)];
+    S.data.lastMain = 'laser'; r.main = [N.hero, N.real('light', ['main', 2]).n, N.real('fire', ['main', 2]).n, N.real('fire', ['main', 2]).why];
+    const a = { id: 1, el: 'fire', q: 3, l: [['dmg', 3], ['main', 3], ['hp', 1]] }, b = { id: 2, el: 'fire', q: 2, l: [['hp', 2], ['xp', 1]] };
+    N._room = N.room; N.room = () => 0; r.worth = [N.worth(a), N.worth(b)]; r.cmp = N.compare(a, b).map((x) => [x.key, x.a, x.b].join()); r.rolls = N.rolls(a, 2).map((x) => [x.key, x.steps.length, !!x.why].join()); N.room = N._room; delete N._room;
+    r.white = N.rolls({ el: 'ice', q: 1, l: [['hp', 1]] }, 0).every((x) => x.steps.length === 2);
+    [S.data.study, S.data.talents, S.data.lastMain, S.data.runes] = JSON.parse(keep);
+    return r;
+  });
+  const E = R.real;
+  A(E.dmg.map((x) => x.join()).join(' ') === '10,0,true 10,4,true 10,10,false' && E.main[0] === 'light' && E.main[1] === 9 && E.main[2] === 0 && /光/.test(E.main[3]), `到顶的伤害写实际 0，副系的主角按钮不算 ${JSON.stringify(E)}`);
+  A(E.worth.join() === '1,3' && E.cmp.join(' ') === 'hp,6,4 xp,3,0' && E.rolls.length === 6 && !E.rolls.some((x) => /^(dmg|main)/.test(x)) && E.white, `对比和重洗预告 ${JSON.stringify(E)}`);
+
   // ---- 用：上限、融合平均、各条词缀 ----
   await page.evaluate(() => {
     const N = window.__R, S = window.__S;
@@ -285,19 +301,22 @@ try {
     const p = window.__P, T = window.__T, S = window.__S, c = p.cells.find((x) => x.rune.q >= 3 && x.rune.el !== 'void'), r = c.rune, cost = window.__R.costOf(r), had = S.shards(r.el);
     T(c.box); T(p.detail.lines[1]);
     window.__r = r;
-    return { paid: had - S.shards(r.el) === cost, open: !!p.choice, old: p.choice.old.join(), line: p.choice.line.join() };
+    const w = { free: S.shards(r.el) === had && !p.choice, rolls: p.wash.rolls.map((x) => x.key), others: r.l.filter((_, k) => k !== 1).map(([k]) => k) };
+    p.back(); w.shut = !p.wash && !!p.detail; T(p.detail.lines[1]); T(p.wash.go);
+    return { wash: w, paid: had - S.shards(r.el) === cost, open: !!p.choice, old: p.choice.old.join(), line: p.choice.line.join() };
   });
   await shot('runes-reroll');
   R.reroll2 = await P(() => {
     const p = window.__P, T = window.__T, r = window.__r, S = window.__S, o = {};
     p.back(); o.kept = r.l[1].join(); o.detail = !!p.detail && !p.choice;
-    T(p.detail.lines[1]); const line = p.choice.line.join(); T(p.choice.newBtn); o.took = r.l[1].join() === line;
+    T(p.detail.lines[1]); T(p.wash.go); const cost = window.__R.costOf(r), had = S.shards(r.el), keep0 = r.l[1].join(); if (had < cost) S.addShards({ [r.el]: cost }); const had2 = S.shards(r.el); T(p.choice.againBtn); o.again = had2 - S.shards(r.el) === cost && !!p.choice && r.l[1].join() === keep0;
+    const line = p.choice.line.join(); T(p.choice.newBtn); o.took = r.l[1].join() === line;
     p.back();
-    p.filter = 'void'; p.render(); T(p.cells.find((x) => x.rune.q >= 2).box); const n = S.shards('void'); T(p.detail.lines[0]); o.poor = !p.choice && S.shards('void') === n; o.mat = p.matDialog && p.matDialog.offer.items.map((x) => x.key).join(); p.back(); o.matGone = !p.matDialog && !!p.detail;
+    p.filter = 'void'; p.render(); T(p.cells.find((x) => x.rune.q >= 2).box); const n = S.shards('void'); T(p.detail.lines[0]); T(p.wash.go); o.poor = !p.choice && S.shards('void') === n; o.mat = p.matDialog && p.matDialog.offer.items.map((x) => x.key).join(); p.back(); o.matGone = !p.matDialog && !!p.detail;
     p.back(); T(p.filters[0].box); o.all = p.filter === null && p.cells.length === 20;
     return o;
   });
-  A(R.reroll.paid && R.reroll.open && R.reroll.old !== R.reroll.line && R.reroll2.kept === R.reroll.old && R.reroll2.detail && R.reroll2.took, `重洗先扣、新旧挑一条 ${JSON.stringify([R.reroll, R.reroll2])}`);
+  A(R.reroll.paid && R.reroll.open && R.reroll.old !== R.reroll.line && R.reroll2.kept === R.reroll.old && R.reroll2.detail && R.reroll2.took && R.reroll2.again && R.reroll.wash.free && R.reroll.wash.shut && R.reroll.wash.rolls.length === 8 - R.reroll.wash.others.length && !R.reroll.wash.rolls.some((k) => R.reroll.wash.others.includes(k)), `重洗先扣、新旧挑一条 ${JSON.stringify([R.reroll, R.reroll2])}`);
   A(R.reroll2.poor && R.reroll2.mat === 'shard' && R.reroll2.matGone && R.reroll2.all, `碎片不够不扣；筛选 ${JSON.stringify(R.reroll2)}`);
   // 分解：点两次；一键分解只动没带着的白绿；翻页；返回键回主界面
   R.scrap = await P(() => {
