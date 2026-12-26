@@ -10,7 +10,7 @@ export const ENCOUNTER = {
 };
 
 export const ENCOUNTERS = {
-  altar: { name: '元素祭坛', color: 0x8fe6ff, icon: '坛', points: 2 },
+  altar: { name: '元素祭坛', color: 0x8fe6ff, icon: '坛', points: 2, heal: 0.3 }, // heal：走过去之前共鸣刚好全满了，又没有遗物可给 → 改成回血
   cursed: { name: '诅咒宝箱', color: 0xc792ff, icon: '咒' },
 };
 

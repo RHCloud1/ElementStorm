@@ -5,7 +5,8 @@
  * @feature ES-EVENT-01
  * @owner Claude（主要开发者，直接推 main；设计 / 数值 / 演出 Codex）
  * @status REVIEW
- * @contract 同一时间最多一个事件点；训练场不刷；祭坛给一个已有元素共鸣点；诅咒宝箱给遗物 + 本局诅咒，遗物满了不刷宝箱；
+ * @contract 同一时间最多一个事件点；训练场不刷；祭坛给一个还没满阶的已有元素共鸣点，卡上写的就是实际涨的（T-103）；诅咒宝箱给遗物 + 本局诅咒，遗物满了不刷宝箱；
+ *           共鸣全满改刷宝箱，宝箱也没得给就不刷；走到跟前才满的，改成开宝箱或回血，不会白走一趟；
  *           都可以「离开」不拿；共鸣额外点和诅咒进快照，续局照旧（场上没触发的事件点不存，重新计时）
  * @depends M12/config.encounters, M03/ResonanceSystem.extra, M12/RelicSystem.offer add, M02/UpgradeSystem.curseMods, M08/run-save
  * @verify tools/test/check-encounters.mjs
@@ -16,6 +17,8 @@ import { ENCOUNTER, ENCOUNTERS, CURSES } from '../config/encounters.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { DEPTH, FONT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
+import { RES_DMG_PER_TIER } from '../config/resonance.js';
+import { RELICS } from '../config/relics.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { eventView, eventTrigger } from './event-art/painted.js'; // 事件点的画面（T-093～095）
@@ -60,14 +63,28 @@ export class Encounters {
     this.pointer.update(dt, a);
   }
 
-  // 种类轮换：祭坛 → 宝箱 → 祭坛 …；遗物满了 / 没有可给的遗物就只刷祭坛
-  nextKind() {
+  // 祭坛能给的元素：身上有、还没满阶，点数多的在前，最多三个
+  altarEls() {
+    const res = this.gs.resonance;
+    res.refresh();
+    return Object.keys(res.points).filter((el) => res.room(el) > 0).sort((a, b) => res.points[b] - res.points[a]).slice(0, 3);
+  }
+
+  // 宝箱还有没有遗物可给（不在这里抽，不多消耗逻辑随机）
+  chestOk() {
     const relics = this.gs.relics;
-    const chestOk = relics && !relics.full; // 不在这里抽遗物（不多消耗逻辑随机）
-    return this.count % 2 === 1 && chestOk ? 'cursed' : 'altar';
+    return !!relics && !relics.full && Object.keys(RELICS).some((id) => !relics.has(id)) && this.curses.length < CURSES.length;
+  }
+
+  // 种类轮换：祭坛 → 宝箱 → 祭坛 …；轮到的那种给不出东西就换另一种，两种都给不出 = null（这次不刷）
+  nextKind() {
+    const altar = this.altarEls().length > 0, chest = this.chestOk();
+    if (this.count % 2 === 1) return chest ? 'cursed' : altar ? 'altar' : null;
+    return altar ? 'altar' : chest ? 'cursed' : null;
   }
 
   spawn(kind = this.nextKind(), x, y) {
+    if (!kind) { this.clear(); return null; }
     const p = this.gs.player;
     if (x === undefined) {
       const ang = rand() * Math.PI * 2;
@@ -112,18 +129,23 @@ export class Encounters {
     const gs = this.gs;
     const leave = { kind: 'event', id: 'leave', level: 0, isNew: false, name: '离开', desc: '什么都不拿', color: HEX.uiDim, icon: '走' };
     if (kind === 'altar') {
-      const pts = gs.resonance.points;
-      const els = Object.keys(pts).sort((a, b) => pts[b] - pts[a]).slice(0, 3);
-      const n = ENCOUNTERS.altar.points;
-      const cards = els.map((el) => ({
-        kind: 'event', id: el, level: 0, isNew: false, name: `${elOf(el).name}元素 · 共鸣 +${n}`,
-        desc: `本局${elOf(el).name}元素共鸣点 +${n}（现在 ${pts[el] || 0} 点），同元素技能更容易升到下一阶`, color: elOf(el).color, icon: elOf(el).name,
-      }));
+      const els = this.altarEls();
+      if (!els.length) return this.chestOk() ? this.open('cursed') : this.fullAltar(leave); // 走过来的路上刚好满了
+      const res = gs.resonance;
+      const gain = (el) => Math.min(ENCOUNTERS.altar.points, res.room(el)); // 快满了就只涨到满，卡上写实际涨的
+      const cards = els.map((el) => {
+        const n = gain(el), p = res.points[el], pct = Math.round(n * RES_DMG_PER_TIER * 100);
+        return {
+          kind: 'event', id: el, level: 0, isNew: false, name: `${elOf(el).name}元素 · 共鸣 +${n}`,
+          desc: `${elOf(el).name}共鸣 ${p} → ${p + n}${res.room(el) === n ? '（满）' : ''}，这一局带${elOf(el).name}元素的技能伤害再加 ${pct}%`, color: elOf(el).color, icon: elOf(el).name,
+        };
+      });
       return {
         title: '元素祭坛', subtitle: '选一个元素献上共鸣', cards: [...cards, leave],
         pick: (c) => {
           if (c.id === 'leave') return;
-          const ex = gs.resonance.extra;
+          const ex = gs.resonance.extra, n = gain(c.id);
+          if (!n) return;
           ex[c.id] = (ex[c.id] || 0) + n;
           gs.upgrades.note('event', `祭坛 ${elOf(c.id).name}共鸣 +${n}`);
         },
@@ -147,6 +169,16 @@ export class Encounters {
         this.addCurse(c.id);
         gs.upgrades.note('event', `诅咒「${(CURSES.find((x) => x.id === c.id) || {}).name}」`);
       },
+    };
+  }
+
+  // 共鸣全满、遗物也满了：祭坛改成回血
+  fullAltar(leave) {
+    const gs = this.gs, part = ENCOUNTERS.altar.heal;
+    return {
+      title: '元素祭坛', subtitle: '元素共鸣都满了，祭坛改为治疗',
+      cards: [{ kind: 'event', id: 'heal', level: 0, isNew: false, name: '治疗', desc: `马上回复 ${Math.round(part * 100)}% 生命`, color: HEX.hp, icon: '药' }, leave],
+      pick: (c) => { if (c.id === 'heal') gs.player.heal(gs.player.stats.maxHp * part); },
     };
   }
 

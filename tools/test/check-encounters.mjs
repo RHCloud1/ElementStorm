@@ -1,5 +1,6 @@
 // 随机事件（ES-EVENT-01）：到时间刷事件点（屏幕外有箭头）→ 走进去触发 → 升级界面卡片 → 元素祭坛加共鸣点 / 诅咒宝箱给遗物 + 诅咒；
 // 离开不拿；超时消失；共鸣额外点和诅咒进快照、续局照旧。
+// T-103：满阶的元素不出现、快满的只写实际涨的；全满改开宝箱，宝箱也没得给就不刷；走到跟前才全满 → 宝箱或治疗；存档里超过满阶的点不丢。
 // 用法（CI：tools/test/ci.sh）：node check-encounters.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 import { chromium } from 'playwright';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
@@ -115,6 +116,87 @@ try {
     return { extra: { ...gs.resonance.extra }, curses: gs.encounters.curses.slice(), maxHp: gs.player.stats.maxHp, rate: gs.spawner.rateMul / gs.stage.spawnMul, cd: gs.player.stats.cooldownMul };
   });
   A(R.resume.extra.fire === 2 && R.resume.curses.join() === R.chest.after.curses.join() && R.resume.maxHp === R.chest.after.maxHp && Math.abs(R.resume.rate - R.chest.after.rate) < 1e-9, `续局保留 ${JSON.stringify(R.resume)}`);
+
+  // 5b) T-103：每种情况都有东西可选。set：把某个元素的共鸣点调到 n（用 extra 补）
+  R.t103 = await page.evaluate(async () => {
+    const { snapshot, restore } = await import('./src/systems/run-save.js');
+    const { RELICS } = await import('./src/config/relics.js');
+    const gs = window.__ES.scene.getScene('Game'), en = gs.encounters, res = gs.resonance, out = {};
+    const set = (want) => { res.extra = {}; res.refresh(); for (const [el, n] of Object.entries(want)) res.extra[el] = n - (res.points[el] || 0); res.refresh(); };
+    const ids = (ev) => ev.cards.map((c) => c.id).join();
+    const els = Object.keys(res.points).sort();
+    out.els = els;
+    const [a, ...rest] = els, low = Object.fromEntries(rest.map((el) => [el, 3]));
+    // 单满：满的不出现，别的照样给满 2 点
+    set({ [a]: 6, ...low });
+    let ev = en.open('altar');
+    out.one = { ids: ids(ev), names: ev.cards.map((c) => c.name) };
+    // 5 + 2：只写 +1，也只加 1；说明写到「满」
+    set({ [a]: 5, ...low });
+    ev = en.open('altar');
+    const c5 = ev.cards.find((c) => c.id === a);
+    ev.pick(c5);
+    res.refresh();
+    out.five = { name: c5.name, desc: c5.desc, after: res.points[a], tier: res.tiers[a] };
+    ev.pick(c5); // 同一张再点一次也不会超
+    res.refresh();
+    out.fiveTwice = res.points[a];
+    // 离开：什么都不变
+    set({ [a]: 5, ...low });
+    ev = en.open('altar');
+    const before = JSON.stringify(res.extra);
+    ev.pick(ev.cards.find((c) => c.id === 'leave'));
+    out.leave = JSON.stringify(res.extra) === before;
+    // 续局：点数和能选的一样
+    const snap = JSON.parse(JSON.stringify(snapshot(gs)));
+    const want = ids(en.open('altar'));
+    res.extra = {};
+    restore(gs, snap);
+    out.resume = ids(en.open('altar')) === want;
+    // 老存档超过满阶的点：不出现在祭坛里，点数不丢
+    set({ [a]: 9, ...low });
+    out.over = { ids: ids(en.open('altar')), points: res.points[a], tier: res.tiers[a], saved: en.saveState().extra[a] === res.extra[a] };
+    // 全满：轮到祭坛也改刷宝箱；走到跟前才满的祭坛 = 开宝箱
+    const full = Object.fromEntries(els.map((el) => [el, 6]));
+    set(full);
+    en.count = 0;
+    out.fullKind = en.nextKind();
+    out.fullOpen = en.open('altar').title;
+    // 全满 + 遗物也满：不刷，隔一段再看；走到跟前 = 治疗
+    const owned = gs.relics.owned.slice();
+    for (const id of Object.keys(RELICS)) if (!gs.relics.owned.includes(id)) gs.relics.owned.push(id);
+    out.none = [en.nextKind(), en.spawn(), en.active, en.t >= 70, en.count];
+    ev = en.open('altar');
+    gs.player.hp = gs.player.stats.maxHp * 0.5;
+    ev.pick(ev.cards[0]);
+    out.heal = { ids: ids(ev), hp: Math.round(gs.player.hp / gs.player.stats.maxHp * 100), gold: gs.run.gold };
+    // 遗物满了、共鸣没满：轮到宝箱也给祭坛
+    set(low);
+    en.count = 1;
+    out.noChest = en.nextKind();
+    gs.relics.owned.length = 0;
+    gs.relics.owned.push(...owned);
+    // 三种诅咒都背了：宝箱没有代价可选，不刷
+    const curses = en.curses;
+    en.curses = ['frail', 'swarm', 'dull'];
+    out.allCurses = en.nextKind();
+    en.curses = curses;
+    set({ [a]: 5, ...low });
+    return out;
+  });
+  const T = R.t103, first = T.els[0];
+  A(!T.one.ids.split(',').includes(first) && T.one.ids.split(',').length >= 2 && T.one.names.slice(0, -1).every((n) => n.endsWith('+2')), `单满：不出现 ${JSON.stringify(T.one)}`);
+  A(T.five.name.endsWith('+1') && T.five.desc.includes('5 → 6（满）') && T.five.after === 6 && T.five.tier === 6 && T.fiveTwice === 6, `5+2：写 +1、加 1 ${JSON.stringify(T.five)} ${T.fiveTwice}`);
+  A(T.leave && T.resume, `离开不变、续局一样 ${T.leave} ${T.resume}`);
+  A(!T.over.ids.split(',').includes(first) && T.over.points === 9 && T.over.tier === 6 && T.over.saved, `老存档超过的点不丢 ${JSON.stringify(T.over)}`);
+  A(T.fullKind === 'cursed' && T.fullOpen === '诅咒宝箱', `全满改宝箱 ${T.fullKind} ${T.fullOpen}`);
+  A(T.none[0] === null && T.none[1] === null && T.none[2] === null && T.none[3] && T.none[4] === 0, `都给不出就不刷 ${JSON.stringify(T.none)}`);
+  A(T.heal.ids === 'heal,leave' && T.heal.hp === 80, `走到跟前才全满：治疗 ${JSON.stringify(T.heal)}`);
+  A(T.noChest === 'altar' && T.allCurses === 'altar', `宝箱给不出换祭坛 ${T.noChest} ${T.allCurses}`);
+  await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.encounters.spawn('altar', gs.player.x + 200, gs.player.y); });
+  await trigger();
+  await page.screenshot({ path: `${out}/encounter-altar-cap.png` });
+  await pick("c.id === 'leave'");
 
   // 6) 正常游戏循环里会自己触发（不手动调 update）
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); gs.encounters.spawn('altar', gs.player.x, gs.player.y); });

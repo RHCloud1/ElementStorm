@@ -38,6 +38,9 @@ export class ResonanceSystem {
     return inst.triEl && !base.includes(inst.triEl) ? [...base, inst.triEl] : base; // 三元素终极技（ES-TRI-01）第三个元素也算
   }
 
+  // 还差几点到最高阶（T-103：祭坛只给还能涨的元素，涨多少写多少）
+  room(el) { return Math.max(0, RES_THRESHOLDS[RES_THRESHOLDS.length - 1] - (this.points[el] || 0)); }
+
   signature() {
     let s = this.weapons.kept ? `kept|` : '';
     for (const [k, w] of this.weapons.owned) s += `${k}:${w.fused || ''}:${w.triEl || ''}:${w.awaken || 0}:${w.spec ? 1 : 0}|`;
