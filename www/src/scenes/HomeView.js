@@ -44,7 +44,7 @@ import { formatTime } from '../core/math.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow, calm } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow, calm, smoothStart } from './hub-kit.js';
 
 const CX = W / 2;
 const NAV_H = 184;
@@ -194,6 +194,7 @@ function drawHero(s, box, db) {
 // dir：往哪边翻（1 = 下一关）。旧卡往一边滑走、新卡从另一边滑进来；卡片也可以按住左右划
 export function drawStagePanel(s, dir = 0) {
   const old = s.stageBox;
+  if (dir && !calm()) smoothStart(s);
   if (old && dir && !calm()) {
     s.stageArrows.forEach((a) => a.destroy());
     s.stageCard.disableInteractive();

@@ -20,6 +20,7 @@ import { ShopScene } from './scenes/ShopScene.js';
 import { RuneScene } from './scenes/RuneScene.js';
 import { installSettingsHooks, Settings } from './systems/settings.js';
 import { Cloud } from './systems/cloud.js';
+import { smoothStart } from './scenes/hub-kit.js';
 import { AccountPanel } from './scenes/account-panel.js';
 
 installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
@@ -75,7 +76,6 @@ Cloud.onGranted = (n) => {
 game.events.on('visible', () => Cloud.collect());
 
 // 局外各页之间换页：从夜色淡进来，不是硬切。同一页重画（换角色、招募）不淡；低特效不做。
-// setLagSmooth：新页面第一帧要画很多字，手机上会顿一下；不设的话这一下会把进场动画吃掉一大半，看着像没有动画
 const HUB = ['Menu', 'WeaponSelect', 'CharacterSelect', 'Talent', 'Codex', 'SpecPref', 'Study', 'Shop', 'Rune'];
 game.events.once(Phaser.Core.Events.READY, () => {
   let last = '';
@@ -85,7 +85,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
       const page = k + (k === 'Menu' ? s.view : ''), from = last;
       last = page;
       if (k === 'Game') return;
-      s.tweens.setLagSmooth(50, 16);
+      smoothStart(s);
       if (from && from !== page && Settings.fxMul >= 0.4) s.cameras.main.fadeIn(180, 6, 10, 28);
     });
   }

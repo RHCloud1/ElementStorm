@@ -43,9 +43,23 @@ export function fit(t, width) {
 // 低特效 / 减少动态：不做过渡
 export const calm = () => Settings.fxMul < 0.4;
 
+// 新画面第一帧要画很多字，手机上会顿一下；这一下不算进动画时间，不然动画被吃掉一大半，看着像没有。
+// 只管头三帧：一直开着的话，画面慢的手机上动画会变成慢动作
+export function smoothStart(s) {
+  const tw = s.tweens;
+  tw.setLagSmooth(50, 16);
+  if (s.lagFrames > 0) { s.lagFrames = 3; return; }
+  s.lagFrames = 3;
+  const tick = () => { if (--s.lagFrames > 0) return; s.events.off('postupdate', tick); s.events.off('shutdown', stop); tw.setLagSmooth(500, 33); };
+  const stop = () => { s.lagFrames = 0; s.events.off('postupdate', tick); };
+  s.events.on('postupdate', tick);
+  s.events.once('shutdown', stop);
+}
+
 // 弹窗出现：淡入 + 往上浮一点
 export function popIn(s, layer) {
   if (calm()) return;
+  smoothStart(s);
   layer.setAlpha(0).setY(20);
   s.tweens.add({ targets: layer, alpha: 1, y: 0, duration: 170, ease: 'Cubic.easeOut' });
 }

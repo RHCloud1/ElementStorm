@@ -33,6 +33,8 @@ const go = async (key, data = {}) => {
   await until(() => window.__made);
 };
 const home = async () => { await go('Menu'); await page.waitForTimeout(500); };
+// 动画都停了：只剩一张卡，停在正中（CI 上画面慢，不能按固定时间等）
+const still = () => page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.stageCard.x === 0 && m.stageCard.alpha === 1 && m.homeGroups.stage.length === 1; }, null, { timeout: 5000, polling: 30 });
 const drag = async (dx) => {
   const p = await P(() => { const t = window.__ES.scene.getScene('Menu').stageCard.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
   const send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === null ? [] : [{ x, y: p.y, id: 1 }] });
@@ -40,8 +42,8 @@ const drag = async (dx) => {
   for (let i = 1; i <= 5; i++) { await send('touchMove', p.x + (dx * i) / 5); await page.waitForTimeout(25); }
   if (dx < -60) await shot('swipe');
   await send('touchEnd', null);
-  await page.waitForTimeout(500);
-  return P(() => { const m = window.__ES.scene.getScene('Menu'); return { sel: m.sel, x: Math.round(m.stageCard.x), alpha: m.stageCard.alpha, boxes: m.homeGroups.stage.length, view: m.view }; });
+  await still().catch(() => {});
+  return P(() => { const m = window.__ES.scene.getScene('Menu'); if (!m.homeGroups) return { view: m.view }; return { sel: m.sel, x: Math.round(m.stageCard.x), alpha: m.stageCard.alpha, boxes: m.homeGroups.stage.length, view: m.view }; });
 };
 
 try {
@@ -66,11 +68,11 @@ try {
   A(R.flip.sel === R.flip.n + 1 && R.flip.x === 200 && R.flip.boxes === 2, `翻关卡：新卡从右边进来 ${JSON.stringify(R.flip)}`);
   // 动画还没完又连翻两下
   await P(() => { const m = window.__ES.scene.getScene('Menu'); m.selectStage(m.sel + 1); m.selectStage(m.sel - 1); });
-  await page.waitForTimeout(600);
+  await still().catch(() => {});
   R.flipped = await P(() => { const m = window.__ES.scene.getScene('Menu'); return [m.stageCard.x, m.stageCard.alpha, m.homeGroups.stage.length]; });
   A(R.flipped.join() === '0,1,1', `连翻以后只剩一张、停在正中 ${R.flipped}`);
   await P(() => window.__ES.scene.getScene('Menu').selectStage(3));
-  await page.waitForTimeout(400);
+  await still();
   R.left = await drag(-90);
   A(R.left.sel === 4 && R.left.x === 0 && R.left.alpha === 1 && R.left.boxes === 1 && R.left.view === 'home', `往左划翻下一关，不会点进全部关卡 ${JSON.stringify(R.left)}`);
   R.right = await drag(90);
@@ -78,7 +80,7 @@ try {
   R.little = await drag(-20);
   A(R.little.sel === 3 && R.little.x === 0 && R.little.view === 'home', `划一点点弹回来 ${JSON.stringify(R.little)}`);
   await P(() => window.__ES.scene.getScene('Menu').selectStage(1));
-  await page.waitForTimeout(400);
+  await still();
   R.edge = await drag(90);
   A(R.edge.sel === 1 && R.edge.x === 0, `第 1 关往右划没有上一关 ${JSON.stringify(R.edge)}`);
   await drag(0);
@@ -87,7 +89,7 @@ try {
 
   // ---- 弹窗 ----
   R.open = await P(() => { const m = window.__ES.scene.getScene('Menu'); m.openFarm(); const l = m.settingsLayer; window.__L = l; return [l.alpha, l.y]; });
-  await page.waitForTimeout(350);
+  await until(() => window.__L.alpha === 1 && window.__L.y === 0);
   R.opened = await P(() => [window.__L.alpha, window.__L.y]);
   A(R.open.join() === '0,20' && R.opened.join() === '1,0', `弹窗浮上来 ${JSON.stringify([R.open, R.opened])}`);
 
@@ -101,18 +103,18 @@ try {
   await page.waitForTimeout(260);
   await shot('claim');
   A(R.claim.now > R.claim.had && R.claim.alpha === 1 && R.claim.y === 0 && R.claim.fresh && !R.claim.old && R.claim.extra >= 12, `领材料原地刷新、碎片飞过去 ${JSON.stringify(R.claim)}`);
-  await page.waitForTimeout(1300);
+  await until(() => { const m = window.__ES.scene.getScene('Menu'); return !m.children.list.some((o) => o.depth === 125) && m.farmRows.flatMap((r) => r.counts).every(([el, t]) => t.text.endsWith(' ' + window.__S.shards(el))); });
   R.count = await P(() => { const m = window.__ES.scene.getScene('Menu'), t = m.farmRows.flatMap((r) => r.counts).filter(([el]) => el === window.__el).map(([, t]) => t.text); return { t, want: String(window.__S.shards(window.__el)), fly: m.children.list.filter((o) => o.depth === 125).length }; });
   A(R.count.t.length && R.count.t.every((x) => x.endsWith(' ' + R.count.want)) && !R.count.fly, `碎片数字滚到位、飞的东西清干净 ${JSON.stringify(R.count)}`);
   R.close = await P(() => { const m = window.__ES.scene.getScene('Menu'), l = m.settingsLayer; window.__L = l; m.closeSettings(); const live = []; const walk = (o) => { if (o.input && o.input.enabled) live.push(o.type); if (o.list) o.list.forEach(walk); }; walk(l); return { gone: m.settingsLayer === null, live: live.length }; });
-  await page.waitForTimeout(300);
+  await until(() => !window.__L.active);
   A(R.close.gone && !R.close.live && !(await P(() => window.__L.active)), `关掉马上不挡点击，淡出后删掉 ${JSON.stringify(R.close)}`);
 
   // ---- 领任务奖励 ----
   R.quest = await P(() => { const m = window.__ES.scene.getScene('Menu'); m.openQuests(); const g = window.__S.gold; window.__T(m.questAll); return { got: window.__S.gold - g, alpha: m.settingsLayer.alpha }; });
   await page.waitForTimeout(260);
   await shot('quest');
-  await page.waitForTimeout(1200);
+  await until(() => window.__ES.scene.getScene('Menu').questPurse.text === String(window.__S.gold));
   R.purse = await P(() => { const m = window.__ES.scene.getScene('Menu'); return [m.questPurse.text, String(window.__S.gold)]; });
   A(R.quest.got > 0 && R.quest.alpha === 1 && R.purse[0] === R.purse[1], `任务奖励 ${JSON.stringify([R.quest, R.purse])}`);
   await P(() => window.__ES.scene.getScene('Menu').closeSettings());

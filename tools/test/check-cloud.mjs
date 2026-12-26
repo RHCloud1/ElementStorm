@@ -144,14 +144,14 @@ async function device(name, { cloud = true, save = null, shot = false, app = fal
   };
   // 去商城点「去充值」
   d.shopPay = async () => {
-    await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Shop'));
+    await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Shop'); });
     await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Shop'); return s.sys.isActive() && s.payBtn && s.payBtn.active; }, null, { timeout: 10000, polling: 50 });
     await page.waitForTimeout(900); // 刚进页面的点按不算
     if (d.shot) await page.screenshot({ path: `${out}/cloud-shop.png` });
     const p = await page.evaluate(() => { const t = window.__ES.scene.getScene('Shop').payBtn.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
     await d.press(p);
   };
-  d.toMenu = async () => { await page.evaluate(() => window.__ES.scene.getScene('Shop').scene.start('Menu')); await d.home(); };
+  d.toMenu = async () => { await page.evaluate(() => { window.__ES.scene.getScene('Shop').scene.start('Menu'); }); await d.home(); };
   d.go = (label) => page.click(`#es-account button:text-is("${label}")`);
   d.type = async (name, value) => { await page.click(`#es-account [name=${name}]`); await page.fill(`#es-account [name=${name}]`, ''); await page.keyboard.type(value); };
   d.msg = async (re) => { try { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#es-account')?.textContent || ''), re, { timeout: 8000, polling: 50 }); return true; } catch (e) { errs.push(`${name}：面板上没出现「${re}」，现在是「${await page.evaluate(() => document.querySelector('#es-account')?.textContent)}」`); return false; } };
@@ -180,7 +180,7 @@ try {
   A(!plain.hinted, '没填地址时不提醒登录');
   await plain.back({ day: true });
   A(!S.log.length, '没填地址时不该发请求');
-  await plain.page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Shop'));
+  await plain.page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Shop'); }); // 不能把 start 的返回值传出来：那是整个游戏
   await plain.page.waitForFunction(() => window.__ES.scene.getScene('Shop').cards?.length, null, { timeout: 10000, polling: 50 });
   A(await plain.page.evaluate(() => !window.__ES.scene.getScene('Shop').payBtn), '没填地址时商城没有充值');
   await plain.close();
