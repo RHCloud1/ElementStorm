@@ -1,6 +1,7 @@
 /**
  * 账号面板（ES-CLOUD-01）：登录 / 验证码登录 / 注册 / 忘记密码 / 已登录，还有第一次的「没登录进度会丢」提醒、分不出哪份进度多时让玩家选。
  * 要打字，所以是盖在画面上的网页表单，不是 Phaser 画的。
+ * 登录成功、同步成功就自己收起来，结果由主界面说一声；没成才留着写原因（负责人 2026-12-26：登录后不用再弹「立即同步」，点了也要能自己关）。
  * 靠上放，手机键盘弹出来也挡不住输入框。规则都在 systems/cloud.js，这里只管填表和显示结果。
  * @module M12
  * @feature ES-CLOUD-01.ui
@@ -140,7 +141,7 @@ async function submit() {
   if (view === 'choice') { entered(await wait('请稍等…', () => Cloud.choose(picked))); return; }
   if (view === 'me') {
     const out = await wait('正在同步…', () => Cloud.now());
-    if (out && out.ok) AccountPanel.refresh();
+    if (out && out.ok) leave('进度已同步');
     return;
   }
   const v = VIEWS[view];
@@ -159,11 +160,18 @@ async function submit() {
   if (out && out.error === 'choose') { if (root) show('choice'); else Cloud.dropChoice(); } else entered(out);
 }
 
-// 登录成了：留的是本机那份要说一声（换成账号里的由主界面说）
+// 办成了：收起面板，让主界面说一声
+function leave(text) {
+  AccountPanel.close();
+  if (text && AccountPanel.onNote) AccountPanel.onNote(text);
+}
+
+// 登录成了：进度在登录时已经比过、存好了，不用玩家再点什么（换成账号里的那句由 systems/cloud.js 留话）
 function entered(out) {
-  if (!out || !out.ok || !root) return;
-  show('me');
-  if (out.kept === 'local') say('这台设备上的进度留下了，已存到账号里');
+  if (!out || !out.ok) return;
+  if (out.kept === 'cloud') leave('');
+  else if (Cloud.problem) leave(`已登录，进度还没存上去，会自动再试\n${Cloud.problem}`);
+  else leave(out.kept === 'local' ? '已登录，留的是这台设备上的进度' : '已登录，进度已存到账号里');
 }
 
 async function signOut() {
@@ -172,6 +180,8 @@ async function signOut() {
 }
 
 export const AccountPanel = {
+  onNote: null, // main.js 填：在主界面说一句话
+
   get isOpen() { return !!root; },
 
   // 到了主界面：第一次来还没登录 → 提醒一次

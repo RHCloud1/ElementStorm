@@ -57,6 +57,12 @@ Cloud.onChange = () => {
   const m = game.scene.getScene('Menu');
   if (m && m.sys.isActive() && m.view === 'home') m.refreshAccount();
 };
+AccountPanel.onNote = (text) => {
+  if (Cloud.inRun()) return; // 等回复的时候已经开打了：不留到打完再说
+  game.registry.set('hub-note', text);
+  const m = game.scene.getScene('Menu');
+  if (m && m.sys.isActive() && m.view === 'home') m.showNote(); // 主界面正在重开：它出来时自己会说
+};
 Cloud.inRun = () => { const s = game.scene.getScene('Game'); return !!s && s.sys.settings.status >= Phaser.Scenes.START && s.sys.settings.status < Phaser.Scenes.SHUTDOWN; };
 
 // 安卓返回键（android/…/MainActivity.java 调用）：返回 true = 游戏处理了；false = 外壳把 App 切到后台

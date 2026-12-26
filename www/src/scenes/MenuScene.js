@@ -82,7 +82,7 @@ export class MenuScene extends Phaser.Scene {
     Cloud.daily();
   }
 
-  // 存档刚换成账号里的（main.js 留的话）：到主界面说一声
+  // 登录、同步的结果，存档刚换成账号里的（main.js 留的话）：到主界面说一声
   showNote() {
     const note = this.registry.get('hub-note');
     if (!note) return;

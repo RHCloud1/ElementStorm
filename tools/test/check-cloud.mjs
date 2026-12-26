@@ -2,6 +2,7 @@
 //   没填地址    没有入口，不发请求
 //   注册        发验证码（倒计时）、填错提示、注册成功 → 本机进度传上去；画质 / 音效不上传
 //   第一次提醒  没登录到主界面弹一次，之后不再弹；没填地址的包不弹
+//   登录成功    面板自己收起来，主界面说一声结果，不再出现「立即同步」；手动点「立即同步」成功了也收起来，没成就留着写原因
 //   登录        两份比一比留多的（通关、养成、玩了多久），画质留本机的；分不出 → 选一份，两种都试，关掉 = 不登录、两份都不动；
 //               换账号登录不串进度；没拿到账号里的进度不算登录
 //   每天一次    当天第一次到主界面才传，同一天不再传；没传上去隔 10 分钟再试；点「立即同步」马上传
@@ -135,6 +136,8 @@ async function device(name, { cloud = true, save = null, shot = false } = {}) {
   d.go = (label) => page.click(`#es-account button:text-is("${label}")`);
   d.type = async (name, value) => { await page.click(`#es-account [name=${name}]`); await page.fill(`#es-account [name=${name}]`, ''); await page.keyboard.type(value); };
   d.msg = async (re) => { try { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#es-account')?.textContent || ''), re, { timeout: 8000, polling: 50 }); return true; } catch (e) { errs.push(`${name}：面板上没出现「${re}」，现在是「${await page.evaluate(() => document.querySelector('#es-account')?.textContent)}」`); return false; } };
+  // 办成了：面板自己收起来，主界面说了这句话（那句话只留 1.8 秒，两样一起等）
+  d.done = async (re) => { try { await page.waitForFunction((s) => !window.__P.isOpen && new RegExp(s).test(window.__ES.scene.getScene('Menu').toastT?.text || ''), re, { timeout: 8000, polling: 50 }); return true; } catch (e) { errs.push(`${name}：面板没收起来或主界面没说「${re}」，面板「${await page.evaluate(() => document.querySelector('#es-account')?.textContent)}」，主界面「${await page.evaluate(() => window.__ES.scene.getScene('Menu').toastT?.text)}」`); return false; } };
   d.fits = async (what) => {
     const r = await page.evaluate(() => { const f = document.querySelector('#es-account form').getBoundingClientRect(); return { l: f.left, r: innerWidth - f.right, t: f.top, b: innerHeight - f.bottom, wide: [...document.querySelectorAll('#es-account button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent) }; });
     A(r.l >= 0 && r.r >= 0 && r.t >= 0 && r.b >= 0 && !r.wide.length, `${what}：面板出屏或按钮文字放不下 ${JSON.stringify(r)}`);
@@ -186,6 +189,9 @@ try {
   await a.fits('register');
   await a.type('code', '123456');
   await a.go('注册并登录');
+  await a.done('进度已存到账号里');
+  await a.page.screenshot({ path: `${out}/cloud-signed-in.png` });
+  await a.tapAccount();
   await a.msg('上次同步');
   await a.fits('me');
   const id = S.users['wasd@example.com'].id;
@@ -212,8 +218,20 @@ try {
   await a.go('立即同步');
   await a.page.waitForFunction(() => !window.__C.dirty, null, { timeout: 8000, polling: 50 });
   eq([puts('a') - n0, S.saves[id].data.gold], [2, 1501], '立即同步');
+  await a.done('进度已同步');
+  await a.tapAccount();
   A(await a.shows('每天自动存一次'), '账号页写清多久存一次');
-  await a.go('关闭');
+  S.down = true; // 没传上去：不关，写原因
+  await a.gold(1502);
+  await a.go('立即同步');
+  await a.msg('连不上服务器');
+  A((await a.state()).panel, '没同步成：面板留着');
+  S.down = false;
+  await a.go('立即同步');
+  await a.done('进度已同步');
+  eq(S.saves[id].data.gold, 1502, '再点一次就传上去');
+  await a.gold(1501);
+  eq(await a.now(), { ok: true }, '改回 1501');
 
   // 别的设备登录：两份一样多，用账号里的；自己的画质不变；换掉的留一份
   const b = await device('b', { save: seed(42, { unlocked: 2, settings: { fx: 'mid', shake: true, numbers: true } }) });
@@ -231,14 +249,11 @@ try {
   eq([st.signedIn, st.gold, S.saves[id].data.gold], [false, 42, 1501], '没拿到账号里的进度：不算登录，两边都没动');
   S.noSave = false;
   await b.go('登录');
-  await b.msg('上次同步');
+  await b.done('已换成账号里的进度');
   await b.home();
-  const note = await b.page.evaluate(() => window.__ES.scene.getScene('Menu').toastT?.text || '');
-  A(/已换成账号里的进度/.test(note), `换了要说一声，得到「${note}」`);
   st = await b.state();
   eq([st.gold, st.disk, st.unlocked, st.fx], [1501, 1501, 3, 'mid'], '登录后换成账号里的进度，画质留本机的');
   eq(await b.page.evaluate(() => JSON.parse(localStorage.getItem('es.save.local')).gold), 42, '换掉的本机进度留一份');
-  await b.page.evaluate(() => window.__P.close());
 
   // 两台都登录着：b 传过，a 正打到一半 → 不打断、不换；a 再传就以 a 的为准；b 重开也不换
   await b.gold(2000);
@@ -265,8 +280,8 @@ try {
   // 打过一局之后还能打 W A S D 和空格
   await a.tapAccount();
   await a.go('立即同步');
-  await a.msg('上次同步');
-  await a.page.evaluate(() => { window.__P.close(); window.__C.st.token = null; window.__C.keep(); });
+  await a.done('进度已同步');
+  await a.page.evaluate(() => { window.__C.st.token = null; window.__C.keep(); });
   await a.tapAccount();
   await a.msg('登录已失效');
   await a.type('password', 'wasd WASD');
@@ -279,9 +294,8 @@ try {
   eq(await a.now(), null, '失效时不上传');
   await a.type('password', 'password1');
   await a.go('登录');
-  await a.msg('上次同步');
+  await a.done('进度已存到账号里');
   eq([S.saves[id].data.gold, (await a.state()).gold], [2100, 2100], '重新登录后补传，本机进度没丢');
-  await a.page.evaluate(() => window.__P.close());
 
   // 服务器那边把登录作废（改过密码）
   delete S.tokens[await a.page.evaluate(() => window.__C.st.token)];
@@ -372,10 +386,10 @@ try {
   const won = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, { time: 300, kills: 900, cleared: true, stars: 2 }]));
   const local = (data) => b.page.evaluate((data) => { window.__S.replace(data, ['settings', 'sfx', 'perfHud']); window.__C.onChange(); }, data);
   const login = async () => { await b.tapAccount(); await b.type('email', 'wasd@example.com'); await b.type('password', 'password1'); await b.go('登录'); };
-  const out1 = async () => { await b.go('退出登录'); await b.msg('忘记密码'); await b.home(); await b.page.evaluate(() => window.__P.close()); };
+  const out1 = async () => { await b.home(); await b.tapAccount(); await b.go('退出登录'); await b.msg('忘记密码'); await b.home(); await b.page.evaluate(() => window.__P.close()); };
   await local(seed(777, { best: won(3) }));
   await login();
-  await b.msg('这台设备上的进度留下了');
+  await b.done('留的是这台设备上的进度');
   eq([S.saves[id].data.gold, (await b.state()).gold, (await b.state()).signedIn], [777, 777, true], '本机多：留本机的');
   await out1();
 
@@ -395,7 +409,7 @@ try {
   await b.msg('留哪份进度');
   await b.page.click('#es-account [data-pick=local]');
   await b.go('就留这份');
-  await b.msg('这台设备上的进度留下了');
+  await b.done('留的是这台设备上的进度');
   eq([(await b.state()).gold, S.saves[id].data.gold], [888, 888], '选本机的：账号里换成本机的');
   await out1();
 
@@ -405,7 +419,7 @@ try {
   await b.msg('留哪份进度');
   await b.page.click('#es-account [data-pick=cloud]');
   await b.go('就留这份');
-  await b.msg('上次同步');
+  await b.done('已换成账号里的进度');
   await b.home();
   eq([(await b.state()).gold, S.saves[id].data.gold, await b.page.evaluate(() => JSON.parse(localStorage.getItem('es.save.local')).gold)], [888, 888, 999], '选账号里的：本机换掉，留一份');
   await out1();
@@ -424,7 +438,9 @@ try {
   await b.type('email', 'two@example.com');
   await b.type('code', '123456');
   await b.go('登录');
-  await b.msg('上次同步');
+  await b.done('已登录|已换成');
+  await b.home();
+  await b.tapAccount();
   await b.go('退出登录');
   await b.msg('忘记密码');
   await b.go('忘记密码');
