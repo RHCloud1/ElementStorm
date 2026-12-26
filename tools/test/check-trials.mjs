@@ -18,7 +18,7 @@ const menu = async () => {
 const play = async (data) => {
   await menu();
   await page.evaluate((data) => { window.__ES.scene.getScene('Menu').scene.start('Game', data); }, data);
-  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.weapons && g.run && g.run.time < 2; }, null, { timeout: 30000, polling: 50 });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return (g?.sys.isActive() || g?.sys.isPaused()) && g.weapons && g.run && g.run.time < 2; }, null, { timeout: 30000, polling: 50 }); // 训练场一进去就停在技能面板
   return page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); return { trials: g.run.trials || null, pace: g.xp.pace }; });
 };
 // 按真的手指点一下弹窗里的某个对象：等弹窗完全出来（画面慢时，没出来的弹窗点不到，会点到后面的主界面）
