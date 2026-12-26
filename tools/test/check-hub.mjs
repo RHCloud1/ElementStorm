@@ -46,6 +46,8 @@ const tapOn = async (scene, expr) => {
 const up = (k) => page.waitForFunction((k) => window.__ES.scene.isActive(k), k, { timeout: 15000, polling: 50 });
 const settle = () => page.waitForTimeout(420); // 进场动画
 const home = async () => { await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.view === 'home' && m.homeGroups; }, null, { timeout: 15000, polling: 50 }); await settle(); };
+// 弹窗完全出来了（CI 上画面慢，不能按固定时间等）
+const popped = () => page.waitForFunction(() => { const l = window.__ES.scene.getScene('Menu').settingsLayer; return l && l.alpha === 1 && l.y === 0; }, null, { timeout: 8000, polling: 30 });
 const shot = (n) => page.screenshot({ path: `${out}/hub-${n}.png` });
 const menu = () => page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); return { active: m.sys.isActive(), view: m.view, sel: m.sel, panel: !!m.settingsLayer, confirm: !!m.confirmLayer, energy: !!m.energyDialog, toast: m.toastT ? m.toastT.text : '', game: window.__ES.scene.isActive('Game') }; });
 const back = () => page.evaluate(() => window.__esBack());
@@ -148,25 +150,25 @@ try {
 
   // 弹窗：无尽、每日、灾变、设置（音效开关真的切）
   await tapOn('Menu', 's.navBtns.endless');
-  await page.waitForTimeout(200);
+  await popped();
   await shot('endless');
   await checkPanel('无尽面板');
   await back();
   await tapOn('Menu', 's.sideBtns.daily');
-  await page.waitForTimeout(150);
+  await popped();
   await shot('daily');
   await back();
   await tapOn('Menu', 's.sideBtns.farm');
-  await page.waitForTimeout(150);
+  await popped();
   await shot('farm');
   await checkPanel('今日材料');
   await back();
   await tapOn('Menu', 's.sideBtns.calamity');
-  await page.waitForTimeout(150);
+  await popped();
   await shot('calamity');
   await back();
   await tapOn('Menu', 's.gearBtn');
-  await page.waitForTimeout(150);
+  await popped();
   await tapOn('Menu', 's.settingsRow.sfx');
   R.sfx = await page.evaluate(() => window.__S.data.sfx);
   await shot('settings');

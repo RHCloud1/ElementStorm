@@ -60,7 +60,7 @@ export function smoothStart(s) {
 export function popIn(s, layer) {
   if (calm()) return;
   smoothStart(s);
-  layer.setAlpha(0).setY(20);
+  layer.setAlpha(0.02).setY(20); // 不能从 0 开始：全透明的东西点不到，头一两帧会点穿到后面的页面
   s.tweens.add({ targets: layer, alpha: 1, y: 0, duration: 170, ease: 'Cubic.easeOut' });
 }
 

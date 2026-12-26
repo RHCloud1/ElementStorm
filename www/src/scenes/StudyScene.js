@@ -221,7 +221,7 @@ export class StudyScene extends Phaser.Scene {
     if (fill) { ok.setInteractive({ useHandCursor: true }); this.press(ok, () => buyMats(this, el, gaps, () => { this.render(); this.select(el); })); }
     close.setInteractive({ useHandCursor: true });
     this.press(close, () => this.closeDetail());
-    if (fade && !calm()) { for (const o of L) o.setAlpha(0); this.tweens.add({ targets: L.slice(), alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
+    if (fade && !calm()) { for (const o of L) o.setAlpha(0.02); this.tweens.add({ targets: L.slice(), alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
     return d;
   }
 

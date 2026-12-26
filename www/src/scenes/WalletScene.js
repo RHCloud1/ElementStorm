@@ -94,7 +94,7 @@ export class WalletScene extends Phaser.Scene {
     // 面板底板量完内容再建，depth 40 在正文 / 按钮（41）下面
     layer.push(panel(this, W, H, 0x101830, 1, 22).setStrokeStyle(2, color, 1).setPosition(cx, top + H / 2).setDepth(40));
     text.setY(top + PAD);
-    if (!calm()) { for (const o of layer) o.setAlpha(0); this.tweens.add({ targets: layer, alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
+    if (!calm()) { for (const o of layer) o.setAlpha(0.02); this.tweens.add({ targets: layer, alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
     let y = top + PAD + text.displayHeight + TEXT_GAP;
     for (const b of btns) { b.setY(y + b.height / 2); y += b.height + GAP; }
     const rect = (l, t, w, h) => ({ top: Math.round(t), bottom: Math.round(t + h), left: Math.round(l), right: Math.round(l + w) });
