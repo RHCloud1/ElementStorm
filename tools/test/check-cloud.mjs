@@ -583,6 +583,7 @@ try {
   const local = (data) => b.page.evaluate((data) => { window.__S.replace(data, ['settings', 'sfx', 'perfHud']); window.__C.onChange(); }, data);
   const login = async () => { await b.tapAccount(); await b.type('email', 'wasd@example.com'); await b.type('password', 'password1'); await b.go('登录'); };
   const out1 = async () => { await b.home(); await b.tapAccount(); await b.go('退出登录'); await b.msg('忘记密码'); await b.home(); await b.page.evaluate(() => window.__P.close()); };
+  Object.assign(S.saves[id], { data: { ...S.saves[id].data, played: 0 }, sent: '' }); // 前面那几段给它记了很多游玩时间，这里只比通关和研修
   await local(seed(777, { best: won(3) }));
   await login();
   await b.done('留的是这台设备上的进度');
