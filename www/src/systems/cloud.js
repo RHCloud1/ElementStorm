@@ -285,7 +285,7 @@ class CloudStore {
       const uid = this.st.uid, out = await this.call('GET', '/v1/topup');
       if (!out.ok || this.st.uid !== uid || this.inRun()) return null;
       let n = 0;
-      for (const t of out.topups || []) if (['pending', 'waiting', 'done'].includes(t.status)) n += Save.grantTopup(t.no, Math.floor(((t.amount - (t.refunded || 0)) / 100) * CORES.perYuan));
+      for (const t of out.topups || []) if (['paid', 'pending', 'waiting', 'done'].includes(t.status)) n += Save.grantTopup(t.no, Math.floor(((t.amount - (t.refunded || 0)) / 100) * CORES.perYuan));
       this.noDue = !(out.topups || []).some((t) => t.status === 'unpaid'); // 还有没付完的：下次再看
       if (n) {
         if (this.onGranted) this.onGranted(n);

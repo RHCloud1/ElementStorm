@@ -194,6 +194,17 @@ try {
   await a.page.screenshot({ path: `${out}/cloud-home.png` });
   await a.tapAccount();
   await a.fits('login');
+  const gap = () => a.page.evaluate(() => { const f = document.querySelector('#es-account form').getBoundingClientRect(); return { top: Math.round(f.top), bottom: Math.round(innerHeight - f.bottom) }; });
+  const g0 = await gap();
+  A(Math.abs(g0.top - g0.bottom) <= 2 && g0.top > 60, `登录面板在正中间 ${JSON.stringify(g0)}`);
+  A(!/余额/.test(await a.page.evaluate(() => document.querySelector('#es-account').textContent)), '面板不提余额');
+  await a.page.click('#es-account [name=email]');
+  await a.page.waitForTimeout(260);
+  const g1 = await gap();
+  A(g1.top < 50, `打字时移到上面，不被键盘挡住 ${JSON.stringify(g1)}`);
+  await a.page.evaluate(() => document.activeElement.blur());
+  await a.page.waitForTimeout(650);
+  eq(await gap(), g0, '打完字回到中间');
   await a.go('注册账号');
   await a.go('发送验证码');
   await a.msg('请填写正确的邮箱');
@@ -216,6 +227,7 @@ try {
   await a.tapAccount();
   await a.msg('上次同步');
   await a.fits('me');
+  A(await a.shows('1 元 = 10 晶核') && !(await a.shows('余额')), '充值只写给多少晶核');
   const id = S.users['wasd@example.com'].id;
   eq([S.saves[id].rev, S.saves[id].data.gold, S.saves[id].data.unlocked], [1, 1111, 3], '注册后本机进度传上去');
   A(!('settings' in S.saves[id].data) && !('sfx' in S.saves[id].data), '画质 / 音效不上传');

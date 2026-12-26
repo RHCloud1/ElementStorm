@@ -2,7 +2,7 @@
  * 账号面板（ES-CLOUD-01）：登录 / 验证码登录 / 注册 / 忘记密码 / 已登录，还有第一次的「没登录进度会丢」提醒、分不出哪份进度多时让玩家选。
  * 要打字，所以是盖在画面上的网页表单，不是 Phaser 画的。
  * 登录成功、同步成功就自己收起来，结果由主界面说一声；没成才留着写原因（负责人 2026-12-26：登录后不用再弹「立即同步」，点了也要能自己关）。
- * 靠上放，手机键盘弹出来也挡不住输入框。规则都在 systems/cloud.js，这里只管填表和显示结果。
+ * 平时在正中间；手机上点了输入框就移到上面，键盘弹出来也挡不住，打完字再回中间（负责人 2026-12-26：整个太靠上，底下是空的）。规则都在 systems/cloud.js，这里只管填表和显示结果。
  * @module M12
  * @feature ES-CLOUD-01.ui
  * @owner Claude（主要开发者，直接推 main）
@@ -19,8 +19,10 @@ import { Cloud, progressOf } from '../systems/cloud.js';
 import { Save } from '../systems/save.js';
 
 const CSS_TEXT = `
-#es-account{position:fixed;inset:0;z-index:10;display:flex;justify-content:center;align-items:flex-start;padding:max(5vh,env(safe-area-inset-top)) 16px 16px;box-sizing:border-box;background:rgba(5,8,20,.84);overflow:auto;touch-action:pan-y;font-family:${FONT}}
-#es-account form{width:100%;max-width:340px;box-sizing:border-box;padding:18px;border:1.5px solid #f0cd8a;border-radius:14px;background:#101830;color:#e8eefc}
+#es-account{position:fixed;inset:0;z-index:10;display:flex;justify-content:center;align-items:flex-start;padding:max(16px,env(safe-area-inset-top)) 16px 16px;box-sizing:border-box;background:rgba(5,8,20,.84);overflow:auto;touch-action:pan-y;font-family:${FONT}}
+#es-account.typing{padding-top:max(5vh,env(safe-area-inset-top))}
+#es-account form{margin:auto;width:100%;max-width:340px;box-sizing:border-box;padding:18px;border:1.5px solid #f0cd8a;border-radius:14px;background:#101830;color:#e8eefc}
+#es-account.typing form{margin:0 auto}
 #es-account h2{margin:0 0 14px;font-size:20px;text-align:center;color:#f0c060}
 #es-account input{width:100%;box-sizing:border-box;height:44px;margin:0 0 10px;padding:0 12px;border:1px solid #3a4a78;border-radius:9px;background:#0a1226;color:#fff;font:16px ${FONT};outline:none;user-select:text;-webkit-user-select:text}
 #es-account input:focus{border-color:#8fe6ff}
@@ -83,8 +85,20 @@ function say(text, bad = false) {
   m.className = bad ? 'msg bad' : 'msg';
 }
 
+// 打字时移到上面，平时在正中间；换位置时滑过去
+let typingOff = 0;
+function typing(on) {
+  clearTimeout(typingOff);
+  if (!root || root.classList.contains('typing') === on) return;
+  const form = $('form'), y = form.getBoundingClientRect().top;
+  root.classList.toggle('typing', on);
+  if (form.animate) form.animate([{ transform: `translateY(${y - form.getBoundingClientRect().top}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+}
+
 function show(name) {
   view = name;
+  clearTimeout(typingOff);
+  root.classList.remove('typing');
   const v = VIEWS[name];
   root.innerHTML = `<form novalidate><h2>${v.title}</h2>${v.body}<div class="msg"></div><button class="main">${v.go}</button><div class="links">${v.links || ''}${LINK('close', v.close || '关闭')}</div></form>`;
   if ($('[name=email]')) $('[name=email]').value = email;
@@ -234,6 +248,11 @@ export const AccountPanel = {
     for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchcancel', 'wheel']) root.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
     root.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     root.addEventListener('input', (e) => { if (e.target.name === 'email') email = e.target.value.trim(); });
+    if (matchMedia('(pointer: coarse)').matches) { // 有屏幕键盘的才移
+      root.addEventListener('focusin', (e) => { if (e.target.tagName === 'INPUT') typing(true); });
+      // 等一下再回中间：点按钮会先让输入框失去焦点，马上移走就点空了
+      root.addEventListener('focusout', () => { clearTimeout(typingOff); typingOff = setTimeout(() => { if (root && !(document.activeElement && document.activeElement.tagName === 'INPUT')) typing(false); }, 300); });
+    }
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -270,6 +289,7 @@ export const AccountPanel = {
     if (!root) return;
     if (view === 'choice' && !busy) Cloud.dropChoice();
     clearInterval(this.timer);
+    clearTimeout(typingOff);
     root.remove();
     root = null;
     view = '';
