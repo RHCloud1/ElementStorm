@@ -117,18 +117,34 @@ try {
   A(B.keepOn === 0 && B.bag === 5 && B.gain === 20 && B.fire === 50 && !B.gone, `带着的不分解；蓝色分解给 20 枚 ${JSON.stringify(B)}`);
   A(B.poor === null && B.same2 === 'speed,3' && B.line && B.wind === 15 && B.before === 'speed,3' && B.after && B.left.join() === 'fire,ice' && B.saved === 4, `碎片不够不扣；重洗扣 10、选了才换 ${JSON.stringify(B)}`);
 
-  // 背包满了：分解没带着的最差一枚（评分最低、最早的）
+  // 背包满了（T-123）：新的放进待领取，一枚不拆；腾出空位才收得进来；锁上的、带着的分解不了；自动分解默认关，打开才管白 / 白绿
   R.full = await page.evaluate(() => {
     const N = window.__R, C = window.__C, keep = JSON.stringify(N.data()), sh = JSON.stringify(window.__S.data.shards);
     while (N.data().list.length < C.RUNE.bag) N.add({ el: 'earth', q: 2, l: [['dmg', 1], ['hp', 2]] });
-    const bad = N.data().list.find((x) => !N.isOn(x.id) && C.scoreOf(x) === 10).id;
-    const one = N.add({ el: 'void', q: 5, l: [['dmg', 3], ['trait', 3], ['card', 2], ['hp', 3], ['xp', 2]] });
-    const two = N.add({ el: 'light', q: 1, l: [['hp', 1]] });
-    const r = { n: N.data().list.length, worst: one.scrap.rune.id === bad, give: one.scrap.n, kept: !!N.get(one.rune.id), self: two.scrap.n, on: N.equipped().length };
+    const ids = N.data().list.map((x) => x.id).join(), shards = JSON.stringify(window.__S.data.shards), r = {};
+    const got = [5, 1, 3, 1, 2].map((q, i) => N.add({ el: ['void', 'light', 'fire', 'light', 'water'][i], q, l: [['hp', 1]] }));
+    r.wait = got.every((x) => x.wait && !x.scrap) && N.waiting.length === 5; r.same = N.data().list.map((x) => x.id).join() === ids && JSON.stringify(window.__S.data.shards) === shards; r.note = N.waitNote(); r.fresh = N.fresh();
+    r.none = N.take();                                                                      // 没有空位
+    const free = N.data().list.filter((x) => !N.isOn(x.id)).slice(0, 3).map((x) => x.id);
+    r.lock = N.lock(free[0]); r.plan = N.preview([...free, free[1], N.data().on[0], 99999]).list.length; r.junk = N.junk().some((x) => x.id === free[0]);
+    N.scrap(free); r.left = N.data().list.length; r.kept = !!N.get(free[0]);
+    // 存下来再读回来：一枚不丢、编号不重
+    const back = JSON.parse(JSON.stringify(N.data())); window.__S.data.runes = back; r.back = N.waiting.length;
+    r.take = N.take(); r.full = N.data().list.length; r.rest = N.waiting.length;
+    const all = [...N.data().list, ...N.waiting].map((x) => x.id); r.uniq = new Set(all).size === all.length;
+    r.from = N.waiting.map((x) => x.id).join() === got.slice(2).map((x) => x.rune.id).join(); // 先来的先收
+    const w = N.waiting[0]; r.scrapWait = N.scrap([w.id]); r.waitLeft = N.waiting.length;
+    r.off = !N.data().auto; N.setAuto(1); const a1 = N.add({ el: 'fire', q: 1, l: [['hp', 1]] }), a2 = N.add({ el: 'fire', q: 2, l: [['hp', 1], ['xp', 1]] }); r.auto = [!!a1.scrap && a1.scrap.n, !!a2.scrap, a2.wait];
+    // 旧档：没有 wait / auto / lock 这些字段
+    window.__S.data.runes = { list: [{ id: 1, el: 'fire', q: 1, l: [['hp', 1]] }], on: [1], next: 2, seen: 1 }; r.old = [N.waiting.length, N.guard(N.get(1)), N.junk().length]; const o1 = N.add({ el: 'ice', q: 1, l: [['hp', 1]] }); r.oldAdd = !o1.wait && !o1.scrap && N.data().list.length === 2;
     window.__S.data.runes = JSON.parse(keep); window.__S.data.shards = JSON.parse(sh);
     return r;
   });
-  A(R.full.n === 60 && R.full.worst && R.full.give === 5 && R.full.kept && R.full.self === 5 && R.full.on === 2, `背包满了分解最差的 ${JSON.stringify(R.full)}`);
+  const U = R.full;
+  A(U.wait && U.same && U.note === '背包满了，5 枚放在待领取' && U.fresh && U.none === 0, `满包连得五枚：都在待领取，背包和碎片不动 ${JSON.stringify(U)}`);
+  A(U.lock && U.plan === 2 && !U.junk && U.left === 58 && U.kept, `锁上的、带着的、没有的不分解，重复的只算一次 ${JSON.stringify(U)}`);
+  A(U.back === 5 && U.take === 2 && U.full === 60 && U.rest === 3 && U.uniq && U.from && U.scrapWait > 0 && U.waitLeft === 2, `存档读档不丢不重，先来的先收 ${JSON.stringify(U)}`);
+  A(U.off && U.auto[0] === 5 && !U.auto[1] && U.auto[2] && U.old.join() === '0,on,0' && U.oldAdd, `自动分解默认关、只管打开的那一档；旧档能用 ${JSON.stringify(U)}`);
 
   // ---- 用：上限、融合平均、各条词缀 ----
   await page.evaluate(() => {
@@ -289,11 +305,23 @@ try {
     T(p.cells[0].box); const id = p.detail.rune.id; T(p.detail.scrap); o.once = !!N.get(id); T(p.detail.scrap); o.twice = !N.get(id);
     T(p.pager[1]); o.page = p.page; T(p.pager[0]);
     const low = N.data().list.filter((r) => r.q <= 2), on = low.filter((r) => N.isOn(r.id)).length;
-    T(p.junkBtn); o.wait = N.data().list.length === n - 1; T(p.junkBtn); o.left = N.data().list.filter((r) => r.q <= 2).length === on; o.on = N.equipped().length;
-    p.back();
+    T(p.junkBtn); o.wait = N.data().list.length === n - 1 && p.tidy.plan.list.length === low.length - on; T(p.tidy.autos[1]); o.auto = N.data().auto; T(p.tidy.autos[0]); T(p.tidy.go); o.left = N.data().list.filter((r) => r.q <= 2).length === on; o.on = N.equipped().length;
+    // 满包：底下多出「待领取」，切过去看，收得进来几枚收几枚；待领取的不能洗、能上锁
+    while (N.data().list.length < window.__C.RUNE.bag - 1) N.add({ el: 'earth', q: 1, l: [['hp', 1]] });
+    const w = [N.add({ el: 'ice', q: 3, l: [['hp', 1], ['xp', 1], ['dmg', 1]] }), N.add({ el: 'fire', q: 4, l: [['hp', 1], ['xp', 1], ['dmg', 1], ['card', 1]] }), N.add({ el: 'void', q: 1, l: [['hp', 1]] })];
+    p.render(); o.count = p.waitBtn.label.text; T(p.waitBtn); o.tab = p.tab === 'wait' && p.cells.length === 2;
+    T(p.cells[0].box); o.noWash = p.detail.lines.every((x) => x === null); T(p.detail.lock); o.locked = p.detail.rune.lock === 1; T(p.detail.main); o.fullStay = N.waiting.length === 2 && !!p.detail; p.back();
+    T(p.waitBtn); o.bag = p.tab; T(p.cells[p.cells.length - 1].box); T(p.detail.scrap); T(p.detail.scrap); T(p.waitBtn); T(p.junkBtn); o.took = N.waiting.length; p.back(); o.tab2 = p.tab;
     return o;
   });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/runes-wait.png` });
+  await P(() => { const p = window.__P; p.openTidy(); });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/runes-tidy.png` });
+  await P(() => { const p = window.__P; p.back(); while (p.sys.isActive() && (p.layer || p.tidy || p.tab === 'wait')) p.back(); p.back(); });
   await active('Menu');
+  A(R.scrap.auto === 1 && R.scrap.count === '待领取 2' && R.scrap.tab && R.scrap.noWash && R.scrap.locked && R.scrap.fullStay && R.scrap.bag === 'bag' && R.scrap.took === 1 && R.scrap.tab2 === 'bag', `待领取页 ${JSON.stringify(R.scrap)}`);
   A(R.scrap.once && R.scrap.twice && R.scrap.page === 1 && R.scrap.wait && R.scrap.left && R.scrap.on === 3, `分解点两次、一键只动白绿 ${JSON.stringify(R.scrap)}`);
 
   // 伤害到顶：页面上写清楚；第 1 关没通关前锁着

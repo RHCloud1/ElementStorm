@@ -252,7 +252,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
 
     // 场景的 events 在重开后仍然保留，所以监听要在 shutdown 时移除
-    const onResume = () => this.inputCtl.reset();
+    const onResume = () => { this.inputCtl.reset(); this.xp.since = 0; };
     this.events.on('resume', onResume);
     // 切到后台（锁屏 / 来电 / 切 App）：自动打开暂停菜单，回来不会直接被怪围死
     const onHide = () => {
@@ -359,7 +359,7 @@ export class GameScene extends Phaser.Scene {
     if (this.relicPending > 0) this.openRelic();
     else if (this.storm.pick) this.openCards(this.storm.open());
     else if (this.encounters && this.encounters.pending) this.openEncounter();
-    else if (this.xp.pending > 0) { if (!this.potions.collect()) this.openLevelUp(); }
+    else if (this.xp.pending > 0 && this.xp.due) { if (!this.potions.collect()) this.openLevelUp(); }
     else if (this.potions.takeBack()) this.openLevelUp(); // 存着的技能点又有得学了（例如进了无尽）
     else if (this.potions.again) this.openPotions();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
@@ -602,13 +602,17 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  openLevelUp() {
+  // again：开场节奏试验（T-104），攒着的几次接着选，不回战斗
+  openLevelUp(again = false) {
+    if (!again) this.batch = { i: 0, n: this.xp.pace ? this.xp.pending : 1 };
+    this.batch.i++;
     const choices = this.upgrades.choices(3);
     if (choices.some((c) => c.kind === 'spec')) this.firstTips.want('spec'); // T-055：选卡关掉、游戏继续后再提示
     if (this.run.awakenAt == null && choices.some((c) => c.kind === 'awaken')) this.run.awakenAt = Math.round(this.run.time); // 觉醒出现时间统计
-    this.scene.pause();
-    this.scene.launch('LevelUp', {
+    if (!again) this.scene.pause();
+    const data = {
       choices,
+      more: this.batch.n > 1 ? `攒了 ${this.batch.n} 次，这是第 ${this.batch.i} 次` : '',
       draft: this.upgrades, // 刷新 / 锁定 / 放逐 / 跳过（ES-DRAFT-02）
       level: this.run.level - this.xp.pending + 1,
       stored: this.potions.back ? this.potions.n + 1 : 0, // 用存着的技能点选（ES-POTION-01）：标题写还剩几点，跳过 = 先存着
@@ -618,10 +622,13 @@ export class GameScene extends Phaser.Scene {
           this.xp.pending--;
           this.potions.learned(choice);
         }
+        if (this.xp.pace && this.batch.i < this.batch.n && this.xp.pending > 0 && !this.activeTip && !this.potions.collect()) { this.openLevelUp(true); return; }
         this.scene.stop('LevelUp');
         this.scene.resume(); // 还有待选升级时，下一帧会再次打开
       },
-    });
+    };
+    if (again) this.scene.get('LevelUp').scene.restart(data);
+    else this.scene.launch('LevelUp', data);
   }
 
   // 一键清场的当前价格

@@ -2,19 +2,20 @@
  * 元素核心（ES-RUNE-01，规则和数值在 config/runes.js）：背包、装备、分解、重洗、掉落，和一局里怎么生效。
  *   - 一局开始时把带的三枚抄一份（Runes.begin），这一局就用这一份；中途回主界面换了也不影响手上这局，续局照旧
  *   - 重洗先扣碎片，新旧两条给玩家挑；没挑就关掉的话留原来的
- *   - 背包满了再掉：把没带着的里面评分最低的一枚（可能就是新的这枚）自动分解成碎片
- * 存档 Save.data.runes = { list: [{ id, el, q, l: [[词缀, 档], …] }], on: [id, …], next, seen }
+ *   - 背包满了再掉：先放进待领取，背包有空位再收，不替玩家分解（T-123；原来是把评分最低的一枚自动拆掉）
+ *   - 不能分解的（guard）：带着的、锁上的、预设里用到的、第一次见到的专属效果。只有玩家自己打开的规则（auto，默认关）会让白 / 白绿一掉就分解
+ * 存档 Save.data.runes = { list: [{ id, el, q, l: [[词缀, 档], …], lock? }], on: [id, …], next, seen, wait: [核心, …], auto: 0 关 / 1 白 / 2 白和绿 }；旧档没有 wait / auto = 空、关
  * @module M08
  * @feature ES-RUNE-01
  * @owner Claude（主要开发者，直接推 main；数值 Codex）
  * @status REVIEW
- * @contract 三枚元素互不相同；伤害和研修、力量天赋加在一起不超过 RUNE.cap；不够碎片不扣、不变；带着的不能分解
+ * @contract 三枚元素互不相同；伤害和研修、力量天赋加在一起不超过 RUNE.cap；不够碎片不扣、不变；带着的、锁上的不能分解；满包连得多枚一枚不丢、不重复，没打开规则就不自动分解
  * @depends config/runes.js, systems/save（shards / runes）, systems/talents（力量）, config/study.js
  * @verify tools/test/check-runes.mjs
  * @evidence pending
  * @completed pending
  */
-import { RUNE, TIERS, rollRune, rollLine, rollTier, scoreOf, valueOf, lineMod, tierOf } from '../config/runes.js';
+import { RUNE, TIERS, rollRune, rollLine, rollTier, valueOf, lineMod, tierOf } from '../config/runes.js';
 import { studyBonus } from '../config/study.js';
 import { TALENT_LINES } from '../config/talents.js';
 import { rand } from '../core/rng.js';
@@ -30,20 +31,25 @@ export const Runes = {
   data() {
     const d = Save.data;
     if (!d.runes || !Array.isArray(d.runes.list)) d.runes = { list: [], on: [], next: 1, seen: 0 };
+    if (!Array.isArray(d.runes.wait)) d.runes.wait = []; // 旧档
     return d.runes;
   },
+  get waiting() { return this.data().wait; },
+  get full() { return this.data().list.length >= RUNE.bag; },
   get(id) { return this.data().list.find((r) => r.id === id) || null; },
   equipped() { return this.data().on.map((id) => this.get(id)).filter(Boolean); },
   isOn(id) { return this.data().on.includes(id); },
   // 带着的里面和它同一种元素的那枚
   rival(r) { return this.equipped().find((x) => x.el === r.el) || null; },
   // 得到过的最好一档（1 白～5 橙；分解掉了也算，成就用）
-  bestTier() { const d = this.data(); return d.list.reduce((m, r) => Math.max(m, r.q), d.best || 0); },
+  bestTier() { const d = this.data(); return [...d.list, ...d.wait].reduce((m, r) => Math.max(m, r.q), d.best || 0); },
   // 有没有还没看过的（主界面红点）
-  fresh() { const d = this.data(); return d.list.some((r) => r.id > d.seen); },
+  fresh() { const d = this.data(); return [...d.list, ...d.wait].some((r) => r.id > d.seen); },
+  // 发奖的地方顺口说一句：背包满了，有几枚在待领取；没有 = 空
+  waitNote() { const n = this.waiting.length; return n ? `背包满了，${n} 枚放在待领取` : ''; },
   markSeen() { const d = this.data(); if (this.fresh()) { d.seen = d.next - 1; Save.markDirty(); } },
 
-  // 第 n 关掉一枚：els 里随便一种元素。返回 { rune, scrap }：scrap = 背包满了自动分解的 { rune, n }，没有就是 null
+  // 第 n 关掉一枚：els 里随便一种元素。返回 { rune, scrap, wait }：scrap = 玩家打开的规则马上分解了，{ rune, n }；wait = 背包满了，先放在待领取
   drop(n, els, rnd = rand) {
     return this.add(rollRune(els[Math.floor(rnd() * els.length)], rollTier(n, rnd), rnd));
   },
@@ -51,15 +57,46 @@ export const Runes = {
     const d = this.data();
     rune.id = d.next++;
     d.best = Math.max(this.bestTier(), rune.q);
-    d.list.push(rune);
-    let scrap = null;
-    if (d.list.length > RUNE.bag) {
-      const worst = d.list.filter((r) => !this.isOn(r.id)).sort((a, b) => scoreOf(a) - scoreOf(b) || a.id - b.id)[0];
-      scrap = { rune: worst, n: this.scrap([worst.id]) };
-    }
+    let scrap = null, wait = false;
+    if (d.auto && rune.q <= d.auto && !this.guard(rune)) { // 玩家自己打开的规则
+      scrap = { rune, n: tierOf(rune).scrap };
+      Save.addShards({ [rune.el]: scrap.n });
+    } else if (this.full) { d.wait.push(rune); wait = true; } else d.list.push(rune);
     Save.markDirty();
-    return { rune, scrap };
+    return { rune, scrap, wait };
   },
+
+  // 待领取 → 背包：收得下几枚收几枚，先来的先收。返回收了几枚
+  take(ids = this.waiting.map((r) => r.id)) {
+    const d = this.data();
+    let n = 0;
+    for (const id of ids) {
+      const r = d.wait.find((x) => x.id === id);
+      if (!r || this.full) continue;
+      d.wait = d.wait.filter((x) => x !== r);
+      d.list.push(r);
+      n++;
+    }
+    if (n) Save.markDirty();
+    return n;
+  },
+
+  // 为什么不能分解：'on' 带着 / 'lock' 锁上了 / 'set' 预设里用到 / 'first' 第一次见到的专属效果；能分解 = null
+  guard(r) {
+    const d = this.data();
+    if (this.isOn(r.id)) return 'on';
+    if (r.lock) return 'lock';
+    if ((d.sets || []).some((s) => s.includes(r.id))) return 'set';
+    return r.sp && !(d.known || []).includes(r.sp) ? 'first' : null;
+  },
+  lock(id) {
+    const r = this.get(id) || this.waiting.find((x) => x.id === id);
+    if (!r) return false;
+    if (r.lock) delete r.lock; else r.lock = 1;
+    Save.markDirty();
+    return !!r.lock;
+  },
+  setAuto(n) { this.data().auto = n; Save.markDirty(); },
 
   // 带上：同一种元素的那枚换下来；没有就放空位；三个都满了要说换掉哪枚（out = 它的 id）。返回是否带上了
   equip(id, out = null) {
@@ -81,21 +118,28 @@ export const Runes = {
     return true;
   },
 
-  // 分解：带着的跳过。返回一共给了多少碎片
+  // 分解（背包里的、待领取的都行）：受保护的跳过。返回一共给了多少碎片
   scrap(ids) {
-    const d = this.data(), got = {};
-    for (const id of ids) {
-      const r = this.get(id);
-      if (!r || this.isOn(id)) continue;
-      got[r.el] = (got[r.el] || 0) + tierOf(r).scrap;
-      d.list = d.list.filter((x) => x.id !== id);
-    }
+    const d = this.data(), { list, got } = this.preview(ids), gone = new Set(list.map((r) => r.id));
+    d.list = d.list.filter((x) => !gone.has(x.id));
+    d.wait = d.wait.filter((x) => !gone.has(x.id));
     Save.addShards(got);
     Save.markDirty();
     return Object.values(got).reduce((a, b) => a + b, 0);
   },
-  // 没带着的白、绿核心（一键分解）
-  junk() { return this.data().list.filter((r) => r.q <= 2 && !this.isOn(r.id)); },
+  // 分解之前先看：真会分解的是哪几枚、各得多少碎片
+  preview(ids) {
+    const d = this.data(), all = [...d.list, ...d.wait], got = {}, list = [];
+    for (const id of new Set(ids)) {
+      const r = all.find((x) => x.id === id);
+      if (!r || this.guard(r)) continue;
+      list.push(r);
+      got[r.el] = (got[r.el] || 0) + tierOf(r).scrap;
+    }
+    return { list, got };
+  },
+  // 能一键分解的：背包里的白、绿，受保护的不算
+  junk() { return this.data().list.filter((r) => r.q <= 2 && !this.guard(r)); },
 
   costOf(r) { return tierOf(r).reroll; },
   // 重洗第 i 条：扣碎片，返回新的那一条（要不要由 keep 决定）；碎片不够返回 null、不扣

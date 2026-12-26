@@ -88,6 +88,42 @@ try {
   R.daily = await play({ daily: await page.evaluate(async () => { const { Daily } = await import('./src/systems/daily.js'); return Daily.key(Date.now()); }) });
   R.training = await play({ stage: 1, main: 'flame', training: true, trial: true });
   A(R.daily.trials === null && R.training.trials === null, `每日挑战、训练场不带 ${JSON.stringify([R.daily, R.training])}`);
+
+  // 开场节奏（T-104）：前几级升一级选一次；之后攒着，隔够时间、身边空一点才停下来，一次选完
+  R.batch = await (async () => {
+    await play({ stage: 1, main: 'flame', seed: 5 });
+    const o = await page.evaluate(async () => {
+      const { PACE } = await import('./src/config/game.js');
+      const g = window.__ES.scene.getScene('Game'), x = g.xp, o = {};
+      g.scene.pause(); g.spawner.update = () => {}; g.enemies.releaseAll(); g.player.immortal = true;
+      let stops = 0; const real = g.openLevelUp.bind(g); g.openLevelUp = () => { stops++; x.pending = 0; x.since = 0; };
+      const go = (s) => { for (let i = 0; i < Math.round(s * 30); i++) { g.snapT = 1e9; g.step(0, 1000 / 30); } };
+      const up = (n) => { for (let i = 0; i < n; i++) x.add(g.run.xpNext - g.run.xp + 0.001); };
+      for (let i = 0; i < 3; i++) { up(1); go(0.1); } o.early = stops;
+      stops = 0; up(3); go(PACE.gap - 1.5); o.hold = stops; o.saved = x.pending; go(2); o.then = stops;
+      // 身边挤着怪：多等一会儿，但不会一直等
+      stops = 0; up(1); const e = g.enemies.spawn('ironclad', g.player.x + 60, g.player.y, 1e6); e.speed = 0; go(PACE.gap + 1); o.busy = stops; go(PACE.wait); o.late = stops;
+      g.openLevelUp = real; g.enemies.releaseAll();
+      up(3); x.since = 99; g.openLevelUp();
+      return { ...o, pending: x.pending };
+    });
+    const card = () => page.waitForFunction(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.cardLayer && s.cardLayer.length && !s.picked; }, null, { timeout: 15000, polling: 50 });
+    await card();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${out}/trials-batch.png` });
+    o.title = await page.evaluate(() => window.__ES.scene.getScene('LevelUp').children.list.filter((t) => t.type === 'Text' && /攒了/.test(t.text)).map((t) => t.text)[0]);
+    o.left = [];
+    for (let k = 0; k < 3; k++) {
+      await card();
+      o.left.push(await page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'), g = window.__ES.scene.getScene('Game'), c = s.choices.find((x) => ['weapon', 'passive', 'heal'].includes(x.kind)) || s.choices[0]; s.onPick(c); s.picked = true; return [g.xp.pending, window.__ES.scene.isPaused('Game')]; }));
+      await page.waitForTimeout(250);
+    }
+    o.end = await page.evaluate(() => ({ up: window.__ES.scene.isActive('LevelUp'), game: window.__ES.scene.isActive('Game') }));
+    return o;
+  })();
+  const B = R.batch;
+  A(B.early === 3 && B.hold === 0 && B.saved === 3 && B.then === 1 && B.busy === 0 && B.late === 1, `前几级马上选，之后攒着一次选 ${JSON.stringify(B)}`);
+  A(B.pending === 3 && B.title === '攒了 3 次，这是第 1 次' && B.left.map(([n]) => n).join() === '2,1,0' && B.left[0][1] && B.left[1][1] && !B.end.up && B.end.game, `攒着的接着选完再回战斗 ${JSON.stringify(B)}`);
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }

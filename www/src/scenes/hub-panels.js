@@ -17,7 +17,7 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
-import { runeCount } from '../systems/runes.js';
+import { runeCount, Runes } from '../systems/runes.js';
 import { shardTex } from '../systems/shard-art.js';
 import { Sound } from '../systems/sound.js';
 import { formatTime } from '../core/math.js';
@@ -222,7 +222,7 @@ export function farmPanel(s) {
     Sound.play('coin');
     done.forEach((m, i) => m.els.forEach((el, k) => flyTo(s, [shardTex(s, el)], [cx + 240, rowY(m.i)], [cx - 196 + k * 138, rowY(m.i) + 21], { n: list.length > 1 ? 3 : 6, delay: i * 40 })));
     for (const r of s.farmRows) for (const [el, t] of r.counts) rollText(s, t, had[el], Save.shards(el), (n) => `${names(el).name}碎片 ${n}`);
-    toast(s, `${say(sum)}\n元素核心：${runeCount(runes)}`);
+    toast(s, [say(sum), `元素核心：${runeCount(runes)}`, Runes.waitNote()].filter(Boolean).join('\n'));
   };
   const rowY = (k) => top + 170 + RH / 2 + k * RH;
   s.farmRows = maps.map((m, k) => {

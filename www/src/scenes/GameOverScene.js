@@ -243,7 +243,7 @@ export class GameOverScene extends Phaser.Scene {
     const won = data.reward && data.reward.loot, L = data.loot;
     if (won && won.won) {
       const got = Object.entries(won.got).filter(([, n]) => n > 0);
-      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null };
+      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null, wait: !!won.wait, cut: won.scrap };
     }
     if (data.victory || !L || L.done || !L.mul) return null;
     return { got: [], note: L.why === 'free' ? '通关才能带走，今天的免费还在' : '通关才能带走' };

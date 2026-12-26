@@ -109,7 +109,7 @@ try {
     w.owned.get('flame').level = 5; w.add('nova'); w.owned.get('nova').level = 5; w.add('orbit');
     const c = u.candidates().flatMap((x) => x.pairs || [x]).find((x) => x.kind === 'fusion' && [x.id, x.material].includes('flame') && [x.id, x.material].includes('nova'));
     if (!c) return { none: true, cards: u.candidates().map((x) => x.name) };
-    u.apply(c); res.refresh();
+    u.apply(c); g.storm.update(0.001); res.refresh();
     return { kept: !!w.kept, points: { ...res.points }, src: res.sources, pick: g.storm.pick, state: g.storm.state, charge: g.storm.charge };
   });
   A(!R.kept.none && R.kept.kept && R.kept.points.fire === 2 && R.kept.points.water === 1 && R.kept.points.ice === 1, `主角融合后：主角元素还是 2 点，另一种只算 1 点 ${JSON.stringify(R.kept)}`);

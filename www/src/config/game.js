@@ -103,8 +103,9 @@ export function xpToNext(level, pace = false) {
 }
 
 /**
- * 开场节奏（T-104，V3.1 第 03 章「优先试保留头几次成长，再拉开中段升级曲线」）：只改每一级要多少经验，不减怪掉的经验。
- * 前 keep 级照旧（第一次学技能、第一次升级一样快），之后到 mid 级乘 up，再往后到 end 级乘 down 把前面多要的还回来。数值 REVIEW。
+ * 开场节奏（T-104，V3.1 第 03 章「优先试保留头几次成长，再拉开中段升级曲线」「刚处理完事件时积存下一次选择，在安全空隙呈现」）。不减怪掉的经验，数值 REVIEW。
+ *   少停：前 keep 级升一级选一次，照旧；之后隔 gap 秒才停下来，攒着的一次选完；到点了身边挤着怪就再等等，最多多等 wait 秒。
+ *   曲线：每一级要多少经验，前 keep 级照旧，到 mid 级乘 up，再往后到 end 级乘 down 把前面多要的还回来。
  * @module M01
  * @feature ES-PACE-01
  * @owner Claude（主要开发者，直接推 main；要求 T-104）
@@ -115,7 +116,7 @@ export function xpToNext(level, pace = false) {
  * @evidence pending
  * @completed pending
  */
-export const PACE = { keep: 4, mid: 14, end: 36, up: 1.8, down: 0.85 };
+export const PACE = { keep: 4, gap: 7, wait: 2.5, near: 130, mid: 14, end: 36, up: 1.8, down: 0.85 };
 function paceMul(level) {
   const { keep, mid, end, up, down } = PACE;
   if (level <= keep || level > end) return 1;

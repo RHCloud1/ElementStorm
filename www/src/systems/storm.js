@@ -59,6 +59,7 @@ export class Storm {
     this.act = null;          // { el, tier, lv, lock, left, dur, def, s, src }
     this.pick = null;         // 第一次融合：等玩家选投哪一边 [el, el]
     this.gave = false;        // 第一次的那一点给过没有
+    this.first = null;        // 第一次是融合还是觉醒，等下一帧送
     // 记录（战报、测试读取）：opened 第几秒开始充能 / full 每次充满 / starts 每场 / missed 没走进去几次 / gains 各项来源加了多少
     this.log = { opened: null, full: [], starts: [], missed: 0, gains: {}, peakShots: 0 };
     this.mark = null;
@@ -100,6 +101,13 @@ export class Storm {
       this.say('元素风暴开始充能');
     }
     this.gain('terminal', STORM.gain.terminal);
+    if (!this.gave) this.first = kind; // 这一刻融合 / 觉醒还没真的装上（upgrades.apply 先记一笔再改），下一帧再看是哪种元素
+  }
+
+  // 第一次融合 / 觉醒送的那一点
+  firstGift() {
+    const kind = this.first;
+    this.first = null;
     if (this.gave) return;
     this.gave = true;
     const els = this.fresh(kind);
@@ -167,6 +175,7 @@ export class Storm {
   // ---- 每帧 ----
   update(dt) {
     if (!this.on) return;
+    if (this.first) this.firstGift();
     const p = this.gs.player;
     if (this.state === 'charge') {
       this.winT += dt;

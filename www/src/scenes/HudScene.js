@@ -132,6 +132,8 @@ export class HudScene extends Phaser.Scene {
     this.resultMode = false; // T-056：结算页开着时 HUD 藏起来、不收输入（场景实例复用，开局先复位）
     this.input.enabled = true;
     this.banner = null;
+    this.savedText = null;
+    this.savedN = 0;
     this.time.delayedCall(400, () => this.showWarnings());
 
     // 暗角：最底层，压暗屏幕四周，把视线集中到中间
@@ -617,6 +619,7 @@ export class HudScene extends Phaser.Scene {
     this.xpFill.setCrop(0, 0, this.xpFillTexW * k, this.xpFill.frame.height).setVisible(k > 0);
     this.xpTip.setX(XP_X + XP_W * k).setVisible(k > 0.01);
     this.levelText.setText('Lv.' + run.level);
+    this.updateSaved(gs.xp);
     fitText(this.levelText, 70);
     const tt = formatTime(run.time);
     if (tt !== this.shownTime) { this.shownTime = tt; this.timeText.setText(tt); fitText(this.timeText, 168); }
@@ -694,6 +697,15 @@ export class HudScene extends Phaser.Scene {
     if (this.lastHp !== null && p.hp < this.lastHp - 0.5) this.hurt.setAlpha(0.55);
     this.lastHp = p.hp;
     if (this.hurt.alpha > 0) this.hurt.setAlpha(Math.max(0, this.hurt.alpha - (deltaMs / 1000) * 1.8));
+  }
+
+  // 开场节奏试验（T-104）：攒着几次升级没选，经验槽右下写一句，让人知道没丢
+  updateSaved(xp) {
+    const n = xp.pace && !xp.due ? xp.pending : 0;
+    if (n === (this.savedN || 0)) return;
+    this.savedN = n;
+    if (!this.savedText) this.savedText = this.add.text(GAME_WIDTH - 24, XP_Y + 24 + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(1, 0.5).setStroke(CSS.void, 4);
+    this.savedText.setVisible(n > 0).setText(`升级 ×${n}，马上选`);
   }
 
   // 清场阶段（systems/sweep.js）：首领血条的位置显示「剩下的敌人」，打完通关

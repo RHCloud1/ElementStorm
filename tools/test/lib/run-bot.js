@@ -60,6 +60,7 @@ async function start(o) {
   let a = (o.seed * 0x9e3779b9) | 0;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   Save.data.trials = o.trials || [];
+  if (o.pace) Object.assign((await import('./src/config/game.js')).PACE, o.pace); // 试不同的开场节奏
   if (o.stage > 1) { Save.data.unlocked = o.stage; for (let n = 1; n < o.stage; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; }
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
@@ -91,9 +92,15 @@ async function start(o) {
     if (!c || (c.kind === 'heal' && cards.length > 1)) return { kind: 'skip', id: 'skip', name: '跳过' };
     return c.pairs ? c.pairs[0] : c.routes && c.routes.length > 1 ? { ...c, routes: undefined, route: c.routes[0].id, awaken: c.routes[0].cfg } : c;
   };
+  let burst = 0;
   gs.openLevelUp = () => {
+    const n = gs.xp.pace ? gs.xp.pending : 1;
+    for (burst = 0; burst < n && gs.xp.pending > 0 && !(burst && gs.potions.collect()); burst++) pickOne();
+    gs.xp.since = 0;
+  };
+  const pickOne = () => {
     const cards = u.choices(3), c = choose(cards), real = cards.filter((x) => x.kind !== 'heal').length;
-    pop('level', { n: real, pick: c.kind === 'weapon' ? (c.isNew ? 'new' : 'up') : c.kind, id: c.kind === 'fusion' ? c.fusion.key : c.id });
+    pop('level', { n: real, pick: c.kind === 'weapon' ? (c.isNew ? 'new' : 'up') : c.kind, id: c.kind === 'fusion' ? c.fusion.key : c.id, more: burst > 0 || undefined });
     if (!gs.potions.putBack(c) && u.apply(c) !== false) { gs.xp.pending--; gs.potions.learned(c); }
     if (c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'awaken') { mark(c.kind === 'fusion' ? 'fusion' : 'awaken'); mark('final'); }
     if (c.kind === 'weapon') R.first.lastSkill = +run.time.toFixed(1); // 末张技能卡：一直更新到最后一次
@@ -104,6 +111,7 @@ async function start(o) {
     gs.relicPending--;
     if (!cards.length) { gs.xp.pending++; return; }
     pop('relic', { id: cards[0].id });
+    gs.xp.since = 0;
     gs.relics.add(cards[0].id);
   };
   gs.openEncounter = () => {
@@ -112,8 +120,16 @@ async function start(o) {
     if (!ev) { pop('event', { id: kind, pick: 'none' }); return; }
     const c = ev.cards[0];
     pop('event', { id: kind, pick: c.id });
+    gs.xp.since = 0;
+    ev.pick(c);
+    if (gs.storm && c.id !== 'leave') gs.storm.event(kind);
+  };
+  gs.openCards = (ev) => { // 第一次融合选投哪一边（元素风暴）：投点数多的那一边
+    const pts = gs.resonance.points, c = [...ev.cards].sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0))[0];
+    pop('event', { id: 'storm', pick: c.id });
     ev.pick(c);
   };
+  if (gs.storm && o.stormBase) gs.storm.ownGain = false; // 充能只算基础版，不算本系补偿（T-110 对照）
   gs.openActiveTip = (cfg) => { gs.activeTip = null; const seen = Save.data.seenActiveTips || (Save.data.seenActiveTips = {}); seen[cfg.key] = true; pop('tip', { id: cfg.key }); };
   gs.openPotions = () => { gs.potions.again = false; };
   gs.endRun = (victory) => { if (!R.end) { run.over = true; R.end = { victory, t: +run.time.toFixed(1) }; } };

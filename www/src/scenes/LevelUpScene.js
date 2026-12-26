@@ -327,8 +327,9 @@ export class LevelUpScene extends Phaser.Scene {
     }).setOrigin(0.5).setPadding(24).setShadow(0, 0, 'rgba(255,175,84,0.47)', 22, false, true);
     if (this.title.width > W - 40) this.title.setScale((W - 40) / this.title.width);
     y += 46;
-    if (data.subtitle) {
-      const s = this.add.text(W / 2, y + 8, data.subtitle, { fontFamily: FONT, fontSize: '24px', color: '#c2d1e8', align: 'center' }).setOrigin(0.5, 0);
+    const sub = data.subtitle || data.more; // more：攒着几次一起选（T-104 试验）
+    if (sub) {
+      const s = this.add.text(W / 2, y + 8, sub, { fontFamily: FONT, fontSize: '24px', color: '#c2d1e8', align: 'center' }).setOrigin(0.5, 0);
       if (s.width > W - 40) s.setScale((W - 40) / s.width);
       y += 52;
     }

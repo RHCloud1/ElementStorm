@@ -24,7 +24,7 @@ import { LEVEL_COLORS } from './game.js';
 
 export const RUNE = {
   slots: 3,
-  bag: 60,       // 背包最多几枚；满了就把最差的一枚自动分解
+  bag: 60,       // 背包最多几枚；满了的先放待领取，不替玩家分解（T-123）
   cap: 0.3,      // 伤害：研修 + 力量天赋 + 核心，加起来最多
 };
 
