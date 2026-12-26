@@ -264,7 +264,7 @@ try {
   await shot('runes-swap');
   R.swap = await P(() => { const p = window.__P, had = window.__R.data().on.slice(), n = p.swap.btns.length; window.__T(p.swap.btns[1]); return { n, had, now: window.__R.data().on.slice(), want: window.__new, closed: !p.layer && !p.swap }; });
   A(R.swap.n === 3 && R.swap.now[1] === R.swap.want && R.swap.now[0] === R.swap.had[0] && R.swap.closed, `换下第二枚 ${JSON.stringify(R.swap)}`);
-  // 重洗：先扣，再挑；返回 = 留原来的；碎片不够只提示
+  // 重洗：先扣，再挑；返回 = 留原来的；碎片不够弹「补齐材料」，不扣
   R.reroll = await P(() => {
     const p = window.__P, T = window.__T, S = window.__S, c = p.cells.find((x) => x.rune.q >= 3 && x.rune.el !== 'void'), r = c.rune, cost = window.__R.costOf(r), had = S.shards(r.el);
     T(c.box); T(p.detail.lines[1]);
@@ -277,12 +277,12 @@ try {
     p.back(); o.kept = r.l[1].join(); o.detail = !!p.detail && !p.choice;
     T(p.detail.lines[1]); const line = p.choice.line.join(); T(p.choice.newBtn); o.took = r.l[1].join() === line;
     p.back();
-    p.filter = 'void'; p.render(); T(p.cells.find((x) => x.rune.q >= 2).box); const n = S.shards('void'); T(p.detail.lines[0]); o.poor = !p.choice && S.shards('void') === n; o.toast = p.toastT.text;
+    p.filter = 'void'; p.render(); T(p.cells.find((x) => x.rune.q >= 2).box); const n = S.shards('void'); T(p.detail.lines[0]); o.poor = !p.choice && S.shards('void') === n; o.mat = p.matDialog && p.matDialog.offer.items.map((x) => x.key).join(); p.back(); o.matGone = !p.matDialog && !!p.detail;
     p.back(); T(p.filters[0].box); o.all = p.filter === null && p.cells.length === 20;
     return o;
   });
   A(R.reroll.paid && R.reroll.open && R.reroll.old !== R.reroll.line && R.reroll2.kept === R.reroll.old && R.reroll2.detail && R.reroll2.took, `重洗先扣、新旧挑一条 ${JSON.stringify([R.reroll, R.reroll2])}`);
-  A(R.reroll2.poor && /暗碎片不够/.test(R.reroll2.toast) && R.reroll2.all, `碎片不够不扣；筛选 ${JSON.stringify(R.reroll2)}`);
+  A(R.reroll2.poor && R.reroll2.mat === 'shard' && R.reroll2.matGone && R.reroll2.all, `碎片不够不扣；筛选 ${JSON.stringify(R.reroll2)}`);
   // 分解：点两次；一键分解只动没带着的白绿；翻页；返回键回主界面
   R.scrap = await P(() => {
     const p = window.__P, T = window.__T, N = window.__R, o = {}, n = N.data().list.length;

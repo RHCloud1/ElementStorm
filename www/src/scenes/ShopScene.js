@@ -3,13 +3,13 @@
  *   招募角色：四张角色卡（价格 / 换上 / 使用中），没有的点开是和角色页同一个确认框（招募、按差额凝炼、训练场试用），已经有的点一下直接换上；
  *   凝炼晶核：1 / 5 / 10 枚，50 金币一枚，单向；
  *   元素研修：金币变成元素伤害，跳研修页，返回回到这里；
- *   充值：打开充值网页（ES-CLOUD-01，没填服务器地址就没有这一条）。游戏里得到什么等负责人定。
+ *   充值：打开充值网页（ES-CLOUD-01，没填服务器地址就没有这一条）。到账给晶核（config/economy.js CORES.perYuan）。
  * 测试脚本：s.cards（{ id, own, box }）、s.convertBtns、s.studyBtn、s.payBtn、s.wallet，以及 WalletScene 的 panel / openBuy / buy / openConvert / convert。
  * @module M08
  * @feature ES-HUB-01.shop
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
- * @contract 只走 Save.buyChar / Save.convert；晶核只能招募角色，不卖强化、清场、复活和能量；充值不改游戏里的钱包
+ * @contract 只走 Save.buyChar / Save.convert；晶核招募角色、补研修和重洗的材料，不卖清场、复活和能量；充值到账只加晶核，一个单号一次
  * @depends scenes/WalletScene, M08/Save, M08/config.economy CORES, scenes/hub-kit
  * @verify tools/test/check-hub.mjs
  * @evidence pending
@@ -25,7 +25,7 @@ import { panel } from './StormTitle.js';
 import { heroTex } from '../systems/hero-art.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { Cloud } from '../systems/cloud.js';
-import { AccountPanel, TOPUP_NOTE } from './account-panel.js';
+import { TOPUP_NOTE } from './account-panel.js';
 import { WalletScene } from './WalletScene.js';
 import { GOLD, cssOf, fit, tapper, pageBackdrop, pageHeader, backButton, walletBar, goldTitle, stateTag } from './hub-kit.js';
 
@@ -135,12 +135,7 @@ export class ShopScene extends WalletScene {
     box.add([bg, text(this, -CW / 2 + 22, 0, '充值', 28, '#ffe9b8', true).setOrigin(0, 0.5), text(this, -CW / 2 + 100, 1, TOPUP_NOTE, 21, '#d8e0f2').setOrigin(0, 0.5),
       text(this, CW / 2 - 22, 0, '去充值 ›', 26, CSS.gold, true).setOrigin(1, 0.5)]);
     box.setSize(CW, CH).setInteractive({ useHandCursor: true });
-    tapper(box, async () => {
-      if (this.fresh()) return;
-      Sound.play('pick');
-      const said = await AccountPanel.topup();
-      if (said && this.sys.isActive()) this.toast(said);
-    }, bg, GOLD);
+    tapper(box, () => { if (this.fresh()) return; Sound.play('pick'); this.pay(); }, bg, GOLD);
     this.payBtn = box;
   }
 

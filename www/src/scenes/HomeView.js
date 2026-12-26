@@ -44,7 +44,7 @@ import { formatTime } from '../core/math.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow, calm } from './hub-kit.js';
 
 const CX = W / 2;
 const NAV_H = 184;
@@ -191,8 +191,15 @@ function drawHero(s, box, db) {
 }
 
 // 选中的关卡：左右翻（能翻到下一个没解锁的看看长什么样），点卡片进全部关卡
-export function drawStagePanel(s) {
-  if (s.stageBox) s.stageBox.destroy();
+// dir：往哪边翻（1 = 下一关）。旧卡往一边滑走、新卡从另一边滑进来；卡片也可以按住左右划
+export function drawStagePanel(s, dir = 0) {
+  const old = s.stageBox;
+  if (old && dir && !calm()) {
+    s.stageArrows.forEach((a) => a.destroy());
+    s.stageCard.disableInteractive();
+    s.tweens.killTweensOf(s.stageCard);
+    s.tweens.add({ targets: s.stageCard, x: -dir * 200, alpha: 0, duration: 170, ease: 'Quad.easeIn', onComplete: () => old.destroy() });
+  } else if (old) old.destroy();
   const n = s.sel, st = stageAt(n), open = n <= Save.unlocked, best = Save.best(n);
   const PW = 568, PH = 128, left = -PW / 2;
   const box = (s.stageBox = s.add.container(CX, s.homeY.stage));
@@ -218,6 +225,11 @@ export function drawStagePanel(s) {
   card.add([bg, vista, plate, text(s, left + 34, -36, String(n).padStart(2, '0'), 23, readable(st.accent)).setOrigin(0.5), title, stars, bias, ...line, all]);
   card.setSize(PW, PH).setInteractive({ useHandCursor: true });
   tapper(card, () => s.openView('stages'), bg, st.accent);
+  swipe(s, card, n);
+  if (dir && !calm()) {
+    card.setPosition(dir * 200, 0).setAlpha(0);
+    s.tweens.add({ targets: card, x: 0, alpha: 1, duration: 220, ease: 'Cubic.easeOut' });
+  }
   box.add(card);
   s.stageCard = card;
   s.stageArrows = [-1, 1].map((d) => {
@@ -235,6 +247,30 @@ export function drawStagePanel(s) {
     return a;
   });
   s.homeGroups.stage.add(box);
+}
+
+// 按住卡片左右划：跟着手指走，划过 70 就翻，不够或没有下一张就弹回来
+function swipe(s, card, n) {
+  let x0 = null, moved = false;
+  card.on('pointerdown', (p) => { x0 = p.x; moved = false; });
+  card.on('pointermove', (p) => {
+    if (x0 === null || !p.isDown) return;
+    const dx = p.x - x0;
+    if (!moved && Math.abs(dx) < 16) return;
+    if (!moved) { moved = true; card.emit('pointerout'); s.tweens.killTweensOf(card); card.setAlpha(1); } // 开始划了：这一下不算点卡片
+    const ok = dx < 0 ? n <= Save.unlocked : n > 1;
+    card.x = Math.max(-150, Math.min(150, dx * (ok ? 0.8 : 0.25)));
+  });
+  const end = (p) => {
+    if (x0 === null || !moved) { x0 = null; return; }
+    const dx = p.x - x0;
+    x0 = null;
+    const to = n - Math.sign(dx);
+    if (Math.abs(dx) > 70 && to >= 1 && to <= Save.unlocked + 1) s.selectStage(to);
+    else s.tweens.add({ targets: card, x: 0, duration: 180, ease: 'Cubic.easeOut' });
+  };
+  card.on('pointerup', end);
+  card.on('pointerout', (p) => { if (p) end(p); }); // 手指划出卡片也算松手
 }
 
 export function drawAction(s) {

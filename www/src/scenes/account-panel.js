@@ -14,6 +14,7 @@
  * @completed pending
  */
 import { FONT } from '../config/game.js';
+import { CORES } from '../config/economy.js';
 import { Cloud, progressOf } from '../systems/cloud.js';
 import { Save } from '../systems/save.js';
 
@@ -47,7 +48,7 @@ const LINK = (to, label) => `<button type="button" data-go="${to}">${label}</but
 const NOTE = '<p>账号里和这台设备上都有进度时，留打得多的那份；分不出来会让你选。</p>';
 const NEW = '<p>注册后，这台设备上的进度会存到账号里，以后每天自动存一次。</p>';
 
-export const TOPUP_NOTE = '用手机浏览器打开'; // 充值在游戏里得到什么还没定，先不写
+export const TOPUP_NOTE = `1 元 = ${CORES.perYuan} 晶核`;
 
 const VIEWS = {
   login: { title: '登录', how: 'login', go: '登录', body: NOTE + EMAIL + PASS('密码', 'current-password'), links: LINK('login-code', '验证码登录') + LINK('reset', '忘记密码') + LINK('register', '注册账号') },

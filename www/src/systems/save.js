@@ -2,7 +2,7 @@
 // 存：金币、关卡进度（unlocked 已解锁到第几关、best 每关最好成绩）、上次选的关卡 / 主武器、进行中的一局（run，见 systems/run-save.js）。
 // 用法：Save.gold、Save.addGold(n)、Save.spendGold(n) → 是否成功、Save.flush() 立即写盘（加减金币会自动延迟写盘）；
 //       Save.unlocked、Save.clearStage(n, record) → 是否首通、Save.best(n)、Save.run / Save.setRun(snap)。
-import { GOLD, CORES, firstClearCores } from '../config/economy.js';
+import { GOLD, CORES, firstClearCores, matOffer } from '../config/economy.js';
 import { studyNext } from '../config/study.js';
 
 const KEY = 'es.save';
@@ -36,6 +36,7 @@ function fresh() {
     calamity: [],         // 主菜单勾选的灾变条目（ES-DIFF-01，config/calamity.js）；旧档没有 = 不勾
     daily: null,          // 每日挑战今天的记录（ES-MODE-01，systems/daily.js）：{ key, best, cleared, claimed, plays }；旧档没有 = 没玩过
     quests: null,         // 每日任务和成就（ES-QUEST-01，systems/quests.js）；旧档没有 = 第一次读时建，长期击败数用每关最好成绩打底
+    topups: {},           // 已经给过晶核的充值 { 单号: 枚数 }（ES-CLOUD-01）；旧档没有 = 没充过
     played: 0,            // 总共玩了多少秒（训练场不算；ES-CLOUD-01 登录时比哪份进度多）；旧档没有 = 用最近几局的时间打底
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
@@ -173,6 +174,27 @@ class SaveStore {
     if (!(n > 0)) return;
     this.data.cores = (this.data.cores || 0) + n;
     this.markDirty();
+  }
+
+  // 用晶核补材料（ES-ECON-02）：gaps = { shard, essence, crystal, heart } 各缺多少，碎片补给元素 el；晶核不够不扣，返回是否成功
+  buyMats(el, gaps) {
+    const { items, cores } = matOffer(gaps);
+    if (!items.length || this.cores < cores) return false;
+    this.data.cores = this.cores - cores;
+    const mat = this.data.materials || (this.data.materials = { essence: 0, crystal: 0, heart: 0 });
+    for (const it of items) if (it.key === 'shard') this.addShards({ [el]: it.n }); else mat[it.key] = (mat[it.key] || 0) + it.n;
+    this.flush();
+    return true;
+  }
+
+  // 充值到账：一个单号只给一次晶核，返回给了多少
+  grantTopup(no, n) {
+    const got = this.data.topups || (this.data.topups = {});
+    if (got[no] !== undefined || !(n > 0)) return 0;
+    got[no] = n;
+    this.data.cores = (this.data.cores || 0) + n;
+    this.flush();
+    return n;
   }
 
   // 凝炼 n 枚：金币够才扣，返回是否成功

@@ -19,7 +19,8 @@ import { WEAPONS } from '../config/weapons.js';
 import { baseDamage, skillOf } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
-import { pageBackdrop, takeOpts, goldTitle } from './hub-kit.js';
+import { buyMats } from './buy-mats.js';
+import { pageBackdrop, takeOpts, goldTitle, calm } from './hub-kit.js';
 
 const TOP = 352;
 const ROW_H = 98;
@@ -69,12 +70,14 @@ export class StudyScene extends Phaser.Scene {
     this.detail = null;
     this.detailLayer = [];
     this.lockUntil = 0;
+    this.matDialog = null;
     this.render();
   }
 
   // 返回：先关详情，再回进来的那一页（安卓返回键也走这里）
   back() {
-    if (this.detail) this.closeDetail(); else this.scene.start(this.from);
+    if (this.matDialog) this.matDialog.close();
+    else if (this.detail) this.closeDetail(); else this.scene.start(this.from);
   }
 
   // 按下和抬起都在同一个对象上才算一次点击（滑出去 / 取消不算）
@@ -138,14 +141,14 @@ export class StudyScene extends Phaser.Scene {
       const have = own ? [this.add.image(cx + 298, y + 27, shardTex(this, el)).setDisplaySize(28, 28), this.add.text(cx + 280, y + 27, `有碎片 ${Save.shards(el)}`, { fontFamily: FONT, fontSize: '18px', color: e.text || CSS.uiText }).setOrigin(1, 0.5)] : [];
       // 整行点开详情（不扣费）
       bg.setInteractive({ useHandCursor: true });
-      this.press(bg, () => { if (!this.detail) this.select(el); });
+      this.press(bg, () => { if (!this.detail) this.select(el, true); });
       this.layer.push(bg, icon, name, head, sub, btn, ...have);
       return { el, level: lv, breaks: studyBreaks(Save, el), bonus, traitMul, next: { kind: step.kind, label: step.label, cost: step.cost, enabled: step.enabled, reason: step.reason || null }, afford, button: btn.text };
     });
   }
 
   // 详情：前后值、花费 / 持有 / 缺口、材料首次产出、原因；确认才扣
-  select(el) {
+  select(el, fade = false) {
     this.closeDetail();
     const e = ELEMENTS[el] || MAIN_ELEMENTS[el];
     const lv = studyLevel(Save, el);
@@ -205,15 +208,20 @@ export class StudyScene extends Phaser.Scene {
     }
     if (reason) T(72, Math.min(y + 8, top + h - 130), reason, { fontSize: '21px', color: '#ffb38a' });
     const by = top + h - 62;
-    const ok = this.add.text(cx - 130, by, step.kind === 'break' ? '确认突破' : '确认升级', {
-      fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: afford ? '#1a1206' : '#6d6880', backgroundColor: afford ? '#ffd27a' : '#2a2638', padding: { x: 26, y: 14 },
+    // 缺材料：这个按钮换成「补齐材料」，用晶核买（ES-ECON-02）；只缺金币不能买
+    const gaps = Object.fromEntries(cost.filter((c) => c.key !== 'gold' && c.gap).map((c) => [c.key, c.gap]));
+    const fill = step.enabled && Object.keys(gaps).length > 0, live = afford || fill;
+    const ok = this.add.text(cx - 130, by, fill ? '补齐材料' : step.kind === 'break' ? '确认突破' : '确认升级', {
+      fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: live ? '#1a1206' : '#6d6880', backgroundColor: live ? '#ffd27a' : '#2a2638', padding: { x: 26, y: 14 },
     }).setOrigin(0.5).setDepth(52);
     const close = this.add.text(cx + 130, by, '关闭', { fontFamily: FONT, fontSize: '26px', color: CSS.uiText, backgroundColor: '#1a1630', padding: { x: 36, y: 14 } }).setOrigin(0.5).setDepth(52);
     L.push(ok, close);
     d.button = ok.text;
     if (afford) { ok.setInteractive({ useHandCursor: true }); this.press(ok, () => this.confirm()); }
+    if (fill) { ok.setInteractive({ useHandCursor: true }); this.press(ok, () => buyMats(this, el, gaps, () => { this.render(); this.select(el); })); }
     close.setInteractive({ useHandCursor: true });
     this.press(close, () => this.closeDetail());
+    if (fade && !calm()) { for (const o of L) o.setAlpha(0); this.tweens.add({ targets: L.slice(), alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
     return d;
   }
 
@@ -225,6 +233,11 @@ export class StudyScene extends Phaser.Scene {
     const ok = this.buy(d.el);
     this.select(d.el);
     return ok;
+  }
+
+  // 充值到账（main.js）
+  onCores() {
+    this.render();
   }
 
   closeDetail() {

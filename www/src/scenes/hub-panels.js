@@ -23,7 +23,7 @@ import { drawSettingsRow } from './SettingsRow.js';
 import { RES_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
 import { endlessBanner, vistaDisc, hubIcon } from './hub-icons.js';
-import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, toast } from './hub-kit.js';
+import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, toast, flyTo, rollText } from './hub-kit.js';
 
 const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color });
 
@@ -174,32 +174,37 @@ export function farmPanel(s) {
     const a = Object.entries(got).map(([el, n]) => `${names(el).name}碎片 +${n}`), w = a.length > 5 ? 4 : 5; // 多了分两三行，别缩成蚂蚁字
     return Array.from({ length: Math.ceil(a.length / w) }, (_, i) => a.slice(i * w, i * w + w).join('　')).join('\n');
   };
-  // 领完刷新这一页，下面主界面的红点和出战按钮也跟着变
+  // 领完原地刷新这一页，碎片从按钮飞到这一行的数字上；下面主界面的红点和出战按钮也跟着变
   const claim = (list) => {
-    const sum = {}, runes = [];
+    const sum = {}, runes = [], done = [], had = {};
+    for (const m of maps) for (const el of m.els) had[el] = Save.shards(el);
     for (const m of list) {
       const r = Farm.claim(m.i);
       if (!r) continue;
       for (const [el, n] of Object.entries(r.got)) sum[el] = (sum[el] || 0) + n;
       runes.push(r.rune);
+      done.push(m);
     }
     if (!runes.length) return;
-    s.closeSettings();
     s.farmClaimed();
-    s.openFarm();
+    s.redrawPanel(farmPanel);
     Sound.play('coin');
+    done.forEach((m, i) => m.els.forEach((el, k) => flyTo(s, [shardTex(s, el)], [cx + 240, rowY(m.i)], [cx - 196 + k * 138, rowY(m.i) + 21], { n: list.length > 1 ? 3 : 6, delay: i * 40 })));
+    for (const r of s.farmRows) for (const [el, t] of r.counts) rollText(s, t, had[el], Save.shards(el), (n) => `${names(el).name}碎片 ${n}`);
     toast(s, `${say(sum)}\n元素核心：${runeCount(runes)}`);
   };
+  const rowY = (k) => top + 170 + RH / 2 + k * RH;
   s.farmRows = maps.map((m, k) => {
-    const row = s.add.container(cx, top + 170 + RH / 2 + k * RH);
+    const row = s.add.container(cx, rowY(k)), counts = [];
     row.add([panel(s, 624, RH - 8, 0x182240, m.open ? 0.95 : 0.6, 14).setStrokeStyle(1.5, m.st.accent, m.open ? 0.7 : 0.3), s.add.image(-262, 0, vistaDisc(s, m.i)).setDisplaySize(76, 76).setAlpha(m.open ? 1 : 0.45)]);
     const name = fit(text(s, -212, -22, m.st.title, 25, m.open ? CSS.uiText : CSS.uiDim, true).setOrigin(0, 0.5), 190);
     row.add(name);
     if (m.intel) row.add(intelChip(s, -212 + name.displayWidth + 12, -22, m.intel, 18));
-    m.els.forEach((el, i) => row.add([
-      s.add.image(-196 + i * 138, 21, shardTex(s, el)).setDisplaySize(32, 32).setAlpha(m.open ? 1 : 0.5),
-      fit(text(s, -178 + i * 138, 21, `${names(el).name}碎片 ${Save.shards(el)}`, 18, m.open ? names(el).text || cssOf(names(el).color) : CSS.uiDim).setOrigin(0, 0.5), 98),
-    ]));
+    m.els.forEach((el, i) => {
+      const t = fit(text(s, -178 + i * 138, 21, `${names(el).name}碎片 ${Save.shards(el)}`, 18, m.open ? names(el).text || cssOf(names(el).color) : CSS.uiDim).setOrigin(0, 0.5), 98);
+      counts.push([el, t]);
+      row.add([s.add.image(-196 + i * 138, 21, shardTex(s, el)).setDisplaySize(32, 32).setAlpha(m.open ? 1 : 0.5), t]);
+    });
     const btn = (x, w, label, sub, color, fn) => {
       const b = darkButton(s, x, 0, w, 70, label, { sub, size: 25, color });
       b.setInteractive({ useHandCursor: true });
@@ -216,7 +221,7 @@ export function farmPanel(s) {
     } else if (m.free) go = btn(218, 168, '去打', `今日免费 · ×${FARM.freeMul}`, 0x9fe8a8, play);
     else go = btn(218, 168, '再打', s.costOf(m.n).short, 0x8fb8e8, play);
     layer.add(row);
-    return { m, go, take };
+    return { m, go, take, counts };
   });
   const y = top + 170 + maps.length * RH + 26;
   layer.add(fit(text(s, cx, y, `${'★'.repeat(FARM.claimStars)} 通关过的图每天可以直接领一份；自己去打，精英和首领还会掉，拿得更多`, 19, '#b9c6de').setOrigin(0.5), 612));

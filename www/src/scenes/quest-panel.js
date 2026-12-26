@@ -14,13 +14,14 @@
 import { FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { DAILY_QUEST } from '../config/quests.js';
+import { Save } from '../systems/save.js';
 import { Quests } from '../systems/quests.js';
 import { runeCount } from '../systems/runes.js';
 import { runeTex } from '../systems/rune-art.js';
 import { Sound } from '../systems/sound.js';
 import { formatTime } from '../core/math.js';
 import { panel } from './StormTitle.js';
-import { GOLD, fit, tapper, goldButton, darkButton, dialogFrame, closeText, toast } from './hub-kit.js';
+import { GOLD, fit, tapper, goldButton, darkButton, dialogFrame, closeText, toast, flyTo, rollText } from './hub-kit.js';
 
 const PER = 5, RH = 88, H = 1170;
 const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color });
@@ -28,13 +29,21 @@ const text = (s, x, y, str, size, color, bold = false) => s.add.text(x, y, str, 
 export function questPanel(s) {
   const { layer, cx, top } = dialogFrame(s, H, '任务');
   s.questRows = [];
-  // 领完：关掉重开（还在这一页），下面主界面的钱包和红点也跟着变
-  const done = (gold, runes = []) => {
+  // 右上角写有多少金币：领到的往这里飞
+  const purse = [cx + 206, top + 50];
+  s.questPurse = text(s, purse[0] + 22, purse[1], String(Save.gold), 25, CSS.gold, true).setOrigin(0, 0.5);
+  layer.add([s.add.image(...purse, 'coin').setDisplaySize(30, 30), fit(s.questPurse, 86)]);
+  // 领完：原地重画（还在这一页），下面主界面的钱包和红点也跟着变。from = 点的那个按钮的位置
+  const done = (gold, runes, from) => {
     if (!gold && !runes.length) return;
-    s.closeSettings();
     s.questClaimed();
-    s.openQuests();
+    s.redrawPanel(questPanel);
     Sound.play('coin');
+    if (gold) {
+      flyTo(s, ['coin'], from, purse, { n: gold > 200 ? 12 : 7 });
+      rollText(s, s.questPurse, Save.gold - gold, Save.gold);
+    }
+    if (runes.length) flyTo(s, [runeTex(s, runes[0].el, runes[0].q)], from, [cx, top + 300], { n: 1, size: 90 });
     toast(s, [gold ? `金币 +${gold}` : '', runes.length ? `元素核心：${runeCount(runes)}` : ''].filter(Boolean).join('　'));
   };
 
@@ -57,7 +66,7 @@ export function questPanel(s) {
     if (can) {
       btn = darkButton(s, 240, 0, 116, 60, '领取', { size: 26 });
       btn.setInteractive({ useHandCursor: true });
-      tapper(btn, claim);
+      tapper(btn, () => claim([cx + 240, y]));
       c.add(btn);
     } else c.add(text(s, 240, 0, got ? '已领 ✓' : '未完成', 22, got ? '#8fd6a8' : CSS.uiDim, got).setOrigin(0.5));
     box.add(c);
@@ -69,8 +78,8 @@ export function questPanel(s) {
   head(top + 106, '今日任务');
   layer.add(text(s, cx + 308, top + 106, '每天换三件', 20, CSS.uiDim).setOrigin(1, 0.5));
   const y0 = top + 130 + RH / 2, tasks = Quests.tasks(), b = Quests.bonus;
-  tasks.forEach((t, i) => row(layer, y0 + i * RH, { kind: 'task', id: t.id, name: t.text, now: t.now, need: t.need, time: t.key === 'time', got: t.got, can: t.done && !t.got, gold: DAILY_QUEST.gold, claim: () => done(Quests.claim(t.id)) }));
-  row(layer, y0 + 3 * RH, { kind: 'bonus', id: 'all', name: '三件都领完', desc: '随机一枚元素核心', now: tasks.filter((t) => t.got).length, need: 3, got: b.got, can: b.done && !b.got, claim: () => done(0, (Quests.claimBonus() || []).map((r) => r.rune)) });
+  tasks.forEach((t, i) => row(layer, y0 + i * RH, { kind: 'task', id: t.id, name: t.text, now: t.now, need: t.need, time: t.key === 'time', got: t.got, can: t.done && !t.got, gold: DAILY_QUEST.gold, claim: (at) => done(Quests.claim(t.id), [], at) }));
+  row(layer, y0 + 3 * RH, { kind: 'bonus', id: 'all', name: '三件都领完', desc: '随机一枚元素核心', now: tasks.filter((t) => t.got).length, need: 3, got: b.got, can: b.done && !b.got, claim: (at) => done(0, (Quests.claimBonus() || []).map((r) => r.rune), at) });
 
   // ---- 成就 ----
   const list = Quests.achievements(), pages = Math.ceil(list.length / PER);
@@ -84,7 +93,7 @@ export function questPanel(s) {
     box.removeAll(true);
     s.questRows = s.questRows.filter((r) => r.kind !== 'ach');
     pageT.setText(`${s.questPage + 1} / ${pages}`);
-    list.slice(s.questPage * PER, s.questPage * PER + PER).forEach((a, i) => row(box, y1 + 28 + RH / 2 + i * RH, { kind: 'ach', id: a.id, name: a.name, desc: a.desc, now: a.now, need: a.need, time: a.time, got: a.got, can: a.done && !a.got, gold: a.gold, claim: () => done(Quests.claimAch(a.id)) }));
+    list.slice(s.questPage * PER, s.questPage * PER + PER).forEach((a, i) => row(box, y1 + 28 + RH / 2 + i * RH, { kind: 'ach', id: a.id, name: a.name, desc: a.desc, now: a.now, need: a.need, time: a.time, got: a.got, can: a.done && !a.got, gold: a.gold, claim: (at) => done(Quests.claimAch(a.id), [], at) }));
   };
   s.questTurn = (d) => { s.questPage = (s.questPage + d + pages) % pages; Sound.play('pick'); draw(); };
   for (const d of [-1, 1]) {
@@ -99,7 +108,7 @@ export function questPanel(s) {
   if (Quests.ready() > 1) {
     const all = goldButton(s, cx, top + H - 118, 340, 70, '全部领取', { size: 30 });
     all.setInteractive({ useHandCursor: true });
-    tapper(all, () => { const r = Quests.claimAll(); done(r.gold, r.runes); });
+    tapper(all, () => { const r = Quests.claimAll(); done(r.gold, r.runes, [cx, top + H - 118]); });
     layer.add(all);
     s.questAll = all;
   }

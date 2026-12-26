@@ -13,7 +13,7 @@ import { Energy } from '../systems/energy.js';
 import { formatTime } from '../core/math.js';
 import { landscape, panel } from './StormTitle.js';
 import { hubIcon } from './hub-icons.js';
-import { cssOf, readable, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton, intelChip } from './hub-kit.js';
+import { cssOf, readable, fit, tapper, pageHeader, backButton, walletBar, goldTitle, darkButton, intelChip, calm } from './hub-kit.js';
 
 const CARD_W = 660;
 const CARD_H = 128;
@@ -56,7 +56,7 @@ export function drawStagePage(s) {
       if (d < 0 ? s.page <= 0 : s.page >= s.maxPage) continue;
       const b = darkButton(s, W / 2 + d * 150, y, 150, 58, d < 0 ? '‹ 上一页' : '下一页 ›', { size: 24 });
       b.setInteractive({ useHandCursor: true });
-      tapper(b, () => { s.page += d; s.drawPage(); });
+      tapper(b, () => { s.page += d; s.pageDir = d; s.drawPage(); });
       s.cards.push(b);
     }
   } else {
@@ -126,7 +126,10 @@ function stageCard(s, x, y, st, open, i) {
     c.setInteractive({ useHandCursor: true });
     tapper(c, () => s.startStage(st.n), bg, accent);
   }
-  c.setAlpha(0);
-  s.tweens.add({ targets: c, alpha: open ? 1 : 0.92, duration: 220, delay: 40 + i * 40 });
+  const end = open ? 1 : 0.92;
+  if (calm()) return c.setAlpha(end);
+  // 翻页从那一边滑进来，第一次进来只浮现
+  c.setAlpha(0).setX(x + s.pageDir * 90);
+  s.tweens.add({ targets: c, alpha: end, x, duration: 220, delay: i * 18, ease: 'Cubic.easeOut' });
   return c;
 }

@@ -25,6 +25,7 @@ import { Runes } from '../systems/runes.js';
 import { runeTex } from '../systems/rune-art.js';
 import { shardTex } from '../systems/shard-art.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { buyMats } from './buy-mats.js';
 import { panel } from './StormTitle.js';
 import { GOLD, cssOf, fit, tapper, takeOpts, pageBackdrop, pageHeader, goldTitle, backButton, goldButton, darkButton, dialogFrame, closeText, redDot, toast, intelChip, elementRow } from './hub-kit.js';
 
@@ -54,7 +55,7 @@ export class RuneScene extends Phaser.Scene {
   }
 
   create() {
-    Object.assign(this, { filter: null, page: 0, body: [], layer: null, detail: null, swap: null, choice: null, toastT: null });
+    Object.assign(this, { filter: null, page: 0, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
     this.newFrom = Runes.data().seen; // 这次进来之前没看过的，格子上点个红点
     Runes.markSeen();
     pageBackdrop(this);
@@ -68,7 +69,8 @@ export class RuneScene extends Phaser.Scene {
 
   // 返回：先关最上面的弹窗，再回主界面（安卓返回键也走这里）
   back() {
-    if (this.choice) this.choice.keep();
+    if (this.matDialog) this.matDialog.close();
+    else if (this.choice) this.choice.keep();
     else if (this.layer) this.close();
     else this.scene.start('Menu', { stage: this.stage });
   }
@@ -181,12 +183,15 @@ export class RuneScene extends Phaser.Scene {
   }
 
   // ---- 详情 ----
-  open(r) {
+  // still：洗完、补完碎片重画同一枚，不再浮一次
+  open(r, still = false) {
     Sound.play('pick');
     this.close();
     const on = Runes.isOn(r.id), rival = on ? null : Runes.rival(r), full = !on && !rival && Runes.equipped().length >= RUNE.slots, el = elOf(r.el);
     const h = 180 + r.l.length * 68 + (rival ? 54 + Math.ceil(rival.l.length / 2) * 32 : 0) + 230;
+    this.still = still;
     const { layer, cx, top } = dialogFrame(this, h, '', { color: tierOf(r).color });
+    this.still = false;
     this.layer = layer;
     const L = cx - 300;
     layer.add([this.add.image(L + 62, top + 84, runeTex(this, r.el, r.q)).setDisplaySize(128, 128),
@@ -279,7 +284,7 @@ export class RuneScene extends Phaser.Scene {
   reroll(r, i) {
     if (this.choice) return;
     const line = Runes.reroll(r.id, i);
-    if (!line) { Sound.play('pick'); toast(this, `${elOf(r.el).name}碎片不够，要 ${Runes.costOf(r)} 枚`); return; }
+    if (!line) { buyMats(this, r.el, { shard: Runes.costOf(r) - Save.shards(r.el) }, () => { this.render(); this.open(r, true); }); return; } // 碎片不够：用晶核补
     Sound.play('coin');
     const old = r.l[i];
     const { layer, cx, top } = dialogFrame(this, 470, '洗出了新的一条');
@@ -287,7 +292,7 @@ export class RuneScene extends Phaser.Scene {
       if (take) Runes.keep(r.id, i, line);
       this.choice = (this.choice.layer.destroy(), null);
       this.render();
-      this.open(r);
+      this.open(r, true);
     };
     const row = (y, name, ln, color, label, take) => {
       const c = this.add.container(cx, y), bg = panel(this, 616, 116, take ? 0x20305a : 0x18213f, 1, 16).setStrokeStyle(2, color, 0.95);

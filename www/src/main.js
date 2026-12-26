@@ -18,7 +18,7 @@ import { TalentScene } from './scenes/TalentScene.js';
 import { CharacterSelectScene } from './scenes/CharacterSelectScene.js';
 import { ShopScene } from './scenes/ShopScene.js';
 import { RuneScene } from './scenes/RuneScene.js';
-import { installSettingsHooks } from './systems/settings.js';
+import { installSettingsHooks, Settings } from './systems/settings.js';
 import { Cloud } from './systems/cloud.js';
 import { AccountPanel } from './scenes/account-panel.js';
 
@@ -59,13 +59,37 @@ Cloud.onChange = () => {
 };
 AccountPanel.onNote = (text) => {
   if (Cloud.inRun()) return; // 等回复的时候已经开打了：不留到打完再说
-  const shop = game.scene.getScene('Shop'); // 从商城的充值按钮登录的：就在商城说
-  if (shop && shop.sys.isActive()) { shop.toast(text); return; }
+  const page = ['Shop', 'CharacterSelect'].map((k) => game.scene.getScene(k)).find((s) => s && s.sys.isActive()); // 在商城、角色页点的充值：就在那一页说
+  if (page) { page.toast(text); return; }
   game.registry.set('hub-note', text);
   const m = game.scene.getScene('Menu');
   if (m && m.sys.isActive() && m.view === 'home') m.showNote(); // 主界面正在重开：它出来时自己会说
 };
 Cloud.inRun = () => { const s = game.scene.getScene('Game'); return !!s && s.sys.settings.status >= Phaser.Scenes.START && s.sys.settings.status < Phaser.Scenes.SHUTDOWN; };
+
+// 充值到账：正在看的那一页按新的晶核数重写。付完从浏览器切回来马上查一次，平时回主界面查（MenuScene.arrive）
+Cloud.onGranted = (n) => {
+  for (const s of game.scene.getScenes(true)) if (s.onCores) s.onCores();
+  AccountPanel.onNote(`充值到账，晶核 +${n}`);
+};
+game.events.on('visible', () => Cloud.collect());
+
+// 局外各页之间换页：从夜色淡进来，不是硬切。同一页重画（换角色、招募）不淡；低特效不做。
+// setLagSmooth：新页面第一帧要画很多字，手机上会顿一下；不设的话这一下会把进场动画吃掉一大半，看着像没有动画
+const HUB = ['Menu', 'WeaponSelect', 'CharacterSelect', 'Talent', 'Codex', 'SpecPref', 'Study', 'Shop', 'Rune'];
+game.events.once(Phaser.Core.Events.READY, () => {
+  let last = '';
+  for (const k of [...HUB, 'Game']) {
+    const s = game.scene.getScene(k);
+    s.events.on('create', () => {
+      const page = k + (k === 'Menu' ? s.view : ''), from = last;
+      last = page;
+      if (k === 'Game') return;
+      s.tweens.setLagSmooth(50, 16);
+      if (from && from !== page && Settings.fxMul >= 0.4) s.cameras.main.fadeIn(180, 6, 10, 28);
+    });
+  }
+});
 
 // 安卓返回键（android/…/MainActivity.java 调用）：返回 true = 游戏处理了；false = 外壳把 App 切到后台
 window.__esBack = () => {

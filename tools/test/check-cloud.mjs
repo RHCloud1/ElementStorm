@@ -33,7 +33,7 @@ const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const eq = (a, b, msg) => A(JSON.stringify(a) === JSON.stringify(b), `${msg}：得到 ${JSON.stringify(a)}，应为 ${JSON.stringify(b)}`);
 
 // ---- 假服务器 ----
-const S = { users: {}, tokens: {}, saves: {}, log: [], down: false, n: 0 };
+const S = { users: {}, tokens: {}, saves: {}, topups: {}, log: [], down: false, n: 0 };
 const addUser = (email, password) => { S.users[email] = { id: Object.keys(S.users).length + 1, email, password }; return S.users[email]; };
 const grant = (u) => { const t = `t${++S.n}`; S.tokens[t] = u.id; return { ok: true, token: t, user: { id: u.id, email: u.email } }; };
 const meta = (s, data = true) => (s ? { rev: s.rev, save_version: s.data.v, device: s.device, updated_at: 1766600000, ...(data ? { data: s.data } : {}) } : { rev: 0 });
@@ -52,6 +52,7 @@ function answer(method, path, body, token) {
   if (path === '/v1/login-code') return S.users[body.email] && body.code === '123456' ? [200, grant(S.users[body.email])] : bad(400, 'bad_code', '验证码不对或已过期');
   const id = S.tokens[token];
   if (!id) return bad(401, 'signed_out', '登录已失效，请重新登录');
+  if (path === '/v1/topup') return [200, { ok: true, topups: S.topups[id] || [] }];
   if (path === '/v1/ticket') return [200, { ok: true, ticket: `${id}.k${++S.n}` }];
   if (path === '/v1/logout') { delete S.tokens[token]; return [200, { ok: true }]; }
   const old = S.saves[id];
@@ -256,12 +257,13 @@ try {
 
   // 充值：两个入口都开新标签页，票每次现拿
   const topups = async (act, what) => {
-    const [tab] = await Promise.all([a.ctx.waitForEvent('page', { timeout: 10000 }), act()]);
+    const [tab] = await Promise.all([a.ctx.waitForEvent('page', { timeout: 20000 }), act()]);
     await tab.waitForURL(/topup/, { timeout: 10000 });
     const at = tab.url();
     A(new RegExp(`^${API}/topup#${id}\\.k\\d+$`).test(at), `${what}：打开的地址 ${at}`);
     A(await tab.evaluate(() => !window.opener), `${what}：充值页碰不到游戏页`);
     await tab.close();
+    await a.page.bringToFront(); // 游戏页被挤到后台时画面是停的
     return at;
   };
   await a.tapAccount();
@@ -270,6 +272,27 @@ try {
   const t2 = await topups(() => a.shopPay(), '商城充值');
   A(t1 !== t2, '每次现拿一张新票');
   A(!(await a.state()).panel, '登录了不弹登录');
+  // 到账：付过款的给一次晶核，没付的不给，退掉的那部分不给；再查不重复给；马上存到账号里
+  const cores = () => a.page.evaluate(() => [window.__S.cores, window.__ES.scene.getScene('Shop').wallet.coresText.text]);
+  const [c0] = await cores();
+  S.topups[id] = [{ no: 'T3', amount: 500, status: 'unpaid' }, { no: 'T2', amount: 1000, status: 'done', refunded: 400 }, { no: 'T1', amount: 3000, status: 'waiting' }];
+  await a.page.evaluate(() => window.__ES.events.emit('visible'));
+  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 360, { timeout: 8000, polling: 50 });
+  A(/晶核 \+360/.test(await a.page.evaluate(() => window.__ES.scene.getScene('Shop').toastT?.text || '')), '到账说一声');
+  await a.idle();
+  eq([(await cores())[1], S.saves[id].data.cores, S.saves[id].data.topups], [String(c0 + 360), c0 + 360, { T1: 300, T2: 60 }], '到账：钱包变了、存到账号里');
+  S.topups[id][0].status = 'done';
+  await a.page.evaluate(() => window.__ES.events.emit('visible'));
+  await a.page.waitForFunction((n) => window.__S.cores === n, c0 + 410, { timeout: 8000, polling: 50 });
+  await a.page.evaluate(() => window.__C.collect(true));
+  eq((await cores())[0], c0 + 410, '同一笔不重复给');
+  // 招募：晶核不够时可以充值
+  const buy = await a.page.evaluate(() => { const s = window.__ES.scene.getScene('Shop'); window.__S.data.cores = 0; window.__S.data.gold = 0; s.openBuy('abyssal'); return s.panel.layer.filter((o) => o.label).map((o) => o.label.text); });
+  A(buy[0] === '充值 3 元补晶核', `晶核、金币都不够：第一个按钮是充值，得到 ${buy.join(' / ')}`);
+  await a.page.waitForTimeout(300);
+  await a.page.screenshot({ path: `${out}/cloud-buy.png` });
+  await a.page.evaluate(() => { window.__ES.scene.getScene('Shop').closeBuy(); window.__S.data.gold = 1501; });
+  await a.now();
   await a.toMenu();
   S.down = true; // 拿不到票：说明原因，不打开没票的地址
   await a.tapAccount();

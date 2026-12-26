@@ -1,5 +1,5 @@
 // 招募 / 凝炼的确认弹窗（D17，ES-ECON-01）：角色页和商城共用。子类自己画页面、实现 refreshWallet()（刷新页面上的金币 / 晶核）。
-// 规则：晶核只用来招募角色；50 金币单向凝炼 1 枚；晶核不够时可在同一确认页按差额凝炼；连点只成交一次。
+// 规则：晶核用来招募角色、补材料；50 金币单向凝炼 1 枚；晶核不够时可在同一确认页按差额凝炼；连点只成交一次。
 // 测试脚本读 this.panel（kind / lines / canBuy / canConvert / bounds），直接调 openBuy / buy / openConvert / convert / trial。
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -7,9 +7,11 @@ import { Sound } from '../systems/sound.js';
 import { Save } from '../systems/save.js';
 import { CHARACTERS } from '../config/characters.js';
 import { CORES } from '../config/economy.js';
+import { Cloud } from '../systems/cloud.js';
+import { AccountPanel } from './account-panel.js';
 import { equippedMain } from '../config/mains.js';
 import { panel } from './StormTitle.js';
-import { takeOpts, tapper, goldButton, darkButton, toast } from './hub-kit.js';
+import { takeOpts, tapper, goldButton, darkButton, toast, calm } from './hub-kit.js';
 
 export class WalletScene extends Phaser.Scene {
   // note：重画页面后要显示的一句提示（招募成功 / 换上角色）
@@ -33,6 +35,20 @@ export class WalletScene extends Phaser.Scene {
   }
 
   refreshWallet() {}
+
+  // 打开充值网页（没登录先登录）
+  async pay() {
+    const said = await AccountPanel.topup();
+    if (said && this.sys.isActive()) this.toast(said);
+  }
+
+  // 充值到账（main.js）：钱包和开着的招募面板都按新的余额重写
+  onCores() {
+    const id = this.panel && this.panel.kind === 'buy' ? this.panel.id : null;
+    if (id) this.closeBuy();
+    this.refreshWallet();
+    if (id) this.openBuy(id);
+  }
 
   // T-018：单独凝炼先确认（消耗、获得、兑换后双币余额、单向提示）；金币不够时按钮禁用。招募补差仍是招募面板的一次确认
   openConvert(n) {
@@ -78,6 +94,7 @@ export class WalletScene extends Phaser.Scene {
     // 面板底板量完内容再建，depth 40 在正文 / 按钮（41）下面
     layer.push(panel(this, W, H, 0x101830, 1, 22).setStrokeStyle(2, color, 1).setPosition(cx, top + H / 2).setDepth(40));
     text.setY(top + PAD);
+    if (!calm()) { for (const o of layer) o.setAlpha(0); this.tweens.add({ targets: layer, alpha: 1, duration: 150, ease: 'Quad.easeOut' }); }
     let y = top + PAD + text.displayHeight + TEXT_GAP;
     for (const b of btns) { b.setY(y + b.height / 2); y += b.height + GAP; }
     const rect = (l, t, w, h) => ({ top: Math.round(t), bottom: Math.round(t + h), left: Math.round(l), right: Math.round(l + w) });
@@ -129,8 +146,12 @@ export class WalletScene extends Phaser.Scene {
           : `缺 ${need} 晶核，需 ${gold} 金币凝炼\n还差 ${gold - Save.gold} 金币`,
       ...(need > 0 ? ['凝炼是单向的，晶核不能换回金币'] : []),
     ];
+    // 晶核不够可以充值（负责人 2026-12-26：「角色也可以花钱购买」）；没有账号功能的包没有这一条
+    const pay = need > 0 && Cloud.enabled ? `充值 ${Math.ceil(need / CORES.perYuan)} 元补晶核` : '';
     const { layer, bounds } = this.dialog(c.color, lines, [
-      { text: need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, on: canBuy, fn: () => this.buy(id) },
+      pay && !canBuy ? { text: pay, on: true, fn: () => this.pay() }
+        : { text: need === 0 ? `招募（${price} 晶核）` : canBuy ? `凝炼并招募（${gold} 金币）` : `金币不够（还差 ${gold - Save.gold}）`, on: canBuy, fn: () => this.buy(id) },
+      ...(pay && canBuy ? [{ text: pay, on: true, fn: () => this.pay() }] : []),
       { text: '训练场试用', on: true, fn: () => this.trial(id) },
       { text: '取消', on: true, fn: () => this.closeBuy() },
     ]);

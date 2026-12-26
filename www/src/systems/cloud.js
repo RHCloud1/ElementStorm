@@ -20,6 +20,7 @@
  * @completed pending
  */
 import { CLOUD_URL } from '../config/cloud.js';
+import { CORES } from '../config/economy.js';
 import { Save, SAVE_VERSION } from './save.js';
 
 const KEY = 'es.cloud';
@@ -92,6 +93,8 @@ class CloudStore {
     this.triedAt = 0;
     this.onChange = null;  // 登录状态 / 同步结果变了（刷新界面）
     this.onReplace = null; // (swap, 提示文字)：main.js 先收掉正在跑的页面，调 swap() 换存档，再回主界面
+    this.onGranted = null; // (n)：充值到账给了 n 枚晶核
+    this.noDue = false;     // 查过充值、也没有等付款的了：不用再查
     this.inRun = () => false; // main.js 填：正在打一局吗（打到一半不换存档）
   }
 
@@ -268,7 +271,28 @@ class CloudStore {
   // 充值网页的地址，带一张一次性的登录票（10 分钟有效），打开不用再登录。每次现拿；没拿到就没有地址
   async topupUrl() {
     const out = await this.call('POST', '/v1/ticket', {});
-    return out.ok ? { ok: true, url: `${CLOUD_URL}/topup#${out.ticket}` } : out;
+    if (!out.ok) return out;
+    this.noDue = false; // 回来要再查一次
+    return { ok: true, url: `${CLOUD_URL}/topup#${out.ticket}` };
+  }
+
+  // 查充值：付过款的每个单号给一次晶核（记在存档里，换设备跟着存档走），给了就马上传一次。
+  // 打开游戏后第一次到主界面查一次；开过充值网页以后，每次切回游戏、回主界面都查，查到为止
+  collect(force = false) {
+    if (!this.signedIn || (this.noDue && !force)) return null;
+    return this.run(async () => {
+      if (!this.signedIn || this.inRun()) return null;
+      const uid = this.st.uid, out = await this.call('GET', '/v1/topup');
+      if (!out.ok || this.st.uid !== uid || this.inRun()) return null;
+      let n = 0;
+      for (const t of out.topups || []) if (['pending', 'waiting', 'done'].includes(t.status)) n += Save.grantTopup(t.no, Math.floor(((t.amount - (t.refunded || 0)) / 100) * CORES.perYuan));
+      this.noDue = !(out.topups || []).some((t) => t.status === 'unpaid'); // 还有没付完的：下次再看
+      if (n) {
+        if (this.onGranted) this.onGranted(n);
+        await this.push();
+      }
+      return n;
+    });
   }
 
   signOut() {

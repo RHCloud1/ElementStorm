@@ -26,7 +26,7 @@ import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { questPanel } from './quest-panel.js';
 import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
-import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, redDot, toast } from './hub-kit.js';
+import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, closeOut, redDot, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -45,8 +45,9 @@ export class MenuScene extends Phaser.Scene {
     // 场景重开会复用实例：上一次的弹窗 / 按钮引用全部清掉
     this.settingsLayer = this.energyDialog = this.confirmLayer = this.settingsRow = null;
     this.calBtn = this.dailyBtn = this.homeGroups = this.stageBox = this.actionBox = this.toastT = null;
-    this.picked = false;
+    this.picked = this.still = false;
     this.cards = [];
+    this.pageDir = 0;
     // T-014：上一局无尽死在结算页时关了应用（快照已清）→ 待领的定时金币 / 材料在这里入账（快照还在 = 还能继续，不动）
     this.orphanEndless = settleOrphan();
     // T-041：上一局扣过能量、死在结算页时关了应用（已没法复活）→ 补返一次
@@ -80,6 +81,12 @@ export class MenuScene extends Phaser.Scene {
     this.showNote();
     if (!quiet) AccountPanel.arrive();
     Cloud.daily();
+    Cloud.collect();
+  }
+
+  // 充值到账（main.js）
+  onCores() {
+    if (this.wallet) this.wallet.refresh();
   }
 
   // 登录、同步的结果，存档刚换成账号里的（main.js 留的话）：到主界面说一声
@@ -115,9 +122,10 @@ export class MenuScene extends Phaser.Scene {
   // 左右翻关卡（能翻到下一个没解锁的）
   selectStage(n) {
     if (this.view !== 'home' || n < 1 || n > Save.unlocked + 1) return;
+    const dir = Math.sign(n - this.sel);
     this.sel = n;
     Sound.play('pick');
-    drawStagePanel(this);
+    drawStagePanel(this, dir);
     drawAction(this);
   }
 
@@ -222,7 +230,7 @@ export class MenuScene extends Phaser.Scene {
       timer.remove();
       this.game.events.off('visible', refresh);
       this.energyTimers = (this.energyTimers || 1) - 1; // 测试读取：开着的弹窗计时器数
-      layer.destroy();
+      closeOut(this, layer);
       this.energyDialog = null;
       this.energyGoBtn = this.energyForceBtn = null;
     };
@@ -318,6 +326,15 @@ export class MenuScene extends Phaser.Scene {
     this.settingsLayer = draw(this);
   }
 
+  // 领完奖原地重画：不关、不闪
+  redrawPanel(draw) {
+    const old = this.settingsLayer;
+    this.still = true;
+    this.settingsLayer = draw(this);
+    this.still = false;
+    if (old) old.destroy();
+  }
+
   openSettings() { this.openPanel(settingsPanel); }
 
   openCalamity() { this.openPanel(calamityPanel); }
@@ -354,7 +371,7 @@ export class MenuScene extends Phaser.Scene {
 
   closeSettings() {
     if (!this.settingsLayer) return;
-    this.settingsLayer.destroy();
+    closeOut(this, this.settingsLayer);
     this.settingsLayer = null;
     this.settingsRow = null;
   }
@@ -372,7 +389,7 @@ export class MenuScene extends Phaser.Scene {
 
   closeConfirm() {
     if (!this.confirmLayer) return;
-    this.confirmLayer.destroy();
+    closeOut(this, this.confirmLayer);
     this.confirmLayer = null;
   }
 }

@@ -1,4 +1,5 @@
 // 主界面和局外各页共用的零件（ES-HUB-01）：底图、返回键、钱包条、标题字、金色主按钮、弹窗底板、提示、点击手感。
+import { Settings } from '../systems/settings.js';
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { ENERGY } from '../config/energy.js';
@@ -39,6 +40,49 @@ export function fit(t, width) {
 }
 
 // 按下缩一点、抬起触发；滑出去不算
+// 低特效 / 减少动态：不做过渡
+export const calm = () => Settings.fxMul < 0.4;
+
+// 弹窗出现：淡入 + 往上浮一点
+export function popIn(s, layer) {
+  if (calm()) return;
+  layer.setAlpha(0).setY(20);
+  s.tweens.add({ targets: layer, alpha: 1, y: 0, duration: 170, ease: 'Cubic.easeOut' });
+}
+
+// 弹窗关掉：马上不接点击，淡出后再删
+export function closeOut(s, layer) {
+  if (!layer || !layer.active) return;
+  if (calm()) { layer.destroy(); return; }
+  const off = (o) => { if (o.input) o.disableInteractive(); if (o.list) o.list.forEach(off); };
+  off(layer);
+  s.tweens.killTweensOf(layer);
+  s.tweens.add({ targets: layer, alpha: 0, y: 12, duration: 110, ease: 'Quad.easeIn', onComplete: () => layer.destroy() });
+}
+
+// 数字滚过去：fmt(n) = 要写的整句
+export function rollText(s, t, from, to, fmt = String, delay = 320) {
+  if (calm() || from === to) { t.setText(fmt(to)); return; }
+  t.setText(fmt(from));
+  s.tweens.addCounter({ from, to, duration: 420, delay, ease: 'Cubic.easeOut', onUpdate: (w) => { if (t.active) t.setText(fmt(Math.round(w.getValue()))); }, onComplete: () => { if (t.active) t.setText(fmt(to)); } });
+}
+
+// 领到的东西从按钮飞到放它的地方。icon = [贴图, 帧]；from / to = [x, y]
+export function flyTo(s, icon, from, to, { n = 7, size = 32, delay = 0 } = {}) {
+  if (calm()) return;
+  for (let i = 0; i < n; i++) {
+    const j = (i * 0.618 + 0.2) % 1, a = j * Math.PI * 2, r = 40 + ((j * 2.7) % 1) * 50; // 散开得不整齐，但每次一样
+    const mx = from[0] + Math.cos(a) * r, my = from[1] + Math.sin(a) * r * 0.8;
+    const o = s.add.image(from[0], from[1], ...icon).setDisplaySize(size, size).setDepth(125).setAlpha(0);
+    const p = { t: 0 };
+    s.tweens.add({
+      targets: p, t: 1, delay: delay + i * 28, duration: 480, ease: 'Sine.easeInOut',
+      onUpdate: () => { const t = p.t, u = 1 - t; o.setAlpha(1).setPosition(u * u * from[0] + 2 * u * t * mx + t * t * to[0], u * u * from[1] + 2 * u * t * my + t * t * to[1]); },
+      onComplete: () => o.destroy(),
+    });
+  }
+}
+
 export function tapper(c, fn, bg, color) {
   let armed = false;
   c.on('pointerdown', () => { armed = true; c.setScale(0.98); if (bg) bg.setStrokeStyle(3, color, 1); });
@@ -207,10 +251,11 @@ export function dialogFrame(s, h, title, { w = 672, color = GOLD, titleColor = C
   const cx = GAME_WIDTH / 2, cy = GAME_HEIGHT / 2, top = cy - h / 2;
   const layer = s.add.container(0, 0).setDepth(100);
   layer.add([
-    s.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.84).setOrigin(0, 0).setInteractive(),
+    s.add.rectangle(0, -60, GAME_WIDTH, GAME_HEIGHT + 120, HEX.void, 0.84).setOrigin(0, 0).setInteractive(), // 上下多盖一点：弹窗浮动时不露边
     panel(s, w, h, 0x101830, 0.99, 22).setStrokeStyle(2, color, 0.9).setPosition(cx, cy),
   ]);
   if (title) layer.add(s.add.text(cx, top + 50, title, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: titleColor }).setOrigin(0.5));
+  if (!s.still) popIn(s, layer); // still：原地重画（领完奖），不再浮一次
   return { layer, cx, cy, top, w };
 }
 

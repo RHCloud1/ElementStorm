@@ -12,15 +12,35 @@ export const GOLD = {
   victory: 100,
 };
 
-// 风暴晶核（D17，ES-ECON-01）：只用来招募角色（以后可买纯外观）；局内不掉。50 金币单向凝炼 1 枚（整数、无随机、无日限）。
+// 风暴晶核（D17，ES-ECON-01）：用来招募角色、补材料（以后可买纯外观）；局内不掉。50 金币单向凝炼 1 枚（整数、无随机、无日限）。
 // 首通发晶核：第 1 关 10 枚，第 2～7 关各 5 枚（前七关一次性，噩梦循环 / 重玩 / 续局 / 无尽不重复发）。
-// 角色：漫游者免费；出售的角色只收晶核，常规 60，首次招募（任选一位）30；以后新角色沿用同一档。真实支付不做。
+// 角色：漫游者免费；出售的角色只收晶核，常规 60，首次招募（任选一位）30；以后新角色沿用同一档。
+// 充值（负责人 2026-12-26：「材料没有了可以购买 角色也可以花钱购买 先这么设置」）：1 元 = perYuan 晶核，晶核招募角色、补研修和重洗缺的材料。试验值 REVIEW。
 export const CORES = {
   perCore: 50,
   firstClear: [10, 5, 5, 5, 5, 5, 5], // 第 1～7 关首通
   charPrice: 60,
   charFirstPrice: 30,
+  perYuan: 10,
 };
+
+// 材料的晶核价：n 份一组，一组 cores 晶核。不够一组按一组算，多出来的也给玩家。试验值 REVIEW：
+// 碎片每张图每天免费 80 枚左右；精华、结晶打无尽拿
+export const MAT_PRICE = {
+  shard: { n: 5, cores: 1 },
+  essence: { n: 1, cores: 1 },
+  crystal: { n: 1, cores: 10 },
+  heart: { n: 1, cores: 40 },
+};
+
+// 缺这些要买多少、花多少晶核：{ items: [{ key, n, cores }], cores }
+export function matOffer(gaps) {
+  const items = Object.keys(MAT_PRICE).filter((k) => gaps[k] > 0).map((key) => {
+    const p = MAT_PRICE[key], k = Math.ceil(gaps[key] / p.n);
+    return { key, n: k * p.n, cores: k * p.cores };
+  });
+  return { items, cores: items.reduce((a, x) => a + x.cores, 0) };
+}
 export function firstClearCores(n) {
   return n >= 1 && n <= CORES.firstClear.length ? CORES.firstClear[n - 1] : 0;
 }
