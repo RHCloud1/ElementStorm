@@ -26,7 +26,7 @@ import { skillLabel } from '../systems/ledger.js';
 import { PASSIVES } from '../config/upgrades.js';
 import { WARD, wardTier } from '../config/resonance.js';
 import { RELICS } from '../config/relics.js';
-import { GROWTHS, GROW_MAX } from '../config/growth.js';
+import { GROW_MAX } from '../config/growth.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
@@ -382,7 +382,7 @@ export class PauseScene extends Phaser.Scene {
       desc = def.desc + (max && l5 && l5 !== def.desc ? `\n满级：${l5}` : '');
     }
     if (inst.grown && inst.grown.length) { // 成品成长（ES-GROW-01）
-      const g = GROWTHS[inst.fusion.key].map((x) => [x, inst.grown.filter((el) => el === x.el).length]).filter(([, n]) => n);
+      const g = inst.growths.map((x) => [x, inst.grown.filter((el) => el === x.el).length]).filter(([, n]) => n);
       desc += `\n成长 ${inst.grown.length}/${GROW_MAX}：${g.map(([x, n]) => `${x.name} ×${n}`).join('、')}`;
     }
     // 现在打多少（和战斗里飘的数字同一套，ES-NUM-02）

@@ -19,7 +19,7 @@ import { weightedSample } from '../core/math.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { rand } from '../core/rng.js';
 import { Runes } from './runes.js';
-import { GROWTHS, GROW_MAX } from '../config/growth.js';
+import { GROW_MAX } from '../config/growth.js';
 import { Trials } from './trials.js';
 
 export class UpgradeSystem {
@@ -565,14 +565,14 @@ export class UpgradeSystem {
   growChoices(out) {
     if (!Trials.on(this.run, 'grow')) return;
     for (const [key, inst] of this.weapons.owned) {
-      const list = key === inst.id && inst.fusion && !inst.triad && GROWTHS[inst.fusion.key];
+      const list = inst.growths;
       if (!list || inst.grown.length >= GROW_MAX) continue;
       for (const g of list) {
         const e = ELEMENTS[g.el] || MAIN_ELEMENTS[g.el], had = inst.grown.filter((x) => x === g.el).length;
         out.push({
           kind: 'grow', id: key, el: g.el, level: inst.grown.length + 1, isNew: false,
-          name: `${inst.fusion.name} · ${g.name}`, desc: g.desc + (had ? `（已经选过 ${had} 次，叠加）` : ''), color: e.color, icon: e.name,
-          hint: `偏${e.name} · 还能长 ${GROW_MAX - inst.grown.length} 次`, weight: CHOICE_WEIGHTS.weaponUpgrade / 2,
+          name: `${inst.fusion ? inst.fusion.name : inst.spec.name} · ${g.name}`, desc: g.desc + (had ? `（已经选过 ${had} 次，叠加）` : ''), color: e.color, icon: e.name,
+          hint: `${list.length > 1 ? `偏${e.name} · ` : ''}还能长 ${GROW_MAX - inst.grown.length} 次`, weight: CHOICE_WEIGHTS.weaponUpgrade / list.length, // 觉醒深化和融合成长抽到的机会一样
         });
       }
     }

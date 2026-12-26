@@ -631,6 +631,12 @@ export class Laser extends WeaponBase {
       if (b.target) { b.lastFocus = had; b.lastAt = this.time; }
       const keep = !t ? 0 : b === this.beams[0] ? this.mod('mainKeep', 0) : t.elite || t.boss ? this.mod('sideKeep', 0) : 0;
       if (keep > 0 && b.lastFocus > 0 && this.time - b.lastAt < 1) b.focusT = Math.max(b.focusT, b.lastFocus * keep);
+      // 灼星深化「守焦」：断开的那一只几秒内又照上，专注接着算；换别的怪不算
+      const wait = this.mod('relock', 0);
+      if (wait > 0) {
+        if (b.target && had > 0 && !(b.gone && this.time - b.gone.at <= wait && b.gone.focus > had)) b.gone = { e: b.target, serial: b.target.serial, focus: had, at: this.time };
+        if (t && b.gone && b.gone.e === t && b.gone.serial === t.serial && this.time - b.gone.at <= wait) { b.focusT = Math.max(b.focusT, b.gone.focus); this.relocks = (this.relocks || 0) + 1; }
+      }
     }
     b.target = t;
     if (t) t._laserLock = true;

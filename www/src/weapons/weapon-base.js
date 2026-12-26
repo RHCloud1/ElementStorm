@@ -92,12 +92,18 @@ export class WeaponBase {
    * @completed pending
    */
   growWith(el) {
-    const list = this.fusion && !this.triad && GROWTHS[this.fusion.key], g = list && list.find((x) => x.el === el);
+    const list = this.growths, g = list && list.find((x) => x.el === el);
     if (!g || this.grown.length >= GROW_MAX) return false;
     this.grown.push(el);
     const m = this.growMods || (this.growMods = {});
     for (const [k, v] of Object.entries(g.mods)) m[k] = (m[k] || 0) + v;
     return true;
+  }
+
+  // 这个技能能往哪些方向长（融合成品 / 觉醒）；没有 = null
+  get growths() {
+    if (this.triad) return null;
+    return GROWTHS[this.fusion ? this.fusion.key : this.spec ? this.spec.key : ''] || null;
   }
 
   // 普通专精（ES-SPEC-01）：只能一次，融合 / 合成技能 / 起始技能不能专精（条件由 upgrades.js 判断）

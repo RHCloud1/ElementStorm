@@ -178,8 +178,11 @@ export class Guard extends WeaponBase {
     if (took > this.lastContact + 1e-9) {
       this.plateIdle = 0;
       this.plateShow = 1;
+      // 深化「重铸」（ES-GROW-01）：刚掉下去的层数，几秒内再挨一下一次补齐
+      const back = this.plateWas > this.plateN && this.plateLostT <= this.mod('plateBack', 0) ? this.plateWas : 0;
+      this.plateWas = 0;
       if (this.plateN < max) {
-        this.plateN++;
+        this.plateN = Math.min(max, Math.max(this.plateN + 1, back));
         this.plateGained = (this.plateGained || 0) + 1; // 测试脚本读取
         if (this.plateN === max) combat.flash(player.x, player.y, 60, 0xffd166, 0.55, 160);
       }
@@ -188,10 +191,13 @@ export class Guard extends WeaponBase {
       const hold = this.mod('plateHold', 3);
       if (this.plateIdle >= hold + this.mod('plateDecay', 1)) {
         this.plateIdle = hold;
+        this.plateWas = Math.max(this.plateWas || 0, this.plateN);
+        this.plateLostT = 0;
         this.plateN--;
         this.plateShow = Math.max(this.plateShow, 0.6); // 甲层消退：短暂显形
       }
     }
+    if (this.plateWas) this.plateLostT += dt;
     this.lastContact = took;
     player.contactMul = this.mod('plateMul', 0.92) ** this.plateN;
     this.plateShow = Math.max(0, this.plateShow - dt);

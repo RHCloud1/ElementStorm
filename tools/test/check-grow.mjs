@@ -2,6 +2,7 @@
 //   off     没打开：没有成长卡；打开但一次没长：每个数和配方原来的一样
 //   cards   五种成品各出两边两张，抽到一张另一边一定也在；长满三次就没有了；不占格、材料不回来；别的融合没有
 //   save    八种选法都能存、能读回来，数一样；重开一局什么都不带
+//   深化    灼星断开又照上专注不清零、换别的怪照旧清零；磐心掉了的岩甲几秒内一次补齐；不加伤害、能存能读
 //   火风 / 光电 / 冰暗 / 毒水 / 光暗   两端各长三次以后真的不一样，混着选 = 两边都有
 // 用法（CI：tools/test/ci.sh）：node check-grow.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），截图 grow-*.png。
 /**
@@ -37,7 +38,7 @@ const start = async (trials, main = 'guard') => {
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run !== g.__old && g.weapons && g.run.time > 0.05; }, null, { timeout: 60000, polling: 30 });
   await page.evaluate(async () => {
     const g = window.__ES.scene.getScene('Game'), p = g.player;
-    const { PAIRS, pairByKey } = await import('./src/config/fusions.js'), { GROWTHS } = await import('./src/config/growth.js'), save = await import('./src/systems/run-save.js');
+    const { PAIRS, pairByKey } = await import('./src/config/fusions.js'), { GROWTHS } = await import('./src/config/growth.js'), save = await import('./src/systems/run-save.js'), { SPECS } = await import('./src/config/specs.js');
     g.scene.pause();
     g.spawner.update = () => {}; g.bosses.update = () => {}; g.bosses.schedule = null; g.openLevelUp = () => {}; g.openRelic = () => {}; g.pickups.update = () => {}; if (g.encounters) g.encounters.update = () => {};
     p.stats.maxHp = p.hp = 1e7; p.takeDamage = () => {};
@@ -60,6 +61,15 @@ const start = async (trials, main = 'guard') => {
         for (const el of seq) inst.growWith(el);
         return inst;
       },
+      keys: Object.keys(GROWTHS).filter((k) => k.includes('+')),
+      // 只留这一个觉醒，深化 n 次
+      wake: (id, n = 0) => {
+        const w = g.weapons; T.clear();
+        for (const inst of w.owned.values()) inst.destroy();
+        w.owned.clear(); w.consumed.clear(); w.add(id); const inst = w.owned.get(id); inst.level = 5; inst.specWith(SPECS[id]);
+        for (let i = 0; i < n; i++) inst.growWith(GROWTHS[id][0].el);
+        return inst;
+      },
       sides: (key) => GROWTHS[key].map((x) => x.el),
       mods: (inst) => Object.fromEntries([...new Set(Object.values(GROWTHS).flat().flatMap((x) => Object.keys(x.mods)))].map((k) => [k, +(+inst.mod(k, 0)).toFixed(4)])),
     });
@@ -73,14 +83,14 @@ try {
 
   // ---- 关着 ----
   await start([]);
-  R.off = await page.evaluate(() => Object.keys(window.T.GROWTHS).map((k) => { const i = window.T.make(k); return { k, mods: window.T.mods(i), cards: window.T.u.candidates().filter((c) => c.kind === 'grow').length }; }));
+  R.off = await page.evaluate(() => window.T.keys.map((k) => { const i = window.T.make(k); return { k, mods: window.T.mods(i), cards: window.T.u.candidates().filter((c) => c.kind === 'grow').length }; }));
   A(R.off.length === 5 && R.off.every((x) => x.cards === 0), '没打开就没有成长卡');
 
   // ---- 卡 ----
   await start(['grow']);
   R.cards = await page.evaluate(() => {
     const { T } = window, { u, w } = T, o = { same: [], per: [] };
-    for (const key of Object.keys(T.GROWTHS)) {
+    for (const key of T.keys) {
       const inst = T.make(key); o.same.push(T.mods(inst));
       const slots = u.activeSlots(), used = u.usedSlots(), all = u.candidates().filter((c) => c.kind === 'grow');
       let both = 0, shown = 0;
@@ -109,7 +119,7 @@ try {
   await start(['grow']);
   R.save = await page.evaluate(() => {
     const { T } = window, bad = [], N = [0, 1, 2, 3, 4, 5, 6, 7];
-    for (const key of Object.keys(T.GROWTHS)) for (const n of N) {
+    for (const key of T.keys) for (const n of N) {
       const s = T.sides(key), seq = [s[n & 1], s[(n >> 1) & 1], s[(n >> 2) & 1]], inst = T.make(key, seq), before = JSON.stringify(inst.growMods);
       const snap = JSON.parse(JSON.stringify(T.save.snapshot(T.g))), warn = [];
       T.save.rebuildWeapons(T.g, snap.weapons, warn);
@@ -168,6 +178,27 @@ try {
   { const f = F['ice+void']; A(f.none.after === 0 && near(f.a.after, 1.2, 0.1) && f.b.after === 0 && f.a.R === f.none.R && f.a.edge === 'true,false' && near(f.b.pull, f.none.pull * 1.9) && f.a.pull === f.none.pull && near(f.mix.after, 0.8, 0.1), `冰暗：吸弹范围没变 ${JSON.stringify(f)}`); }
   { const f = F['poison+water']; A(near(f.a.life - f.none.life, 3.6, 0.05) && f.a.far === f.none.far && near(f.b.far, f.none.far * 1.6, 0.04) && near(f.b.life, f.none.life, 0.02) && f.mix.life > f.none.life + 2 && f.mix.far > f.none.far * 1.15, `毒水 ${JSON.stringify(f)}`); }
   { const f = F['light+void']; A(f.a.ramp > f.none.ramp * 1.3 && f.b.ramp === f.none.ramp && f.b.pull > f.none.pull * 1.4 && near(f.a.pull, f.none.pull) && f.none.wide === 0 && f.b.wide > 0 && f.mix.ramp > f.none.ramp && f.mix.pull > f.none.pull, `光暗 ${JSON.stringify(f)}`); }
+  // ---- 觉醒深化（T-118） ----
+  R.deep = await page.evaluate(() => {
+    const { T } = window, { p, g, u } = T, o = {}, r1 = (x) => +x.toFixed(2);
+    o.star = [0, 1, 3].map((n) => {
+      const w = T.wake('laser', n), a = T.mob(120, 0), b = T.mob(150, 60), m = w.beams[0]; w.time = 50;
+      const away = (sec) => { w.lock(m, a); m.gone = null; m.focusT = 10; w.lock(m, null); w.lock(m, b); const other = m.focusT; m.focusT = 0.5; w.time += sec; w.lock(m, null); w.lock(m, a); return [r1(other), r1(m.focusT)]; };
+      return { half: away(0.5), two: away(2), long: away(5), dmg: [w.def.name, w.spec.dmgMul].join() };
+    });
+    o.rock = [0, 1, 3].map((n) => {
+      const w = T.wake('guard', n), hit = () => { p.taken.contact += 1; w.updatePlates(1 / 60); return w.plateN; }, wait = (s) => { for (let i = 0; i < Math.round(s * 60); i++) w.updatePlates(1 / 60); return w.plateN; };
+      p.taken = p.taken || { contact: 0 }; p.taken.contact = p.taken.contact || 0; w.updatePlates(1 / 60); hit(); hit(); const full = hit(), drop = wait(6.2), now = hit(); wait(12); hit(); hit(); hit(); wait(9); const late = [w.plateN, hit()]; wait(20); const cold = hit(); return { full, drop, now, late: late.join(), cold };
+    });
+    const cards = (id) => { const w = T.wake(id), c = u.candidates().filter((x) => x.kind === 'grow'); const names = c.map((x) => [x.name, x.hint].join('|')).join(); let n = 0; for (let i = 0; i < 5; i++) { const k = u.candidates().find((x) => x.kind === 'grow'); if (k && u.apply(k) !== false) n++; } return { names, n, others: 0 }; };
+    o.cards = [cards('laser'), cards('guard')];
+    T.wake('flame'); o.flame = u.candidates().filter((x) => x.kind === 'grow').length;
+    T.wake('laser', 2); const snap = JSON.parse(JSON.stringify(T.save.snapshot(g))), warn = []; T.save.rebuildWeapons(g, snap.weapons, warn); const back = T.w.owned.get('laser'); o.back = [back.grown.length, back.mod('relock', 0), back.spec && back.spec.name, warn.length].join();
+    return o;
+  });
+  { const [z, one, three] = R.deep.star; A(z.half.join() === '0,0' && one.half.join() === '0,10' && one.two[1] === 0 && three.two.join() === '0,10' && three.long[1] === 0 && z.dmg === three.dmg, `灼星深化 ${JSON.stringify(R.deep.star)}`); }
+  { const [z, one, three] = R.deep.rock; A(z.full === 3 && z.drop < 3 && z.now === z.drop + 1 && one.now === 3 && three.now === 3 && three.cold === 1 && z.cold === 1, `磐心深化 ${JSON.stringify(R.deep.rock)}`); }
+  A(R.deep.cards.every((c) => c.n === 3) && /灼星 · 守焦\|还能长 3 次/.test(R.deep.cards[0].names) && R.deep.flame === 0 && R.deep.back === '2,2,灼星,0', `深化卡和存读 ${JSON.stringify(R.deep)}`);
   // 暂停页写着长了什么
   R.pause = await page.evaluate(() => { const { T } = window, inst = T.make('fire+wind', ['fire', 'fire', 'wind']), P = window.__ES.scene.getScene('Pause'), key = [...T.w.owned].find(([, x]) => x === inst)[0]; P.gs = T.g; return P.describe(key).desc; });
   A(/成长 3\/3：余焰 ×2、远行 ×1/.test(R.pause), `暂停页 ${JSON.stringify(R.pause)}`);
