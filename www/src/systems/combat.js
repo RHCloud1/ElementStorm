@@ -47,6 +47,7 @@ export class Combat {
     this.run = run;
     this.player = player;
     this.elementBias = null; // 关卡元素环境（GameScene 按关卡设置）
+    this.clear = null;       // 画面清爽（systems/clarity.js，T-105 试验）
     this.killListeners = []; // (enemy) => void，例如掉经验球
 
     this.texts = new Pool(() => scene.add.text(0, 0, '', {
@@ -319,6 +320,13 @@ export class Combat {
     if (!Settings.numbers) return; // 设置：伤害数字关
     // T-023：同一只怪 NUMBER_MERGE 秒内的数字合并（不管颜色 / 大小，保留第一个的颜色）；数字池快满时并进这只怪还在飘的数字
     // T-038：暴击既不并进别的数字，也不当后续普通 / 持续伤害的合并目标（池复用后旧引用指到同一只怪的暴击文字也不行）
+    const c = e && crit && this.clear ? e.critText : null; // 画面清爽（T-105 试验）：同一只怪的暴击也合并，还带感叹号
+    if (c && c.crit && c.owner === e.serial && c.life > NUMBER_LIFE - NUMBER_MERGE && c._poolIndex >= 0) {
+      c.total += amount;
+      c.setText(num(c.total) + '!').setScale(1.35);
+      this.mergedNumbers++;
+      return;
+    }
     const m = e && !crit ? e.numText : null;
     const alive = m && !m.crit && m.owner === e.serial && m.life > 0.1 && m._poolIndex >= 0;
     const crowded = !crit && this.texts.size >= this.texts.max - NUMBER_RESERVE;
@@ -353,6 +361,10 @@ export class Combat {
       .setAlpha(1);
     t.life = NUMBER_LIFE;
     t.small = small;
+    if (this.clear) {
+      if (e && crit) e.critText = t;
+      this.clear.place(t, [this.texts, this.reactionTexts]);
+    }
   }
 
   /**
@@ -390,6 +402,7 @@ export class Combat {
       .setColor(reaction.css).setShadow(0, 0, reaction.css, 10, false, true)
       .setScale(first ? 2.1 : 1.5).setAlpha(1);
     t.life = first ? 1.5 : 0.8;
+    if (this.clear) this.clear.place(t, [this.texts, this.reactionTexts]);
     this.reactionLabels = (this.reactionLabels || 0) + 1; // 测试脚本读取（实际飘出的字数）
   }
 
@@ -445,6 +458,7 @@ export class Combat {
     const f = this.flashes.obtain();
     if (!f) return;
     const s = size / 128;
+    if (this.clear) alpha *= this.clear.dim(x, y);
     f.setPosition(x, y).setTint(color).setScale(s * 0.7).setAlpha(alpha);
     this.scene.tweens.add({
       targets: f, scale: s, alpha: 0, duration, ease: 'Quad.easeOut',

@@ -80,6 +80,25 @@ try {
     return r;
   });
 
+  // 画面清爽（T-105 试验）：同一只怪的暴击合成一个还带感叹号，叠在一起的字错开，贴身的光斑变暗，主角盖在自己的特效上面；关掉 = 和原来一样
+  report.clear = await page.evaluate(async () => {
+    const { Clarity } = await import('./src/systems/clarity.js');
+    const { DEPTH } = await import('./src/config/game.js');
+    const gs = window.__ES.scene.getScene('Game'), p = gs.player, c = gs.combat, r = {};
+    const e = gs.enemies.spawn('slime', p.x + 100, p.y, 1e6), e2 = gs.enemies.spawn('slime', p.x + 104, p.y + 4, 1e6); e.speed = e2.speed = 0;
+    const list = () => { const a = []; c.texts.forEachActive((t) => a.push(t)); return a; };
+    const crits = () => { c.texts.releaseAll(); for (let i = 0; i < 3; i++) c.showNumber(e.x, e.y, 100, '#ffffff', false, true, e); return list().map((t) => t.text); };
+    r.off = crits();
+    c.clear = new Clarity(gs, p);
+    r.on = crits();
+    c.showNumber(e2.x, e2.y, 100, '#ffffff', false, true, e2); c.showNumber(e2.x, e2.y, 7, '#ffffff', false, false, e2);
+    const ys = list().map((t) => t.y).sort((a, b) => a - b); r.gap = Math.min(...ys.slice(1).map((y, i) => y - ys[i])); r.n = ys.length;
+    r.dim = [c.clear.dim(p.x, p.y), c.clear.dim(p.x + 60, p.y), c.clear.dim(p.x + 200, p.y)].map((x) => +x.toFixed(2));
+    c.clear.update(); r.body = [c.clear.body.visible, c.clear.body.x === p.x, c.clear.body.depth > DEPTH.effect && c.clear.body.depth < DEPTH.effect + 1];
+    c.clear.rim.destroy(); c.clear.body.destroy(); c.clear = null; c.texts.releaseAll(); gs.enemies.releaseAll();
+    return r;
+  });
+
   report.offscreen = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const p = gs.player;
@@ -119,6 +138,9 @@ A(B.nextFrameTotal === 1, 'budget: 下一帧重新计数');
 const M = report.merge || {};
 A(M.added === 1 && M.merged === 4 && M.text === '500', 'merge: 同一只怪 5 次同色伤害（内部 10）合并成一个，显示 ×10 =「500」（ES-NUM-02）');
 A(M.critAdded === 1, 'merge: 暴击单独显示');
+const C = report.clear || {};
+A(C.off.length === 3 && C.on.length === 1 && C.on[0] === '3000!', `clear: 暴击合并还带感叹号 ${JSON.stringify(C)}`);
+A(C.n === 3 && C.gap >= 24 && C.dim[0] < C.dim[1] && C.dim[1] < 1 && C.dim[2] === 1 && C.body.every(Boolean), `clear: 错开、调暗、主角在特效上面 ${JSON.stringify(C)}`);
 const O = report.offscreen || {};
 A(O.far === false && O.near === true && O.count >= 1 && O.back === true, 'offscreen: 镜头外隐藏、回来显示');
 const P = report.monitor || {};

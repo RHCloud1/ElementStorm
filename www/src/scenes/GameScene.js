@@ -56,6 +56,7 @@ import { Daily } from '../systems/daily.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
 import { Trials } from '../systems/trials.js';
+import { Clarity } from '../systems/clarity.js';
 import { Storm } from '../systems/storm.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
@@ -212,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
     this.resonance.storm = Trials.on(this.run, 'storm');
+    if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
@@ -315,6 +317,7 @@ export class GameScene extends Phaser.Scene {
     this.weapons.update(dt);
     this.elementArt.update(this);
     this.combat.update(dt);
+    if (this.combat.clear) this.combat.clear.update();
     if (this.terrain) this.terrain.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);
