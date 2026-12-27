@@ -35,7 +35,7 @@ export const BOSS = {
 //   rest 出完招站着不动几秒（给人打的空档）/ stagger 冲到一半被土截住多晃几秒 / first、last 血剩几成换下一段
 export const GOLEM = {
   gap: 1.8, reach: 430,
-  fist: { warn: 0.8, radius: 150, damage: 26 },
+  fist: { warn: 1, radius: 150, damage: 26 }, // T-136：0.8 → 1。站着走出 150 要 0.65 秒，加上反应 0.25 秒，0.8 躲不掉
   link: 0.35,
   charge: { warn: 0.9, len: 560, speed: 560 },
   rest: { fist: 1.2, rush: 1.6 },
