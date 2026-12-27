@@ -24,8 +24,9 @@ const seeds = String(process.argv[4] || 5), [S0, S1] = seeds.includes('-') ? see
 const spec = process.argv[5] || 'flame';
 const [what, ...tags] = spec.split('@'), T = Object.fromEntries(tags.map((t) => t.split('=')));
 const [main, only] = what.split('.'), stages = (only || '1').split('+').map(Number);
-const BY_EL = { fire: 'flame', wind: 'tornado', earth: 'guard', thunder: 'chain', light: 'laser', dark: 'voidorb', ice: 'orbit', water: 'nova', acid: 'trail' };
+const BY_EL = { fire: 'flame', wind: 'tornado', earth: 'guard', thunder: 'chain', light: 'laser', dark: 'voidorb', void: 'voidorb', ice: 'orbit', water: 'nova', acid: 'trail', poison: 'trail' };
 const els = T.els ? (T.els === 'none' ? [] : T.els.split('+').map((e) => BY_EL[e] || e)) : undefined;
+for (const id of els || []) if (!Object.values(BY_EL).includes(id)) { console.error(`不认识的元素 ${id}`); process.exit(1); } // 写错了就停：不然会悄悄变成「一种也不学」
 fs.mkdirSync(out, { recursive: true });
 const version = `${(fs.readFileSync(new URL('../../www/index.html', import.meta.url), 'utf8').match(/main\.js\?v=(\w+)/) || [])[1]} ${(process.env.GITHUB_SHA || 'local').slice(0, 7)}`;
 
