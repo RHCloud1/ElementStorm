@@ -223,13 +223,14 @@ export class Encounters {
   }
 
   saveState() {
-    return { t: this.t, count: this.count, curses: this.curses.slice(), extra: { ...this.gs.resonance.extra }, more: this.more.saveState() };
+    return { t: this.t, count: this.count, pending: this.pending || undefined, /* 走进去了还没选：读档回来接着选（T-134） */ curses: this.curses.slice(), extra: { ...this.gs.resonance.extra }, more: this.more.saveState() };
   }
 
   loadState(s) {
     if (!s) return;
     this.t = Number.isFinite(s.t) ? s.t : this.t;
     this.count = s.count || 0;
+    this.pending = ENCOUNTERS[s.pending] || MAP_EVENTS[s.pending] ? s.pending : null;
     this.gs.resonance.extra = { ...(s.extra || {}) };
     this.curses = [];
     for (const id of s.curses || []) if (CURSES.some((c) => c.id === id)) this.curses.push(id);

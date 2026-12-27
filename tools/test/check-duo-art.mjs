@@ -99,17 +99,20 @@ try {
   R.same = [];
   for (const key of NEW) {
     const run = [];
-    for (const off of [false, true]) {
+    for (const off of [false, true, false]) { // 第三遍 = 对照：同样画着，自己和自己也得一样，不然是起步没对齐
       await start();
       run.push(await page.evaluate(({ key, off }) => {
         const { T } = window; if (off) T.trio.draw = () => {};
-        T.Rng.seed(77); T.g.run.time = 30; // 停下来之前跑过几帧每次不一样，先对齐
+        const from = { x: T.p.x, y: T.p.y, cam: [T.g.cameras.main.scrollX, T.g.cameras.main.scrollY].map(Math.round).join() }; T.p.sprite.setPosition(360, 640); T.Rng.seed(77); T.g.run.time = 30; // 停下来之前跑过几帧每次不一样，先对齐
         const w = T.fuse(key), m = T.mobs(); T.go(3, true);
-        return { hp: m.map((e) => Math.round(e.maxHp - e.hp)).join(), at: m.map((e) => `${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(' '), hit: m.some((e) => e.hp < e.maxHp), name: w.fusion.name };
+        return { hp: m.map((e) => Math.round(e.maxHp - e.hp)).join(), at: m.map((e) => `${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(' '), hit: m.some((e) => e.hp < e.maxHp), name: w.fusion.name, from };
       }, { key, off }));
     }
-    R.same.push([key, run[0].hit, run[0].hp === run[1].hp && run[0].at === run[1].at]);
+    const eq = (a, b) => a.hp === b.hp && a.at === b.at;
+    R.same.push([key, run[0].hit, eq(run[0], run[1]), eq(run[0], run[2])]);
+    if (!eq(run[0], run[1]) || !eq(run[0], run[2])) (R.diff || (R.diff = {}))[key] = run;
   }
+  A(R.same.every((x) => x[3]), `对照：同样画着跑两遍要一样 ${JSON.stringify(R.same.filter((x) => !x[3]))}`);
   A(R.same.every((x) => x[1] && x[2]), `画不画，战斗结果一样 ${JSON.stringify(R.same.filter((x) => !(x[1] && x[2])))}`);
 
   // ---- 3. 低特效档；贴图 ----

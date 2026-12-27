@@ -117,14 +117,27 @@ try {
 
   // ---------------- 切后台被杀 ----------------
   await page.waitForTimeout(1500);
-  R.hide = await page.evaluate(() => {
-    const g = window.__ES.scene.getScene('Game'); for (let i = 0; i < 30 * 20; i++) g.step(0, 1000 / 30);
-    const o = { time: +g.run.time.toFixed(1), id: g.run.id };
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); return o;
-  });
-  await open();
-  R.back = await page.evaluate(() => { const r = window.__S.run; return r && { time: +r.run.time.toFixed(1), id: r.run.id, stage: r.stage }; });
-  A(R.back && R.back.id === R.hide.id && R.hide.time - R.back.time <= 0.3 && R.back.time <= R.hide.time + 0.1, `切后台被杀，从切走那一刻接着打 ${JSON.stringify([R.hide, R.back])}`);
+  // 三种时候切走：正在打、正弹着升级选择、正在选地图事件。读回来时间不倒退，该选的还欠着、卡还是那几张
+  const hide = () => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+  const saved = () => page.evaluate(() => { const r = window.__S.run; return r && { time: +r.run.time.toFixed(1), id: r.run.id, stage: r.stage, pending: r.pending || 0, event: (r.encounters && r.encounters.pending) || null }; });
+  const cards = () => wait(() => { const s = window.__ES.scene.getScene('LevelUp'); return s && s.sys.isActive() && s.cardLayer && s.cardLayer.length; });
+  const names = () => page.evaluate(() => window.__ES.scene.getScene('LevelUp').choices.map((c) => c.id).join());
+  const closeCards = () => page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); s.onPick(s.choices.find((c) => c.id === 'leave') || s.choices[0]); });
+  const go = async () => { await open(); const r = await saved(); await title(); await press('Menu', 's.contBtn'); return r; };
+  const step = (sec, freeze) => page.evaluate(([sec, freeze]) => { const g = window.__ES.scene.getScene('Game'); g.player.immortal = true; g.spawner.update = () => {}; if (freeze) { g.encounters.update = () => {}; g.pickups.update = () => {}; g.xp.pending = 0; } for (let i = 0; i < sec * 30 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id, active: g.sys.isActive() }; }, [sec, freeze]);
+  const near = (a, b) => a && b && a.id === b.id && Math.abs(a.time - b.time) <= 0.3;
+  R.play = await step(8.5, true); await page.evaluate(hide); R.playBack = await go(); await inGame();
+  A(R.play.active && near(R.play, R.playBack) && R.playBack.stage === 2, `正在打的时候切走 ${JSON.stringify([R.play, R.playBack])}`);
+  await step(3.3, true);
+  R.cards = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.xp.pending = 1; for (let i = 0; i < 90 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
+  await cards(); R.cards.names = await names(); await page.evaluate(hide); R.cardsBack = await go(); await cards(); R.cardsBack.names = await names();
+  A(near(R.cards, R.cardsBack) && R.cardsBack.pending === 1 && R.cards.names === R.cardsBack.names, `弹着升级卡切走，回来还是这几张 ${JSON.stringify([R.cards, R.cardsBack])}`);
+  await page.screenshot({ path: `${out}/upgrade-cards.png` }); await closeCards(); await inGame();
+  await step(3.3, true);
+  R.event = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.encounters.pending = 'altar'; for (let i = 0; i < 30 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
+  await cards(); R.event.names = await names(); await page.evaluate(hide); R.eventBack = await go(); await cards(); R.eventBack.names = await names();
+  A(near(R.event, R.eventBack) && R.eventBack.event === 'altar' && R.event.names === R.eventBack.names, `走进祭坛正在选时切走，回来接着选 ${JSON.stringify([R.event, R.eventBack])}`);
+  await closeCards(); await inGame();
 
   // ---------------- 领奖前后退出 ----------------
   R.quest = await page.evaluate(() => { const Q = window.__Q; Q.add({ kills: 9e4, bosses: 99, clears: 9, fusions: 9, elites: 99, awakens: 9 }); window.__S.flush(); const t = Q.tasks().filter((x) => x.done && !x.got); return { id: t[0] && t[0].id, n: t.length, gold: window.__S.gold }; });

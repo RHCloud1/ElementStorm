@@ -538,6 +538,7 @@ export class HudScene extends Phaser.Scene {
     const gs = this.gs;
     if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp') || this.scene.isActive('Debug')) return; // 技能面板开着时本来就停着（切后台回来别再叠一层）
     this.disarmTaps();
+    if (gs.scene.isActive() && gs.keepRun) gs.keepRun();
     gs.scene.pause();
     this.scene.launch('Pause');
   }
