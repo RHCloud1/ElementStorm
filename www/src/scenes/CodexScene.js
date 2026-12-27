@@ -10,7 +10,10 @@ import { Research } from '../systems/research.js';
 import { Trials } from '../systems/trials.js';
 import { RESEARCH_ELEMENTS } from '../config/research.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
-import { pageBackdrop, goldTitle } from './hub-kit.js';
+import { pageBackdrop, goldTitle, dialogFrame, closeOut, closeText, goldButton, darkButton, tapper, fit, toast } from './hub-kit.js';
+import { Book, BOOK_MAX } from '../systems/book.js';
+import { CHARACTERS } from '../config/characters.js';
+import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 
 const PER_PAGE = 10;
 const ROW_H = 92;
@@ -28,6 +31,7 @@ export class CodexScene extends Phaser.Scene {
     goldTitle(this, cx, 64, '图 鉴', 46);
     this.btn(60, 64, '‹ 返回', () => this.scene.start('Menu'), 'left');
     const tabs = [...CODEX_CATS, { id: 'research', name: '研究' }];
+    if (Trials.picked().includes('book') || Book.list.length) tabs.push({ id: 'book', name: '收藏' }); // 收藏构筑（ES-BOOK-01 试验）
     const w = (GAME_WIDTH - 40) / tabs.length;
     this.tabTexts = {};
     tabs.forEach((t, i) => {
@@ -54,6 +58,7 @@ export class CodexScene extends Phaser.Scene {
   }
 
   rowsOf(tab) {
+    if (tab === 'book') return Book.list.map((b) => ({ title: (b.on ? '★ ' : '') + Book.title(b), hint: b.on ? '下一局提示' : '点开', found: true, sub: this.bookLine(b), fn: () => this.openBook(b) }));
     if (tab !== 'research') {
       return Codex.entries(tab).map((e) => ({
         title: e.found ? e.name : '？？？', hint: e.hint, sub: e.found ? e.sub : null, found: e.found,
@@ -86,11 +91,58 @@ export class CodexScene extends Phaser.Scene {
     for (const [id, t] of Object.entries(this.tabTexts)) t.setColor(id === tab ? CSS.uiAccent : CSS.uiDim).setFontStyle(id === tab ? 'bold' : 'normal');
     this.all = this.rowsOf(tab);
     if (tab === 'research') this.progress.setText(`研究等级合计 ${Research.totalLevels()} · 每局按元素造成的有效伤害积累经验`);
+    else if (tab === 'book') this.progress.setText(this.all.length ? `收藏了 ${this.all.length} / ${BOOK_MAX} 套 · 点一套看看` : '打完一局，在结算页左上角点「收藏这套」');
     else {
       const p = Codex.progress(tab);
       this.progress.setText(`已发现 ${p.found} / ${p.total}`);
     }
     this.render();
+  }
+
+  bookLine(b) {
+    const el = Book.mainEl(b), name = (e) => (ELEMENTS[e] || MAIN_ELEMENTS[e] || {}).name || e, ch = CHARACTERS[b.char];
+    return `主角 ${name(el)}${ch ? ` · ${ch.name}` : ''} · 第 ${b.stage} 关${b.won ? '通关' : ''} ${Math.floor(b.time / 60)} 分 ${b.time % 60} 秒`;
+  }
+
+  // 一套收藏：想学的元素能换，每个目标能单独关，选中的那套下一局打 ★
+  openBook(b, still = false) {
+    const all = [...Object.keys(ELEMENTS), ...Object.keys(MAIN_ELEMENTS)].filter((el, i, a) => a.indexOf(el) === i && HUD_ELEMENT_FRAME[el] !== undefined), H = 610 + b.goals.length * 78;
+    const again = () => { this.showTab('book'); this.openBook(b, true); }, shut = () => { if (this.bookBox) { closeOut(this, this.bookBox); this.bookBox = null; } };
+    if (this.bookBox) this.bookBox.destroy();
+    this.still = still;
+    const { layer, cx, top, w } = dialogFrame(this, H, null);
+    this.still = false;
+    this.bookBox = layer;
+    const say = (y, str, size, color) => { const t = this.add.text(cx, y, str, { fontFamily: FONT, fontSize: size + 'px', color, align: 'center' }).setOrigin(0.5); layer.add(fit(t, w - 60)); return t; };
+    say(top + 50, Book.title(b), 32, CSS.gold).setFontStyle('bold');
+    say(top + 96, this.bookLine(b), 22, CSS.uiDim);
+    say(top + 142, '想学的元素（点一下换掉或加上）', 22, CSS.uiText);
+    const step = 66, x0 = cx - ((all.length - 1) * step) / 2;
+    this.bookHits = { els: {}, goals: [] };
+    all.forEach((el, i) => {
+      const on = b.els.includes(el), main = el === Book.mainEl(b), x = x0 + i * step, y = top + 196;
+      const ring = this.add.circle(x, y, 29, 0x141d38, 1).setStrokeStyle(3, main ? 0xffffff : on ? 0xf0cd8a : 0x3a4566, 1);
+      const img = this.add.image(x, y, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(44, 44).setAlpha(on ? 1 : 0.28);
+      if (!main) ring.setInteractive({ useHandCursor: true }).on('pointerup', () => { Sound.play('pick'); Book.setEl(b, el); again(); });
+      layer.add([ring, img]);
+      this.bookHits.els[el] = { x, y };
+    });
+    b.goals.forEach((g, i) => {
+      const d = Book.goal(b, g), y = top + 290 + i * 78, state = !d.ok ? '这个版本没有了' : g.off ? '不提示' : d.live ? '★ 提示' : '缺元素';
+      const btn = darkButton(this, cx, y, w - 70, 66, `${g.k === 'fusion' ? '融合' : '觉醒'} · ${d.name}　${state}`, { size: 25, color: d.live ? 0xf0cd8a : 0x7f8aa8 });
+      if (d.ok) tapper(btn.setInteractive({ useHandCursor: true }), () => { Sound.play('pick'); Book.setGoal(b, g); again(); }, btn.bg, d.live ? 0xf0cd8a : 0x7f8aa8);
+      layer.add(btn);
+      this.bookHits.goals.push({ x: cx, y, state });
+    });
+    const y1 = top + H - 230;
+    const use = goldButton(this, cx, y1, w - 160, 84, b.on ? '不再提示' : '下一局照这套提示', { size: 32 });
+    tapper(use.setInteractive({ useHandCursor: true }), () => { Book.use(b, !b.on); shut(); this.showTab('book'); toast(this, b.on ? '下一局相关的卡会标 ★，出什么卡不变' : '不提示了'); }, use.bg, 0xf0cd8a);
+    const del = darkButton(this, cx, y1 + 90, 240, 60, '删掉这套', { size: 24, color: 0xff9a8a });
+    tapper(del.setInteractive({ useHandCursor: true }), () => { Book.remove(b); shut(); this.showTab('book'); }, del.bg, 0xff9a8a);
+    layer.add([use, del]);
+    this.bookHits.use = { x: cx, y: y1 };
+    this.bookHits.del = { x: cx, y: y1 + 90 };
+    closeText(this, layer, cx, top + H - 48, () => { shut(); this.showTab('book'); });
   }
 
   turn(d) {
@@ -113,6 +165,8 @@ export class CodexScene extends Phaser.Scene {
       const h = this.add.text(GAME_WIDTH - 50, y + 12, r.hint || '', { fontFamily: FONT, fontSize: '21px', color: CSS.uiDim }).setOrigin(1, 0);
       const subText = r.mark || r.sub;
       const s = this.add.text(50, y + 46, subText || '', { fontFamily: FONT, fontSize: '20px', color: r.found ? '#d4b8ff' : CSS.uiDim });
+      if (r.fn) bg.setInteractive({ useHandCursor: true }).on('pointerup', () => { Sound.play('pick'); r.fn(); });
+      if (r.fn) fit(t, GAME_WIDTH - 110 - Math.min(300, h.width));
       if (s.width > GAME_WIDTH - 100) s.setScale((GAME_WIDTH - 100) / s.width);
       if (h.width > 300) h.setScale(300 / h.width);
       this.layer.push(bg, t, h, s);

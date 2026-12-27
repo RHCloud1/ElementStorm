@@ -15,5 +15,6 @@ export const TRIALS = {
   study: { name: '研究奖励', desc: '元素研究 3 / 6 / 9 级各一档奖励，图鉴「研究」里看；没做好的会写明', ready: true },
   quiz: { name: '三道试炼', desc: '点「训练场」选：电越过前排、冰拦齐射、暗聚两路', ready: true },
   why: { name: '战后一句话', desc: '结算页写一件最管用的事，倒下了写主要是被谁打的', ready: true },
+  book: { name: '收藏构筑', desc: '结算页能记下这一套，下一局遇到相关的卡标个 ★（不改概率）', ready: true },
   seal: { name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮的用法；发现以后能刻到紫色核心上', ready: true },
 };

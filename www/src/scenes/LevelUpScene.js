@@ -20,6 +20,7 @@ import { upgradeNumbers, damageLines, baseDamage, dmgName, nowNumber, mergeDesc 
 import { GROW_MAX } from '../config/growth.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
+import { Book } from '../systems/book.js';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -734,6 +735,9 @@ export class LevelUpScene extends Phaser.Scene {
     return 'glyph';
   }
 
+  // 收藏的那一套里有这张（不改概率，只做标记）
+  starred(c) { return !!(this.gs && this.gs.run && Book.marks(this.gs.run, c)); }
+
   makeCard(c, i, y, h) {
     const cx = W / 2;
     const hue = this.hueOf(c);
@@ -780,6 +784,8 @@ export class LevelUpScene extends Phaser.Scene {
       hint = this.add.text(left + TEXT_X, ly + 2, m.hint, { fontFamily: FONT, fontSize: '24px', color: '#d0dbec' });
       items.push(hint);
     }
+    const star = this.starred(c); // 收藏构筑（ES-BOOK-01 试验）：图标左上角一颗 ★
+    if (star) items.push(this.add.text(left + 14, -h / 2 + 10, '★', { fontFamily: FONT, fontSize: '34px', color: GOLD }).setShadow(0, 0, '#000000', 6, true, true));
     const flash = this.add.image(0, 0, this.cardTex(hue, h, frame)).setBlendMode(ADD).setAlpha(0);
     const edge = this.add.image(0, 0, this.edgeTex(CARD_W, h)).setAlpha(0);
     items.push(flash, edge);
@@ -809,7 +815,7 @@ export class LevelUpScene extends Phaser.Scene {
       return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 };
     };
     this.layout.push({
-      name: v.name, kind: c.kind, frame, tagText: tag ? tag.text : null, descText: m.lines.map((L) => L.text).join('\n'), hintText: m.hint, icon: iconKind,
+      name: v.name, kind: c.kind, frame, star, tagText: tag ? tag.text : null, descText: m.lines.map((L) => L.text).join('\n'), hintText: m.hint, icon: iconKind,
       card: { x: cx - CARD_W / 2, y: y - h / 2, w: CARD_W, h },
       title: abs(title, 0, 0.5), tag: tag && abs(tag, 1, 0.5), desc: union(descObjs), lines: descObjs.map((o) => abs(o, 0, 0)), hint: abs(hint, 0, 0),
       chip: chip && { x: chip.x - chip.width, y: chip.y - chip.height / 2, w: chip.width, h: chip.height },
@@ -1115,7 +1121,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.group = group;
     const fus = pairs.some((p) => p.kind !== 'spec'), sp = pairs.some((p) => p.kind === 'spec');
     const rows = pairs.slice(page * 4, page * 4 + 4).map((p) => ({
-      card: p, name: this.pairName(p), go: this.pairGo(p),
+      card: p, name: (this.starred(p) ? '★ ' : '') + this.pairName(p), go: this.pairGo(p),
       sub: p.kind === 'spec' ? p.spec.line || `${this.hostName(p)} · ${p.spec.active ? '主动释放' : '自动生效'}` : `${this.hostName(p)} + ${this.matName(p)}`,
       fn: () => this.inspect(p, () => this.openFusions(group, page)),
     }));

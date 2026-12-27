@@ -45,6 +45,7 @@
   "check-v3-all": 200,
   "check-storm-six": 90,
   "check-charms": 110,
+  "check-book": 60,
   "check-tide": 40,
   "check-quests": 45,
   "check-hub-motion": 40,

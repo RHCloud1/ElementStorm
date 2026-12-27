@@ -55,6 +55,7 @@ import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
+import { Book } from '../systems/book.js';
 import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
 import { Land } from '../systems/land.js';
@@ -746,6 +747,7 @@ export class GameScene extends Phaser.Scene {
         quiz: this.quiz ? this.quiz.result() : null,
         best: !this.trial && Trials.on(run, 'why') ? bestPart(this) : null, // 战后一句话（T-129 试验）
         why: !victory && (this.quiz || (!this.trial && Trials.on(run, 'why'))) ? whyDown(this) : null,
+        book: !this.trial && !this.quiz && Trials.on(run, 'book') ? Book.from(this) : null, // 收藏构筑（ES-BOOK-01 试验）
         hasNext: victory && !this.daily && !this.quiz, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,

@@ -14,7 +14,8 @@ import { shardTex } from '../systems/shard-art.js';
 import { runeTex } from '../systems/rune-art.js';
 import { runeName, scoreOf, tierOf, elOf } from '../config/runes.js';
 import { RES_FRAME } from './SkillBar.js';
-import { fit } from './hub-kit.js';
+import { fit, toast } from './hub-kit.js';
+import { Book, BOOK_MAX } from '../systems/book.js';
 import { CALAMITY } from '../config/calamity.js';
 
 const ADD = Phaser.BlendModes.ADD;
@@ -25,7 +26,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(data) {
-    this.endlessButton = null; // 场景重开复用实例
+    this.endlessButton = this.bookButton = null; // 场景重开复用实例
     this.quizInfo = this.bestLine = this.whyLine = null;
     if (data.quiz) { this.quizPage(data); return; }
     const cx = GAME_WIDTH / 2;
@@ -244,6 +245,19 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
       rb2.on('pointerup', () => { if (this.time.now - openedAt >= 400) this.openReport(data.report); });
       this.reportButton = rb2;
+    }
+
+    // 收藏构筑（ES-BOOK-01 试验，左上角）：记下来以后在 图鉴 → 收藏 里选一套，下一局打 ★
+    if (data.book) {
+      const bb = this.add.text(24, 40, '☆ 收藏这套', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold, backgroundColor: CSS.void, padding: { x: 16, y: 8 } }).setInteractive({ useHandCursor: true });
+      bb.on('pointerup', () => {
+        if (this.time.now - openedAt < 400) return;
+        const r = Book.add(data.book);
+        Sound.play('pick');
+        if (r !== 'full') bb.setText('★ 已收藏').disableInteractive();
+        toast(this, r === 'full' ? `收藏满了（${BOOK_MAX} 套），先去图鉴「收藏」里删一套` : r === 'same' ? '这一套之前收藏过' : '记下了：图鉴「收藏」里点它，下一局有提示', 1180);
+      });
+      this.bookButton = bb;
     }
 
     // 次要按钮：通关时"再打一次"，以及"主菜单"（选关、换主武器）

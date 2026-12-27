@@ -39,6 +39,7 @@ function fresh() {
     topups: {},           // 已经给过晶核的充值 { 单号: 枚数 }（ES-CLOUD-01）；旧档没有 = 没充过
     played: 0,            // 总共玩了多少秒（训练场不算；ES-CLOUD-01 登录时比哪份进度多）；旧档没有 = 用最近几局的时间打底
     quiz: {},             // 试炼题最快用时（ES-QUIZ-01）
+    builds: [],           // 收藏的构筑（ES-BOOK-01，systems/book.js）；旧档没有 = 一套都没有
     trials: [],           // 设置里打开的试验玩法（ES-TRIAL-01，config/trials.js）；旧档没有 = 全关
     // characters：已拥有的出售角色 id（漫游者免费不记）
   };
