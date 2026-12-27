@@ -26,6 +26,7 @@ export class Behaviors {
     this.combat = combat;
     this.mv = { x: 0, y: 0, s: 1 };
     this.shots = [];
+    this.hush = 0; // 复活后全场先别开火几秒（ES-FALL-01，systems/fall.js 管）
     this.shotMul = 1;   // 敌方子弹走多快（绝寒 T-113 改它；射程不变，只是慢）
     for (let i = 0; i < MAX_SHOTS; i++) {
       // T-023：敌方子弹画在技能特效之上（effect 50 → 51 / 52，仍在伤害数字 60 之下），满屏特效时也看得见
@@ -75,7 +76,7 @@ export class Behaviors {
           mv.y = (dx / d) * e.bSide;
           mv.s = 0.45;
         }
-        if (cc || e.coolT > 0) break;
+        if (cc || e.coolT > 0 || this.hush > 0) break;
         e.bT -= dt;
         if (e.bT <= 0 && d < b.keep + 170) {
           e.bT = b.every * (0.85 + rand() * 0.3);
@@ -92,7 +93,7 @@ export class Behaviors {
           if (Math.floor(e.bT * 14) % 2 === 0) e.setTint(0xff7a3a); else e.clearTint();
           this._tele.push(e);
           if (e.bT <= 0) this.explode(e, b);
-        } else if (!cc && d < b.trigger && !(e.coolT > 0)) {
+        } else if (!cc && d < b.trigger && !(e.coolT > 0) && !(this.hush > 0)) {
           e.bState = 1;
           e.bT = b.fuse;
         }

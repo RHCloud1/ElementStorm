@@ -5,7 +5,7 @@
  * @owner Claude（主要开发者，直接推 main；设计 Codex 第 12 章）
  * @status REVIEW
  * @contract 倒下只画、不改结算；复活后只收走敌弹、推迟远程和首领出招 quiet 秒，不多给无敌和血；没打开时什么都不做；数值为试验值
- * @depends M06/player.fatal, M05/behaviors.shots e.coolT, M05/bosses.shots timers driver, GameScene endRun revive
+ * @depends M06/player.fatal, M05/behaviors.shots hush, M05/bosses.shots timers driver, GameScene endRun revive
  * @verify tools/test/check-fall.mjs
  * @evidence pending
  * @completed pending
@@ -104,7 +104,7 @@ export class Fall {
       s.core.setVisible(false);
       this.stats.wiped++;
     }
-    this.quiet = FALL.quiet;
+    this.quiet = gs.behaviors.hush = FALL.quiet;
     this.guideT = FALL.guide;
     this.way = this.safest();
   }
@@ -131,7 +131,7 @@ export class Fall {
     if (this.quiet > 0) { // 远程和首领先等一等
       this.quiet -= dt;
       const q = Math.max(0, this.quiet), B = gs.bosses;
-      for (const e of gs.enemies.list) if (e.def.behavior) e.coolT = Math.max(e.coolT || 0, q);
+      gs.behaviors.hush = q; // 刚刷出来的也算
       for (const k in B.timers || {}) B.timers[k] = Math.max(B.timers[k], q);
       if (B.driver && B.driver.state === 'walk') B.driver.t = Math.max(B.driver.t, q);
     }

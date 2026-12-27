@@ -18,7 +18,7 @@ const begin = async (trials, stage) => {
   await page.evaluate(async () => {
     const { T } = window, { g, p } = T, { LAND } = await import('./src/config/land.js');
     for (const el of ['thunder', 'wind']) T.learn(el);
-    T.still(); if (T.enc) T.enc.update = () => {}; g.bosses.schedule = null; T.hurt = 0; p.takeDamage = (n, k, from) => { T.hurt++; T.from = from; return true; };
+    T.still(); if (T.enc) T.enc.update = () => {}; g.bosses.schedule = null; T.hurt = 0; p.takeDamage = (n, k, from) => { if (k !== 'skill') return false; T.hurt++; T.from = from; return true; }; // 只数地上的机关，怪碰到的不算
     // 把这张图的机关摆在主角左上角往右一排（不靠时间）
     T.lay = (dx = -250, dy = -260) => { const c = LAND[g.stage.key]; g.enemies.releaseAll(); g.land.t = 1e9; g.land.lay(c.tiles.map(([u, v, r]) => ({ kind: c.kind, x: p.x + dx + u, y: p.y + dy + v, r }))); T.G = g.terrain; T.C = c; return T.G; };
     T.at = (t, dx = 0, dy = 0, o = {}) => T.mob(t.x - p.x + dx, t.y - p.y + dy, { hp: 1000, ...o });
