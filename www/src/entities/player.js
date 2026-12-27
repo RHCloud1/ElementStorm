@@ -153,7 +153,8 @@ export class Player {
 
   // 返回是否真的受到了伤害。kind：contact 碰撞 / shot 弹幕 / skill Boss 技能（砸地、毒池）/ other——
   // 分开记进 this.taken（设计指导 §6：分开统计弹伤与碰撞伤，避免误判岩盾）
-  takeDamage(amount, kind = 'other', from = null) {
+  // at = 打人的东西（子弹 { x, y, vx, vy, turn }、怪、圈 { x, y, r }、带子）：只在倒下那一下记住，给定格画来路用（ES-FALL-01）
+  takeDamage(amount, kind = 'other', from = null, at = null) {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
     amount *= this.stats.takenMul * (this.ward ? 1 - this.ward.dr : 1);
     if (this.actGuard && (amount = this.actGuard(amount, kind)) <= 0) return false; // 主角按钮：火甲挡碰撞、反震减伤（systems/main-actives.js）
@@ -184,6 +185,7 @@ export class Player {
     if (this.hp <= 0) {
       this.hp = 0;
       this.alive = false;
+      this.fatal = { kind, from, at: at && { x: at.x, y: at.y, vx: at.vx, vy: at.vy, turn: at.turn, r: at.r && at.vx === undefined ? at.r : at.slam ? at.slam.radius : undefined, ux: at.ux, uy: at.uy, len: at.len, half: at.half, size: at.radius || 30 } };
     }
     return true;
   }

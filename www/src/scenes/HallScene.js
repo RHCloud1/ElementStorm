@@ -34,7 +34,7 @@ export class HallScene extends Phaser.Scene {
     const R = Hall.regions(), at = (i) => { const a = -Math.PI / 2 + (i / R.length) * TAU; return { x: CX + Math.cos(a) * RX, y: CY + Math.sin(a) * RY }; };
     // 修好的步数越多，连到中间的线越亮
     const g = this.add.graphics();
-    R.forEach((r, i) => { const p = at(i); g.lineStyle(2 + r.n * 1.5, r.n ? GOLD : 0x3a4566, r.n ? 0.25 + r.n * 0.16 : 0.5).lineBetween(CX, CY, p.x, p.y); });
+    R.forEach((r, i) => { const p = at(i); g.lineStyle(2 + r.n * 1.5, r.n ? GOLD : 0x3a4566, r.n ? 0.25 + r.n * 0.16 : 0.5).lineBetween(CX, CY, p.x, i ? p.y : p.y + 118); });
     this.add.image(CX, CY, 'glow').setTint(0xffc46b).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(260, 260).setAlpha(0.15 + Hall.total() / 200);
     this.add.image(CX, CY, vistaDisc(this, 7)).setDisplaySize(170, 170);
     this.say(CX, CY + 104, `修复 ${Hall.total()}%`, 25, CSS.gold, true);

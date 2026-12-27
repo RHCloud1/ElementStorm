@@ -111,7 +111,7 @@ class Moves {
     const { p } = this, { combat, enemies } = this.dir.ctx;
     this.stats.booms++;
     if (p.alive && this.inside(m, p.x, p.y, p.radius * 0.4)) {
-      p.takeDamage(m.damage * (this.e.damage / this.e.def.damage), 'skill', this.e.def.name);
+      p.takeDamage(m.damage * (this.e.damage / this.e.def.damage), 'skill', this.e.def.name, m);
       if (m.chill) p.chill(m.chill, 0.4);
     }
     if (m.foe) {

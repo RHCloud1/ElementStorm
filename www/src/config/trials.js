@@ -18,6 +18,7 @@ export const TRIALS = {
   study: { group: 'home', name: '研究奖励', desc: '元素研究 3 / 6 / 9 级各一档奖励，图鉴「研究」里看；没做好的会写明', ready: true },
   quiz: { group: 'home', name: '三道试炼', desc: '点「训练场」选：电越过前排、冰拦齐射、暗聚两路', ready: true },
   week: { group: 'home', name: '每周风暴', desc: '「每日挑战」里多一个入口：一周一局固定的题，和自己、好友比', ready: true },
+  fall: { group: 'feel', name: '倒下与复活', desc: '倒下时定住，画出是谁从哪儿打的；复活后先指哪边空，敌人的子弹过一会儿再来', ready: true },
   why: { group: 'feel', name: '战后一句话', desc: '结算页写一件最管用的事，倒下了写主要是被谁打的', ready: true },
   replay: { group: 'feel', name: '点开复盘', desc: '结算页多一个「复盘」：拖时间线看每半分钟带着什么、谁打了多少', ready: true },
   hall: { group: 'home', name: '圣所展陈', desc: '主界面右上多一个「圣所」：七张图修到哪一步，还有收集架；只展示，不发东西', ready: true },

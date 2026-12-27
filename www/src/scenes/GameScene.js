@@ -70,6 +70,7 @@ import { Land } from '../systems/land.js';
 import { Storm } from '../systems/storm.js';
 import { Quiz } from '../systems/quiz.js';
 import { Replay } from '../systems/replay.js';
+import { Fall } from '../systems/fall.js';
 import { QUIZ } from '../config/quiz.js';
 import { bestPart, whyDown } from '../systems/explain.js';
 import { Atlas } from '../systems/atlas.js';
@@ -247,6 +248,7 @@ export class GameScene extends Phaser.Scene {
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）
     this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
+    this.fall = new Fall(this);           // 倒下定格、复活后指路（ES-FALL-01，试验）
     this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
@@ -353,6 +355,7 @@ export class GameScene extends Phaser.Scene {
     this.links.update(dt);
     this.kin.update(dt);
     this.feats.update(dt);
+    this.fall.update(dt);
     this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);
@@ -747,6 +750,7 @@ export class GameScene extends Phaser.Scene {
     this.hudResult(false);
     this.scene.resume();
     this.blast(REVIVE.clearRadius, false);
+    this.fall.rise();
     return true;
   }
 
@@ -765,7 +769,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (victory) this.settle(); // 通关立刻结算（解锁下一关、发奖励）
     if (!victory) this.player.sprite.setTint(0x666666).setAlpha(0.6);
-    this.time.delayedCall(victory ? 0 : GAME_OVER_DELAY, () => {
+    this.time.delayedCall(victory ? 0 : this.fall.show() || GAME_OVER_DELAY, () => {
       this.scene.pause();
       this.hudResult(true); // T-056：结算页下面不露战斗 HUD
       this.scene.launch('GameOver', {
@@ -779,7 +783,7 @@ export class GameScene extends Phaser.Scene {
         loot: run.loot, // 没通关时说明碎片带不走（ES-FARM-01）
         quiz: this.quiz ? this.quiz.result() : null,
         best: !this.trial && Trials.on(run, 'why') ? bestPart(this) : null, // 战后一句话（T-129 试验）
-        why: !victory && (this.quiz || (!this.trial && Trials.on(run, 'why'))) ? whyDown(this) : null,
+        why: !victory && (this.quiz || (!this.trial && (Trials.on(run, 'why') || this.fall.on))) ? whyDown(this) || (this.fall.on ? this.fall.line() : null) : null,
         book: !this.trial && !this.quiz && Trials.on(run, 'book') ? Book.from(this) : null, // 收藏构筑（ES-BOOK-01 试验）
         replay: !this.trial && !this.quiz ? this.replay.build() : null, // 复盘（ES-REPLAY-01 试验）
         hasNext: victory && !this.daily && !this.quiz, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
