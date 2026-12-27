@@ -34,7 +34,7 @@ const go = async (key, data = {}) => {
 };
 const home = async () => { await go('Menu'); await page.waitForTimeout(500); };
 // 动画都停了：只剩一张卡，停在正中（CI 上画面慢，不能按固定时间等）
-const still = () => page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.stageCard.x === 0 && m.stageCard.alpha === 1 && m.homeGroups.stage.length === 1; }, null, { timeout: 5000, polling: 30 });
+const still = () => page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.homeGroups && m.stageCard.x === 0 && m.stageCard.alpha === 1 && m.homeGroups.stage.length === 1; }, null, { timeout: 5000, polling: 30 });
 const drag = async (dx) => {
   const p = await P(() => { const t = window.__ES.scene.getScene('Menu').stageCard.getWorldTransformMatrix(), r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (t.tx * r.width) / 720, y: r.top + (t.ty * r.height) / 1280 }; });
   const send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === null ? [] : [{ x, y: p.y, id: 1 }] });
