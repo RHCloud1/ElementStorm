@@ -61,6 +61,7 @@
   "check-land": 60,
   "check-ledger": 10,
   "check-light-counter": 5,
+  "check-links": 12,
   "check-magnet": 12,
   "check-map-events": 60,
   "check-meta": 20,

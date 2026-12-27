@@ -55,6 +55,7 @@ import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly } from '../systems/weekly.js';
 import { Nightmare, NightRun } from '../systems/nightmare.js';
+import { Links } from '../systems/links.js';
 import { WEEKLY } from '../config/weekly.js';
 import { studyFair } from '../config/study.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
@@ -236,6 +237,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
+    this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
     this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
@@ -340,6 +342,7 @@ export class GameScene extends Phaser.Scene {
     this.actives.update(dt);
     this.storm.update(dt);
     this.night.update(dt);
+    this.links.update(dt);
     this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);

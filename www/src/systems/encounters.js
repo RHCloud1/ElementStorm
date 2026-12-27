@@ -175,7 +175,7 @@ export class Encounters {
     while (picks.length < 2 && pool.length) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
     const cards = picks.map((cu) => ({
       kind: 'event', id: cu.id, relic: relic.id, level: 0, isNew: false, name: `${relic.name} · 代价「${cu.name}」`,
-      desc: `${relic.desc}\n代价：${cu.desc}`, color: ENCOUNTERS.cursed.color, icon: '咒',
+      desc: `代价：${cu.desc}\n遗物：${relic.desc}`, color: ENCOUNTERS.cursed.color, icon: '咒',
     }));
     const siege = this.more.siegeCard(relic); // 试验：不背诅咒，扛一阵怪潮
     if (siege) cards.push(siege);

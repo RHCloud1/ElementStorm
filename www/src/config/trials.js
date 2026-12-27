@@ -5,6 +5,7 @@ export const TRIALS = {
   pace: { name: '开场节奏', desc: '第一分钟少弹几次选卡，挪到 3 分钟以后', ready: true },
   storm: { name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（九种元素各一种）', ready: true },
   clear: { name: '画面清爽', desc: '主角在自己的特效上面看得见，伤害数字错开、合并', ready: true },
+  links: { name: '元素连锁', desc: '连着三种反应时画出从哪儿到哪儿，写多打中几只，给风暴充一点能', ready: true },
   hunt: { name: '定向刷核心', desc: '「今日材料」里选想要的元素，去它的图赢三次内必得一枚', ready: true },
   grow: { name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
   land: { name: '地上的草和水', desc: '第 1 关的草丛能点着，第 2 关的水洼能导电、结冰', ready: true },

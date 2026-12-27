@@ -145,7 +145,7 @@ export class MapEvents {
     if (!this.on || this.siege || this.trial || this.pinned || (b.boss && !b.boss.dead) || b.nextBossAt - this.gs.run.time < SIEGE.room) return null;
     return {
       kind: 'event', id: 'siege', relic: relic.id, later: true, level: 0, isNew: false, name: `${relic.name} · 扛住怪潮`,
-      desc: `${relic.desc}\n代价：${SIEGE.time} 秒里多来很多厚怪，撑住才拿到；跑出圈就算放弃`, color: SIEGE.color, icon: '潮',
+      desc: `代价：撑过 ${SIEGE.time} 秒厚怪潮，跑出圈就算放弃\n遗物：${relic.desc}`, color: SIEGE.color, icon: '潮',
     };
   }
 

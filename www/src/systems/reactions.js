@@ -106,8 +106,10 @@ export class Reactions {
           return amount;
         }
         if (e.wet > 0) {
-          this.conduct(e, amount, opts); // 电到附近所有潮湿的敌人
-          return this.mul(e, amount, 'conduct'); // 水给电增伤，潮湿保留（连锁闪电每一跳都吃加成）
+          const n = this.conduct(e, amount, opts); // 电到附近所有潮湿的敌人
+          const out = this.mul(e, amount, 'conduct'); // 水给电增伤，潮湿保留（连锁闪电每一跳都吃加成）
+          this.tell(n);
+          return out;
         }
         return amount;
 
@@ -152,6 +154,12 @@ export class Reactions {
     return true;
   }
 
+  // 这次反应往外多打中几只（元素连锁 ES-LINK-01 听；没人听就不发）
+  tell(n) {
+    const { bus } = this.combat;
+    if (n > 0 && bus.has('spread')) bus.emit('spread', { n });
+  }
+
   mul(e, amount, id) {
     const r = REACTIONS[id];
     this.combat.showReaction(e, r);
@@ -174,6 +182,7 @@ export class Reactions {
       if (o === e || o.dead) continue;
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#ffb36b', fx: 'fire' });
     }
+    this.tell(near.length - 1);
   }
 
   // 毒爆：引爆目标身上的毒素，周围爆出毒雾，伤害随毒层数增加；清除毒层
@@ -193,6 +202,7 @@ export class Reactions {
       if (o === e || o.dead) continue;
       c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#c8ec78', fx: 'poison' });
     }
+    this.tell(near.length - 1);
   }
 
   // 传导：电弧跳到附近所有潮湿的敌人（最多 max 个），同一只敌人 gap 秒内只吃一次，避免连锁闪电每跳都刷屏
@@ -216,6 +226,7 @@ export class Reactions {
       c.damage(o, amount * spread * r.mul, { fromX: e.x, fromY: e.y, color: '#d6d0ff', small: true, fx: 'thunder' });
       if (++n >= max) break;
     }
+    return n;
   }
 
   // 扩散：状态传给周围敌人 + 少量伤害；从中心往每个被传染的敌人甩出状态颜色的风卷，看得出状态被传出去
@@ -248,5 +259,6 @@ export class Reactions {
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;
     }
+    this.tell(n);
   }
 }

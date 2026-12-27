@@ -13,7 +13,7 @@ import { ELECTRIC_CLIPS, ELECTRIC_GAP, ELECTRIC_DUCK, ARC_AFTER, RUMBLE_GAP } fr
 
 const MIN_GAP = {
   hit: 0.06, kill: 0.045, explode: 0.1, freeze: 0.15, gem: 0.04, coin: 0.06,
-  levelup: 0.3, pick: 0.05, boss: 1, victory: 1, defeat: 1, hurt: 0.2, reaction: 0.12, open: 0.3,
+  levelup: 0.3, pick: 0.05, boss: 1, victory: 1, defeat: 1, hurt: 0.2, reaction: 0.12, link: 1, open: 0.3,
   zap: 0.13, arc: 0.1, thunder: 0.12, sear: 0.19, whoosh: 0.25, quake: 0.1, icequake: 0.1, hole: 0.3, implode: 0.3, rock: 0.12,
 };
 // 密集时压低：最近 DUCK_WINDOW 秒内同名声音每多响一次，音量 ×1/(1 + k·n)
@@ -277,6 +277,7 @@ class SoundFx {
       case 'boss': this.tone(110, 0.9, { type: 'sawtooth', vol: 0.12, to: 82, attack: 0.08 }); this.tone(55, 1.1, { type: 'sine', vol: 0.2, attack: 0.1 }); break;
       case 'hurt': this.noise(0.12, { vol: 0.2, filter: 'lowpass', freq: 700, to: 200 }); this.tone(180, 0.12, { type: 'square', vol: 0.06, to: 90 }); break;
       case 'reaction': this.tone(660, 0.1, { type: 'triangle', vol: 0.06, to: 990 }); break;
+      case 'link': [587, 740, 880].forEach((f, i) => this.tone(f, 0.26, { type: 'triangle', vol: 0.05, delay: i * 0.05 })); break; // 元素连锁接上（ES-LINK-01）
       case 'victory': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.14, delay: i * 0.12 })); break;
       case 'defeat': [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.45, { type: 'sine', vol: 0.14, delay: i * 0.16 })); break;
 
