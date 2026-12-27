@@ -58,7 +58,12 @@ const purse = () => page.evaluate(() => {
 const brief = (g) => ({ time: Math.round(g.time), kills: g.kills, level: g.level, gold: Math.floor(g.gold), revives: g.revives, id: g.id });
 const live = () => page.evaluate(() => { const g = window.__ES.scene.getScene('Game'), r = g.run; return { run: { time: r.time, kills: r.kills, level: r.level, gold: r.gold, revives: r.revives, id: r.id }, own: [...g.weapons.owned].map(([k, i]) => k + i.level).sort().join(), passives: [...g.upgrades.passives].map(([k, v]) => k + v).sort().join(), stage: g.stageN, cost: g.reviveCost, trials: r.trials || null, on: { storm: !!(g.storm && g.storm.on), pace: !!g.xp.pace, land: !!(g.land && g.land.on), kin: !!(g.kin && g.kin.on), clear: !!g.combat.clear, fall: !!(g.fall && g.fall.on) }, energy: Math.floor(window.__EN.value) }; });
 const press = async (scene, expr) => { const p = await page.evaluate(([k, e]) => { const s = window.__ES.scene.getScene(k), t = new Function('s', `return ${e}`)(s).getWorldTransformMatrix(), c = window.__ES.canvas.getBoundingClientRect(); return { x: c.left + (t.tx * c.width) / 720, y: c.top + (t.ty * c.height) / 1280 }; }, [scene, expr]); await page.mouse.click(p.x, p.y); };
-const title = async () => { await page.waitForTimeout(400); await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); if (m.closeTitle) m.closeTitle(); }); await wait(() => !window.__ES.scene.getScene('Menu').children.list.some((o) => o.depth >= 8999)).catch(() => {}); await page.waitForTimeout(500); };
+const title = async () => { // 标题页要真的点一下「开始游戏」
+  await page.waitForTimeout(500);
+  const p = await page.evaluate(() => { const c = window.__ES.canvas.getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + (1070 * c.height) / 1280 }; });
+  await page.mouse.click(p.x, p.y);
+  await wait(() => !window.__ES.scene.getScene('Menu').children.list.some((o) => o.depth >= 8999)); await page.waitForTimeout(500);
+};
 
 try {
   // ---------------- 旧版：真的玩出一份 ----------------
