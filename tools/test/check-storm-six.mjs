@@ -144,8 +144,10 @@ try {
   for (const [el, main] of Object.entries({ thunder: 'chain', ice: 'orbit', void: 'voidorb', fire: 'flame', water: 'nova', wind: 'tornado', earth: 'guard', poison: 'trail', light: 'laser' })) {
     await begin(1, main);
     R.alts[el] = await page.evaluate((el) => {
-      const { T } = window, { st } = T, sum = (alt) => { T.clear(); const es = [...T.ring(10, 170), ...T.ring(16, 270), ...T.ring(12, 360)]; st.alts = alt ? { [el]: true } : {}; st.test(el, 6); const name = st.act.cfg.name; T.go(9.5); const v = es.reduce((n, e) => n + T.lost(e), 0); st.finish(); return [name, v]; };
-      const a = sum(false), b = sum(true); return { names: [a[0], b[0]].join('/'), ratio: +(b[1] / Math.max(1, a[1])).toFixed(2) };
+      const { T } = window, { st } = T, sum = (alt) => { T.clear(); const es = [...T.ring(10, 170), ...T.ring(16, 270), ...T.ring(12, 360)]; st.alts = alt ? { [el]: true } : {}; st.test(el, 6); const name = st.act.cfg.name;
+        for (let i = 0; i < 19; i++) { T.go(0.5); if (el !== 'poison') continue; const a = i * 2.4; T.C.kill(T.mob(Math.cos(a) * 200, Math.sin(a) * 200)); } // 瘟疫靠死的怪留毒：每半秒死一只
+        const v = es.reduce((n, e) => n + T.lost(e), 0); st.finish(); return [name, Math.round(v), es.filter((e) => T.lost(e) > 0).length]; };
+      const a = sum(false), b = sum(true); return { names: [a[0], b[0]].join('/'), raw: [a.slice(1), b.slice(1)].join(' | '), ratio: +(b[1] / Math.max(1, a[1])).toFixed(2) };
     }, el);
   }
   for (const [el, o] of Object.entries(R.alts)) A(o.ratio > 0.55 && o.ratio < 1.8, `变体 ${el} 伤害差太多 ${JSON.stringify(o)}`);
