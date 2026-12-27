@@ -63,27 +63,28 @@ try {
   R.off = [];
   for (const [trials, data] of [[[], { stage: 1, main: 'flame' }], [['land'], { stage: 3, main: 'flame' }], [['land'], { stage: 1, main: 'flame', training: true, trial: true }]]) {
     await start(trials, data);
-    R.off.push(await page.evaluate(async () => { const { T } = window, rng = (await import('./src/core/rng.js')).Rng; T.g.run.time = 56; const a = JSON.stringify(rng.state()); for (let i = 0; i < 4; i++) T.land.update(0.6); return { t: T.g.terrain, same: a === JSON.stringify(rng.state()), save: T.land.saveState() === undefined }; }));
+    R.off.push(await page.evaluate(async () => { const { T } = window, rng = (await import('./src/core/rng.js')).Rng; T.g.run.time = 56; const a = JSON.stringify(rng.state()); for (let i = 0; i < 4; i++) T.land.update(0.6); return { t: T.g.terrain === null, same: a === JSON.stringify(rng.state()), save: T.land.saveState() === undefined }; }));
   }
-  A(R.off.every((x) => x.t === null && x.same && x.save), `没打开 / 别的关 / 训练场都没有 ${JSON.stringify(R.off)}`);
+  A(R.off.every((x) => x.t && x.same && x.save), `没打开 / 别的关 / 训练场都没有 ${JSON.stringify(R.off)}`);
 
   // ---- 放在哪 ----
   await start(['land'], { stage: 1, main: 'flame' });
   R.place = await page.evaluate(() => {
     const { T } = window, { g, p, land } = T, o = {}, tick = (n = 1) => { for (let i = 0; i < n; i++) { T.keep(); land.update(0.6); } };
     const near = () => Math.round(Math.min(...g.terrain.tiles.map((t) => Math.hypot(t.x - p.x, t.y - p.y) - t.r)));
-    g.run.time = 40; tick(2); o.early = g.terrain;
+    g.run.time = 40; tick(2); o.early = g.terrain === null;
     g.run.time = 56; tick(); o.n = g.terrain.tiles.length; o.ahead = g.terrain.tiles.every((t) => t.x > p.x + 360 + t.r * 0.5); o.seen0 = land.seen(0); o.near = near();
     const tips = []; g.onDiscover = (x) => tips.push(x);
     T.move(420, 0); const x0 = g.terrain.tiles[0].x; tick(3); o.stay = g.terrain.tiles[0].x === x0 && land.seen(0); o.tips = tips.length;
     T.move(-3000, 400); tick(1); o.moved = [land.moves, g.terrain.tiles[0].x > p.x, near() < 700];
     for (let i = 0; i < 12; i++) { T.move(-3000, 0); tick(1); } o.max = land.moves;
-    g.terrain.tiles.forEach((t) => { t.state = 'burnt'; }); T.move(-3000, 0); tick(1); o.gone = g.terrain; tick(5); o.no = g.terrain;
-    g.run.time = 331; tick(1); o.second = [land.n, g.terrain && g.terrain.tiles.every((t) => t.state === 'idle')];
+    g.terrain.tiles.forEach((t) => { t.state = 'burnt'; }); T.move(-3000, 0); tick(1); o.gone = g.terrain === null; tick(5); o.no = g.terrain === null; // 只带真假回来：把整个地形对象带回来会把测试进程的内存撑爆
+
+    g.run.time = 331; tick(1); o.second = [land.n, !!g.terrain && g.terrain.tiles.every((t) => t.state === 'idle')];
     g.run.time = 500; tick(9); o.last = land.n; o.tipsAll = tips.length;
     return o;
   });
-  { const o = R.place; A(o.early === null && o.n === 6 && o.ahead && !o.seen0 && o.stay && o.tips === 1 && o.moved.join() === '1,true,true' && o.max === 6 && o.gone === null && o.no === null && o.second.join() === '2,true' && o.last === 2 && o.tipsAll === 1, `放置 ${JSON.stringify(o)}`); }
+  { const o = R.place; A(o.early && o.n === 6 && o.ahead && !o.seen0 && o.stay && o.tips === 1 && o.moved.join() === '1,true,true' && o.max === 6 && o.gone && o.no && o.second.join() === '2,true' && o.last === 2 && o.tipsAll === 1, `放置 ${JSON.stringify(o)}`); }
 
   // ---- 草 ----
   await start(['land'], { stage: 1, main: 'flame' });
