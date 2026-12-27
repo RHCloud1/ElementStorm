@@ -84,8 +84,8 @@ async function start(o) {
   // 选卡：觉醒主角 > 不带主角的融合 > 别的觉醒 > 带主角的融合 > 升起始 > 升已有 > 学新的 > 词缀 > 被动。els：名单外的不学、不融合，没有想要的就跳过
   const allow = o.els ? new Set([o.main, ...o.els]) : null;
   // fuse：先等融合，融合出来以前不拿觉醒（两种元素的对照局不这样就永远先觉醒、合不成）
-  const wait = (c) => o.fuse && c.kind === 'spec' && ![...w.owned.values()].some((i) => i.fusion);
-  const ok = (c) => !wait(c) && !(o.deep === false && c.kind === 'grow' && !(w.owned.get(c.id) || {}).fusion) && (!allow || (c.kind === 'weapon' ? allow.has(c.id) : c.kind === 'fusion' ? o.els.length > 0 : true));
+  const early = (c) => o.fuse && c.kind === 'spec' && ![...w.owned.values()].some((i) => i.fusion);
+  const ok = (c) => !early(c) && !(o.deep === false && c.kind === 'grow' && !(w.owned.get(c.id) || {}).fusion) && (!allow || (c.kind === 'weapon' ? allow.has(c.id) : c.kind === 'fusion' ? o.els.length > 0 : true));
   const special = (c) => (c.kind === 'spec' ? (c.id === o.main ? 0 : 2) : [c.id, c.material].includes(o.main) ? 3 : 1);
   // 成品成长（T-116）：side = a 一直选第一种元素 / b 第二种 / m（默认）轮着来；deep = false 不拿觉醒的深化
   const lean = (c) => { const inst = w.owned.get(c.id), els = u.candidates().filter((x) => x.kind === 'grow' && x.id === c.id).map((x) => x.el), i = els.indexOf(c.el); return o.side === 'a' ? i : o.side === 'b' ? 1 - i : i === inst.grown.length % 2 ? 0 : 1; };

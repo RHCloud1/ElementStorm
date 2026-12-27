@@ -1,4 +1,4 @@
-// 元素风暴的画面（灰盒，T-111～115）：风眼、屏外指引、屏幕边缘的颜色、三种风暴的地面 / 空中效果。只画，不改判定。
+// 元素风暴的画面（灰盒，T-111～115）：风眼、屏外指引、屏幕边缘的颜色、电冰暗三种风暴的地面 / 空中效果（另外六种在 storm-art2.js）。只画，不改判定。
 // 正式原画的接口：FIELD_ART[元素] 换掉一个函数就行，风眼换 eye()；尺寸和锚点见 docs/art/storm-graybox.md。
 /**
  * @module M06
@@ -18,6 +18,7 @@ import { Settings } from './settings.js';
 import { EventPointer } from './event-art/pointer.js';
 import { DRAW_DEPTH } from './main-actives.js';
 import { prand, frac } from './fx-pen.js';
+import { FIELD_ART2 } from './storm-art2.js';
 
 const { sin, cos, PI, min, max, hypot, floor } = Math;
 const TAU = PI * 2;
@@ -25,6 +26,7 @@ const cl = (x) => max(0, min(1, x));
 const info = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el];
 
 const FIELD_ART = {
+  ...FIELD_ART2, // 另外六种（storm-art2.js）
   // 落点留一圈焦痕和星芒，击点之间的电网慢慢暗下去；屏幕外圈的细丝指向刚劈过的地方
   thunder(P, A, a, k) {
     const s = a.s;

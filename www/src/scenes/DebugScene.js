@@ -149,18 +149,19 @@ export class DebugScene extends Phaser.Scene {
     this.btn(623, y, 146, 44, `毒沼：${T.stack === 'one' ? '只算一团' : '每团都算'}`, { color: ELEMENTS.poison.color }, () => { T.stack = T.stack === 'one' ? 'all' : 'one'; }, '18px');
   }
 
-  // 元素风暴（ES-STORM-01，试验）：点一下马上刮一场，4 点 = 刚够、8 点 = 完整形态
+  // 元素风暴（ES-STORM-01，试验）：点一下马上刮一场（4 点 = 刚够），正刮着再点同一个 = 换成 8 点的完整形态
   drawStormRow(y) {
     this.layer.add(this.add.text(24, y, '风暴', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
     const now = this.gs.storm.act;
-    Object.entries(STORMS).forEach(([el, c], i) => [STORM.tier, STORM.strong[1]].forEach((n, j) => {
-      this.btn(94 + (i * 2 + j) * 62, y, 58, 40, `${c.name}${n}`, { color: elOf(el).color, on: !!now && now.el === el && now.tier === n }, () => this.gs.storm.test(el, n), '15px');
-    }));
+    Object.entries(STORMS).forEach(([el, c], i) => {
+      const on = !!now && now.el === el, full = STORM.strong[1];
+      this.btn(92 + i * 49, y, 46, 40, on ? `${c.name}${now.tier}` : c.name, { color: elOf(el).color, on }, () => this.gs.storm.test(el, on && now.tier < full ? full : STORM.tier), '15px');
+    });
     // 刻印（T-127）：研究到 3 级能借来试；测试版不用等。主角按钮换成同一种元素才看得到效果
     const seals = this.gs.training.seals;
     Object.entries(SEALS).forEach(([el, c], i) => {
       const ok = DEBUG_PANEL || Research.level(el) >= SEAL.study;
-      this.btn(474 + i * 88, y, 82, 40, c.name, { color: ok ? elOf(el).color : 0x55618a, on: seals.has(el) }, () => { if (ok) { if (seals.has(el)) seals.delete(el); else seals.add(el); } }, '17px');
+      this.btn(545 + i * 66, y, 62, 40, c.name, { color: ok ? elOf(el).color : 0x55618a, on: seals.has(el) }, () => { if (ok) { if (seals.has(el)) seals.delete(el); else seals.add(el); } }, '17px');
     });
   }
 

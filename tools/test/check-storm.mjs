@@ -153,9 +153,8 @@ try {
     S.note('spec'); S.pick = null; S.gave = true; res.extra = {}; res.refresh();
     S.charge = STORM.need; go(0.1);
     en.count = 1; o.wait = { state: S.state, altar: en.nextKind(), want: S.wantAltar, eye: !!S.eye };
-    // 光够了 4 点也没有风暴（没做）→ 还是等；电 5 点 → 出天罚
-    res.extra = { light: 2 }; go(0.7); o.light = { state: S.state, why: S.why(), want: S.wantAltar };
-    res.extra = { light: 6, thunder: 4 }; res.refresh(); o.fall = [S.lead().el, S.target().el].join(); // 最高的还没做：用做好的里面够点数的
+    // 光只有 3 点 → 还是等，说清差几点；电 5 点 → 出天罚
+    res.extra = { light: 1 }; go(0.7); o.light = { state: S.state, why: S.why(), want: S.wantAltar };
     res.extra = { thunder: 5 };
     // 把怪全堆在右边，只留左上一小块空着
     for (let k = 0; k < 40; k++) { const a = -1.9 + (k / 40) * 4.4; mob('slime', Math.cos(a) * 300, Math.sin(a) * 300); }
@@ -179,8 +178,7 @@ try {
   });
   const E = R.eye;
   A(E.wait.state === 'wait' && E.wait.altar === 'altar' && E.wait.want && !E.wait.eye, `满了但只有 2 点：等着，下一个事件一定是祭坛 ${JSON.stringify(E.wait)}`);
-  A(E.light.state === 'wait' && /光的风暴还没做/.test(E.light.why) && !E.light.want, `光领先：说清楚还没做 ${JSON.stringify(E.light)}`);
-  A(E.fall === 'light,thunder', `最高的没做就用做好的 ${E.fall}`);
+  A(E.light.state === 'wait' && /光共鸣还差 1 点/.test(E.light.why) && E.light.want, `差一点：说清楚差多少 ${JSON.stringify(E.light)}`);
   A(E.eye.state === 'eye' && E.eye.el === 'thunder' && E.eye.tier === 5 && E.eye.d >= 230 && E.eye.d <= 300 && E.crowd <= 2, `风眼：电 5 点、离主角最多 300、挑怪少的那边 ${JSON.stringify(E.eye)} 边上 ${E.crowd} 只`);
   A(E.lock === 'thunder' && E.load.same && E.load.life && E.load.el === 'thunder' && E.load.rng && E.load.second === null && E.load.v === 1, `锁住元素；读档位置、时间、元素照旧，不重新掷 ${E.lock} ${JSON.stringify(E.load)}`);
   A(E.other.state === 'charge' && !E.other.eye && E.other.charge === 100, `不认识的快照版本只留充能 ${JSON.stringify(E.other)}`);

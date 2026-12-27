@@ -60,7 +60,7 @@ try {
     m.pace = [0, 200]; o.fit = [m.goalOf('fire').goal, m.goalOf('ice').goal].join(); m.pace = [0, 30]; o.fit2 = m.goalOf('fire').goal; m.pace = [];
     return o;
   });
-  A(R.cards.length === 4 && /冰的试验\|用冰打中 14 只|冰的试验\|用冰打中 10 只/.test(R.cards.join('\n')) && /leave/.test(R.cards[3]), `试验卡 ${JSON.stringify(R.cards)}`);
+  A(R.cards.length === 4 && /冰的试验\|打中不同的怪或拦弹，共 10 次/.test(R.cards.join('\n')) && /leave/.test(R.cards[3]), `试验卡 ${JSON.stringify(R.cards)}`);
   { const o = R.trial; A(o.goal === 10 && o.count && o.otherN === 0 && o.once === 1 && o.block === 2 && o.back === '2,10,true' && o.won === 'true,2,1,true,true' && o.charge === 10 && Math.abs(o.low / o.full - 0.4) < 0.05 && o.again === 2 && o.fire0 === 0 && o.fire1 === 1 && o.lost === 'true,0,true' && o.fit === '60,60' && o.fit2 === 15, `元素试验 ${JSON.stringify(o)}`); }
   await enter('trial'); await S.pick('leave');
   R.leave = await page.evaluate(() => (window.T.enc.more.trial === null ? null : true));

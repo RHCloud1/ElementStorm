@@ -1,4 +1,4 @@
-// 三种风暴的效果（V3.1 第 08 章，T-112 天罚 / T-113 绝寒 / T-114 永夜），数值 config/storm.js，流程 storm.js。
+// 三种风暴的效果（V3.1 第 08 章，T-112 天罚 / T-113 绝寒 / T-114 永夜），数值 config/storm.js，流程 storm.js。另外六种在 storm-fields2.js。
 // 每种四个函数，A = Storm，a = 这一场 { cfg, lv, lock, s, src, dur, left }：
 //   start(A, a, eye)  开始（续局也会再调一次，之后 load 把状态换回来）
 //   run(A, a, dt)     每帧；a.s.t 是刮了多久
@@ -25,12 +25,12 @@ const { hypot, cos, sin, atan2, min, max, PI } = Math;
 const TAU = PI * 2;
 
 // 屏幕里（多放一点边）的怪
-const seen = (A, pad = 0) => {
+export const seen = (A, pad = 0) => {
   const v = A.gs.cameras.main.worldView;
   return A.gs.enemies.list.filter((e) => !e.dead && e.x > v.x - pad && e.x < v.right + pad && e.y > v.y - pad && e.y < v.bottom + pad);
 };
-const near = (A, x, y, r) => A.gs.enemies.grid.queryCircle(x, y, r, A._buf || (A._buf = []));
-const worth = (e) => (e.boss || e.elite ? 1 : 0);
+export const near = (A, x, y, r) => A.gs.enemies.grid.queryCircle(x, y, r, A._buf || (A._buf = []));
+export const worth = (e) => (e.boss || e.elite ? 1 : 0);
 
 // 点到线段的距离
 const toLine = (x, y, x1, y1, x2, y2) => {

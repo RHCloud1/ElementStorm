@@ -1,7 +1,7 @@
-// 元素风暴的流程（V3.1 第 08 章，T-109～111）：充能、排名、风眼、释放、续局。三种风暴的效果在 storm-fields.js，画面在 storm-art.js，数值在 config/storm.js。
+// 元素风暴的流程（V3.1 第 08 章，T-109～111）：充能、排名、风眼、释放、续局。九种风暴的效果在 storm-fields.js（电冰暗）和 storm-fields2.js，画面在 storm-art.js，数值在 config/storm.js。
 //   off     还没有第一次融合 / 觉醒
 //   charge  充能中，每 10 秒结一次账
-//   wait    充满了，但共鸣最高的元素还不够 4 点（或它的风暴还没做）：下一个事件一定是祭坛，够了马上出风眼
+//   wait    充满了，但共鸣最高的元素还不够 4 点：下一个事件一定是祭坛，够了马上出风眼
 //   eye     风眼在场上（元素、阶数、强度这时就定下，之后换卡不变）
 //   gap     没走进去，等 10 秒换个地方再出，重新排名
 //   active  风暴进行中（不充能）
@@ -26,11 +26,12 @@ import { WeaponBase } from '../weapons/weapon-base.js';
 import { rand } from '../core/rng.js';
 import { Sound } from './sound.js';
 import { Trials } from './trials.js';
-import { FIELDS } from './storm-fields.js';
+import { FIELDS as FIRST3 } from './storm-fields.js';
+import { FIELDS2 } from './storm-fields2.js';
 import { StormArt } from './storm-art.js';
 
 export const elInfo = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: 0xffffff, core: 0xffffff, css: '#ffffff' };
-const TAG = '风暴 · ';
+const TAG = '风暴 · ', FIELDS = { ...FIRST3, ...FIELDS2 };
 
 // 风暴的伤害来源：技能的元素和等级，强度在生成风眼时锁定，不吃词缀 / 多重施法 / 觉醒
 class StormSource extends WeaponBase {
@@ -42,7 +43,7 @@ class StormSource extends WeaponBase {
   }
 
   hit(e, amount, fromX, fromY, knockback, extra = {}) {
-    this.ctx.combat.hit(e, amount * this.lock, { weapon: this, fromX, fromY, knockback, color: this.palette.text, small: extra.small, noTrait: true, noReact: extra.noReact });
+    this.ctx.combat.hit(e, amount * this.lock, { weapon: this, fromX, fromY, knockback, color: this.palette.text, small: extra.small, blast: extra.blast, noTrait: true, noReact: extra.noReact });
   }
 }
 
@@ -66,9 +67,17 @@ export class Storm {
     this.once = false;        // 训练场：只刮点出来的那一场，不充能
     this.art = this.on ? new StormArt(gs) : null;
     if (!this.on) return;
-    gs.combat.onKill((e) => { if ((e.elite || e.boss) && !this.mine(e.lastSrc)) this.gain('elite', STORM.gain.elite); });
+    this.listen();
     const chain = gs.upgrades.onNote; // 任务计数也听这个
     gs.upgrades.onNote = (kind) => { if (chain) chain(kind); this.note(kind); };
+  }
+
+  // 打死怪：精英首领给充能；风暴里的焚世、瘟疫要知道谁死在哪
+  listen() {
+    this.gs.combat.onKill((e) => {
+      if ((e.elite || e.boss) && !this.mine(e.lastSrc)) this.gain('elite', STORM.gain.elite);
+      if (this.act && this.act.def.kill) this.act.def.kill(this, this.act, e);
+    });
   }
 
   mine(src) { return !!src && src.startsWith(TAG); }
@@ -79,13 +88,6 @@ export class Storm {
   lead() {
     this.gs.resonance.refresh();
     return this.gs.resonance.rank(this.main)[0] || null;
-  }
-
-  // 要刮哪一种：共鸣最高的。试做阶段只有三种风暴，最高的那种还没做时，用做好的里面最高、够点数的（九种都做了以后这一段就用不到）
-  target() {
-    const l = this.lead();
-    if (!l || STORMS[l.el]) return l;
-    return this.gs.resonance.rank(this.main).find((x) => STORMS[x.el] && x.n >= STORM.tier) || l;
   }
 
   say(text) { if (this.gs.onDiscover) this.gs.onDiscover(text); }
@@ -217,19 +219,18 @@ export class Storm {
 
   // 为什么出不来风眼
   why() {
-    const l = this.target();
-    if (!l) return '';
-    if (l.n < STORM.tier) return `风暴充满了，${elInfo(l.el).name}共鸣还差 ${STORM.tier - l.n} 点：去下一个祭坛补`;
-    return STORMS[l.el] ? '' : `${elInfo(l.el).name}的风暴还没做，现在有电、冰、暗三种`;
+    const l = this.lead();
+    return l && l.n < STORM.tier ? `风暴充满了，${elInfo(l.el).name}共鸣还差 ${STORM.tier - l.n} 点：去下一个祭坛补` : '';
   }
 
   // 量表满了、还差共鸣：下一个事件一定刷祭坛（Encounters.nextKind 读）
-  get wantAltar() { return this.on && this.state === 'wait' && (this.target()?.n || 0) < STORM.tier; }
+  get wantAltar() { return this.on && this.state === 'wait' && (this.lead()?.n || 0) < STORM.tier; }
 
   tryEye() {
-    const l = this.target(), top = this.lead();
-    if (this.log.ready === null && top && top.n >= STORM.tier) this.log.ready = Math.round(this.gs.run.time); // 统计用：九种都做了的话，这时候就能出
-    if (!l || l.n < STORM.tier || !STORMS[l.el] || this.gs.run.sweep) return false;
+    const l = this.lead();
+    if (!l || l.n < STORM.tier) return false;
+    if (this.log.ready === null) this.log.ready = Math.round(this.gs.run.time); // 统计用：第几秒起出得来
+    if (this.gs.run.sweep) return false;
     this.spawnEye(l.el, l.n);
     return true;
   }
@@ -269,7 +270,7 @@ export class Storm {
   begin(o, left) {
     const cfg = STORMS[o.el], dur = STORM.dur[o.tier >= STORM.long ? 1 : 0];
     this.state = 'active';
-    this.act = { el: o.el, tier: o.tier, lv: o.lv, lock: o.lock, dur, left: left ?? dur, cfg, def: FIELDS[o.el], s: { t: 0 }, src: new StormSource(this.gs.weapons.ctx, cfg, o.lock) };
+    this.act = { el: o.el, tier: o.tier, lv: o.lv, lock: o.lock, dur, left: left ?? dur, fresh: left === undefined, cfg, def: FIELDS[o.el], s: { t: 0 }, src: new StormSource(this.gs.weapons.ctx, cfg, o.lock) };
     if (left === undefined) {
       this.log.starts.push({ t: Math.round(this.gs.run.time), el: o.el, tier: o.tier });
       this.say(`${cfg.name} · ${dur} 秒`);
@@ -307,6 +308,7 @@ export class Storm {
       if (!this.gs.training) return false;
       this.on = this.once = true;
       this.art = new StormArt(this.gs);
+      this.listen();
     }
     if (this.act) this.finish();
     this.eye = null;
