@@ -10,4 +10,5 @@ export const TRIALS = {
   land: { name: '地上的草和水', desc: '第 1 关的草丛能点着，第 2 关的水洼能导电、结冰', ready: true },
   vows: { name: '改名额的遗物', desc: '暴食之口：融合 3 组不觉醒；独行誓约：觉醒 4 个只融合 1 组', ready: true },
   events: { name: '新地图事件', desc: '元素试验、流动商人；同时打开元素风暴还有风暴裂隙', ready: true },
+  seal: { name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮的用法；发现以后能刻到紫色核心上', ready: true },
 };

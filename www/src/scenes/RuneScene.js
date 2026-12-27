@@ -25,6 +25,8 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Sound } from '../systems/sound.js';
 import { Runes } from '../systems/runes.js';
+import { Seals } from '../systems/seals.js';
+import { SEAL, SEALS } from '../config/seals.js';
 import { runeTex } from '../systems/rune-art.js';
 import { shardTex } from '../systems/shard-art.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
@@ -67,14 +69,21 @@ export class RuneScene extends Phaser.Scene {
   }
 
   create() {
-    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, wash: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
+    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, wash: null, sealBox: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
     this.newFrom = Runes.data().seen; // 这次进来之前没看过的，格子上点个红点
     Runes.markSeen();
     pageBackdrop(this);
     pageHeader(this);
     backButton(this, () => this.back());
     goldTitle(this, CX, 134, '元 素 核 心', 44);
-    text(this, W - 24, 44, '开战前随时能换', 20, '#aebbd4').setOrigin(1, 0.5);
+    const found = Seals.sync(); // 刻印（T-126，试验）：旧的橙色核心、领满三枚定向核心，进来时补登记
+    this.sealBtn = null;
+    if (Seals.open) {
+      this.sealBtn = darkButton(this, W - 92, 44, 148, 52, '刻印图鉴', { size: 22 });
+      this.sealBtn.setInteractive({ useHandCursor: true });
+      tapper(this.sealBtn, () => this.openSeals());
+      if (found.length) this.time.delayedCall(300, () => toast(this, `发现刻印：${found.map((el) => SEALS[el].name).join('、')}`));
+    } else text(this, W - 24, 44, '开战前随时能换', 20, '#aebbd4').setOrigin(1, 0.5);
     this.intelRow(196);
     this.render();
   }
@@ -83,6 +92,7 @@ export class RuneScene extends Phaser.Scene {
   back() {
     if (this.matDialog) this.matDialog.close();
     else if (this.tidy) this.closeTidy();
+    else if (this.sealBox) this.closeSeal();
     else if (this.wash) this.closeWash();
     else if (this.choice) this.choice.keep();
     else if (this.layer) this.close();
@@ -129,6 +139,9 @@ export class RuneScene extends Phaser.Scene {
 
   put(o) { this.body.push(o); return o; }
 
+  // 这枚现在带着刻印吗（试验没打开 = 没有）
+  sealOn(r) { return Seals.open && !!Seals.of(r); }
+
   slotCard(r, x, y) {
     const SW = 214, SH = 268, c = this.put(this.add.container(x, y));
     const bg = panel(this, SW, SH, r ? 0x141d40 : 0x0c1530, 0.97, 18).setStrokeStyle(2, r ? tierOf(r).color : 0x55618a, r ? 0.95 : 0.6);
@@ -137,7 +150,8 @@ export class RuneScene extends Phaser.Scene {
       c.add([this.add.image(-SW / 2 + 50, -SH / 2 + 50, runeTex(this, r.el, r.q)).setDisplaySize(84, 84),
         fit(text(this, -SW / 2 + 98, -SH / 2 + 36, runeName(r), 21, cssOf(tierOf(r).color), true).setOrigin(0, 0.5), 108),
         text(this, -SW / 2 + 98, -SH / 2 + 66, `${scoreOf(r)} 分`, 21, '#e8eefc', true).setOrigin(0, 0.5)]);
-      r.l.forEach((ln, i) => c.add([pips(this, -SW / 2 + 18, -18 + i * 30, ln[1], 5), fit(text(this, -SW / 2 + 54, -18 + i * 30, lineText(r.el, ln, true), 18, '#dbe4f8').setOrigin(0, 0.5), SW - 62)]));
+      if (this.sealOn(r)) c.add(fit(text(this, 0, -44, `刻印 · ${SEALS[r.el].name}`, 18, CSS.gold, true).setOrigin(0.5), SW - 20));
+      Runes.lines(r).forEach((ln, i) => c.add([pips(this, -SW / 2 + 18, -18 + i * 30, ln[1], 5), fit(text(this, -SW / 2 + 54, -18 + i * 30, lineText(r.el, ln, true), 18, '#dbe4f8').setOrigin(0, 0.5), SW - 62)]));
     } else {
       c.add([text(this, 0, -24, '空位', 26, '#8d9ac0', true).setOrigin(0.5), text(this, 0, 16, '点下面的核心带上', 18, '#7f8bb0').setOrigin(0.5)]);
     }
@@ -152,7 +166,7 @@ export class RuneScene extends Phaser.Scene {
   // 伤害词缀到顶了要说清楚，不能让人以为白带
   capLine(on, y) {
     const cut = on.map((r) => {
-      const d = r.l.find(([k]) => k === 'dmg');
+      const d = Runes.lines(r).find(([k]) => k === 'dmg');
       return d && { el: r.el, want: valueOf(r.el, d), real: Math.round(Math.min(valueOf(r.el, d) / 100, Runes.room(r.el)) * 100) };
     }).filter((x) => x && x.real < x.want);
     this.capInfo = cut;
@@ -220,7 +234,8 @@ export class RuneScene extends Phaser.Scene {
     const inBag = !!Runes.get(r.id), guard = Runes.guard(r);
     const on = Runes.isOn(r.id), rival = on ? null : Runes.rival(r), full = !on && !rival && Runes.equipped().length >= RUNE.slots, el = elOf(r.el);
     const diff = rival ? Runes.compare(r, rival) : [];
-    const h = 180 + r.l.length * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
+    const seal = Seals.open && (this.sealOn(r) || (inBag && Seals.can(r) !== 'no')); // 有刻印，或者能刻的紫色核心：多一行
+    const h = 180 + (r.l.length + (seal ? 1 : 0)) * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
     this.still = still;
     const { layer, cx, top } = dialogFrame(this, h, '', { color: tierOf(r).color });
     this.still = false;
@@ -241,13 +256,15 @@ export class RuneScene extends Phaser.Scene {
     tapper(lock, () => { Runes.lock(r.id); this.render(); this.open(r, true); });
     layer.add(lock);
     let y = top + 188;
+    const sealRow = seal ? this.sealRow(r, layer, cx, y, inBag) : null;
+    if (seal) y += 68;
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {
       const row = panel(this, 624, 60, 0x18213f, 0.95, 12).setStrokeStyle(1, 0x55618a, 0.5).setPosition(cx, y);
-      const why = Runes.real(r.el, ln).why;
+      const hid = Seals.open && r.s === i, why = hid ? '被刻印盖住，取下刻印就恢复' : Runes.real(r.el, ln).why;
       const words = [row, pips(this, L + 12, y, ln[1], 8), fit(text(this, L + 66, why ? y - 11 : y, lineText(r.el, ln), 23, why ? '#aab4cc' : '#f2f5ff').setOrigin(0, 0.5), 386)];
       if (why) words.push(fit(text(this, L + 66, y + 15, why, 18, BAD).setOrigin(0, 0.5), 386));
-      if (!inBag) { layer.add(words); y += 68; return null; } // 待领取的先收进背包才能洗
+      if (!inBag || hid) { layer.add(words); y += 68; return null; } // 待领取的先收进背包才能洗；盖住的那条不能洗
       const b = darkButton(this, cx + 234, y, 140, 48, '重洗', { size: 20, color: can ? GOLD : 0x7080a4 });
       b.label.setX(-34);
       b.add([this.add.image(12, 0, shardTex(this, r.el)).setDisplaySize(28, 28).setAlpha(can ? 1 : 0.5), text(this, 28, 0, String(cost), 20, cssOf(can ? GOLD : 0x7080a4), true).setOrigin(0, 0.5)]);
@@ -291,13 +308,91 @@ export class RuneScene extends Phaser.Scene {
       layer.add(scrap);
     }
     closeText(this, layer, cx, top + h - 50, () => this.close());
-    this.detail = { rune: r, lines, main, scrap, rival, lock, diff };
+    this.detail = { rune: r, lines, sealRow, main, scrap, rival, lock, diff };
   }
 
   close() {
+    this.closeSeal();
     for (const k of ['choice', 'swap', 'wash']) if (this[k]) { this[k].layer.destroy(); this[k] = null; }
     if (this.layer) this.layer.destroy();
     this.layer = this.detail = null;
+  }
+
+  // ---- 刻印（T-126，systems/seals.js）----
+  // 详情里那一行：带着的写效果；紫色核心能刻 / 能取下
+  sealRow(r, layer, cx, y, inBag) {
+    const c = SEALS[r.el], on = !!Seals.of(r), state = Seals.can(r), L = cx - 300;
+    const row = panel(this, 624, 60, on ? 0x2c2442 : 0x141b34, 0.97, 12).setStrokeStyle(1.5, on ? GOLD : 0x55618a, on ? 0.9 : 0.5).setPosition(cx, y);
+    const btn = !inBag || r.q === 5 || state === 'unknown' ? null : state === 'on' ? '取下' : '刻上', w = btn ? 462 : 590;
+    layer.add([row, fit(text(this, L + 12, y - 12, `刻印 · ${c.name}`, 22, on ? CSS.gold : '#c9d6ee', true).setOrigin(0, 0.5), w),
+      fit(text(this, L + 12, y + 14, state === 'unknown' ? `还没发现：得到${elOf(r.el).name}的橙色核心，或领 ${SEAL.count} 枚定向核心` : c.short, 18, on ? '#efe4c8' : '#9fabc6').setOrigin(0, 0.5), w)]);
+    if (!btn) return { on, state, btn: null };
+    const b = darkButton(this, cx + 234, y, 140, 48, btn, { size: 20, color: GOLD });
+    if (state === 'ok') {
+      b.label.setX(-34);
+      b.add([this.add.image(12, 0, shardTex(this, r.el)).setDisplaySize(28, 28), text(this, 28, 0, String(SEAL.cost), 20, cssOf(GOLD), true).setOrigin(0, 0.5)]);
+    }
+    b.setInteractive({ useHandCursor: true });
+    tapper(b, () => {
+      if (state === 'ok') { this.openEngrave(r); return; }
+      Seals.remove(r.id);
+      Sound.play('pick');
+      this.render();
+      this.open(r, true);
+      toast(this, '取下了，盖住的词缀恢复了');
+    });
+    layer.add(b);
+    return { on, state, btn: b };
+  }
+
+  closeSeal() {
+    if (this.sealBox) this.sealBox.layer.destroy();
+    this.sealBox = null;
+  }
+
+  // 刻上之前：选盖住哪一条
+  openEngrave(r) {
+    if (this.sealBox || this.choice || this.wash) return;
+    Sound.play('pick');
+    const c = SEALS[r.el], h = 330 + r.l.length * 76, { layer, cx, top } = dialogFrame(this, h, `刻上「${c.name}」`);
+    layer.add([fit(text(this, cx, top + 104, c.short, 21, '#efe4c8').setOrigin(0.5), 600), text(this, cx, top + 142, '要盖住一条词缀，点选哪一条；取下刻印它就回来', 20, '#aebbd4').setOrigin(0.5)]);
+    const rows = r.l.map((ln, i) => {
+      const y = top + 204 + i * 76, why = Runes.real(r.el, ln).why, box = this.add.container(cx, y), bg = panel(this, 616, 66, 0x18213f, 1, 14).setStrokeStyle(1.5, 0x55618a, 0.8);
+      box.add([bg, pips(this, -288, 0, ln[1], 8), fit(text(this, -234, why ? -11 : 0, lineText(r.el, ln), 23, '#f2f5ff').setOrigin(0, 0.5), 380)]);
+      if (why) box.add(fit(text(this, -234, 16, `${why}，盖住它不亏`, 18, GOOD).setOrigin(0, 0.5), 380));
+      box.add([this.add.image(196, 0, shardTex(this, r.el)).setDisplaySize(30, 30), text(this, 216, 0, `${SEAL.cost}`, 22, cssOf(GOLD), true).setOrigin(0, 0.5)]);
+      box.setSize(616, 66).setInteractive({ useHandCursor: true });
+      tapper(box, () => {
+        if (!Seals.engrave(r.id, i)) { buyMats(this, r.el, { shard: SEAL.cost - Save.shards(r.el) }, () => { this.render(); this.open(r, true); }); return; }
+        Sound.play('levelup');
+        this.closeSeal();
+        this.render();
+        this.open(r, true);
+        toast(this, `刻上了「${c.name}」`);
+      }, bg, GOLD);
+      layer.add(box);
+      return box;
+    });
+    layer.add(text(this, cx, top + h - 94, `有 ${Save.shards(r.el)} 枚${elOf(r.el).name}碎片，取下来不退`, 19, '#aebbd4').setOrigin(0.5));
+    closeText(this, layer, cx, top + h - 46, () => this.closeSeal());
+    this.sealBox = { layer, rows };
+  }
+
+  // 图鉴：三个刻印各是什么、发现了没有、还差几枚定向核心
+  openSeals() {
+    if (this.sealBox || this.layer || this.tidy) return;
+    Sound.play('pick');
+    const list = Object.entries(SEALS), h = 270 + list.length * 142, { layer, cx, top } = dialogFrame(this, h, '刻印图鉴');
+    layer.add(text(this, cx, top + 106, '改变主角按钮的用法，元素要和主角一样才起作用', 20, '#aebbd4').setOrigin(0.5));
+    const rows = list.map(([el, c], i) => {
+      const y = top + 200 + i * 142, known = Seals.known(el), bg = panel(this, 624, 128, known ? 0x231f3d : 0x141b34, 1, 16).setStrokeStyle(2, known ? GOLD : 0x55618a, 0.85).setPosition(cx, y);
+      const sub = text(this, cx - 210, y + 8, c.short, 19, '#dbe4f8').setOrigin(0, 0.5).setWordWrapWidth(500, true);
+      const state = known ? '已发现：同系的紫色核心能刻上' : `还没发现：得到${elOf(el).name}的橙色核心，或定向核心 ${Math.min(SEAL.count, Seals.got(el))}/${SEAL.count}`;
+      layer.add([bg, this.add.image(cx - 262, y, runeTex(this, el, 5)).setDisplaySize(84, 84).setAlpha(known ? 1 : 0.4), text(this, cx - 210, y - 36, c.name, 25, known ? CSS.gold : '#c9d6ee', true).setOrigin(0, 0.5), sub, fit(text(this, cx - 210, y + 44, state, 18, known ? GOOD : '#9fabc6').setOrigin(0, 0.5), 500)]);
+      return { el, known, state };
+    });
+    closeText(this, layer, cx, top + h - 44, () => this.closeSeal());
+    this.sealBox = { layer, rows };
   }
 
   done(sound) {

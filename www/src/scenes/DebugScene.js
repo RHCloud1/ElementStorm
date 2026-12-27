@@ -11,7 +11,7 @@
 //     元素技能点第二下 = 觉醒甲，第三下 = 觉醒乙，再点移除
 //   训练场（ES-TRAIN-01）里多一行：技能等级 1～5（只管普通的元素技能；觉醒、组合技本来就是满级）、被动满级（伤害 / 冷却 / 范围 / 多重各 5 级）、
 //     暗的吸力规则、毒沼的叠加规则（两个都只在训练场里算数，退出就还原）
-import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { GAME_WIDTH, GAME_HEIGHT, FONT, DEBUG_PANEL } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { WEAPONS } from '../config/weapons.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
@@ -21,6 +21,8 @@ import { PASSIVE_MAX_LEVEL } from '../config/upgrades.js';
 import { REGISTRY } from '../weapons/weapon-manager.js';
 import { PULL } from '../config/pull.js';
 import { TRAINING } from '../config/training.js';
+import { SEAL, SEALS } from '../config/seals.js';
+import { Research } from '../systems/research.js';
 import { STORM, STORMS } from '../config/storm.js';
 import { SPECS, AWAKEN_B } from '../config/specs.js';
 import { MAIN_ACTIVES } from '../config/actives.js';
@@ -152,8 +154,14 @@ export class DebugScene extends Phaser.Scene {
     this.layer.add(this.add.text(24, y, '风暴', { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: CSS.uiText }).setOrigin(0, 0.5));
     const now = this.gs.storm.act;
     Object.entries(STORMS).forEach(([el, c], i) => [STORM.tier, STORM.strong[1]].forEach((n, j) => {
-      this.btn(122 + (i * 2 + j) * 103, y, 97, 40, `${c.name} ${n}`, { color: elOf(el).color, on: !!now && now.el === el && now.tier === n }, () => this.gs.storm.test(el, n), '18px');
+      this.btn(94 + (i * 2 + j) * 62, y, 58, 40, `${c.name}${n}`, { color: elOf(el).color, on: !!now && now.el === el && now.tier === n }, () => this.gs.storm.test(el, n), '15px');
     }));
+    // 刻印（T-127）：研究到 3 级能借来试；测试版不用等。主角按钮换成同一种元素才看得到效果
+    const seals = this.gs.training.seals;
+    Object.entries(SEALS).forEach(([el, c], i) => {
+      const ok = DEBUG_PANEL || Research.level(el) >= SEAL.study;
+      this.btn(476 + i * 94, y, 88, 40, c.name, { color: ok ? elOf(el).color : 0x55618a, on: seals.has(el) }, () => { if (ok) { if (seals.has(el)) seals.delete(el); else seals.add(el); } }, '18px');
+    });
   }
 
   setLevel(k) {

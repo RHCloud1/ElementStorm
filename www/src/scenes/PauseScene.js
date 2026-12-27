@@ -26,6 +26,7 @@ import { skillLabel } from '../systems/ledger.js';
 import { PASSIVES } from '../config/upgrades.js';
 import { WARD, wardTier } from '../config/resonance.js';
 import { RELICS } from '../config/relics.js';
+import { SEALS } from '../config/seals.js';
 import { GROW_MAX } from '../config/growth.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
@@ -321,7 +322,7 @@ export class PauseScene extends Phaser.Scene {
     const els = this.gs.resonance.els;
     const one = (r) => {
       const dmg = r.l.find(([k]) => k === 'dmg'), cut = dmg && Math.round(Runes.dmgOf[r.el] * 100) < valueOf(r.el, dmg);
-      return `${tierOf(r).name}${elOf(r.el).name}${els.includes(r.el) ? '' : '（还没学会）'}：${r.l.map((x) => lineText(r.el, x, true)).join('，')}${cut ? `（伤害到顶，实际 +${Math.round(Runes.dmgOf[r.el] * 100)}%）` : ''}`;
+      return `${tierOf(r).name}${elOf(r.el).name}${els.includes(r.el) ? '' : '（还没学会）'}：${r.seal ? `刻印「${SEALS[r.el].name}」，` : ''}${r.l.map((x) => lineText(r.el, x, true)).join('，')}${cut ? `（伤害到顶，实际 +${Math.round(Runes.dmgOf[r.el] * 100)}%）` : ''}`;
     };
     return { title: '元素核心', tag: `带了 ${Runes.live.length} / ${RUNE.slots} 枚`, desc: Runes.live.map(one).join('\n'), none: '开战前在主界面换' };
   }

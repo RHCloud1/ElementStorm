@@ -9,6 +9,7 @@ import { WET_PRIORITY } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
 import { rand, fxRand } from '../core/rng.js';
 import { inView } from '../core/view.js';
+import { SEALS } from '../config/seals.js';
 
 export class ChainLightning extends WeaponBase {
   constructor(ctx) {
@@ -248,14 +249,15 @@ export class ChainLightning extends WeaponBase {
   }
 
   nextTarget(x, y) {
-    const { player, grid, combat } = this.ctx;
+    const { player, grid, combat, scene } = this.ctx, act = scene.actives, rods = act && act.rods && act.rods.size ? act : null; // 引雷针（T-127）：天雷麻住的优先
     const near = grid.queryCircle(x, y, this.dv('bounceRange') * this.reach * combat.traits.arcMul, this._near); // arcMul：电研修特性（T-044）
     let best = null;
     let bestD = Infinity;
     for (const e of near) {
       if (e.dead || this._hit.has(e) || !inView(player, e)) continue;
       const d0 = (e.x - x) ** 2 + (e.y - y) ** 2;
-      const d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
+      let d = e.wet > 0 ? d0 * WET_PRIORITY * WET_PRIORITY : d0; // 优先潮湿的
+      if (rods && rods.isRod(e)) d *= 1e-4;
       if (d < bestD) {
         bestD = d;
         best = e;
@@ -305,7 +307,10 @@ export class ChainLightning extends WeaponBase {
     let fromX = x;
     let fromY = y;
     let t = target;
+    let free = 0; // 引雷针（T-127）：跳到中继不占跳数，一道最多 SEALS.thunder.free 次
+    const act = this.ctx.scene.actives, rods = act && act.rods && act.rods.size ? act : null;
     for (let i = 0; i < targets && t; i++) {
+      if (rods && i > 0 && free < SEALS.thunder.free && rods.isRod(t)) { free++; i--; this.rodHops = (this.rodHops || 0) + 1; }
       if (this.withhold && this.lastChain && i === targets - 1 && i > 0) {
         // 最后一跳有目标可跳 → 不打出去，存成 1 格电荷
         this.charge = 1;

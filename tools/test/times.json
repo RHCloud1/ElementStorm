@@ -39,6 +39,7 @@
   "check-land": 60,
   "check-vows": 40,
   "check-map-events": 60,
+  "check-seals": 70,
   "check-tide": 40,
   "check-quests": 45,
   "check-hub-motion": 40,

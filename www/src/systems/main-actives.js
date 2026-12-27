@@ -16,6 +16,8 @@
  */
 import { BlackHole } from '../weapons/black-hole.js';
 import { DEPTH } from '../config/game.js';
+import { SEALS } from '../config/seals.js';
+import { skillLabel } from './ledger.js';
 import { HEX } from '../config/palette.js';
 import { Sound } from './sound.js';
 import { prand, frac } from './fx-pen.js';
@@ -135,6 +137,17 @@ export const EFFECTS = {
       A.gs.combat.shockwave(s.x, s.y, s.R * 0.5, 0xe0a0ff);
       Sound.play('implode');
       return true;
+    },
+    // 归寂（T-127）：开着时再按一次，当场坍缩；伤害按抓住几只算，有封顶。一个黑洞只能按一次
+    can(A, s) { return !s.shut && s.t >= SEALS.void.from && s.t < A.act.life && A.sealed('void'); },
+    again(A, s) {
+      const c = SEALS.void, list = around(A, s.x, s.y, s.h || s.R).filter((e) => !e.dead), n = min(c.cap, list.length), cb = A.gs.combat;
+      s.shut = true;
+      s.caught = n;
+      for (const e of list) A.hit(e, c.base + c.per * n, s.x, s.y, 0, {});
+      cb.flash(s.x, s.y, s.R * 2.4, 0xc79bff, 0.9, 260);
+      cb.shockwave(s.x, s.y, s.R * 1.25, 0xe0a0ff);
+      s.t = A.act.life; // 下一帧收掉
     },
     // 和满级黑洞同一套画法，只是更大（systems/fx-ports.js condense）
     draw(P, A, s, ports) {
@@ -289,6 +302,7 @@ export const EFFECTS = {
           if (o.dead || o.boss) continue;
           stopDash(A, o, 'storm');
           cb.status.stun(o, c.stun);
+          if (A.sealed('thunder')) A.mark(o, SEALS.thunder.time); // 引雷针（T-127）
         }
       }
       return s.t >= c.dur;
@@ -345,9 +359,20 @@ export const EFFECTS = {
       s.ice = A.castFrost(A.cfg).map((e) => ({ e, serial: e.serial }));
     },
     run(A, s) {
-      const cb = A.gs.combat;
+      const cb = A.gs.combat, p = A.gs.player, walk = A.sealed('ice');
       for (let i = s.ice.length - 1; i >= 0; i--) {
         const { e, serial } = s.ice[i];
+        // 踏霜（T-127）：走过去撞碎冻住的普通怪；精英、首领不行
+        if (walk && !e.dead && e.serial === serial && e.frozen > 0 && !e.elite && !e.boss && hypot(e.x - p.x, e.y - p.y) < p.radius + e.radius + SEALS.ice.reach) {
+          s.ice.splice(i, 1);
+          s.broke = (s.broke || 0) + 1;
+          A.count++;
+          cb.burst(e.x, e.y, HEX.iceCore, 10, 'shard', { speed: 320, life: 460, scale: 0.34 });
+          cb.flash(e.x, e.y, e.radius * 4, HEX.ice, 0.7, 180);
+          if (s.t > (s.snd || 0)) { s.snd = s.t + 0.12; Sound.play('icequake'); }
+          for (let k = 0; k < 6 && !e.dead; k++) cb.damage(e, k < 5 ? e.hp + 0.01 : e.hp * 20, { small: true, fx: 'ice', src: skillLabel(A.source()) }); // 有抗性的多补几下，数字就是它剩下的血
+          continue;
+        }
         if (!e.dead && e.serial === serial && e.frozen > 0 && s.t < 6) continue;
         s.ice.splice(i, 1);
         if (e.dead || e.serial !== serial) continue;

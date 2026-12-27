@@ -24,6 +24,8 @@ import { TALENT_LINES } from '../config/talents.js';
 import { rand } from '../core/rng.js';
 import { Save } from './save.js';
 import { Talents } from './talents.js';
+import { Trials } from './trials.js';
+import { sealOf } from '../config/seals.js';
 
 const power = () => TALENT_LINES.find((l) => l.id === 'power').per * Talents.rank('power');
 
@@ -157,11 +159,13 @@ export const Runes = {
     if (line[0] === 'main' && el !== this.hero) return { want, n: 0, why: `现在的主角是${elOf(this.hero).name}，用不上` };
     return { want, n: want, why: '' };
   },
+  // 现在算数的词缀：被刻印盖住的那条不算（试验没打开时没有刻印，全都算）
+  lines(r) { return r.s >= 0 && Trials.picked().includes('seal') ? r.l.filter((_, i) => i !== r.s) : r.l; },
   // 只数有用的词缀，加起来几档（背包里的绿三角按这个比，不按总分）
-  worth(r) { return r.l.reduce((n, ln) => n + (this.real(r.el, ln).n ? ln[1] : 0), 0); },
+  worth(r) { return this.lines(r).reduce((n, ln) => n + (this.real(r.el, ln).n ? ln[1] : 0), 0); },
   // 把 old 换成 r，每样实际从多少变成多少；两边都是 0 的不列
   compare(r, old) {
-    const at = (x, key) => { const ln = x.l.find(([k]) => k === key); return ln ? this.real(x.el, ln).n : 0; };
+    const at = (x, key) => { const ln = this.lines(x).find(([k]) => k === key); return ln ? this.real(x.el, ln).n : 0; };
     return LINE_KEYS.map((key) => ({ key, a: at(old, key), b: at(r, key) })).filter((x) => x.a || x.b);
   },
   // 重洗第 i 条能洗出什么：和别的几条不重复；why = 洗出来现在也用不上
@@ -196,8 +200,9 @@ export const Runes = {
     const r = this.live.find((x) => x.el === el), line = r && r.l.find(([k]) => k === key);
     return line ? valueOf(el, line) / 100 : 0;
   },
-  begin(list) {
-    this.live = (list || []).map((r) => ({ el: r.el, q: r.q, l: r.l.map((x) => [...x]) }));
+  // seals：这一局打开了刻印（T-126）：被盖住的词缀不带进来，带着刻印的记一笔；续局读回来的已经是处理过的
+  begin(list, seals = false) {
+    this.live = (list || []).map((r) => ({ el: r.el, q: r.q, l: r.l.filter((_, i) => !(seals && r.s === i)).map((x) => [...x]), ...(seals && (r.seal || sealOf(r)) ? { seal: 1 } : {}) }));
     this.dmgOf = {};
     for (const r of this.live) this.dmgOf[r.el] = Math.min(this.sum(r.el, 'dmg'), this.room(r.el));
     return this.live;
@@ -205,6 +210,7 @@ export const Runes = {
   // 技能伤害加成：融合技能取两个元素的平均，和研修一样
   dmg(els) { return this.live.length ? els.reduce((n, el) => n + (this.dmgOf[el] || 0), 0) / els.length : 0; },
   trait(el) { return this.sum(el, 'trait'); },
+  sealed(el) { return this.live.some((r) => r.el === el && r.seal); },
   card(el) { return 1 + this.sum(el, 'card'); },
   main(el) { return 1 - this.sum(el, 'main'); },
   // 学会了的元素：基础属性修正

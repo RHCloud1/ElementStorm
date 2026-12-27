@@ -27,6 +27,7 @@ const STEP = 0.5;                          // 每秒伤害多久记一次（秒�
 export class Training {
   constructor(gs) {
     this.gs = gs;
+    this.seals = new Set(); // 借来试的刻印（T-127）
     this.asked = false; // 开局的技能面板弹过没有
     this.marks = [];    // 最近几秒的总伤害（每 STEP 秒一笔）
     this.markT = 0;

@@ -81,6 +81,26 @@ export class ActiveSkills {
   get q() { return Settings.fxMul; }
 
   // 主角技能现在几级、长成了没有（觉醒 / 融合 / 被融合用掉后留在场上的）
+  /**
+   * 这个元素的刻印在不在（T-127）：带着的核心上有，或者训练场里借来试的
+   * @module M06
+   * @feature ES-SEAL-02
+   * @owner Claude（设计 Codex 第 12 章）
+   * @status REVIEW
+   * @contract 只在按钮是这个元素的时候问；引雷针的中继、踏霜撞碎、归寂提前坍缩都不多给一个按钮，也不额外刷新冷却
+   * @depends config/seals.js, M08/Runes.sealed, M06/main-actives, M03/chain
+   * @verify tools/test/check-seals.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  sealed(el) { return Runes.sealed(el) || !!(this.gs.training && this.gs.training.seals.has(el)); }
+
+  // 引雷针：天雷麻住的怪记成中继（serial → 到几秒）
+  mark(e, time) { (this.rods || (this.rods = new Map())).set(e.serial, this.clock + time); }
+  isRod(e) { return !!this.rods && (this.rods.get(e.serial) || 0) > this.clock; }
+  // 正开着的按钮能不能再按一次（归寂），HUD 用
+  get again() { const f = this.fx; return !!(f && f.def.again && f.def.can(this, f.s)); }
+
   growth() {
     const w = this.gs.weapons, m = w.mainInst || w.owned.get(this.main.skill); // 后一个：训练场里没有「主角技能」，看身上有没有这个技能
     if (m) return { lv: m.level, grown: !!(m.spec || m.fusion || m === w.kept) };
@@ -145,6 +165,7 @@ export class ActiveSkills {
 
   // HUD 按钮：按下即施放并进入冷却；冷却中 / 没有主动返回 false
   trigger() {
+    if (this.again) { this.fx.def.again(this, this.fx.s); this.stats.again = (this.stats.again || 0) + 1; return true; } // 归寂：再按一次
     const c = this.cfg;
     if (!c || !this.ready) return false;
     if (this.main && !this.startMain()) return false;
@@ -162,7 +183,10 @@ export class ActiveSkills {
     return t ? t.contact + t.shot + t.skill + t.other : 0;
   }
 
+  clock = 0; // 自己的秒表（中继到期用）
   update(dt) {
+    this.clock += dt;
+    if (this.rods && this.rods.size > 60) for (const [k, t] of this.rods) if (t <= this.clock) this.rods.delete(k);
     const p = this.gs.player;
     // 移动方向（按位置变化算，平滑一点）：破阵风暴移动时往两侧分流
     if (this.lastX !== null && dt > 0) {

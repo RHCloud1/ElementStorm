@@ -808,14 +808,15 @@ export class HudScene extends Phaser.Scene {
     this.actBtn.setVisible(!!cfg);
     if (!cfg) return;
     const color = HEX[cfg.el];
-    const cd = a.cd > 0;
+    const again = a.again; // 归寂（T-127）：黑洞开着能再按一次，按钮照就绪的样子亮着，写「坍缩」
+    const cd = a.cd > 0 && !again;
     const bg = cd ? 'hud4-active-cd' : 'hud4-active-' + cfg.el;
     if (this.actBg.texture.key !== bg) this.actBg.setTexture(bg).setDisplaySize(ACT_R * 2, ACT_R * 2);
     const fr = HUD_ELEMENT_FRAME[cfg.el];
     if (this.actIcon.frame.name !== fr) this.actIcon.setFrame(fr).setDisplaySize(100, 100);
     this.actIcon.setAlpha(cd ? 0.58 : 1);
     this.actLabel.setText(cfg.short); // 文字名留给测试 / 读屏，v4 用图标
-    this.actCd.setVisible(cd).setText(cd ? String(Math.ceil(a.cd)) : '');
+    this.actCd.setVisible(cd || again).setText(cd ? String(Math.ceil(a.cd)) : again ? '坍缩' : '');
     // 就绪只亮一次（冷却结束那一下 + 施放闪光），平时不呼吸
     if (this.actWasCd && !cd) this.actFlash = 1;
     this.actWasCd = cd;
