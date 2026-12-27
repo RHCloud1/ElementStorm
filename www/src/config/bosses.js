@@ -43,6 +43,18 @@ export const GOLEM = {
   first: 0.66, last: 0.33,
 };
 
+// 潮渊水母的新打法（试验玩法 golem，systems/jelly.js；V3.1 第 11 章「触须先封一侧，下一拍召小水母」，数值 REVIEW）：
+//   gap 两套之间走几秒 / reach 多近才出招 / wall 触须（预警、站多久、离主角多远、多长、半宽、碰着多久疼一下、多疼）/ beat 触须立起来以后隔多久召小水母
+//   pack 召几只、从多远来、什么怪（先用水蛭：一直是湿的，电会传一片）/ slam 末段在两排触须中间砸一下 / rest 出完招停几秒 / first、last 血剩几成换下一段
+//   cut 哪些元素打中它，触须会提前缩回去
+export const JELLY = {
+  gap: 2.4, reach: 460,
+  wall: { warn: 0.9, life: 3.6, off: 165, len: 640, half: 32, tick: 0.5, damage: 9 },
+  beat: 0.8, pack: { n: 6, far: 380, gap: 54, type: 'leech' },
+  slam: { warn: 1, radius: 115, damage: 20 },
+  rest: 1.6, first: 0.66, last: 0.33, cut: ['thunder', 'ice'],
+};
+
 // 各 Boss 的技能（systems/bosses.js 按有哪些键来执行，每个技能独立计时）：
 //   slam   在玩家脚下画预警圈，warn 秒后落下（圈内受伤）
 //   summon 在身边召唤一圈小怪

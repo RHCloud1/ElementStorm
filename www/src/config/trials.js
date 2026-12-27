@@ -10,7 +10,7 @@ export const TRIALS = {
   grow: { name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
   land: { name: '地上的草和水', desc: '第 1 关的草丛能点着，第 2 关的水洼能导电、结冰', ready: true },
   night: { name: '噩梦混地形', desc: '噩梦关草丛和水洼挨着，火会化冰；噩梦 2 起首领会抢风眼（配元素风暴），噩梦 3 起开局自选两条规则', ready: true },
-  golem: { name: '石巨人新打法', desc: '单拳有地裂预告，中段直冲能被土截住，末段先拳后冲；出完招会停', ready: true },
+  golem: { name: '首领新打法', desc: '石巨人：地裂预告的单拳，直冲能被土截住；潮渊水母：触须封路再来一群，电和冰能让触须缩回去', ready: true },
   kin: { name: '元素生态', desc: '水浇火怪会熄火，火烤冰怪留下一滩水，电水蛭会一群一起停', ready: true },
   vows: { name: '改名额的遗物', desc: '暴食之口：融合 3 组不觉醒；独行誓约：觉醒 4 个只融合 1 组', ready: true },
   charms: { name: '元素遗物', desc: '精英宝箱多七件遗物，每件改一条习惯', ready: true },

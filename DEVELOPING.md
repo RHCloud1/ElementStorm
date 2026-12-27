@@ -384,7 +384,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `links` 元素连锁 | `config/links.js`、`systems/links.js`（听 `reaction` 和 `spread`） | check-links |
 | `kin` 元素生态 | `config/kin.js`、`systems/kin.js`、`behaviors.js` 的 `e.coolT` | check-kin |
 | `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
-| `golem` 石巨人新打法 | `config/bosses.js GOLEM`、`systems/golem.js`（`bosses.driver`，别的首领要换打法照这个写） | check-golem |
+| `golem` 首领新打法（石巨人、潮渊水母） | `config/bosses.js GOLEM`、`systems/golem.js`（`bosses.driver`，别的首领要换打法照这个写） | check-golem |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |
 | `replay` 复盘 | `systems/replay.js`（每 30 秒一段）、`scenes/replay-view.js` | check-replay |
 | `week` 每周风暴 | `config/weekly.js`、`systems/weekly.js`、`scenes/text-entry.js`（打一行字的网页表单） | check-weekly |

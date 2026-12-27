@@ -71,7 +71,7 @@ export class CodexScene extends Phaser.Scene {
       const ask = Atlas.on() ? { enemies: openEnemy, reactions: openReaction }[tab] : null;
       return Codex.entries(tab).map((e) => ({
         fn: ask && (e.found || tab === 'reactions') ? () => ask(this, e.id) : null,
-        title: e.found ? e.name : '？？？', hint: e.hint, sub: e.found ? e.sub : null, found: e.found,
+        title: e.found ? e.name : '？？？', hint: e.hint || (ask && e.found ? '点开 ›' : ''), sub: e.found ? e.sub : null, found: e.found,
         mark: tab === 'routes' ? e.sub : null,
       }));
     }

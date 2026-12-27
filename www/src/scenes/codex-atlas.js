@@ -75,7 +75,7 @@ export function openReaction(s, id) {
 export function openElement(s, el) {
   const d = Atlas.element(el), info = elInfo(el);
   s.atlasInfo = d;
-  const f = open(s, 970, `${info.name}`, info.color, info.css), { cx, top, w, L } = f;
+  const f = open(s, 880, `${info.name}`, info.color, info.css), { cx, top, w, L } = f;
   f.head(top + 104, '和别的元素合成');
   d.recipes.forEach((r, i) => {
     const x = L + (i % 2) * 304, y = top + 152 + Math.floor(i / 2) * 52;
@@ -91,7 +91,7 @@ export function openElement(s, el) {
   y += 92;
   f.head(y, '碰上这种敌情合适');
   f.say(L + 200, y, d.intel.length ? d.intel.join('、') : '不挑', 23, LINE);
-  const h = top + 970;
+  const h = top + 880;
   const go = goldButton(s, cx, h - 206, w - 160, 80, `带满级的${info.name}去训练场`, { size: 28 });
   tapper(go.setInteractive({ useHandCursor: true }), () => train(s, { main: d.skill, els: [el], goals: [] }));
   f.layer.add(go);
