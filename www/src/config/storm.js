@@ -78,7 +78,7 @@ export const STORM_ALTS = {
   thunder: { name: '重雷', tip: '落雷少，每道更粗更疼，专打厚的', every: 0.75, n: [2, 2, 3], damage: 130, R: 90 },
   ice: { name: '厚霜', tip: '霜线来得慢，宽一倍，一扫一大片', every: 1.6, warn: 0.5, w: 90, damage: 90 },
   void: { name: '近日', tip: '黑日小一圈、收得更紧，中间更疼', away: 200, R: [290, 310, 330], pull: [240, 260, 280], damage: 19 },
-  fire: { name: '定火', tip: '火道不换地方，左右两道烧着，脚下那道空着', every: 60, stay: true, damage: 34, boomR: 96 },
+  fire: { name: '定火', tip: '火道不换地方，左右两道烧着，脚下那道空着', every: 60, stay: true, damage: 21, boomR: 96 },
   water: { name: '深潭', tip: '水洼少但大一圈，浪一到里面挨得更重', pools: [2, 2, 3], R: 145, share: 0.65 },
   wind: { name: '顺风', tip: '风小一半，状态往下风口带得更多更远', drift: [40, 48, 55], shot: 40, carries: [10, 14, 18], reach: 260 },
   earth: { name: '断崖', tip: '岩脊短，每段更疼、晕得更久', seg: [3, 3, 4], damage: 135, stun: 0.8 },
