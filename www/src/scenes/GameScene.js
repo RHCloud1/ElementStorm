@@ -57,6 +57,7 @@ import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js
 import { MAIN_RULES } from '../config/actives.js';
 import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
+import { Land } from '../systems/land.js';
 import { Storm } from '../systems/storm.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
@@ -242,13 +243,14 @@ export class GameScene extends Phaser.Scene {
       this.bosses.bossIndex = 0;
     }
     this.training = this.trainArg ? new Training(this) : null;
+    this.terrain = null; // 元素地块（T-090）：实验场会建；主线由 land 放（试验）
+    this.land = new Land(this); // 主线的草丛 / 水洼（ES-LAND-01，试验，没打开时什么都不做）
     // 继续上一局：恢复构筑和进度
     if (this.resumeSnap) restore(this, this.resumeSnap);
     // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
     if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
     if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
     if (!this.labCfg && !this.training) Save.setLast(this.stageN, this.mainWeapon);
-    this.terrain = null; // 元素地块（T-090）：目前只有实验场会建
     this.lab = this.labCfg ? new Lab(this, this.labCfg) : null;
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
@@ -318,6 +320,7 @@ export class GameScene extends Phaser.Scene {
     this.elementArt.update(this);
     this.combat.update(dt);
     if (this.combat.clear) this.combat.clear.update();
+    this.land.update(dt);
     if (this.terrain) this.terrain.update(dt);
     this.xp.update(dt);
     this.pickups.update(dt);

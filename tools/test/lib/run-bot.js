@@ -227,6 +227,7 @@ async function start(o) {
         if (gs.xp.pool.active.length > (R.stats.gems || 0)) R.stats.gems = gs.xp.pool.active.length;
         if (gs.enemies.count > (R.stats.enemies || 0)) R.stats.enemies = gs.enemies.count;
         if (gs.storm && gs.storm.log) R.stats.storm = gs.storm.log;
+        if (gs.land && gs.land.cfg) R.stats.land = { n: gs.land.n, moves: gs.land.moves, ...gs.land.sum() };
       }
       if (run.time >= R.nextDigest) {
         digest();

@@ -63,6 +63,8 @@ for (const stage of stages) {
   for (const [k, name] of [['kill', '首杀（秒）'], ['choice', '第一次有效选择'], ['awaken', '第一次觉醒'], ['fusion', '第一次融合'], ['lastSkill', '最后一张技能卡'], ['lastChoice', '最后一次有效选择'], ['boss', '关底首领出场'], ['bossDead', '关底首领打死']]) row(name, span(L.map((r) => r.first[k]), n));
   row('结束等级 / 击杀', `${span(L.map((r) => r.level), n)} / ${span(L.map((r) => r.kills), n)}`);
   row('剩下没用的技能点', span(L.map((r) => r.stats.points), n));
+  const la = L.filter((r) => r.stats.land);
+  if (la.length) row('地块：放几处 / 点着 / 蔓延 / 烧到几次 / 导电 / 电到几只 / 结冰', ['n', 'ignites', 'spreads', 'burnHits', 'shocks', 'shocked', 'freezes'].map((k) => span(la.map((r) => r.stats.land[k] || 0), n)).join(' / '));
   const st = L.filter((r) => r.stats.storm);
   if (st.length) {
     row('风暴：开始充能 / 第一次充满（秒）', `${span(st.map((r) => r.stats.storm.opened), n)} / ${span(st.map((r) => r.stats.storm.full[0]), n)}`);

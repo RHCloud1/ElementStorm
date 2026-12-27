@@ -30,7 +30,7 @@ const play = async (data) => {
   await page.evaluate((data) => {
     const sc = window.__ES.scene, g = sc.getScene('Game');
     g.__old = g.run;
-    for (const k of ['Hud', 'Pause', 'LevelUp', 'GameOver', 'ActiveTip']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k);
+    for (const k of ['Hud', 'Pause', 'LevelUp', 'GameOver', 'ActiveTip', 'Debug']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k);
     if (sc.isActive('Game') || sc.isPaused('Game')) g.scene.start('Game', data); else sc.getScenes(true)[0].scene.start('Game', data);
   }, data);
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return (g.sys.isActive() || g.sys.isPaused()) && g.run && g.run !== g.__old && g.weapons && (g.run.energyDone || g.sys.isPaused()); }, null, { timeout: 30000, polling: 50 });

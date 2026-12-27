@@ -116,7 +116,7 @@ export function xpToNext(level, pace = false) {
  * @evidence pending
  * @completed pending
  */
-export const PACE = { keep: 4, gap: 7, wait: 2.5, near: 130, mid: 14, end: 36, up: 1.8, down: 0.85 };
+export const PACE = { keep: 4, gap: 7, wait: 2.5, near: 130, mid: 14, end: 36, up: 1.4, down: 0.92 };
 function paceMul(level) {
   const { keep, mid, end, up, down } = PACE;
   if (level <= keep || level > end) return 1;
