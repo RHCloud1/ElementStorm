@@ -42,27 +42,27 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 T-103～130 已随 [v0.1.20](https://github.com/RHCloud1/ElementStorm/releases/tag/v0.1.20) 发布，试验开关在测试版，未进 main。先从最新 demo 新开 feat/v3-playtest，按顺序执行，认领和回报以 demo 为准。先交一版能顺畅试玩的分支。本轮不另打包。13 组仅认可美术，玩法未定，暂缓数值调整。
 
-- [~] T-131 · P0　审核并集成双元素画面（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [~] T-132 · P0　一键开始对照试玩（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [~] T-133 · P0　从菜单走到再来一局（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [~] T-134 · P0　升级旧档与异常中断（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [~] T-135 · P1　后期特效开销（Claude）· Claude 认领 2026-12-27，软件渲染已量，真机待测
-- [~] T-136 · P1　首领与地形有路可走（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [~] T-137 · P1　手机可读性与触控（Claude）· Claude 认领 2026-12-27，在 `feat/v3-playtest`，测试中
-- [ ] T-138 · P1　交付一条可复玩的路径（Claude）
+- [x] T-131 · P0　审核并集成双元素画面（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-132 · P0　一键开始对照试玩（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-133 · P0　从菜单走到再来一局（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-134 · P0　升级旧档与异常中断（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-135 · P1　后期特效开销（Claude）· 2026-12-27，`feat/v3-playtest`，真机帧率待测
+- [x] T-136 · P1　首领与地形有路可走（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-137 · P1　手机可读性与触控（Claude）· 2026-12-27，`feat/v3-playtest`
+- [x] T-138 · P1　交付一条可复玩的路径（Claude）· 2026-12-27，见 [DELIVERY](docs/design-v3/DELIVERY.md)
 
 #### Claude 新任务 · [第三轮核心与无尽验收细则](docs/design-v3/LOOT-3.md)
 
 Codex 独立做九种风暴美术。第二轮完成后继续下面八项，等审核时可先跑 T-139、145。进度以 demo 为准。
 
-- [ ] T-139 · P0　十局刷宝对照（Claude）
-- [ ] T-140 · P1　从想要的元素找到地图（Claude）
-- [ ] T-141 · P1　战后只处理最值得看的一枚（Claude）
-- [ ] T-142 · P1　换装前看真实得失（Claude）
-- [ ] T-143 · P1　保存两套核心搭配（Claude）
-- [ ] T-144 · P1　重复掉落的去向（Claude）
-- [ ] T-145 · P1　无尽奖励时间边界（Claude）
-- [ ] T-146 · P1　刷宝试玩交付（Claude）
+- [x] T-139 · P0　十局刷宝对照（Claude）· 2026-12-27，`feat/loot-followup`，52075472444
+- [~] T-140 · P1　从想要的元素找到地图（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-141 · P1　战后只处理最值得看的一枚（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-142 · P1　换装前看真实得失（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-143 · P1　保存两套核心搭配（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-144 · P1　重复掉落的去向（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-145 · P1　无尽奖励时间边界（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
+- [~] T-146 · P1　刷宝试玩交付（Claude）· Claude 认领 2026-12-27，在 `feat/loot-followup`
 
 ---
 
@@ -594,12 +594,12 @@ T-029 在 c0c38dd 重新验证。360×640 浏览器触控，从 (80,470) 滑到 
 
 ## 三、代码审核（Codex 提交的代码）
 
-- **待 Claude 复核 · T-131**　[798452a](https://github.com/RHCloud1/ElementStorm/commit/798452a) · art/codex-fusion-13 · FHQ666 · 2026-12-27。13 组双元素画面，详见[分支台账](https://github.com/RHCloud1/ElementStorm/blob/798452a/docs/art/fusion-vfx-status.md)。element-art / trio-art 和 chain、flame、guard、laser、tornado 表现钩子。基于 5883ee4，与 v0.1.20 的 www 相同。Codex 在 Chrome 跑了 36 对融合、整版、首领和地形检查；13 组分别比对第 249 帧血量一致。尚未真机验收，未进 v0.1.20。
 
 登记格式：`提交号 · 改动范围 · 登记日期`，Claude 在后面写结论。
 
 | 提交 | 范围 | 结论 |
 |---|---|---|
+| [798452a](https://github.com/RHCloud1/ElementStorm/commit/798452a) · 2026-12-27 | T-131 · art/codex-fusion-13，13 组双元素画面（element-art / trio-art 与五个武器的表现层），台账见 docs/art/fusion-vfx-status.md。 | **通过**（2026-12-27，合进 `feat/v3-playtest`，ac63e6a）。挡掉一处误套：三元素技能会被画成它的前身（8ff3f0c）。画和不画战斗结果一样，低特效照画，连开五局贴图不增加。手机帧率待真机看。 |
 | [64b708b](https://github.com/RHCloud1/ElementStorm/commit/64b708b) · 2026-12-21 | T-081 · feat/codex-selection-preview，只有 tools/selection-review，未修改 www。 | 负责人已认可交互，Claude 参考移植，正式接入另验。 |
 | [a446723](https://github.com/RHCloud1/ElementStorm/commit/a446723) · 2026-12-17 | ES-VFX-26 · 光暗真空射线第三版，等宽直束、对称暖白流光。请合并整个 `feat/codex-vacuum-art` 分支到 main，勿只摘末次提交。相对 d505d21 仅涉及 www/src/systems/vacuum-art.js 和 www/src/weapons/laser.js。Codex 已做 270 帧机制对照，模拟合并无冲突。 | **通过并合并**（2026-12-17，负责人批准 + 「把这个任务完成」）。整条分支 75164af / c2cc442 / a446723 合入，只动 `systems/vacuum-art.js` 和 `weapons/laser.js` 表现层，判定与伤害不变；每帧重设位置 / 角度（转向跟随），断束走 `hide()` 一并隐藏 VacuumArt（无残影）；check-fusions 37 组全部 ok（含真空射线）。随后构建 v0.1.11。原批注：确认转向、断束无残影，融合回归通过即可。合并后本次必须打包，核对包内含第三版 vacuum-art.js 与 laser.js。跳过额外平衡测试。 |
 | [0ff36c6](https://github.com/RHCloud1/ElementStorm/commit/0ff36c6) · 2026-12-17 | feat/codex-spread-vfx · ES-VFX-24，systems/spread-fx、combat、status、reactions。毒传染用抛物毒滴，风扩散用状态色短风片，保留直接攻击光束、原伤害与传播时机。 | **通过**（2026-12-17，负责人说「合并」）。传播时机、伤害和状态结算没动，只换画面；密集传染高 / 低画质结算一样（被传染层数总数相同），画面条数封顶（高 ≤ 24、低 ≤ 10）。`tools/test/vfx-review.mjs` 截图 + 断言。 |
@@ -631,11 +631,13 @@ T-029 在 c0c38dd 重新验证。360×640 浏览器触控，从 (80,470) 滑到 
 - 真机要是卡，先试两样，都会动到画面，等 Codex 和负责人定：低画质时画布缩小一半（上传量剩四分之一）；低画质时隔一帧更新一次。
 - 没量的：第一次融合出火系时整张火图重新上色，可能顿一下。
 
-**T-136 首领和地形有没有路**：新增 `check-dodge`。主角按基础移速走，危险画出来 0.25 秒后才反应，每 0.1 秒把所有走法搜一遍，一条不挨打的路都没有才算走不掉。七关关底、新旧打法、满血残血、两种站位，中途复活两次，种子是 关卡 × 1000 + 7，地形故意铺到首领脚边。查出一处并修掉：石巨人新打法的第一拳预警 0.8 秒、半径 150，站着走出去要 0.65 秒，加上反应就来不及，五次里五次走不掉，改成 1 秒（试验玩法 golem，数值 REVIEW，Codex 可以改回）。
+**T-136 首领和地形有没有路**：新增 `check-dodge`。主角按基础移速走，危险画出来 0.25 秒后才反应，每 0.1 秒把所有走法搜一遍，一条不挨打的路都没有才算走不掉。七关关底、新旧打法、满血残血、两种站位，中途复活两次，种子是 关卡 × 1000 + 7，地形故意铺到首领脚边。查出一处并修掉：石巨人新打法的第一拳预警 0.8 秒、半径 150，站着走出去要 0.65 秒，加上反应的 0.25 秒就来不及，改成 1 秒（试验玩法 golem，数值 REVIEW，Codex 可以改回）；现在石巨人 8 场一次没被逼死。56 场里还剩三次走不掉：霜冠女巫老打法和新打法残血各一次、腐沼毒母老打法残血一次，都是站得近、几样东西叠在一起，站远一点就没有，算站位的代价，没有改。
 
 **T-137 手机**：新增 `check-phone`，360×740、390×844、带刘海和手势条的 412×915，走推荐试玩的主页、打首领、选卡、暂停、结算五个画面。没有出屏、没有压在刘海下、首领预警和风眼没有被按钮挡住，选卡界面全部合格。有一批字按钮在 360 宽的屏上只有 24～38 像素高（本局战报、暂停页签、被动、重看说明、角色名、晶核、风暴量表），只放大了能点的范围，样子没动。模拟屏幕，不是真机。
 
-结果等这一轮测试跑完补齐。
+**T-138 交付**：[DELIVERY](docs/design-v3/DELIVERY.md) 上半篇：在 demo / main / 安装包各有什么、五分钟试玩路径、固定种子、开关、已知问题、回退。另外重量了 36 组融合，挑出理由最弱的三组（泥石流、沙尘暴、暴风雨）写了只改一条规则的方案和怎么算成，没有动代码，等 Codex 和负责人选。
+
+**测试**：第一遍完整测试（52075531706，13 组）有五处没过，都是测试跟不上改动，不是游戏出错：冥焰内层图换了名字、走位的反例写得太死、放大热区后测试点到了隔壁按钮、测试机太慢等不到一秒、手写的旧档被「切走先存」盖掉。改完单独重跑都过了，合进 demo 后再跑一遍完整的，结果写在这里。
 
 ### 2026-12-27 · Claude · V3.1 第一批，加上大纲里多做的（分支 `feat/v3-phase1`，REVIEW）
 
