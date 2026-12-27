@@ -43,9 +43,9 @@ const start = async () => {
       g, p, PAIRS, TRIADS, Rng, trio: g.elementArt.trio, draws: 0,
       wipe: () => { const w = g.weapons; for (const i of w.owned.values()) i.destroy(); w.owned.clear(); w.consumed.clear(); if (w.kept) { w.kept.destroy(); w.kept = null; } g.enemies.releaseAll(); T.trio.events.length = 0; },
       // 一圈站着不动的靶子；走 s 秒，数新画面显示过几帧
-      go: (s) => {
+      go: (s, walk) => { // walk = 来回走两步：毒潭要走动才留
         let seen = 0;
-        for (let i = 0; i < Math.round(s * 60); i++) { g.snapT = 1e9; g.step(0, 1000 / 60); if (T.trio.img && T.trio.img.visible) seen++; }
+        for (let i = 0; i < Math.round(s * 60); i++) { if (walk) p.x += Math.floor(i / 20) % 2 ? -2 : 2; g.snapT = 1e9; g.step(0, 1000 / 60); if (T.trio.img && T.trio.img.visible) seen++; }
         return seen;
       },
       mobs: () => { const m = []; for (let i = 0; i < 10; i++) { const a = i * 0.63, d = i ? 70 + (i % 3) * 45 : 24, /* 第一只贴身：毒潭在脚下 */ e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1e6); e.speed = 0; m.push(e); } return m; },
@@ -80,12 +80,17 @@ try {
   A(R.triad.length === 4 && R.triad.every((x) => x[2] && x[3] === 0), `三元素不套 ${JSON.stringify(R.triad)}`);
 
   // ---- 截图 ----
+  // 每张单独开一局、按真实速度跑，粒子才会散；有命中的演出就停在刚打中那一下
   for (const key of NEW) {
+    await start();
     await page.evaluate((key) => {
-      const { T } = window; T.fuse(key); T.mobs(); T.go(1.2);
-      for (let i = 0; i < 90; i++) { T.go(1 / 60); if (T.trio.img.visible && (T.trio.events.length || i > 40)) break; } T.go(0.08);
-      T.g.scene.resume(); T.g.scene.pause();
+      const { T } = window, { g, p } = T; T.fuse(key); T.mobs();
+      const t0 = g.run.time, ev = () => T.trio.events.some((e) => { const a = g.run.time - e.at; return a > 0.05 && a < 0.2; });
+      window.__done = false;
+      const tick = () => { p.x += Math.floor(g.run.time * 3) % 2 ? -1.5 : 1.5; const t = g.run.time - t0; if (t > 1.2 && T.trio.img && T.trio.img.visible && (ev() || t > 2.4)) { g.events.off('postupdate', tick); g.scene.pause(); window.__done = true; } };
+      g.events.on('postupdate', tick); g.scene.resume();
     }, key);
+    await page.waitForFunction(() => window.__done, null, { timeout: 60000, polling: 50 });
     await page.waitForTimeout(120);
     await page.screenshot({ path: `${out}/duo-${key.replace('+', '-')}.png` });
   }
@@ -99,7 +104,7 @@ try {
       run.push(await page.evaluate(({ key, off }) => {
         const { T } = window; if (off) T.trio.draw = () => {};
         T.Rng.seed(77); T.g.run.time = 30; // 停下来之前跑过几帧每次不一样，先对齐
-        const w = T.fuse(key), m = T.mobs(); T.go(3);
+        const w = T.fuse(key), m = T.mobs(); T.go(3, true);
         return { hp: m.map((e) => Math.round(e.maxHp - e.hp)).join(), at: m.map((e) => `${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(' '), hit: m.some((e) => e.hp < e.maxHp), name: w.fusion.name };
       }, { key, off }));
     }
