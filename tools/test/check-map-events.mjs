@@ -63,7 +63,7 @@ try {
   A(R.cards.length === 4 && /冰的试验\|用冰打中 14 只|冰的试验\|用冰打中 10 只/.test(R.cards.join('\n')) && /leave/.test(R.cards[3]), `试验卡 ${JSON.stringify(R.cards)}`);
   { const o = R.trial; A(o.goal === 10 && o.count && o.otherN === 0 && o.once === 1 && o.block === 2 && o.back === '2,10,true' && o.won === 'true,2,1,true,true' && o.charge === 10 && Math.abs(o.low / o.full - 0.4) < 0.05 && o.again === 2 && o.fire0 === 0 && o.fire1 === 1 && o.lost === 'true,0,true' && o.fit === '60,60' && o.fit2 === 15, `元素试验 ${JSON.stringify(o)}`); }
   await enter('trial'); await S.pick('leave');
-  R.leave = await page.evaluate(() => window.T.enc.more.trial);
+  R.leave = await page.evaluate(() => (window.T.enc.more.trial === null ? null : true));
   A(R.leave === null, '试验能放弃');
   await page.evaluate(() => { const { T } = window; T.enc.more.begin('water', { count: true, goal: 14, n: 5, left: 12 }); T.g.scene.resume(); });
   await S.shot('event2-trial-bar', 600);
@@ -89,7 +89,7 @@ try {
     enc.spawn('rift', p.x + 90, p.y - 60); run(9); return o;
   });
   { const o = R.rift; A(o.half === 8 && o.pause === 8 && o.back === 'rift,8,400' && o.done === 'true,100,1' && o.gone === 'true,20' && o.full, `裂隙 ${JSON.stringify(o)}`); }
-  await page.evaluate(() => window.T.g.scene.resume());
+  await page.evaluate(() => { window.T.g.scene.resume(); });
   await S.shot('event2-rift', 600);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
