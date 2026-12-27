@@ -25,7 +25,7 @@ try {
   await S.start(all, { stage: 1, main: 'flame' });
   R.resume = await page.evaluate(async () => {
     const { T } = window, { g } = T, o = {};
-    T.learn('wind'); T.learn('ice'); T.fuse('fire+wind'); T.wake('ice'); T.take('grow'); g.relics.add('feast'); g.storm.charge = 63; g.run.time = 56; T.go(1.2); o.land = !!g.terrain;
+    T.w.owned.get('flame').level = 5; o.steps = [T.learn('wind'), T.learn('ice'), T.wake('ice'), T.fuse('fire+wind'), T.take('grow'), T.take('grow')].join(); g.relics.add('feast'); g.storm.charge = 63; g.run.time = 56; T.go(1.2); o.land = !!g.terrain;
     window.__snap = T.snap(); const s = window.__snap; o.trials = s.run.trials.length; o.has = ['storm', 'land'].map((k) => !!s[k]).join(); o.grown = s.weapons.filter((w) => w.grown).length + (s.kept && s.kept.grown ? 1 : 0); return o;
   });
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); Save.data.trials = []; const sc = window.__ES.scene, g = sc.getScene('Game'); g.__old = g.run; sc.stop('Hud'); g.scene.start('Game', { resume: window.__snap }); });
@@ -36,11 +36,11 @@ try {
     same('trials', a.run.trials, b.run.trials); same('relics', a.relics, b.relics); same('runes', a.run.runes, b.run.runes); same('charge', Math.round(a.storm.charge), Math.round(b.storm.charge));
     same('tiles', a.land.tiles && a.land.tiles.map((t) => [t.x, t.y, t.state]), b.land.tiles && b.land.tiles.map((t) => [t.x, t.y, t.state])); same('grown', a.weapons.map((w) => w.grown || 0), b.weapons.map((w) => w.grown || 0)); o.caps = g.upgrades.caps().fusions; return o;
   });
-  A(R.resume.trials === 12 && R.resume.has === 'true,true' && R.resume.land && R.back.bad.length === 0 && R.back.caps === 3, `存一半再读 ${JSON.stringify([R.resume, R.back])}`);
+  A(R.resume.steps === 'true,true,true,true,true,true' && R.resume.grown === 1 && R.resume.trials === 12 && R.resume.has === 'true,true' && R.resume.land && R.back.bad.length === 0 && R.back.caps === 3, `存一半再读 ${JSON.stringify([R.resume, R.back])}`);
   // ---- 全关着 ----
   await S.start([], { stage: 1, main: 'flame' });
-  R.off = await page.evaluate(() => { const { T } = window, { g } = T; T.learn('wind'); T.fuse('fire+wind'); g.run.time = 56; T.go(1.2); const s = T.snap(); return { trials: s.run.trials || null, storm: g.storm.on, land: !!g.terrain, snap: ['storm', 'land'].filter((k) => s[k]).join(), grow: T.u.candidates().some((c) => c.kind === 'grow'), relics: g.relics.pool().some((id) => id === 'feast' || id === 'vow'), kinds: [0, 1, 2, 3].map((n) => { g.encounters.count = n; return g.encounters.nextKind(); }).join() }; });
-  A(!R.off.trials && !R.off.storm && !R.off.land && R.off.snap === '' && !R.off.grow && !R.off.relics && !/trial|merchant|rift/.test(R.off.kinds), `全关着 ${JSON.stringify(R.off)}`);
+  R.off = await page.evaluate(() => { const { T } = window, { g } = T; T.w.owned.get('flame').level = 5; T.learn('wind'); const fused = T.fuse('fire+wind'); g.run.time = 56; T.go(1.2); const s = T.snap(); return { fused, trials: s.run.trials || null, storm: g.storm.on, land: !!g.terrain, snap: ['storm', 'land'].filter((k) => s[k]).join(), grow: T.u.candidates().some((c) => c.kind === 'grow'), relics: g.relics.pool().some((id) => id === 'feast' || id === 'vow'), kinds: [0, 1, 2, 3].map((n) => { g.encounters.count = n; return g.encounters.nextKind(); }).join() }; });
+  A(R.off.fused && !R.off.trials && !R.off.storm && !R.off.land && R.off.snap === '' && !R.off.grow && !R.off.relics && !/trial|merchant|rift/.test(R.off.kinds), `全关着 ${JSON.stringify(R.off)}`);
 
   // ---- 整局 ----
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
