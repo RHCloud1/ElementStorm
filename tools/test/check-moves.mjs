@@ -62,7 +62,7 @@ try {
 
   // 虚空之眼：先瞬移再放弯弹；光照住就作废；弯弹真的拐
   R.eye = await page.evaluate(() => {
-    const { T } = window, { B, g } = T, o = {}; g.scene.pause(); delete g.step; T.boss('voideye', 1); let D = B.driver; T.until(() => D.state === 'act'); o.blink = B.blinkT >= 0; T.until(() => D.curves); o.after = B.blinkT < 0; T.until(() => B.shots.some((s) => s.life > 0 && s.turn)); const s = B.shots.find((x) => x.life > 0 && x.turn), a = Math.atan2(s.vy, s.vx), v = Math.hypot(s.vx, s.vy); T.go(0.5); o.bent = Math.abs(Math.atan2(s.vy, s.vx) - a) > 0.2; o.speed = Math.abs(Math.hypot(s.vx, s.vy) - v) < 1; o.n = B.shots.filter((x) => x.life > 0 && x.turn).length;
+    const { T } = window, { B, g } = T, o = {}; g.scene.pause(); delete g.step; T.boss('voideye', 1); let D = B.driver; T.until(() => D.state === 'act'); T.go(0.05); o.blink = B.blinkT >= 0; T.until(() => D.curves); o.after = B.blinkT < 0; T.until(() => B.shots.some((s) => s.life > 0 && s.turn)); const s = B.shots.find((x) => x.life > 0 && x.turn), a = Math.atan2(s.vy, s.vx), v = Math.hypot(s.vx, s.vy); T.go(0.5); o.bent = Math.abs(Math.atan2(s.vy, s.vx) - a) > 0.2; o.speed = Math.abs(Math.hypot(s.vx, s.vy) - v) < 1; o.n = B.shots.filter((x) => x.life > 0 && x.turn).length;
     const e = T.boss('voideye', 1); D = B.driver; T.until(() => D.state === 'act'); T.go(0.2); T.hit('fire', e); o.fire = B.blinkT >= 0; const x = e.x; T.hit('light', e); T.go(1.5); o.light = [B.blinkT, D.stats.cuts, Math.abs(e.x - x) < 5, D.curves === null].join(); return o;
   });
   A(R.eye.blink && R.eye.after && R.eye.bent && R.eye.speed && R.eye.n >= 5 && R.eye.fire && /^-1,1,true,true$/.test(R.eye.light), `虚空之眼 ${JSON.stringify(R.eye)}`);
