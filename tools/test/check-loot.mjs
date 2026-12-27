@@ -113,7 +113,7 @@ try {
 
   // ---- 真的打赢 → 比较 → 换上 → 下一局 ----
   await js(() => { const { X } = window; X.reset(9); X.add('thunder', 2, [['dmg', 1], ['hp', 1]]); X.add('fire', 2, [['trait', 1], ['main', 1]]); X.Runes.equip(1); X.Runes.equip(2); X.L.Kits.save(0); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });
-  await win(2); await shot('loot-best', 200);
+  await win(2); await shot('loot-best', 1200);
   R.win = await js(() => { const { X } = window, s = window.__ES.scene.getScene('GameOver'), b = s.lootBox; return b ? { why: b.best.why, el: b.best.rune.el, id: b.best.rune.id, held: !!X.Runes.get(b.best.rune.id), n: X.Runes.data().list.length, disk: JSON.parse(localStorage.getItem('es.save')).runes.list.some((r) => r.id === b.best.rune.id) } : null; });
   A(R.win && R.win.why === 'aim' && R.win.el === 'thunder' && R.win.held && R.win.disk, `定向得到的那枚拿出来看，早就写进存档 ${JSON.stringify(R.win)}`);
   await tap("sc('GameOver').lootBox.go"); await shot('loot-compare', 350);
