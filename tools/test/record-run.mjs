@@ -2,7 +2,7 @@
 // 第 1、4、6 关的基线都从这里出，后面改节奏、特效、风暴都拿同一批种子比。逐局 digest 相同 = 真的同一局。
 // 用法（GitHub Actions balance.yml，groups=record，seconds 不用）：node record-run.mjs [url] [outDir] [seeds=5 或 11-20] [spec]
 //   spec = 起始技能[.1+4+6 关] 后面加 @：@els=ice+earth 只学这些元素（@els=none 纯系） @trial=pace+storm 打开试验 @grow=2 研修级数 @limit=120 只打这么久 @immortal=1 打不死
-//          @shots=60+390 这几秒截图 @solo=1 独立无尽 @char=角色 @norec=1 不记录 @base=1 风暴充能不算本系补偿 @pace=gap7+up1.4+down0.9 改开场节奏的数（config/game.js PACE） @fuse=1 融合出来以前不拿觉醒 @side=a|b|m 成品成长偏哪边 @deep=0 不拿觉醒的深化
+//          @shots=60+390 这几秒截图 @solo=1 独立无尽 @char=角色 @norec=1 不记录 @base=1 风暴充能不算本系补偿 @pace=gap7+up1.4+down0.9 改开场节奏的数（config/game.js PACE） @fuse=1 融合出来以前不拿觉醒 @side=a|b|m 成品成长偏哪边 @deep=0 不拿觉醒的深化 @calm=1 原版真空射线也不吸贴身的怪（只在这里试，游戏里没改）
 //   → record-<spec>.json（每局全部数据）、record-<spec>.md（汇总）、截图
 /**
  * @module M10
@@ -37,7 +37,7 @@ await Promise.all([0, 1, 2, 3].map(async () => {
   while (jobs.length) {
     const j = jobs.shift();
     const r = await playRun(browser, url, {
-      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
+      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, calm: !!T.calm, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
       record: !T.norec, render: !T.norender, mortal: !T.immortal, shots: T.shots && j.seed === S0 ? T.shots.split('+').map(Number) : [],
     }).catch((e) => ({ ...j, main, result: '出错', errors: [String(e.stack || e)] }));
     for (const [at, data] of r.shots || []) fs.writeFileSync(`${out}/record-${spec}-s${j.stage}-${at}.png`, Buffer.from(data.split(',')[1], 'base64'));

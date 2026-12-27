@@ -374,12 +374,16 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `land` 草丛和水洼 | `config/land.js`、`systems/land.js`、`terrain.js` 的 rules | check-land |
 | `vows` 改名额的遗物 | `config/relics.js`、`systems/plan.js`（还凑不凑得齐） | check-vows |
 | `charms` 七件元素遗物 | `config/relics.js`、`systems/relic-acts.js`（效果和什么时候出）、`actives.js` 的 `pay` / `startEcho` | check-charms |
-| `events` 三种地图事件 | `config/map-events.js`、`systems/map-events.js` | check-map-events |
+| `events` 三种地图事件、诅咒宝箱的怪潮（`SIEGE`） | `config/map-events.js`、`systems/map-events.js` | check-map-events |
 | `seal` 刻印 | `config/seals.js`、`systems/seals.js`、`main-actives.js`、`chain.js` | check-seals |
 | `study` 研究奖励 | `config/research.js RESEARCH_GIFTS`、`systems/research.js claim` | check-study-gifts |
 | `quiz` 三道试炼 | `config/quiz.js`、`systems/quiz.js` | check-quiz |
 | `why` 战后一句话 | `systems/explain.js` | check-quiz |
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
+| `night` 噩梦 3：自选两条规则 | `config/nightmare.js`、`systems/nightmare.js`（`Nightmare` 局外、`NightRun` 局内，`run.oaths`）、`hub-panels.js nightPanel` | check-nightmare |
+| `links` 元素连锁 | `config/links.js`、`systems/links.js`（听 `reaction` 和 `spread`） | check-links |
+| `kin` 元素生态 | `config/kin.js`、`systems/kin.js`、`behaviors.js` 的 `e.coolT` | check-kin |
+| `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
 | `golem` 石巨人新打法 | `config/bosses.js GOLEM`、`systems/golem.js`（`bosses.driver`，别的首领要换打法照这个写） | check-golem |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |
 | `replay` 复盘 | `systems/replay.js`（每 30 秒一段）、`scenes/replay-view.js` | check-replay |
@@ -387,6 +391,9 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 - 研究 Lv6 的风暴变体在 `config/storm.js STORM_ALTS`，读风暴的数一律走 `storm.cfg(el)`，别直接读 `STORMS[el]`；Lv9 称号在 `config/research.js TITLES`。
 - 每周风暴和每日挑战走同一条开局路：`gs.daily` 不为空就是其中一种，`gs.daily.week` 才是每周；写名字用 `Weekly.label(键)`。它不带核心、天赋、研修（`studyFair`），新加局外养成时记得也在这里关掉。
+- 反应之后带出来的动静（传开、溅开）发 `spread`，`Reactions.tell(n)` 要放在算完伤害以后。
+- 首领要改打法就写一个 driver（`systems/golem.js`），`bosses.driver` 在的时候原来的出招不走；手工摆首领的测试要设 `bosses.bossId`，不然 HUD 会报错。
+- 局外的回血倍率用 `player.healMul`，持续掉血用 `player.bleed(数, 来源名)`，不要直接改 `hp`。
 - 研究奖励：没做的写 `made: false`，做好了改成 `true`，等级早就到了的存档下次进主界面自动补一次。别先写「已解锁」。
 - 挨打来源：`player.takeDamage(数, 种类, 来源名)`，第三个参数给结算说明用，新加伤害来源时带上。
 - 写这类测试用 `tools/test/lib/sandbox.js`：开一局停住，`T.go(秒)` 按固定步长走，`T.learn / fuse / wake / mob` 摆局面。主角坐标是只读的，要用 `p.sprite.setPosition`；离主角太远的怪会被挪回来，地块要先挪到身边再摆怪。

@@ -96,7 +96,7 @@ try {
   await menu({ night: DEEP });
   R.panel = { open: await page.evaluate(() => { const s = window.__ES.scene.getScene('Menu'); return [!!s.settingsLayer, s.picked].join(); }) };
   R.panel.none = await press('go').then(() => page.evaluate(() => window.__ES.scene.getScene('Menu').picked));
-  await press('burst'); R.panel.a = await press('dry'); R.panel.b = await press('drift'); await S.shot('nightmare-panel'); R.panel.c = await press('heir'); await press('drift'); R.panel.d = await press('rush');
+  await press('burst'); R.panel.a = await press('dry'); R.panel.b = await press('drift'); await page.waitForFunction(() => window.__ES.scene.getScene('Menu').settingsLayer.alpha > 0.99, null, { timeout: 20000, polling: 100 }); await S.shot('nightmare-panel', 100); R.panel.c = await press('heir'); await press('drift'); R.panel.d = await press('rush');
   await press('go');
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.run.oaths; }, null, { timeout: 30000, polling: 100 });
   await page.waitForFunction(() => window.__ES.scene.getScene('Hud')?.stageLines, null, { timeout: 20000, polling: 100 });
