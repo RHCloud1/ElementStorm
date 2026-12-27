@@ -179,7 +179,7 @@ try {
     o.guard = N.guard(N.get(id[0])); o.junk = N.junk().some((r) => r.id === id[0]); o.scrap = N.scrap([id[0]]); o.still = !!N.get(id[0]);
     o.wear = K.wear(0); o.now = N.data().on.join() === id.slice(0, 3).join(); o.count = N.data().list.length;
     N.data().list.reverse(); o.order = K.look(0).have.map((r) => r.id).join() === id.slice(0, 3).join(); // 按编号认，不按位置
-    X.Save.data.trials = []; o.off = N.guard(N.get(id[0])); X.Save.data.trials = ['loot'];
+    X.Save.data.trials = []; o.off = N.guard(N.get(id[4])); X.Save.data.trials = ['loot'];
     K.wear(1); o.rel = K.release(id[1]); o.free = N.guard(N.get(id[1])); N.scrap([id[1]]); o.left = K.look(0).have.length;
     N.data().list = N.data().list.filter((r) => r.id !== id[0]); const m = K.look(0); o.miss = [m.have.map((r) => r.id).join() === `${id[2]}`, m.missing.map((x) => `${x.el}${x.q}`).join(), m.on]; o.wearMiss = K.wear(0); o.nowMiss = N.data().on.join() === `${id[2]}`; o.nofill = N.data().on.length;
     const keep = JSON.stringify(X.Save.data.runes); X.Save.flush(); o.keep = keep; return o;

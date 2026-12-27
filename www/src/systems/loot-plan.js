@@ -148,6 +148,8 @@ export const Kits = {
     Save.flush();
     return true;
   },
+  // 存着搭配没有
+  any() { return this.list().some(Boolean); },
   // 哪几套用着这枚
   using(id) { return this.list().map((s, i) => (s && s.ids.includes(id) ? i : -1)).filter((i) => i >= 0); },
   // 玩家点了确认：把这枚从所有搭配里拿掉（核心还在）
