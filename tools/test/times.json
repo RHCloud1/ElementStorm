@@ -116,6 +116,7 @@
   "check-training": 95,
   "check-triad": 13,
   "check-trials": 30,
+  "check-upgrade": 90,
   "check-v3-all": 200,
   "check-void-draft": 15,
   "check-vows": 40,
