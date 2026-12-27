@@ -3,8 +3,8 @@
  *   - 一局开始时把带的三枚抄一份（Runes.begin），这一局就用这一份；中途回主界面换了也不影响手上这局，续局照旧
  *   - 重洗先扣碎片，新旧两条给玩家挑；没挑就关掉的话留原来的
  *   - 背包满了再掉：先放进待领取，背包有空位再收，不替玩家分解（T-123；原来是把评分最低的一枚自动拆掉）
- *   - 不能分解的（guard）：带着的、锁上的、预设里用到的、第一次见到的专属效果。只有玩家自己打开的规则（auto，默认关）会让白 / 白绿一掉就分解
- * 存档 Save.data.runes = { list: [{ id, el, q, l: [[词缀, 档], …], lock? }], on: [id, …], next, seen, wait: [核心, …], auto: 0 关 / 1 白 / 2 白和绿 }；旧档没有 wait / auto = 空、关
+ *   - 不能分解的（guard）：带着的、锁上的、搭配里用到的（ES-LOOT-01，试验 loot 打开时）、第一次见到的专属效果。只有玩家自己打开的规则（auto，默认关）会让白 / 白绿一掉就分解
+ * 存档 Save.data.runes = { list: [{ id, el, q, l: [[词缀, 档], …], lock? }], on: [id, …], next, seen, wait: [核心, …], auto: 0 关 / 1 白 / 2 白和绿, sets?: [{ name, ids }] }；旧档没有 wait / auto = 空、关
  * @module M08
  * @feature ES-RUNE-01
  * @owner Claude（主要开发者，直接推 main；数值 Codex）
@@ -91,7 +91,7 @@ export const Runes = {
     const d = this.data();
     if (this.isOn(r.id)) return 'on';
     if (r.lock) return 'lock';
-    if ((d.sets || []).some((s) => s.includes(r.id))) return 'set';
+    if (Trials.picked().includes('loot') && (d.sets || []).some((s) => s && s.ids.includes(r.id))) return 'set';
     return r.sp && !(d.known || []).includes(r.sp) ? 'first' : null;
   },
   lock(id) {

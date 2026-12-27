@@ -6,7 +6,8 @@
  *   背包满了以后再得到的在「待领取」里（底下中间那个按钮切过去看，T-123），腾出空位再收；详情里能上锁，锁上的不会被分解。
  *   一键分解先列出哪几档各几枚、各得多少碎片，再确认；「以后掉到就分解」默认不开。
  *   词缀现在用不上的写明原因（伤害到顶 / 主角不是它），和带着的比实际差多少；重洗之前先列能洗出什么（T-124）。
- * 测试脚本：s.slots / s.cells（[{ rune, box }]）、s.filters、s.junkBtn、s.detail（{ rune, lines, main, scrap }）、s.swap、s.choice（{ old, line, keep, take }）、s.waitBtn、s.tidy（{ go, autos, plan }）、s.detail.lock、s.detail.diff、s.wash（{ go, rolls }）、s.choice.againBtn。
+ *   「核心整理」（ES-LOOT-01 试验，弹窗在 loot-view.js）打开后多出：去哪刷、两套搭配、换之前写清会没了什么、批量分解写清够不够重洗。
+ * 测试脚本：s.lootBtns（{ where, kits }）、s.lootBox（正开着的弹窗）、s.slots / s.cells（[{ rune, box }]）、s.filters、s.junkBtn、s.detail（{ rune, lines, main, scrap }）、s.swap、s.choice（{ old, line, keep, take }）、s.waitBtn、s.tidy（{ go, autos, plan }）、s.detail.lock、s.detail.diff、s.wash（{ go, rolls }）、s.choice.againBtn。
  * @module M08
  * @feature ES-RUNE-01.b
  * @owner Claude（主要开发者，直接推 main）
@@ -32,6 +33,10 @@ import { shardTex } from '../systems/shard-art.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 import { buyMats } from './buy-mats.js';
 import { panel } from './StormTitle.js';
+import { lootOn, plan, planLines, afterEquip, afterScrap, scrapWord, Kits } from '../systems/loot-plan.js';
+import { whereBox, kitsBox, planBox, drawLines } from './loot-view.js';
+import { touchPad } from './touch-pad.js';
+import { Hunt } from '../systems/hunt.js';
 import { GOLD, cssOf, fit, tapper, takeOpts, pageBackdrop, pageHeader, goldTitle, backButton, goldButton, darkButton, dialogFrame, closeText, redDot, toast, intelChip, elementRow } from './hub-kit.js';
 
 const CX = W / 2;
@@ -69,7 +74,7 @@ export class RuneScene extends Phaser.Scene {
   }
 
   create() {
-    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, wash: null, sealBox: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
+    Object.assign(this, { filter: null, page: 0, tab: 'bag', tidy: null, wash: null, sealBox: null, lootBox: null, lootBtns: null, body: [], layer: null, detail: null, swap: null, choice: null, matDialog: null, still: false, toastT: null });
     this.newFrom = Runes.data().seen; // 这次进来之前没看过的，格子上点个红点
     Runes.markSeen();
     pageBackdrop(this);
@@ -85,12 +90,43 @@ export class RuneScene extends Phaser.Scene {
       if (found.length) this.time.delayedCall(300, () => toast(this, `发现刻印：${found.map((el) => SEALS[el].name).join('、')}`));
     } else text(this, W - 24, 44, '开战前随时能换', 20, '#aebbd4').setOrigin(1, 0.5);
     this.intelRow(196);
+    const at = this.registry.get('rune-at'); // 从「去哪刷」定位出去的，回来还在原来那一页
+    this.registry.remove('rune-at');
+    if (at && lootOn()) Object.assign(this, at);
+    if (lootOn()) this.lootRow();
     this.render();
+  }
+
+  // 「核心整理」试验：标题两边多两个按钮
+  lootRow() {
+    const put = (x, label, fn) => { const b = darkButton(this, x, 134, 150, 58, label, { size: 23 }); b.setSize(150, 80).setInteractive({ useHandCursor: true }); tapper(b, fn); return b; };
+    this.lootBtns = { where: put(92, '去哪刷', () => this.openWhere(this.filter || Hunt.el)), kits: put(W - 92, '搭配', () => this.openKits()) };
+  }
+
+  openWhere(el) {
+    if (this.lootBox) return;
+    Sound.play('pick');
+    this.close();
+    this.lootBox = whereBox(this, el, {
+      go: (n) => {
+        this.registry.set('rune-at', { filter: this.filter, page: this.page, tab: this.tab });
+        this.registry.set('hub-note', `选好了第 ${n} 关，还没开战`);
+        this.scene.start('Menu', { stage: n });
+      },
+      onClose: () => { this.lootBox = null; },
+    });
+  }
+
+  openKits() {
+    if (this.lootBox || this.layer) return;
+    Sound.play('pick');
+    this.lootBox = kitsBox(this, { change: () => this.render(), onClose: () => { this.lootBox = null; } });
   }
 
   // 返回：先关最上面的弹窗，再回主界面（安卓返回键也走这里）
   back() {
     if (this.matDialog) this.matDialog.close();
+    else if (this.lootBox) this.lootBox.close();
     else if (this.tidy) this.closeTidy();
     else if (this.sealBox) this.closeSeal();
     else if (this.wash) this.closeWash();
@@ -235,7 +271,8 @@ export class RuneScene extends Phaser.Scene {
     const on = Runes.isOn(r.id), rival = on ? null : Runes.rival(r), full = !on && !rival && Runes.equipped().length >= RUNE.slots, el = elOf(r.el);
     const diff = rival ? Runes.compare(r, rival) : [];
     const seal = Seals.open && (this.sealOn(r) || (inBag && Seals.can(r) !== 'no')); // 有刻印，或者能刻的紫色核心：多一行
-    const h = 180 + (r.l.length + (seal ? 1 : 0)) * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
+    const loot = lootOn() && inBag && !on ? planLines(plan(Runes.equipped(), afterEquip(r)), { rows: false, seals: SEALS }) : []; // 会没了什么、什么条件才算
+    const h = 180 + (loot.length ? drawLines(this, null, 0, 0, loot, true) + 10 : 0) + (r.l.length + (seal ? 1 : 0)) * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
     this.still = still;
     const { layer, cx, top } = dialogFrame(this, h, '', { color: tierOf(r).color });
     this.still = false;
@@ -279,7 +316,9 @@ export class RuneScene extends Phaser.Scene {
       layer.add(fit(text(this, L, y, `换下${runeName(rival)}（${scoreOf(rival)} 分），实际变化：`, 21, cssOf(tierOf(rival).color), true).setOrigin(0, 0.5), 600));
       diff.forEach((d, i) => layer.add(fit(text(this, L + 8 + (i % 2) * 306, y + 34 + Math.floor(i / 2) * 32, `${lineKind(r.el, d.key)} ${lineNum(d.key, d.a)} → ${lineNum(d.key, d.b)}`, 19, d.b > d.a ? GOOD : d.b < d.a ? BAD : '#c3cee4').setOrigin(0, 0.5), 292)));
       if (!diff.length) layer.add(text(this, L + 8, y + 34, '两枚现在都没有用得上的词缀', 19, '#c3cee4').setOrigin(0, 0.5));
+      y += 34 + Math.max(1, Math.ceil(diff.length / 2)) * 32;
     }
+    if (loot.length) drawLines(this, layer, cx, y + 4, loot);
     const by = top + h - 138;
     const main = goldButton(this, on ? cx : cx + 104, by, 380, 88, !inBag ? '收进背包' : on ? '卸下' : rival ? '换上这枚' : '带上', { size: 34 });
     main.setInteractive({ useHandCursor: true });
@@ -296,19 +335,33 @@ export class RuneScene extends Phaser.Scene {
     layer.add(main);
     let scrap = null;
     if (!on) {
-      const n = tierOf(r).scrap;
-      scrap = darkButton(this, cx - 208, by, 208, 80, guard ? '不能分解' : '分解', { size: 27, sub: guard === 'lock' ? '锁着' : guard ? '受保护' : `得 ${n} 枚${el.name}碎片`, color: guard ? 0x7080a4 : 0x9fc3ff });
+      const n = tierOf(r).scrap, kit = guard === 'set'; // 搭配里用着的：要先从搭配里拿掉
+      scrap = darkButton(this, cx - 208, by, 208, 80, kit ? '从搭配拿掉' : guard ? '不能分解' : '分解', { size: 27, sub: kit ? `「${Kits.get(Kits.using(r.id)[0]).name}」用着它` : guard === 'lock' ? '锁着' : guard ? '受保护' : `得 ${n} 枚${el.name}碎片`, color: kit ? 0xffb38a : guard ? 0x7080a4 : 0x9fc3ff });
       scrap.setInteractive({ useHandCursor: true });
       let sure = false;
       tapper(scrap, () => {
-        if (guard) return;
-        if (!sure) { sure = true; Sound.play('pick'); scrap.label.setText('再点确认').setColor(BAD); return; }
+        if (guard && !kit) return;
+        if (!sure) {
+          sure = true;
+          Sound.play('pick');
+          scrap.label.setText('再点确认').setColor(BAD);
+          if (lootOn() && !kit) { const x = afterScrap({ [r.el]: n }, [r.id])[0]; fit(scrap.sub.setScale(1).setText(x.rune ? `分解后${x.ok ? '够洗一次' : `还差 ${x.lack} 枚`}` : `得 ${n} 枚碎片`), 188); }
+          return;
+        }
+        if (kit) { Kits.release(r.id); this.render(); this.open(r, true); toast(this, '从搭配里拿掉了，核心还在'); return; }
         this.scrap([r.id]);
       });
       layer.add(scrap);
     }
     closeText(this, layer, cx, top + h - 50, () => this.close());
-    this.detail = { rune: r, lines, sealRow, main, scrap, rival, lock, diff };
+    let go = null;
+    if (lootOn()) {
+      go = text(this, cx + 210, top + h - 50, '去哪刷 ›', 24, cssOf(0x9fc3ff), true).setOrigin(0.5);
+      touchPad(go, 24, 26);
+      go.on('pointerup', () => this.openWhere(r.el));
+      layer.add(go);
+    }
+    this.detail = { rune: r, lines, sealRow, main, scrap, rival, lock, diff, loot, where: go };
   }
 
   close() {
@@ -409,7 +462,11 @@ export class RuneScene extends Phaser.Scene {
       const c = this.add.container(cx + (i - 1) * 206, top + 208), bg = panel(this, 192, 216, 0x141d40, 1, 16).setStrokeStyle(2, tierOf(x).color, 0.9);
       c.add([bg, this.add.image(0, -44, runeTex(this, x.el, x.q)).setDisplaySize(96, 96), fit(text(this, 0, 34, runeName(x), 23, cssOf(tierOf(x).color), true).setOrigin(0.5), 176), text(this, 0, 72, `${scoreOf(x)} 分`, 22, '#e8eefc', true).setOrigin(0.5)]);
       c.setSize(192, 216).setInteractive({ useHandCursor: true });
-      tapper(c, () => { Runes.equip(r.id, x.id); this.done('levelup'); }, bg, tierOf(x).color);
+      tapper(c, () => {
+        const put = () => { Runes.equip(r.id, x.id); this.done('levelup'); };
+        if (!lootOn()) { put(); return; }
+        this.lootBox = planBox(this, { title: '换上之前看一眼', p: plan(Runes.equipped(), afterEquip(r, x.id)), label: '换上', go: () => { this.lootBox = null; put(); }, onClose: () => { this.lootBox = null; } });
+      }, bg, tierOf(x).color);
       layer.add(c);
       return c;
     });
@@ -428,30 +485,33 @@ export class RuneScene extends Phaser.Scene {
     Sound.play('pick');
     this.closeTidy();
     const plan = Runes.preview(Runes.junk().filter((r) => r.q <= most).map((r) => r.id)), auto = Runes.data().auto || 0;
-    const { layer, cx, top } = dialogFrame(this, 620, '批量分解');
+    const kindsN = Object.keys(plan.got).length, LX = lootOn() && kindsN ? 20 * Math.ceil(kindsN / 5) + 26 : 0, words = LX ? afterScrap(plan.got, plan.list.map((r) => r.id)) : []; // 分解以后够不够重洗一次（ES-LOOT-01 试验）
+    const { layer, cx, top } = dialogFrame(this, 620 + LX, '批量分解'), low = top + LX;
     const kinds = [1, 2].map((q) => [q, plan.list.filter((r) => r.q === q).length]).filter(([, n]) => n);
     layer.add(text(this, cx, top + 108, '只动白、绿，带着的和锁上的不动', 21, '#aebbd4').setOrigin(0.5));
     layer.add(text(this, cx, top + 158, kinds.length ? kinds.map(([q, n]) => `${tierOf({ q }).name}色 ${n} 枚`).join('　') : '没有能分解的', 28, '#f2f5ff', true).setOrigin(0.5));
     const got = Object.entries(plan.got), GW = 104, gx = cx - ((Math.min(got.length, 5) - 1) * GW) / 2;
     got.forEach(([el, n], i) => {
-      const x = gx + (i % 5) * GW, y = top + 214 + Math.floor(i / 5) * 46;
+      const x = gx + (i % 5) * GW, y = top + 214 + Math.floor(i / 5) * (LX ? 66 : 46);
+      if (LX) { const w = words.find((k) => k.el === el); layer.add(fit(text(this, x, y + 30, scrapWord(w), 17, w.ok ? GOOD : '#aebbd4').setOrigin(0.5), GW - 6)); }
       layer.add([this.add.image(x - 26, y, shardTex(this, el)).setDisplaySize(34, 34), text(this, x - 4, y, `+${n}`, 23, elOf(el).text || '#e8eefc', true).setOrigin(0, 0.5)]);
     });
-    const go = goldButton(this, cx, top + 338, 380, 82, plan.list.length ? `分解这 ${plan.list.length} 枚` : '没有能分解的', { size: 30 });
+    if (LX) layer.add(text(this, cx, low + 276, '够不够重洗：带着的那枚，没带就看背包里最好的', 18, '#aebbd4').setOrigin(0.5));
+    const go = goldButton(this, cx, low + 338, 380, 82, plan.list.length ? `分解这 ${plan.list.length} 枚` : '没有能分解的', { size: 30 });
     if (plan.list.length) {
       go.setInteractive({ useHandCursor: true });
       tapper(go, () => { this.closeTidy(); this.scrap(plan.list.map((r) => r.id)); });
     } else go.setAlpha(0.45);
-    layer.add([go, text(this, cx, top + 420, '以后掉到就直接分解', 21, '#c9d6ee').setOrigin(0.5)]);
+    layer.add([go, text(this, cx, low + 420, '以后掉到就直接分解', 21, '#c9d6ee').setOrigin(0.5)]);
     const autos = ['不自动', '白色', '白和绿'].map((label, k) => {
-      const b = darkButton(this, cx + (k - 1) * 200, top + 476, 186, 58, label, { size: 23, color: auto === k ? GOLD : 0x7080a4 });
+      const b = darkButton(this, cx + (k - 1) * 200, low + 476, 186, 58, label, { size: 23, color: auto === k ? GOLD : 0x7080a4 });
       b.setInteractive({ useHandCursor: true });
       tapper(b, () => { Runes.setAuto(k); this.still = true; this.openTidy(most); this.still = false; });
       layer.add(b);
       return b;
     });
-    closeText(this, layer, cx, top + 570, () => this.closeTidy());
-    this.tidy = { layer, go, autos, plan };
+    closeText(this, layer, cx, low + 570, () => this.closeTidy());
+    this.tidy = { layer, go, autos, plan, words };
   }
 
   closeTidy() {
