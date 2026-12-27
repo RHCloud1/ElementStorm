@@ -57,9 +57,19 @@ try {
   await page.waitForFunction(() => { const l = window.__ES.scene.getScene('Menu').settingsLayer; return l && l.alpha === 1 && l.y === 0; }, null, { timeout: 15000, polling: 50 });
   await page.screenshot({ path: `${out}/trials-settings.png` });
   await tapOn('s.trialsBtn');
+  await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Menu'); return s.trialRows && s.settingsLayer && s.settingsLayer.alpha === 1; }, null, { timeout: 15000, polling: 50 });
+  await page.screenshot({ path: `${out}/trials-panel.png` });
+  // 四页：每个开关都在、只在一页；一页全开、全关
+  R.pages = await page.evaluate(async () => {
+    const { TRIALS, TRIAL_GROUPS } = await import('./src/config/trials.js'), s = window.__ES.scene.getScene('Menu'), tap = (b) => { b.emit('pointerdown'); b.emit('pointerup'); }, seen = [], most = [];
+    for (const [id] of TRIAL_GROUPS) { tap(s.trialTabs[id]); seen.push(...Object.keys(s.trialRows)); most.push(Object.keys(s.trialRows).length); }
+    const n = Object.keys(s.trialRows).length; tap(s.trialFlip); const on = window.__S.data.trials.length; tap(s.trialFlip); const off = window.__S.data.trials.length; tap(s.trialTabs.feel);
+    return { all: seen.length === new Set(seen).size && seen.length === Object.values(TRIALS).filter((t) => t.ready).length, max: Math.max(...most), flip: [n === on, off].join() };
+  });
+  A(R.pages.all && R.pages.max <= 8 && R.pages.flip === 'true,0', `四页 ${JSON.stringify(R.pages)}`);
   await tapOn('s.trialRows && s.trialRows.pace');
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/trials-panel.png` });
+  await page.screenshot({ path: `${out}/trials-panel2.png` });
   R.picked = await page.evaluate(() => window.__S.data.trials);
   A(R.picked.join() === 'pace', `设置里能打开 ${JSON.stringify(R.picked)}`);
   await page.evaluate(() => window.__ES.scene.getScene('Menu').closeSettings());

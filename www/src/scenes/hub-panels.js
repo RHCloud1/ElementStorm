@@ -13,7 +13,7 @@ import { FARM, HUNT, MAPS } from '../config/farm.js';
 import { RUNE_ELEMENTS, elOf } from '../config/runes.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
-import { TRIALS } from '../config/trials.js';
+import { TRIALS, TRIAL_GROUPS } from '../config/trials.js';
 import { Trials } from '../systems/trials.js';
 import { Quizzes } from '../systems/quiz.js';
 import { QUIZ, QUIZ_IDS } from '../config/quiz.js';
@@ -57,22 +57,31 @@ export function settingsPanel(s) {
 
 // 试验玩法（ES-TRIAL-01，只在测试版）：点一行打开 / 关掉，下一局开局生效
 export function trialsPanel(s) {
-  const list = Object.entries(TRIALS).filter(([, t]) => t.ready), rowH = Math.min(104, Math.floor(960 / list.length)), up = rowH < 90 ? 14 : 18;
-  const h = 236 + list.length * rowH;
-  const { layer, cx, top } = dialogFrame(s, h, '试验玩法');
-  layer.add(text(s, cx, top + 104, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
+  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 98, h = 420 + 8 * rowH - 60;
+  const { layer, cx, top } = dialogFrame(s, h, '试验玩法'), on = Trials.picked();
+  layer.add(text(s, cx, top + 100, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
   s.trialRows = {}; // 测试脚本读取
+  s.trialTabs = {};
+  TRIAL_GROUPS.forEach(([id, name], i) => { // 四页
+    const n = all.filter(([k, t]) => t.group === id && on.includes(k)).length, b = darkButton(s, cx - 231 + i * 154, top + 152, 146, 56, `${name}${n ? ` ${n}` : ''}`, { size: 24, color: id === tab ? GOLD : 0x7f8aa8 });
+    tapper(b.setInteractive({ useHandCursor: true }), () => { s.trialTab = id; Sound.play('pick'); s.redrawPanel(trialsPanel); });
+    layer.add(b);
+    s.trialTabs[id] = b;
+  });
   list.forEach(([id, t], i) => {
-    const row = s.add.container(cx, top + 186 + i * rowH), bg = panel(s, 612, rowH - 12, 0x182240, 1, 14);
-    const name = text(s, -286, -up, '', rowH < 90 ? 25 : 28, CSS.uiText, true).setOrigin(0, 0.5);
-    row.add([bg, name, fit(text(s, -286, up + 2, t.desc, rowH < 90 ? 18 : 20, CSS.uiDim).setOrigin(0, 0.5), 570)]);
-    const draw = () => { const on = Trials.picked().includes(id); name.setText(`${on ? '☑' : '☐'} ${t.name}`).setColor(on ? '#8fe6ff' : CSS.uiText); bg.setStrokeStyle(2, on ? 0x8fe6ff : HEX.uiBorder, 1); };
+    const row = s.add.container(cx, top + 238 + i * rowH), bg = panel(s, 612, rowH - 12, 0x182240, 1, 14), name = text(s, -286, -17, '', 27, CSS.uiText, true).setOrigin(0, 0.5);
+    row.add([bg, name, fit(text(s, -286, 19, t.desc, 20, CSS.uiDim).setOrigin(0, 0.5), 572)]);
+    const draw = () => { const lit = Trials.picked().includes(id); name.setText(`${lit ? '☑' : '☐'} ${t.name}`).setColor(lit ? '#8fe6ff' : CSS.uiText); bg.setStrokeStyle(2, lit ? 0x8fe6ff : HEX.uiBorder, 1); };
     row.setSize(612, rowH - 14).setInteractive({ useHandCursor: true });
     tapper(row, () => { Trials.toggle(id); Sound.play('pick'); draw(); });
     draw();
     layer.add(row);
     s.trialRows[id] = row;
   });
+  const full = list.every(([id]) => on.includes(id)), flip = darkButton(s, cx, top + h - 108, 320, 58, full ? '这一页全关掉' : '这一页全打开', { size: 24, color: 0x8fe6ff });
+  tapper(flip.setInteractive({ useHandCursor: true }), () => { for (const [id] of list) if (Trials.picked().includes(id) === full) Trials.toggle(id); Sound.play('pick'); s.redrawPanel(trialsPanel); });
+  layer.add(flip);
+  s.trialFlip = flip;
   closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
   return layer;
 }
