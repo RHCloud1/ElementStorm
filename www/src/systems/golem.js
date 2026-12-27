@@ -29,7 +29,7 @@ export class Golem {
     this.t = GOLEM.gap;
     this.n = 0;          // 出过几招（第二段：两拳一冲）
     this.stats = { fists: 0, charges: 0, cuts: 0 };
-    this.off = dir.ctx.combat.bus.on('hit', (ev) => { if (ev.e === e && ev.element === 'earth' && this.state === 'rush') this.cut(); });
+    this.off = dir.ctx.combat.bus.on('hit', (ev) => { if (ev.e === e && this.state === 'rush' && (ev.weapon && ev.weapon.hasElement ? ev.weapon.hasElement('earth') : ev.element === 'earth')) this.cut(); });
   }
 
   end() {

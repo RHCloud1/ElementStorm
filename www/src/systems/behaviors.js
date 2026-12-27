@@ -45,6 +45,7 @@ export class Behaviors {
   init(e) {
     const b = e.def.behavior;
     e.bState = 0;
+    e.coolT = 0;
     e.bT = b ? (b.every ?? 1) * (0.4 + rand() * 0.6) : 0;
     e.bSide = rand() < 0.5 ? -1 : 1;
     e.bX = 0;
@@ -64,6 +65,7 @@ export class Behaviors {
     mv.y = dy / d;
     mv.s = 1;
     const cc = e.frozen > 0 || e.stun > 0 || e.airborne > 0;
+    if (e.coolT > 0) e.coolT -= dt; // 熄火（元素生态 ES-KIN-01）：吐不出火球、点不着引信
     switch (b.type) {
       case 'ranged': {
         if (d > b.keep + 40) mv.s = 1;
@@ -73,7 +75,7 @@ export class Behaviors {
           mv.y = (dx / d) * e.bSide;
           mv.s = 0.45;
         }
-        if (cc) break;
+        if (cc || e.coolT > 0) break;
         e.bT -= dt;
         if (e.bT <= 0 && d < b.keep + 170) {
           e.bT = b.every * (0.85 + rand() * 0.3);
@@ -90,7 +92,7 @@ export class Behaviors {
           if (Math.floor(e.bT * 14) % 2 === 0) e.setTint(0xff7a3a); else e.clearTint();
           this._tele.push(e);
           if (e.bT <= 0) this.explode(e, b);
-        } else if (!cc && d < b.trigger) {
+        } else if (!cc && d < b.trigger && !(e.coolT > 0)) {
           e.bState = 1;
           e.bT = b.fuse;
         }
