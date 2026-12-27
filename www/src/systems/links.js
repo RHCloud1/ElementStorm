@@ -27,6 +27,7 @@ export class Links {
     this.lines = [];      // 画着的线 { a, b, ca, cb, t }
     this.lineAt = this.doneAt = -99;
     this.wait = null;     // 刚成的一段：等这一下的范围伤害算完再写字
+    this.label = null;
     this.stats = { made: 0, best: 0, last: '' };
     if (!this.on) return;
     this.g = gs.add.graphics().setDepth(DEPTH.effect + 1).setBlendMode(Phaser.BlendModes.ADD);
@@ -57,10 +58,11 @@ export class Links {
     this.stats.last = n ? `${names}　多打中 ${n} 只` : names;
     Sound.play('link');
     if (gs.storm) gs.storm.gain('link', LINKS.charge);
-    const s = gs.add.text(w.x, w.y - 74, this.stats.last, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#fff3c8' }).setOrigin(0.5).setStroke('#0a1022', 5).setDepth(DEPTH.damageText);
+    if (this.label) { gs.tweens.killTweensOf(this.label); this.label.destroy(); } // 新的一条顶掉旧的，别叠在一起
+    const s = this.label = gs.add.text(w.x, w.y - 74, this.stats.last, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#fff3c8' }).setOrigin(0.5).setStroke('#0a1022', 5).setDepth(DEPTH.damageText);
     const edge = GAME_WIDTH / 2 - s.width / 2 - 14, px = gs.player.x; // 靠边的怪：字往里收，别伸出屏幕
     s.x = Math.max(px - edge, Math.min(px + edge, s.x));
-    gs.tweens.add({ targets: s, y: s.y - 26, alpha: { from: 1, to: 0 }, delay: 500, duration: 900, onComplete: () => s.destroy() });
+    gs.tweens.add({ targets: s, y: s.y - 26, alpha: { from: 1, to: 0 }, delay: 500, duration: 900, onComplete: () => { s.destroy(); if (this.label === s) this.label = null; } });
   }
 
   update(dt) {
