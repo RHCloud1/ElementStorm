@@ -21,6 +21,7 @@ import { GROW_MAX } from '../config/growth.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 import { num } from '../core/num.js';
 import { Book } from '../systems/book.js';
+import { fusedFire } from '../systems/trio-art.js';
 
 const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
@@ -103,6 +104,14 @@ export class LevelUpScene extends Phaser.Scene {
 
   get armed() { return this.pressed; } // 旧测试的诊断字段
 
+  // 冰火、冥焰第一次用要把整张火图重新上色（157 万个像素）：趁停在选卡上先做好，别等回到战斗再顿一下（T-135）。画面不变
+  warmFire() {
+    for (const c of this.choices || []) {
+      if (c.kind !== 'fusion' || !c.fusion || !/^fire\+(ice|void)$/.test(c.fusion.key)) continue;
+      this.time.delayedCall(350, () => fusedFire(this.textures, c.fusion.key === 'fire+ice'));
+    }
+  }
+
   create(data) {
     this.choices = data.choices;
     this.onPick = data.onPick;
@@ -132,6 +141,7 @@ export class LevelUpScene extends Phaser.Scene {
     this.views = new WeakMap(); // 选项 → 卡面文字（不往选项对象上写字段）
     const gs = this.scene.get('Game');
     this.gs = gs && gs.weapons ? gs : null;
+    this.warmFire();
     this.capInfo = gs && gs.upgrades && gs.upgrades.capText ? gs.upgrades.capText() : null;
     const safe = safeInsets(this.game);
     this.topDy = safeShift(safe.top, SAFE_RESERVE.top);
