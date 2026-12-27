@@ -38,7 +38,24 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 ### 待认领 / 进行中
 
-#### 当前优先级 · 第二轮试玩与回归 · [逐项验收](docs/design-v3/PLAYTEST-2.md)
+#### 当前优先级 · P0 · 核心搭配误分解
+
+- [ ] **T-147 · Claude 优先修复 · 关闭「核心整理」后，已保存搭配中的核心仍须受保护。** 从最新 demo 开修复分支，先补失败用例，再修复。认领和进度以 demo 为准。下一次构建前复核，完成后在第四节置顶写提交号、测试结果和未覆盖项。
+
+**复现（Codex，demo 3f39c6b，Chrome 隔离档调用游戏接口）**
+1. 只开启「核心整理」，装备一枚未锁定的白色火核心，保存到搭配一，随后卸下。此时 Runes.guard 返回 set。
+2. 调用 Trials.use('pick') 切到「推荐试玩」。白色火核心 ID 1 进入 Runes.junk()。执行 Runes.scrap(Runes.junk().map(r => r.id)) 后实得 5 碎片。
+3. 调用 Trials.restore() 恢复设置，loot 已重新开启，Kits.look(0).missing 仍列出火系白色核心。切换本身不会拆装备，实际损失发生在确认分解时。
+
+**根因与修复范围**
+[Runes.guard](https://github.com/RHCloud1/ElementStorm/blob/3f39c6b/www/src/systems/runes.js#L94) 只在 Trials.picked() 包含 loot 时检查 d.kits。保护应随已保存的实例引用生效，与界面开关无关。统一检查批量候选、预览及最终分解，避免旧列表绕过保护。关闭功能不清空搭配，不自动补发已丢物品。需要移除引用时沿用明确确认流程。
+
+**验收**
+- 修改 tools/test/check-loot.mjs 中把 K.off === null 当成正确结果的断言。覆盖推荐试玩、原版规则、手动关、重启、恢复设置。被引用物品不进批量候选，直接传 ID 也拆不掉，碎片不增加，恢复后仍能穿回同一实例。
+- 两套共用同一枚时，删除其中一套仍受保护。最后一个引用明确解除后按原有锁定和装备规则处理。无 kits 的旧档和普通未引用物品保持原行为。
+- 跑 check-loot、check-runes、check-trials，补一次真实界面点击路径。只处理这项物品安全问题，融合机制、掉率和风暴美术不在本单范围。
+
+#### 第二轮试玩与回归 · [逐项验收](docs/design-v3/PLAYTEST-2.md)
 
 T-103～130 已随 [v0.1.20](https://github.com/RHCloud1/ElementStorm/releases/tag/v0.1.20) 发布，试验开关在测试版，未进 main。先从最新 demo 新开 feat/v3-playtest，按顺序执行，认领和回报以 demo 为准。先交一版能顺畅试玩的分支。本轮不另打包。13 组仅认可美术，玩法未定，暂缓数值调整。
 
