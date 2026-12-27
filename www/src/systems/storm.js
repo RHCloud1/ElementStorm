@@ -279,6 +279,7 @@ export class Storm {
     if (left === undefined) {
       this.log.starts.push({ t: Math.round(this.gs.run.time), el: o.el, tier: o.tier });
       this.say(`${cfg.name} · ${dur} 秒`);
+      if (this.gs.replay) this.gs.replay.mark('storm', `${cfg.name}（${dur} 秒）`);
     }
     this.act.def.start(this, this.act, o);
     this.art.begin(this.act);

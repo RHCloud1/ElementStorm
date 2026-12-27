@@ -64,6 +64,7 @@ import { Clarity } from '../systems/clarity.js';
 import { Land } from '../systems/land.js';
 import { Storm } from '../systems/storm.js';
 import { Quiz } from '../systems/quiz.js';
+import { Replay } from '../systems/replay.js';
 import { QUIZ } from '../config/quiz.js';
 import { bestPart, whyDown } from '../systems/explain.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
@@ -229,6 +230,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
+    this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
     this.combat.onKill((e) => this.bosses.onKill(e)); // 精英/Boss 掉落
     // 金币掉落：普通怪小概率 1 枚，精英一把，Boss 一大把
@@ -347,6 +349,7 @@ export class GameScene extends Phaser.Scene {
     this.updateAmbient(dt);
     if (run.clearCd > 0) run.clearCd -= dt;
     this.sweep.update();
+    this.replay.update();
     if (this.training) this.training.update(dt);
     if (this.quiz) { this.quiz.update(dt); if (run.over) return; } // 这一步过了 / 没过：已经进结算
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
@@ -755,6 +758,7 @@ export class GameScene extends Phaser.Scene {
         best: !this.trial && Trials.on(run, 'why') ? bestPart(this) : null, // 战后一句话（T-129 试验）
         why: !victory && (this.quiz || (!this.trial && Trials.on(run, 'why'))) ? whyDown(this) : null,
         book: !this.trial && !this.quiz && Trials.on(run, 'book') ? Book.from(this) : null, // 收藏构筑（ES-BOOK-01 试验）
+        replay: !this.trial && !this.quiz ? this.replay.build() : null, // 复盘（ES-REPLAY-01 试验）
         hasNext: victory && !this.daily && !this.quiz, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,

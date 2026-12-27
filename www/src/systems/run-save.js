@@ -74,6 +74,7 @@ export function snapshot(gs) {
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
     potions: gs.potions ? gs.potions.saveState() : undefined, // 技能点（ES-POTION-01）：存着几点、换过几次属性；旧快照没有 = 还没开始攒
     storm: gs.storm ? gs.storm.saveState() : undefined, // 元素风暴（ES-STORM-01）：没打开试验 = 没有
+    replay: gs.replay ? gs.replay.saveState() : undefined, // 复盘的各段（ES-REPLAY-01）：没打开试验 = 没有
     land: gs.land ? gs.land.saveState() : undefined, // 主线的草丛 / 水洼（ES-LAND-01）
     encounters: gs.encounters ? gs.encounters.saveState() : undefined, // 随机事件（ES-EVENT-01）：共鸣额外点、诅咒；旧快照没有 = 无
     character: gs.character ? gs.character.id : undefined, // 角色（ES-CHAR-01），旧快照没有 = 漫游者 / 当前选择
@@ -227,6 +228,7 @@ export function restore(gs, snap) {
   if (gs.potions) gs.potions.loadState(snap.potions); // 在 recalcPlayer 之前，换来的属性才算得进去
   if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）
   if (gs.storm) gs.storm.loadState(snap.storm); // 元素风暴（ES-STORM-01）：要在共鸣额外点和技能都恢复以后
+  if (gs.replay) gs.replay.loadState(snap.replay);
   if (gs.land) gs.land.loadState(snap.land); // 主线的草丛 / 水洼（ES-LAND-01）
   if (gs.pickups) gs.pickups.loadChests(snap.chests);
   gs.upgrades.recalcPlayer();

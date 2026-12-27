@@ -108,6 +108,7 @@ window.__esBack = () => {
     sm.getScene('LevelUp').back(); // 底部面板逐层返回（T-081）；手牌上不做事（必须选或跳过）
     return true;
   }
+  if (on('GameOver') && sm.getScene('GameOver').replayView) { sm.getScene('GameOver').replayView.close(); return true; } // 复盘页盖在上面：先关它
   if (on('GameOver')) return true; // 必须在界面里选
   if (on('Game')) { sm.getScene('Hud').openPause(); return true; }
   // 局外各页：先关弹窗，再回进来的那一页（ES-HUB-01）

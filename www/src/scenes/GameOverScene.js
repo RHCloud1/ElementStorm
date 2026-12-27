@@ -3,6 +3,7 @@
 // 启动参数：{ victory, time, kills, level, gold, stage, reward, hasNext, reviveCost, wallet, onRevive(), onRestart(), onNext(), onMenu() }
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Weekly } from '../systems/weekly.js';
+import { openReplay } from './replay-view.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -240,6 +241,7 @@ export class GameOverScene extends Phaser.Scene {
     });
 
     // 本局战报（右上角）：技能输出、反应、受到的伤害、形态数据（设计指导 §4："回路先手击中近敌 12 次"这类可核查的数字）
+    this.replayView = this.replayButton = null; // 场景重开复用实例
     if (data.report) {
       const rb2 = this.add.text(GAME_WIDTH - 24, 40, '本局战报 ›', {
         fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.uiAccent,
@@ -247,6 +249,11 @@ export class GameOverScene extends Phaser.Scene {
       }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
       rb2.on('pointerup', () => { if (this.time.now - openedAt >= 400) this.openReport(data.report); });
       this.reportButton = rb2;
+      if (data.replay) { // 复盘（ES-REPLAY-01 试验）：战报下面
+        const vb = this.add.text(GAME_WIDTH - 24, 96, '复盘 ›', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold, backgroundColor: CSS.void, padding: { x: 16, y: 8 } }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+        vb.on('pointerup', () => { if (this.time.now - openedAt >= 400 && !this.replayView) openReplay(this, data.replay); });
+        this.replayButton = vb;
+      }
     }
 
     // 收藏构筑（ES-BOOK-01 试验，左上角）：记下来以后在 图鉴 → 收藏 里选一套，下一局打 ★
