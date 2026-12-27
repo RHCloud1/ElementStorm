@@ -15,6 +15,8 @@ import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Farm } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
+import { Research } from '../systems/research.js';
+import { Trials } from '../systems/trials.js';
 import { Quests } from '../systems/quests.js';
 import { Settings } from '../systems/settings.js';
 import { Sound } from '../systems/sound.js';
@@ -25,7 +27,7 @@ import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { questPanel } from './quest-panel.js';
-import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel } from './hub-panels.js';
+import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, closeOut, redDot, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -79,6 +81,8 @@ export class MenuScene extends Phaser.Scene {
   // 到了主界面（标题收起以后）：账号的提醒、打开游戏后的第一次同步都从这里开始；quiet = 已经有别的弹窗，这次不弹
   arrive(quiet = false) {
     this.showNote();
+    const gifts = Research.claim(); // 研究奖励（T-128，试验）：等级早就到了的补发一次
+    if (gifts.length) toast(this, `研究奖励：${gifts.slice(0, 2).map((g) => g.text).join('、')}${gifts.length > 2 ? ` 等 ${gifts.length} 项` : ''}（图鉴 · 研究）`);
     if (!quiet) AccountPanel.arrive();
     Cloud.arrive();
   }
@@ -310,11 +314,21 @@ export class MenuScene extends Phaser.Scene {
   }
 
   // 训练场（ES-TRAIN-01）：不耗能量、不写存档，进行中的一局照样留着，所以不用确认。场地 = 主界面选中的那一关
-  startTraining() {
+  startTraining(free = false) {
     if (this.picked) return false;
+    if (!free && Trials.picked().includes('quiz')) { this.openPanel(quizPanel); return false; } // 三道试炼（T-129 试验）：先选练什么
     this.picked = true;
     Sound.play('pick');
     this.scene.start('Game', { stage: Math.min(this.sel, Save.unlocked), main: equippedMain(Save), training: true });
+    return true;
+  }
+
+  // 试炼题（ES-QUIZ-01）：和训练场一样不耗能量、不动进行中的一局
+  startQuiz(id) {
+    if (this.picked) return false;
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { quiz: id });
     return true;
   }
 

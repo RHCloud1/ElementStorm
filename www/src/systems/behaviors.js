@@ -220,6 +220,7 @@ export class Behaviors {
       s.vy = Math.sin(a) * b.speed;
       s.life = SHOT_LIFE;
       s.damage = b.damage * scale;
+      s.from = e.def.name;
       s.radius = b.radius;
       s.glow.setVisible(true).setTint(b.color).setScale((b.radius * 4) / 128).setAlpha(0.85);
       s.core.setVisible(true).setTint(b.core).setScale((b.radius * 1.6) / 128).setAlpha(1);
@@ -231,7 +232,7 @@ export class Behaviors {
     const p = this.player;
     const scale = e.damage / e.def.damage;
     const c = this.combat;
-    if (p.alive && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (b.radius + p.radius) ** 2) p.takeDamage(b.damage * scale, 'shot');
+    if (p.alive && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < (b.radius + p.radius) ** 2) p.takeDamage(b.damage * scale, 'shot', `${e.def.name}自爆`);
     c.flash(e.x, e.y, b.radius * 2.4, HEX.eyeMagma, 0.9, 300);
     c.shockwave(e.x, e.y, b.radius, HEX.fire);
     c.burst(e.x, e.y, HEX.fireCore, 12, 'ember', { speed: 260, life: 420, scale: 1 });
@@ -286,7 +287,7 @@ export class Behaviors {
       s.core.setPosition(s.x, s.y);
       let done = s.life <= 0;
       if (!done && p.alive && (p.x - s.x) ** 2 + (p.y - s.y) ** 2 < (s.radius + p.radius) ** 2) {
-        p.takeDamage(s.damage, 'shot');
+        p.takeDamage(s.damage, 'shot', s.from);
         done = true;
       }
       if (done) {

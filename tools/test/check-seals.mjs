@@ -49,7 +49,7 @@ try {
   });
   { const o = R.book; A(o.first === 'thunder,ice' && o.again === 0 && o.same && o.known === 'thunder,ice' && o.can === 'no,ok,ok,no,no' && o.a && o.cost === 60 && !o.twice && o.cost2 === 60 && o.lines === 'dmg,card,main' && o.worth === 3 && o.still === 'xp,card,main' && o.off && o.back === 'xp,trait,card,main' && o.refund === 60 && !o.blue && !o.poor && o.left === 10, `图鉴 / 工坊 ${JSON.stringify(o)}`); }
   // 界面：图鉴、详情、刻上
-  await page.evaluate(() => { const sc = window.__ES.scene; sc.stop('Hud'); sc.getScenes(true)[0].scene.start('Rune', { stage: 2 }); });
+  await page.evaluate(() => { const sc = window.__ES.scene; sc.stop('Hud'); sc.getScene('Game').scene.start('Rune', { stage: 2 }); });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Rune'); return s.sys.isActive() && s.sealBtn && s.cells; }, null, { timeout: 15000, polling: 50 });
   await page.evaluate(() => window.__ES.scene.getScene('Rune').openSeals()); await S.shot('seal-book');
   R.ui = await page.evaluate(async () => { const s = window.__ES.scene.getScene('Rune'), { Runes } = await import('./src/systems/runes.js'), o = { book: s.sealBox.rows.map((r) => r.known).join() }; s.closeSeal(); s.open(Runes.get(3)); o.row = [s.detail.sealRow.state, s.detail.lines.filter(Boolean).length].join(); return o; });

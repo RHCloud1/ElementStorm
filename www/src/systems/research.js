@@ -13,7 +13,8 @@
  * @completed pending
  */
 import { Save } from './save.js';
-import { RESEARCH_ELEMENTS, RESEARCH_XP, RESEARCH_UNLOCKS } from '../config/research.js';
+import { RESEARCH_ELEMENTS, RESEARCH_XP, RESEARCH_UNLOCKS, RESEARCH_GIFTS } from '../config/research.js';
+import { Trials } from './trials.js';
 import { setRouteUnlock } from '../config/mains.js';
 
 export const Research = {
@@ -47,6 +48,41 @@ export const Research = {
       for (const u of list) if (u.route === routeId && this.level(el) >= u.lv) return true;
     }
     return false;
+  },
+  /**
+   * 3 / 6 / 9 级的研究奖励（T-128，试验 study）。state：got 已经给了 / ready 等级到了还没登记 / locked 等级不够 / todo 这个还没做
+   * @module M11
+   * @feature ES-LAB-02
+   * @owner Claude（主要开发者，直接推 main；设计 Codex 第 12 章）
+   * @status REVIEW
+   * @contract 没做的永远是 todo，不登记也不提示；等级早就到了的只补一次，重复调用不再给；没打开试验 = 不登记、不拦遗物
+   * @depends M01/config.research RESEARCH_GIFTS, M08/trials, M12/RelicSystem.vowPlan
+   * @verify tools/test/check-study-gifts.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  gifts(el) {
+    const got = this.data().got || {}, lv = this.level(el);
+    return RESEARCH_GIFTS[el].map((g) => ({ ...g, state: !g.made ? 'todo' : got[`${el}.${g.id}`] ? 'got' : lv >= g.lv ? 'ready' : 'locked' }));
+  },
+  // 登记到了等级、做好了的奖励，返回这次新给的 [{ el, text }]
+  claim() {
+    if (!Trials.picked().includes('study')) return [];
+    const out = [], d = this.data();
+    for (const el of RESEARCH_ELEMENTS) {
+      for (const g of this.gifts(el)) {
+        if (g.state !== 'ready') continue;
+        (d.got || (d.got = {}))[`${el}.${g.id}`] = 1;
+        out.push({ el, text: g.text });
+      }
+    }
+    if (out.length) Save.markDirty();
+    return out;
+  },
+  // 这件遗物现在能不能出：不是研究奖励的不管；是的话看等级（等级只涨不跌，不用先登记）
+  relicOpen(id) {
+    for (const [el, list] of Object.entries(RESEARCH_GIFTS)) for (const g of list) if (g.relic === id) return this.level(el) >= g.lv;
+    return true;
   },
   // gains：{ 元素: 增加的经验 } → 返回 [{ el, gain, from, to, unlocks: [text] }]（只列有增加的）
   grant(gains) {

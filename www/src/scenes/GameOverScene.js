@@ -26,6 +26,8 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data) {
     this.endlessButton = null; // 场景重开复用实例
+    this.quizInfo = this.bestLine = this.whyLine = null;
+    if (data.quiz) { this.quizPage(data); return; }
     const cx = GAME_WIDTH / 2;
     Sound.play(data.victory ? 'victory' : 'defeat');
     const accent = data.victory ? HEX.uiAccent : HEX.hp;
@@ -51,6 +53,14 @@ export class GameOverScene extends Phaser.Scene {
       const conds = STAR_RULES.map((r, i) => `${r.name}${i < st ? ' ✓' : ' ✗'}`).join('　');
       this.add.text(cx, 272, conds + (data.reward.starsNew ? '　· 新纪录' : ''), { fontFamily: FONT, fontSize: '21px', color: CSS.uiDim }).setOrigin(0.5);
     }
+
+    // 战后一句话（T-129 试验）：没有数得准的就不写，不留空行
+    const notes = [data.why, data.best].filter(Boolean);
+    notes.forEach((str, i) => {
+      const t = this.add.text(cx, 434 - (notes.length - 1 - i) * 28, str, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: str === data.why ? '#ffb7a8' : '#ffe2a0' }).setOrigin(0.5);
+      fit(t, 660);
+      if (str === data.why) this.whyLine = t; else this.bestLine = t;
+    });
 
     // 数据面板
     const panelY = 610;
@@ -247,6 +257,21 @@ export class GameOverScene extends Phaser.Scene {
       y2 += 96;
     }
     if (data.onMenu) this.smallButton(cx, y2, '主菜单', () => data.onMenu(), openedAt);
+  }
+
+  // 试炼题（ES-QUIZ-01）：过没过、为什么、最快用时，再来一次
+  quizPage(data) {
+    const q = data.quiz, cx = GAME_WIDTH / 2, openedAt = this.time.now, one = (y, str, size, color, bold) => { const t = this.add.text(cx, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color, align: 'center', lineSpacing: 8 }).setOrigin(0.5).setWordWrapWidth(620, true); return t; };
+    this.quizInfo = q; // 测试脚本读取
+    Sound.play(q.won ? 'victory' : 'defeat');
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.86).setOrigin(0, 0).setInteractive();
+    one(330, `试炼 · ${q.name}`, 28, CSS.uiDim);
+    one(410, q.won ? '过 了 ！' : '没 过', 66, q.won ? CSS.uiAccent : CSS.hp, true).setPadding(24);
+    one(520, q.line, 27, CSS.uiText, true);
+    if (data.why) this.whyLine = one(600, data.why, 23, '#ffb7a8', true);
+    one(690, q.won ? (q.record ? '新纪录' : `最快 ${q.best} 秒`) : q.how, 23, q.won ? CSS.gold : '#cfe0ff');
+    this.smallButton(cx, 850, '再来一次', () => data.onRestart(), openedAt);
+    this.smallButton(cx, 950, '返回主界面', () => data.onMenu(), openedAt);
   }
 
   // 碎片这一行写什么（ES-FARM-01）：通关写拿到多少；没通关写带不走、免费次数还在；没有碎片的模式不写

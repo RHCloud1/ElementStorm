@@ -7,6 +7,7 @@ import { Sound } from '../systems/sound.js';
 import { CODEX_CATS } from '../config/codex.js';
 import { Codex } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
+import { Trials } from '../systems/trials.js';
 import { RESEARCH_ELEMENTS } from '../config/research.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { pageBackdrop, goldTitle } from './hub-kit.js';
@@ -64,6 +65,12 @@ export class CodexScene extends Phaser.Scene {
       const nx = Research.nextOf(el);
       const un = Research.unlocksOf(el);
       const pending = un.find((u) => !u.done);
+      if (Trials.picked().includes('study')) { // 研究奖励（T-128，试验）
+        const word = { got: '✓', ready: '✓', locked: '', todo: '（还没做）' }, by = {};
+        for (const g of Research.gifts(el)) (by[g.lv] = by[g.lv] || []).push(g.text + word[g.state]);
+        return { title: `${(ELEMENTS[el] || MAIN_ELEMENTS[el]).name} · 研究 Lv${lv}`, found: true, hint: nx ? `经验 ${k(Research.xp(el))} / ${k(nx.at)}` : `经验 ${k(Research.xp(el))}（满级）`,
+          sub: Object.entries(by).map(([n, list]) => `Lv${n} ${list.join('、')}`).join('　') };
+      }
       const done = un.filter((u) => u.done).map((u) => u.text);
       return {
         title: `${(ELEMENTS[el] || MAIN_ELEMENTS[el]).name} · 研究 Lv${lv}`, found: true,

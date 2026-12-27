@@ -25,6 +25,7 @@ import { RUN_CAPS } from '../config/upgrades.js';
 import { WEAPONS } from '../config/weapons.js';
 import { planFor } from './plan.js';
 import { Trials } from './trials.js';
+import { Research } from './research.js';
 
 const PRISM_ELEMENTS = Object.keys(ELEMENTS);
 
@@ -78,6 +79,7 @@ export class RelicSystem {
   vowPlan(id) {
     const u = this.upgrades, run = u.run, d = RELICS[id];
     if (!Trials.on(run, d.trial) || run.endless || u.old || this.caps) return null;
+    if (Trials.on(run, 'study') && !Research.relicOpen(id)) return null; // 研究奖励（T-128）：研究等级到了才出
     return planFor(u, { ...RUN_CAPS.stage, ...d.caps });
   }
 

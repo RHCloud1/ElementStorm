@@ -29,6 +29,7 @@ export class Player {
     this.stats = { ...PLAYER_BASE };
     this.hp = this.stats.maxHp;
     this.invuln = 0;
+    this.hurtLog = []; // 最近挨的几下 { t, n, kind, from }（结算说明用）
     this.contactDR = 0;  // 碰撞（接触）伤害减免比例，由 土 · 岩盾 设置（0～1）
     this.ward = null;    // 元素护体 { dr, regen }（ES-WARD-01，systems/ward.js）：站着不动、身上元素多时少受伤、慢慢回血
     this.alive = true;
@@ -152,7 +153,7 @@ export class Player {
 
   // 返回是否真的受到了伤害。kind：contact 碰撞 / shot 弹幕 / skill Boss 技能（砸地、毒池）/ other——
   // 分开记进 this.taken（设计指导 §6：分开统计弹伤与碰撞伤，避免误判岩盾）
-  takeDamage(amount, kind = 'other') {
+  takeDamage(amount, kind = 'other', from = null) {
     if (!this.alive || this.invuln > 0 || this.shieldT > 0) return false;
     amount *= this.stats.takenMul * (this.ward ? 1 - this.ward.dr : 1);
     if (this.actGuard && (amount = this.actGuard(amount, kind)) <= 0) return false; // 主角按钮：火甲挡碰撞、反震减伤（systems/main-actives.js）
@@ -170,6 +171,8 @@ export class Player {
     const t = this.taken || (this.taken = { contact: 0, shot: 0, skill: 0, other: 0, hits: 0 });
     t[kind] = (t[kind] || 0) + Math.min(amount, Math.max(0, this.hp));
     t.hits++;
+    this.hurtLog.push({ t: this.scene.run ? this.scene.run.time : 0, n: Math.min(amount, Math.max(0, this.hp)), kind, from }); // 最近挨的几下（T-129 结算说明，只记不改）
+    if (this.hurtLog.length > 40) this.hurtLog.shift();
     this.hp -= amount;
     const bus = this.scene.bus;
     if (bus && bus.has('hurt')) bus.emit('hurt', { amount, kind, hp: Math.max(0, this.hp) });

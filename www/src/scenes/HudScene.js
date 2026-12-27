@@ -320,11 +320,12 @@ export class HudScene extends Phaser.Scene {
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
     for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
     // T-024B：关名在时钟下面 (360,65)
-    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.solo ? '无尽挑战' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关 · ${st.title}`, {
+    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.quiz ? `试炼 · ${st.quiz}` : st.solo ? '无尽挑战' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关 · ${st.title}`, {
       fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd',
     }).setOrigin(0.5).setStroke(CSS.void, 2);
     fitText(this.stageName, 260);
     if (this.gs.run.time > 3) return; // 继续上一局时不再弹横幅
+    if (this.gs.quiz) { this.quizBanner(this.gs.quiz.def); return; }
     const y = GAME_HEIGHT * 0.3;
     const accent = '#' + st.accent.toString(16).padStart(6, '0');
     const banner = this.add.container(0, 0);
@@ -353,6 +354,14 @@ export class HudScene extends Phaser.Scene {
     this.banner = banner;
     this.tweens.add({ targets: banner, alpha: 1, duration: 400 });
     this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 3600, onComplete: () => { banner.destroy(); if (this.banner === banner) this.banner = null; } });
+  }
+
+  // 试炼题（ES-QUIZ-01）：开头写题目和做法
+  quizBanner(q) {
+    const y = GAME_HEIGHT * 0.3, one = (dy, str, size, color, bold) => this.add.text(GAME_WIDTH / 2, y + dy, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color, align: 'center', lineSpacing: 6 }).setOrigin(0.5).setStroke(CSS.void, 5).setWordWrapWidth(620, true);
+    const banner = (this.banner = this.add.container(0, 0, [one(0, q.name, 52, CSS.gold, true), one(70, q.task, 25, CSS.uiText, true), one(140, q.how, 22, '#cfe0ff')]).setAlpha(0));
+    this.tweens.add({ targets: banner, alpha: 1, duration: 250 });
+    this.tweens.add({ targets: banner, alpha: 0, duration: 600, delay: 5000, onComplete: () => { banner.destroy(); if (this.banner === banner) this.banner = null; } });
   }
 
   // 训练场（ES-TRAIN-01）：没有经验 → 经验槽和等级牌收起来，那一行改写每秒伤害；不弹关卡横幅（一进来就是技能面板）

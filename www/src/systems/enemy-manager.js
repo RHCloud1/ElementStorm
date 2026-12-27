@@ -426,12 +426,12 @@ export class EnemyManager {
     const p = this.player;
     if (p.alive && p.invuln <= 0) {
       grid.queryCircle(px, py, p.radius, near);
-      let maxDmg = 0;
+      let maxDmg = 0, who = null;
       for (const e of near) {
         if (e.frozen > 0 || e.airborne > 0 || e.stun > 0 || (e.harmlessT > 0 && !e.dashing)) continue; // 冻结、浮空、眩晕、被漩涡吸住的怪不造成伤害（冲刺中不吃「被吸住」的免伤）
-        if (e.damage > maxDmg) maxDmg = e.damage;
+        if (e.damage > maxDmg) { maxDmg = e.damage; who = e; }
       }
-      if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0)) * (p.contactMul ?? 1), 'contact'); // 岩盾：碰撞伤害减免；contactMul：土专精「磐心」岩甲层
+      if (maxDmg > 0) p.takeDamage(maxDmg * (1 - (p.contactDR || 0)) * (p.contactMul ?? 1), 'contact', who.def.name); // 岩盾：碰撞伤害减免；contactMul：土专精「磐心」岩甲层
     }
   }
 

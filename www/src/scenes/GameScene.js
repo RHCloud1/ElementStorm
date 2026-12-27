@@ -59,6 +59,9 @@ import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
 import { Land } from '../systems/land.js';
 import { Storm } from '../systems/storm.js';
+import { Quiz } from '../systems/quiz.js';
+import { QUIZ } from '../config/quiz.js';
+import { bestPart, whyDown } from '../systems/explain.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 
@@ -78,7 +81,9 @@ export class GameScene extends Phaser.Scene {
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
     this.trainArg = !this.resumeSnap && !!(data && data.training); // 训练场（ES-TRAIN-01，systems/training.js）：厚血怪、无敌、没有经验
-    this.trial = this.trainArg || (!this.resumeSnap && !!(data && data.trial)); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
+    this.quizArg = !this.resumeSnap && data && QUIZ[data.quiz] ? data.quiz : null; // 试炼题（ES-QUIZ-01）：固定起手和场地，按试用局处理
+    if (this.quizArg) { this.mainWeapon = QUIZ[this.quizArg].main; this.stageN = QUIZ[this.quizArg].stage; this.charArg = 'wanderer'; }
+    this.trial = this.trainArg || !!this.quizArg || (!this.resumeSnap && !!(data && data.trial)); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
     this.labCfg = DEBUG_PANEL && this.trial && data && data.lab ? data.lab : null; // 实验场（T-089，只在测试版）：场景预设 + 种子 + 配装，systems/lab.js
     // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
     this.solo = this.resumeSnap ? this.resumeSnap.run?.endlessMode === 'solo' : !this.trial && !!(data && data.endless === 'solo');
@@ -105,6 +110,7 @@ export class GameScene extends Phaser.Scene {
     this.stage = stageAt(this.stageN);
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     if (this.trainArg) this.stage = { ...this.stage, training: true };
+    if (this.quizArg) this.stage = { ...this.stage, quiz: QUIZ[this.quizArg].name };
     if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
     // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
     const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
@@ -138,7 +144,7 @@ export class GameScene extends Phaser.Scene {
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
       intel: intel || undefined, // 敌情（ES-INTEL-01）
-      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg), // 试验玩法（ES-TRIAL-01）：开局时定下
+      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg), // 试验玩法（ES-TRIAL-01）：开局时定下
       // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
 
@@ -154,7 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.grid = new SpatialGrid(SPATIAL_CELL);
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
-    this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : Runes.equipped(), Trials.on(this.run, 'seal')); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
+    this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : this.quizArg ? [] : Runes.equipped(), Trials.on(this.run, 'seal')); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
@@ -194,7 +200,7 @@ export class GameScene extends Phaser.Scene {
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
     this.upgrades.autoPickup = !!this.xp.auto; // 磁环不用捡经验 → 不出「磁石」卡、地上不刷磁铁
-    this.talentInfo = this.labCfg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
+    this.talentInfo = this.labCfg || this.quizArg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.quests = this.trial ? null : new QuestTracker(this); // 每日任务 / 成就的计数（ES-QUEST-01）；训练场和试用不算
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
@@ -251,6 +257,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
     if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
     if (!this.labCfg && !this.training) Save.setLast(this.stageN, this.mainWeapon);
+    this.quiz = this.quizArg ? new Quiz(this, this.quizArg) : null;
     this.lab = this.labCfg ? new Lab(this, this.labCfg) : null;
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
@@ -332,6 +339,7 @@ export class GameScene extends Phaser.Scene {
     if (run.clearCd > 0) run.clearCd -= dt;
     this.sweep.update();
     if (this.training) this.training.update(dt);
+    if (this.quiz) { this.quiz.update(dt); if (run.over) return; } // 这一步过了 / 没过：已经进结算
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
     // 镜头紧跟玩家，所以地面偏移直接按玩家坐标算（比读 camera.scrollX 少一帧延迟）
@@ -726,7 +734,10 @@ export class GameScene extends Phaser.Scene {
         stage: this.stage,
         reward: this.reward,
         loot: run.loot, // 没通关时说明碎片带不走（ES-FARM-01）
-        hasNext: victory && !this.daily, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
+        quiz: this.quiz ? this.quiz.result() : null,
+        best: !this.trial && Trials.on(run, 'why') ? bestPart(this) : null, // 战后一句话（T-129 试验）
+        why: !victory && (this.quiz || (!this.trial && Trials.on(run, 'why'))) ? whyDown(this) : null,
+        hasNext: victory && !this.daily && !this.quiz, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
         report: this.battleReport(),
@@ -797,6 +808,7 @@ export class GameScene extends Phaser.Scene {
       if (g > 0) { gains[el] = g; this.researchGiven[el] = v; }
     }
     const res = Research.grant(gains);
+    for (const g of Research.claim()) { const r = res.find((x) => x.el === g.el); if (r) r.unlocks.push(g.text); } // 研究奖励（T-128，试验）
     // 合并到本局记录（复活后第二次结算接着加）
     for (const r of res) {
       const old = this.lastResearch.find((x) => x.el === r.el);
@@ -814,7 +826,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）
