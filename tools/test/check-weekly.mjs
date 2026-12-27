@@ -33,7 +33,7 @@ try {
     const r = (cleared, kills, time) => ({ cleared, kills, time });
     o.rate = [rate(r(true, 10, 400), r(false, 9000, 400)) > 0, rate(r(true, 2000, 400), r(true, 1999, 300)) > 0, rate(r(true, 2000, 390), r(true, 2000, 400)) > 0].join();
     // 分享码
-    const key = Weekly.key(), me = r(true, 2310, 398), code = Weekly.code(key, me), next = Weekly.code('W2099-01-05', me), old = Weekly.code('W2026-12-21' < key ? 'W2026-12-21' : 'W2026-12-14', me);
+    const key = Weekly.key(), me = r(true, 2310, 398), code = Weekly.code(key, me), next = Weekly.code('W2031-01-06', me), old = Weekly.code('W2026-12-21' < key ? 'W2026-12-21' : 'W2026-12-14', me);
     Save.data.weekly = null;
     o.code = code; o.form = /^ES-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code);
     const back = Weekly.read(`我打的 ${code.toLowerCase()} 来比`); o.back = back && back.cleared && back.kills === 2310 && back.time === 398 && back.week === Weekly.no(key);

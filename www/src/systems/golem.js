@@ -69,7 +69,7 @@ export class Golem {
     } else if (this.state === 'rush') {
       if (this.t <= 0) { this.dir.ctx.combat.shockwave(e.x, e.y, e.radius * 2, this.dir.color); this.rest(GOLEM.rest.rush); }
     } else if (this.state === 'rest' && this.t <= 0) {
-      e.lure = null;
+      if (e.lure && e.lure.golem) e.lure = null;
       this.go('walk', GOLEM.gap);
     }
   }

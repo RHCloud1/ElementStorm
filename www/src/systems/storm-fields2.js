@@ -57,7 +57,12 @@ export const FIELDS2 = {
   fire: {
     start(A, a) {
       const s = a.s, c = a.cfg;
-      if (a.fresh) { s.ang = rand() * PI; s.phase = 0; }
+      if (a.fresh) {
+        s.ang = rand() * PI;
+        s.phase = 0;
+        // 定火（变体）：不换地方，主角脚下那道空着。怪都往主角身边挤，脚下要是烧着，站着不动就全烧光了
+        if (c.stay) { const p = A.gs.player, k = this.lane(a, p.x, p.y); while (mod(k + s.phase * 2, c.lanes) !== c.lanes - 1) s.phase++; }
+      }
       s.turn = c.every;
       s.hot = c.warn;   // 从这一刻起才烧（先亮给人看）
       s.next = c.warn;

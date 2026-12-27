@@ -149,9 +149,16 @@ try {
          st.alts = alt ? { [el]: true } : {}; st.test(el, 6); const name = st.act.cfg.name;
         for (let i = 0; i < 19; i++) { T.go(0.5); if (el !== 'poison') continue; const a = i * 2.4; T.C.kill(T.mob(Math.cos(a) * 200, Math.sin(a) * 200)); } // 瘟疫靠死的怪留毒：每半秒死一只
         const v = es.reduce((n, e) => n + Math.min(HP, T.lost(e)), 0); st.finish(); return [name, Math.round(v), es.filter((e) => T.lost(e) > 0).length]; };
-      const a = sum(false), b = sum(true); return { names: [a[0], b[0]].join('/'), raw: [a.slice(1), b.slice(1)].join(' | '), ratio: +(b[1] / Math.max(1, a[1])).toFixed(2) };
+      // 火道的角度每场不一样，一场看不准：火取六场平均
+      const many = (alt) => { const r = [...Array(el === 'fire' ? 6 : 1)].map(() => sum(alt)), avg = (k) => Math.round(r.reduce((n, x) => n + x[k], 0) / r.length); return [r[0][0], avg(1), avg(2)]; };
+      const a = many(false), b = many(true); return { names: [a[0], b[0]].join('/'), raw: [a.slice(1), b.slice(1)].join(' | '), ratio: +(b[1] / Math.max(1, a[1])).toFixed(2) };
     }, el);
   }
+  // 定火：主角脚下那道一定空着，整场不换
+  await begin(1, 'flame');
+  R.stay = await page.evaluate(() => { const { T } = window, { st } = T, o = { under: 0, near: 0, moved: 0 }; st.alts = { fire: true };
+    for (let i = 0; i < 8; i++) { T.clear(); st.test('fire', i % 2 ? 6 : 8); const a = st.act, d = a.def, k = d.lane(a, T.p.x, T.p.y), was = a.s.phase; if (d.lit(a, k)) o.under++; if (d.lit(a, k - 1) || d.lit(a, k + 1)) o.near++; T.go(5); if (a.s.phase !== was) o.moved++; st.finish(); } return [o.under, o.near, o.moved].join(); });
+  A(R.stay === '0,8,0', `定火脚下不烧、旁边有火、不换地方 ${R.stay}`);
   for (const [el, o] of Object.entries(R.alts)) A(o.ratio > 0.55 && o.ratio < 1.8, `变体 ${el} 伤害差太多 ${JSON.stringify(o)}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

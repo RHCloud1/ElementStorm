@@ -28,7 +28,7 @@ export class Rival {
 
   // 不抢了：首领照旧追主角
   drop() {
-    if (this.who) this.who.lure = null;
+    if (this.who && this.who.lure && !this.who.lure.golem) this.who.lure = null;
     this.who = null;
     if (this.A.eye) this.A.eye.rival = null;
   }
@@ -51,9 +51,10 @@ export class Rival {
     const r = o.rival;
     if (r.t > 0) {
       r.t -= dt;
-      if (r.t <= 0) { r.hp = b.hp; b.lure = { x: o.x, y: o.y, s: RIVAL.speed }; }
+      if (r.t <= 0) r.hp = b.hp;
       return false;
     }
+    if (!b.lure) b.lure = { x: o.x, y: o.y, s: RIVAL.speed }; // 石巨人正在出招（systems/golem.js）：等它出完再走
     if (r.hp - b.hp >= b.maxHp * RIVAL.cut || b.stun > 0 || b.frozen > 0 || b.airborne > 0) {
       this.stats.broken++;
       this.drop();
