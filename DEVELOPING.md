@@ -371,7 +371,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `clear` 画面清爽 | `systems/clarity.js` | check-numbers、check-trials |
 | `hunt` 定向刷核心 | `systems/hunt.js` | check-hunt |
 | `grow` 成品成长、觉醒深化 | `config/growth.js`、`weapon-base.js growWith` | check-grow |
-| `land` 草丛和水洼 | `config/land.js`、`systems/land.js`、`terrain.js` 的 rules | check-land |
+| `land` 地上的机关：第 1、2 关草丛和水洼 | `config/land.js`、`systems/land.js`（什么时候放在哪）、`terrain.js` 的 rules | check-land |
+| `land` 第 3～7 关：地缝、冰面、雷柱、孢子、引力井 | `config/land.js` 里带 `more` 的五条、`systems/land-more.js`（`Ground` 继承 `Terrain`）、`enemy-manager.js` 的 `e.iceT` | check-land-more |
 | `vows` 改名额的遗物 | `config/relics.js`、`systems/plan.js`（还凑不凑得齐） | check-vows |
 | `charms` 七件元素遗物 | `config/relics.js`、`systems/relic-acts.js`（效果和什么时候出）、`actives.js` 的 `pay` / `startEcho` | check-charms |
 | `events` 三种地图事件、诅咒宝箱的怪潮（`SIEGE`） | `config/map-events.js`、`systems/map-events.js` | check-map-events |
@@ -396,6 +397,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 - 研究 Lv6 的风暴变体在 `config/storm.js STORM_ALTS`，读风暴的数一律走 `storm.cfg(el)`，别直接读 `STORMS[el]`；Lv9 称号在 `config/research.js TITLES`。
 - 每周风暴和每日挑战走同一条开局路：`gs.daily` 不为空就是其中一种，`gs.daily.week` 才是每周；写名字用 `Weekly.label(键)`。它不带核心、天赋、研修（`studyFair`），新加局外养成时记得也在这里关掉。
+- 会伤主角的地块要在 `Ground.risky(x, y, 留多宽)` 里认出来，机器人靠它躲；首领的新打法同理（`tools/test/lib/run-bot.js` 的 `drawn`），不然量出来的难度是假的。
 - 反应之后带出来的动静（传开、溅开）发 `spread`，`Reactions.tell(n)` 要放在算完伤害以后。
 - 首领要改打法就写一个 driver：简单的照 `systems/boss-moves.js` 继承 `Moves`，写一张时间表 `steps` 就行，`bosses.driver` 在的时候原来的出招不走；手工摆首领的测试要设 `bosses.bossId`，不然 HUD 会报错。
 - 局外的回血倍率用 `player.healMul`，持续掉血用 `player.bleed(数, 来源名)`，不要直接改 `hp`。
