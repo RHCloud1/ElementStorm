@@ -155,7 +155,7 @@ try {
       const w = T.make('ice+void', seq); w.timer = 99; w.time = 10; const b = { x: p.x + 200, y: p.y };
       const shoot = (dx) => { const s = g.behaviors.shots.find((q) => q.life <= 0); Object.assign(s, { x: b.x + dx, y: b.y, vx: 0, vy: 0, life: 9, damage: 1, radius: 5 }); return s; };
       w.shatter(b, 10); let t = 0; for (let i = 0; i < 40; i++) { const s = shoot(100); w.updateFrostHole(0); const ate = s.life <= 0; s.life = 0.001; if (!ate) break; t += 0.05; w.time += 0.05; }
-      w.chillSpots = w.mod('absorbAfter', 0) ? [{ ...b, until: w.time + 1 }] : []; const R = w.mod('absorbR', 390) * p.stats.areaMul, near = shoot(R - 5), far = shoot(R + 5); w.updateFrostHole(0); const edge = [near.life <= 0, far.life <= 0]; near.life = far.life = 0.001;
+      w.chillSpots = w.mod('absorbAfter', 0) ? [{ ...b, until: w.time + 1 }] : []; const R = w.mod('absorbR', 390) * p.stats.areaMul, near = shoot(R - 5), far = shoot(R + 5); w.updateFrostHole(0); const edge = [near.life <= 0, far.life <= 0]; near.life = far.life = 0.001; w.hole.R = 200;
       return { after: r1(t), R, edge: edge.join(), pull: r1(w.hole.force({ def: {}, elite: true }, 0) || 0) };
     });
     // 毒水：潭留多久、毒浪冲多远
@@ -167,7 +167,7 @@ try {
     });
     // 光暗：照久了能到几倍；边上的怪一秒被拉多少
     o['light+void'] = three('light+void', (seq) => {
-      const w = T.make('light+void', seq), t = T.mob(200, 0), side = T.mob(120, 100), wide = T.mob(100, 100 + 40); T.go(0.05); const y0 = side.y, z0 = wide.y; T.go(0.3); const pull = y0 - side.y, pw = z0 - wide.y; T.go(14);
+      const w = T.make('light+void', seq), t = T.mob(200, 0, { elite: true }), side = T.mob(120, 100), wide = T.mob(100, 100 + 75); side._laserLock = wide._laserLock = true; /* 光束只照正前方那只 */ T.go(0.05); const y0 = side.y, z0 = wide.y; T.go(0.3); const pull = y0 - side.y, pw = z0 - wide.y; T.go(14);
       return { ramp: r1(Math.max(...w.beams.map((b) => b.ramp || 0))), pull: r1(pull), wide: r1(pw) };
     });
     return o;
