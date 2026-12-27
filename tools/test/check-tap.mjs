@@ -266,7 +266,9 @@ try {
       const ex = t.r || t.w / 2, ey = t.r || t.h / 2;
       const own = (dx, dy) => !!b.input.hitAreaCallback(b.input.hitArea, dx + b.width / 2, dy + b.height / 2);
       const pts = [[ex - 1, 0, true], [ex + 1, 0, false], [0, -(ey - 1), true], [0, -(ey + 1), false]];
-      const bad = pts.filter(([dx, dy, want]) => h.hitButton(b.x + dx, b.y + dy) !== (want && b.visible) || own(dx, dy) !== want);
+      // 圆外一点要是正好落在隔壁按钮里（测试版的两个按钮贴着，T-137 放大热区后），那一点归隔壁，也不归摇杆
+      const next = (dx, dy) => h.tapButtons.some((o) => o !== t && o.btn.visible && o.btn.input.hitAreaCallback(o.btn.input.hitArea, b.x + dx - o.btn.x + o.btn.width / 2, b.y + dy - o.btn.y + o.btn.height / 2));
+      const bad = pts.filter(([dx, dy, want]) => h.hitButton(b.x + dx, b.y + dy) !== ((want && b.visible) || next(dx, dy)) || own(dx, dy) !== want || (want && next(dx, dy)));
       return { x: b.x, y: b.y, r: t.r, w: t.w, h: t.h, visible: b.visible, bad };
     });
   });
