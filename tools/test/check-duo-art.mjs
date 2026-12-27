@@ -143,8 +143,17 @@ try {
     return o;
   });
   await page.waitForFunction(() => window.__ES.textures.exists('frost-heart'), null, { timeout: 15000, polling: 50 }).catch(() => {});
-  R.heat.after = await page.evaluate(() => { const tx = window.__ES.textures, o = [tx.exists('frost-heart'), tx.exists('umbra-heart'), window.__ES.scene.getScene('LevelUp').sys.isActive()]; window.__ES.scene.stop('LevelUp'); return o; });
-  A(R.heat.card && !R.heat.before && R.heat.after.join() === 'true,false,true', `选卡时先上好色，只做用得到的那张 ${JSON.stringify(R.heat)}`);
+  // 重抽以后才出现的那张也要先做好（冥焰）
+  R.heat.after = await page.evaluate(() => {
+    const tx = window.__ES.textures, L = window.__ES.scene.getScene('LevelUp'), { g, wipe } = window.T, o = [tx.exists('frost-heart'), tx.exists('umbra-heart'), L.sys.isActive()];
+    wipe(); for (const id of ['flame', 'voidorb']) { g.weapons.add(id); g.weapons.owned.get(id).level = 5; }
+    const c = g.upgrades.candidates().find((x) => x.kind === 'fusion' && x.fusion.key === 'fire+void');
+    if (c) { L.choices = [c]; L.renderHand(); }
+    return [...o, !!c];
+  });
+  await page.waitForFunction(() => window.__ES.textures.exists('umbra-heart'), null, { timeout: 15000, polling: 50 }).catch(() => {});
+  R.heat.rolled = await page.evaluate(() => { const ok = window.__ES.textures.exists('umbra-heart'); window.__ES.scene.stop('LevelUp'); return ok; });
+  A(R.heat.card && !R.heat.before && R.heat.after.join() === 'true,false,true,true' && R.heat.rolled, `选卡时先上好色，只做用得到的那张 ${JSON.stringify(R.heat)}`);
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.scene.start('Menu'); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000, polling: 50 });
   R.after = await texCount();

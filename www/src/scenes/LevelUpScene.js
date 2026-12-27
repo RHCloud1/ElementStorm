@@ -141,7 +141,6 @@ export class LevelUpScene extends Phaser.Scene {
     this.views = new WeakMap(); // 选项 → 卡面文字（不往选项对象上写字段）
     const gs = this.scene.get('Game');
     this.gs = gs && gs.weapons ? gs : null;
-    this.warmFire();
     this.capInfo = gs && gs.upgrades && gs.upgrades.capText ? gs.upgrades.capText() : null;
     const safe = safeInsets(this.game);
     this.topDy = safeShift(safe.top, SAFE_RESERVE.top);
@@ -628,6 +627,7 @@ export class LevelUpScene extends Phaser.Scene {
   }
 
   renderHand() {
+    this.warmFire(); // 重抽、排除、撤销以后才出现的融合卡也算
     this.closeSheet();
     this.clearHand();
     this.freshLayer();
