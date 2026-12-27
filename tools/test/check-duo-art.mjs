@@ -103,7 +103,7 @@ try {
       await start();
       run.push(await page.evaluate(({ key, off }) => {
         const { T } = window; if (off) T.trio.draw = () => {};
-        const from = { x: T.p.x, y: T.p.y, cam: [T.g.cameras.main.scrollX, T.g.cameras.main.scrollY].map(Math.round).join() }; T.p.sprite.setPosition(360, 640); T.Rng.seed(77); T.g.run.time = 30; // 停下来之前跑过几帧每次不一样，先对齐
+        const from = { x: T.p.x, y: T.p.y, cam: [T.g.cameras.main.scrollX, T.g.cameras.main.scrollY].map(Math.round).join() }; T.p.sprite.setPosition(360, 640); T.Rng.seed(77); T.g.run.time = 30; T.g.enemies.frameNo = T.g.combat.frame = 0; // 停下来之前跑过几帧每次不一样，先对齐；镜头外的怪隔帧才互相推开，单双数也要对上
         const w = T.fuse(key), m = T.mobs(); T.go(3, true);
         return { hp: m.map((e) => Math.round(e.maxHp - e.hp)).join(), at: m.map((e) => `${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(' '), hit: m.some((e) => e.hp < e.maxHp), name: w.fusion.name, from };
       }, { key, off }));
