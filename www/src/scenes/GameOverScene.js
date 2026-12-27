@@ -20,6 +20,8 @@ import { fit, toast } from './hub-kit.js';
 import { Book, BOOK_MAX } from '../systems/book.js';
 import { CALAMITY } from '../config/calamity.js';
 import { touchPad } from './touch-pad.js';
+import { lootOn, best } from '../systems/loot-plan.js';
+import { bestBox } from './loot-view.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -30,7 +32,7 @@ export class GameOverScene extends Phaser.Scene {
 
   create(data) {
     this.endlessButton = this.bookButton = null; // 场景重开复用实例
-    this.quizInfo = this.bestLine = this.whyLine = null;
+    this.quizInfo = this.bestLine = this.whyLine = this.lootBox = this.tierLine = null;
     if (data.quiz) { this.quizPage(data); return; }
     const cx = GAME_WIDTH / 2;
     Sound.play(data.victory ? 'victory' : 'defeat');
@@ -175,6 +177,12 @@ export class GameOverScene extends Phaser.Scene {
         this.endlessLine.on('pointerup', () => this.toggleFirsts(en.firsts));
       }
     } else { this.endlessLine = null; this.endlessSummary = null; }
+    // 到了第几档、下一档要什么（ES-LOOT-01 试验，T-145）：没配奖励的档不写
+    const nt = this.endlessLine && lootOn() ? en.next : null;
+    if (nt && nt.text) {
+      this.tierLine = this.add.text(cx, panelY + 260, `${nt.k > 1 ? `到了 ${nt.at - nt.every} 分钟档 · ` : ''}再坚持 ${formatTime(nt.left)} 到 ${nt.at} 分钟：${nt.text}`, { fontFamily: FONT, fontSize: '20px', color: '#c9d6ee' }).setOrigin(0.5);
+      fit(this.tierLine, 680);
+    }
     // T-013：扣过能量的主线局战败，离开本页（不再复活）时返还
     const er = data.energyRefund;
     const erText = er == null ? null
@@ -284,6 +292,13 @@ export class GameOverScene extends Phaser.Scene {
       y2 += 96;
     }
     if (data.onMenu) this.smallButton(cx, y2, '主菜单', () => data.onMenu(), openedAt);
+
+    // 战后只看一枚（ES-LOOT-01 试验，T-141）：核心早就入账了，这里只是拿出来看。通关后接着打无尽，再结算时不重复弹
+    const won = data.victory && !data.trial && lootOn() ? data.reward && data.reward.loot : null, top1 = won && !won.shown ? best(won) : null;
+    if (top1) {
+      won.shown = true;
+      this.time.delayedCall(700, () => { this.lootBox = bestBox(this, top1, { onClose: () => { this.lootBox = null; } }); });
+    }
   }
 
   // 试炼题（ES-QUIZ-01）：过没过、为什么、最快用时，再来一次

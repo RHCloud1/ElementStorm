@@ -33,7 +33,7 @@ import { heroTex } from '../systems/hero-art.js';
 import { CharacterSystem } from '../systems/character.js';
 import { equippedChar } from '../config/characters.js';
 import { PerfMonitor } from '../systems/perf.js';
-import { ENDLESS, FIRSTS } from '../config/endless.js';
+import { ENDLESS, FIRSTS, TIER_EVERY } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EndlessPressure } from '../systems/endless-pressure.js';
 import { EndlessShift } from '../systems/endless-shift.js';
@@ -642,9 +642,15 @@ export class GameScene extends Phaser.Scene {
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
       perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
-      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames(), shifts: this.shift.on ? this.shift.passed : 0 } : null,
+      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames(), next: this.nextTierInfo(), shifts: this.shift.on ? this.shift.passed : 0 } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
+  }
+
+  // 结算页写的「下一档」：第几分钟、还差多少秒、给什么（没配奖励 text 是空的）
+  nextTierInfo() {
+    const t = EndlessRewards.nextTier(this.run);
+    return { k: t.k, at: t.at, every: TIER_EVERY, left: Math.ceil(t.left), text: [EndlessRewards.matText(t.add || {}), t.first && t.first.name].filter(Boolean).join(' · ') };
   }
 
   // 用技能点换基础属性（ES-POTION-01）：HUD 的「强化」打开，和事件 / 遗物同一套卡片；换完一次还有得换就接着开，点「先留着」收起

@@ -51,7 +51,11 @@ export class CodexScene extends Phaser.Scene {
     this.pager = this.add.text(cx, GAME_HEIGHT - 60, '', { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0.5);
     this.btn(140, GAME_HEIGHT - 60, '‹ 上一页', () => this.turn(-1));
     this.btn(GAME_WIDTH - 140, GAME_HEIGHT - 60, '下一页 ›', () => this.turn(1));
-    this.showTab((data && data.tab) || 'reactions');
+    const at = this.registry.get('codex-at'); // 从「去哪刷」定位出去的，回来还在原来那一页（ES-LOOT-01 试验）
+    this.registry.remove('codex-at');
+    this.whereBox = null;
+    this.showTab((data && data.tab) || (at && this.tabTexts[at.tab] ? at.tab : 'reactions'));
+    if (at && at.tab === this.tab && at.page) { this.page = Math.min(at.page, this.pages - 1); this.render(); }
   }
 
   btn(x, y, text, fn, align) {

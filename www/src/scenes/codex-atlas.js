@@ -21,6 +21,8 @@ import { Save } from '../systems/save.js';
 import { Atlas, elInfo } from '../systems/atlas.js';
 import { dialogFrame, closeOut, closeText, darkButton, goldButton, tapper, fit } from './hub-kit.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { lootOn } from '../systems/loot-plan.js';
+import { whereBox } from './loot-view.js';
 
 const DIM = '#aebbd4', LINE = '#dbe4f8';
 
@@ -96,12 +98,29 @@ export function openElement(s, el) {
   tapper(go.setInteractive({ useHandCursor: true }), () => train(s, { main: d.skill, els: [el], goals: [] }));
   f.layer.add(go);
   s.atlasHits.train = go;
-  if (d.quiz && Trials.picked().includes('quiz')) {
-    const q = darkButton(s, cx, h - 116, w - 160, 60, '做这一系的试炼题', { size: 24 });
+  const quiz = d.quiz && Trials.picked().includes('quiz'), farm = lootOn(); // 「去哪刷」（ES-LOOT-01 试验）：看完关掉还回到这一页
+  if (farm) {
+    const b = darkButton(s, quiz ? cx + 132 : cx, h - 116, quiz ? 248 : w - 160, 60, `去哪刷${info.name}核心`, { size: 24 });
+    b.setSize(b.width, 80);
+    tapper(b.setInteractive({ useHandCursor: true }), () => {
+      Sound.play('pick');
+      s.bookBox.destroy();
+      const box = whereBox(s, el, {
+        go: (n) => { s.registry.set('codex-at', { tab: s.tab, page: s.page }); s.registry.set('hub-note', `选好了第 ${n} 关，还没开战`); s.scene.start('Menu', { stage: n }); },
+        onClose: () => { s.bookBox = null; s.whereBox = null; openElement(s, el); },
+      });
+      s.whereBox = box;
+      s.bookBox = { destroy: () => box.layer.destroy(), get active() { return box.layer.active; } };
+    });
+    f.layer.add(b);
+    s.atlasHits.where = b;
+  }
+  if (quiz) {
+    const q = darkButton(s, farm ? cx - 132 : cx, h - 116, farm ? 248 : w - 160, 60, '做这一系的试炼题', { size: 24 });
     tapper(q.setInteractive({ useHandCursor: true }), () => { Sound.play('pick'); s.scene.start('Game', { quiz: d.quiz }); });
     f.layer.add(q);
     s.atlasHits.quiz = q;
-  } else f.say(cx, h - 116, '怪不会伤到你，打多久都行', 20, DIM, { ox: 0.5 });
+  } else if (!farm) f.say(cx, h - 116, '怪不会伤到你，打多久都行', 20, DIM, { ox: 0.5 });
   f.close();
 }
 
