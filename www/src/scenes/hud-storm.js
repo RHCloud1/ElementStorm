@@ -37,7 +37,7 @@ export class StormGauge {
     this.tip = hud.add.text(GAME_WIDTH / 2, this.box.y + 26, '', { ...st, fontSize: '20px', color: '#eaf0ff', lineSpacing: 8, backgroundColor: '#0d1526ee', padding: { x: 18, y: 12 } }).setOrigin(0.5, 0).setDepth(5).setVisible(false);
     this.tipT = 0;
     this.sig = '';
-    hud.bindTap(this.box, { w: W + 40, h: 52 }, () => this.toggle(), this.name);
+    hud.bindTap(this.box, { w: W + 40, h: 80 }, () => this.toggle(), this.name);
   }
 
   toggle() {

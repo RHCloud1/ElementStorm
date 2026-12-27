@@ -19,6 +19,7 @@ import { RES_FRAME } from './SkillBar.js';
 import { fit, toast } from './hub-kit.js';
 import { Book, BOOK_MAX } from '../systems/book.js';
 import { CALAMITY } from '../config/calamity.js';
+import { touchPad } from './touch-pad.js';
 
 const ADD = Phaser.BlendModes.ADD;
 
@@ -248,10 +249,12 @@ export class GameOverScene extends Phaser.Scene {
         backgroundColor: CSS.void, padding: { x: 16, y: 8 },
       }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
       rb2.on('pointerup', () => { if (this.time.now - openedAt >= 400) this.openReport(data.report); });
+      touchPad(rb2, 16, data.replay ? 32 : 24, data.replay ? 4 : 24); // 下面还有「复盘」时往上让
       this.reportButton = rb2;
       if (data.replay) { // 复盘（ES-REPLAY-01 试验）：战报下面
         const vb = this.add.text(GAME_WIDTH - 24, 96, '复盘 ›', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold, backgroundColor: CSS.void, padding: { x: 16, y: 8 } }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
         vb.on('pointerup', () => { if (this.time.now - openedAt >= 400 && !this.replayView) openReplay(this, data.replay); });
+        touchPad(vb, 16, 4, 32);
         this.replayButton = vb;
       }
     }
@@ -259,6 +262,7 @@ export class GameOverScene extends Phaser.Scene {
     // 收藏构筑（ES-BOOK-01 试验，左上角）：记下来以后在 图鉴 → 收藏 里选一套，下一局打 ★
     if (data.book) {
       const bb = this.add.text(24, 40, '☆ 收藏这套', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: CSS.gold, backgroundColor: CSS.void, padding: { x: 16, y: 8 } }).setInteractive({ useHandCursor: true });
+      touchPad(bb, 16, 24);
       bb.on('pointerup', () => {
         if (this.time.now - openedAt < 400) return;
         const r = Book.add(data.book);
@@ -442,7 +446,7 @@ export class GameOverScene extends Phaser.Scene {
     const bg2 = this.add.rectangle(0, 0, 320, 76, HEX.uiPanel, 0.9).setStrokeStyle(2, HEX.uiBorder, 1);
     const l2 = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0.5);
     b2.add([bg2, l2]);
-    b2.setSize(320, 76).setInteractive({ useHandCursor: true });
+    b2.setSize(340, 84).setInteractive({ useHandCursor: true });
     let armed2 = false;
     b2.on('pointerover', () => bg2.setStrokeStyle(2, HEX.uiAccent, 1));
     b2.on('pointerdown', () => { armed2 = true; b2.setScale(0.97); });

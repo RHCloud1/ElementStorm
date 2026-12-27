@@ -8,7 +8,7 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 只读游戏，不改界面
- * @depends config/trials TRIAL_PRESETS, HudScene, LevelUpScene, PauseScene, GameOverScene, systems/safe-area.js, tools/test/lib/sandbox.js
+ * @depends scenes/touch-pad.js, config/trials TRIAL_PRESETS, HudScene, LevelUpScene, PauseScene, GameOverScene, systems/safe-area.js, tools/test/lib/sandbox.js
  * @verify tools/test/check-phone.mjs
  * @evidence pending
  * @completed pending
@@ -40,7 +40,7 @@ const judge = (at, b) => {
     if (q.y + q.h / 2 < b.top || q.y + q.h / 2 > b.bottom) bad.push(`${q.name} 压在刘海或手势条下面 y=${q.y}`);
     if (Math.min(px(q.w), px(q.h)) < MIN) bad.push(`${q.name} 太小 ${px(q.w)}×${px(q.h)}`);
   }
-  for (let i = 0; i < b.list.length; i++) for (let j = i + 1; j < b.list.length; j++) { const p = b.list[i], q = b.list[j]; if (p.key !== q.key) continue; const w = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), h = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y); if (w > 6 && h > 6) { const s = (w * h) / Math.min(p.w * p.h, q.w * q.h); if (s > 0.12) bad.push(`${p.name} 和 ${q.name} 叠了 ${Math.round(s * 100)}%`); } }
+  for (let i = 0; i < b.list.length; i++) for (let j = i + 1; j < b.list.length; j++) { const p = b.list[i], q = b.list[j]; if (p.key !== q.key || [p.name, q.name].includes('Zone')) continue; /* 主页人物那块和名字条是同一个入口 */ const w = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), h = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y); if (w > 6 && h > 6) { const s = (w * h) / Math.min(p.w * p.h, q.w * q.h); if (s > 0.12) bad.push(`${p.name} 和 ${q.name} 叠了 ${Math.round(s * 100)}%`); } }
   R[at] = { n: b.list.length, bad, small: b.list.map((q) => [q.name, px(q.w), px(q.h)]).sort((x, y) => Math.min(x[1], x[2]) - Math.min(y[1], y[2])).slice(0, 4) };
 };
 for (const [name, [viewport, safe]] of Object.entries(SCREENS)) {

@@ -96,7 +96,7 @@ function drawTop(s, box) {
     const c = s.add.container(W - 46, y);
     const disc = s.add.graphics();
     disc.fillStyle(NIGHT, 0.84).fillCircle(0, 0, 29).lineStyle(2, GOLD, 0.9).strokeCircle(0, 0, 29);
-    c.add([disc, s.add.image(0, 0, hubIcon(s, icon)).setDisplaySize(40, 40)]).setSize(76, 76).setInteractive({ useHandCursor: true });
+    c.add([disc, s.add.image(0, 0, hubIcon(s, icon)).setDisplaySize(40, 40)]).setSize(84, 84).setInteractive({ useHandCursor: true });
     tapper(c, fn);
     return c;
   };
@@ -189,7 +189,7 @@ function drawHero(s, box, db) {
   seal.fillStyle(0x070b18, 1).fillCircle(-w / 2 + 25, 0, 18).lineStyle(2, ch.color, 1).strokeCircle(-w / 2 + 25, 0, 18);
   c.add([panel(s, w, 50, NIGHT, 0.9, 25).setStrokeStyle(2, ch.color, 0.9), seal,
     text(s, -w / 2 + 25, 0, ch.icon, 20, cssOf(ch.color)).setOrigin(0.5), name, text(s, w / 2 - 22, 0, '›', 28, CSS.gold).setOrigin(0.5)]);
-  c.setSize(w, 64).setInteractive({ useHandCursor: true });
+  c.setSize(w, 80).setInteractive({ useHandCursor: true });
   tapper(c, () => s.go('CharacterSelect'));
   s.heroBtn = c;
   // 名牌上面一行称号：每周风暴的（试验 week）、研究 Lv9 的（试验 study），戴了每周的先写每周的
@@ -253,7 +253,7 @@ export function drawStagePanel(s, dir = 0) {
     const g = s.add.graphics();
     g.fillStyle(NIGHT, 0.9).fillCircle(0, 0, 27).lineStyle(2, GOLD, ok ? 0.9 : 0.25).strokeCircle(0, 0, 27);
     g.fillStyle(GOLD, ok ? 1 : 0.25).fillTriangle(-6 * d, -12, -6 * d, 12, 10 * d, 0);
-    a.add(g).setSize(76, 128);
+    a.add(g).setSize(84, 128);
     if (ok) {
       a.setInteractive({ useHandCursor: true });
       tapper(a, () => s.selectStage(n + d));
