@@ -17,6 +17,18 @@ export const LAND = {
     link: true,                                            // 同一片水连着导电
   },
 };
+// 噩梦第一层（V3.1 第 13 章；试验玩法 night，默认关）：噩梦关混进第二种见过的地形，草和水挨在一起。
+//   水洼隔开的两段草，火传不过去，要点两次；烧着的草和直接打上来的火都会把挨着的冰烤化（化了马上又能导电）
+//   → 先冻住水留人，还是先点草，由玩家决定。每块的第四个数是种类；by = 每张图两处各用哪一种摆法
+export const LAND_NIGHT = {
+  mix: true, kind: 'mix', link: true, melt: true, spread: 0.6, near: 26,
+  burn: { normal: 0.07, elite: 0.02, boss: 0.004 },
+  sets: {
+    dry: { tip: '水洼隔开草丛，火传不过去', tiles: [[0, 0, 95, 'grass'], [140, 55, 90, 'grass'], [300, -20, 90, 'water'], [300, 150, 80, 'water'], [455, -40, 90, 'grass'], [590, 20, 85, 'grass']] },
+    wet: { tip: '水边长了草：点着草，冰会化', tiles: [[0, -135, 85, 'water'], [165, -150, 90, 'water'], [330, -130, 85, 'water'], [40, 135, 85, 'water'], [205, 150, 90, 'water'], [370, 130, 85, 'water'], [20, 0, 70, 'grass'], [165, 0, 70, 'grass'], [310, 0, 70, 'grass']] },
+  },
+  by: { meadow: ['dry', 'dry'], marsh: ['wet', 'wet'], lava: ['dry', 'wet'], ice: ['wet', 'wet'], storm: ['wet', 'dry'], blight: ['dry', 'dry'], abyss: ['dry', 'wet'] },
+};
 export const LAND_AT = (stage) => { const last = stage.bosses[stage.bosses.length - 1].at; return [55, last - 30]; };
 export const LAND_FAR = 1150;  // 离主角最近的一块都超过这么远、还没用过：挪到前面去
 export const LAND_MOVES = 6;   // 一处最多挪几次

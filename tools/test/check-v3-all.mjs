@@ -20,7 +20,7 @@ import { sandbox } from './lib/sandbox.js';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', S = await sandbox(process.argv), { page, A } = S, R = {};
 try {
   const all = await page.evaluate(async () => { const { TRIALS } = await import('./src/config/trials.js'); return Object.keys(TRIALS).filter((k) => TRIALS[k].ready); });
-  A(all.length === 13, `试验个数 ${all}`);
+  A(all.length === 14, `试验个数 ${all}`);
   // ---- 存一半再读 ----
   await S.start(all, { stage: 1, main: 'flame' });
   R.resume = await page.evaluate(async () => {
@@ -36,7 +36,7 @@ try {
     same('trials', a.run.trials, b.run.trials); same('relics', a.relics, b.relics); same('runes', a.run.runes, b.run.runes); same('charge', Math.round(a.storm.charge), Math.round(b.storm.charge));
     same('tiles', a.land.tiles && a.land.tiles.map((t) => [t.x, t.y, t.state]), b.land.tiles && b.land.tiles.map((t) => [t.x, t.y, t.state])); same('grown', a.weapons.map((w) => w.grown || 0), b.weapons.map((w) => w.grown || 0)); o.caps = g.upgrades.caps().fusions; return o;
   });
-  A(R.resume.steps === 'true,true,true,true,true,true' && R.resume.grown === 1 && R.resume.trials === 13 && R.resume.has === 'true,true' && R.resume.land && R.back.bad.length === 0 && R.back.caps === 3, `存一半再读 ${JSON.stringify([R.resume, R.back])}`);
+  A(R.resume.steps === 'true,true,true,true,true,true' && R.resume.grown === 1 && R.resume.trials === 14 && R.resume.has === 'true,true' && R.resume.land && R.back.bad.length === 0 && R.back.caps === 3, `存一半再读 ${JSON.stringify([R.resume, R.back])}`);
   // ---- 全关着 ----
   await S.start([], { stage: 1, main: 'flame' });
   R.off = await page.evaluate(() => { const { T } = window, { g } = T; T.w.owned.get('flame').level = 5; T.learn('wind'); const fused = T.fuse('fire+wind'); g.run.time = 56; T.go(1.2); const s = T.snap(); return { fused, trials: s.run.trials || null, storm: g.storm.on, land: !!g.terrain, snap: ['storm', 'land'].filter((k) => s[k]).join(), grow: T.u.candidates().some((c) => c.kind === 'grow'), relics: g.relics.pool().some((id) => id === 'feast' || id === 'vow'), kinds: [0, 1, 2, 3].map((n) => { g.encounters.count = n; return g.encounters.nextKind(); }).join() }; });

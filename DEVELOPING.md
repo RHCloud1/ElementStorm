@@ -367,12 +367,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | 开关 | 代码 | 测试 |
 |---|---|---|
 | `pace` 开场节奏 | `systems/xp.js`、`config/upgrades.js PACE` | check-trials |
-| `storm` 元素风暴 | `config/storm.js`、`systems/storm.js`（充能、风眼、续局）、`storm-fields.js`（三种规则）、`storm-art.js`、`scenes/hud-storm.js` | check-storm |
+| `storm` 元素风暴 | `config/storm.js`、`systems/storm.js`（充能、风眼、续局）、`storm-fields.js`（电冰暗）、`storm-fields2.js`（火水风土毒光）、`storm-art.js`、`storm-art2.js`、`scenes/hud-storm.js` | check-storm、check-storm-six |
 | `clear` 画面清爽 | `systems/clarity.js` | check-numbers、check-trials |
 | `hunt` 定向刷核心 | `systems/hunt.js` | check-hunt |
 | `grow` 成品成长、觉醒深化 | `config/growth.js`、`weapon-base.js growWith` | check-grow |
 | `land` 草丛和水洼 | `config/land.js`、`systems/land.js`、`terrain.js` 的 rules | check-land |
 | `vows` 改名额的遗物 | `config/relics.js`、`systems/plan.js`（还凑不凑得齐） | check-vows |
+| `charms` 七件元素遗物 | `config/relics.js`、`systems/relic-acts.js`（效果和什么时候出）、`actives.js` 的 `pay` / `startEcho` | check-charms |
 | `events` 三种地图事件 | `config/map-events.js`、`systems/map-events.js` | check-map-events |
 | `seal` 刻印 | `config/seals.js`、`systems/seals.js`、`main-actives.js`、`chain.js` | check-seals |
 | `study` 研究奖励 | `config/research.js RESEARCH_GIFTS`、`systems/research.js claim` | check-study-gifts |

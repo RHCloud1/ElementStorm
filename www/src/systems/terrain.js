@@ -17,7 +17,7 @@ import { DEPTH } from '../config/game.js';
 const MAX_TILES = 12;
 
 export class Terrain {
-  // rules（只有主线给，config/land.js）：spread / near 草多久传给多近的下一段，burn 每跳按最大血量烧，link 一片水连着导电
+  // rules（只有主线给，config/land.js）：spread / near 草多久传给多近的下一段，burn 每跳按最大血量烧，link 一片水连着导电，melt 火会把挨着的冰烤化（噩梦混地形）
   constructor(gs, tiles, rules = {}) {
     this.gs = gs;
     this.rules = rules;
@@ -65,9 +65,17 @@ export class Terrain {
         if (t.state === 'idle' && has('fire')) { this.stats.ignites++; this.ignite(t); }
         continue;
       }
-      if (t.state === 'idle' && has('ice')) { this.stats.freezes++; this.set(t, 'ice', TERRAIN.water.iceTime); }
+      if (this.rules.melt && t.state === 'ice' && has('fire')) this.melt(t);
+      else if (t.state === 'idle' && has('ice')) { this.stats.freezes++; this.set(t, 'ice', TERRAIN.water.iceTime); }
       else if (t.state === 'idle' && t.cd <= 0 && has('thunder')) this.discharge(t);
     }
+  }
+
+  // 烤化：马上变回水，能再导电、再结冰
+  melt(t) {
+    this.stats.melts = (this.stats.melts || 0) + 1;
+    t.cd = 0;
+    this.set(t, 'idle', 0);
   }
 
   ignite(t) {
@@ -119,6 +127,7 @@ export class Terrain {
         t.tick -= dt;
         while (t.tick <= 1e-9 && t.left > -1e-9) {
           t.tick += TERRAIN.grass.burnTick;
+          if (this.rules.melt) for (const o of this.tiles) if (o.state === 'ice' && Math.hypot(o.x - t.x, o.y - t.y) <= o.r + t.r + this.rules.near) this.melt(o);
           const pct = this.rules.burn, flat = TERRAIN.grass.burnDamage * this.gs.player.stats.damageMul;
           this.each(t, (e) => {
             const dmg = pct ? e.maxHp * (e.boss ? pct.boss : e.elite ? pct.elite : pct.normal) : flat;

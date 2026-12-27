@@ -135,6 +135,26 @@ try {
   await page.evaluate(() => { const { T } = window, { g, land, p } = T; g.enemies.releaseAll(); p.runX = 1; p.runY = 0; land.place(); for (const t of g.terrain.tiles) { t.x -= 640; } const t = g.terrain.tiles, a = T.mob(t[2].x, t[2].y, { type: 'slime' }); for (let i = 1; i < 7; i++) T.mob(t[i % 6].x + (i * 37) % 50 - 25, t[i % 6].y + (i * 53) % 50 - 25, { type: 'slime' }); T.go(1 / 60); T.skill('orbit').hit(a, 1, 0, 0, 0, { noTrait: true }); T.go(0.3); g.scene.resume(); });
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${out}/land-water.png` });
+
+  // ---- 噩梦混地形（试验 night）：只在噩梦关；草和水挨着；火传不过水、烤化冰；存读带种类 ----
+  R.nightOff = [];
+  for (const [trials, stage] of [[['night'], 1], [['land'], 8], [['night'], 8]]) { await start(trials, { stage, main: 'flame' }); R.nightOff.push(await page.evaluate(() => (window.T.land.cfg ? window.T.land.cfg.kind : 'none'))); }
+  A(R.nightOff.join() === 'none,grass,mix', `噩梦混地形只在噩梦关 ${R.nightOff}`);
+  R.night = await page.evaluate(async () => {
+    const { T } = window, { g, p, land } = T, o = {}, { LAND_NIGHT } = await import('./src/config/land.js');
+    const put = (n) => { p.runX = 1; p.runY = 0; land.n = n; land.place(); land.t = 1e9; for (const q of g.terrain.tiles) q.x -= 640; return g.terrain.tiles; };
+    let t = put(1); const S = g.terrain.stats, fire = T.skill('flame'), ice = T.skill('orbit'), volt = T.skill('chain'), hit = (w, e) => w.hit(e, 1, 0, 0, 0, { noTrait: true });
+    o.kinds = t.map((q) => q.kind[0]).join(''); const a = T.mob(t[0].x, t[0].y), b = T.mob(t[2].x, t[2].y), c = T.mob(t[4].x, t[4].y); T.go(1 / 60);
+    hit(ice, b); o.ice = T.states(); hit(fire, a); T.go(1.4); o.burn = T.states(); o.melts = S.melts; T.go(6); o.gap = T.states(); hit(volt, b); o.shock = S.shocks; hit(fire, c); T.go(0.1); o.two = T.states();
+    T.go(9); hit(ice, b); const froze = t[2].state; hit(fire, b); o.direct = [froze, t[2].state].join();
+    const snap = JSON.parse(JSON.stringify(land.saveState())), before = JSON.stringify(g.terrain.view()); land.loadState(snap); o.save = JSON.stringify(g.terrain.view().map((q) => [q.kind, q.state])) === JSON.stringify(JSON.parse(before).map((q) => [q.kind, q.state]));
+    o.max = Object.values(LAND_NIGHT.sets).every((x) => x.tiles.length <= 12); o.all = Object.values(LAND_NIGHT.by).length; o.hurt = p.hurts; return o;
+  });
+  { const o = R.night; A(o.kinds === 'ggwwgg' && /^id id ic/.test(o.ice) && /^bu bu id id id id$/.test(o.burn) && o.melts >= 1 && /^bu bu id id id id$/.test(o.gap) && o.shock === 1 && /bu id$|bu bu$/.test(o.two) && o.direct === 'ice,idle' && o.save && o.max && o.all === 7 && o.hurt === 0, `噩梦混地形 ${JSON.stringify(o)}`); }
+  await start(['night'], { stage: 9, main: 'flame' });
+  await page.evaluate(() => { const { T } = window, { g, land, p } = T; p.runX = 1; p.runY = 0; land.n = 1; land.place(); for (const t of g.terrain.tiles) t.x -= 660; const t = g.terrain.tiles, a = T.mob(t[0].x, t[0].y, { type: 'slime' }), b = T.mob(t[7].x, t[7].y, { type: 'slime' }); for (let i = 1; i < 9; i++) T.mob(t[i].x + (i * 37) % 50 - 25, t[i].y + (i * 53) % 50 - 25, { type: 'slime' }); T.go(1 / 60); T.skill('orbit').hit(a, 1, 0, 0, 0, { noTrait: true }); T.skill('flame').hit(b, 1, 0, 0, 0, { noTrait: true }); T.go(0.3); g.scene.resume(); });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${out}/land-night.png` });
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }

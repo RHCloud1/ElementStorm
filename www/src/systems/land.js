@@ -10,14 +10,16 @@
  * @evidence pending
  * @completed pending
  */
-import { LAND, LAND_AT, LAND_FAR, LAND_MOVES } from '../config/land.js';
+import { LAND, LAND_NIGHT, LAND_AT, LAND_FAR, LAND_MOVES } from '../config/land.js';
+import { THEMES } from '../config/stages.js';
 import { Terrain } from './terrain.js';
 import { Trials } from './trials.js';
 
 export class Land {
   constructor(gs) {
     this.gs = gs;
-    const cfg = !gs.labCfg && !gs.trainArg && !gs.solo && Trials.on(gs.run, 'land') ? LAND[gs.stage.key] : null;
+    const main = !gs.labCfg && !gs.trainArg && !gs.solo, night = main && gs.stage.n > THEMES.length && Trials.on(gs.run, 'night');
+    const cfg = night ? LAND_NIGHT : main && Trials.on(gs.run, 'land') ? LAND[gs.stage.key] : null; // 噩梦第一层（night）：草和水混着放
     this.cfg = cfg || null;
     this.n = 0;        // 放过几处
     this.moves = 0;    // 这一处挪过几次
@@ -26,12 +28,18 @@ export class Land {
     if (cfg) this.at = LAND_AT(gs.stage);
   }
 
+  // 这一处用哪种摆法（噩梦混地形每处不一样；平时只有一种）
+  get set() {
+    const c = this.cfg;
+    return c.mix ? c.sets[c.by[this.gs.stage.key][Math.max(0, this.n - 1) % 2]] : c;
+  }
+
   // 放一片：从屏幕外一点点开始，沿主角正在跑的方向铺开（站着就按最近一次面朝的方向）
   place() {
     const p = this.gs.player, run = Math.hypot(p.runX, p.runY) > 0.35, x = run ? p.runX : p.facingX, y = run ? p.runY : p.facingY || 0, d = Math.hypot(x, y) || 1;
     const ux = x / d || (d === 1 ? 1 : 0), uy = y / d;
     const edge = Math.min(ux ? 360 / Math.abs(ux) : 1e9, uy ? 640 / Math.abs(uy) : 1e9) + 110;
-    this.lay(this.cfg.tiles.map(([u, v, r]) => ({ kind: this.cfg.kind, x: p.x + ux * (edge + u) - uy * v, y: p.y + uy * (edge + u) + ux * v, r })));
+    this.lay(this.set.tiles.map(([u, v, r, kind = this.cfg.kind]) => ({ kind, x: p.x + ux * (edge + u) - uy * v, y: p.y + uy * (edge + u) + ux * v, r })));
   }
 
   // 这一局到现在一共点着几段、电了几次……（换一片时把旧的加进来；录像工具读）
@@ -68,7 +76,7 @@ export class Land {
       if (due) { this.n++; this.moves = 0; this.place(); }
       return;
     }
-    if (this.seen(0) && !this.told) { this.told = true; this.gs.onDiscover(this.cfg.tip); }
+    if (this.seen(0) && !this.told) { this.told = true; this.gs.onDiscover(this.set.tip); }
     if (this.seen()) return;
     const p = this.gs.player, far = Math.min(...T.tiles.map((t) => Math.hypot(t.x - p.x, t.y - p.y)));
     if (due) { this.n++; this.moves = 0; this.place(); return; }                     // 下一处的时间到了，旧的已经看不见
@@ -79,7 +87,7 @@ export class Land {
   saveState() {
     if (!this.cfg) return undefined;
     const T = this.gs.terrain;
-    return { n: this.n, moves: this.moves, told: this.told, tiles: T ? T.tiles.map((t) => ({ x: Math.round(t.x), y: Math.round(t.y), r: t.r, state: t.state, left: t.left, cd: t.cd, tick: t.tick, pass: t.pass })) : null };
+    return { n: this.n, moves: this.moves, told: this.told, tiles: T ? T.tiles.map((t) => ({ kind: this.cfg.mix ? t.kind : undefined, x: Math.round(t.x), y: Math.round(t.y), r: t.r, state: t.state, left: t.left, cd: t.cd, tick: t.tick, pass: t.pass })) : null };
   }
 
   loadState(s) {
@@ -88,7 +96,7 @@ export class Land {
     this.moves = s.moves || 0;
     this.told = !!s.told;
     if (!s.tiles) return;
-    this.lay(s.tiles.map((t) => ({ ...t, kind: this.cfg.kind })));
+    this.lay(s.tiles.map((t) => ({ ...t, kind: t.kind || this.cfg.kind })));
     this.gs.terrain.tiles.forEach((t, i) => { const o = s.tiles[i]; t.state = o.state; t.left = o.left; t.cd = o.cd; t.tick = o.tick; t.pass = o.pass || 0; });
     this.gs.terrain.draw();
   }
