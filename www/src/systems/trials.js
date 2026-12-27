@@ -21,9 +21,9 @@ export const Trials = {
     return DEBUG_PANEL && Array.isArray(list) ? list.filter((id) => TRIALS[id] && TRIALS[id].ready) : [];
   },
 
-  // 这一局带哪几样：续局用开局时的
-  begin(resume, plain) {
-    const list = resume ? (resume.run && resume.run.trials) || [] : plain ? [] : this.picked();
+  // 这一局带哪几样：续局用开局时的；fixed = 每周风暴大家都带的那几样
+  begin(resume, plain, fixed) {
+    const list = resume ? (resume.run && resume.run.trials) || [] : fixed || (plain ? [] : this.picked());
     return list.length ? list.slice() : undefined;
   },
 

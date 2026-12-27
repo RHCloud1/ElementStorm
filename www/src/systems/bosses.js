@@ -160,7 +160,7 @@ export class BossDirector {
     const e = this.boss;
     if (e.dead) return; // 死亡由 onKill 处理
     const { player, enemies, run, combat } = this.ctx;
-    if (e.def.alwaysWet) e.wet = Math.max(e.wet, 1); // 水 Boss 一直潮湿
+    if (e.def.alwaysWet || enemies.allWet) e.wet = Math.max(e.wet, 1); // 水 Boss 一直潮湿
     // 狂暴（多阶段）：血量低于 at → 技能计时加快，加入新技能
     const en = this.enrage;
     if (en && !this.enraged && e.hp <= e.maxHp * en.at) {

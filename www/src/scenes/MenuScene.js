@@ -13,6 +13,7 @@ import { equippedMain } from '../config/mains.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Weekly } from '../systems/weekly.js';
 import { Farm } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 import { Research } from '../systems/research.js';
@@ -27,7 +28,7 @@ import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { questPanel } from './quest-panel.js';
-import { settingsPanel, calamityPanel, dailyPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
+import { settingsPanel, calamityPanel, dailyPanel, weeklyPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, closeOut, redDot, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -313,6 +314,21 @@ export class MenuScene extends Phaser.Scene {
     return true;
   }
 
+  // 每周风暴（ES-WEEK-01，试验）：和每日挑战走同一条路，键是这一周的
+  startWeekly(force = false) {
+    if (this.picked || !Daily.open(Save)) return false;
+    if (Save.run && !force) {
+      this.confirm('开始每周风暴会放弃进行中的一局\n确定吗？', () => { Save.setRun(null, true); this.startWeekly(true); });
+      return false;
+    }
+    if (force && Save.run) Save.setRun(null, true);
+    const w = Weekly.of(Weekly.key(Energy.now()));
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { stage: w.stage, main: w.main, daily: w.key });
+    return true;
+  }
+
   // 训练场（ES-TRAIN-01）：不耗能量、不写存档，进行中的一局照样留着，所以不用确认。场地 = 主界面选中的那一关
   startTraining(free = false) {
     if (this.picked) return false;
@@ -353,6 +369,8 @@ export class MenuScene extends Phaser.Scene {
   openCalamity() { this.openPanel(calamityPanel); }
 
   openDaily() { this.openPanel(dailyPanel); }
+
+  openWeekly() { this.openPanel(weeklyPanel); }
 
   openSolo() { this.openPanel(endlessPanel); }
 

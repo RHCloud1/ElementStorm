@@ -53,6 +53,9 @@ import { calamityOf } from '../config/calamity.js';
 import { Encounters } from '../systems/encounters.js';
 import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
+import { Weekly } from '../systems/weekly.js';
+import { WEEKLY } from '../config/weekly.js';
+import { studyFair } from '../config/study.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
 import { Book } from '../systems/book.js';
@@ -91,7 +94,8 @@ export class GameScene extends Phaser.Scene {
     if (this.solo) this.stageN = 1;
     // 每日挑战（ES-MODE-01）：关卡 / 起始元素 / 灾变 / 种子都按日期键定（systems/daily.js）；续局用快照里开局那天的键
     const dk = this.resumeSnap ? this.resumeSnap.run?.daily : !this.trial && !this.solo && data && data.daily;
-    this.daily = dk ? Daily.of(dk) : null;
+    this.daily = dk ? (Weekly.is(dk) ? Weekly : Daily).of(dk) : null; // 每周风暴（ES-WEEK-01）走同一条路，键是 W 开头，this.daily.week = true
+    if (this.daily && this.daily.week) this.charArg = WEEKLY.hero;
     if (this.daily) {
       this.stageN = this.daily.stage;
       this.mainWeapon = this.daily.main;
@@ -118,6 +122,7 @@ export class GameScene extends Phaser.Scene {
     const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
     this.stage = applyIntel(this.stage, intel);
     if (intel) this.stage = applyTide(this.stage); // 怪潮（ES-WAVE-01）：和敌情一样只有主线有，第 1 关第一次通关前没有
+    studyFair(!!(this.daily && this.daily.week)); // 每周风暴不带研修
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
@@ -146,7 +151,7 @@ export class GameScene extends Phaser.Scene {
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
       intel: intel || undefined, // 敌情（ES-INTEL-01）
-      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg), // 试验玩法（ES-TRIAL-01）：开局时定下
+      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg, this.daily && this.daily.week ? WEEKLY.trials.slice() : null), // 试验玩法（ES-TRIAL-01）：开局时定下
       // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
 
@@ -162,7 +167,7 @@ export class GameScene extends Phaser.Scene {
     this.grid = new SpatialGrid(SPATIAL_CELL);
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
-    this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : this.quizArg ? [] : Runes.equipped(), Trials.on(this.run, 'seal')); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
+    this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : this.quizArg || (this.daily && this.daily.week) ? [] : Runes.equipped(), Trials.on(this.run, 'seal')); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
@@ -202,7 +207,7 @@ export class GameScene extends Phaser.Scene {
     this.character = new CharacterSystem(this, this.charArg || equippedChar(Save)); // 角色（ES-CHAR-01），要在天赋之前（天赋开局会补满血）
     this.player.sprite.setTexture(heroTex(this, this.character.id)); // 袍子颜色跟着角色走（和商城、角色页一样）
     this.upgrades.autoPickup = !!this.xp.auto; // 磁环不用捡经验 → 不出「磁石」卡、地上不刷磁铁
-    this.talentInfo = this.labCfg || this.quizArg ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
+    this.talentInfo = this.labCfg || this.quizArg || (this.daily && this.daily.week) ? null : Talents.apply(this);  // 全局天赋（ES-TALENT-01）：开局生效
     this.codex = new CodexTracker(this);    // 图鉴发现（ES-CODEX-01）
     this.quests = this.trial ? null : new QuestTracker(this); // 每日任务 / 成就的计数（ES-QUEST-01）；训练场和试用不算
     this.onDiscover = (text) => { const hud = this.scene.get('Hud'); if (hud && hud.showDiscovery) hud.showDiscovery(text); };
@@ -253,6 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.training = this.trainArg ? new Training(this) : null;
     this.terrain = null; // 元素地块（T-090）：实验场会建；主线由 land 放（试验）
     this.land = new Land(this); // 主线的草丛 / 水洼（ES-LAND-01，试验，没打开时什么都不做）
+    if (this.daily && this.daily.week) Weekly.apply(this, !!this.resumeSnap); // 这一周的规则
     // 继续上一局：恢复构筑和进度
     if (this.resumeSnap) restore(this, this.resumeSnap);
     // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
@@ -276,6 +282,7 @@ export class GameScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', onHide);
     this.events.once('shutdown', () => {
       document.removeEventListener('visibilitychange', onHide);
+      studyFair(false);
       this.events.off('resume', onResume);
       this.inputCtl.destroy();
     });
@@ -760,7 +767,8 @@ export class GameScene extends Phaser.Scene {
         trial: this.trial,
         energyRefund: victory ? null : Energy.refundAmount(this), // T-013：离开结算页（不再复活）时返还；T-041 按实际可返量
         soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
-        dailyBest: this.daily ? Math.max((Save.data.daily && Save.data.daily.key === this.daily.key && Save.data.daily.best) || 0, Math.floor(run.time)) : undefined, // 每日挑战：今日最佳（含这一局）
+        weekBest: this.daily && this.daily.week ? Weekly.peek(this.daily.key, run) : undefined, // 每周风暴：本周最佳（含这一局）
+        dailyBest: this.daily && !this.daily.week ? Math.max((Save.data.daily && Save.data.daily.key === this.daily.key && Save.data.daily.best) || 0, Math.floor(run.time)) : undefined, // 每日挑战：今日最佳（含这一局）
       });
     });
   }
@@ -784,7 +792,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.daily) { // 每日挑战：不写主线成绩 / 星级 / 解锁，当天第一次通关给固定金币，记当天最好成绩
-      const d = Daily.settle(Save, this.daily.key, this.run, Daily.key(Energy.now()));
+      const d = this.daily.week ? Weekly.settle(this.daily.key, this.run, Weekly.key(Energy.now())) : Daily.settle(Save, this.daily.key, this.run, Daily.key(Energy.now()));
       this.reward = { survive: 0, clear: d.gold, first: false, total: d.gold, unlocks: [], stars: 0, cores: 0, daily: d };
       Save.setRun(null);
       Save.flush();

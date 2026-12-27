@@ -32,6 +32,7 @@ import { Runes } from '../systems/runes.js';
 import { runeTex } from '../systems/rune-art.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Weekly } from '../systems/weekly.js';
 import { Talents } from '../systems/talents.js';
 import { Research } from '../systems/research.js';
 import { Farm } from '../systems/farm.js';
@@ -188,8 +189,15 @@ function drawHero(s, box, db) {
   c.setSize(w, 64).setInteractive({ useHandCursor: true });
   tapper(c, () => s.go('CharacterSelect'));
   s.heroBtn = c;
-  const ti = Research.title(); // 研究 Lv9 的称号（试验 study）：名牌上面一行
-  if (ti) box.add((s.heroTitle = text(s, c.x, c.y - 44, ti.text, 22, (ELEMENTS[ti.el] || MAIN_ELEMENTS[ti.el]).css).setOrigin(0.5).setStroke('#0a0d20', 6)));
+  // 名牌上面一行称号：每周风暴的（试验 week）、研究 Lv9 的（试验 study），戴了每周的先写每周的
+  s.drawTitle = () => {
+    if (s.heroTitle) s.heroTitle.destroy();
+    s.heroTitle = null;
+    const wt = Weekly.title(), ti = wt ? { text: wt } : Research.title();
+    if (ti) box.add((s.heroTitle = text(s, c.x, c.y - 44, ti.text, 22, wt ? CSS.gold : (ELEMENTS[ti.el] || MAIN_ELEMENTS[ti.el]).css).setOrigin(0.5).setStroke('#0a0d20', 6)));
+  };
+  s.heroTitle = null; // 换页时旧的已经跟着整页删了
+  s.drawTitle();
   box.add([zone, c]);
 }
 
@@ -289,7 +297,7 @@ export function drawAction(s) {
   }
   s.contBtn = s.fightBtn = null;
   if (snap) {
-    const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? '每日挑战' : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
+    const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? Weekly.label(snap.run.daily) : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
     s.contBtn = goldButton(s, 254, 0, 440, 100, '继续上一局', { size: 40, sub: `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}` });
     s.fightBtn = darkButton(s, 592, 0, 200, 92, open ? '新的一局' : '未解锁', { sub: open ? `第 ${n} 关 · ${cost.short}` : `通关第 ${n - 1} 关解锁`, color: open ? GOLD : 0x7b86a6 });
     s.contBtn.setInteractive({ useHandCursor: true });

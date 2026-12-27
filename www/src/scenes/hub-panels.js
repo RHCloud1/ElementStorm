@@ -20,6 +20,8 @@ import { QUIZ, QUIZ_IDS } from '../config/quiz.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Weekly, rate } from '../systems/weekly.js';
+import { WEEK_TITLES } from '../config/weekly.js';
 import { Farm } from '../systems/farm.js';
 import { Hunt } from '../systems/hunt.js';
 import { runeCount, Runes } from '../systems/runes.js';
@@ -28,6 +30,7 @@ import { Sound } from '../systems/sound.js';
 import { formatTime } from '../core/math.js';
 import { drawSettingsRow } from './SettingsRow.js';
 import { RES_FRAME } from './SkillBar.js';
+import { TextEntry, copyText } from './text-entry.js';
 import { panel } from './StormTitle.js';
 import { endlessBanner, vistaDisc, hubIcon } from './hub-icons.js';
 import { GOLD, NIGHT, cssOf, fit, tapper, goldTitle, goldButton, darkButton, dialogFrame, closeText, intelChip, elementRow, toast, flyTo, rollText } from './hub-kit.js';
@@ -135,7 +138,7 @@ export function calamityPanel(s) {
 
 // 每日挑战（ES-MODE-01）：今天的关卡 / 起始元素 / 灾变 / 奖励 / 今日最佳 + 开始
 export function dailyPanel(s) {
-  const h = 700;
+  const week = Weekly.on() ? 84 : 0, h = 700 + week; // 多出来的一行：每周风暴入口（试验 week）
   const key = Daily.key(Energy.now());
   const d = Daily.of(key);
   const r = Daily.record(Save, key);
@@ -162,6 +165,55 @@ export function dailyPanel(s) {
   const go = goldButton(s, cx, top + 570, 380, 88, '开始挑战', { size: 36 });
   go.setInteractive({ useHandCursor: true });
   tapper(go, () => { s.closeSettings(); s.startDaily(); });
+  layer.add(go);
+  if (week) {
+    s.weekBtn = darkButton(s, cx, top + 664, 380, 62, '每周风暴 ›', { size: 27 }).setInteractive({ useHandCursor: true });
+    tapper(s.weekBtn, () => { s.closeSettings(); s.openWeekly(); });
+    layer.add(s.weekBtn);
+  }
+  closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
+  return layer;
+}
+
+// 每周风暴（ES-WEEK-01，试验）：这一周的题、自己和好友的成绩、分享码、称号
+export function weeklyPanel(s) {
+  const now = Energy.now(), key = Weekly.key(now), w = Weekly.of(key), d = Weekly.record(key), h = 900;
+  const m = mainDef(w.main), el = m && (MAIN_ELEMENTS[m.el] || ELEMENTS[m.el]), cal = CALAMITIES.find((c) => c.id === w.calamity[0]);
+  const pal = [...d.pals].sort((a, b) => rate(b, a))[0], ahead = pal && d.best ? rate(d.best, pal) : 0;
+  const { layer, cx, top } = dialogFrame(s, h, '每 周 风 暴');
+  const rows = [
+    ['关卡', `第 ${w.stage} 关 · ${stageAt(w.stage).title}`],
+    ['起始元素', `${el ? el.name : ''} · ${WEAPONS[w.main].name}`],
+    [w.rule.name, w.rule.desc],
+    [cal.name, cal.desc],
+    ['本周最佳', d.best ? Weekly.text(d.best) : '还没打'],
+    ['好友', pal ? `${Weekly.text(pal)}${ahead ? (ahead > 0 ? '（你领先）' : '（领先你）') : d.best ? '（一样）' : ''}` : '把好友的码填进来比一比'],
+  ];
+  s.weekRows = rows; // 测试脚本读取
+  rows.forEach(([k, v], i) => {
+    const y = top + 128 + i * 60, hot = i === 2 || i === 3;
+    if (i % 2 === 0) layer.add(panel(s, 612, 56, 0x182240, 0.9, 12).setStrokeStyle(1, HEX.uiBorder, 0.4).setPosition(cx, y));
+    layer.add([text(s, cx - 286, y, k, 24, hot ? '#ffb08a' : CSS.uiDim, hot).setOrigin(0, 0.5), fit(text(s, cx + 286, y, v, 25, CSS.uiText, true).setOrigin(1, 0.5), 440)]);
+  });
+  layer.add(text(s, cx, top + 506, `先比通没通关，再比打死多少只 · 还有 ${Weekly.left(now)} 天换题\n大家一样：不带元素核心、天赋和研修，不耗能量`, 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
+  const btn = (x, label, on, fn) => { const b = darkButton(s, x, top + 588, 290, 62, label, { size: 25 }); if (!on) b.setAlpha(0.45); b.setInteractive({ useHandCursor: true }); tapper(b, fn); layer.add(b); return b; };
+  s.weekCopy = btn(cx - 156, '复制我的分享码', !!d.best, () => {
+    if (!d.best) { toast(s, '先打一局，有了成绩才有码'); return; }
+    s.weekCode = Weekly.code(key, d.best);
+    copyText(s.weekCode, (ok) => { if (s.sys.isActive()) toast(s, ok ? `已复制 ${s.weekCode}` : `复制不了，抄下来：${s.weekCode}`); });
+  });
+  s.weekPal = btn(cx + 156, '填好友的码', true, () => TextEntry.ask({
+    title: '好友的分享码', hint: 'ES-XXXX-XXXX-XXXX', ok: '比一比', go: (t) => Weekly.addPal(key, t),
+    done: (r) => { if (!s.sys.isActive()) return; if (s.settingsLayer) s.redrawPanel(weeklyPanel); toast(s, r.message); },
+  }));
+  const title = Weekly.titleOf(), next = WEEK_TITLES.find(([n]) => n > (d.wins || 0));
+  const worn = !!d.worn && !!title, line = title ? `称号「${title}」· ${worn ? '戴着 ✓ 点一下摘下' : '点一下戴上'}` : `通关一周得称号「${WEEK_TITLES[0][1]}」`;
+  s.weekTitle = darkButton(s, cx, top + 668, 612, 66, line, { size: 25, sub: `已经通关 ${d.wins || 0} 周${next && title ? `，${next[0]} 周换「${next[1]}」` : ''}`, color: worn ? 0x8fe6ff : GOLD });
+  if (title) { s.weekTitle.setInteractive({ useHandCursor: true }); tapper(s.weekTitle, () => { Weekly.wear(!worn); Sound.play('pick'); s.redrawPanel(weeklyPanel); if (s.view === 'home' && s.drawTitle) s.drawTitle(); }); }
+  layer.add(s.weekTitle);
+  const go = goldButton(s, cx, top + 766, 380, 84, '开始', { size: 36 });
+  go.setInteractive({ useHandCursor: true });
+  tapper(go, () => { s.closeSettings(); s.startWeekly(); });
   layer.add(go);
   closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
   return layer;

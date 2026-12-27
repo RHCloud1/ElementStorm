@@ -2,6 +2,7 @@
 // 复活：花金币（每局最多 2 次，价格见 config/economy.js REVIVE），满血 + 清屏冲击波 + 无敌继续这一局。
 // 启动参数：{ victory, time, kills, level, gold, stage, reward, hasNext, reviveCost, wallet, onRevive(), onRestart(), onNext(), onMenu() }
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
+import { Weekly } from '../systems/weekly.js';
 import { Sound } from '../systems/sound.js';
 import { HEX, CSS } from '../config/palette.js';
 import { formatTime } from '../core/math.js';
@@ -37,13 +38,14 @@ export class GameOverScene extends Phaser.Scene {
     const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.86).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 300 });
 
-    const notes = [data.why, data.best].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
+    const wt = data.reward && data.reward.daily && data.reward.daily.title;
+    const notes = [data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
     this.add.image(cx, 380 - up, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
     this.add.text(cx, 380 - up, data.victory ? '通 关 ！' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300 - up, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300 - up, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.weekBest ? `每周风暴 · 本周最佳 ${Weekly.text(data.weekBest)}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
     }
@@ -74,7 +76,7 @@ export class GameOverScene extends Phaser.Scene {
       ['存活时间', formatTime(data.time)],
       ['击杀数量', String(data.kills)],
       ['达到等级', String(data.level)],
-      data.trial ? ['训练场', '试用不计奖励'] : rw && rw.daily ? ['本局金币', `+${(data.gold || 0) + rw.total}${rw.daily.first ? `（每日首通 ${rw.clear}）` : data.victory ? '（今日奖励已领）' : ''}`] : ['本局金币', rw && rw.clear
+      data.trial ? ['训练场', '试用不计奖励'] : rw && rw.daily ? ['本局金币', `+${(data.gold || 0) + rw.total}${rw.daily.first ? `（每日首通 ${rw.clear}）` : rw.daily.week ? '' : data.victory ? '（今日奖励已领）' : ''}`] : ['本局金币', rw && rw.clear
         ? `+${(data.gold || 0) + rw.total}（通关 ${rw.clear}${rw.first ? ' 首通×2' : ''}${rw.calamity ? ` 灾变+${Math.round(rw.calamity * CALAMITY.goldPerPoint * 100)}%` : ''}）${rw.cores ? `　晶核 +${rw.cores}` : ''}`
         : `+${(data.gold || 0) - pend}　钱包 ${data.wallet ?? 0}`],
     ];

@@ -22,6 +22,7 @@ import { installSettingsHooks, Settings } from './systems/settings.js';
 import { Cloud } from './systems/cloud.js';
 import { smoothStart } from './scenes/hub-kit.js';
 import { AccountPanel } from './scenes/account-panel.js';
+import { TextEntry } from './scenes/text-entry.js';
 
 installSettingsHooks(); // 设置：特效强度缩粒子数量、震动开关（systems/settings.js）
 
@@ -99,6 +100,7 @@ window.__esBack = () => {
   const sm = game.scene;
   const on = (k) => sm.isActive(k);
   if (AccountPanel.isOpen) { AccountPanel.close(); return true; }
+  if (TextEntry.open) { TextEntry.close(); return true; }
   if (on('Lab')) { sm.getScene('Lab').close(); return true; }
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }

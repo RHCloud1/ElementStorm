@@ -43,7 +43,12 @@ export const STUDY_TRAITS = {
   void: { name: '黑洞牵引地面小怪', per: 0.015, desc: (n) => `黑洞牵引普通地面小怪 +${Math.round(n * 1.5)}%（飞行怪、精英、首领不加）` },
 };
 
+// 每周风暴（ES-WEEK-01）大家一样：这一局里研修都按 0 级算。GameScene 开局打开、离开时关掉
+let fair = false;
+export function studyFair(on) { fair = !!on; }
+
 export function studyLevel(save, el) {
+  if (fair) return 0;
   const s = save && save.data && save.data.study;
   return Math.max(0, Math.min(STUDY_MAX, (s && s[el]) || 0));
 }

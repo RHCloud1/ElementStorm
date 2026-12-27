@@ -12,6 +12,8 @@ import { ENEMIES } from '../config/enemies.js';
 import { StormGauge } from './hud-storm.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
+import { Weekly } from '../systems/weekly.js';
+import { CALAMITIES } from '../config/calamity.js';
 import { Save } from '../systems/save.js';
 import { shardTex } from '../systems/shard-art.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
@@ -320,7 +322,7 @@ export class HudScene extends Phaser.Scene {
     for (const k in ELEMENTS) names[k] = ELEMENTS[k].name;
     for (const k in MAIN_ELEMENTS) names[k] = MAIN_ELEMENTS[k].name;
     // T-024B：关名在时钟下面 (360,65)
-    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.quiz ? `试炼 · ${st.quiz}` : st.solo ? '无尽挑战' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关 · ${st.title}`, {
+    this.stageName = this.add.text(GAME_WIDTH / 2, 65 + this.topDy, st.quiz ? `试炼 · ${st.quiz}` : st.solo ? '无尽挑战' : st.daily ? `${Weekly.label(st.daily)} · 第 ${st.n} 关` : `第 ${st.n} 关 · ${st.title}`, {
       fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd',
     }).setOrigin(0.5).setStroke(CSS.void, 2);
     fitText(this.stageName, 260);
@@ -330,7 +332,7 @@ export class HudScene extends Phaser.Scene {
     const accent = '#' + st.accent.toString(16).padStart(6, '0');
     const banner = this.add.container(0, 0);
     const glow = this.add.image(GAME_WIDTH / 2, y, 'glow').setTint(st.accent).setBlendMode(ADD).setScale(5, 1.6).setAlpha(0.18);
-    const t1 = this.add.text(GAME_WIDTH / 2, y - 40, st.solo ? '无尽挑战 · 坚持越久奖励越多' : st.daily ? `每日挑战 · 第 ${st.n} 关` : `第 ${st.n} 关`, { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0.5);
+    const t1 = this.add.text(GAME_WIDTH / 2, y - 40, st.solo ? '无尽挑战 · 坚持越久奖励越多' : st.daily ? `${Weekly.label(st.daily)} · 第 ${st.n} 关` : `第 ${st.n} 关`, { fontFamily: FONT, fontSize: '30px', color: CSS.uiDim }).setOrigin(0.5);
     const t2 = this.add.text(GAME_WIDTH / 2, y + 12, st.title, {
       fontFamily: FONT, fontSize: '58px', fontStyle: 'bold', color: accent,
     }).setOrigin(0.5).setPadding(24).setShadow(0, 0, accent, 18, false, true);
@@ -342,12 +344,13 @@ export class HudScene extends Phaser.Scene {
     this.stageTips = tips; // 测试脚本读取
     // 有敌情（ES-INTEL-01）：先写开局来哪一类怪、怕什么元素；没有的照旧写出没的怪
     const it = INTEL[st.intel];
-    const lines = it
+    const wk = this.gs.daily && this.gs.daily.week ? this.gs.daily : null; // 每周风暴：写这一周的两条规则
+    const lines = wk ? [[`${wk.rule.name}：${wk.rule.desc}`, CSS.gold, 26], [this.gs.calamity.ids.map((id) => CALAMITIES.find((c) => c.id === id)).map((c) => `${c.name}：${c.desc}`).join('　'), '#ffb08a', 24], [tips.join('　'), '#ffd166', 21]] : it
       ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((it.weak - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
       : [[`出没：${foes}`, CSS.uiDim, 23], [tips.join('　'), '#ffd166', 23]];
     this.stageLines = lines.map(([str]) => str); // 测试脚本读取
     const more = lines.map(([str, color, size], i) => this.add.text(GAME_WIDTH / 2, y + 118 + i * 38, str, {
-      fontFamily: FONT, fontSize: size + 'px', fontStyle: i || it ? 'bold' : 'normal', color,
+      fontFamily: FONT, fontSize: size + 'px', fontStyle: i || it || wk ? 'bold' : 'normal', color,
     }).setOrigin(0.5).setStroke(CSS.void, 4));
     banner.add([glow, t1, t2, t3, ...more]);
     banner.setAlpha(0);

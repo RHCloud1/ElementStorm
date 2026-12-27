@@ -100,7 +100,7 @@ export class Storm {
   // ---- 充能 ----
   gain(why, n) {
     if (this.state !== 'charge' || !(n > 0)) return;
-    n = Math.min(n, STORM.need - this.charge);
+    n = Math.min(n * (this.gainMul || 1), STORM.need - this.charge); // gainMul：每周风暴「风暴季」
     this.charge += n;
     this.log.gains[why] = (this.log.gains[why] || 0) + n;
   }

@@ -71,7 +71,7 @@ export const STORMS = {
 // 风暴变体（研究 Lv6，试验 study；设计 V3.1 第 12 / 16 章「变体」没给数，这一版是 Claude 拟的，REVIEW）：只换打法，总伤害差不多。
 // 没写的数沿用上面那种；一种元素只能用一个样子，开局时定下，图鉴「研究」里换。
 export const STORM_ALTS = {
-  thunder: { name: '重雷', tip: '落雷少，每道更粗更疼，专打厚的', every: 0.75, n: [2, 2, 3], damage: 150, R: 90 },
+  thunder: { name: '重雷', tip: '落雷少，每道更粗更疼，专打厚的', every: 0.75, n: [2, 2, 3], damage: 130, R: 90 },
   ice: { name: '厚霜', tip: '霜线来得慢，宽一倍，一扫一大片', every: 1.6, warn: 0.5, w: 90, damage: 90 },
   void: { name: '近日', tip: '黑日小一圈、收得更紧，中间更疼', away: 200, R: [290, 310, 330], pull: [240, 260, 280], damage: 19 },
   fire: { name: '定火', tip: '火道不换地方，把怪引进去烧', every: 60, damage: 34, boomR: 96 },

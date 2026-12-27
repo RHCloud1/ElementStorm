@@ -334,7 +334,7 @@ export class EnemyManager {
           mx = e.slipX;
           my = e.slipY;
         }
-        if (e.def.alwaysWet) e.wet = Math.max(e.wet, 1); // 水蛭等：一直潮湿
+        if (e.def.alwaysWet || this.allWet) e.wet = Math.max(e.wet, 1); // 水蛭等：一直潮湿；allWet = 每周风暴「全城大雨」
         e.x += mx * sp * dt + e.kbX * dt;
         e.y += my * sp * dt + e.kbY * dt;
         e.kbX *= decay;
