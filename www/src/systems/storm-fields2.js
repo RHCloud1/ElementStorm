@@ -98,7 +98,11 @@ export const FIELDS2 = {
       for (const e of seen(A, 40)) {
         if (e.dead || !this.lit(a, this.lane(a, e.x, e.y))) continue;
         asStorm(A, a, (st) => st.burn(e, c.burn, c.burnT));
+        // 定火的火道不攒爆燃：怪一直站在里面，几秒就满，一群互相炸，伤害会到原来的四倍（balance：check-storm-six 变体）
+        const cd = c.stay && e.buCd ? e.buCd.fire : -1;
+        if (cd >= 0) e.buCd.fire = Math.max(cd, 1e-6);
         a.src.hit(e, c.damage, e.x, e.y, 0, { small: true });
+        if (cd >= 0) e.buCd.fire = cd;
       }
     },
     kill(A, a, e) {
