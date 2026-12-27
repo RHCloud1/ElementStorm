@@ -36,6 +36,7 @@ import { PerfMonitor } from '../systems/perf.js';
 import { ENDLESS, FIRSTS } from '../config/endless.js';
 import * as EndlessRewards from '../systems/endless-rewards.js';
 import { EndlessPressure } from '../systems/endless-pressure.js';
+import { EndlessShift } from '../systems/endless-shift.js';
 import { FirstTips } from '../systems/first-tips.js';
 import { Sweep } from '../systems/sweep.js';
 import { Training } from '../systems/training.js';
@@ -235,6 +236,7 @@ export class GameScene extends Phaser.Scene {
     this.bosses.schedule = this.stage.bosses;
     this.bosses.eliteMul = this.calamity.eliteMul; // 灾变「精英频出」
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
+    this.shift = new EndlessShift(this);       // 无尽轮换（ES-SHIFT-01，试验）
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
@@ -495,6 +497,7 @@ export class GameScene extends Phaser.Scene {
     const sch = this.bosses.schedule;
     if (sch && this.bosses.bossIndex >= sch.length - 2) this.setupEndlessBosses(sch.length + 60);
     this.endlessT = ENDLESS.rewardEvery - ((run.time - run.endlessAt) % ENDLESS.rewardEvery); // 旧字段，只给快照 / 调试看
+    this.shift.update(dt);
     this.pressure.update(dt); // D18 §3 压力分段（刷怪混入 / 成对精英 / 特殊怪群 / 高压波）
     if (this.trial) return;
     const hud = this.scene.get('Hud');
@@ -625,7 +628,7 @@ export class GameScene extends Phaser.Scene {
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
       perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
-      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames() } : null,
+      endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames(), shifts: this.shift.on ? this.shift.passed : 0 } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
   }

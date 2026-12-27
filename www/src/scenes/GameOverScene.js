@@ -395,7 +395,7 @@ export class GameOverScene extends Phaser.Scene {
     }
     if (r.endless) {
       const e = r.endless;
-      lines.push([`无尽模式　坚持 ${Math.floor(e.time / 60)}:${String(e.time % 60).padStart(2, '0')} · 宝箱 ${e.chests}`, 'head']);
+      lines.push([`无尽模式　坚持 ${Math.floor(e.time / 60)}:${String(e.time % 60).padStart(2, '0')} · 宝箱 ${e.chests}${e.shifts ? ` · 顶住 ${e.shifts} 考` : ''}`, 'head']);
       // T-014：定时金币 / 材料 / 首次奖励在离开本页（不再复活）时入账
       const mat = e.mat || {};
       const got = [`定时金币 +${e.pendGold ?? e.gold}`, ...Object.keys(MATERIALS).filter((m) => mat[m]).map((m) => `${MATERIALS[m].name} +${mat[m]}`)];

@@ -15,6 +15,7 @@ export class Spawner {
     this.table = SPAWN_TABLE; // 关卡制：GameScene 换成 stage.spawn
     this.rateMul = 1;         // 关卡刷怪倍率
     this.waveMul = 1;         // 无尽高压波 / 喘息期（systems/endless-pressure.js）
+    this.force = null;        // 无尽轮换（ES-SHIFT-01）：这一考的刷怪段，有就不看刷怪表
     this.press = null;        // 无尽压力分段：按份额把普通刷怪换成远程 / 金属 / 突进怪
     this.t = 0;               // 这一局过了几秒（突进怪上限看它）
     this.dashNext = 0;        // 开局：到第几秒才能再来一只突进怪
@@ -36,7 +37,7 @@ export class Spawner {
   }
 
   update(dt, t) {
-    const { seg, next } = this.segmentAt(t);
+    const { seg, next } = this.force ? { seg: this.force, next: null } : this.segmentAt(t);
     this.t = t;
     if (seg !== this.seg) {
       this.seg = seg;
@@ -135,7 +136,7 @@ export class Spawner {
     let typeId = this.draw(seg);
     // 金属怪混入（ES-ACID-01，config/elements.js METAL）：GameScene 按关卡设 metalShare（第 1 关为 0，不额外消耗随机数）；敌情那几段自己定怪种，不混
     if (!seg.intel && !seg.crowd && this.metalShare > 0 && rand() < this.metalShare) { typeId = METAL.unit; this.metalSpawned = (this.metalSpawned || 0) + 1; }
-    else if (this.press) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
+    else if (this.press && !seg.shift) typeId = this.press.pick(typeId); // 只有无尽进到有份额的段才消耗随机数
     const squad = seg.types.find(([id]) => id === typeId)?.[2]; // 敌情：一队几只
     let n = squad || ENEMIES[typeId].group || 1;
     if (isDasher(typeId) && this.t < OPEN) {

@@ -20,6 +20,7 @@ export const TRIALS = {
   week: { name: '每周风暴', desc: '「每日挑战」里多一个入口：一周一局固定的题，和自己、好友比', ready: true },
   why: { name: '战后一句话', desc: '结算页写一件最管用的事，倒下了写主要是被谁打的', ready: true },
   replay: { name: '点开复盘', desc: '结算页多一个「复盘」：拖时间线看每半分钟带着什么、谁打了多少', ready: true },
+  shift: { name: '无尽轮换', desc: '无尽里两次首领之间多一分钟考题，轮着考铺场、单体、防守、走位；提前说来什么、怕什么', ready: true },
   atlas: { name: '图鉴详情', desc: '图鉴里点怪物看怕什么、上次怎么倒下的；点元素看配方，能进训练场试；收藏的构筑能借去试', ready: true },
   feats: { name: '角色履历', desc: '「角色」页记每个人通关过哪些图、拿手的事练到多少；练成有出场动作，磁环能换「存劲」', ready: true },
   book: { name: '收藏构筑', desc: '结算页能记下这一套，下一局遇到相关的卡标个 ★（不改概率）', ready: true },

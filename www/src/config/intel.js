@@ -117,6 +117,13 @@ function cast(T, a, b, kind, types, I = INTEL[kind]) {
   };
 }
 
+// 无尽轮换的一考（ES-SHIFT-01）：[a, b) 秒换成这一类怪，每秒总血量和原来的表一样。key = 用哪张图的怪；volley 的怪由 V 给
+export function shiftSeg(stage, key, kind, a, b, V) {
+  const back = THEMES.find((t) => t.key === key).enemies.filter((id) => ENEMIES[id].behavior?.type === 'ranged');
+  const types = kind === 'volley' ? [V.front.slice(), ...(back.length ? back : ['toad', 'imp']).map((id) => [id, 1, 1])] : CAST[key][kind].map((x) => x.slice());
+  return { ...cast(stage.spawn, a, b, kind, types, kind === 'volley' ? V : INTEL[kind]), shift: true };
+}
+
 // 中段那一波的起止（秒）
 export function waveAt(stage) {
   const mid = Math.round(stage.bosses[stage.bosses.length - 1].at * WAVE.at);

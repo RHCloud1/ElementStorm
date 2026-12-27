@@ -20,6 +20,17 @@ export const MATERIALS = {
   heart: { name: '风暴之心', short: '风暴之心' }, // 暖红旋涡图标（Codex 出图），别和蓝紫色的风暴晶核混
 };
 
+// 无尽轮换（V3.1 第 13 章「试让不同区间交替考验覆盖、单体、走位与持续防守」；试验玩法 shift，系统 systems/endless-shift.js）。数值 REVIEW。
+//   从 from 秒起每 every 秒一考，一考 last 秒；首领在 60、180、300…… 秒来，正好隔开（首领后 40 秒开始、下一个前 20 秒结束）。
+//   order 按时间轮，不随机，读档接得上。前三种的怪和「怕什么」用敌情那一套（config/intel.js），volley 是这里新加的。
+export const SHIFT = {
+  from: 220, every: 120, last: 60, warn: 8,
+  order: ['swarm', 'armor', 'volley', 'rush'],
+  test: { swarm: '考铺场', armor: '考单体', rush: '考走位', volley: '考防守' },
+  // 齐射：慢怪在前面挡，吐子弹的站在后面；怕挡得住子弹的和够得着后排的。ranged = 吐子弹的最多同时几只
+  volley: { name: '齐射', desc: '前面慢怪挡路，后面一排吐子弹', fit: ['ice', 'light', 'thunder'], weak: 1.5, tough: 0.8, front: ['slime', 3, 3], ranged: 12 },
+};
+
 export const TIER_EVERY = 5; // 分钟
 // 第 k 档（k × 5 分钟）本次新增的材料；30 分钟前按表，35 分钟起两档交替循环
 const TIERS = [
