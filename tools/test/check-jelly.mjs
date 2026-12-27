@@ -46,7 +46,7 @@ try {
 
   // 电 / 冰打中就缩回去；别的元素不行；预警时打不算
   R.cut = await page.evaluate(() => {
-    const { T } = window, { B, g } = T, o = {}; let e = T.boss(0.5), D = B.driver; const hit = (el) => g.combat.damage(e, 10, { element: el, direct: true, fromX: T.p.x, fromY: T.p.y });
+    const { T } = window, { B, g } = T, o = {}; let e = T.boss(0.5), D = B.driver; T.learn('thunder'); T.learn('ice'); T.still(); const hit = (el) => g.weapons.owned.get(T.ids[el]).hit(e, 5, T.p.x, T.p.y, 0);
     T.until(() => D.state === 'warn'); hit('thunder'); o.warn = D.stats.cuts; T.until(() => D.state === 'beat'); hit('fire'); o.fire = D.stats.cuts; hit('thunder'); o.thunder = D.stats.cuts; T.go(0.4); o.gone = D.walls.length; T.until(() => D.state === 'walk'); T.until(() => D.state === 'beat'); hit('ice'); o.ice = D.stats.cuts; return o;
   });
   A(R.cut.warn === 0 && R.cut.fire === 0 && R.cut.thunder === 1 && R.cut.gone === 0 && R.cut.ice === 2, `缩回去 ${JSON.stringify(R.cut)}`);

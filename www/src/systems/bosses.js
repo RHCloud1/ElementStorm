@@ -14,6 +14,7 @@ import { METAL } from '../config/elements.js';
 import { Trials } from './trials.js';
 import { Golem } from './golem.js';
 import { Jelly } from './jelly.js';
+import { movesFor } from './boss-moves.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64; // 12-13：螺旋弹幕一次最多 36 发
@@ -158,6 +159,7 @@ export class BossDirector {
     for (const k in this.skills) this.timers[k] = this.skills[k].every * (k === 'summon' ? 0.6 : 0.45);
     if (id === 'golem' && Trials.on(run, 'golem')) { delete this.skills.slam; delete this.timers.slam; this.driver = new Golem(this, e); } // 新打法（ES-GOLEM-01 试验）
     if (id === 'tidejelly' && Trials.on(run, 'golem')) { for (const k of ['slam', 'summon']) { delete this.skills[k]; delete this.timers[k]; } this.driver = new Jelly(this, e); } // ES-JELLY-01 试验
+    else if (id !== 'golem' && Trials.on(run, 'golem')) this.driver = movesFor(this, e, id); // 另外五个（ES-MOVES-01 试验）
     combat.flash(e.x, e.y, 300, this.color, 0.8, 400);
     scene.cameras.main.shake(300, 0.006);
   }
@@ -236,6 +238,7 @@ export class BossDirector {
     s.vx = Math.cos(a) * sk.speed;
     s.vy = Math.sin(a) * sk.speed;
     s.life = sk.life;
+    s.turn = 0;
     s.r = sk.radius;
     s.damage = sk.damage * dmgMul;
     s.chill = sk.chill || 0;
@@ -357,6 +360,7 @@ export class BossDirector {
     for (const s of this.shots) {
       if (s.life <= 0) continue;
       s.life -= st;
+      if (s.turn) { const c = Math.cos(s.turn * st), q = Math.sin(s.turn * st), vx = s.vx * c - s.vy * q; s.vy = s.vx * q + s.vy * c; s.vx = vx; } // 会拐弯的弹（ES-MOVES-01）
       s.x += s.vx * st;
       s.y += s.vy * st;
       const pulse = 1 + Math.sin(s.life * 20) * 0.08;
