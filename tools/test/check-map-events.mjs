@@ -32,7 +32,7 @@ try {
   R.order = await page.evaluate(() => {
     const { T } = window, { g, enc, p } = T, o = {}, five = () => [0, 1, 2, 3, 4].map((n) => { enc.count = n; return enc.nextKind(); }).join();
     T.learn('ice', 2); T.learn('water', 2); o.noStorm = five(); g.storm.state = 'charge'; g.storm.charge = 10; o.all = five(); g.storm.charge = 95; o.near = five(); g.storm.charge = 10;
-    p.hp = 300; o.poor = five(); p.hp = 1000;
+    p.stats.maxHp = 1000; p.hp = 300; o.poor = five(); p.hp = 1000;
     enc.count = 0; const real = g.bosses.schedule; g.run.time = 100; g.bosses.schedule = [{ at: 108, id: 'golem' }]; g.bosses.bossIndex = 0; enc.t = 0; enc.update(0.1); o.wait = !enc.active; g.bosses.schedule = [{ at: 130, id: 'golem' }]; enc.update(0.1); o.come = !!enc.active; enc.clear(); g.bosses.schedule = real;
     return o;
   });
@@ -80,7 +80,7 @@ try {
 
   // ---- 裂隙 ----
   R.rift = await page.evaluate(() => {
-    const { T } = window, { g, enc, p } = T, m = enc.more, s = g.storm, o = {}, near = (dx) => { p.x = enc.active.x + dx; p.y = enc.active.y; }, run = (sec) => { for (let i = 0; i < sec * 10 && enc.active; i++) enc.update(0.1); };
+    const { T } = window, { g, enc, p } = T, m = enc.more, s = g.storm, o = {}, near = (dx) => { p.sprite.setPosition(enc.active.x + dx, enc.active.y); }, run = (sec) => { for (let i = 0; i < sec * 10 && enc.active; i++) enc.update(0.1); };
     s.state = 'charge'; s.charge = 20; enc.clear(); enc.spawn('rift', p.x + 300, p.y); near(100); run(8); o.half = +enc.active.prog.toFixed(1); near(400); run(5); o.pause = +enc.active.prog.toFixed(1);
     const snap = T.snap().encounters; enc.clear(); enc.loadState(snap); o.back = enc.active && [enc.active.kind, +enc.active.prog.toFixed(1), Math.round(Math.hypot(enc.active.x - p.x, enc.active.y - p.y))].join();
     near(-120); run(13); o.done = [enc.active === null, s.charge, m.done.rift].join();

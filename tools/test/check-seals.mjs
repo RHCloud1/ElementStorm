@@ -65,8 +65,8 @@ try {
   R.rod = await page.evaluate(() => {
     const { T } = window, { g, p, w } = T, a = g.actives, o = {}, c = w.owned.get('chain'); c.level = 5; w.update = () => {}; g.weapons.update = () => {};
     o.live = g.run.runes.map((r) => [r.el, r.l.length, !!r.seal].join()).join('|'); o.main = [a.cfg.short, a.sealed('thunder')].join();
-    const line = (n, x0 = 60) => Array.from({ length: n }, (_, i) => T.mob(x0 + i * 40, 0));
-    const run = (rods) => { g.enemies.releaseAll(); a.rods = null; const es = line(16); const far = T.mob(60 + 40, 95); T.go(1 / 60); c.stats.chains = 1; for (const i of rods) a.mark(es[i], 4); c.rodHops = 0; const hits = []; const real = c.hit.bind(c); c.hit = (e, ...r) => { hits.push(es.indexOf(e)); return real(e, 0.01, ...r.slice(1)); }; c._hit.clear(); c.strike(p.x, p.y, es[0]); c.hit = real; void far; return { n: hits.length, order: hits.join(' '), rod: c.rodHops }; };
+    const line = (n, x0 = 60) => Array.from({ length: n }, (_, i) => T.mob(x0 + i * 28, 0));
+    const run = (rods) => { g.enemies.releaseAll(); a.rods = null; const es = line(16); const far = T.mob(60 + 28, 95); T.go(1 / 60); c.stats.chains = 1; for (const i of rods) a.mark(es[i], 4); c.rodHops = 0; const hits = []; const real = c.hit.bind(c); c.hit = (e, ...r) => { hits.push(es.indexOf(e)); return real(e, 0.01, ...r.slice(1)); }; c._hit.clear(); c.strike(p.x, p.y, es[0]); c.hit = real; void far; return { n: hits.length, order: hits.join(' '), rod: c.rodHops }; };
     o.none = run([]); o.one = run([2]); o.many = run([1, 2, 3, 4, 5]);
     // 天雷真的会记上；到时间没了
     g.enemies.releaseAll(); a.rods = null; const es = line(4); a.cd = 0; a.trigger(); for (let i = 0; i < 130; i++) { T.go(1 / 60); } o.marked = es.filter((e) => a.isRod(e)).length; for (let i = 0; i < 260; i++) T.go(1 / 60); o.gone = es.filter((e) => a.isRod(e)).length;
@@ -95,7 +95,7 @@ try {
     o.few = go(4); o.lots = go(40); o.none = go(4, 0); return o;
   });
   { const o = R.pit; A(!o.few.early && o.few.again && !o.few.third && o.few.caught === 4 && o.few.over && o.few.cd && o.lots.caught === 20 && Math.abs(o.lots.d / o.few.d - 240 / 96) < 0.15 && !o.none.again, `归寂 ${JSON.stringify(o)}`); }
-  await page.evaluate(() => { const { T } = window, { g } = T, a = g.actives; g.enemies.releaseAll(); g.run.runes.forEach((r) => { r.seal = 1; }); for (let i = 0; i < 14; i++) T.mob(230 + (i % 4) * 26, -60 + Math.floor(i / 4) * 34); T.go(1 / 60); a.cd = 0; a.trigger(); T.go(0.9); g.scene.resume(); });
+  await page.evaluate(() => { const { T } = window, { g } = T, a = g.actives; g.enemies.releaseAll(); g.run.runes.forEach((r) => { r.seal = 1; }); a.fx = null; for (let i = 0; i < 14; i++) T.mob(230 + (i % 4) * 26, -60 + Math.floor(i / 4) * 34); T.go(1 / 60); a.cd = 0; a.trigger(); T.go(0.9); g.scene.resume(); });
   await page.waitForFunction(() => window.__ES.scene.getScene('Hud').actCd?.text === '坍缩', null, { timeout: 8000, polling: 30 }).catch(() => A(false, '按钮上要写「坍缩」'));
   await S.shot('seal-pit', 50);
 

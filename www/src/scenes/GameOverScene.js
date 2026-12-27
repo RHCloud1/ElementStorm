@@ -36,12 +36,13 @@ export class GameOverScene extends Phaser.Scene {
     const backdrop = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, HEX.void, 0.86).setOrigin(0, 0).setAlpha(0);
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 300 });
 
-    this.add.image(cx, 380, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
-    this.add.text(cx, 380, data.victory ? '通 关 ！' : '你 倒 下 了', {
+    const notes = [data.why, data.best].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
+    this.add.image(cx, 380 - up, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
+    this.add.text(cx, 380 - up, data.victory ? '通 关 ！' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300 - up, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
     }
@@ -55,7 +56,6 @@ export class GameOverScene extends Phaser.Scene {
     }
 
     // 战后一句话（T-129 试验）：没有数得准的就不写，不留空行
-    const notes = [data.why, data.best].filter(Boolean);
     notes.forEach((str, i) => {
       const t = this.add.text(cx, 434 - (notes.length - 1 - i) * 28, str, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: str === data.why ? '#ffb7a8' : '#ffe2a0' }).setOrigin(0.5);
       fit(t, 660);

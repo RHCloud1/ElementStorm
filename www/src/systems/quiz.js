@@ -158,9 +158,9 @@ export class Quiz {
   // 没过的原因：只写这一局数出来的
   detail() {
     const { n, miss, def } = this, less = def.goal - n;
-    if (this.id === 'thunder') return `还差 ${less} 次。闪电打中前排 ${miss} 次，越过去打中射手 ${n} 次`;
-    if (this.id === 'ice') return `还差 ${less} 发。放过来 ${this.fired * def.shots} 发，拦下 ${n} 发`;
-    return `还差 ${less} 次。没聚齐两边的黑洞有 ${miss} 个`;
+    if (this.id === 'thunder') return `还差 ${less} 次\n闪电打中前排 ${miss} 次，越过去打中射手 ${n} 次`;
+    if (this.id === 'ice') return `还差 ${less} 发\n放过来 ${this.fired * def.shots} 发，拦下 ${n} 发`;
+    return `还差 ${less} 次\n没聚齐两边的黑洞有 ${miss} 个`;
   }
 
   end(won, why = '') {

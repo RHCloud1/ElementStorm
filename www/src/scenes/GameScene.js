@@ -99,6 +99,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.shotsBlocked = this.shotsIntercepted = 0; // 这一局拦下几发子弹（场景复用实例，不清会把上一局的也算进来）
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
     this.endlessSettled = null; // T-014 无尽待领入账结果
     this.energyRefunded = 0;    // T-013 本局返还的能量

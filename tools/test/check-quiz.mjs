@@ -104,14 +104,14 @@ try {
   await S.start(['why'], { stage: 3, main: 'flame' });
   R.explain = await page.evaluate(async () => {
     const { T } = window, { g, p } = T, { bestPart, whyDown } = await import('./src/systems/explain.js'), L = g.combat.ledger, o = {}; delete p.takeDamage; p.hp = p.stats.maxHp = 1e5;
-    o.none = [bestPart(g), whyDown(g)]; T.learn('fire'); T.learn('wind'); g.run.time = 192; T.fuse('fire+wind'); g.run.time = 300;
+    o.none = [bestPart(g), whyDown(g)]; T.learn('fire'); T.learn('wind'); g.run.time = 192; T.fuse('fire+wind'); g.run.time = 300; p.hp = p.stats.maxHp = 1e5; // 学技能会重算血量
     const name = [...g.weapons.owned.values()].find((w) => w.fusion).fusion.name; o.name = name; L.src.clear(); L.src.set(name, { eff: 600, over: 0, hits: 1, kills: 12, direct: 600, secondary: 0 }); L.src.set('别的', { eff: 400, over: 0, hits: 1, kills: 3, direct: 400, secondary: 0 }); o.fuse = bestPart(g);
     L.src.clear(); for (const k of 'abcde') L.src.set(k, { eff: 100, over: 0, hits: 1, kills: 1, direct: 100, secondary: 0 }); o.flat = bestPart(g); g.shotsBlocked = 45; o.shots = bestPart(g); g.shotsBlocked = 0;
     const hurt = (n, k, f) => { p.invuln = 0; p.takeDamage(n, k, f); }; hurt(500, 'contact', '史莱姆'); g.run.time = 320; hurt(60, 'shot', '毒蟾'); hurt(30, 'contact', '史莱姆'); o.why = whyDown(g); hurt(60, 'contact', '蝙蝠'); hurt(50, 'skill', '首领'); o.mixed = whyDown(g);
     g.resumeSnap = {}; g.shotsBlocked = 45; o.resumed = bestPart(g); g.resumeSnap = null; return o;
   });
   { const o = R.explain; A(o.none.every((x) => x === null) && o.fuse === `「${o.name}」3:12 合成后打掉 60% 的伤害，打死 12 只` && o.flat === null && o.shots === '一共拦下 45 发子弹' && /^最后 8 秒掉的血，67% 是毒蟾的子弹打的。带上冰能拦子弹$/.test(o.why) && o.mixed === null && o.resumed === '继续以后，一共拦下 45 发子弹', `战后一句话 ${JSON.stringify(o)}`); }
-  await page.evaluate(() => { const { T } = window, { g, p } = T; p.hurtLog.length = 0; p.hp = 10; p.invuln = 0; p.takeDamage(50, 'shot', '毒蟾'); g.scene.resume(); });
+  await page.evaluate(() => { const { T } = window, { g, p } = T; p.hurtLog.length = 0; p.hp = 10; p.invuln = 0; g.shotsBlocked = 45; p.takeDamage(50, 'shot', '毒蟾'); g.scene.resume(); });
   await page.waitForFunction(() => { const s = window.__ES.scene.getScene('GameOver'); return s.sys.isActive() && s.whyLine; }, null, { timeout: 15000, polling: 50 }).catch(() => A(false, '结算页没有写原因'));
   R.page = await page.evaluate(() => { const s = window.__ES.scene.getScene('GameOver'); return [s.whyLine, s.bestLine].map((t) => t && [t.text, Math.round(t.y), t.displayWidth <= 660]); });
   await S.shot('quiz-why', 900);
