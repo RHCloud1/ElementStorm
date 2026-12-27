@@ -1,5 +1,5 @@
 // 主线的草丛和水洼（T-119 / T-120 试验 land）：
-//   off    没打开：不建地块；打开也只有第 1、2 关有，训练场 / 无尽没有
+//   off    没打开：不建地块；训练场 / 无尽没有（第 3～7 关的机关见 check-land-more）
 //   place  时间到了放在前面、屏幕外；屏幕里的不挪；没用过又走远就挪到前面；第二处换掉第一处；烧光走远就收
 //   grass  只有火直接打到草里的怪才点着；一段段传、每段只烧一次、传不回来；烧的伤害按血量、首领很少；不伤主角；地火穿过不会重点
 //   water  一片水连着导电、站在交界也只电一次、冷却内不再放；一块结冰别的照样导电、到时间化开；干岸上的怪没事
@@ -61,11 +61,11 @@ try {
 
   // ---- 关着 / 不该有的地方 ----
   R.off = [];
-  for (const [trials, data] of [[[], { stage: 1, main: 'flame' }], [['land'], { stage: 3, main: 'flame' }], [['land'], { stage: 1, main: 'flame', training: true, trial: true }]]) {
+  for (const [trials, data] of [[[], { stage: 1, main: 'flame' }], [['land'], { stage: 1, main: 'flame', endless: 'solo' }], [['land'], { stage: 1, main: 'flame', training: true, trial: true }]]) {
     await start(trials, data);
     R.off.push(await page.evaluate(async () => { const { T } = window, rng = (await import('./src/core/rng.js')).Rng; T.g.run.time = 56; const a = JSON.stringify(rng.state()); for (let i = 0; i < 4; i++) T.land.update(0.6); return { t: T.g.terrain === null, same: a === JSON.stringify(rng.state()), save: T.land.saveState() === undefined }; }));
   }
-  A(R.off.every((x) => x.t && x.same && x.save), `没打开 / 别的关 / 训练场都没有 ${JSON.stringify(R.off)}`);
+  A(R.off.every((x) => x.t && x.same && x.save), `没打开 / 无尽 / 训练场都没有 ${JSON.stringify(R.off)}`);
 
   // ---- 放在哪 ----
   await start(['land'], { stage: 1, main: 'flame' });

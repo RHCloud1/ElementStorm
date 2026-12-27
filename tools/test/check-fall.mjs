@@ -50,7 +50,7 @@ try {
   // 撞死的：圈住那一只
   R.touch = await page.evaluate(() => { const { T } = window, { g, p } = T; g.enemies.releaseAll(); const dead = T.die(() => { const e = T.mob(10, 0); e.damage = 30; }); return { dead, kind: p.fatal.kind, line: g.fall.line(), at: !!p.fatal.at && p.fatal.at.vx === undefined && p.fatal.at.size > 5 }; });
   A(R.touch.dead && R.touch.kind === 'contact' && /^被.+撞倒$/.test(R.touch.line) && R.touch.at, `撞死 ${JSON.stringify(R.touch)}`);
-  await page.evaluate(() => window.T.g.scene.resume()); await page.waitForFunction(() => window.__ES.scene.getScene('Game').cameras.main.zoom > 1.13, null, { timeout: 20000, polling: 50 }); await S.shot('fall-touch', 100); await result();
+  await page.evaluate(() => { window.T.g.scene.resume(); }); await page.waitForFunction(() => window.__ES.scene.getScene('Game').cameras.main.zoom > 1.13, null, { timeout: 20000, polling: 50 }); await S.shot('fall-touch', 100); await result();
 
   // 没打开：0.7 秒、不画、不收子弹、不指路
   await begin([]);

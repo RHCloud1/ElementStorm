@@ -13,6 +13,7 @@
 import { LAND, LAND_NIGHT, LAND_AT, LAND_FAR, LAND_MOVES } from '../config/land.js';
 import { THEMES } from '../config/stages.js';
 import { Terrain } from './terrain.js';
+import { Ground } from './land-more.js';
 import { Trials } from './trials.js';
 
 export class Land {
@@ -52,7 +53,7 @@ export class Land {
   lay(tiles) {
     const gs = this.gs;
     this.clear();
-    gs.terrain = new Terrain(gs, tiles, this.cfg);
+    gs.terrain = this.cfg.more ? new Ground(gs, tiles, this.cfg) : new Terrain(gs, tiles, this.cfg);
   }
 
   clear() {
@@ -81,7 +82,7 @@ export class Land {
     const p = this.gs.player, far = Math.min(...T.tiles.map((t) => Math.hypot(t.x - p.x, t.y - p.y)));
     if (due) { this.n++; this.moves = 0; this.place(); return; }                     // 下一处的时间到了，旧的已经看不见
     if (T.tiles.every((t) => t.state === 'burnt')) { this.clear(); return; }        // 烧光又走远了：收掉
-    if (far > LAND_FAR && this.moves < LAND_MOVES && T.tiles.every((t) => t.state === 'idle')) { this.moves++; this.place(); }
+    if (far > LAND_FAR && this.moves < LAND_MOVES && (T.fresh ?? T.tiles.every((t) => t.state === 'idle'))) { this.moves++; this.place(); }
   }
 
   saveState() {

@@ -66,7 +66,7 @@ for (const stage of stages) {
   if (L.some((r) => r.pops.some((x) => x.pick === 'grow'))) row('成品成长 / 觉醒深化拿了几次', span(L.map((r) => r.pops.filter((x) => x.pick === 'grow').length), n));
   row('剩下没用的技能点', span(L.map((r) => r.stats.points), n));
   const la = L.filter((r) => r.stats.land);
-  if (la.length) row('地块：放几处 / 点着 / 蔓延 / 烧到几次 / 导电 / 电到几只 / 结冰', ['n', 'ignites', 'spreads', 'burnHits', 'shocks', 'shocked', 'freezes'].map((k) => span(la.map((r) => r.stats.land[k] || 0), n)).join(' / '));
+  if (la.length) row('地块：放几处 / 点着 / 蔓延 / 烧到几次 / 导电 / 电到几只 / 结冰 / 喷炸 / 伤到主角 / 滑 / 吞弹', ['n', 'ignites', 'spreads', 'burnHits', 'shocks', 'shocked', 'freezes', 'blows', 'me', 'slips', 'eaten'].map((k) => span(la.map((r) => r.stats.land[k] || 0), n)).join(' / '));
   const st = L.filter((r) => r.stats.storm);
   if (st.length) {
     row('风暴：开始充能 / 第一次充满（秒）', `${span(st.map((r) => r.stats.storm.opened), n)} / ${span(st.map((r) => r.stats.storm.full[0]), n)}`);

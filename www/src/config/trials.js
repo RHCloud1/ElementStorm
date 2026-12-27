@@ -8,7 +8,7 @@ export const TRIALS = {
   links: { group: 'fight', name: '元素连锁', desc: '连着三种反应时画线，给风暴充一点能', ready: true },
   hunt: { group: 'build', name: '定向刷核心', desc: '「今日材料」里选想要的元素，去它的图赢三次内必得一枚', ready: true },
   grow: { group: 'build', name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
-  land: { group: 'fight', name: '地上的草和水', desc: '第 1 关的草丛能点着，第 2 关的水洼能导电、结冰', ready: true },
+  land: { group: 'fight', name: '地上的机关', desc: '七张图各一样：草、水、地缝、冰面、雷柱、孢子、引力井', ready: true },
   night: { group: 'fight', name: '噩梦混地形', desc: '噩梦关草丛水洼挨着；噩梦 2 抢风眼，噩梦 3 自选规则', ready: true },
   golem: { group: 'fight', name: '首领新打法', desc: '七个首领都先画后打，一次只做一件事', ready: true },
   kin: { group: 'fight', name: '元素生态', desc: '水浇火怪会熄火，火烤冰怪留下一滩水，电水蛭会一群一起停', ready: true },

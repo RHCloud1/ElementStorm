@@ -137,6 +137,9 @@ export class EnemyManager {
     e.roomTo = GROWN;
     e.pin = false;          // 被黑洞抓住了，走不动
     e.slipId = 0;           // 绝寒：在哪一场霜里开始打滑的
+    e.iceT = 0;             // 冰面（ES-LAND-03）：还算踩着冰几秒
+    e.iceSlip = 0;
+    e.iceOn = false;
     e.covered = false;      // 被画出来的黑球盖住了，或者刚放出来还叠在一起（血条不画）
     e.blindT = 0;          // >0 时致盲（沙尘暴）：朝 blindA 乱走
     e.blindA = 0;
@@ -331,10 +334,12 @@ export class EnemyManager {
           my = ly / ld;
           sp = (e.pin ? 0 : e.speed * e.slowMul) * e.lure.s;
         }
-        if (this.slip > 0 && !e.dashing) {
+        if (e.iceT > 0) e.iceT -= dt; else e.iceOn = false;
+        const slip = this.slip > 0 ? this.slip : e.iceT > 0 ? e.iceSlip * (2 - (e.ccMul ?? 1)) : 0, slipId = this.slip > 0 ? this.slipId : -1; // 冰面（ES-LAND-03）：只在踩着的时候滑，韧性高的滑得少
+        if (slip > 0 && !e.dashing) {
           // 绝寒（T-113，systems/storm-fields.js）：地面结霜，转弯要慢慢转过来；首领只受一半。冲刺照旧直着冲。霜一没有立刻按原来的走法走
-          if (e.slipId !== this.slipId) { e.slipId = this.slipId; e.slipX = mx; e.slipY = my; } else {
-            const k = Math.min(1, this.slip * (e.boss ? 2 : 1) * dt);
+          if (e.slipId !== slipId || (slipId < 0 && !e.iceOn)) { e.slipId = slipId; e.iceOn = true; e.slipX = mx; e.slipY = my; } else {
+            const k = Math.min(1, slip * (e.boss ? 2 : 1) * dt);
             e.slipX += (mx - e.slipX) * k;
             e.slipY += (my - e.slipY) * k;
           }

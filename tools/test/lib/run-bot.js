@@ -172,7 +172,8 @@ async function start(o) {
     for (const e of gs.enemies.pool.active) if (!e.dead && Math.abs(e.x - p.x) < 700 && Math.abs(e.y - p.y) < 800) near.push(e);
     for (const g of gs.xp.pool.active) { if (Math.abs(g.x - p.x) < 420 && Math.abs(g.y - p.y) < 420) gems.push(g); if (gems.length >= 60) break; }
     // 首领新打法（试验 golem）画在地上的危险：地缝、雷柱、冰枪落点、孢子、水墙、石巨人冲锋的路。没打开时 driver 是空的，结果和以前逐局一样
-    const D = gs.bosses.driver, drawn = (x, y) => {
+    const D = gs.bosses.driver, G = gs.terrain, drawn = (x, y) => {
+      if (G && G.risky && G.risky(x, y, 40)) return true; // 地缝、雷柱、孢子
       if (!D) return false;
       if (D.marks && D.marks.some((m) => D.inside(m, x, y, 48))) return true;
       if (D.pods && D.pods.some((q) => Math.hypot(q.x - x, q.y - y) < 80)) return true;
