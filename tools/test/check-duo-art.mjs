@@ -48,7 +48,7 @@ const start = async () => {
         for (let i = 0; i < Math.round(s * 60); i++) { g.snapT = 1e9; g.step(0, 1000 / 60); if (T.trio.img && T.trio.img.visible) seen++; }
         return seen;
       },
-      mobs: () => { const m = []; for (let i = 0; i < 10; i++) { const a = i * 0.63, d = 70 + (i % 3) * 45, e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1e6); e.speed = 0; m.push(e); } return m; },
+      mobs: () => { const m = []; for (let i = 0; i < 10; i++) { const a = i * 0.63, d = i ? 70 + (i % 3) * 45 : 24, /* 第一只贴身：毒潭在脚下 */ e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1e6); e.speed = 0; m.push(e); } return m; },
       fuse: (key) => {
         const w = g.weapons, pair = pairByKey(key); T.wipe();
         for (const el of pair.els) { w.add(ids[el]); w.owned.get(ids[el]).level = 5; }
@@ -108,6 +108,7 @@ try {
   A(R.same.every((x) => x[1] && x[2]), `画不画，战斗结果一样 ${JSON.stringify(R.same.filter((x) => !(x[1] && x[2])))}`);
 
   // ---- 3. 低特效档；贴图 ----
+  await start(); // 上一段最后把画图换成了空的
   R.low = await page.evaluate(async (NEW) => {
     const { Settings } = await import('./src/systems/settings.js'), was = Settings.fx, o = {};
     Settings.setFx('low'); o.mul = Settings.fxMul;
