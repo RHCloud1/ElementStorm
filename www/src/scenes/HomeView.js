@@ -33,6 +33,7 @@ import { runeTex } from '../systems/rune-art.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly } from '../systems/weekly.js';
+import { Nightmare } from '../systems/nightmare.js';
 import { Talents } from '../systems/talents.js';
 import { Research } from '../systems/research.js';
 import { Farm } from '../systems/farm.js';
@@ -193,7 +194,7 @@ function drawHero(s, box, db) {
   s.drawTitle = () => {
     if (s.heroTitle) s.heroTitle.destroy();
     s.heroTitle = null;
-    const wt = Weekly.title(), ti = wt ? { text: wt } : Research.title();
+    const wt = Weekly.title() || Nightmare.title(), ti = wt ? { text: wt } : Research.title();
     if (ti) box.add((s.heroTitle = text(s, c.x, c.y - 44, ti.text, 22, wt ? CSS.gold : (ELEMENTS[ti.el] || MAIN_ELEMENTS[ti.el]).css).setOrigin(0.5).setStroke('#0a0d20', 6)));
   };
   s.heroTitle = null; // 换页时旧的已经跟着整页删了

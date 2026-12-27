@@ -114,7 +114,7 @@ export class BossDirector {
     // 金属重装精英（ES-ACID-01）：开了金属混入的关卡里，精英有 METAL.eliteChance 换成铁甲重卫
     if (spawner.metalShare > 0 && rand() < METAL.eliteChance) type = METAL.elite;
     const p = spawner.ringPoint(SPAWN.elite);
-    return this.makeElite(type, p, affixIds);
+    return this.makeElite(type, p, this.heir ? this.heir(affixIds) : affixIds); // heir：噩梦 3「精英传承」
   }
 
   // 在 p 处放一只精英（刷新用；清场阶段读档时也用它把剩下的精英放回来）

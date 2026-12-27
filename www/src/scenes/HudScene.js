@@ -14,6 +14,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
 import { Weekly } from '../systems/weekly.js';
 import { CALAMITIES } from '../config/calamity.js';
+import { Nightmare } from '../systems/nightmare.js';
 import { Save } from '../systems/save.js';
 import { shardTex } from '../systems/shard-art.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
@@ -348,6 +349,7 @@ export class HudScene extends Phaser.Scene {
     const lines = wk ? [[`${wk.rule.name}：${wk.rule.desc}`, CSS.gold, 26], [this.gs.calamity.ids.map((id) => CALAMITIES.find((c) => c.id === id)).map((c) => `${c.name}：${c.desc}`).join('　'), '#ffb08a', 24], [tips.join('　'), '#ffd166', 21]] : it
       ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((it.weak - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
       : [[`出没：${foes}`, CSS.uiDim, 23], [tips.join('　'), '#ffd166', 23]];
+    if (this.gs.run.oaths) lines.splice(-1, 1, [`规则：${Nightmare.names(this.gs.run.oaths)}`, '#ffb08a', 25]); // 噩梦 3 自选的两条
     this.stageLines = lines.map(([str]) => str); // 测试脚本读取
     const more = lines.map(([str, color, size], i) => this.add.text(GAME_WIDTH / 2, y + 118 + i * 38, str, {
       fontFamily: FONT, fontSize: size + 'px', fontStyle: i || it || wk ? 'bold' : 'normal', color,

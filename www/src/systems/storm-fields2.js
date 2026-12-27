@@ -61,7 +61,7 @@ export const FIELDS2 = {
         s.ang = rand() * PI;
         s.phase = 0;
         // 定火（变体）：不换地方，主角脚下那道空着。怪都往主角身边挤，脚下要是烧着，站着不动就全烧光了
-        if (c.stay) { const p = A.gs.player, k = this.lane(a, p.x, p.y); while (mod(k + s.phase * 2, c.lanes) !== c.lanes - 1) s.phase++; }
+        if (c.stay) s.phase = this.lane(a, A.gs.player.x, A.gs.player.y); // 这时 phase 记的是脚下那道
       }
       s.turn = c.every;
       s.hot = c.warn;   // 从这一刻起才烧（先亮给人看）
@@ -71,7 +71,12 @@ export const FIELDS2 = {
       Sound.play('sear');
     },
     lane: (a, x, y) => floor((x * cos(a.s.ang) + y * sin(a.s.ang)) / a.cfg.w),
-    lit(a, k) { return mod(k + a.s.phase * 2, a.cfg.lanes) < a.cfg.lit[a.lv]; },
+    lit(a, k) {
+      const n = a.cfg.lit[a.lv], L = a.cfg.lanes;
+      if (!a.cfg.stay) return mod(k + a.s.phase * 2, L) < n;
+      const d = mod(k - a.s.phase, L); // 定火：脚下那道的左右两道烧着，八点那一档再多一道
+      return d === 1 || d === L - 1 || (n > 2 && d === 2);
+    },
     run(A, a, dt) {
       const s = a.s, c = a.cfg, cb = A.gs.combat;
       s.left = min(c.booms, s.left + c.booms * dt);

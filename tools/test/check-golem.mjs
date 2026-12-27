@@ -66,7 +66,7 @@ try {
   });
   A(R.cut.early === 'aim' && R.cut.fire === 'rush' && /^rest,1,true,1$/.test(R.cut.earth) && R.cut.still && R.cut.free && R.cut.dead === 'true,true', `截停 ${JSON.stringify(R.cut)}`);
   // 画面：地裂、冲的路
-  const look = async (name) => { await page.evaluate(() => { const { g } = window.T; g.scene.resume(); g.sys.sceneUpdate = () => { g.elementArt.update(g); }; window.__f = window.__ES.loop.frame; }); await page.waitForFunction(() => window.__ES.loop.frame >= window.__f + 3, null, { timeout: 60000, polling: 30 }); await page.screenshot({ path: `${S.out}/golem-${name}.png` }); await page.evaluate(() => window.T.g.scene.pause()); };
+  const look = async (name) => { await page.evaluate(() => { const { g } = window.T; g.scene.resume(); g.sys.sceneUpdate = () => { g.elementArt.update(g); }; window.__f = window.__ES.loop.frame; }); await page.waitForFunction(() => window.__ES.loop.frame >= window.__f + 3, null, { timeout: 60000, polling: 30 }); await page.screenshot({ path: `${S.out}/golem-${name}.png` }); await page.evaluate(() => { window.T.g.scene.pause(); }); };
   await page.evaluate(() => { const { T } = window; T.g.run.sweep = false; T.boss(1, 150, -260); T.until(() => T.B.driver.state === 'fist'); T.go(0.6); }); await look('fist');
   await page.evaluate(() => { const { T } = window; T.boss(0.5, 170, -300); T.B.driver.aim(); T.go(0.6); }); await look('lane');
   // 没打开：原来的砸地

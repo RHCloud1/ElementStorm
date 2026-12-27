@@ -40,7 +40,7 @@ export class GameOverScene extends Phaser.Scene {
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 300 });
 
     const wt = data.reward && data.reward.daily && data.reward.daily.title;
-    const notes = [data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
+    const notes = [data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`, data.reward && data.reward.night && `拿到称号「${data.reward.night}」：开噩梦 3 时能戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
     this.add.image(cx, 380 - up, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
     this.add.text(cx, 380 - up, data.victory ? '通 关 ！' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,

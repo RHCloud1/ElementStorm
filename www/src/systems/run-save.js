@@ -54,6 +54,7 @@ export function snapshot(gs) {
       intel: run.intel, // 敌情（ES-INTEL-01）：开局时定下的那一类；旧快照没有 = 原来的刷怪表
       loot: run.loot && { ...run.loot, got: { ...run.loot.got } }, // 碎片（ES-FARM-01）：这一局掉不掉、翻几倍、已经掉了多少；旧快照没有 = 不掉
       runes: run.runes && run.runes.length ? run.runes : undefined, // 元素核心（ES-RUNE-01）：开局时带的那三枚；旧快照没有 = 没带
+      oaths: run.oaths,   // 噩梦 3 开局挑的两条规则（ES-NIGHT-03）
       trials: run.trials, // 试验玩法（ES-TRIAL-01）：开局时打开的那几样；旧快照没有 = 没有
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
@@ -73,6 +74,7 @@ export function snapshot(gs) {
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
     potions: gs.potions ? gs.potions.saveState() : undefined, // 技能点（ES-POTION-01）：存着几点、换过几次属性；旧快照没有 = 还没开始攒
+    night: gs.night ? gs.night.saveState() : undefined, // 噩梦 3 自选规则（ES-NIGHT-03）：安全区在哪儿、上一只精英的词缀
     storm: gs.storm ? gs.storm.saveState() : undefined, // 元素风暴（ES-STORM-01）：没打开试验 = 没有
     replay: gs.replay ? gs.replay.saveState() : undefined, // 复盘的各段（ES-REPLAY-01）：没打开试验 = 没有
     land: gs.land ? gs.land.saveState() : undefined, // 主线的草丛 / 水洼（ES-LAND-01）
@@ -227,6 +229,7 @@ export function restore(gs, snap) {
   if (gs.actives) gs.actives.loadState(snap.active); // 主动专精的冷却 / 持续（ES-ACT-01）
   if (gs.potions) gs.potions.loadState(snap.potions); // 在 recalcPlayer 之前，换来的属性才算得进去
   if (gs.encounters) gs.encounters.loadState(snap.encounters); // 随机事件（ES-EVENT-01）
+  if (gs.night) gs.night.loadState(snap.night);
   if (gs.storm) gs.storm.loadState(snap.storm); // 元素风暴（ES-STORM-01）：要在共鸣额外点和技能都恢复以后
   if (gs.replay) gs.replay.loadState(snap.replay);
   if (gs.land) gs.land.loadState(snap.land); // 主线的草丛 / 水洼（ES-LAND-01）

@@ -190,7 +190,19 @@ export class Player {
 
   heal(amount) {
     if (!this.alive || this.noHeal) return; // 灾变「断愈」（ES-DIFF-01）
-    this.hp = Math.min(this.stats.maxHp, this.hp + amount);
+    this.hp = Math.min(this.stats.maxHp, this.hp + amount * (this.healMul ?? 1)); // healMul：噩梦 3「药石稀缺」
+  }
+
+  // 一点点流血（噩梦 3 安全区外）：不算挨了一下 —— 不给受伤后的无敌、不掉护甲、不震屏
+  bleed(amount, from) {
+    if (!this.alive || this.immortal || this.shieldT > 0) return;
+    const t = this.taken || (this.taken = { contact: 0, shot: 0, skill: 0, other: 0, hits: 0 }), n = Math.min(amount, Math.max(0, this.hp));
+    t.other += n;
+    const run = this.scene.run, last = this.hurtLog[this.hurtLog.length - 1], at = run ? run.time : 0;
+    if (last && last.from === from && at - last.t < 1) last.n += n; else this.hurtLog.push({ t: at, n, kind: 'other', from }); // 一秒并成一条，别把别的来源挤掉
+    if (this.hurtLog.length > 40) this.hurtLog.shift();
+    this.hp -= n;
+    if (this.hp <= 0) { this.hp = 0; this.alive = false; }
   }
 
   // 复活（P4 复活币用）

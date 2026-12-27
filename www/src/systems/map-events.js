@@ -49,8 +49,12 @@ export class MapEvents {
     if (kind === 'trial') return !this.trial && !this.siege && this.enc.altarEls().length > 0;
     if (kind === 'merchant') return p.hp / p.stats.maxHp >= MERCHANT.reroll + MERCHANT.floor;
     const s = gs.storm;
+    if (this.pinned) return false;
     return !!s && s.on && s.state === 'charge' && STORM.need - s.charge >= RIFT.room;
   }
+
+  // 噩梦 3「安全区迁移」：已经有一个圈管着站哪儿，要守圈的事件不出
+  get pinned() { return !!(this.gs.run.oaths && this.gs.run.oaths.includes('drift')); }
 
   next(count) {
     const list = this.order();
@@ -138,7 +142,7 @@ export class MapEvents {
   /** 宝箱卡片里多的那张；首领快来了、正在做试验时没有 */
   siegeCard(relic) {
     const b = this.gs.bosses;
-    if (!this.on || this.siege || this.trial || (b.boss && !b.boss.dead) || b.nextBossAt - this.gs.run.time < SIEGE.room) return null;
+    if (!this.on || this.siege || this.trial || this.pinned || (b.boss && !b.boss.dead) || b.nextBossAt - this.gs.run.time < SIEGE.room) return null;
     return {
       kind: 'event', id: 'siege', relic: relic.id, later: true, level: 0, isNew: false, name: `${relic.name} · 扛住怪潮`,
       desc: `${relic.desc}\n代价：${SIEGE.time} 秒里多来很多厚怪，撑住才拿到；跑出圈就算放弃`, color: SIEGE.color, icon: '潮',

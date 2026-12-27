@@ -157,7 +157,7 @@ try {
   // 定火：主角脚下那道一定空着，整场不换
   await begin(1, 'flame');
   R.stay = await page.evaluate(() => { const { T } = window, { st } = T, o = { under: 0, near: 0, moved: 0 }; st.alts = { fire: true };
-    for (let i = 0; i < 8; i++) { T.clear(); st.test('fire', i % 2 ? 6 : 8); const a = st.act, d = a.def, k = d.lane(a, T.p.x, T.p.y), was = a.s.phase; if (d.lit(a, k)) o.under++; if (d.lit(a, k - 1) || d.lit(a, k + 1)) o.near++; T.go(5); if (a.s.phase !== was) o.moved++; st.finish(); } return [o.under, o.near, o.moved].join(); });
+    for (let i = 0; i < 8; i++) { T.clear(); st.test('fire', i % 2 ? 6 : 8); const a = st.act, d = a.def, k = d.lane(a, T.p.x, T.p.y), was = a.s.phase; if (d.lit(a, k)) o.under++; if (d.lit(a, k - 1) && d.lit(a, k + 1)) o.near++; T.go(5); if (a.s.phase !== was) o.moved++; st.finish(); } return [o.under, o.near, o.moved].join(); });
   A(R.stay === '0,8,0', `定火脚下不烧、旁边有火、不换地方 ${R.stay}`);
   for (const [el, o] of Object.entries(R.alts)) A(o.ratio > 0.55 && o.ratio < 1.8, `变体 ${el} 伤害差太多 ${JSON.stringify(o)}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }

@@ -14,6 +14,7 @@ import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly } from '../systems/weekly.js';
+import { Nightmare } from '../systems/nightmare.js';
 import { Farm } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 import { Research } from '../systems/research.js';
@@ -28,7 +29,7 @@ import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { questPanel } from './quest-panel.js';
-import { settingsPanel, calamityPanel, dailyPanel, weeklyPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
+import { settingsPanel, calamityPanel, dailyPanel, weeklyPanel, nightPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, closeOut, redDot, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -43,12 +44,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    const { view, energyShort } = this.opts;
+    const { view, energyShort, night } = this.opts;
     this.view = view === 'stages' ? 'stages' : 'home';
     // 场景重开会复用实例：上一次的弹窗 / 按钮引用全部清掉
     this.settingsLayer = this.energyDialog = this.confirmLayer = this.settingsRow = null;
     this.calBtn = this.dailyBtn = this.homeGroups = this.stageBox = this.actionBox = this.toastT = null;
-    this.picked = this.still = false;
+    this.picked = this.still = this.nightOk = false;
     this.cards = [];
     this.pageDir = 0;
     // T-014：上一局无尽死在结算页时关了应用（快照已清）→ 待领的定时金币 / 材料在这里入账（快照还在 = 还能继续，不动）
@@ -67,16 +68,17 @@ export class MenuScene extends Phaser.Scene {
       backdrop.setAlpha(1);
       drawHome(this);
       const calm = Settings.fxMul < 0.4;
-      if (!this.registry.get('storm-entered') && !energyShort) {
+      if (!this.registry.get('storm-entered') && !energyShort && !night) {
         this.registry.set('storm-entered', true);
         showStormTitle(this, (fast) => { enterHome(this, fast ? 'fast' : 'title'); this.arrive(); });
       } else {
         enterHome(this, calm ? 'fast' : 'back');
-        this.arrive(!!energyShort);
+        this.arrive(!!energyShort || !!night);
       }
     }
     // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
     if (energyShort) this.showEnergyShort(energyShort);
+    else if (night) this.startStage(night); // 结算页「下一关」第一次进噩梦 3：先挑规则
   }
 
   // 到了主界面（标题收起以后）：账号的提醒、打开游戏后的第一次同步都从这里开始；quiet = 已经有别的弹窗，这次不弹
@@ -293,6 +295,7 @@ export class MenuScene extends Phaser.Scene {
       });
       return;
     }
+    if (!main && !this.nightOk && Nightmare.asks(n)) { this.nightFor = n; this.openPanel(nightPanel); return; } // 噩梦 3 起先挑两条规则（ES-NIGHT-03，试验）；挑完再进来
     if (force && Save.run) Save.setRun(null, true);
     this.picked = true;
     Sound.play('pick');

@@ -24,7 +24,7 @@ export const GROWTHS = {
   ],
   'light+void': [
     { el: 'light', name: '聚光', desc: '照着同一只怪，伤害上限再加两成', mods: { rampMaxMul: 0.2 } },
-    { el: 'void', name: '牵引', desc: '光束两边吸得更宽、更快', mods: { pullToBeam: 50, pullWidth: 25 } },
+    { el: 'void', name: '牵引', desc: '光束两边吸得更宽、更快，贴着你的不吸', mods: { pullToBeam: 50, pullWidth: 25, pullCalm: 1 } },
   ],
   laser: [{ el: 'light', name: '守焦', desc: '照着的怪跑开又回来，1 秒内专注不清零；换别的怪照旧清零', mods: { relock: 1 } }],
   guard: [{ el: 'earth', name: '重铸', desc: '岩甲掉了以后，2 秒内再挨一下就补回原来的层数', mods: { plateBack: 2 } }],

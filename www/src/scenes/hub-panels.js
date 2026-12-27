@@ -22,6 +22,8 @@ import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly, rate } from '../systems/weekly.js';
 import { WEEK_TITLES } from '../config/weekly.js';
+import { Nightmare } from '../systems/nightmare.js';
+import { NIGHT as DEEP, NIGHT_RULES, NIGHT_TITLES } from '../config/nightmare.js';
 import { Farm } from '../systems/farm.js';
 import { Hunt } from '../systems/hunt.js';
 import { runeCount, Runes } from '../systems/runes.js';
@@ -216,6 +218,59 @@ export function weeklyPanel(s) {
   tapper(go, () => { s.closeSettings(); s.startWeekly(); });
   layer.add(go);
   closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
+  return layer;
+}
+
+// 噩梦 3 起：开局挑两条规则（ES-NIGHT-03）。s.nightFor = 要打第几关；挑过的下次还选着
+export function nightPanel(s) {
+  const n = s.nightFor, rowH = 88, h = 400 + NIGHT_RULES.length * rowH, noHeal = calamityOf(Save.data.calamity).noHeal, d = Nightmare.data();
+  const { layer, cx, top } = dialogFrame(s, h, '噩 梦 规 则', { color: 0xff7b9a, titleColor: '#ffb3c6' });
+  layer.add(text(s, cx, top + 104, `第 ${n} 关 · ${stageAt(n).title}\n挑 ${DEEP.picks} 条，这一局一直生效`, 21, CSS.uiDim).setAlign('center').setLineSpacing(4).setOrigin(0.5));
+  let sel = d.picks.filter((id) => NIGHT_RULES.some((r) => r.id === id && !(noHeal && r.noHeal)));
+  const rows = NIGHT_RULES.map((r, i) => {
+    const row = s.add.container(cx, top + 186 + i * rowH), off = noHeal && r.noHeal;
+    const bg = panel(s, 612, rowH - 12, 0x182240, 1, 14), name = text(s, -286, -14, '', 27, CSS.uiText, true).setOrigin(0, 0.5), times = text(s, 286, -14, d.won[r.id] ? `带着通关 ${d.won[r.id]} 次` : '', 19, CSS.gold).setOrigin(1, 0.5);
+    row.add([bg, name, times, fit(text(s, -286, 19, off ? '灾变选了「断愈」，这条没有意义' : r.desc, 20, CSS.uiDim).setOrigin(0, 0.5), 572)]);
+    row.setSize(612, rowH - 12).setAlpha(off ? 0.45 : 1).setInteractive({ useHandCursor: true });
+    tapper(row, () => {
+      if (off) return;
+      const was = sel;
+      sel = Nightmare.toggle(sel, r.id);
+      const hit = was.find((x) => !sel.includes(x) && x !== r.id && Nightmare.clash(x, r.id));
+      if (hit) toast(s, `「${NIGHT_RULES.find((x) => x.id === hit).name}」和它不能一起选`, 1140);
+      Sound.play('pick');
+      draw();
+    });
+    layer.add(row);
+    return { r, bg, name, row };
+  });
+  const title = Nightmare.titleOf(), left = NIGHT_RULES.filter((r) => !d.won[r.id]).length, y = top + 186 + NIGHT_RULES.length * rowH;
+  const line = title ? `称号「${title}」· ${d.worn ? '戴着 ✓ 点一下摘下' : '点一下戴上'}` : `通关一次得称号「${NIGHT_TITLES[0]}」`;
+  const wear = darkButton(s, cx, y, 612, 62, line, { size: 24, sub: left ? `五条都带着通关过，换「${NIGHT_TITLES[1]}」（还差 ${left} 条）` : '五条都通关过了', color: d.worn ? 0x8fe6ff : GOLD });
+  if (title) { wear.setInteractive({ useHandCursor: true }); tapper(wear, () => { Nightmare.wear(!d.worn); Sound.play('pick'); d.picks = sel; s.redrawPanel(nightPanel); if (s.view === 'home' && s.drawTitle) s.drawTitle(); }); }
+  layer.add(wear);
+  const go = goldButton(s, cx, y + 92, 380, 80, '开始', { size: 34 });
+  go.setInteractive({ useHandCursor: true });
+  tapper(go, () => {
+    if (sel.length < DEEP.picks) { toast(s, `还差 ${DEEP.picks - sel.length} 条`, 1140); return; }
+    d.picks = sel;
+    Save.markDirty();
+    s.nightOk = true;
+    s.closeSettings();
+    s.startStage(n, true);
+  });
+  layer.add(go);
+  const draw = () => {
+    for (const { r, bg, name } of rows) {
+      const on = sel.includes(r.id);
+      name.setText(`${on ? '☑' : '☐'} ${r.name}`).setColor(on ? '#ffd0dc' : CSS.uiText);
+      bg.setStrokeStyle(2, on ? 0xff7b9a : HEX.uiBorder, 1);
+    }
+    go.setAlpha(sel.length < DEEP.picks ? 0.5 : 1);
+  };
+  draw();
+  closeText(s, layer, cx, top + h - 40, () => s.closeSettings());
+  s.nightUi = { rows, go, wear, sel: () => sel }; // 测试脚本读取
   return layer;
 }
 

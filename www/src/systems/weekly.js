@@ -108,7 +108,7 @@ export const Weekly = {
   // ---- 称号 ----
   titleOf() { const n = this.data().wins || 0, t = WEEK_TITLES.filter(([k]) => n >= k).pop(); return t ? t[1] : null; },
   title() { const d = Save.data.weekly; return d && d.worn && this.on() ? this.titleOf() : null; },
-  wear(on) { this.data().worn = !!on && !!this.titleOf(); Save.markDirty(); return this.data().worn; },
+  wear(on) { this.data().worn = !!on && !!this.titleOf(); if (this.data().worn && Save.data.night) Save.data.night.worn = false; Save.markDirty(); return this.data().worn; },
 
   // ---- 分享码：ES-XXXX-XXXX-XXXX = 第几周 + 版本 + 通没通关 + 几只 + 几秒 + 两位校验。只防抄错，不防作弊 ----
   code(key, r, ver = VER) {

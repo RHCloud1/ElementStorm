@@ -54,6 +54,7 @@ import { Encounters } from '../systems/encounters.js';
 import { Lab } from '../systems/lab.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly } from '../systems/weekly.js';
+import { Nightmare, NightRun } from '../systems/nightmare.js';
 import { WEEKLY } from '../config/weekly.js';
 import { studyFair } from '../config/study.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
@@ -118,6 +119,10 @@ export class GameScene extends Phaser.Scene {
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     if (this.trainArg) this.stage = { ...this.stage, training: true };
     if (this.quizArg) this.stage = { ...this.stage, quiz: QUIZ[this.quizArg].name };
+    // 噩梦 3 起自选两条规则（ES-NIGHT-03，试验 night）：续局用开局时的
+    const plainRun = this.trial || this.solo || this.daily, noHeal = !this.resumeSnap && !plainRun && calamityOf(Save.data.calamity).noHeal;
+    const oaths = plainRun ? null : Nightmare.begin(this.stageN, this.resumeSnap, noHeal);
+    this.stage = Nightmare.stage(this.stage, oaths);
     if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
     // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
     const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
@@ -153,6 +158,7 @@ export class GameScene extends Phaser.Scene {
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
       intel: intel || undefined, // 敌情（ES-INTEL-01）
       trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg, this.daily && this.daily.week ? WEEKLY.trials.slice() : null), // 试验玩法（ES-TRIAL-01）：开局时定下
+      oaths: oaths || undefined, // 噩梦 3 自选的两条规则（ES-NIGHT-03）
       // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
 
@@ -229,6 +235,7 @@ export class GameScene extends Phaser.Scene {
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
+    this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
     this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
@@ -332,6 +339,7 @@ export class GameScene extends Phaser.Scene {
     this.character.update(dt);
     this.actives.update(dt);
     this.storm.update(dt);
+    this.night.update(dt);
     this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);
@@ -816,7 +824,7 @@ export class GameScene extends Phaser.Scene {
     const clear = cleared ? Math.round(this.stage.reward * (first ? (this.stage.firstClearMul ?? 2) : 1) * calMul) : 0;
     const cores = cleared ? Save.grantFirstClear(this.stageN) : 0; // 首通风暴晶核（D17，前七关一次性）
     const loot = Farm.settle(this); // 元素碎片（ES-FARM-01）：通关才入账
-    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores, calamity: this.calamity.pts, loot };
+    this.reward = { survive, clear, first, total: survive + clear, unlocks, stars, starsNew: stars > starsBefore, cores, calamity: this.calamity.pts, loot, night: cleared ? Nightmare.win(run.oaths) : null };
     Save.addGold(survive + clear);
     Save.setRun(null);
     Save.flush();
@@ -847,6 +855,10 @@ export class GameScene extends Phaser.Scene {
     // T-013：主线重试 / 下一关能量不够 → 回主菜单说明这一局不掉碎片（今天选过「照样开战」就不再问；独立无尽、训练场不耗）
     if (!this.trial && !this.solo && !this.daily && !Energy.canStart(stageN) && !Energy.noAsk) {
       this.scene.start('Menu', { energyShort: stageN });
+      return;
+    }
+    if (!this.trial && !this.solo && !this.daily && Nightmare.asks(stageN) && !Nightmare.data().picks.length) { // 第一次进噩梦 3：回主界面挑规则
+      this.scene.start('Menu', { night: stageN });
       return;
     }
     this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
