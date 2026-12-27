@@ -138,7 +138,7 @@ export class PauseScene extends Phaser.Scene {
     const st = gs.upgrades.capStatus();
     const main = w.mainInst; // 被融合用掉后留在场上的也算（ES-MAIN-01）
     const list = [...w.owned.entries()].filter(([, i]) => i !== main);
-    const mode = st.endless || list.length > 4 ? 'endless' : 'stage';
+    const mode = st.endless || Math.max(list.length, st.slots[1]) > 4 ? 'endless' : 'stage';
     const L = (this.L = LAYOUT[mode]);
     this.mode = mode;
     const top = 262;

@@ -68,6 +68,7 @@ for (const stage of stages) {
   const st = L.filter((r) => r.stats.storm);
   if (st.length) {
     row('风暴：开始充能 / 第一次充满（秒）', `${span(st.map((r) => r.stats.storm.opened), n)} / ${span(st.map((r) => r.stats.storm.full[0]), n)}`);
+    row('风暴：充满且最高元素够 4 点（九种都做了就能出）', span(st.map((r) => r.stats.storm.ready), n));
     row('风暴：第一场（秒） / 每局几场 / 一场没有的局', `${span(st.map((r) => r.stats.storm.starts[0] && r.stats.storm.starts[0].t), n)} / ${span(st.map((r) => r.stats.storm.starts.length), n)} / ${st.filter((r) => !r.stats.storm.starts.length).length}`);
     const by = {}, gains = {};
     for (const r of st) { for (const s of r.stats.storm.starts) by[s.el] = (by[s.el] || 0) + 1; for (const [k, v] of Object.entries(r.stats.storm.gains)) gains[k] = (gains[k] || 0) + v / st.length; }

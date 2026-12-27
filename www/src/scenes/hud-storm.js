@@ -51,7 +51,7 @@ export class StormGauge {
   }
 
   rule(s) {
-    const l = s.lead();
+    const l = s.target();
     if (!l) return '';
     if (l.n < STORM.tier) return `${elInfo(l.el).name}到 ${STORM.tier} 点才会刮风暴，祭坛和融合、觉醒都能加`;
     return STORMS[l.el] ? `充满后出现「${STORMS[l.el].name}」风眼：${STORMS[l.el].tip}` : `${elInfo(l.el).name}的风暴还没做，现在有电、冰、暗`;
@@ -62,7 +62,7 @@ export class StormGauge {
     if (this.box.visible !== on) this.box.setVisible(on);
     if (!on) { if (this.tip.visible) this.tip.setVisible(false); return; }
     if (this.tip.visible && (this.tipT -= dt) <= 0) this.tip.setVisible(false);
-    const a = s.act, o = s.eye, l = a || o ? null : s.lead();
+    const a = s.act, o = s.eye, l = a || o ? null : s.target();
     const el = a ? a.el : o ? o.el : l && l.el, n = a ? a.tier : o ? o.tier : l ? l.n : 0;
     const k = a ? Math.max(0, a.left / a.dur) : s.charge / STORM.need;
     const side = a ? `${STORMS[el].name} ${Math.ceil(Math.max(0, a.left))}` : o ? `风眼 ${Math.ceil(o.life)}` : s.state === 'gap' ? `${Math.ceil(s.t)} 秒后再出` : n < STORM.tier ? `差 ${STORM.tier - n} 点` : STORMS[el] ? STORMS[el].name : '风暴还没做';

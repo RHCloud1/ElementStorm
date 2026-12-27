@@ -45,7 +45,7 @@ export const RELICS = {
   },
   vow: {
     name: '独行誓约', color: HEX.earth, trial: 'vows',
-    desc: '这一关能觉醒 4 个，但只能融合 1 组',
-    caps: { fusions: 1, specs: 4 },
+    desc: '这一关能觉醒 4 个，多一个技能格，但只能融合 1 组',
+    caps: { fusions: 1, specs: 4, slots: 5 }, // 多一格：主角被融合用掉时成品要占一格，再放四个觉醒正好 5 格，不多这一格凑不齐
   },
 };

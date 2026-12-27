@@ -127,7 +127,7 @@ export class SkillBar {
     const main = w.mainInst; // 主角技能被融合用掉后，左边菱形还是它（ES-MAIN-01）
     const list = [...w.owned.values()].filter((i) => i !== main);
     // 超过主线四格的旧存档（D16 之前最多 6 个，不删技能）也用八格排版显示，不藏技能
-    const mode = st.endless || list.length > BAR_LAYOUT.stage.slots.length ? 'endless' : 'stage';
+    const mode = st.endless || Math.max(list.length, st.slots[1]) > BAR_LAYOUT.stage.slots.length ? 'endless' : 'stage';
     let sig = `${mode}|${w.starter}:${main ? main.level + ':' + main.awaken + ':' + (main.spec ? main.spec.key : '') + ':' + (main.fusion ? main.fusion.key : '') + (main === w.kept ? ':kept' : '') : '-'}|${st.slots}|${st.elements}|${st.specs}|${st.blocked}|`;
     for (const i of list) sig += `${i.id}:${i.level}:${i.spec ? i.spec.key : ''}:${i.fusion ? i.fusion.key || i.fusion.name : ''},`;
     sig += Object.keys(this.fusionTex).filter((k) => this.fusionTex[k].ready).join(',');

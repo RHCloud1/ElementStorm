@@ -61,7 +61,7 @@ export class Storm {
     this.gave = false;        // 第一次的那一点给过没有
     this.first = null;        // 第一次是融合还是觉醒，等下一帧送
     // 记录（战报、测试读取）：opened 第几秒开始充能 / full 每次充满 / starts 每场 / missed 没走进去几次 / gains 各项来源加了多少
-    this.log = { opened: null, full: [], starts: [], missed: 0, gains: {}, peakShots: 0 };
+    this.log = { opened: null, ready: null, full: [], starts: [], missed: 0, gains: {}, peakShots: 0 };
     this.mark = null;
     this.once = false;        // 训练场：只刮点出来的那一场，不充能
     this.art = this.on ? new StormArt(gs) : null;
@@ -79,6 +79,13 @@ export class Storm {
   lead() {
     this.gs.resonance.refresh();
     return this.gs.resonance.rank(this.main)[0] || null;
+  }
+
+  // 要刮哪一种：共鸣最高的。试做阶段只有三种风暴，最高的那种还没做时，用做好的里面最高、够点数的（九种都做了以后这一段就用不到）
+  target() {
+    const l = this.lead();
+    if (!l || STORMS[l.el]) return l;
+    return this.gs.resonance.rank(this.main).find((x) => STORMS[x.el] && x.n >= STORM.tier) || l;
   }
 
   say(text) { if (this.gs.onDiscover) this.gs.onDiscover(text); }
@@ -210,17 +217,18 @@ export class Storm {
 
   // 为什么出不来风眼
   why() {
-    const l = this.lead();
+    const l = this.target();
     if (!l) return '';
     if (l.n < STORM.tier) return `风暴充满了，${elInfo(l.el).name}共鸣还差 ${STORM.tier - l.n} 点：去下一个祭坛补`;
     return STORMS[l.el] ? '' : `${elInfo(l.el).name}的风暴还没做，现在有电、冰、暗三种`;
   }
 
   // 量表满了、还差共鸣：下一个事件一定刷祭坛（Encounters.nextKind 读）
-  get wantAltar() { return this.on && this.state === 'wait' && (this.lead()?.n || 0) < STORM.tier; }
+  get wantAltar() { return this.on && this.state === 'wait' && (this.target()?.n || 0) < STORM.tier; }
 
   tryEye() {
-    const l = this.lead();
+    const l = this.target(), top = this.lead();
+    if (this.log.ready === null && top && top.n >= STORM.tier) this.log.ready = Math.round(this.gs.run.time); // 统计用：九种都做了的话，这时候就能出
     if (!l || l.n < STORM.tier || !STORMS[l.el] || this.gs.run.sweep) return false;
     this.spawnEye(l.el, l.n);
     return true;

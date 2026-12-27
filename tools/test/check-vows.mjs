@@ -32,13 +32,13 @@ try {
     u.blockedPairs.delete('fire+wind'); o.one = has(); u.blockedPairs.clear();
     // 放逐到只剩三个能学：凑不够六种
     for (const id of ['orbit', 'chain', 'trail', 'voidorb', 'guard']) u.banned.add(`weapon:${id}`); o.banned = has(); u.banned.clear();
-    // 四个格子都是不能再融合的（配方全排除只留 火+风，而风没学、格子满了）：学不进来 → 不行
+    // 四个格子都占着、只剩 火+风 一组：暴食不行；誓约多一格，学得进风，能凑齐
     for (const el of ['water', 'light', 'thunder', 'ice']) T.learn(el); for (const k of all) u.blockedPairs.add(k); u.blockedPairs.delete('fire+wind'); o.full = has(); u.blockedPairs.clear(); o.mid = has();
     T.wake('light'); o.woke = has();
     g.run.endless = true; o.endless = has(); g.run.endless = false;
     return o;
   });
-  { const o = R.offer; A(o.start === 'feast,vow' && /能凑成：/.test(o.text[0]) && o.text[0].split('、').length === 3 && o.text[1].split('、').length === 5 && o.blocked === '' && o.one === 'vow' && o.banned === '' && o.full === '' && o.mid === 'feast,vow' && o.woke === 'vow' && o.endless === '', `什么时候出 ${JSON.stringify(o)}`); }
+  { const o = R.offer; A(o.start === 'feast,vow' && /能凑成：/.test(o.text[0]) && o.text[0].split('、').length === 3 && o.text[1].split('、').length === 5 && o.blocked === '' && o.one === 'vow' && o.banned === '' && o.full === 'vow' && o.mid === 'feast,vow' && o.woke === 'vow' && o.endless === '', `什么时候出 ${JSON.stringify(o)}`); }
 
   // 同样六系（火 + 风 水 毒 光 电），两套成品
   const six = ['wind', 'water', 'poison', 'light', 'thunder'];
@@ -62,10 +62,11 @@ try {
     o.a = T.fuse('fire+wind'); o.more = u.candidates().some((c) => c.kind === 'fusion'); T.learn('thunder');
     o.wakes = ['water', 'poison', 'light', 'thunder'].map((el) => T.wake(el)).join();
     o.n = [u.fusionCount(), u.specCount(), u.usedSlots()].join(); o.left = u.candidates().some((c) => c.kind === 'spec' || c.kind === 'fusion');
-    const snap = T.snap(); T.save.rebuildWeapons(g, snap.weapons, []); o.back = [u.fusionCount(), u.specCount()].join();
+    o.slots = [u.activeSlots(), u.caps().slots].join(); const snap = T.snap(); T.save.rebuildWeapons(g, snap.weapons, []); o.back = [u.fusionCount(), u.specCount()].join(); g.scene.resume();
     return o;
   });
-  { const o = R.vow; A(o.add && !o.other && o.a && !o.more && o.wakes === 'true,true,true,true' && o.n === '1,4,5' && !o.left && o.back === '1,4', `誓约 ${JSON.stringify(o)}`); }
+  await S.shot('vows-bar', 700);
+  { const o = R.vow; A(o.add && !o.other && o.a && !o.more && o.wakes === 'true,true,true,true' && o.n === '1,4,5' && !o.left && o.back === '1,4' && o.slots === '5,5', `誓约 ${JSON.stringify(o)}`); }
   // 卡面
   await S.start(['vows'], { stage: 3, main: 'flame' });
   await page.evaluate(() => { const { T } = window, r = T.g.relics; T.w.owned.get('flame').level = 5; T.learn('wind'); T.learn('water', 2); const real = r.pool.bind(r); r.pool = () => real().filter((x) => ['feast', 'vow', 'glass'].includes(x)); delete T.g.openRelic; T.g.relicPending = 1; T.g.scene.resume(); T.g.openRelic(); });
