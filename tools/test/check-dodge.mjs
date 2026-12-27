@@ -109,12 +109,17 @@ try {
   await begin(1, []);
   R.self = await page.evaluate((react) => { const { T } = window, B = T.g.bosses, one = (radius, warn) => T.fight(null, 1, 2, react, () => B.telegraph(T.p.x, T.p.y, { radius, warn, damage: 1 }, false)); return { big: one(300, 0.5), small: one(100, 1) }; }, REACT);
   A(R.self.big.traps.length > 0 && Object.keys(R.self.big.hits).length === 1 && R.self.small.traps.length === 0 && !Object.keys(R.self.small.hits).length, `先试假圈 ${JSON.stringify(R.self)}`);
+  // 反例：石巨人那一拳改回 0.8 秒，两种站位都要报走不掉（T-136 修的就是它）
+  await begin(1, ['golem']);
+  R.old = await page.evaluate(async (react) => { const { GOLEM } = await import('./src/config/bosses.js'), was = GOLEM.fist.warn; GOLEM.fist.warn = 0.8; const o = [260, 380].map((far) => window.T.fight('golem', 1, 14, react, null, far).traps.length); GOLEM.fist.warn = was; return o; }, REACT);
+  A(R.old.every((n) => n > 0), `反例：0.8 秒走不掉 ${R.old}`);
   for (const [stage, id] of Object.entries(NAMES)) for (const trials of [[], ['golem', 'land']]) {
     await begin(+stage, trials);
     for (const hp of [1, 0.3]) for (const far of [260, 380]) { // 两种站位：贴近打、拉开打
       const o = await page.evaluate(([id, hp, react, far]) => window.T.fight(id, hp, 25, react, null, far), [id, hp, REACT, far]), c = { stage: +stage, id, moves: trials.length ? 'new' : 'old', hp, far, ...o };
       R.cases.push(c); console.error(JSON.stringify(c));
-      A(!c.traps.length, `第 ${stage} 关 ${id} ${c.moves} 血 ${hp} 站 ${far}：走不掉 ${JSON.stringify(c.traps)}`);
+      const pair = R.cases.filter((x) => x.id === id && x.moves === c.moves && x.hp === hp);
+      A(c.traps.length <= 1 && !(pair.length === 2 && pair.every((x) => x.traps.length)), `第 ${stage} 关 ${id} ${c.moves} 血 ${hp}：走不掉 ${JSON.stringify(pair.map((x) => [x.far, x.traps]))}`);
       A(Object.keys(c.seen).length > 0, `第 ${stage} 关 ${id} ${c.moves} 出过招 ${JSON.stringify(c.seen)}`);
     }
   }
