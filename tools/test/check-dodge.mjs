@@ -51,7 +51,7 @@ const begin = async (stage, trials) => {
       return o;
     };
     // 每一步只留那一刻真会伤人的：前后各宽 0.1 秒，免得刚好落在两步中间
-    const layers = (ds, safe) => Array.from({ length: N + 1 }, (_, n) => { const t = n * DT; return t < safe ? [] : ds.filter((d) => t >= d.t0 - DT && t <= d.t1 + DT); });
+    const layers = (ds, safe) => Array.from({ length: N + 1 }, (_, n) => { const t = n * DT; return t < safe ? [] : ds.filter((d) => t > d.t0 - DT * 0.95 && t < d.t1 + DT * 0.95); });
     const bad = (l, x, y, t) => { for (let i = 0; i < l.length; i++) if (l[i].in(x, y, t)) return true; return false; };
     // 搜路：返回往哪走，走不掉返回 null
     const grid = Array.from({ length: N + 1 }, () => new Int8Array(SIDE * SIDE)), mark = new Uint32Array(SIDE * SIDE), ok = new Uint8Array(SIDE * SIDE); let stamp = 0;
@@ -59,7 +59,8 @@ const begin = async (stage, trials) => {
       let cur = [[0, 0]]; const L = layers(ds, safe);
       for (let n = 1; n <= N; n++) {
         const next = [], G = grid[n], t = n * DT, l = L[n], sh = l.filter((d) => d.shot); stamp++;
-        for (const [a, b] of cur) for (let s = 0; s < STEPS.length; s++) { const i = a + STEPS[s][0], j = b + STEPS[s][1], k = (i + W) * SIDE + j + W; if (mark[k] === stamp) continue; if (sh.length && bad(sh, p.x + (a + i) / 2 * C, p.y + (b + j) / 2 * C, t - DT / 2)) continue; /* 子弹快，半步也查 */ mark[k] = stamp; if (bad(l, p.x + i * C, p.y + j * C, t)) continue; G[k] = s; next.push([i, j]); }
+        // 先把「原地不动」的都登记上，再登记走过来的：倒推时就会早早走到、在那儿等，不会拖到最后一刻才动身
+        for (const from of [0, 1]) for (const [a, b] of cur) for (let s = from; s < (from ? STEPS.length : 1); s++) { const i = a + STEPS[s][0], j = b + STEPS[s][1], k = (i + W) * SIDE + j + W; if (mark[k] === stamp) continue; if (sh.length && bad(sh, p.x + (a + i) / 2 * C, p.y + (b + j) / 2 * C, t - DT / 2)) continue; /* 子弹快，半步也查 */ mark[k] = stamp; if (bad(l, p.x + i * C, p.y + j * C, t)) continue; G[k] = s; next.push([i, j]); }
         if (!next.length) return { n };
         cur = next;
       }
@@ -76,7 +77,9 @@ const begin = async (stage, trials) => {
       const o = { hits: {}, hurt: 0, traps: [], warn: {}, slack: {}, seen: {}, revives: 0 }; let e = null, spin = 1, trapped = 0, landT = 3, born = 0, dieAt = 9 * 60;
       seen.clear(); now = 0;
       p.takeDamage = (n, kind, from, at) => { if (p.invuln > 0 || !p.alive) return false; if (kind === 'contact' && !(at && (at.dashing || (at === e && B.driver && B.driver.state === 'rush')))) return false; const key = `${kind}:${from}`; if (now - (o['_' + key] ?? -9) > 0.5) { o.hits[key] = (o.hits[key] || 0) + 1; o.hurt += n; } o['_' + key] = now; return true; };
-      g.enemies.releaseAll(); B.schedule = [{ at: 0, id, final: true }]; B.bossIndex = 0; if (id) { B.spawnBoss(id); e = B.boss; e.maxHp = 1e9; e.x = p.x + 300; e.y = p.y; }
+      g.enemies.releaseAll(); if (B.boss || B.driver) { B.boss = null; B.update(0); } // 上一段没落下的圈、没飞完的弹都收掉
+      for (const s of B.slams) { s.t = -1; s.fill.setVisible(false); s.ring.setVisible(false); } for (const s of B.shots) s.life = 0; for (const q of B.pools) q.life = 0; B.later.length = 0; B.pullT = 0; B.blinkT = -1; if (g.land) g.land.clear(); if (g.behaviors) for (const s of g.behaviors.shots) s.life = 0;
+      B.schedule = [{ at: 0, id, final: true }]; B.bossIndex = 0; if (id) { B.spawnBoss(id); e = B.boss; e.maxHp = 1e9; e.x = p.x + 300; e.y = p.y; }
       if (extra) extra(o);
       for (let f = 0; f < secs * 60; f++) {
         if (e) { e.hp = e.maxHp * hp; if (e.dead) break; }
