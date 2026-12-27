@@ -67,8 +67,10 @@ try {
     return { all: seen.length === new Set(seen).size && seen.length === Object.values(TRIALS).filter((t) => t.ready).length, max: Math.max(...most), flip: [n === on, off].join() };
   });
   A(R.pages.all && R.pages.max <= 8 && R.pages.flip === 'true,0', `四页 ${JSON.stringify(R.pages)}`);
+  // 刚重画过好几次：新建的按钮要到下一帧才接得住点击，机器慢的时候 150 毫秒里可能一帧都没走
+  { const f = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f + 3, f, { timeout: 15000, polling: 50 }); }
   await tapOn('s.trialRows && s.trialRows.pace');
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => window.__S.data.trials.length > 0, null, { timeout: 5000, polling: 50 }).catch(() => {});
   await page.screenshot({ path: `${out}/trials-panel2.png` });
   R.picked = await page.evaluate(() => window.__S.data.trials);
   A(R.picked.join() === 'pace', `设置里能打开 ${JSON.stringify(R.picked)}`);
