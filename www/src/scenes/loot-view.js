@@ -55,7 +55,7 @@ export function whereBox(s, el, { go, onClose, still = false, box = {} }) {
   s.still = false;
   layer.add([
     mid(s, cx, top + 106, on ? `赢一场算一次，第 ${HUNT.sure} 次必得一枚${name}核心` : '每张图每天第一次通关必掉一枚核心，两种元素里随便一种', 22, '#f2f5ff'),
-    mid(s, cx, top + 142, on ? '必得的是这种元素，哪一档看运气，不保证橙色' : '想指定元素，要打开「定向刷核心」', 20, '#aebbd4'),
+    mid(s, cx, top + 142, on ? `必得那枚至少${tierOf({ q: HUNT.floor[0] }).name}色，噩梦至少${tierOf({ q: HUNT.floor[1] }).name}色，不保证橙色` : '想指定元素，要打开「定向刷核心」', 20, '#aebbd4'),
   ]);
   const rows = list.map((r, i) => {
     const y = top + 178 + RH / 2 + i * RH, box = s.add.container(cx, y), bg = panel(s, 624, RH - 12, 0x182240, r.open ? 0.95 : 0.6, 14).setStrokeStyle(2, r.open && r.pays ? GOLD : 0x55618a, 0.8);

@@ -54,7 +54,7 @@ try {
     A(rows.every((r) => r.again && !r.dup), `${name} 每局只结一次、没有重号`);
     A(rows.every((r) => r.added === (r.base && r.base[2] !== '分解' ? 1 : 0) + (r.hunt && r.hunt.q && r.hunt.where !== '分解' ? 1 : 0)), `${name} 多出来的核心和写的对得上`);
     A(rows.every((r) => (!r.base || r.base[2] !== '不见了') && (!r.hunt || r.hunt.where !== '不见了')), `${name} 核心都找得到`);
-    A(rows.every((r) => r.bag <= 60) && rows.some((r) => r.wait > 0), `${name} 背包满了进待领取 ${rows.map((r) => `${r.bag}+${r.wait}`).join(' ')}`);
+    A(rows.every((r) => r.bag <= 60) /* 这里一枚都没带 */ && rows.some((r) => r.wait > 0), `${name} 背包满了进待领取 ${rows.map((r) => `${r.bag}+${r.wait}`).join(' ')}`);
   }
   A(R.off.every((r) => !r.hunt && !r.news.length), '全关：没有定向、没有刻印');
   // 原来就有的碎片和核心，三组一样多
@@ -67,6 +67,7 @@ try {
       const k = r.el + (r.hard ? '+' : ''), c = n[k] || 0; A(r.before === c, `${name} 第 ${r.i} 局开始时进度 ${r.before}，应是 ${c}`);
       if (!ok(r)) { A(r.after === c && !(r.hunt && r.hunt.q), `${name} 第 ${r.i} 局（${r.how}）不算数也不清零 ${JSON.stringify(r)}`); continue; }
       const hit = r.luck < (c >= 2 ? 1 : 0.25); n[k] = hit ? 0 : c + 1;
+      if (hit && c >= 2) A(r.hunt.q >= (r.hard ? 3 : 2), `${name} 第 ${r.i} 局必得的那枚保底 ${JSON.stringify(r)}`);
       A(r.hunt && !!r.hunt.q === hit && r.after === n[k] && r.hunt.el === r.el, `${name} 第 ${r.i} 局该${hit ? '' : '不'}掉 ${JSON.stringify(r)}`);
     }
   }

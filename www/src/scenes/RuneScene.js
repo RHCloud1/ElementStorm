@@ -163,7 +163,7 @@ export class RuneScene extends Phaser.Scene {
     this.page = Math.min(this.page, pages - 1);
     this.cells = list.slice(this.page * PAGE, (this.page + 1) * PAGE).map((r, i) => this.cell(r, CX + ((i % COLS) - 2) * 134, 672 + Math.floor(i / COLS) * 124));
     if (!list.length) this.put(text(this, CX, 830, all.length ? '这个元素没有多的核心' : on.length ? '背包里没有多的核心\n每张图每天第一次通关掉一枚' : '还没有核心\n每张图每天第一次通关掉一枚，第一次打过新的关也掉一枚', 24, '#aebbd4').setAlign('center').setLineSpacing(10).setOrigin(0.5));
-    this.footer(Runes.data().list.length, pages);
+    this.footer(Runes.used, pages);
   }
 
   showTab(tab) {
@@ -235,7 +235,7 @@ export class RuneScene extends Phaser.Scene {
   }
 
   footer(total, pages) {
-    const wait = Runes.waiting.length, inWait = this.tab === 'wait', room = Math.min(wait, RUNE.bag - total);
+    const wait = Runes.waiting.length, inWait = this.tab === 'wait', room = Math.max(0, Math.min(wait, RUNE.bag - total));
     this.junkBtn = this.put(darkButton(this, 128, 1206, 204, 72, inWait ? (room ? `收进 ${room} 枚` : '背包满了') : '批量分解', { size: 25, color: inWait && !room ? 0x7080a4 : 0x9fc3ff }));
     this.junkBtn.setInteractive({ useHandCursor: true });
     tapper(this.junkBtn, () => {
@@ -488,7 +488,7 @@ export class RuneScene extends Phaser.Scene {
     const kindsN = Object.keys(plan.got).length, LX = lootOn() && kindsN ? 20 * Math.ceil(kindsN / 5) + 26 : 0, words = LX ? afterScrap(plan.got, plan.list.map((r) => r.id)) : []; // 分解以后够不够重洗一次（ES-LOOT-01 试验）
     const { layer, cx, top } = dialogFrame(this, 620 + LX, '批量分解'), low = top + LX;
     const kinds = [1, 2].map((q) => [q, plan.list.filter((r) => r.q === q).length]).filter(([, n]) => n);
-    layer.add(text(this, cx, top + 108, '只动白、绿，带着的和锁上的不动', 21, '#aebbd4').setOrigin(0.5));
+    layer.add(text(this, cx, top + 108, Kits.any() ? '只动白、绿，带着的、锁上的、搭配里的不动' : '只动白、绿，带着的和锁上的不动', 21, '#aebbd4').setOrigin(0.5));
     layer.add(text(this, cx, top + 158, kinds.length ? kinds.map(([q, n]) => `${tierOf({ q }).name}色 ${n} 枚`).join('　') : '没有能分解的', 28, '#f2f5ff', true).setOrigin(0.5));
     const got = Object.entries(plan.got), GW = 104, gx = cx - ((Math.min(got.length, 5) - 1) * GW) / 2;
     got.forEach(([el, n], i) => {
