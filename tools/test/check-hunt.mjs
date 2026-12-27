@@ -147,12 +147,12 @@ try {
   R.ui = await page.evaluate(() => {
     const m = window.__ES.scene.getScene('Menu'), T = (b) => { b.emit('pointerdown'); b.emit('pointerup'); }, r = {};
     T(m.sideBtns.farm); r.open = !!m.settingsLayer && m.huntBtns.length; r.info = m.huntBtns.info.text;
-    window.__H.data().wins.ice = 2; T(m.huntBtns.find((x) => x.el === 'ice').box); r.el = window.__H.el; r.info2 = m.huntBtns.info.text;
+    window.__H.data().wins.ice = 2; T(m.huntBtns.find((x) => x.el === 'ice').box); r.el = window.__H.el; r.info2 = m.huntBtns.info.text; r.bosses = m.huntBtns.bosses.text; r.gold = m.farmRows.filter((x) => x.m.els.includes('ice')).length;
     return r;
   });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/hunt-panel.png` });
-  A(R.ui.open === 9 && /想要电核心/.test(R.ui.info) && /第 3 次必得/.test(R.ui.info) && /噩梦/.test(R.ui.info) && R.ui.el === 'ice' && /下一次必得/.test(R.ui.info2), `选元素、写清次数 ${JSON.stringify(R.ui)}`);
+  A(R.ui.open === 9 && /想要电核心/.test(R.ui.info) && /第 3 次必得/.test(R.ui.info) && /噩梦/.test(R.ui.info) && R.ui.el === 'ice' && /下一次必得/.test(R.ui.info2) && R.ui.gold > 0 && R.ui.bosses.split('、').length === R.ui.gold, `选元素、写清次数 ${JSON.stringify(R.ui)}`);
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }

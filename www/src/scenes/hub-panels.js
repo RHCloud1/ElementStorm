@@ -4,6 +4,7 @@ import { FONT, DEBUG_PANEL } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { stageAt } from '../config/stages.js';
 import { WEAPONS } from '../config/weapons.js';
+import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { isMainUnlocked, mainDef } from '../config/mains.js';
 import { CALAMITIES, calamityOf } from '../config/calamity.js';
@@ -220,8 +221,8 @@ export function endlessPanel(s) {
  * 今日材料（ES-FARM-01）：七张图各掉哪两种碎片、今天开局来哪一类怪、免费次数还在不在；三星过的图直接领。
  * s.farmRows 给测试脚本读取：[{ m, go, take }]（go / take = 按钮，没有就是 null）。
  */
-// 定向刷核心（T-125 试验）：想要哪种核心，下面能掉它的图描金边；写清赢了几次、第几次一定给
-function huntRow(s, layer, cx, y) {
+// 定向刷核心（T-125 试验）：想要哪种核心，下面能掉它的图描金边；写清赢了几次、第几次一定给、这些图的关底是谁
+function huntRow(s, layer, cx, y, maps) {
   const btns = RUNE_ELEMENTS.map((el, i) => {
     const on = Hunt.el === el, c = s.add.container(cx + (i - 4) * 68, y), disc = s.add.graphics();
     disc.fillStyle(on ? 0x2a3566 : 0x0c1530, 0.95).fillCircle(0, 0, 29).lineStyle(on ? 3 : 1.5, on ? GOLD : 0x55618a, on ? 1 : 0.7).strokeCircle(0, 0, 29);
@@ -232,14 +233,16 @@ function huntRow(s, layer, cx, y) {
   });
   const say = (hard) => { const n = Hunt.wins(Hunt.el, hard); return `赢了 ${n} 次，${n >= HUNT.sure - 1 ? '下一次必得' : `第 ${HUNT.sure} 次必得`}`; };
   const info = fit(text(s, cx, y + 48, `想要${elOf(Hunt.el).name}核心：金边的图${say(false)}${Save.unlocked > MAPS ? `；噩梦${say(true)}` : ''}`, 20, CSS.gold).setOrigin(0.5), 620);
-  layer.add(info);
+  const boss = (m) => ENEMIES[m.st.bosses[m.st.bosses.length - 1].id].name;
+  btns.bosses = fit(text(s, cx, y + 75, `要打赢的首领：${maps.filter((m) => m.els.includes(Hunt.el)).map((m) => `${boss(m)}（${m.st.title}）`).join('、')}`, 18, '#c9d6ee').setOrigin(0.5), 620);
+  layer.add([info, btns.bosses]);
   btns.info = info;
   return btns;
 }
 
 export function farmPanel(s) {
   const maps = Farm.maps(), many = maps.filter((m) => m.take).length > 1;
-  const HX = Hunt.on ? 88 : 0; // 定向刷核心（T-125 试验）多一行选元素
+  const HX = Hunt.on ? 112 : 0; // 定向刷核心（T-125 试验）多一行选元素、两行说明
   const RH = 104, h = 170 + HX + maps.length * RH + (many ? 200 : 120);
   const { layer, cx, top } = dialogFrame(s, h, '今日材料');
   layer.add(text(s, cx, top + 106, `每张图每天第一次通关不用能量，碎片翻 ${FARM.freeMul} 倍，还掉一枚元素核心\n碎片用在「研修」升 6 级以后，也用来重洗核心`, 20, '#c9d6ee').setAlign('center').setLineSpacing(4).setOrigin(0.5));
@@ -267,7 +270,7 @@ export function farmPanel(s) {
     for (const r of s.farmRows) for (const [el, t] of r.counts) rollText(s, t, had[el], Save.shards(el), (n) => `${names(el).name}碎片 ${n}`);
     toast(s, [say(sum), `元素核心：${runeCount(runes)}`, Runes.waitNote()].filter(Boolean).join('\n'));
   };
-  s.huntBtns = HX ? huntRow(s, layer, cx, top + 170) : null;
+  s.huntBtns = HX ? huntRow(s, layer, cx, top + 170, maps) : null;
   const rowY = (k) => top + 170 + HX + RH / 2 + k * RH;
   s.farmRows = maps.map((m, k) => {
     const row = s.add.container(cx, rowY(k)), counts = [];
