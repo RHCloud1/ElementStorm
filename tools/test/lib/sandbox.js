@@ -2,10 +2,12 @@
 //   const S = await sandbox(process.argv);  S.page  S.A(条件, 说明)  S.start(['vows'], { stage: 3, main: 'guard' })  S.finish(report)
 import { chromium } from 'playwright';
 
-export async function sandbox(argv) {
+// opt：viewport 屏幕多大，safe = { top, bottom } 刘海和手势条占掉多少（页面像素）
+export async function sandbox(argv, opt = {}) {
   const url = argv[2] || 'http://127.0.0.1:8080/', out = argv[3] || '.';
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
+  const page = await browser.newPage({ viewport: opt.viewport || { width: 405, height: 720 } });
+  if (opt.safe) await page.addInitScript(({ safe, v }) => { const k = Math.min(v.width / 720, v.height / 1280), bar = (v.height - 1280 * k) / 2; window.__ES_SAFE = { top: Math.max(0, safe.top - bar) / k, bottom: Math.max(0, safe.bottom - bar) / k }; }, { safe: opt.safe, v: opt.viewport }); // 画面居中留下的黑边先抵掉一部分
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e.stack || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
