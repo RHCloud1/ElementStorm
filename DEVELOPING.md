@@ -362,7 +362,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 ### 6.12 试验玩法（V3.1，T-103～T-130，分支 `feat/v3-phase1`）
 - 开关在 `config/trials.js`，默认全关，只有测试版的 设置 →「试验玩法」能打开。开局时记进 `run.trials`，续局照旧，每日挑战 / 训练场 / 试炼题不带。
-- **写新试验**：`TRIALS` 加一条；战斗里判断用 `Trials.on(run, 'id')`，局外界面用 `Trials.picked().includes('id')`；没打开时结果、随机数、存档要和原来完全一样，测试里要有一条「关着」。
+- **写新试验**：`TRIALS` 加一条，写清 `group`（面板的哪一页，一页最多 8 个）；战斗里判断用 `Trials.on(run, 'id')`，局外界面用 `Trials.picked().includes('id')`；没打开时结果、随机数、存档要和原来完全一样，测试里要有一条「关着」。
 
 | 开关 | 代码 | 测试 |
 |---|---|---|
@@ -384,7 +384,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `links` 元素连锁 | `config/links.js`、`systems/links.js`（听 `reaction` 和 `spread`） | check-links |
 | `kin` 元素生态 | `config/kin.js`、`systems/kin.js`、`behaviors.js` 的 `e.coolT` | check-kin |
 | `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
-| `golem` 首领新打法（石巨人、潮渊水母） | `config/bosses.js GOLEM`、`systems/golem.js`（`bosses.driver`，别的首领要换打法照这个写） | check-golem |
+| `golem` 首领新打法（七个） | `config/bosses.js GOLEM / JELLY / MOVES`、`systems/golem.js`、`systems/jelly.js`、`systems/boss-moves.js`（另外五个共用一套骨架 `Moves`） | check-golem、check-jelly、check-moves |
+| `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas |
+| `shift` 无尽轮换 | `config/endless.js SHIFT`、`systems/endless-shift.js`、`config/intel.js shiftSeg`、`spawner.force` | check-shift |
+| `hall` 圣所展陈 | `systems/hall.js`、`scenes/HallScene.js` | check-hall |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |
 | `replay` 复盘 | `systems/replay.js`（每 30 秒一段）、`scenes/replay-view.js` | check-replay |
 | `week` 每周风暴 | `config/weekly.js`、`systems/weekly.js`、`scenes/text-entry.js`（打一行字的网页表单） | check-weekly |
@@ -392,7 +395,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 研究 Lv6 的风暴变体在 `config/storm.js STORM_ALTS`，读风暴的数一律走 `storm.cfg(el)`，别直接读 `STORMS[el]`；Lv9 称号在 `config/research.js TITLES`。
 - 每周风暴和每日挑战走同一条开局路：`gs.daily` 不为空就是其中一种，`gs.daily.week` 才是每周；写名字用 `Weekly.label(键)`。它不带核心、天赋、研修（`studyFair`），新加局外养成时记得也在这里关掉。
 - 反应之后带出来的动静（传开、溅开）发 `spread`，`Reactions.tell(n)` 要放在算完伤害以后。
-- 首领要改打法就写一个 driver（`systems/golem.js`），`bosses.driver` 在的时候原来的出招不走；手工摆首领的测试要设 `bosses.bossId`，不然 HUD 会报错。
+- 首领要改打法就写一个 driver：简单的照 `systems/boss-moves.js` 继承 `Moves`，写一张时间表 `steps` 就行，`bosses.driver` 在的时候原来的出招不走；手工摆首领的测试要设 `bosses.bossId`，不然 HUD 会报错。
 - 局外的回血倍率用 `player.healMul`，持续掉血用 `player.bleed(数, 来源名)`，不要直接改 `hp`。
 - 研究奖励：没做的写 `made: false`，做好了改成 `true`，等级早就到了的存档下次进主界面自动补一次。别先写「已解锁」。
 - 挨打来源：`player.takeDamage(数, 种类, 来源名)`，第三个参数给结算说明用，新加伤害来源时带上。
