@@ -106,7 +106,7 @@ try {
     const a = mk('fire', 4), t = mk('thunder', 1), blue = mk('ice', 3);
     o.aim = b({ rune: a, hunt: { rune: t } }); o.miss = b({ rune: a, hunt: { rune: null, left: 2 } }); o.blue = b({ rune: blue, hunt: null }); o.cut = b({ rune: a, hunt: { rune: { id: 999, el: 'thunder', q: 1 }, scrap: { n: 5 } } }); o.ghost = b({ rune: { id: 998, el: 'void', q: 5 } }); o.lost = X.L.best({ won: false, rune: a }); o.none = X.L.best(null);
     const a2 = mk('fire', 4); o.again = b({ rune: a2 }); const top = mk('fire', 5); o.higher = b({ rune: top });
-    while (X.Runes.data().list.length < X.C.RUNE.bag) mk('earth', 1); const w = mk('wind', 5); o.wait = b({ rune: w });
+    while (!X.Runes.full) mk('earth', 1); const w = mk('wind', 5); o.wait = b({ rune: w });
     return o;
   });
   const B = R.best;
@@ -141,7 +141,7 @@ try {
   A(R.undo === 'true,1+2,true', `恢复旧搭配 ${R.undo}`);
 
   // ---- 满仓：收下也收不进，稍后整理，杀掉再开都还在 ----
-  await js(() => { const { X } = window; X.reset(9); while (X.Runes.data().list.length < X.C.RUNE.bag) X.add('earth', 1, [['hp', 1]]); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });
+  await js(() => { const { X } = window; X.reset(9); while (!X.Runes.full) X.add('earth', 1, [['hp', 1]]); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });
   await win(2);
   R.full = await js(() => { const s = window.__ES.scene.getScene('GameOver'), b = s.lootBox && s.lootBox.best; return b && { wait: b.wait, id: b.rune.id, w: window.X.Runes.waiting.length }; }); A(R.full && R.full.wait && R.full.w >= 1, `满仓放待领取 ${JSON.stringify(R.full)}`);
   await tap("sc('GameOver').lootBox.go"); R.fullPlan = await js(() => { const b = window.__ES.scene.getScene('GameOver').lootBox.sub; return b.main.label.text; }); A(R.fullPlan === '知道了', `满仓不能直接带，说清楚 ${R.fullPlan}`);

@@ -1,6 +1,6 @@
 /**
  * 定向刷核心（T-125，V3.1 第 12 章；试验玩法 hunt，默认关）：选一种想要的元素，去它的地图打赢算一次；
- *   头两次各有 odds 的机会额外掉一枚这种元素的核心，第 sure 次一定给；拿到以后从头数。品质照这一关本来的概率。
+ *   头两次各有 odds 的机会额外掉一枚这种元素的核心，第 sure 次一定给；拿到以后从头数。品质照这一关本来的概率，第 sure 次那枚有保底（HUNT.floor）。
  *   次数按元素记，普通和噩梦分开；换目标、换图、过夜都不清。原来的碎片和核心照发，互不影响。
  *   算数的只有开局时能掉东西的主线实战（免费的也算）；战败、退出、直接领、训练、无尽、每日挑战、没能量的白打都不算，也不清零。
  *   开局就定下这一局刷哪种、运气是多少（run.loot.hunt，进快照）：续局、重进不会重掷。
@@ -51,10 +51,10 @@ export const Hunt = {
   // 打赢结算：返回 { el, rune, wait, scrap, left }，left = 再赢几次一定有；这一局没在刷返回 null
   settle(L, n, rnd = rand) {
     if (!L.hunt) return null;
-    const { el, u } = L.hunt, hard = hardOf(n), key = keyOf(el, hard), d = this.data(), hit = u < this.odds(el, hard);
+    const { el, u } = L.hunt, hard = hardOf(n), key = keyOf(el, hard), d = this.data(), sure = this.odds(el, hard) >= 1, hit = u < this.odds(el, hard);
     d.wins[key] = hit ? 0 : this.wins(el, hard) + 1;
     if (!hit) { Save.markDirty(); return { el, rune: null, left: HUNT.sure - d.wins[key] }; }
     d.got[key] = this.got(el, hard) + 1;
-    return { el, ...Runes.add(rollRune(el, rollTier(n, rnd), rnd)), left: HUNT.sure };
+    return { el, ...Runes.add(rollRune(el, Math.max(rollTier(n, rnd), sure ? HUNT.floor[hard ? 1 : 0] : 1), rnd)), left: HUNT.sure };
   },
 };

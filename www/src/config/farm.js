@@ -16,7 +16,8 @@ export const FARM = {
 };
 
 // 定向刷核心（T-125 试验，systems/hunt.js）：赢的头几次各有 odds 的机会，第 sure 次一定给。平均约 2.31 次一枚
-export const HUNT = { odds: 0.25, sure: 3 };
+// floor：第 sure 次一定给的那枚最低是哪一档 [普通, 噩梦]（2 绿、3 蓝；负责人 12-28）。前两次碰运气得到的不保底
+export const HUNT = { odds: 0.25, sure: 3, floor: [2, 3] };
 
 export const MAPS = THEMES.length;
 // 第 n 关是第几张图（0～6）；噩梦和普通是同一张

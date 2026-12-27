@@ -83,6 +83,21 @@ try {
   const O = R.odds;
   A(Math.abs(O.avg - 2.3125) < 0.05 && Math.abs(O.hits[0] - 0.25) < 0.02 && Math.abs(O.hits[1] - 0.1875) < 0.02 && Math.abs(O.hits[2] - 0.5625) < 0.02 && O.seeds.every((v) => Math.abs(v - 2.31) < 0.12), `平均 2.31 次，25 / 18.75 / 56.25% ${JSON.stringify(O)}`);
 
+  // 第三次必得的那枚有保底：普通至少绿、噩梦至少蓝；前两次碰运气的照原来的概率（负责人 12-28）
+  R.floor = await page.evaluate(() => {
+    const H = window.__H, C = window.__C, d = window.__S.data, keep = JSON.stringify([d.runes, d.shards, d.hunt]), o = {};
+    let s = 11; const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x80000000; };
+    for (const [name, n, had] of [['normal', 2, 2], ['hard', 9, 2], ['luck', 2, 0], ['luckHard', 9, 1]]) {
+      const t = [0, 0, 0, 0, 0], k = n > 7 ? 'thunder+' : 'thunder', N = 4000; let lines = true;
+      for (let i = 0; i < N; i++) { d.runes = { list: [], on: [], next: 1, seen: 0 }; d.hunt = { el: 'thunder', wins: { [k]: had }, got: {} }; const r = H.settle({ hunt: { el: 'thunder', u: had === 2 ? 0.99 : 0.1 } }, n, rnd); t[r.rune.q - 1]++; if (r.rune.l.length !== C.TIERS[r.rune.q - 1].lines) lines = false; }
+      const odds = C.oddsAt(n), all = odds.reduce((a, b) => a + b, 0); o[name] = { t: t.map((x) => +(x / N).toFixed(3)), want: odds.map((x) => +(x / all).toFixed(3)), lines };
+    }
+    [d.runes, d.shards, d.hunt] = JSON.parse(keep); return o;
+  });
+  const FL = R.floor, close = (a, b) => Math.abs(a - b) < 0.03;
+  A(FL.normal.t[0] === 0 && close(FL.normal.t[1], FL.normal.want[0] + FL.normal.want[1]) && FL.hard.t[0] === 0 && FL.hard.t[1] === 0 && close(FL.hard.t[2], FL.hard.want[0] + FL.hard.want[1] + FL.hard.want[2]) && [2, 3, 4].every((i) => close(FL.normal.t[i], FL.normal.want[i])) && [3, 4].every((i) => close(FL.hard.t[i], FL.hard.want[i])), `必得那枚的保底：低的抬上来，高的机会不变 ${JSON.stringify(FL)}`);
+  A(['luck', 'luckHard'].every((k) => FL[k].t.every((v, i) => close(v, FL[k].want[i]))) && Object.values(FL).every((x) => x.lines), `碰运气得到的照原来的概率 ${JSON.stringify(FL)}`);
+
   // ---- 记在哪 ----
   R.keep = await page.evaluate(() => {
     const H = window.__H, d = window.__S.data, r = {}, lose = (el, n) => H.settle({ hunt: { el, u: 0.9 } }, n);
