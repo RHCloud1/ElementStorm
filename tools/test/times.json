@@ -77,6 +77,8 @@
   "check-metal": 6,
   "check-modes": 28,
   "check-moves": 30,
+  "check-loot-ten": 90,
+  "check-endless-edge": 90,
   "check-phone": 90,
   "check-dodge": 240,
   "check-nightmare": 20,
