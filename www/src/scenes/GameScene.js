@@ -296,7 +296,8 @@ export class GameScene extends Phaser.Scene {
     this.events.on('resume', onResume);
     // 切到后台（锁屏 / 来电 / 切 App）：自动打开暂停菜单，回来不会直接被怪围死
     const onHide = () => {
-      if (!document.hidden || this.run.over || !this.scene.isActive()) return;
+      if (!document.hidden || this.run.over || !this.scene.isActive()) return; // 已经停着（选卡、暂停）：停之前存过了，见 keepRun
+      this.keepRun(true);
       const hud = this.scene.get('Hud');
       if (hud && hud.openPause) hud.openPause();
     };
@@ -414,6 +415,14 @@ export class GameScene extends Phaser.Scene {
     else if (this.potions.takeBack()) this.openLevelUp(); // 存着的技能点又有得学了（例如进了无尽）
     else if (this.potions.again) this.openPotions();
     else if (this.activeTip) this.openActiveTip(this.activeTip);
+  }
+
+  // 停下来之前先存（T-134）：弹选择、暂停、切后台时被系统杀掉，都从这一刻接着打（原来只有每 5 秒一次，会倒退）。
+  // 要在弹出来之前存 —— 弹出来以后「还欠一次选择」已经划掉了，再存就丢了
+  keepRun(now = false) {
+    if (this.trial || this.run.over || !this.player.alive) return;
+    this.snapT = SNAP_EVERY;
+    Save.setRun(snapshot(this), now);
   }
 
   // 主动专精教学（ES-ACT-01）：首次学会时暂停播放，可跳过；暂停菜单里可以重看（rewatch = true 时不记已看）
@@ -538,6 +547,7 @@ export class GameScene extends Phaser.Scene {
 
   // 随机事件（ES-EVENT-01）：走进事件点 → 升级界面那套卡片，选完继续
   openEncounter() {
+    this.keepRun();
     const kind = this.encounters.pending;
     this.encounters.pending = null;
     const ev = this.encounters.open(kind);
@@ -561,6 +571,7 @@ export class GameScene extends Phaser.Scene {
 
   // 精英宝箱：遗物三选一 + 「改为免费升级」；遗物满了 / 没得选 → 直接给一次升级
   openRelic() {
+    this.keepRun();
     const cards = this.relics.offer(3);
     this.relicPending--;
     if (!cards.length) {
@@ -656,7 +667,7 @@ export class GameScene extends Phaser.Scene {
 
   // again：开场节奏试验（T-104），攒着的几次接着选，不回战斗
   openLevelUp(again = false) {
-    if (!again) this.batch = { i: 0, n: this.xp.pace ? this.xp.pending : 1 };
+    if (!again) { this.keepRun(); this.batch = { i: 0, n: this.xp.pace ? this.xp.pending : 1 }; }
     this.batch.i++;
     const choices = this.upgrades.choices(3);
     if (choices.some((c) => c.kind === 'spec')) this.firstTips.want('spec'); // T-055：选卡关掉、游戏继续后再提示

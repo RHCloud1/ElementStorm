@@ -13,7 +13,7 @@ import { FARM, HUNT, MAPS } from '../config/farm.js';
 import { RUNE_ELEMENTS, elOf } from '../config/runes.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
-import { TRIALS, TRIAL_GROUPS } from '../config/trials.js';
+import { TRIALS, TRIAL_GROUPS, TRIAL_PRESETS } from '../config/trials.js';
 import { Trials } from '../systems/trials.js';
 import { Quizzes } from '../systems/quiz.js';
 import { QUIZ, QUIZ_IDS } from '../config/quiz.js';
@@ -57,20 +57,32 @@ export function settingsPanel(s) {
 
 // 试验玩法（ES-TRIAL-01，只在测试版）：点一行打开 / 关掉，下一局开局生效
 export function trialsPanel(s) {
-  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 98, h = 420 + 8 * rowH - 60;
+  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 86, h = 1144;
   const { layer, cx, top } = dialogFrame(s, h, '试验玩法'), on = Trials.picked();
   layer.add(text(s, cx, top + 100, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
   s.trialRows = {}; // 测试脚本读取
   s.trialTabs = {};
+  s.trialSets = {};
+  const now = Trials.preset(), mine = Trials.before(), sets = [...Object.entries(TRIAL_PRESETS).map(([k, p]) => [k, p.name]), ...(mine ? [['mine', `恢复我的 ${mine.length} 样`]] : [])], bw = (616 - (sets.length - 1) * 12) / sets.length; // 快捷配置（T-132）
+  sets.forEach(([k, name], i) => {
+    const b = darkButton(s, cx - 308 + bw / 2 + i * (bw + 12), top + 154, bw, 56, k === now ? `✓ ${name}` : name, { size: 24, color: k === now ? 0x8fe6ff : GOLD }).setInteractive({ useHandCursor: true });
+    tapper(b, () => {
+      if (k === now) { toast(s, '现在就是这一套'); return; }
+      Sound.play('pick');
+      s.redrawPanel((m) => trialSwap(m, k));
+    });
+    layer.add(b);
+    s.trialSets[k] = b;
+  });
   TRIAL_GROUPS.forEach(([id, name], i) => { // 四页
-    const n = all.filter(([k, t]) => t.group === id && on.includes(k)).length, b = darkButton(s, cx - 231 + i * 154, top + 152, 146, 56, `${name}${n ? ` ${n}` : ''}`, { size: 24, color: id === tab ? GOLD : 0x7f8aa8 });
+    const n = all.filter(([k, t]) => t.group === id && on.includes(k)).length, b = darkButton(s, cx - 231 + i * 154, top + 222, 146, 56, `${name}${n ? ` ${n}` : ''}`, { size: 24, color: id === tab ? GOLD : 0x7f8aa8 });
     tapper(b.setInteractive({ useHandCursor: true }), () => { s.trialTab = id; Sound.play('pick'); s.redrawPanel(trialsPanel); });
     layer.add(b);
     s.trialTabs[id] = b;
   });
   list.forEach(([id, t], i) => {
-    const row = s.add.container(cx, top + 238 + i * rowH), bg = panel(s, 612, rowH - 12, 0x182240, 1, 14), name = text(s, -286, -17, '', 27, CSS.uiText, true).setOrigin(0, 0.5);
-    row.add([bg, name, fit(text(s, -286, 19, t.desc, 20, CSS.uiDim).setOrigin(0, 0.5), 572)]);
+    const row = s.add.container(cx, top + 304 + i * rowH), bg = panel(s, 612, rowH - 12, 0x182240, 1, 14), name = text(s, -286, -16, '', 27, CSS.uiText, true).setOrigin(0, 0.5);
+    row.add([bg, name, fit(text(s, -286, 18, t.desc, 20, CSS.uiDim).setOrigin(0, 0.5), 572)]);
     const draw = () => { const lit = Trials.picked().includes(id); name.setText(`${lit ? '☑' : '☐'} ${t.name}`).setColor(lit ? '#8fe6ff' : CSS.uiText); bg.setStrokeStyle(2, lit ? 0x8fe6ff : HEX.uiBorder, 1); };
     row.setSize(612, rowH - 14).setInteractive({ useHandCursor: true });
     tapper(row, () => { Trials.toggle(id); Sound.play('pick'); draw(); });
@@ -83,6 +95,26 @@ export function trialsPanel(s) {
   layer.add(flip);
   s.trialFlip = flip;
   closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
+  return layer;
+}
+
+// 换快捷配置以前先看差别（T-132）：会打开哪几样、关掉哪几样，自己调过的那套会不会留着
+function trialSwap(s, key) {
+  const back = key === 'mine', p = back ? { name: '我的配置', desc: '换快捷配置以前自己调的那一套', ids: Trials.before() || [] } : TRIAL_PRESETS[key];
+  const d = Trials.diff(p.ids), names = (ids) => ids.map((id) => TRIALS[id].name).join('、') || '没有', { layer, cx, top } = dialogFrame(s, 760, `换成「${p.name}」`);
+  const block = (y, head, color, str) => {
+    const t = text(s, cx - 290, y + 40, str, 23, CSS.uiText).setWordWrapWidth(580, true).setLineSpacing(8);
+    layer.add([text(s, cx - 290, y, head, 25, color, true), t]);
+    return y + 40 + t.height + 26;
+  };
+  layer.add(text(s, cx, top + 104, p.desc, 22, CSS.uiDim).setOrigin(0.5));
+  let y = block(top + 146, `会打开 ${d.add.length} 样`, '#8fe6ff', names(d.add));
+  y = block(y, `会关掉 ${d.drop.length} 样`, '#ffb38a', names(d.drop));
+  layer.add(text(s, cx, top + 602, back || Trials.preset() ? '下一局开始生效，正在打的一局不变' : '下一局开始生效；现在这套先存着，随时能恢复', 21, CSS.uiDim).setOrigin(0.5));
+  const go = (label, x, color, fn) => { const b = darkButton(s, x, top + 676, 260, 76, label, { size: 28, color }).setInteractive({ useHandCursor: true }); tapper(b, fn); layer.add(b); return b; };
+  s.trialYes = go('换过去', cx - 144, 0x8fe6ff, () => { if (back) Trials.restore(); else Trials.use(key); Sound.play('pick'); s.redrawPanel(trialsPanel); });
+  s.trialNo = go('先不换', cx + 144, GOLD, () => { Sound.play('pick'); s.redrawPanel(trialsPanel); });
+  s.trialDiff = d; // 测试脚本读取
   return layer;
 }
 

@@ -10,6 +10,7 @@ import { INTEL } from '../config/intel.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
 import { hubIcon } from './hub-icons.js';
+import { touchPad } from './touch-pad.js';
 
 export const GOLD = 0xf0cd8a;   // 金边
 export const NIGHT = 0x0a1226;  // 面板底色
@@ -134,8 +135,8 @@ export function goldTitle(s, x, y, text, size) {
 
 export function backButton(s, fn, y = 44) {
   const b = s.add.text(12, y, '‹ 返回', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#d9e2f5', padding: { x: 14, y: 14 } })
-    .setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
-  b.on('pointerup', () => { Sound.play('pick'); fn(); });
+    .setOrigin(0, 0.5);
+  touchPad(b, 12, 12).on('pointerup', () => { Sound.play('pick'); fn(); });
   return b;
 }
 
@@ -169,7 +170,7 @@ export function walletBar(s, left, items, { y = 44, onCores = null } = {}) {
       const plus = s.add.graphics();
       plus.fillStyle(0x7a55ff, 1).fillCircle(w / 2 - 22, 0, 14).fillStyle(0xffffff, 1).fillRect(w / 2 - 29, -1.5, 14, 3).fillRect(w / 2 - 23.5, -7, 3, 14);
       c.add(plus);
-      c.setSize(w, 60).setInteractive({ useHandCursor: true });
+      c.setSize(w, 80).setInteractive({ useHandCursor: true });
       tapper(c, onCores);
     }
     out[k + 'Room'] = w - 60 - (k === 'cores' && onCores ? 28 : 0);

@@ -4,13 +4,14 @@
  * @feature ES-TRIAL-01
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
- * @contract 默认全关；正式版没有入口也不生效；开局时定下、进快照，旧快照没有 = 没有试验；每日挑战不带
+ * @contract 默认全关；正式版没有入口也不生效；开局时定下、进快照，旧快照没有 = 没有试验；每日挑战不带；
+ *           快捷配置（T-132）只改下一局的选择，自己调过的那套先存着（Save.data.trialsBefore），两个快捷配置来回换不会盖掉它
  * @depends M01/config.trials, M08/Save.data.trials, M08/run-save, M12/GameScene.create, M12/hub-panels trialsPanel
  * @verify tools/test/check-trials.mjs
  * @evidence pending
  * @completed pending
  */
-import { TRIALS } from '../config/trials.js';
+import { TRIALS, TRIAL_PRESETS } from '../config/trials.js';
 import { DEBUG_PANEL } from '../config/game.js';
 import { Save } from './save.js';
 
@@ -37,5 +38,41 @@ export const Trials = {
     Save.data.trials = [...on];
     Save.markDirty();
     return on.has(id);
+  },
+
+  // 现在正好是哪个快捷配置；自己调过的 = null
+  preset() {
+    const on = this.picked();
+    return Object.keys(TRIAL_PRESETS).find((k) => { const ids = TRIAL_PRESETS[k].ids; return ids.length === on.length && ids.every((id) => on.includes(id)); }) || null;
+  },
+
+  // 换成 ids 会打开哪几样、关掉哪几样
+  diff(ids) {
+    const on = this.picked();
+    return { add: ids.filter((id) => !on.includes(id)), drop: on.filter((id) => !ids.includes(id)) };
+  },
+
+  use(key) {
+    const p = TRIAL_PRESETS[key];
+    if (!p) return false;
+    if (!this.preset()) Save.data.trialsBefore = this.picked(); // 只存自己调过的，快捷配置之间来回换不盖掉
+    Save.data.trials = p.ids.slice();
+    Save.markDirty();
+    return true;
+  },
+
+  // 换快捷配置以前自己调的那套；没有 = null
+  before() {
+    const b = Save.data.trialsBefore;
+    return DEBUG_PANEL && Array.isArray(b) ? b.filter((id) => TRIALS[id] && TRIALS[id].ready) : null;
+  },
+
+  restore() {
+    const b = this.before();
+    if (!b) return false;
+    Save.data.trials = b;
+    Save.data.trialsBefore = null;
+    Save.markDirty();
+    return true;
   },
 };

@@ -5,6 +5,9 @@ const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 await page.goto('http://127.0.0.1:8080/');
+// 现在开页面先到主界面（T-131 重跑时补上）
+await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 20000 });
+await page.evaluate(() => window.__ES.scene.getScene('Menu').startStage(1));
 await page.waitForFunction(() => window.__ES?.scene.getScene('Game')?.sys.isActive(), null, { timeout: 20000 });
 const run = (matId) => page.evaluate((matId) => {
   const gs = window.__ES.scene.getScene('Game');
@@ -31,5 +34,5 @@ const run = (matId) => page.evaluate((matId) => {
   w.owned.clear(); w.consumed.clear(); w.add('laser');
   return res;
 }, matId);
-console.log(JSON.stringify({ ice: await run('orbit'), wind: await run('tornado'), errs }));
+console.log(JSON.stringify({ ice: await run('orbit'), wind: await run('tornado'), errors: errs }));
 await browser.close();

@@ -30,5 +30,12 @@ export const TRIALS = {
   seal: { group: 'build', name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮，发现后能刻到紫色上', ready: true },
 };
 
+// 快捷配置（T-132）：一键换整套。推荐这七样互相不依赖，单开哪一样都有完整效果
+//   没放进来的：links（没有元素风暴就只剩画线）、events（风暴裂隙要元素风暴）、night（要先打到噩梦）等，等第一轮试完再加
+export const TRIAL_PRESETS = {
+  plain: { name: '原版规则', desc: '试验全关，和正式版一样打', ids: [] },
+  pick: { name: '推荐试玩', desc: '先看这七样，一局里都能碰到', ids: ['pace', 'storm', 'clear', 'land', 'golem', 'fall', 'why'] },
+};
+
 // 试验玩法面板分四页（scenes/hub-panels.js trialsPanel）
 export const TRIAL_GROUPS = [['fight', '战场'], ['build', '构筑'], ['feel', '手感'], ['home', '局外']];

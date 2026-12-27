@@ -70,7 +70,7 @@ const OLD_SKILL_ROW = false; // 左上旧技能排（T-019 角标版）：T-024A
 const PAUSE_X = 676;          // T-024B：暂停按钮在顶栏右端（hud-v4，显示 60，热区 72）
 const PAUSE_Y = 40;
 const PAUSE_R = 30;
-const PAUSE_HIT = 36;
+const PAUSE_HIT = 40;
 const DEBUG_X = 596;          // 测试技能面板按钮（暂停按钮左边）
 const DEBUG_Y = 40;
 const XP_X = 116;             // T-024B：经验槽 (360,94) 688×26，填充左端 116、宽 576、高 12；等级牌 (62,94)
@@ -538,6 +538,7 @@ export class HudScene extends Phaser.Scene {
     const gs = this.gs;
     if (!gs || gs.run.over || this.scene.isActive('Pause') || this.scene.isActive('LevelUp') || this.scene.isActive('Debug')) return; // 技能面板开着时本来就停着（切后台回来别再叠一层）
     this.disarmTaps();
+    if (gs.scene.isActive() && gs.keepRun) gs.keepRun();
     gs.scene.pause();
     this.scene.launch('Pause');
   }

@@ -36,6 +36,7 @@ import { nowNumber, newAbility } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
 import { Runes } from '../systems/runes.js';
 import { RUNE, elOf, tierOf, lineText, valueOf } from '../config/runes.js';
+import { touchPad } from './touch-pad.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const X0 = 36;
@@ -79,7 +80,7 @@ export class PauseScene extends Phaser.Scene {
     this.add.rectangle(X0, 238, W, 1, 0x35415b, 1).setOrigin(0, 0.5);
     [['skills', '本局技能', X0 + W / 4], ['settings', '战斗设置', X0 + (W * 3) / 4]].forEach(([k, text, x]) => {
       const t = this.add.text(x, 204, text, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: CSS.uiDim, padding: { x: 40, y: 14 } }).setOrigin(0.5);
-      this.tap(t, () => this.showTab(k));
+      this.tap(touchPad(t, 20, 10), () => this.showTab(k));
       this.tabLabels[k] = t;
     });
 
@@ -296,12 +297,12 @@ export class PauseScene extends Phaser.Scene {
       const on = this.selected === `passive:${id}`;
       const t = keep(this.add.text(x, cy, nameOf(id), { fontFamily: FONT, fontSize: '25px', fontStyle: 'bold', color: on ? GOLD : '#e8eefc', padding: { y: 14 } }).setOrigin(0, 0.5));
       const lt = keep(this.add.text(t.x + t.width + 8, cy + 2, id === 'rune' ? `×${lv}` : `Lv.${lv}`, { fontFamily: FONT, fontSize: '20px', color: '#ffd788' }).setOrigin(0, 0.5));
-      this.tap(t, () => this.select(`passive:${id}`));
+      this.tap(touchPad(t, 10, 12), () => this.select(`passive:${id}`));
       x = lt.x + lt.width + 26;
     }
     if (pages.length > 1) {
       const nav = keep(this.add.text(X0 + W - 24, cy, `${this.passivePage + 1}/${pages.length} ›`, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffd788', padding: { x: 12, y: 14 } }).setOrigin(1, 0.5));
-      this.tap(nav, () => { this.passivePage = (this.passivePage + 1) % pages.length; this.select(this.selected); });
+      this.tap(touchPad(nav, 12, 14), () => { this.passivePage = (this.passivePage + 1) % pages.length; this.select(this.selected); });
     }
     if (relics.length) {
       const rt = keep(this.add.text(X0 + 30, y + 86, `遗物  ${relics.join(' · ')}`, { fontFamily: FONT, fontSize: '21px', color: '#d4b8ff' }).setOrigin(0, 0.5));
@@ -311,7 +312,7 @@ export class PauseScene extends Phaser.Scene {
     const act = gs.actives && gs.actives.cfg;
     if (act) {
       const t = keep(this.add.text(GAME_WIDTH / 2, bottom + 36, `重看主动技能说明：${act.name}  ›`, { fontFamily: FONT, fontSize: '24px', color: GOLD, padding: { x: 20, y: 10 } }).setOrigin(0.5));
-      this.tap(t, () => gs.openActiveTip(act, true));
+      this.tap(touchPad(t, 10, 14, 20), () => gs.openActiveTip(act, true));
       this.activeLink = t;
       bottom += 60;
     } else this.activeLink = null;

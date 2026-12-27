@@ -234,6 +234,7 @@ export class Flame extends WeaponBase {
         if (once && once.has(e.serial)) continue; // 这一跳已经被另一股打过
       }
       if (once) once.add(e.serial);
+      if (this.fused === 'ice' && e.burnTime > 0) this.ctx.scene.elementArt.trio.add({steam:true, x:e.x, y:e.y});
       this.hit(e, dmg * this.heat(e), ox, oy, 0, { small: true });
     }
   }

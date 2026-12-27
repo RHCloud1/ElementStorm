@@ -95,6 +95,48 @@ try {
   R.next = await play({ stage: 1, main: 'flame' });
   A(R.next.trials === null, '关掉以后下一局没有');
 
+  // 快捷配置（T-132）：先看差别再换；自己调的那套能一次恢复；来回换、重开页面、续局都不串
+  const openTrials = async () => {
+    await menu();
+    await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.closeTitle && m.closeTitle(); m.openSettings(); });
+    await page.waitForFunction(() => { const l = window.__ES.scene.getScene('Menu').settingsLayer; return l && l.alpha === 1 && l.y === 0; }, null, { timeout: 15000, polling: 50 });
+    await tapOn('s.trialsBtn');
+    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Menu'); return s.trialSets && s.trialSets.plain && s.trialSets.plain.active && s.settingsLayer && s.settingsLayer.alpha === 1; }, null, { timeout: 15000, polling: 50 });
+  };
+  const frames = async () => { const f = await page.evaluate(() => window.__ES.loop.frame); await page.waitForFunction((f) => window.__ES.loop.frame >= f + 3, f, { timeout: 15000, polling: 50 }); };
+  const state = () => page.evaluate(async () => { const { Trials } = await import('./src/systems/trials.js'), s = window.__ES.scene.getScene('Menu'); return { on: window.__S.data.trials.slice().sort().join(), before: window.__S.data.trialsBefore ? window.__S.data.trialsBefore.slice().sort().join() : null, preset: Trials.preset(), sets: Object.keys(s.trialSets).filter((k) => s.trialSets[k].active).join() }; });
+  const swap = async (k, yes = true) => {
+    await frames(); await tapOn(`s.trialSets && s.trialSets.${k}`);
+    await page.waitForFunction(() => { const b = window.__ES.scene.getScene('Menu').trialYes; return b && b.active; }, null, { timeout: 5000, polling: 50 });
+    await frames(); await page.screenshot({ path: `${out}/trials-swap-${k}.png` });
+    const d = await page.evaluate(() => { const d = window.__ES.scene.getScene('Menu').trialDiff; return [d.add.length, d.drop.length].join(); });
+    await tapOn(yes ? 's.trialYes' : 's.trialNo');
+    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Menu'); return !s.trialYes.active && s.trialSets.plain.active; }, null, { timeout: 5000, polling: 50 });
+    return { d, ...(await state()) };
+  };
+  R.preset = {};
+  await page.evaluate(() => { window.__S.data.trials = ['pace', 'night', 'hall']; window.__S.data.trialsBefore = null; });
+  await openTrials();
+  const P = R.preset, PICK = 'clear,fall,golem,land,pace,storm,why', MINE = 'hall,night,pace';
+  P.open = await state(); await page.screenshot({ path: `${out}/trials-sets.png` });
+  P.no = await swap('pick', false); P.pick = await swap('pick'); P.plain = await swap('plain'); P.again = await swap('pick');
+  A(P.open.preset === null && P.open.sets === 'plain,pick', `自己调的那套不算快捷配置 ${JSON.stringify(P.open)}`);
+  A(P.no.d === '6,2' && P.no.on === MINE && P.no.before === null, `先不换 = 什么都没动 ${JSON.stringify(P.no)}`);
+  A(P.pick.on === PICK && P.pick.before === MINE && P.pick.preset === 'pick' && P.pick.sets === 'plain,pick,mine', `换成推荐 ${JSON.stringify(P.pick)}`);
+  A(P.plain.d === '0,7' && P.plain.on === '' && P.plain.before === MINE && P.again.on === PICK && P.again.before === MINE, `来回换，自己那套还在 ${JSON.stringify([P.plain, P.again])}`);
+  P.run = await play({ stage: 1, main: 'flame' });
+  await page.evaluate(async () => { const { snapshot } = await import('./src/systems/run-save.js'); window.__snap = JSON.parse(JSON.stringify(snapshot(window.__ES.scene.getScene('Game')))); });
+  await openTrials(); P.back = await swap('mine');
+  A(P.back.d === '2,6' && P.back.on === MINE && P.back.before === null && P.back.sets === 'plain,pick', `一次恢复自己那套 ${JSON.stringify(P.back)}`);
+  await menu();
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { resume: window.__snap }); });
+  await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && g.xp; }, null, { timeout: 30000, polling: 50 });
+  P.kept = await page.evaluate(() => (window.__ES.scene.getScene('Game').run.trials || []).slice().sort().join());
+  A(P.run.trials && P.run.trials.slice().sort().join() === PICK && P.kept === PICK, `续局还是开局那一套 ${JSON.stringify([P.run.trials, P.kept])}`);
+  P.saved = await page.evaluate(() => { window.__S.data.trialsBefore = ['hall']; window.__S.flush ? window.__S.flush() : window.__S.save && window.__S.save(); return Object.keys(localStorage).some((k) => { try { return (JSON.parse(localStorage.getItem(k)).trialsBefore || []).join() === 'hall'; } catch { return false; } }); });
+  A(P.saved, '自己那套写进存档，重开还在');
+  await page.evaluate(() => { window.__S.data.trials = []; window.__S.data.trialsBefore = null; });
+
   // 每日挑战、训练场不带
   await page.evaluate(async () => { const { Trials } = await import('./src/systems/trials.js'); if (!Trials.picked().includes('pace')) Trials.toggle('pace'); });
   R.daily = await play({ daily: await page.evaluate(async () => { const { Daily } = await import('./src/systems/daily.js'); return Daily.key(Date.now()); }) });
