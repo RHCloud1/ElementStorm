@@ -8,7 +8,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errs = [];
-const FOCUS = ['fire+void', 'thunder+void', 'void+water', 'fire+ice'];
+const FOCUS = ['fire+void', 'thunder+void', 'void+water', 'fire+ice', 'water+wind', 'earth+water', 'thunder+wind']; // 后三组：T-138 复量
 const open = async () => {
   const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
   page.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 400)));
