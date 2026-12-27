@@ -344,7 +344,8 @@ export class Guard extends WeaponBase {
       const d = r * (0.72 + fxRand() * 0.2);
       this.spawnSpike(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d * 0.8 + 14, k * 0.012);
     }
-    combat.shockwave(player.x, player.y, r, this.mainColor);
+    if (this.fused === 'void' || this.fused === 'poison') scene.elementArt.trio.add({ acid: this.fused === 'poison', x: player.x, y: player.y, r, i });
+    else combat.shockwave(player.x, player.y, r, this.mainColor);
     if (this.fused === 'ice') {
       // 玄冰阵：法阵亮起、冰屑向上溅、一圈寒雾
       Sound.play('icequake', i);

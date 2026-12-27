@@ -190,6 +190,7 @@ export class Tornado extends WeaponBase {
     const pal = this.palette;
     t.heading = base + (i - (count - 1) / 2) * this.def.spread;
     t.seed = rand() * 10;
+    t.sparkAt = null;
     t.studyR = this.ctx.combat.traits.galeMul; // 风研修特性（T-044）：主旋风半径，画面和判定都用 t.radius
     t.radius = s.radius * player.stats.areaMul * this.mod('radiusMul', 1) * t.studyR;
     t.dmg = s.damage * player.stats.damageMul;
@@ -469,6 +470,11 @@ export class Tornado extends WeaponBase {
         this.gust(t, e);
         const isSource = carry ? this.carryTake(t, e, carry) : false;
         this.carrying = carry ? t : null; // 扩散反应用它和这股风的携带去重
+        // ES-VFX-TRIO-D · 本次旋风命中的位置，仅供放电表现。
+        if (this.fused === 'thunder') {
+          t.sparkAt = this.ctx.scene.run.time;
+          t.sparkX = e.x; t.sparkY = e.y;
+        }
         this.hit(e, t.dmg, t.x, t.y, push);
         this.carrying = null;
         if (carry && !isSource) this.carryGive(t, e);

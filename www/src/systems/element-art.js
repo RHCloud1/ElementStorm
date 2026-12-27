@@ -51,8 +51,10 @@ const FIRE_WIND = { band: 0xff9a3d, leaf: 0xff6a2a, tip: 0xffe08a };
  * @evidence tools/art/element-textures.mjs，Chrome 预览
  * @completed pending
  */
+import { TrioArt, fusedFire } from './trio-art.js';
 export class ElementArt {
   constructor(scene) {
+    this.trio = new TrioArt(scene);
     // 全局复用三个绘图层，跟随场景销毁。地面层不覆盖人物及敌人。
     this.floor = scene.add.graphics().setDepth(DEPTH.shadow + .5);
     // ES-VFX-23 · Codex · 后侧盘与光晕必须被黑芯遮住。
@@ -96,6 +98,9 @@ export class ElementArt {
     const p = game.player;
     for (const layer of this.layers.values()) layer.used = 0;
     this.t = game.run.time;
+    const winds = [], rocks = [], snow = [], acid = [], beams = [];
+    let abyss, jet, marsh;
+    const storms = [];
     this.spot = this.spot || [];
     this.q = Settings.fxMul;
     this.flames.begin(this.t, this.q);
@@ -107,10 +112,61 @@ export class ElementArt {
       if (p.alive && w.fusion && w.mod('tide', false)) { this.ports.tide(w); continue; }
       // 火焰旋风（负责人 12-23）：和普通旋风同一套螺带画法，换成火色；地火照旧。旋风融合不叠绿线（负责人 12-24：绿色和很多颜色混在一起不好看）
       if (p.alive && w.fusion && w.id === 'tornado' && w.mod('trailFire', 0)) { w.pool.forEachActive(s => this.wind(s, FIRE_WIND)); continue; }
+      if (p.alive && w.id === 'nova' && w.fused === 'void') {
+        abyss = w;
+        w.pool.forEachActive(v => v.setAlpha(0));
+        if (w.ebbG) w.ebbG.setVisible(false);
+        continue;
+      }
+      if (p.alive && w.id === 'trail' && w.fused === 'void') {
+        marsh = w;
+        w.pool.forEachActive(f => { f.alpha = f.base.alpha = f.core.alpha = 0; });
+        continue;
+      }
+      if (p.alive && w.id === 'tornado' && (w.fused === 'void' || w.fused === 'thunder')) {
+        w.pool.forEachActive(s => {
+          s.body.alpha *= .16; s.body2.alpha *= .16;
+          s.base.setTint(w.fused === 'void' ? 0xa34aff : 0x999aff);
+          storms.push(s);
+        });
+        continue;
+      }
+      if (p.alive && (w.fused === 'ice' || w.fused === 'void') && w.id === 'flame') {
+        jet = w;
+        this.jet(w, p, w.angle, 0);
+        continue;
+      }
       if (p.alive && w.fused && w.id === 'flame') {
         this.jet(w, p, w.angle, 0, SOUL[w.fused]);
         if (w.mod('twinCone', false)) this.jet(w, p, w.angle + PI, 11, SOUL[w.fused]);
         continue;
+      }
+      if (p.alive && w.id === 'guard' && w.fused === 'poison') {
+        w.spikes.forEachActive(s => { s.alpha = 0; acid.push(s); });
+        continue;
+      }
+      if (p.alive && w.id === 'laser' && w.fused === 'wind') {
+        for (const b of w.beams) if (b.outer.visible) {
+          b.bloom.alpha = Math.min(.21, b.bloom.alpha);
+          b.outer.alpha = .82;
+          beams.push(b);
+        }
+      }
+      if (p.alive && w.id === 'tornado' && w.fused === 'ice') {
+        w.pool.forEachActive(s => {
+          s.body.alpha *= .28; s.body2.alpha *= .28;
+          snow.push(s);
+        });
+      }
+      if (p.alive && w.id === 'guard' && w.fused === 'void') {
+        w.spikes.forEachActive(s => { s.alpha = 0; rocks.push(s); });
+        continue;
+      }
+      if (p.alive && w.id === 'tornado' && w.fused === 'poison') {
+        w.pool.forEachActive(s => {
+          s.body.alpha *= .36; s.body2.alpha *= .36;
+          winds.push(s);
+        });
       }
       if (p.alive && w.fusion) this.hues.draw(w, game);
       if (!p.alive || w.fused || w.fusion) continue; // 融合保留独立演出，不用基础色盖掉配色。
@@ -130,6 +186,7 @@ export class ElementArt {
         case 'trail': this.poison(w); this.ports.poisonSpec(w, game); break;
       }
     }
+    this.trio.draw(winds, this.q, rocks, abyss, jet, snow, acid, beams, storms, marsh);
     this.flames.end();
     if (p.alive && game.actives?.galeT > 0) this.ports.gale(game.actives, p);
     if (p.alive && game.storm) game.storm.draw(this.ports); // 元素风暴（ES-STORM-01）
@@ -146,15 +203,17 @@ export class ElementArt {
     const frame = (Math.floor(w.time * 32) + offset) % 24;
     // 火流以喷口为原点，沿瞄准方向展开，残火落在扇区内部。转向时会弯、会留余火（systems/flame-stream.js）
     const wide = length * 2 * sin(w.half), flow = this.flames.able ? this.flames.of(w, offset ? 1 : 0) : null;
+    const special = !w.previewLegacy && (w.fused === 'ice' || w.fused === 'void');
+    const sheet = special ? fusedFire(this.scene.textures, w.fused === 'ice') : 'fire-stream';
     if (flow) {
       flow.flow(x, y, a, length, wide, soul);
-      flow.lay('fire-stream', frame, DEPTH.shadow + .8);
+      flow.lay(sheet, frame, DEPTH.shadow + .8);
     } else {
-      this.image('fire-stream', x, y, DEPTH.shadow + .8)
+      this.image(sheet, x, y, DEPTH.shadow + .8)
         .setFrame(frame).setOrigin(0, .5).setRotation(a).setDisplaySize(length, wide);
     }
     // 根部一团暖光，把喷口和地面接起来
-    this.image('glow', x + 16 * u, y + 16 * v, DEPTH.shadow + .75, true, 'fire-root').setTint(0xff7a26).setAlpha(.5).setScale(.62);
+    this.image('glow', x + 16 * u, y + 16 * v, DEPTH.shadow + .75, true, 'fire-root').setTint(special ? (w.fused === 'ice' ? 0x49cbff : 0xab40ff) : 0xff7a26).setAlpha(.5).setScale(.62);
     if (soul) {
       const key = this.flames.grey('fire-stream', 'soul-stream'), f = (frame + 9) % 24;
       if (flow) flow.lay(key, f, DEPTH.shadow + .85, .74, .625, .92, soul);
