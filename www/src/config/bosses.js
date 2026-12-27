@@ -60,7 +60,7 @@ export const JELLY = {
 export const MOVES = {
   magmafiend: { drop: ['pools'], gap: 2, reach: 480, low: 0.5, rest: 1.5, fist: { n: 3, every: 0.7, warn: 0.8, radius: 108, damage: 20 }, vent: { warn: 1, later: 0.95, off: 190, len: 1100, half: 64, damage: 22, foe: 0.4 } },
   frostwitch: { drop: ['ring', 'summon'], gap: 2.2, reach: 520, low: 0.5, rest: 1.5, beat: 0.9, wolves: { type: 'wolf', n: 2, far: 400 }, spear: { n: 7, keep: 1.4, every: 0.12, warn: 0.7, radius: 60, damage: 16, chill: 1.2 } },
-  stormlord: { drop: ['bolts'], gap: 2, reach: 560, low: 0.5, rest: 1.5, pillar: { n: [5, 7], r: 215, open: 2.1, every: 0.18, warn: 0.95, radius: 84, damage: 18, foe: 0.35 }, bolt: { warn: 0.8, radius: 105, damage: 24 } },
+  stormlord: { drop: ['bolts'], gap: 2, reach: 560, low: 0.5, rest: 1.5, pillar: { n: [5, 7], r: 215, open: 2.1, every: 0.18, warn: 0.95, radius: 84, damage: 10, foe: 0.35 }, bolt: { warn: 0.8, radius: 105, damage: 18 } },
   broodmother: { drop: ['pools', 'summon'], gap: 2.2, reach: 520, low: 0.5, rest: 1.5, beat: 1, pod: { n: [5, 7], r: [150, 290], open: 1.7, life: 8, near: 46, fuse: 0.55, radius: 105, damage: 18, foe: 0.45 }, pack: { type: 'spider', n: 8, far: 400 } },
   voideye: { drop: ['ring'], gap: 2.2, reach: 600, low: 0.5, rest: 1.5, caught: 0.8, blink: { warn: 1, near: [200, 260] }, curve: { show: 0.8, n: [7, 10], spread: 4.4, speed: 210, turn: 0.75, damage: 14, radius: 14, life: 3.4 } },
 };
