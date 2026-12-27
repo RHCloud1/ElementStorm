@@ -47,6 +47,7 @@ import { formatTime } from '../core/math.js';
 import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
+import { Hall } from '../systems/hall.js';
 import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow, calm, smoothStart } from './hub-kit.js';
 
 const CX = W / 2;
@@ -163,6 +164,7 @@ function drawSides(s, left, right) {
   s.sideBtns.farm = sideButton(s, left, 66, 551, pair, '今日材料', farmOpen ? () => s.openFarm() : () => toast(s, `今日材料 · ${LOCK_TIP}`), { dot: farmOpen && Farm.ready(), locked: !farmOpen });
   // 元素核心（ES-RUNE-01）：红点 = 有没看过的
   s.sideBtns.rune = sideButton(s, left, 66, 672, img(runeTex(s, 'fire', 4), undefined, 66), '元素核心', farmOpen ? () => s.go('Rune', { stage: s.sel }) : () => toast(s, `元素核心 · ${LOCK_TIP}`), { dot: farmOpen && Runes.fresh(), locked: !farmOpen });
+  if (Hall.on()) s.sideBtns.hall = sideButton(s, right, W - 66, 176, img(vistaDisc(s, 7), undefined, 74), '圣所', () => s.go('Hall')); // 圣所展陈（ES-HALL-01 试验）
   const pts = Talents.free();
   s.sideBtns.talent = sideButton(s, right, W - 66, 300, img(hubIcon(s, 'star')), pts ? `天赋 ${pts}` : '天赋', () => s.go('Talent'), { dot: pts > 0 });
   s.sideBtns.study = sideButton(s, right, W - 66, 424, img('hud-resources', RES_FRAME.essence, 62), '研修', () => s.go('Study'));
