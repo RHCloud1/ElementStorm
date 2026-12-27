@@ -1,0 +1,114 @@
+// 首领和地形有没有路可走（T-136，ES-DODGE-01）：七关关底，新旧打法、满血和残血各打一段，中途复活两次。
+//   主角按基础移速走，危险画出来 REACT 秒以后才反应；每 0.1 秒把往后 2.6 秒的所有走法搜一遍（7.7 像素一格），
+//   一条不挨打的路都没有 = 走不掉（trap）。走得掉但机器人挨了 = 只记次数和多疼。小怪贴身不算，关里不刷小怪。
+//   地形每 15 秒重新铺到首领和主角中间（正常是铺在前面），故意让它和首领的招撞在一起。
+//   先拿两个假的圈试一次：半径 300、0.5 秒的一定要报走不掉，半径 100、1 秒的不能报。
+// 用法（CI：tools/test/ci.sh）：node check-dodge.mjs [url] [outDir]
+/**
+ * @module M05
+ * @feature ES-DODGE-01.t
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只读游戏，不改数值；固定种子（关卡 × 1000 + 7）
+ * @depends M05/bosses, M05/ES-MOVES-01, M05/ES-GOLEM-01, ES-LAND-03, tools/test/lib/sandbox.js
+ * @verify tools/test/check-dodge.mjs
+ * @evidence pending
+ * @completed pending
+ */
+import { sandbox } from './lib/sandbox.js';
+const S = await sandbox(process.argv), { page, A } = S, R = { cases: [] };
+const begin = async (stage, trials) => {
+  await S.start(trials, { stage, main: 'flame', seed: stage * 1000 + 7 });
+  await page.evaluate(async () => {
+    const { T } = window, { g, p } = T, B = g.bosses, { Save } = await import('./src/systems/save.js');
+    Save.data.gold = 1e6; T.still(); if (g.encounters) g.encounters.update = () => {}; if (g.storm) g.storm.update = () => {};
+    delete B.update; B.eliteT = 1e9;
+    p.stats.moveSpeed = 230; p.stats.maxHp = p.hp = 1e6;
+    const DT = 0.1, C = 230 * DT / 3, N = 26, W = 78, SIDE = W * 2 + 1, STEPS = [];
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i * i + j * j <= 9) STEPS.push([i, j]);
+    STEPS.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+    const seen = new Map(); let now = 0;
+    // 现在画面上看得见的危险：{ id, kind, src, t0, t1 从现在起什么时候伤人, in(x, y, 几秒后) }
+    const list = () => {
+      const o = [], D = B.driver, circle = (id, kind, src, x, y, r, t0, t1) => o.push({ id, kind, src, t0, t1, in: (a, b) => (a - x) ** 2 + (b - y) ** 2 < r * r });
+      for (const m of (D && D.marks) || []) o.push({ id: m, kind: '首领圈', src: m, t0: m.t, t1: m.t, in: (a, b) => D.inside(m, a, b, p.radius * 0.4) });
+      for (const s of B.slams) if (s.t >= 0) { if (!s.key || s.t < s.last) s.key = {}; s.last = s.t; circle(s.key, s.pool ? '毒池' : '砸地', s, s.x, s.y, s.slam.radius, s.slam.warn - s.t, s.slam.warn - s.t + (s.pool ? s.slam.life : 0)); }
+      for (const q of B.pools) if (q.life > 0) circle(q, '毒池', q, q.x, q.y, q.r, 0, q.life);
+      for (const s of B.shots) if (s.life > 0) {
+        if (!s.key || s.life > s.last) s.key = {}; s.last = s.life; const path = []; let { x, y, vx, vy } = s;
+        for (let i = 0; i <= N; i++) { path.push([x, y]); const c = Math.cos((s.turn || 0) * DT), q = Math.sin((s.turn || 0) * DT); [vx, vy] = [vx * c - vy * q, vx * q + vy * c]; x += vx * DT; y += vy * DT; }
+        o.push({ id: s.key, kind: '弹', src: s, t0: 0, t1: s.life, shot: true, in: (a, b, t) => { const k = Math.min(N - 1, Math.floor(t / DT)), f = t / DT - k, x = path[k][0] + (path[k + 1][0] - path[k][0]) * f, y = path[k][1] + (path[k + 1][1] - path[k][1]) * f; return (a - x) ** 2 + (b - y) ** 2 < (s.r + p.radius) ** 2; } });
+      }
+      const lane = (id, kind, e, ux, uy, start, dash, speed) => o.push({ id, kind, src: e, t0: Math.max(0, start), t1: start + dash, in: (a, b, t) => { const u = Math.max(0, Math.min(dash, t - start)) * speed, x = e.x + ux * u, y = e.y + uy * u; return (a - x) ** 2 + (b - y) ** 2 < (e.radius + p.radius) ** 2; } });
+      if (D && D.state === 'aim') lane(D.laneKey || (D.laneKey = {}), '冲锋', D.e, D.ux, D.uy, D.t, 1, 560); else if (D && D.state === 'rush') lane(D.laneKey || (D.laneKey = {}), '冲锋', D.e, D.ux, D.uy, 0, D.t, 560); else if (D) D.laneKey = null;
+      for (const e of g.enemies.list) if (!e.dead && e.def.behavior && e.def.behavior.type === 'charger') { const b = e.def.behavior; if (e.bState === 1) lane(e.dKey || (e.dKey = {}), '冰狼冲刺', e, e.bX, e.bY, e.bT, b.dashTime, b.dashSpeed); else if (e.bState === 2) lane(e.dKey || (e.dKey = {}), '冰狼冲刺', e, e.bX, e.bY, 0, e.bT, b.dashSpeed); else e.dKey = null; }
+      if (D && D.walls) for (const w of D.walls) o.push({ id: w, kind: '触须', src: w, t0: w.k >= 1 ? 0 : D.t, t1: w.k >= 1 ? w.left : D.t + 3.6, in: (a, b) => D.gapTo(w, { x: a, y: b }) <= p.radius * 0.6 });
+      if (D && D.pods) for (const q of D.pods) if (!q.lit) circle(q, '孢子', q, q.x, q.y, 48, 0, q.life);
+      const G = g.terrain, k = G && G.rules.kind;
+      if (k === 'vent' || k === 'pillar' || k === 'spore') for (const t of G.tiles) { if (t.state === 'warn') { circle(t.dKey || (t.dKey = {}), '地形', t, t.x, t.y, t.r, t.left, t.left); } else t.dKey = null; if (k === 'spore' && t.state === 'idle') circle(t, '孢子地', t, t.x, t.y, G.rules.near + 2, 0, 9); }
+      for (const d of o) { if (!seen.has(d.id)) seen.set(d.id, { at: now, fresh: true }); d.first = seen.get(d.id); }
+      return o;
+    };
+    const bad = (ds, x, y, t, safe) => { if (t < safe) return false; for (const d of ds) if (t >= d.t0 - DT * 0.6 && t <= d.t1 + DT * 0.6 && d.in(x, y, Math.max(t, 0))) return true; return false; };
+    // 搜路：返回往哪走，走不掉返回 null
+    const grid = Array.from({ length: N + 1 }, () => new Int8Array(SIDE * SIDE)), mark = new Uint32Array(SIDE * SIDE), ok = new Uint8Array(SIDE * SIDE); let stamp = 0;
+    const plan = (ds, want, safe) => {
+      let cur = [[0, 0]];
+      for (let n = 1; n <= N; n++) {
+        const next = [], G = grid[n], t = n * DT; stamp++;
+        for (const [a, b] of cur) for (let s = 0; s < STEPS.length; s++) { const i = a + STEPS[s][0], j = b + STEPS[s][1], k = (i + W) * SIDE + j + W; if (mark[k] === stamp) continue; mark[k] = stamp; if (bad(ds, p.x + i * C, p.y + j * C, t, safe)) continue; G[k] = s; next.push([i, j]); }
+        if (!next.length) return { n };
+        cur = next;
+      }
+      let best = null, bd = 1e18;
+      for (const [i, j] of cur) { const d = (p.x + i * C - want.x) ** 2 + (p.y + j * C - want.y) ** 2 + (i * i + j * j) * C * C * 0.1; if (d < bd) { bd = d; best = [i, j]; } }
+      let [i, j] = best, s = 0;
+      for (let n = N; n >= 1; n--) { s = grid[n][(i + W) * SIDE + j + W]; i -= STEPS[s][0]; j -= STEPS[s][1]; }
+      return { dir: { x: STEPS[s][0] / 3, y: STEPS[s][1] / 3 } };
+    };
+    const free = (ds, vx, vy, safe) => { for (let n = 1; n <= N; n++) if (bad(ds, p.x + vx * n * DT, p.y + vy * n * DT, n * DT, safe)) return false; return true; };
+    let dir = { x: 0, y: 0 }; g.inputCtl.getDirection = () => dir;
+    T.fight = (id, hp, secs, react, extra) => {
+      const o = { hits: {}, hurt: 0, traps: [], warn: {}, slack: {}, seen: {}, revives: 0 }; let e = null, spin = 1, trapped = 0, landT = 3, born = 0;
+      seen.clear(); now = 0;
+      p.takeDamage = (n, kind, from, at) => { if (p.invuln > 0 || !p.alive) return false; if (kind === 'contact' && !(at && (at.dashing || (at === e && B.driver && B.driver.state === 'rush')))) return false; const key = `${kind}:${from}`; if (now - (o['_' + key] ?? -9) > 0.5) { o.hits[key] = (o.hits[key] || 0) + 1; o.hurt += n; } o['_' + key] = now; return true; };
+      g.enemies.releaseAll(); B.schedule = [{ at: 0, id, final: true }]; B.bossIndex = 0; if (id) { B.spawnBoss(id); e = B.boss; e.maxHp = 1e9; e.x = p.x + 300; e.y = p.y; }
+      if (extra) extra(o);
+      for (let f = 0; f < secs * 60; f++) {
+        if (e) { e.hp = e.maxHp * hp; if (e.dead) break; }
+        if (e && g.land && g.land.cfg && now >= landT) { landT += 15; g.land.place(); const G = g.terrain, cx = G.tiles.reduce((a, t) => a + t.x, 0) / G.tiles.length - (e.x + p.x) / 2, cy = G.tiles.reduce((a, t) => a + t.y, 0) / G.tiles.length - (e.y + p.y) / 2; for (const t of G.tiles) { t.x -= cx; t.y -= cy; } }
+        if (e && (f === 15 * 60 || f === 27 * 60)) { let w = 0; while (w++ < 600 && !(B.driver && B.driver.marks && B.driver.marks.length) && w < 300) { now += 1 / 60; g.snapT = 1e9; g.step(0, 1000 / 60); } p.alive = false; g.run.over = true; if (g.revive()) o.revives++; g.scene.pause(); born = now; } // 正画着圈的时候倒下再复活
+        if (f % 6 === 0) {
+          const all = list(), ds = all.filter((d) => now - d.first.at >= react), safe = Math.max(0, p.invuln || 0);
+          for (const d of all) if (d.first.fresh) { d.first.fresh = false; o.seen[d.kind] = (o.seen[d.kind] || 0) + 1; if (!d.shot && d.kind !== '孢子' && d.kind !== '孢子地' && d.t0 > 0) { // 预警多久、站在里面的话走出来要多久
+            o.warn[d.kind] = Math.min(o.warn[d.kind] ?? 9, +d.t0.toFixed(2)); if (d.in(p.x, p.y, d.t0)) { let need = 9; for (let a = 0; a < 24; a++) for (let r = 6; r < need * 230 && r < 700; r += 6) if (!d.in(p.x + Math.cos(a * 0.2618) * r, p.y + Math.sin(a * 0.2618) * r, d.t0)) { need = r / 230; break; } o.slack[d.kind] = Math.min(o.slack[d.kind] ?? 9, +(d.t0 - need).toFixed(2)); } } }
+          const a = e ? Math.atan2(p.y - e.y, p.x - e.x) : 0, D = e ? Math.hypot(p.x - e.x, p.y - e.y) : 0, b = a + spin * 0.5, want = e ? { x: e.x + Math.cos(b) * 260, y: e.y + Math.sin(b) * 260 } : { x: p.x, y: p.y };
+          const wx = want.x - p.x, wy = want.y - p.y, L = Math.hypot(wx, wy) || 1, k = e && (D < 200 || D > 330) ? 1 : e ? 0.6 : 0;
+          if (free(ds, wx / L * 230 * k, wy / L * 230 * k, safe)) { dir = { x: wx / L * k, y: wy / L * k }; trapped = 0; }
+          else { const r = plan(ds, want, safe); if (r.dir) { dir = r.dir; trapped = 0; } else { if (!trapped) { const now0 = plan(all.filter((d) => !d.shot || ds.includes(d)), want, safe); o.traps.push({ t: +now.toFixed(1), left: +(r.n * DT).toFixed(1), revived: born > 0 && now - born < 4, kinds: [...new Set(ds.filter((d) => d.t0 < 2.6).map((d) => d.kind))].join('+') || '—', all: !!now0.dir }); } trapped = 1; } }
+          if (Math.floor(now / 11) % 2) spin = -1; else spin = 1;
+        }
+        now += 1 / 60; g.snapT = 1e9; g.step(0, 1000 / 60);
+      }
+      for (const k of Object.keys(o)) if (k[0] === '_') delete o[k];
+      o.hurt = Math.round(o.hurt); if (e) { g.enemies.releaseAll(); B.boss = null; }
+      return o;
+    };
+  });
+};
+const REACT = 0.25, NAMES = { 1: 'golem', 2: 'tidejelly', 3: 'magmafiend', 4: 'frostwitch', 5: 'stormlord', 6: 'broodmother', 7: 'voideye' };
+try {
+  await begin(1, []);
+  R.self = await page.evaluate((react) => { const { T } = window, B = T.g.bosses, one = (radius, warn) => T.fight(null, 1, 2, react, () => B.telegraph(T.p.x, T.p.y, { radius, warn, damage: 1 }, false)); return { big: one(300, 0.5), small: one(100, 1) }; }, REACT);
+  A(R.self.big.traps.length > 0 && Object.keys(R.self.big.hits).length === 1 && R.self.small.traps.length === 0 && !Object.keys(R.self.small.hits).length, `先试假圈 ${JSON.stringify(R.self)}`);
+  for (const [stage, id] of Object.entries(NAMES)) for (const trials of [[], ['golem', 'land']]) {
+    await begin(+stage, trials);
+    for (const hp of [1, 0.3]) {
+      const o = await page.evaluate(([id, hp, react]) => window.T.fight(id, hp, 40, react), [id, hp, REACT]), c = { stage: +stage, id, moves: trials.length ? 'new' : 'old', hp, ...o };
+      R.cases.push(c); console.error(JSON.stringify(c));
+      A(!c.traps.length, `第 ${stage} 关 ${id} ${c.moves} 血 ${hp}：走不掉 ${JSON.stringify(c.traps)}`);
+      A(Object.keys(c.seen).length > 0, `第 ${stage} 关 ${id} ${c.moves} 出过招 ${JSON.stringify(c.seen)}`);
+    }
+  }
+} catch (e) { S.errs.push('THROW ' + (e.stack || e)); }
+await S.finish(R);
