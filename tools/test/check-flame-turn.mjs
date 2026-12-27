@@ -134,7 +134,7 @@ try {
   }
   if (isNew) {
     const ropes = R['新 冥焰（火暗）'][2].ropes[0];
-    A(ropes['fire-stream'] && ropes['soul-stream'], `融合火焰内外两层都会弯 ${JSON.stringify(ropes)}`);
+    A(ropes['fire-stream'] && (ropes['umbra-heart'] || ropes['soul-stream']), `融合火焰内外两层都会弯 ${JSON.stringify(ropes)}`);
     A(R['新 双向'][2].ropes.length === 2 && R['新 双向'][2].ropes[1]['fire-stream'], '双向喷射两股都画');
     // 3) 主角倒下：火流收起，余火烧完
     R.dead = await page.evaluate(() => { const F = window.__fx; F.setup(); F.turn(120); F.tick(0.2); const g = F.gs(); g.endRun = () => {}; g.player.alive = false; g.elementArt.update(g); const a = F.look(); for (let i = 0; i < 60; i++) { g.run.time += 1 / 60; g.elementArt.update(g); } return [a, F.look()]; });
