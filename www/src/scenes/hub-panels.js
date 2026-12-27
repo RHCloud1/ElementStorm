@@ -198,13 +198,13 @@ export function weeklyPanel(s) {
   layer.add(text(s, cx, top + 506, `先比通没通关，再比打死多少只 · 还有 ${Weekly.left(now)} 天换题\n大家一样：不带元素核心、天赋和研修，不耗能量`, 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
   const btn = (x, label, on, fn) => { const b = darkButton(s, x, top + 588, 290, 62, label, { size: 25 }); if (!on) b.setAlpha(0.45); b.setInteractive({ useHandCursor: true }); tapper(b, fn); layer.add(b); return b; };
   s.weekCopy = btn(cx - 156, '复制我的分享码', !!d.best, () => {
-    if (!d.best) { toast(s, '先打一局，有了成绩才有码'); return; }
+    if (!d.best) { toast(s, '先打一局，有了成绩才有码', 1140); return; }
     s.weekCode = Weekly.code(key, d.best);
-    copyText(s.weekCode, (ok) => { if (s.sys.isActive()) toast(s, ok ? `已复制 ${s.weekCode}` : `复制不了，抄下来：${s.weekCode}`); });
+    copyText(s.weekCode, (ok) => { if (s.sys.isActive()) toast(s, ok ? `已复制 ${s.weekCode}` : `复制不了，抄下来：${s.weekCode}`, 1140); });
   });
   s.weekPal = btn(cx + 156, '填好友的码', true, () => TextEntry.ask({
     title: '好友的分享码', hint: 'ES-XXXX-XXXX-XXXX', ok: '比一比', go: (t) => Weekly.addPal(key, t),
-    done: (r) => { if (!s.sys.isActive()) return; if (s.settingsLayer) s.redrawPanel(weeklyPanel); toast(s, r.message); },
+    done: (r) => { if (!s.sys.isActive()) return; if (s.settingsLayer) s.redrawPanel(weeklyPanel); toast(s, r.message, 1140); },
   }));
   const title = Weekly.titleOf(), next = WEEK_TITLES.find(([n]) => n > (d.wins || 0));
   const worn = !!d.worn && !!title, line = title ? `称号「${title}」· ${worn ? '戴着 ✓ 点一下摘下' : '点一下戴上'}` : `通关一周得称号「${WEEK_TITLES[0][1]}」`;
