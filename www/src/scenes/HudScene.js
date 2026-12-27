@@ -825,6 +825,7 @@ export class HudScene extends Phaser.Scene {
     if (this.actIcon.frame.name !== fr) this.actIcon.setFrame(fr).setDisplaySize(100, 100);
     this.actIcon.setAlpha(cd ? 0.58 : 1);
     this.actLabel.setText(cfg.short); // 文字名留给测试 / 读屏，v4 用图标
+    this.actCd.setColor(cd && a.canPay ? '#ff9a8a' : '#fff8eb'); // 血契：红字 = 现在能付生命再放一次
     this.actCd.setVisible(cd || again).setText(cd ? String(Math.ceil(a.cd)) : again ? '坍缩' : '');
     // 就绪只亮一次（冷却结束那一下 + 施放闪光），平时不呼吸
     if (this.actWasCd && !cd) this.actFlash = 1;

@@ -9,6 +9,7 @@ export const TRIALS = {
   grow: { name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
   land: { name: '地上的草和水', desc: '第 1 关的草丛能点着，第 2 关的水洼能导电、结冰', ready: true },
   vows: { name: '改名额的遗物', desc: '暴食之口：融合 3 组不觉醒；独行誓约：觉醒 4 个只融合 1 组', ready: true },
+  charms: { name: '元素遗物', desc: '精英宝箱多七件遗物，每件改一条习惯', ready: true },
   events: { name: '新地图事件', desc: '元素试验、流动商人；同时打开元素风暴还有风暴裂隙', ready: true },
   study: { name: '研究奖励', desc: '元素研究 3 / 6 / 9 级各一档奖励，图鉴「研究」里看；没做好的会写明', ready: true },
   quiz: { name: '三道试炼', desc: '点「训练场」选：电越过前排、冰拦齐射、暗聚两路', ready: true },

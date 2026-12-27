@@ -19,13 +19,18 @@ export const RESEARCH_UNLOCKS = {
 
 // 研究奖励（T-128，试验玩法 study；设计 V3.1 第 12 章）：每个元素 3 / 6 / 9 级各一档。made = false = 还没做，界面上照实写，不会弹「已解锁」；
 // 以后做好了把 made 改成 true，等级早就到了的存档下次进主界面补发一次（systems/research.js claim）。
-//   relic：这件遗物要这个元素研究到这一级才会在局内出现（只在同时打开「改名额的遗物」时有意义）
+//   relic：这件遗物要这个元素研究到这一级才会在局内出现（只在同时打开「改名额的遗物」/「元素遗物」时有意义）
 const SEAL_TRY = (name) => ({ lv: 3, id: 'seal', made: true, text: `训练场能试刻印「${name}」` });
+const RELIC = (id, name) => ({ lv: 3, id, made: true, relic: id, text: `遗物「${name}」会出现` });
 const LATER = [{ lv: 6, id: 'storm', made: false, text: '风暴变体' }, { lv: 9, id: 'title', made: false, text: '称号' }];
 export const RESEARCH_GIFTS = {
-  thunder: [SEAL_TRY('引雷针'), ...LATER],
-  ice: [SEAL_TRY('踏霜'), ...LATER],
-  void: [SEAL_TRY('归寂'), { lv: 3, id: 'feast', made: true, relic: 'feast', text: '遗物「暴食之口」会出现' }, ...LATER],
-  earth: [{ lv: 3, id: 'vow', made: true, relic: 'vow', text: '遗物「独行誓约」会出现' }, ...LATER],
+  fire: [RELIC('blood', '血契'), ...LATER],
+  water: [RELIC('echo', '残响'), ...LATER],
+  wind: [RELIC('nomad', '流浪者地图'), ...LATER],
+  poison: [RELIC('parasite', '寄生种子'), ...LATER],
+  light: [RELIC('hunter', '猎王徽记'), ...LATER],
+  thunder: [SEAL_TRY('引雷针'), RELIC('coat', '静电外衣'), ...LATER],
+  ice: [SEAL_TRY('踏霜'), RELIC('hourglass', '逆流沙漏'), ...LATER],
+  void: [SEAL_TRY('归寂'), RELIC('feast', '暴食之口'), ...LATER],
+  earth: [RELIC('vow', '独行誓约'), ...LATER],
 };
-for (const el of RESEARCH_ELEMENTS) RESEARCH_GIFTS[el] = RESEARCH_GIFTS[el] || [{ lv: 3, id: 'relic', made: false, text: '专属遗物' }, ...LATER];

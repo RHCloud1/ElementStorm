@@ -240,7 +240,8 @@ export class WeaponBase {
 
   // 觉醒倍数（config/specs.js dmgMul）× 主角技能被融合用掉、留在场上的那一份（weapon-manager.js KEPT_MUL）
   get formMul() {
-    return ((this.spec && this.spec.dmgMul) || 1) * (this.keptMul || 1);
+    const rest = this.ctx.others && !this.actName && this !== this.ctx.scene.weapons.mainInst ? this.ctx.others : 1; // 寄生种子（ES-RELIC-02）：主角以外的技能 -10%
+    return ((this.spec && this.spec.dmgMul) || 1) * (this.keptMul || 1) * rest;
   }
 
   // 命中敌人：统一走 combat.hit（元素核心、融合、暴击、反应都在里面）

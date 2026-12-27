@@ -68,6 +68,7 @@ export function snapshot(gs) {
     consumed: [...w.consumed],
     passives: [...gs.upgrades.passives],
     relics: [...gs.relics.owned],        // 遗物（ES-RELIC-01）
+    relicActs: gs.relics.acts.save(),    // 静电外衣的连杀、逆流沙漏数到第几次（ES-RELIC-02）：没有这两件 = 没有
     relicPending: gs.relicPending || 0,
     chests: gs.pickups ? gs.pickups.saveChests() : undefined, // T-040 没捡的宝箱（旧快照没有 = 不放）
     active: gs.actives ? gs.actives.saveState() : undefined, // 主动专精（ES-ACT-01）
@@ -208,6 +209,7 @@ export function restore(gs, snap) {
   gs.relics.restoring = true; // 恢复时不再记构筑路径
   for (const id of snap.relics || []) if (!gs.relics.add(id)) warn.push(`遗物 ${id} 在这个版本里不存在`);
   gs.relics.restoring = false;
+  gs.relics.acts.load(snap.relicActs);
   gs.relicPending = snap.relicPending || 0;
   if (snap.charState && gs.character) gs.character.loadState(snap.charState);
   if (snap.draft) {

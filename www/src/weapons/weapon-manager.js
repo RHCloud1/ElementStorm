@@ -110,7 +110,7 @@ export class WeaponManager {
   }
 
   keep(inst, into) {
-    inst.keptMul = inst.id === 'tornado' ? 1 : KEPT_MUL;
+    inst.keptMul = inst.id === 'tornado' || this.fullKept ? 1 : KEPT_MUL; // fullKept：寄生种子（ES-RELIC-02）
     if (inst.id === 'tornado' && into) into.noGale = true;
     this.kept = inst;
   }

@@ -75,7 +75,7 @@ export class Storm {
   // 打死怪：精英首领给充能；风暴里的焚世、瘟疫要知道谁死在哪
   listen() {
     this.gs.combat.onKill((e) => {
-      if ((e.elite || e.boss) && !this.mine(e.lastSrc)) this.gain('elite', STORM.gain.elite);
+      if (((e.elite && !e.extra) || e.boss) && !this.mine(e.lastSrc)) this.gain('elite', STORM.gain.elite);
       if (this.act && this.act.def.kill) this.act.def.kill(this, this.act, e);
     });
   }

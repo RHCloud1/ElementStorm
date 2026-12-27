@@ -26,6 +26,7 @@ import { WEAPONS } from '../config/weapons.js';
 import { planFor } from './plan.js';
 import { Trials } from './trials.js';
 import { Research } from './research.js';
+import { RelicActs } from './relic-acts.js';
 
 const PRISM_ELEMENTS = Object.keys(ELEMENTS);
 
@@ -50,6 +51,7 @@ export class RelicSystem {
     upgrades.extraMods = () => this.mods();
     upgrades.extraCaps = () => this.caps; // 改名额的遗物（T-121）
     this.caps = null;
+    this.acts = new RelicActs(this); // 七件元素遗物的效果
   }
 
   has(id) {
@@ -73,7 +75,7 @@ export class RelicSystem {
    * @completed pending
    */
   pool() {
-    return Object.keys(RELICS).filter((id) => !this.has(id) && (!RELICS[id].trial || !!this.vowPlan(id)));
+    return Object.keys(RELICS).filter((id) => !this.has(id) && (!RELICS[id].trial || (RELICS[id].caps ? !!this.vowPlan(id) : this.acts.open(id))));
   }
 
   vowPlan(id) {
@@ -97,7 +99,7 @@ export class RelicSystem {
     while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
     return out.map((id) => {
       const d = RELICS[id];
-      return { kind: 'relic', id, level: 0, isNew: true, name: d.name, desc: d.desc + (d.trial ? this.vowText(id) : ''), color: d.color, icon: d.name[0] };
+      return { kind: 'relic', id, level: 0, isNew: true, name: d.name, desc: d.desc + (d.caps ? this.vowText(id) : ''), color: d.color, icon: d.name[0] };
     });
   }
 
@@ -108,6 +110,7 @@ export class RelicSystem {
     this.stats[id] = this.stats[id] || { triggers: 0 };
     const d = RELICS[id];
     if (d.caps) this.caps = d.caps;
+    this.acts.take(id, d);
     if (id === 'perpetual') {
       this.offs.push(this.bus.on('reaction', () => {
         if (this.time - this.perpetualAt < d.gap) return;
@@ -154,6 +157,7 @@ export class RelicSystem {
   update(dt) {
     this.time += dt;
     if (!this.owned.length) return;
+    this.acts.update(dt);
     const p = this.player;
     if (this.has('still')) {
       const d = RELICS.still;

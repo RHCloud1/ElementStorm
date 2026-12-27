@@ -3,7 +3,7 @@
 //   kill(A, a, e) 风暴期间死了一只怪（storm.js 转过来）
 /**
  * @module M06
- * @feature ES-STORM-04
+ * @feature ES-STORM-06
  * @owner Claude（主要开发者，直接推 main；设计 V3.1 第 08 章）
  * @status REVIEW
  * @contract 元素职责不变：只有暗会吸，光一束只打一只、不穿透，土不挡子弹，冰以外的不减速子弹；

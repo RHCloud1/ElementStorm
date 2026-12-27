@@ -10,7 +10,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-storm-six.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M10
- * @feature ES-STORM-04.t
+ * @feature ES-STORM-06.t
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头

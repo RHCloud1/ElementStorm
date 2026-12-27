@@ -105,11 +105,12 @@ async function start(o) {
   const pickOne = () => {
     const cards = u.choices(3), c = choose(cards), real = cards.filter((x) => x.kind !== 'heal').length;
     pop('level', { n: real, pick: c.kind === 'weapon' ? (c.isNew ? 'new' : 'up') : c.kind, id: c.kind === 'fusion' ? c.fusion.key : c.id, more: burst > 0 || undefined });
-    if (!gs.potions.putBack(c) && u.apply(c) !== false) { gs.xp.pending--; gs.potions.learned(c); }
+    if (!gs.potions.putBack(c) && u.apply(c) !== false) { gs.xp.pending--; gs.potions.learned(c); gs.relics.acts.picked(cards, c); }
     if (c.kind === 'fusion' || c.kind === 'spec' || c.kind === 'awaken') { mark(c.kind === 'fusion' ? 'fusion' : 'awaken'); mark('final'); }
     if (c.kind === 'weapon' || c.kind === 'grow') R.first.lastSkill = +run.time.toFixed(1); // 末张技能卡：一直更新到最后一次
     if (c.kind !== 'heal' && c.kind !== 'skip') { mark('choice'); R.first.lastChoice = +run.time.toFixed(1); }
   };
+  gs.openSpare = () => { const c = gs.relics.acts.nextSpare(); if (c) u.apply(c.pairs ? c.pairs[0] : c.routes && c.routes.length > 1 ? { ...c, routes: undefined, route: c.routes[0].id, awaken: c.routes[0].cfg } : c); };
   gs.openRelic = () => {
     const cards = gs.relics.offer(3);
     gs.relicPending--;

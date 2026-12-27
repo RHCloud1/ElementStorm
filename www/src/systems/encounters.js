@@ -47,7 +47,7 @@ export class Encounters {
     const a = this.active;
     if (!a) {
       this.t -= dt;
-      if (this.t <= 0 && !(this.more.on && this.more.hold())) this.spawn();
+      if (this.t <= 0 && !((this.more.on || this.quick) && this.more.hold())) this.spawn();
       return;
     }
     const p = this.gs.player;
@@ -107,7 +107,7 @@ export class Encounters {
     const V = eventView(sc, kind);
     const art = V ? new V(sc, x, y, ENCOUNTER.radius, name) : null;
     const view = art ? art.box.setDepth(DEPTH.gem + 1) : kind === 'rift' ? this.more.riftView(def, x, y, name) : this.placeholder(def, x, y, name);
-    this.active = { kind, x, y, life: ENCOUNTER.life, view, art, tint: def === MAP_EVENTS[kind] ? [def.color, 0xffffff] : undefined };
+    this.active = { kind, x, y, life: ENCOUNTER.life * (this.quick && kind !== 'rift' ? this.quick.life : 1), view, art, tint: def === MAP_EVENTS[kind] ? [def.color, 0xffffff] : undefined };
     this.count++;
     return this.active;
   }
@@ -130,7 +130,13 @@ export class Encounters {
     if (this.active) this.active.view.destroy();
     this.active = null;
     this.pointer.reset();
-    this.t = randRange(ENCOUNTER.interval[0], ENCOUNTER.interval[1]);
+    this.t = randRange(ENCOUNTER.interval[0], ENCOUNTER.interval[1]) * (this.quick ? this.quick.rate : 1);
+  }
+
+  // 流浪者地图（ES-RELIC-02）：来得勤、留得短；首领快来或在场时顺延
+  nomad(d) {
+    this.quick = d;
+    this.t = Math.min(this.t, ENCOUNTER.interval[1] * d.rate);
   }
 
   // 触发后的卡片（GameScene.openEncounter 用）：{ title, subtitle, cards, pick(card) }

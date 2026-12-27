@@ -33,7 +33,7 @@ export const Farm = {
   // 打死精英 / 中途首领：返回这次掉的 [[元素, 数量]]，没有就是空的（关底首领的份在通关结算里）
   onKill(gs, e) {
     const L = gs.run.loot;
-    if (!L || L.done || !L.mul || !(e.elite || e.boss)) return [];
+    if (!L || L.done || !L.mul || !((e.elite && !e.extra) || e.boss)) return [];
     if (e.boss && gs.bosses.bossFinal) return [];
     const k = lootMul(gs.stageN) * gs.calamity.goldMul * L.mul;
     const got = e.boss ? L.els.map((el) => [el, Math.round(FARM.boss * k)]) : [[L.els[L.turn++ % L.els.length], Math.round(FARM.elite * k)]];

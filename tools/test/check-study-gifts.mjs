@@ -23,7 +23,7 @@ try {
     const g = RESEARCH_GIFTS.void.find((x) => x.lv === 6); g.made = true; o.made = Research.claim().map((x) => x.el + ':' + x.text).join(); o.madeAgain = Research.claim().length; g.made = false;
     return o;
   });
-  { const o = R.data; A(o.off.join('/') === '0/false/ready,ready,todo,todo' && o.first.join() === 'earth:遗物「独行誓约」会出现,void:训练场能试刻印「归寂」,void:遗物「暴食之口」会出现' && o.again === 0 && o.state.void === '3got,3got,6todo,9todo' && o.state.thunder === '3locked,6todo,9todo' && o.state.fire === '3todo,6todo,9todo' && o.up.join() === '2,3' && o.later === 'thunder' && o.reload === 0 && o.made === 'fire:风暴变体,void:风暴变体' && o.madeAgain === 0, `登记 ${JSON.stringify(o)}`); }
+  { const o = R.data; A(o.off.join('/') === '0/false/ready,ready,todo,todo' && o.first.join() === 'fire:遗物「血契」会出现,earth:遗物「独行誓约」会出现,void:训练场能试刻印「归寂」,void:遗物「暴食之口」会出现' && o.again === 0 && o.state.void === '3got,3got,6todo,9todo' && o.state.thunder === '3locked,3locked,6todo,9todo' && o.state.fire === '3got,6todo,9todo' && o.up.join() === '2,3' && o.later === 'thunder,thunder' && o.reload === 0 && o.made === 'fire:风暴变体,void:风暴变体' && o.madeAgain === 0, `登记 ${JSON.stringify(o)}`); }
   // 遗物：研究不够不出，够了才出；只打开「改名额的遗物」= 不看研究
   for (const [name, trials, xp] of [['plain', ['vows'], {}], ['low', ['vows', 'study'], {}], ['half', ['vows', 'study'], { void: 2e5 }], ['full', ['vows', 'study'], { void: 2e5, earth: 2e5 }]]) {
     await page.evaluate(async (xp) => { const { Save } = await import('./src/systems/save.js'); Save.data.research = { xp }; }, xp);

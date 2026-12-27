@@ -231,7 +231,7 @@ export class GameScene extends Phaser.Scene {
     this.coins.onEat = this.xp.auto && (() => this.character.stats.coins++);
     this.combat.onKill((e) => {
       if (e.boss) { this.run.bossKills++; this.coins.drop(e.x, e.y, GOLD.bossValue, GOLD.bossCoins); }
-      else if (e.elite) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
+      else if (e.elite && !e.extra) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
       else if (rand() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
     });
     this.shards = new ShardDrops(this); // 碎片掉落（ES-FARM-01）
@@ -374,6 +374,7 @@ export class GameScene extends Phaser.Scene {
     if (this.relicPending > 0) this.openRelic();
     else if (this.storm.pick) this.openCards(this.storm.open());
     else if (this.encounters && this.encounters.pending) this.openEncounter();
+    else if (this.relics.acts.spare.length) this.openSpare();
     else if (this.xp.pending > 0 && this.xp.due) { if (!this.potions.collect()) this.openLevelUp(); }
     else if (this.potions.takeBack()) this.openLevelUp(); // 存着的技能点又有得学了（例如进了无尽）
     else if (this.potions.again) this.openPotions();
@@ -636,6 +637,7 @@ export class GameScene extends Phaser.Scene {
         if (!this.potions.putBack(choice) && this.upgrades.apply(choice) !== false) {
           this.xp.pending--;
           this.potions.learned(choice);
+          this.relics.acts.picked(choices, choice);
         }
         if (this.xp.pace && this.batch.i < this.batch.n && this.xp.pending > 0 && !this.activeTip && !this.potions.collect()) { this.openLevelUp(true); return; }
         this.scene.stop('LevelUp');
@@ -644,6 +646,12 @@ export class GameScene extends Phaser.Scene {
     };
     if (again) this.scene.get('LevelUp').scene.restart(data);
     else this.scene.launch('LevelUp', data);
+  }
+
+  // 逆流沙漏（ES-RELIC-02）：第 4 次选卡，另一张也给
+  openSpare() {
+    const c = this.relics.acts.nextSpare();
+    if (c) this.openCards({ title: '逆流沙漏', subtitle: '这一次两张都给你', cards: [c], pick: (x) => this.upgrades.apply(x) });
   }
 
   // 一键清场的当前价格

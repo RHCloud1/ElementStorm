@@ -82,6 +82,7 @@ export class BossDirector {
           this.spawnElite(ids[1]);
           if (this.press) this.press.stats.pairs++;
         } else this.spawnElite();
+        if (this.moreElites && (this.eliteN = (this.eliteN || 0) + 1) % this.moreElites === 0) { const x = this.spawnElite(); if (x) x.extra = true; } // 猎王徽记（ES-RELIC-02）：多带一只，不给额外奖励
       }
     }
 
@@ -485,7 +486,7 @@ export class BossDirector {
   // 由 GameScene 的 onKill 调用：精英 / Boss 死亡掉落
   onKill(e) {
     const { pickups, xp, combat, scene } = this.ctx;
-    if (e.elite) pickups.dropChest(e.x, e.y, true); // 精英宝箱 = 遗物三选一
+    if (e.elite && !e.extra) pickups.dropChest(e.x, e.y, true); // 精英宝箱 = 遗物三选一
     if (e.elite && this.affixes) this.affixes.onKill(e); // 分裂词缀
     if (e === this.boss) {
       this.boss = null;

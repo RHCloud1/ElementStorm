@@ -214,6 +214,7 @@ export class Combat {
     if (e.poison > 0) amount *= 1 + e.poison * TRAITS.poison.vuln; // 中毒易伤
     if (e.blindT > 0) amount *= 1 + STATUS.blindVuln;               // 致盲易伤（沙尘暴）
     if (e.brittleT > 0) amount *= 1 + e.brittleVuln;                // 易碎（元素累积 · 电）
+    if (e.elite && this.eliteUp) amount *= this.eliteUp;            // 猎王徽记（ES-RELIC-02）
     if (this.bared) amount *= this.bared.get(e.serial) || 1;        // 极昼的光照出的弱点（systems/storm-fields2.js）：{ 怪的编号 → 倍数 }，平时没有
     if (e.soakT > 0 && (opts.element || opts.fx) === 'thunder') amount *= 1 + BUILDUP.water.thunderVuln; // 浸透（元素累积 · 水）：电伤害 +30%
     // 元素抗性 / 弱点：敌人配置 elementMul，例如 { fire: 0.5, water: 1.5 }（P3 关卡的新怪用）

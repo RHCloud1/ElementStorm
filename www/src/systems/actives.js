@@ -9,6 +9,8 @@ import { DEPTH, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { Sound } from './sound.js';
 import { fxRand } from '../core/rng.js';
 import { MAIN_ACTIVES, ACTIVE_POWER } from '../config/actives.js';
+import { RELICS } from '../config/relics.js';
+import { num } from '../core/num.js';
 import { TRAITS } from '../config/elements.js';
 import { WeaponBase } from '../weapons/weapon-base.js';
 import { EFFECTS, DRAW_DEPTH } from './main-actives.js';
@@ -138,9 +140,8 @@ export class ActiveSkills {
 
   // 画正在放的按钮（ElementArt.update 里调）
   draw(ports) {
-    const f = this.fx;
-    if (!f || !f.def.draw || this.q <= 0) return;
-    f.def.draw(ports.pen.begin(DRAW_DEPTH), this, f.s, ports);
+    if (this.q <= 0) return;
+    for (const A of [this.ghost, this]) if (A && A.fx && A.fx.def.draw) A.fx.def.draw(ports.pen.begin(DRAW_DEPTH), A, A.fx.s, ports);
   }
 
   // 当前的主动专精配置（没有返回 null）
@@ -163,13 +164,57 @@ export class ActiveSkills {
     return !!this.cfg && this.cd <= 0 && this.gs.player.alive && !this.gs.run.over;
   }
 
+  // 血契（ES-RELIC-02）：冷却时付生命再放一次。按钮还开着、生命不够、刚按过都不行
+  get canPay() {
+    const { relics, player: p, run } = this.gs, d = RELICS.blood;
+    return !!relics && relics.has('blood') && !!this.main && this.cd > 0 && !this.fx && !(this.galeT > 0) && p.alive && !run.over
+      && p.hp > p.stats.maxHp * d.floor && this.clock - (this.usedAt ?? -9) >= d.lock;
+  }
+
+  pay() {
+    if (!this.canPay) return false;
+    const p = this.gs.player, n = p.stats.maxHp * RELICS.blood.cost, cd = this.cd;
+    this.cd = 0;
+    if (!this.trigger()) { this.cd = cd; return false; }
+    p.hp -= n;
+    this.gs.combat.showHurt(p.x, p.y - 44, num(n));
+    this.gs.relics.stats.blood.triggers++;
+    return true;
+  }
+
+  // 残响（ES-RELIC-02）：借一份自己的影子重放一次，配置打三折（config/relics.js echo.cut）。影子不带刻印、不护身，也不会再引出残响
+  startEcho() {
+    const c = this.main, d = RELICS.echo;
+    if (!c || !this.gs.player.alive) return;
+    const act = { ...c.act };
+    for (const k of d.cut[c.active] || ['damage']) act[k] *= d.power;
+    const B = Object.create(this), src = new WeaponBase(this.gs.weapons.ctx, c.skill);
+    src.actName = `遗物 · ${d.name}`;
+    Object.assign(B, { main: { ...c, act }, sealed: () => false, src, fx: null, count: 0, galeT: 0, galeNext: new Map() });
+    if (!B.startMain()) return;
+    this.ghost = B;
+    this.gs.relics.stats.echo.triggers++;
+  }
+
+  runEcho(dt) {
+    if (this.echoT > 0 && (this.echoT -= dt) <= 0) this.startEcho();
+    const B = this.ghost;
+    if (!B) return;
+    if (!this.gs.player.alive) { this.ghost = null; return; }
+    if (B.galeT > 0) B.updateGale(dt);
+    B.fx.s.t += dt;
+    if (B.fx.def.run(B, B.fx.s, dt)) this.ghost = null;
+  }
+
   // HUD 按钮：按下即施放并进入冷却；冷却中 / 没有主动返回 false
   trigger() {
     if (this.again) { this.fx.def.again(this, this.fx.s); this.stats.again = (this.stats.again || 0) + 1; return true; } // 归寂：再按一次
     const c = this.cfg;
-    if (!c || !this.ready) return false;
+    if (!c || !this.ready) return this.pay();
     if (this.main && !this.startMain()) return false;
     this.cd = this.cdMax;
+    this.usedAt = this.clock;
+    if (this.main && this.gs.relics && this.gs.relics.has('echo')) this.echoT = RELICS.echo.wait;
     this.stats.uses++;
     this.watch.push({ t: HURT_WINDOW, base: this.hurtTotal() });
     if (this.main) return true;
@@ -206,6 +251,7 @@ export class ActiveSkills {
         if (f.def.run(this, f.s, dt)) this.fx = null;
       }
     }
+    if (this.echoT > 0 || this.ghost) this.runEcho(dt);
     for (let i = this.watch.length - 1; i >= 0; i--) {
       const w = this.watch[i];
       w.t -= dt;

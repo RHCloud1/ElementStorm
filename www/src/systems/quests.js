@@ -142,7 +142,7 @@ export class QuestTracker {
     this.n = {};
     this.t = 0;
     this.told = new Set(Quests.tasks().filter((t) => t.done).map((t) => t.id));
-    gs.bus.on('kill', ({ e }) => { this.up('kills'); if (e.elite) this.up('elites'); if (e.boss) this.up('bosses'); });
+    gs.bus.on('kill', ({ e }) => { this.up('kills'); if (e.elite && !e.extra) this.up('elites'); if (e.boss) this.up('bosses'); });
     gs.bus.on('reaction', () => this.up('reacts'));
     gs.upgrades.onNote = (kind) => { if (kind === 'fusion') this.up('fuse'); else if (kind === 'awaken' || kind === 'spec') this.up('awake'); };
   }
