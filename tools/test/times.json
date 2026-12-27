@@ -79,6 +79,7 @@
   "check-replay": 20,
   "check-restart-listeners": 7,
   "check-result-layout": 72,
+  "check-rival": 15,
   "check-seals": 70,
   "check-select-ui": 80,
   "check-single-target": 126,

@@ -96,7 +96,7 @@ try {
   await S.shot('week-over', 600);
   R.over.text = await page.evaluate(() => { const t = [], walk = (l) => { for (const o of l) { if (o.type === 'Text') t.push(o.text); if (o.list) walk(o.list); } }; walk(window.__ES.scene.getScene('GameOver').children.list); return t.filter((x) => /每周|称号|下一关|无尽/.test(x)); });
   A(/^每周风暴 · 第 \d 关$/.test(R.banner[0]) && R.banner.length === 4, `开场横幅 ${JSON.stringify(R.banner)}`);
-  A(R.over.same && R.over.gold === 0 && R.over.clear === 0 && R.over.wins === 1 && R.over.best.kills === 2310 && R.over.text.some((x) => x === '每周风暴 · 本周最佳 通关 · 2310 只 · 6:38') && R.over.text.some((x) => /称号「追风客」/.test(x)) && !R.over.text.some((x) => /下一关|无尽/.test(x)), `结算 ${JSON.stringify(R.over)}`);
+  A(R.over.same && R.over.gold === 0 && R.over.clear === 0 && R.over.wins === 1 && R.over.best.kills === 2310 && R.over.text.some((x) => x === '每周风暴 · 本周最佳 通关 · 2310 只 · 06:38') && R.over.text.some((x) => /称号「追风客」/.test(x)) && !R.over.text.some((x) => /下一关|无尽/.test(x)), `结算 ${JSON.stringify(R.over)}`);
 
   // ---- 入口：默认没有；打开以后在每日挑战里 ----
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); Save.data.best[1] = { cleared: true, time: 400, kills: 1 }; Save.data.trials = []; Save.setRun(null, true); });

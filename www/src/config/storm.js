@@ -21,6 +21,10 @@ export const STORM = {
   gap: 10,
 };
 
+// 首领争风眼（噩梦第二层，systems/storm-rival.js）：loop 从噩梦几开始 / far 离风眼多近才会去抢 / think 盯多久才动 / speed 走过去时快多少 /
+//   cut 这段时间里打掉它最大生命的几成 = 打断 / stagger 打断后晃多久 / slam 抢到以后砸的那一下（预警、半径、伤害，和首领的砸地同一套）
+export const RIVAL = { loop: 2, far: 900, think: 2.2, speed: 1.35, cut: 0.04, stagger: 1.5, slam: { warn: 1.5, radius: 250, damage: 30 } };
+
 // 新的共鸣阶梯（只在打开试验的局里）：一点一阶到 8 阶；伤害加成还是最多 6 阶那么多，7、8 阶给风暴
 export const STORM_STEPS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -74,7 +78,7 @@ export const STORM_ALTS = {
   thunder: { name: '重雷', tip: '落雷少，每道更粗更疼，专打厚的', every: 0.75, n: [2, 2, 3], damage: 130, R: 90 },
   ice: { name: '厚霜', tip: '霜线来得慢，宽一倍，一扫一大片', every: 1.6, warn: 0.5, w: 90, damage: 90 },
   void: { name: '近日', tip: '黑日小一圈、收得更紧，中间更疼', away: 200, R: [290, 310, 330], pull: [240, 260, 280], damage: 19 },
-  fire: { name: '定火', tip: '火道不换地方，把怪引进去烧', every: 60, damage: 34, boomR: 96 },
+  fire: { name: '定火', tip: '火道不换地方，把怪引进去烧', every: 60, damage: 28, boomR: 96 },
   water: { name: '深潭', tip: '水洼少但大一圈，浪一到里面挨得更重', pools: [2, 2, 3], R: 145, share: 0.65 },
   wind: { name: '顺风', tip: '风小一半，状态往下风口带得更多更远', drift: [40, 48, 55], shot: 40, carries: [10, 14, 18], reach: 260 },
   earth: { name: '断崖', tip: '岩脊短，每段更疼、晕得更久', seg: [3, 3, 4], damage: 135, stun: 0.8 },

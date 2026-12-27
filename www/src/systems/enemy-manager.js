@@ -105,6 +105,7 @@ export class EnemyManager {
     e.poisonPer = 0;
     e.poisonTick = 0;
     e.stun = 0;
+    e.lure = null;
     e.fieldSlow = 0;
     e.fieldSlowT = 0;
     e.setOrigin(0.5, 0.5).setRotation(0);
@@ -323,6 +324,12 @@ export class EnemyManager {
           mx = mv.x;
           my = mv.y;
           sp *= mv.s;
+        }
+        if (e.lure && !e.dashing) { // 首领去抢风眼（systems/storm-rival.js）：往那儿走，不追主角
+          const lx = e.lure.x - e.x, ly = e.lure.y - e.y, ld = Math.hypot(lx, ly) || 1;
+          mx = lx / ld;
+          my = ly / ld;
+          sp = (e.pin ? 0 : e.speed * e.slowMul) * e.lure.s;
         }
         if (this.slip > 0 && !e.dashing) {
           // 绝寒（T-113，systems/storm-fields.js）：地面结霜，转弯要慢慢转过来；首领只受一半。冲刺照旧直着冲。霜一没有立刻按原来的走法走

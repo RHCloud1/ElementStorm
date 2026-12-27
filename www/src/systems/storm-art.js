@@ -127,7 +127,7 @@ export class StormArt {
     const o = A.eye, a = A.act;
     this.label.setVisible(!!o);
     if (o) {
-      const i = info(o.el), say = `${A.cfg(o.el).name}风眼 ${Math.ceil(o.life)}`;
+      const i = info(o.el), say = `${A.cfg(o.el).name}风眼 ${Math.ceil(o.life)}${o.rival ? '\n首领在抢' : ''}`;
       if (this.label.text !== say) this.label.setText(say).setColor(i.text);
       this.label.setPosition(o.x, o.y + STORM.eyeR + 12);
       this.pointer.update(dt, { x: o.x, y: o.y, kind: 'storm', tint: [i.color, i.core] });
@@ -139,8 +139,19 @@ export class StormArt {
   draw(A, ports) {
     const P = ports.pen;
     if (A.eye) this.eye(P.begin(DRAW_DEPTH), A.eye);
+    if (A.eye && A.eye.rival && A.rival.who) this.race(P.begin(DRAW_DEPTH), A.eye, A.rival.who);
     const a = A.act;
     if (a && FIELD_ART[a.el]) FIELD_ART[a.el](P.begin(DRAW_DEPTH), A, a, cl(a.left / 0.8), ports);
+  }
+
+  // 首领在抢（噩梦第二层）：从它脚下到风眼一串红点，风眼外面一圈红
+  race(P, o, b) {
+    const d = hypot(o.x - b.x, o.y - b.y), n = max(1, Math.floor(d / 34)), go = o.rival.t <= 0, a = go ? 0.9 : 0.45 + 0.3 * sin(this.t * 9);
+    P.floor().ring(o.x, o.y, STORM.eyeR * 1.55, 4, '#ff5a4a', a);
+    for (let j = 0; j < n; j++) {
+      const u = (j + frac(this.t * (go ? 1.6 : 0.5))) / n;
+      P.glow(b.x + (o.x - b.x) * u, b.y + (o.y - b.y) * u, 13, '#ff5a4a', a * (0.4 + 0.6 * u));
+    }
   }
 
   // 风眼：地上一圈旋着的风，中间一只竖着的“眼”；外圈的弧是还剩多久

@@ -144,7 +144,8 @@ try {
   for (const [el, main] of Object.entries({ thunder: 'chain', ice: 'orbit', void: 'voidorb', fire: 'flame', water: 'nova', wind: 'tornado', earth: 'guard', poison: 'trail', light: 'laser' })) {
     await begin(1, main);
     R.alts[el] = await page.evaluate((el) => {
-      const { T } = window, { st } = T, sum = (alt) => { T.clear(); const HP = 4000, es = [...T.ring(10, 170, { hp: HP }), ...T.ring(16, 270, { hp: HP }), ...T.ring(12, 360, { hp: HP })]; // 血量接近后半局的怪：百万血会把爆燃、中毒这些按血量百分比扣的放大几百倍
+      const { T } = window, { st } = T, sum = (alt) => { T.clear(); const HP = 4000, es = [...T.ring(10, 170, { hp: HP }), ...T.ring(16, 270, { hp: HP }), ...T.ring(12, 360, { hp: HP })]; for (const e of es) e.speed = 45; // 会走动：站着不动的话，定火这种不换地方的会一直烧同几只
+        // 血量接近后半局的怪：百万血会把爆燃、中毒这些按血量百分比扣的放大几百倍
          st.alts = alt ? { [el]: true } : {}; st.test(el, 6); const name = st.act.cfg.name;
         for (let i = 0; i < 19; i++) { T.go(0.5); if (el !== 'poison') continue; const a = i * 2.4; T.C.kill(T.mob(Math.cos(a) * 200, Math.sin(a) * 200)); } // 瘟疫靠死的怪留毒：每半秒死一只
         const v = es.reduce((n, e) => n + Math.min(HP, T.lost(e)), 0); st.finish(); return [name, Math.round(v), es.filter((e) => T.lost(e) > 0).length]; };

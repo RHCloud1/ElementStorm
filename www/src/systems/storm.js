@@ -29,6 +29,7 @@ import { Sound } from './sound.js';
 import { Trials } from './trials.js';
 import { FIELDS as FIRST3 } from './storm-fields.js';
 import { FIELDS2 } from './storm-fields2.js';
+import { Rival } from './storm-rival.js';
 import { StormArt } from './storm-art.js';
 
 export const elInfo = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el] || { name: el, color: 0xffffff, core: 0xffffff, css: '#ffffff' };
@@ -68,6 +69,7 @@ export class Storm {
     this.alts = this.on && Trials.on(gs.run, 'study') ? Research.alts() : {}; // 研究 Lv6 的变体：开局定下，这一局不变
     this.once = false;        // 训练场：只刮点出来的那一场，不充能
     this.art = this.on ? new StormArt(gs) : null;
+    this.rival = new Rival(this); // 首领争风眼（ES-STORM-07）
     if (!this.on) return;
     this.listen();
     const chain = gs.upgrades.onNote; // 任务计数也听这个
@@ -204,8 +206,10 @@ export class Storm {
     } else if (this.state === 'eye') {
       const o = this.eye;
       o.life -= dt;
-      if (p.alive && Math.hypot(o.x - p.x, o.y - p.y) <= STORM.eyeR) this.release();
+      if (p.alive && Math.hypot(o.x - p.x, o.y - p.y) <= STORM.eyeR) { this.rival.drop(); this.release(); } // 主角先到
+      else if (this.rival.update(dt, o)) { this.eye = null; this.state = 'gap'; this.t = STORM.gap; } // 被首领抢走（噩梦第二层）
       else if (o.life <= 0) {
+        this.rival.drop();
         this.log.missed++;
         this.eye = null;
         this.state = 'gap';
@@ -351,7 +355,7 @@ export class Storm {
     this.pick = s.pick || null;
     const p = this.gs.player;
     if (s.state === 'eye' && s.eye && STORMS[s.eye.el]) {
-      const { dx, dy, ...o } = s.eye;
+      const { dx, dy, rival, tried, ...o } = s.eye; // 首领续局后重新出场，争风眼也重新来
       this.eye = { ...o, x: p.x + dx, y: p.y + dy };
       this.state = 'eye';
     } else if (s.state === 'active' && s.act && STORMS[s.act.el]) {
