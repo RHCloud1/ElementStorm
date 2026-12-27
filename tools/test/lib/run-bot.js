@@ -131,6 +131,9 @@ async function start(o) {
     pop('event', { id: 'storm', pick: c.id });
     ev.pick(c);
   };
+  // 风把状态带给原来没有的怪几次（T-128：研究经验按伤害算，风的功劳看不见，这里单独数）
+  let carried = 0;
+  { const st = gs.combat.status, real = st.carryTo.bind(st); st.carryTo = (e, c) => { const had = st.isCarried(e, c.kind); real(e, c); if (!had && st.isCarried(e, c.kind)) carried++; }; }
   if (gs.storm && o.stormBase) gs.storm.ownGain = false; // 充能只算基础版，不算本系补偿（T-110 对照）
   gs.openActiveTip = (cfg) => { gs.activeTip = null; const seen = Save.data.seenActiveTips || (Save.data.seenActiveTips = {}); seen[cfg.key] = true; pop('tip', { id: cfg.key }); };
   gs.openPotions = () => { gs.potions.again = false; };
@@ -258,7 +261,7 @@ async function start(o) {
       ...base, first: R.first, last: R.last, pops: R.pops, marks: R.marks, resonance: { ...gs.resonance.points },
       hurt: Object.entries(R.hurtBy).map(([who, h]) => ({ who, n: h.n, hp: Math.round(h.hp), first: h.first })).sort((x, y) => y.hp - x.hp),
       damage: L.rows.slice(0, 14).map((r) => ({ name: r.name, eff: r.eff, share: +r.share.toFixed(3), kills: r.kills })), perMin: L.perMin,
-      reactions: R.reactAt, stats: { ...R.stats, points: gs.potions.n, drunk: gs.potions.used, bosses: run.bossKills },
+      reactions: R.reactAt, stats: { ...R.stats, work: { byEl: Object.fromEntries(Object.entries(gs.combat.ledger.byEl).map(([k, v]) => [k, Math.round(v)])), blocked: gs.shotsBlocked || 0, cuts: (gs.behaviors.stats && gs.behaviors.stats.dashCut) || 0, carried }, points: gs.potions.n, drunk: gs.potions.used, bosses: run.bossKills },
       logicMs: { p50: pct(R.logic, 0.5), p95: pct(R.logic, 0.95), max: pct(R.logic, 1), over16: R.spikes, frames: R.frames },
       renderMs: o.render ? { p50: pct(R.render, 0.5), p95: pct(R.render, 0.95), frames: R.render.length } : null,
     };

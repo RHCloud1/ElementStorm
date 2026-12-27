@@ -75,6 +75,12 @@ for (const stage of stages) {
     row('风暴：各种几场 / 没走进去几次 / 充能来源（每局平均）', `${JSON.stringify(by)} / ${st.reduce((a, r) => a + r.stats.storm.missed, 0)} / ${Object.entries(gains).map(([k, v]) => `${k} ${Math.round(v)}`).join('，')}`);
     row('风暴里敌方子弹最多几颗', span(st.map((r) => r.stats.storm.peakShots), n));
   }
+  const wk = L.map((r) => r.stats.work).filter(Boolean), avg = (f) => Math.round(wk.reduce((a, w) => a + f(w), 0) / wk.length);
+  if (wk.length) {
+    const els = [...new Set(wk.flatMap((w) => Object.keys(w.byEl)))].map((el) => [el, avg((w) => w.byEl[el] || 0)]).sort((a, b) => b[1] - a[1]);
+    row('研究经验（每局平均，按有效伤害）', els.map(([el, v]) => `${el} ${v}`).join('，'));
+    row('每局平均：拦弹 / 截冲 / 风带状态', `${avg((w) => w.blocked)} / ${avg((w) => w.cuts)} / ${avg((w) => w.carried)}`);
+  }
   row('怪最多几只', span(L.map((r) => r.stats.enemies), n));
   row('逻辑帧 P95 / 最长（毫秒）', `${span(L.map((r) => r.logicMs.p95), n)} / ${span(L.map((r) => r.logicMs.max), n)}`);
   row('渲染帧 P95（毫秒，软件渲染）', span(L.map((r) => r.renderMs && r.renderMs.p95), n));
