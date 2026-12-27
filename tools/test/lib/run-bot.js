@@ -124,7 +124,7 @@ async function start(o) {
     pop('event', { id: kind, pick: c.id });
     gs.xp.since = 0;
     ev.pick(c);
-    if (gs.storm && c.id !== 'leave') gs.storm.event(kind);
+    if (gs.storm && c.id !== 'leave' && !c.later) gs.storm.event(kind);
   };
   gs.openCards = (ev) => { // 第一次融合选投哪一边（元素风暴）：投点数多的那一边
     const pts = gs.resonance.points, c = [...ev.cards].sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0))[0];

@@ -94,10 +94,13 @@ export class Combat {
     this.killListeners.push(fn);
   }
 
+  focus = null; // { el, mul }：元素试验进行中（systems/map-events.js）
+
   // 技能命中。opts: { weapon, fromX, fromY, knockback, color, small, noTrait }
   // 附带的元素 = 融合元素 ?? 技能自身元素（激光未融合时没有元素）；noTrait：不施加元素特性（连锁闪电自己处理）
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
+    if (this.focus && opts.weapon.hasElement && !opts.weapon.hasElement(this.focus.el)) amount *= this.focus.mul; // 元素试验（T-122）进行中：别的元素伤害降低
     this.hitSeq++;
     const prevSrc = this.hitSrc;
     this.hitSrc = skillLabel(opts.weapon); // 记账：这次命中引起的反应 / 连带伤害 / 挂上的持续伤害都算给这个技能

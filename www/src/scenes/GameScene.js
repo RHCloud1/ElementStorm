@@ -495,7 +495,7 @@ export class GameScene extends Phaser.Scene {
     const kind = this.encounters.pending;
     this.encounters.pending = null;
     const ev = this.encounters.open(kind);
-    if (ev) this.openCards({ ...ev, pick: (c) => { ev.pick(c); if (c.id !== 'leave') this.storm.event(kind); } });
+    if (ev) this.openCards({ ...ev, pick: (c) => { ev.pick(c); if (c.id !== 'leave' && !c.later) this.storm.event(kind); } }); // later：完成以后才算（元素试验）
   }
 
   // 用升级界面那套卡片选一样：{ title, subtitle, cards, pick(card) }

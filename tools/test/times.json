@@ -37,6 +37,8 @@
   "check-hunt": 60,
   "check-grow": 60,
   "check-land": 60,
+  "check-vows": 40,
+  "check-map-events": 60,
   "check-tide": 40,
   "check-quests": 45,
   "check-hub-motion": 40,

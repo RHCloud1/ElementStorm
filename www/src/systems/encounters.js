@@ -14,11 +14,12 @@
  * @completed pending
  */
 import { ENCOUNTER, ENCOUNTERS, CURSES } from '../config/encounters.js';
+import { MAP_EVENTS } from '../config/map-events.js';
+import { MapEvents } from './map-events.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { DEPTH, FONT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { RES_DMG_PER_TIER } from '../config/resonance.js';
-import { RELICS } from '../config/relics.js';
 import { randRange } from '../core/math.js';
 import { rand } from '../core/rng.js';
 import { eventView, eventTrigger } from './event-art/painted.js'; // 事件点的画面（T-093～095）
@@ -37,19 +38,25 @@ export class Encounters {
     this.pending = null;  // 已触发、等 GameScene 打开界面的事件
     this.curses = [];     // 本局诅咒 id
     this.count = 0;       // 本局刷过几个（轮换种类）
+    this.more = new MapEvents(this); // 三种地图事件（T-122，试验，没打开时什么都不做）
     this.pointer = new EventPointer(gs, gs.add.graphics().setScrollFactor(0).setDepth(DEPTH.joystick - 1)); // 屏外指引（T-095）
   }
 
   update(dt) {
+    this.more.update(dt);
     const a = this.active;
     if (!a) {
       this.t -= dt;
-      if (this.t <= 0) this.spawn();
+      if (this.t <= 0 && !(this.more.on && this.more.hold())) this.spawn();
+      return;
+    }
+    const p = this.gs.player;
+    const d = Math.hypot(a.x - p.x, a.y - p.y);
+    if (a.kind === 'rift') { // 守圈的事件：不弹卡片
+      if (this.more.rift(dt, a, d)) this.clear(); else this.pointer.update(dt, a);
       return;
     }
     a.life -= dt;
-    const p = this.gs.player;
-    const d = Math.hypot(a.x - p.x, a.y - p.y);
     if (a.life <= 0) { this.clear(); return; }
     if (d <= ENCOUNTER.radius) {
       this.pending = a.kind;
@@ -73,13 +80,14 @@ export class Encounters {
   // 宝箱还有没有遗物可给（不在这里抽，不多消耗逻辑随机）
   chestOk() {
     const relics = this.gs.relics;
-    return !!relics && !relics.full && Object.keys(RELICS).some((id) => !relics.has(id)) && this.curses.length < CURSES.length;
+    return !!relics && !relics.full && relics.pool().length > 0 && this.curses.length < CURSES.length;
   }
 
   // 种类轮换：祭坛 → 宝箱 → 祭坛 …；轮到的那种给不出东西就换另一种，两种都给不出 = null（这次不刷）
   nextKind() {
     const altar = this.altarEls().length > 0, chest = this.chestOk();
     if (altar && this.gs.storm && this.gs.storm.wantAltar) return 'altar'; // 风暴充满了、共鸣还差几点（T-111）：给一条补点的路
+    if (this.more.on) return this.more.next(this.count);
     if (this.count % 2 === 1) return chest ? 'cursed' : altar ? 'altar' : null;
     return altar ? 'altar' : chest ? 'cursed' : null;
   }
@@ -93,13 +101,13 @@ export class Encounters {
       x = p.x + Math.cos(ang) * r;
       y = p.y + Math.sin(ang) * r;
     }
-    const def = ENCOUNTERS[kind];
+    const def = ENCOUNTERS[kind] || MAP_EVENTS[kind];
     const sc = this.gs;
     const name = sc.add.text(0, ENCOUNTER.radius + 18, def.name, { fontFamily: FONT, fontSize: '22px', color: '#ffffff' }).setOrigin(0.5).setStroke('#000000', 4);
     const V = eventView(sc, kind);
     const art = V ? new V(sc, x, y, ENCOUNTER.radius, name) : null;
-    const view = art ? art.box.setDepth(DEPTH.gem + 1) : this.placeholder(def, x, y, name);
-    this.active = { kind, x, y, life: ENCOUNTER.life, view, art };
+    const view = art ? art.box.setDepth(DEPTH.gem + 1) : kind === 'rift' ? this.more.riftView(def, x, y, name) : this.placeholder(def, x, y, name);
+    this.active = { kind, x, y, life: ENCOUNTER.life, view, art, tint: def === MAP_EVENTS[kind] ? [def.color, 0xffffff] : undefined };
     this.count++;
     return this.active;
   }
@@ -129,6 +137,7 @@ export class Encounters {
   open(kind) {
     const gs = this.gs;
     const leave = { kind: 'event', id: 'leave', level: 0, isNew: false, name: '离开', desc: '什么都不拿', color: HEX.uiDim, icon: '走' };
+    if (MAP_EVENTS[kind]) return this.more.open(kind, leave);
     if (kind === 'altar') {
       const els = this.altarEls();
       if (!els.length) return this.chestOk() ? this.open('cursed') : this.fullAltar(leave); // 走过来的路上刚好满了
@@ -205,7 +214,7 @@ export class Encounters {
   }
 
   saveState() {
-    return { t: this.t, count: this.count, curses: this.curses.slice(), extra: { ...this.gs.resonance.extra } };
+    return { t: this.t, count: this.count, curses: this.curses.slice(), extra: { ...this.gs.resonance.extra }, more: this.more.saveState() };
   }
 
   loadState(s) {
@@ -216,5 +225,6 @@ export class Encounters {
     this.curses = [];
     for (const id of s.curses || []) if (CURSES.some((c) => c.id === id)) this.curses.push(id);
     if (this.curses.length) this.applyCurses();
+    this.more.loadState(s.more);
   }
 }

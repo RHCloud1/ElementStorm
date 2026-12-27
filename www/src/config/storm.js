@@ -7,7 +7,7 @@ export const STORM = {
   window: 10,      // 每几秒结一次账
   // 充能：base 这 10 秒打出过有效伤害；react 每种不同的反应（10 秒里同一种只算一次）；own 领先元素占有效伤害的比例 × 它；
   //       elite 打死精英 / 首领；terminal 融合或觉醒；altar 祭坛、cursed 诅咒宝箱（拿了才算）
-  gain: { base: 2, react: 2, own: 4, elite: 5, terminal: 10, altar: 5, cursed: 15 },
+  gain: { base: 2, react: 2, own: 4, elite: 5, terminal: 10, altar: 5, cursed: 15, trial: 10, merchant: 5 },
   tier: 4,         // 几点共鸣才出得来
   react: { from: 5, mul: 1.2 }, // 5 点起：这种元素打出的增伤反应再加两成
   long: 6,         // 6 点起风暴更久

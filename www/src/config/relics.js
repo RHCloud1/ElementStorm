@@ -37,4 +37,15 @@ export const RELICS = {
     desc: '每 10 秒里有 4 秒，技能命中额外附带一种随机元素的状态（能触发反应）',
     period: 10, on: 4,
   },
+  // 改名额的两件（T-121，试验玩法 vows）：只在闯关出、互斥；现在的构筑还凑得齐才出（systems/plan.js）。接着打无尽按无尽的名额
+  feast: {
+    name: '暴食之口', color: HEX.voidEl, trial: 'vows',
+    desc: '这一关能融合 3 组，但不能觉醒',
+    caps: { fusions: 3, specs: 0 },
+  },
+  vow: {
+    name: '独行誓约', color: HEX.earth, trial: 'vows',
+    desc: '这一关能觉醒 4 个，但只能融合 1 组',
+    caps: { fusions: 1, specs: 4 },
+  },
 };

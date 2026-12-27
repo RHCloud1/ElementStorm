@@ -21,6 +21,10 @@ import { PLAYER_BASE } from '../config/game.js';
 import { ELEMENTS } from '../config/elements.js';
 import { MAX_SKILLS } from '../config/mains.js';
 import { rand } from '../core/rng.js';
+import { RUN_CAPS } from '../config/upgrades.js';
+import { WEAPONS } from '../config/weapons.js';
+import { planFor } from './plan.js';
+import { Trials } from './trials.js';
 
 const PRISM_ELEMENTS = Object.keys(ELEMENTS);
 
@@ -43,6 +47,8 @@ export class RelicSystem {
     this.prismEl = null;
     this.prismCycle = -1;
     upgrades.extraMods = () => this.mods();
+    upgrades.extraCaps = () => this.caps; // 改名额的遗物（T-121）
+    this.caps = null;
   }
 
   has(id) {
@@ -53,15 +59,43 @@ export class RelicSystem {
     return this.owned.length >= RELIC_SLOTS;
   }
 
+  /**
+   * 现在能给的遗物。改名额的两件（T-121）：试验打开、闯关、两件都没拿、现在的构筑还凑得齐才算
+   * @module M12
+   * @feature ES-VOW-01
+   * @owner Claude（设计 Codex 第 10 章）
+   * @status REVIEW
+   * @contract 两件互斥；已觉醒不出暴食、已两组融合不出誓约；不动玩家已有的成品；无尽不出、进无尽按无尽名额；没打开试验时和原来一样
+   * @depends M02/plan.js, M02/UpgradeSystem.caps, M08/trials
+   * @verify tools/test/check-vows.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  pool() {
+    return Object.keys(RELICS).filter((id) => !this.has(id) && (!RELICS[id].trial || !!this.vowPlan(id)));
+  }
+
+  vowPlan(id) {
+    const u = this.upgrades, run = u.run, d = RELICS[id];
+    if (!Trials.on(run, d.trial) || run.endless || u.old || this.caps) return null;
+    return planFor(u, { ...RUN_CAPS.stage, ...d.caps });
+  }
+
+  // 卡上写出一套凑得齐的成品：「能凑成：火焰旋风、蚀潮、闪电束」
+  vowText(id) {
+    const p = this.vowPlan(id);
+    return p ? `\n能凑成：${[...p.fusions.map((x) => x.name), ...p.awake.map((k) => `${WEAPONS[k].name}觉醒`)].join('、')}` : '';
+  }
+
   // 三选一的卡（没拿过的里抽；满了 / 没得抽返回空）
   offer(n = 3) {
     if (this.full) return [];
-    const pool = Object.keys(RELICS).filter((id) => !this.has(id));
+    const pool = this.pool();
     const out = [];
     while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
     return out.map((id) => {
       const d = RELICS[id];
-      return { kind: 'relic', id, level: 0, isNew: true, name: d.name, desc: d.desc, color: d.color, icon: d.name[0] };
+      return { kind: 'relic', id, level: 0, isNew: true, name: d.name, desc: d.desc + (d.trial ? this.vowText(id) : ''), color: d.color, icon: d.name[0] };
     });
   }
 
@@ -71,6 +105,7 @@ export class RelicSystem {
     if (!this.restoring) this.upgrades.note('relic', RELICS[id].name);
     this.stats[id] = this.stats[id] || { triggers: 0 };
     const d = RELICS[id];
+    if (d.caps) this.caps = d.caps;
     if (id === 'perpetual') {
       this.offs.push(this.bus.on('reaction', () => {
         if (this.time - this.perpetualAt < d.gap) return;

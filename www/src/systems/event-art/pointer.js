@@ -1,6 +1,7 @@
 // 事件点的屏外指引（T-095，Claude 美术）：箭头里放晶簇 / 锁扣剪影。只画画面，指向规则沿用原来的（指向事件点）。
 // 位置收在安全框里，避开顶栏、技能栏和右侧的清场 / 主动按钮；事件点刚出屏时淡入、快进屏时淡出；位置平滑移动，绕开按钮时不跳。
 import { poly, line, clamp01 } from './common.js';
+import { MAP_EVENTS } from '../../config/map-events.js';
 import { GAME_WIDTH } from '../../config/game.js';
 
 const BOX = { l: 48, r: GAME_WIDTH - 48, t: 196, b: 1040 };
@@ -9,6 +10,12 @@ const COLORS = { altar: [0x8fe6ff, 0xf4fdff], cursed: [0xff6fc0, 0xffd3ec] };
 function icon(g, kind, x, y, c, hi) {
   if (kind === 'storm') { // 风眼：两道旋着的弧
     for (const [r, a] of [[12, 0.4], [12, 3.54], [6.5, 1.9], [6.5, 5.04]]) g.lineStyle(3.2, r > 10 ? c : hi, 1).beginPath().arc(x, y, r, a, a + 2.1).strokePath();
+    return;
+  }
+  if (MAP_EVENTS[kind]) { // 三种地图事件（T-122）：先用简单图形占位
+    if (kind === 'trial') poly(g, [[x, y - 13], [x + 10, y], [x, y + 13], [x - 10, y]], hi);
+    else if (kind === 'merchant') g.fillStyle(hi, 1).fillCircle(x, y + 3, 9).fillRect(x - 5, y - 11, 10, 6);
+    else g.lineStyle(3.4, hi, 1).strokeCircle(x, y, 10).lineBetween(x, y - 6, x, y + 6);
     return;
   }
   if (kind === 'altar') {

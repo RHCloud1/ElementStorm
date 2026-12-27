@@ -34,6 +34,7 @@ export class UpgradeSystem {
     this.lockShown = false;    // 锁定的卡已经出现在当前这一轮
     this.blockedPairs = new Set(); // 本局屏蔽的融合配方（ES-DRAFT-03，pair.key = 两个元素 id 排序拼接），进快照
     this.run = null;           // GameScene 设置（跳过给金币）
+    this.extraCaps = null;     // () => 遗物改掉的名额（T-121）或 null
     this.extraMods = null;     // () => [属性修正]，排在被动后面（遗物，systems/relics.js）
     this.baseMods = [];        // 属性修正，排在被动前面（全局天赋，systems/talents.js）
     this.charMods = null;      // () => [属性修正]，天赋之后、被动之前（角色，systems/character.js）
@@ -165,7 +166,9 @@ export class UpgradeSystem {
    */
   caps() {
     const c = this.old ? OLD_CAPS : RUN_CAPS;
-    return this.run && this.run.endless ? c.endless : c.stage;
+    if (this.run && this.run.endless) return c.endless;
+    const x = this.extraCaps && this.extraCaps(); // 改名额的遗物（T-121），只管闯关
+    return x ? { ...c.stage, ...x } : c.stage;
   }
 
   // 12-24 以前开的局：按老规则打完
