@@ -28,7 +28,7 @@ try {
       const a = SHIFT.from + k * SHIFT.every;
       window.__to(a - 5); o.warned = window.__said.length;
       window.__to(a + 0.5); o.kinds.push(g.shift.kind);
-      const f = sp.force, b = sp.segmentAt(g.run.time).seg, span = b.span || 300, rate = b.rate + (b.rateEnd - b.rate) * Math.min(1, (g.run.time - b.time) / span), tough = k % 4 === 2 ? SHIFT.volley.tough : f.fears.tough;
+      const f = sp.force, { seg: b, next } = sp.segmentAt(g.run.time), span = b.span || (next ? next.time - b.time : 300), rate = b.rate + (b.rateEnd - b.rate) * Math.min(1, (g.run.time - b.time) / span), tough = k % 4 === 2 ? SHIFT.volley.tough : f.fears.tough;
       o.hp.push(+(flow(f, f.rate) / flow(b, rate) / tough).toFixed(2));
       o.maps.push(f.types.every(([id]) => ['slime', 'bat', 'beetle', 'riveter', 'exploder'].includes(id) || THEMES[k % 7].enemies.includes(id) || ENEMIES[id].behavior?.type === 'ranged'));
       g.run.kills += 40; window.__to(a + SHIFT.last + 0.5); o.after = !!sp.force;
