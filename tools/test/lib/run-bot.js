@@ -171,6 +171,15 @@ async function start(o) {
     const near = [], gems = [], aims = goals();
     for (const e of gs.enemies.pool.active) if (!e.dead && Math.abs(e.x - p.x) < 700 && Math.abs(e.y - p.y) < 800) near.push(e);
     for (const g of gs.xp.pool.active) { if (Math.abs(g.x - p.x) < 420 && Math.abs(g.y - p.y) < 420) gems.push(g); if (gems.length >= 60) break; }
+    // 首领新打法（试验 golem）画在地上的危险：地缝、雷柱、冰枪落点、孢子、水墙、石巨人冲锋的路。没打开时 driver 是空的，结果和以前逐局一样
+    const D = gs.bosses.driver, drawn = (x, y) => {
+      if (!D) return false;
+      if (D.marks && D.marks.some((m) => D.inside(m, x, y, 48))) return true;
+      if (D.pods && D.pods.some((q) => Math.hypot(q.x - x, q.y - y) < 80)) return true;
+      if (D.walls && D.walls.some((w) => D.gapTo(w, { x, y }) < 48)) return true;
+      if (D.lane && (D.state === 'aim' || D.state === 'rush')) { const e = D.e, dx = x - e.x, dy = y - e.y, u = dx * D.ux + dy * D.uy; return u > 0 && Math.abs(dy * D.ux - dx * D.uy) < e.radius + 58; }
+      return false;
+    };
     let best = 1e18, k1 = -1;
     for (let k = -1; k < 16; k++) {
       const an = (k / 16) * Math.PI * 2, s = k < 0 ? 0 : full * 0.4, x = p.x + Math.cos(an) * s, y = p.y + Math.sin(an) * s;
@@ -183,6 +192,7 @@ async function start(o) {
       }
       c += (Math.max(0, Math.min(low, 700) - reach) / 100) * 0.004;
       for (const q of gs.bosses.slams) if (q.t >= 0 && Math.hypot(x - q.x, y - q.y) < q.slam.radius + 30) c += 1;
+      if (drawn(x, y)) c += 1; // 首领新打法画出来的范围，和老的落点圈一样看得见
       for (const g of gems) c -= 0.02 / (Math.hypot(g.x - x, g.y - y) + 90);
       for (const g of aims) c += Math.hypot(g.x - x, g.y - y) * 0.00004;
       if (c < best) { best = c; k1 = k; }
