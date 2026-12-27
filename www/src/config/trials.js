@@ -6,7 +6,7 @@ export const TRIALS = {
   storm: { group: 'fight', name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（九种元素各一种）', ready: true },
   clear: { group: 'feel', name: '画面清爽', desc: '主角在自己的特效上面看得见，伤害数字错开、合并', ready: true },
   links: { group: 'fight', name: '元素连锁', desc: '连着三种反应时画线，给风暴充一点能', ready: true },
-  hunt: { group: 'build', name: '定向刷核心', desc: '「今日材料」里选想要的元素，去它的图赢三次内必得一枚', ready: true },
+  hunt: { group: 'build', name: '定向刷核心', desc: '「今日材料」里选元素，去它的图赢，第三次必得且至少绿色', ready: true },
   grow: { group: 'build', name: '成品成长', desc: '五种融合合成以后还能再选三次，每次偏一种元素', ready: true },
   land: { group: 'fight', name: '地上的机关', desc: '七张图各一样：草、水、地缝、冰面、雷柱、孢子、引力井', ready: true },
   night: { group: 'fight', name: '噩梦混地形', desc: '噩梦关草丛水洼挨着；噩梦 2 抢风眼，噩梦 3 自选规则', ready: true },

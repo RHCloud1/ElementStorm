@@ -10,7 +10,7 @@ import { isMainUnlocked, mainDef } from '../config/mains.js';
 import { CALAMITIES, calamityOf } from '../config/calamity.js';
 import { DAILY } from '../config/daily.js';
 import { FARM, HUNT, MAPS } from '../config/farm.js';
-import { RUNE_ELEMENTS, elOf, tierOf } from '../config/runes.js';
+import { RUNE_ELEMENTS, elOf } from '../config/runes.js';
 import { ENDLESS, FIRSTS, MATERIALS, TIER_EVERY, tierReward } from '../config/endless.js';
 import { RUN_CAPS } from '../config/upgrades.js';
 import { TRIALS, TRIAL_GROUPS, TRIAL_PRESETS } from '../config/trials.js';
@@ -379,7 +379,7 @@ function huntRow(s, layer, cx, y, maps) {
     layer.add(c);
     return { el, box: c };
   });
-  const say = (hard) => { const n = Hunt.wins(Hunt.el, hard); return `赢了 ${n} 次，${n >= HUNT.sure - 1 ? '下一次必得' : `第 ${HUNT.sure} 次必得`}，至少${tierOf({ q: HUNT.floor[hard ? 1 : 0] }).name}色`; };
+  const say = (hard) => { const n = Hunt.wins(Hunt.el, hard); return `赢了 ${n} 次，${n >= HUNT.sure - 1 ? '下一次必得' : `第 ${HUNT.sure} 次必得`}`; };
   const info = fit(text(s, cx, y + 48, `想要${elOf(Hunt.el).name}核心：金边的图${say(false)}${Save.unlocked > MAPS ? `；噩梦${say(true)}` : ''}`, 20, CSS.gold).setOrigin(0.5), 620);
   const boss = (m) => ENEMIES[m.st.bosses[m.st.bosses.length - 1].id].name;
   btns.bosses = fit(text(s, cx, y + 75, `要打赢的首领：${maps.filter((m) => m.els.includes(Hunt.el)).map((m) => `${boss(m)}（${m.st.title}）`).join('、')}`, 18, '#c9d6ee').setOrigin(0.5), 620);
