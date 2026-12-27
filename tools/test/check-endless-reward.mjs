@@ -206,11 +206,13 @@ try {
   // ---------- 旧快照：没有档位字段，12 分钟，定时金币当时已到账 ----------
   await startSolo();
   const w5a = await wallet();
+  // 停住，别让定时快照、刷新页面时「切走先存」（T-134）覆盖下面这份旧格式快照；暂停要等下一帧才算数
+  await page.evaluate(() => { window.__ES.scene.getScene('Game').scene.pause(); });
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').sys.isPaused(), null, { timeout: 20000 });
   report.legacy = await page.evaluate(async () => {
     const { snapshot } = await import('./src/systems/run-save.js');
     const gs = window.__ES.scene.getScene('Game');
     const S = window.__ES.__Save;
-    gs.scene.pause(); // 停住，别让定时快照覆盖下面这份旧格式快照
     const snap = snapshot(gs);
     snap.run.time = 12 * 60 + 5;
     snap.run.endlessChests = 12;
