@@ -407,6 +407,15 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - `page.evaluate` 只带回数字、文字、真假。箭头函数直接写 `scene.resume()` 会把整个场景带回来，测试进程内存会爆。
 - **同种子整局记录**（T-108）：`gh workflow run balance.yml --ref 分支 -f groups=record -f seeds=10 -f seconds=20 -f ids="flame.1+4@els=wind@trial=grow@side=a"`，一个 id 一个任务。选项见 `tools/test/record-run.mjs` 文件头。只用来前后比，机器人打得比人差。
 
+### 6.13 第二轮试玩与回归（T-131～T-138，分支 `feat/v3-playtest`）
+- **一键配置**：`config/trials.js TRIAL_PRESETS`（plain 全关、pick 推荐七样），`Trials.preset / diff / use / before / restore`。第一次从自己那套切走时存进 `Save.data.trialsBefore`。加新试验不用动它；要进推荐名单先看依赖。
+- **双元素新画面**：`systems/trio-art.js`，五个武器在 `element-art / chain / flame / guard / laser / tornado` 里触发。三元素技能要排除（`w.triad`），不然会被画成它的前身。
+- **停下来之前先存**：`GameScene.keepRun(now)`。新加会让战斗停住的界面（选择、教学）时，要在划掉「还欠一次」**之前**调它，弹出来再存就丢了。
+- **能点的范围**：360 宽的手机上不小于 40 像素 = 80 个游戏像素。文字按钮用 `scenes/touch-pad.js touchPad(文字, 左右, 上, 下)` 只放大热区；容器直接 `setSize`。`check-phone` 会量主页、首领战、选卡、暂停、结算。
+- **首领和地形要有路**：预警至少 = 半径 ÷ 230（基础移速）+ 0.25 秒反应 + 一点余量。`check-dodge` 把七关都搜一遍；新招的危险放在 `driver.marks`、`bosses.slams / pools / shots` 里它就认得，放别处要在它的 `list()` 里加。
+- **前后开销**：`balance.yml` 的 `groups=perf ids=duo`（`perf-duo.mjs`）从标签取旧版文件，同一台机器旧新新旧各跑一遍。没有显卡，只看「画几毫秒、传几毫秒」，别看帧率。
+- **拿旧版真文件玩出存档再升级**：`check-upgrade`。改存档结构时跑它。
+
 ## 7. 踩坑清单
 
 - CI 的无头浏览器只有约 20 帧 / 秒，单帧时长又有上限（`LIMITS.maxDt`），按「真实时间等 X 秒」写的测试会比预期慢：要么按游戏时间 / 帧数等，要么手动 `gs.update`。
