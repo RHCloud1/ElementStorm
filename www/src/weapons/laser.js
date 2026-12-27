@@ -471,6 +471,11 @@ export class Laser extends WeaponBase {
     b.infuseT = every;
     const els = this.learnedElements();
     if (els.length === 0) return;
+    // ES-VFX-TRIO-C · 只在真实附着节拍上采样颜色，副本不影响武器状态。
+    if (this.fused === 'wind' && hits.length) {
+      b.flowTints = els.slice();
+      b.tintAt = this.ctx.scene.run.time;
+    }
     const c = this.ctx.combat;
     const tr = c.traits;
     const amount = dmg * (every / tick) * 0.5; // 状态强度按这段时间伤害的一半算（灼烧 / 中毒每层 dps 由此折算）

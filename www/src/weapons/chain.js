@@ -321,7 +321,8 @@ export class ChainLightning extends WeaponBase {
       this._hit.add(t);
       // 炎链（用户：电火的闪电改成橙色）：mods boltColor / boltCore 覆盖闪电颜色
       const bc = this.mod('boltColor', pal.color);
-      combat.bolt(fromX, fromY, t.x, t.y, bc, this.mod('boltCore', pal.core), i === 0 ? 1.25 : 1.0, undefined, this.mod('boltEdge', 0));
+      if (this.fused === 'ice' || this.fused === 'void') this.ctx.scene.elementArt.trio.add({ rift: this.fused === 'void', x0: fromX, y0: fromY, x: t.x, y: t.y });
+      else combat.bolt(fromX, fromY, t.x, t.y, bc, this.mod('boltCore', pal.core), i === 0 ? 1.25 : 1.0, undefined, this.mod('boltEdge', 0));
       combat.flash(t.x, t.y, 70, bc, 0.8, 160);
       combat.burst(t.x, t.y, pal.core, 3, 'spark', { speed: 260, life: 220, scale: 0.7 });
       // 先记下位置：这一击可能打死它（对象会被回收）
