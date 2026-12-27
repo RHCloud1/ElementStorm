@@ -5,7 +5,7 @@
 //   数在 config/bosses.js GOLEM。召小怪照旧由 systems/bosses.js 管。
 /**
  * @module M05
- * @feature ES-BOSS-GOLEM-01
+ * @feature ES-GOLEM-01
  * @owner Claude（主要开发者，直接推 main；规则 Codex 第 11 章）
  * @status REVIEW
  * @contract 拳和冲不会同时有预警；方向、落点亮出来以后不再变；每一套后面都有一段站着不动；亮冲锋路线时被定住就暂停、不重置，冲的时候被定住就停下；没打开试验时石巨人和原来一样

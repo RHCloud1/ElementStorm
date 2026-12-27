@@ -11,9 +11,10 @@
  * @evidence pending
  * @completed pending
  */
-import { MAP_EVENTS, TRIAL, MERCHANT, RIFT, EVENT_BOSS_GAP } from '../config/map-events.js';
+import { MAP_EVENTS, TRIAL, MERCHANT, SIEGE, RIFT, EVENT_BOSS_GAP } from '../config/map-events.js';
 import { STORM } from '../config/storm.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
+import { enemyHpMul } from '../config/enemies.js';
 import { DEPTH, FONT, GAME_WIDTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { num } from '../core/num.js';
@@ -26,11 +27,12 @@ export class MapEvents {
     this.enc = enc;
     this.gs = enc.gs;
     this.on = Trials.on(this.gs.run, 'events');
+    this.siege = null;  // 进行中的怪潮 { relic, left, x, y, away, n }
     this.trial = null;  // 进行中的元素试验 { el, count, goal, n, left, seen:Set }
     this.bar = null;    // 屏幕上那一行进度
     this.pace = [];     // 最近 20 秒每秒的击杀总数（定目标用）
     this.paceT = 0;
-    this.done = { trial: 0, trialWon: 0, merchant: 0, rift: 0 }; // 战报 / 测试读取
+    this.done = { trial: 0, trialWon: 0, merchant: 0, rift: 0, siege: 0, siegeWon: 0 }; // 战报 / 测试读取
     if (!this.on) return;
     const { combat } = this.gs;
     combat.bus.on('hit', (ev) => this.hit(ev));
@@ -44,7 +46,7 @@ export class MapEvents {
     const gs = this.gs, p = gs.player;
     if (kind === 'altar') return this.enc.altarEls().length > 0;
     if (kind === 'cursed') return this.enc.chestOk();
-    if (kind === 'trial') return !this.trial && this.enc.altarEls().length > 0;
+    if (kind === 'trial') return !this.trial && !this.siege && this.enc.altarEls().length > 0;
     if (kind === 'merchant') return p.hp / p.stats.maxHp >= MERCHANT.reroll + MERCHANT.floor;
     const s = gs.storm;
     return !!s && s.on && s.state === 'charge' && STORM.need - s.charge >= RIFT.room;
@@ -66,6 +68,7 @@ export class MapEvents {
   update(dt) {
     if (!this.on) return;
     if ((this.paceT += dt) >= 1) { this.paceT -= 1; this.pace.push(this.gs.run.kills); if (this.pace.length > 21) this.pace.shift(); }
+    if (this.siege) this.runSiege(dt);
     const t = this.trial;
     if (!t) return;
     const sc = this.gs;
@@ -127,9 +130,63 @@ export class MapEvents {
   }
 
   show() {
-    const t = this.trial, sc = this.gs, e = elOf(t.el);
-    if (!this.bar) this.bar = sc.add.text(GAME_WIDTH / 2, 206, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: e.css || '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.joystick - 1).setStroke('#0a1022', 5);
-    const text = `${e.name}的试验　${t.n}/${t.goal}　还剩 ${Math.ceil(t.left)} 秒`;
+    const t = this.trial, e = elOf(t.el);
+    this.say(`${e.name}的试验　${t.n}/${t.goal}　还剩 ${Math.ceil(t.left)} 秒`, e.css || '#ffffff');
+  }
+
+  // ---- 诅咒宝箱的第三种拿法：扛一阵厚怪潮（不背诅咒，跑开就算放弃） ----
+  /** 宝箱卡片里多的那张；首领快来了、正在做试验时没有 */
+  siegeCard(relic) {
+    const b = this.gs.bosses;
+    if (!this.on || this.siege || this.trial || (b.boss && !b.boss.dead) || b.nextBossAt - this.gs.run.time < SIEGE.room) return null;
+    return {
+      kind: 'event', id: 'siege', relic: relic.id, later: true, level: 0, isNew: false, name: `${relic.name} · 扛住怪潮`,
+      desc: `${relic.desc}\n代价：${SIEGE.time} 秒里多来很多厚怪，撑住才拿到；跑出圈就算放弃`, color: SIEGE.color, icon: '潮',
+    };
+  }
+
+  startSiege(relic, s) {
+    const p = this.gs.player;
+    this.siege = { relic, left: SIEGE.time, x: p.x, y: p.y, away: 0, next: 0.6, ...s };
+    if (!s) { this.done.siege++; this.gs.onDiscover(`怪潮来了，守住 ${SIEGE.time} 秒`); }
+    this.ring = this.gs.add.graphics().setDepth(DEPTH.shadow - 1);
+  }
+
+  runSiege(dt) {
+    const s = this.siege, gs = this.gs, p = gs.player, sp = gs.spawner, out = Math.hypot(p.x - s.x, p.y - s.y) > SIEGE.radius;
+    s.left -= dt;
+    s.away = out ? s.away + dt : 0;
+    if (s.away >= SIEGE.away) { this.endSiege(false); return; }
+    if (s.left <= 0) { this.endSiege(true); return; }
+    if ((s.next -= dt) <= 0 && s.left > 2) { // 最后两秒不再加，别让人拿到东西的同时被新来的围住
+      s.next += SIEGE.every;
+      const { seg } = sp.segmentAt(gs.run.time), dmg = sp.dmgMul || 1;
+      sp.dmgMul = dmg * SIEGE.hurt;
+      for (let i = 0; i < SIEGE.squads; i++) sp.spawnFrom({ types: seg.types, crowd: true, thick: SIEGE.thick }, enemyHpMul(gs.run.time));
+      sp.dmgMul = dmg;
+    }
+    const g = this.ring, blink = out && Math.floor(s.away * 6) % 2;
+    g.clear().fillStyle(SIEGE.color, 0.05).fillCircle(s.x, s.y, SIEGE.radius).lineStyle(blink ? 9 : 5, blink ? 0xffffff : SIEGE.color, 0.75).strokeCircle(s.x, s.y, SIEGE.radius);
+    this.say(out ? `快回圈里　${Math.ceil(SIEGE.away - s.away)}` : `守住怪潮　还剩 ${Math.ceil(s.left)} 秒`, '#ffb3dc');
+  }
+
+  endSiege(won) {
+    const s = this.siege, gs = this.gs;
+    this.siege = null;
+    if (this.ring) { this.ring.destroy(); this.ring = null; }
+    if (this.bar) { this.bar.destroy(); this.bar = null; }
+    if (!won) { gs.onDiscover('离开了怪潮，宝箱合上了'); return; }
+    this.done.siegeWon++;
+    const got = gs.relics.add(s.relic); // 这段时间里遗物满了：换成一次升级
+    if (!got) gs.xp.pending++;
+    gs.upgrades.note('event', '扛住了一阵怪潮');
+    gs.onDiscover(got ? '守住了！遗物到手' : '守住了！换成一次升级');
+    if (gs.storm) gs.storm.event('cursed');
+  }
+
+  // 时钟下面那一行字：元素试验和怪潮共用
+  say(text, color) {
+    if (!this.bar) this.bar = this.gs.add.text(GAME_WIDTH / 2, 206, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color }).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.joystick - 1).setStroke('#0a1022', 5);
     if (this.bar.text !== text) this.bar.setText(text);
   }
 
@@ -217,10 +274,11 @@ export class MapEvents {
   // ---- 存档 ----
   saveState() {
     if (!this.on) return undefined;
-    const t = this.trial, a = this.enc.active, p = this.gs.player;
+    const t = this.trial, a = this.enc.active, p = this.gs.player, w = this.siege;
     return {
       done: { ...this.done }, pace: this.pace.slice(),
       trial: t ? { el: t.el, count: t.count, goal: t.goal, n: t.n, left: +t.left.toFixed(2) } : null,
+      siege: w ? { relic: w.relic, left: +w.left.toFixed(2), away: +w.away.toFixed(2), next: +w.next.toFixed(2), dx: Math.round(w.x - p.x), dy: Math.round(w.y - p.y) } : null,
       rift: a && a.kind === 'rift' ? { dx: Math.round(a.x - p.x), dy: Math.round(a.y - p.y), life: a.life, prog: a.prog || 0 } : null,
     };
   }
@@ -230,6 +288,7 @@ export class MapEvents {
     Object.assign(this.done, s.done);
     this.pace = s.pace || [];
     if (s.trial) this.begin(s.trial.el, s.trial);
+    if (s.siege) { const p = this.gs.player, { dx, dy, relic, ...rest } = s.siege; this.startSiege(relic, { ...rest, x: p.x + dx, y: p.y + dy }); }
     if (s.rift) { const p = this.gs.player, a = this.enc.spawn('rift', p.x + s.rift.dx, p.y + s.rift.dy); a.life = s.rift.life; a.prog = s.rift.prog; this.enc.count--; }
   }
 }

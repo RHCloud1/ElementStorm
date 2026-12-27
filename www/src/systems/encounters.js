@@ -47,7 +47,7 @@ export class Encounters {
     const a = this.active;
     if (!a) {
       this.t -= dt;
-      if (this.t <= 0 && !((this.more.on || this.quick) && this.more.hold())) this.spawn();
+      if (this.t <= 0 && !this.more.siege && !((this.more.on || this.quick) && this.more.hold())) this.spawn();
       return;
     }
     const p = this.gs.player;
@@ -177,10 +177,13 @@ export class Encounters {
       kind: 'event', id: cu.id, relic: relic.id, level: 0, isNew: false, name: `${relic.name} · 代价「${cu.name}」`,
       desc: `${relic.desc}\n代价：${cu.desc}`, color: ENCOUNTERS.cursed.color, icon: '咒',
     }));
+    const siege = this.more.siegeCard(relic); // 试验：不背诅咒，扛一阵怪潮
+    if (siege) cards.push(siege);
     return {
-      title: '诅咒宝箱', subtitle: '拿走遗物，背负一个诅咒', cards: [...cards, leave],
+      title: '诅咒宝箱', subtitle: siege ? '拿遗物要付代价：背一个诅咒，或者扛一阵怪潮' : '拿走遗物，背负一个诅咒', cards: [...cards, leave],
       pick: (c) => {
         if (c.id === 'leave') return;
+        if (c.id === 'siege') { this.more.startSiege(c.relic); return; }
         if (!gs.relics.add(c.relic)) return;
         this.addCurse(c.id);
         gs.upgrades.note('event', `诅咒「${(CURSES.find((x) => x.id === c.id) || {}).name}」`);

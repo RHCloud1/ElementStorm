@@ -25,7 +25,7 @@ const begin = async (trials, stage) => {
       // 场上放一只首领（不放技能、只会走），再出一个风眼
       set: (bx, by, ex, ey) => {
         g.enemies.releaseAll(); g.bosses.bossAI = () => {};
-        const e = T.mob(bx, by, { type: 'slime', hp: 1e5 }); e.boss = true; e.speed = 90; e.damage = 0.001; g.bosses.boss = e; g.bosses.updateSlams = g.bosses.constructor.prototype.updateSlams;
+        const e = T.mob(bx, by, { type: 'slime', hp: 1e5 }); e.boss = true; e.speed = 90; e.damage = 0.001; g.bosses.boss = e; g.bosses.bossId = 'golem'; g.bosses.updateSlams = g.bosses.constructor.prototype.updateSlams;
         g.storm.act = null; g.storm.charge = STORM.need; const o = g.storm.spawnEye('thunder', 6); o.x = p.x + ex; o.y = p.y + ey; return e;
       },
       far: (e) => Math.round(Math.hypot(e.x - p.x, e.y - p.y)),

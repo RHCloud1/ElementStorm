@@ -1,13 +1,13 @@
-// 石巨人新打法（ES-BOSS-GOLEM-01，试验 golem）：三段打法各出什么招；拳和冲从不同时有预警；落点、方向亮出来就不变，走开就躲得掉；
+// 石巨人新打法（ES-GOLEM-01，试验 golem）：三段打法各出什么招；拳和冲从不同时有预警；落点、方向亮出来就不变，走开就躲得掉；
 // 出完招站住不动；冲的时候被土打中截停、别的元素不行；打死以后收干净；没打开时和原来一样。
 // 用法（CI：tools/test/ci.sh）：node check-golem.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M05
- * @feature ES-BOSS-GOLEM-01.t
+ * @feature ES-GOLEM-01.t
  * @owner Claude
  * @status REVIEW
  * @contract 只读游戏，不改代码；种子固定
- * @depends M05/ES-BOSS-GOLEM-01, tools/test/lib/sandbox.js
+ * @depends M05/ES-GOLEM-01, tools/test/lib/sandbox.js
  * @verify tools/test/check-golem.mjs
  * @evidence pending
  * @completed pending

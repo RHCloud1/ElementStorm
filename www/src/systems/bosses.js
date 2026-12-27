@@ -155,7 +155,7 @@ export class BossDirector {
     // 各技能独立计时，开场错开
     this.timers = {};
     for (const k in this.skills) this.timers[k] = this.skills[k].every * (k === 'summon' ? 0.6 : 0.45);
-    if (id === 'golem' && Trials.on(run, 'golem')) { delete this.skills.slam; delete this.timers.slam; this.driver = new Golem(this, e); } // 新打法（ES-BOSS-GOLEM-01 试验）
+    if (id === 'golem' && Trials.on(run, 'golem')) { delete this.skills.slam; delete this.timers.slam; this.driver = new Golem(this, e); } // 新打法（ES-GOLEM-01 试验）
     combat.flash(e.x, e.y, 300, this.color, 0.8, 400);
     scene.cameras.main.shake(300, 0.006);
   }

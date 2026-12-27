@@ -16,4 +16,7 @@ export const TRIAL = {
 };
 export const MERCHANT = { reroll: 0.2, relic: 0.35, floor: 0.15, danger: 0.3 }; // 价格、付完至少剩多少、低于多少提醒危险（都是最大生命的比例）
 export const RIFT = { hold: 20, gone: 20, room: 25 };  // 守几秒；离开几秒合上；风暴还差不到 room 就不出
+//   siege    诅咒宝箱多一张卡（第 10 章「让玩家短时承受强化怪潮，离开可放弃」）：time 秒里每 every 秒多来 squads 队厚一点的怪（血 × thick、伤害 × hurt），
+//            撑住就拿到那件遗物，不背诅咒；离箱子超过 radius 开始倒数，away 秒不回来算放弃；首领 room 秒内要来就不给这张卡
+export const SIEGE = { time: 20, every: 2.5, squads: 2, thick: 1.5, hurt: 1.25, radius: 420, away: 3, room: 26, color: 0xff6fc0 };
 export const EVENT_BOSS_GAP = 12; // 首领出场前这么多秒、首领在场时不刷新的事件点
