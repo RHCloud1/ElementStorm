@@ -360,6 +360,31 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - `save.js`：`SAVE_VERSION` 加一，`fresh()` 里加默认值，`MIGRATIONS[旧版本]` 写一个旧 → 新的函数（只加不删）。`check-core` 的 save 部分照着加断言。
 - 进行中一局的快照（`run-save.js`）加字段要能读旧快照（没有这个字段时按默认）。
 
+### 6.12 试验玩法（V3.1，T-103～T-130，分支 `feat/v3-phase1`）
+- 开关在 `config/trials.js`，默认全关，只有测试版的 设置 →「试验玩法」能打开。开局时记进 `run.trials`，续局照旧，每日挑战 / 训练场 / 试炼题不带。
+- **写新试验**：`TRIALS` 加一条；战斗里判断用 `Trials.on(run, 'id')`，局外界面用 `Trials.picked().includes('id')`；没打开时结果、随机数、存档要和原来完全一样，测试里要有一条「关着」。
+
+| 开关 | 代码 | 测试 |
+|---|---|---|
+| `pace` 开场节奏 | `systems/xp.js`、`config/upgrades.js PACE` | check-trials |
+| `storm` 元素风暴 | `config/storm.js`、`systems/storm.js`（充能、风眼、续局）、`storm-fields.js`（三种规则）、`storm-art.js`、`scenes/hud-storm.js` | check-storm |
+| `clear` 画面清爽 | `systems/clarity.js` | check-numbers、check-trials |
+| `hunt` 定向刷核心 | `systems/hunt.js` | check-hunt |
+| `grow` 成品成长、觉醒深化 | `config/growth.js`、`weapon-base.js growWith` | check-grow |
+| `land` 草丛和水洼 | `config/land.js`、`systems/land.js`、`terrain.js` 的 rules | check-land |
+| `vows` 改名额的遗物 | `config/relics.js`、`systems/plan.js`（还凑不凑得齐） | check-vows |
+| `events` 三种地图事件 | `config/map-events.js`、`systems/map-events.js` | check-map-events |
+| `seal` 刻印 | `config/seals.js`、`systems/seals.js`、`main-actives.js`、`chain.js` | check-seals |
+| `study` 研究奖励 | `config/research.js RESEARCH_GIFTS`、`systems/research.js claim` | check-study-gifts |
+| `quiz` 三道试炼 | `config/quiz.js`、`systems/quiz.js` | check-quiz |
+| `why` 战后一句话 | `systems/explain.js` | check-quiz |
+
+- 研究奖励：没做的写 `made: false`，做好了改成 `true`，等级早就到了的存档下次进主界面自动补一次。别先写「已解锁」。
+- 挨打来源：`player.takeDamage(数, 种类, 来源名)`，第三个参数给结算说明用，新加伤害来源时带上。
+- 写这类测试用 `tools/test/lib/sandbox.js`：开一局停住，`T.go(秒)` 按固定步长走，`T.learn / fuse / wake / mob` 摆局面。主角坐标是只读的，要用 `p.sprite.setPosition`；离主角太远的怪会被挪回来，地块要先挪到身边再摆怪。
+- `page.evaluate` 只带回数字、文字、真假。箭头函数直接写 `scene.resume()` 会把整个场景带回来，测试进程内存会爆。
+- **同种子整局记录**（T-108）：`gh workflow run balance.yml --ref 分支 -f groups=record -f seeds=10 -f seconds=20 -f ids="flame.1+4@els=wind@trial=grow@side=a"`，一个 id 一个任务。选项见 `tools/test/record-run.mjs` 文件头。只用来前后比，机器人打得比人差。
+
 ## 7. 踩坑清单
 
 - CI 的无头浏览器只有约 20 帧 / 秒，单帧时长又有上限（`LIMITS.maxDt`），按「真实时间等 X 秒」写的测试会比预期慢：要么按游戏时间 / 帧数等，要么手动 `gs.update`。
