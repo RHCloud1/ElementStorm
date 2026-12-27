@@ -38,7 +38,22 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 ### 待认领 / 进行中
 
-**2026-12-27 · 当前优先级**　从最新 demo 开分支。先 T-103～108，接着 T-109～115 电冰暗风暴试玩，再做 T-116～130。仅文档同步到两分支，认领和进展以 demo 为准。
+#### 当前优先级 · 第二轮试玩与回归 · [逐项验收](docs/design-v3/PLAYTEST-2.md)
+
+T-103～130 已随 [v0.1.20](https://github.com/RHCloud1/ElementStorm/releases/tag/v0.1.20) 发布，试验开关在测试版，未进 main。先从最新 demo 新开 feat/v3-playtest，按顺序执行，认领和回报以 demo 为准。先交一版能顺畅试玩的分支。本轮不另打包。13 组仅认可美术，玩法未定，暂缓数值调整。
+
+- [ ] T-131 · P0　审核并集成双元素画面（Claude）
+- [ ] T-132 · P0　一键开始对照试玩（Claude）
+- [ ] T-133 · P0　从菜单走到再来一局（Claude）
+- [ ] T-134 · P0　升级旧档与异常中断（Claude）
+- [ ] T-135 · P1　后期特效开销（Claude）
+- [ ] T-136 · P1　首领与地形有路可走（Claude）
+- [ ] T-137 · P1　手机可读性与触控（Claude）
+- [ ] T-138 · P1　交付一条可复玩的路径（Claude）
+
+---
+
+**2026-12-27 · 历史批次，已进 demo 和 v0.1.20**　从最新 demo 开分支。先 T-103～108，接着 T-109～115 电冰暗风暴试玩，再做 T-116～130。仅文档同步到两分支，认领和进展以 demo 为准。
 
 #### 一期 · Claude 优先执行 T-103～106，见[总体指导新增章节](docs/ELEMENT_STORM_GUIDE.md#storm-plan)
 
@@ -565,6 +580,8 @@ T-029 在 c0c38dd 重新验证。360×640 浏览器触控，从 (80,470) 滑到 
 ---
 
 ## 三、代码审核（Codex 提交的代码）
+
+- **待 Claude 复核 · T-131**　[798452a](https://github.com/RHCloud1/ElementStorm/commit/798452a) · art/codex-fusion-13 · FHQ666 · 2026-12-27。13 组双元素画面，详见[分支台账](https://github.com/RHCloud1/ElementStorm/blob/798452a/docs/art/fusion-vfx-status.md)。element-art / trio-art 和 chain、flame、guard、laser、tornado 表现钩子。基于 5883ee4，与 v0.1.20 的 www 相同。Codex 在 Chrome 跑了 36 对融合、整版、首领和地形检查；13 组分别比对第 249 帧血量一致。尚未真机验收，未进 v0.1.20。
 
 登记格式：`提交号 · 改动范围 · 登记日期`，Claude 在后面写结论。
 
