@@ -11,6 +11,8 @@ import { HEX } from '../config/palette.js';
 import { randRange } from '../core/math.js';
 import { rand, fxRand } from '../core/rng.js';
 import { METAL } from '../config/elements.js';
+import { Trials } from './trials.js';
+import { Golem } from './golem.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64; // 12-13：螺旋弹幕一次最多 36 发
@@ -70,6 +72,7 @@ export class BossDirector {
   update(dt) {
     const { run } = this.ctx;
     const t = run.time;
+    if (this.driver && (this.boss !== this.driver.e || this.boss.dead)) { this.driver.end(); this.driver = null; }
 
     // 精英（清场阶段不再刷新的）
     if (t >= this.eliteFrom && !run.sweep) {
@@ -152,6 +155,7 @@ export class BossDirector {
     // 各技能独立计时，开场错开
     this.timers = {};
     for (const k in this.skills) this.timers[k] = this.skills[k].every * (k === 'summon' ? 0.6 : 0.45);
+    if (id === 'golem' && Trials.on(run, 'golem')) { delete this.skills.slam; delete this.timers.slam; this.driver = new Golem(this, e); } // 新打法（ES-BOSS-GOLEM-01 试验）
     combat.flash(e.x, e.y, 300, this.color, 0.8, 400);
     scene.cameras.main.shake(300, 0.006);
   }
@@ -175,6 +179,7 @@ export class BossDirector {
       combat.showReaction(e, { name: '狂暴', css: '#ff3b5c' });
       this.ctx.scene.cameras.main.shake(350, 0.008);
     }
+    if (this.driver) this.driver.update(dt);
     const sdt = this.enraged ? dt * en.speed : dt;
     for (const k in this.skills) {
       this.timers[k] -= sdt;

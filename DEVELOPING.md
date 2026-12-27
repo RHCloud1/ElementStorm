@@ -380,6 +380,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `quiz` 三道试炼 | `config/quiz.js`、`systems/quiz.js` | check-quiz |
 | `why` 战后一句话 | `systems/explain.js` | check-quiz |
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
+| `golem` 石巨人新打法 | `config/bosses.js GOLEM`、`systems/golem.js`（`bosses.driver`，别的首领要换打法照这个写） | check-golem |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |
 | `replay` 复盘 | `systems/replay.js`（每 30 秒一段）、`scenes/replay-view.js` | check-replay |
 | `week` 每周风暴 | `config/weekly.js`、`systems/weekly.js`、`scenes/text-entry.js`（打一行字的网页表单） | check-weekly |

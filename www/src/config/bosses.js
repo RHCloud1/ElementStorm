@@ -30,6 +30,19 @@ export const BOSS = {
   gemValue: 12,
 };
 
+// 石巨人的新打法（试验玩法 golem，systems/golem.js；V3.1 第 11 章，数值 REVIEW）：
+//   gap 两套之间走几秒 / reach 多近才出招 / fist 单拳（预警、半径、伤害）/ link 末段拳落地后隔多久才亮冲的路 / charge 直冲（亮路几秒、冲多长、多快；伤害 = 撞上那一下）
+//   rest 出完招站着不动几秒（给人打的空档）/ stagger 冲到一半被土截住多晃几秒 / first、last 血剩几成换下一段
+export const GOLEM = {
+  gap: 1.8, reach: 430,
+  fist: { warn: 0.8, radius: 150, damage: 26 },
+  link: 0.35,
+  charge: { warn: 0.9, len: 560, speed: 560 },
+  rest: { fist: 1.2, rush: 1.6 },
+  stagger: 1.2,
+  first: 0.66, last: 0.33,
+};
+
 // 各 Boss 的技能（systems/bosses.js 按有哪些键来执行，每个技能独立计时）：
 //   slam   在玩家脚下画预警圈，warn 秒后落下（圈内受伤）
 //   summon 在身边召唤一圈小怪
