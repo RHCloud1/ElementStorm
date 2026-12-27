@@ -40,14 +40,16 @@ const boot = () => js(async () => {
     for (let n = 1; n < top; n++) X.Save.record(n, { time: 400, kills: 1, cleared: true, stars: 3 });
     d.unlocked = top; d.runes = { list: [], on: [], next: 1, seen: 0 }; d.shards = {}; delete d.hunt; d.energy = null; d.trials = trials; d.lastStage = 1; X.Energy.data().value = 100; X.Save.flush();
   };
-  X.same = (fn) => { const a = JSON.stringify(X.Save.data); const r = fn(); return [r, JSON.stringify(X.Save.data) === a]; };
+  X.same = (fn) => { const look = () => JSON.stringify({ ...X.Save.data, energy: null }), a = look(), r = fn(); return [r, look() === a]; }; // 能量自己会按时间记账，不算在内
 });
-const go = async (key, data = {}) => { await js(({ key, data }) => { const sc = window.__ES.scene; for (const k of ['Hud', 'GameOver', 'Pause', 'LevelUp']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k); const g = sc.getScene('Game'), from = g.sys.isActive() || g.sys.isPaused() ? g : sc.getScenes(true)[0]; from.scene.start(key, data); }, { key, data }); await page.waitForTimeout(250); await active(key); await page.waitForTimeout(150); };
+const go = async (key, data = {}) => { await js(({ key, data }) => { const sc = window.__ES.scene; window.__made = null; sc.getScene(key).events.once('create', () => { window.__made = key; }); for (const k of ['Hud', 'GameOver', 'Pause', 'LevelUp']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k); const g = sc.getScene('Game'), from = g.sys.isActive() || g.sys.isPaused() ? g : sc.getScenes(true)[0]; from.scene.start(key, data); }, { key, data }); await wait((k) => window.__made === k, key); await active(key); await page.waitForTimeout(150); };
+// 结算页开了一秒（按游戏里的时间，测试机帧率低）：该弹的已经弹了
+const settled = async () => { await active('GameOver'); await js(() => { const s = window.__ES.scene.getScene('GameOver'); window.__t0 = s.time.now; }); await wait(() => window.__ES.scene.getScene('GameOver').time.now - window.__t0 > 1000); await page.waitForTimeout(250); };
 // 真的打赢一关：开局、清场、等结算页
 const win = async (stage, trials = TRIALS) => {
   await S.start(trials, { stage, main: 'chain', seed: 14100 + stage });
   await js(() => { const { T } = window; T.go(1 / 60); T.g.enemies.releaseAll(); T.g.run.victory = true; T.g.endRun(true); T.g.scene.resume(); });
-  await active('GameOver'); await page.waitForTimeout(900);
+  await settled();
 };
 try {
   await boot();
@@ -110,7 +112,7 @@ try {
   A(B.aim === 'aim:thunder1' && B.miss === 'new:fire4' && B.blue === null && B.cut === 'new:fire4' && B.ghost === null && B.lost === null && B.none === null && B.again === null && B.higher === 'new:fire5' && B.wait === 'new:wind5:待领', `先定向、再第一次的紫以上、分解的不拿出来 ${JSON.stringify(B)}`);
 
   // ---- 真的打赢 → 比较 → 换上 → 下一局 ----
-  await js(() => { const { X } = window; X.reset(9); X.add('thunder', 2, [['dmg', 1], ['hp', 1]]); X.add('fire', 2, [['trait', 1], ['main', 1]]); X.Runes.equip(1); X.Runes.equip(2); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });
+  await js(() => { const { X } = window; X.reset(9); X.add('thunder', 2, [['dmg', 1], ['hp', 1]]); X.add('fire', 2, [['trait', 1], ['main', 1]]); X.Runes.equip(1); X.Runes.equip(2); X.L.Kits.save(0); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });
   await win(2); await shot('loot-best', 200);
   R.win = await js(() => { const { X } = window, s = window.__ES.scene.getScene('GameOver'), b = s.lootBox; return b ? { why: b.best.why, el: b.best.rune.el, id: b.best.rune.id, held: !!X.Runes.get(b.best.rune.id), n: X.Runes.data().list.length, disk: JSON.parse(localStorage.getItem('es.save')).runes.list.some((r) => r.id === b.best.rune.id) } : null; });
   A(R.win && R.win.why === 'aim' && R.win.el === 'thunder' && R.win.held && R.win.disk, `定向得到的那枚拿出来看，早就写进存档 ${JSON.stringify(R.win)}`);
@@ -121,7 +123,7 @@ try {
   R.worn = await js(() => { const s = window.__ES.scene.getScene('GameOver'); return { on: window.X.Runes.data().on.slice(), shut: s.lootBox === null, over: s.sys.isActive(), disk: JSON.parse(localStorage.getItem('es.save')).runes.on }; });
   A(R.worn.on.join() === `${R.win.id},2` && R.worn.disk.join() === R.worn.on.join() && R.worn.shut && R.worn.over, `换上了，还在结算页 ${JSON.stringify(R.worn)}`);
   // 通关后接着打无尽再结算：不再弹一次
-  await js(() => { const g = window.__ES.scene.getScene('Game'); g.startEndless(); g.run.time += 299; g.endRun(false); }); await active('GameOver'); await page.waitForTimeout(1100); await shot('loot-tier', 100);
+  await js(() => { const g = window.__ES.scene.getScene('Game'); g.startEndless(); g.run.time += 299; g.endRun(false); }); await settled(); await shot('loot-tier', 100);
   R.twice = await js(() => { const s = window.__ES.scene.getScene('GameOver'), box = (o) => o && o.getBounds(); const e = box(s.endlessLine), t = box(s.tierLine), r = s.reviveBtn && s.reviveBtn.y - 55; return { box: s.lootBox, tier: s.tierLine && s.tierLine.text, gap: t ? [t.top - e.bottom, r ? r - t.bottom : 99] : null, n: window.X.Runes.data().list.length }; });
   A(R.twice.box === null && R.twice.n === R.win.n, `同一次结算只弹一次、不多发 ${JSON.stringify(R.twice)}`);
   A(/再坚持 0?0:01 到 5 分钟：精华 10/.test(R.twice.tier || '') && R.twice.gap && R.twice.gap.every((g) => g >= 0), `下一档写对了、不压字 ${JSON.stringify(R.twice)}`);
@@ -133,6 +135,9 @@ try {
     return { bad: rows.filter((r) => r.el === 'thunder' && val(r.key) !== r.b).map((r) => [r, val(r.key)]), n: rows.length, live: live && live.l };
   }, R.plan.rows);
   A(R.real.live && R.real.n > 0 && !R.real.bad.length, `下一局的真实数字和预告一样 ${JSON.stringify(R.real)}`);
+  // 不喜欢：一下换回原来那套，这一局手上的不变
+  R.undo = await js(() => { const { X } = window, live = JSON.stringify(X.Runes.live), ok = X.L.Kits.wear(0); return [ok, X.Runes.data().on.join('+'), JSON.stringify(X.Runes.live) === live].join(); });
+  A(R.undo === 'true,1+2,true', `恢复旧搭配 ${R.undo}`);
 
   // ---- 满仓：收下也收不进，稍后整理，杀掉再开都还在 ----
   await js(() => { const { X } = window; X.reset(9); while (X.Runes.data().list.length < X.C.RUNE.bag) X.add('earth', 1, [['hp', 1]]); X.Hunt.aim('thunder'); X.Hunt.data().wins = { thunder: 2 }; });

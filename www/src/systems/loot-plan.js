@@ -95,8 +95,8 @@ export function afterEquip(r, out = null) {
 export function planLines(p, { rows = true, seals = {} } = {}) {
   const many = new Set([...p.into, ...p.out].map((r) => r.el)).size > 1, name = (el) => elOf(el).name, k = (x) => `${many ? `${name(x.el)} · ` : ''}${lineKind(x.el, x.key)}`;
   const list = [];
-  if (rows) for (const x of p.rows) list.push({ text: `${k(x)} ${lineNum(x.key, x.a)} → ${lineNum(x.key, x.b)}`, tone: x.b > x.a ? 'good' : 'bad', half: true });
-  if (p.gone.length) list.push({ text: `换完就没有了：${p.gone.map(k).join('、')}`, tone: 'bad' });
+  if (rows) for (const x of p.rows) list.push({ text: !x.b ? `${k(x)} ${lineNum(x.key, x.a)} → 没了` : !x.a ? `新增 ${k(x)} ${lineNum(x.key, x.b)}` : `${k(x)} ${lineNum(x.key, x.a)} → ${lineNum(x.key, x.b)}`, tone: x.b > x.a ? 'good' : 'bad', half: true });
+  else if (p.gone.length) list.push({ text: `换完就没有了：${p.gone.map(k).join('、')}`, tone: 'bad' });
   for (const x of p.idle) list.push({ text: `${k(x)}写着 ${lineNum(x.key, x.want)}，${x.why}`, tone: 'dim' });
   for (const el of p.sealOut) list.push({ text: `刻印「${seals[el] ? seals[el].name : name(el)}」会一起换下`, tone: 'bad' });
   for (const el of p.sealIn) list.push({ text: `带上刻印「${seals[el] ? seals[el].name : name(el)}」${Runes.hero === el ? '' : `，要${name(el)}当主角才起作用`}`, tone: Runes.hero === el ? 'gold' : 'dim' });
