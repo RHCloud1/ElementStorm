@@ -12,8 +12,50 @@
  * @completed pending
  */
 import { Save } from './save.js';
-import { TALENT_LINES, TALENT_POINTS, MAX_RANK } from '../config/talents.js';
+import { TALENT_LINES, TALENT_POINTS, MAX_RANK, TALENT_SETS, OWN_SETS } from '../config/talents.js';
 import { Research } from './research.js';
+
+/**
+ * 天赋预设：三套现成的 + 自己存两套，随时换，不花东西。
+ * @module M11
+ * @feature ES-TALENT-02
+ * @owner Claude（主要开发者，直接推 main；设计 Codex 第 8 章）
+ * @status REVIEW
+ * @contract 换一套 = 重置再照着加，永远不超过现在有的点数和每条上限；存的时候点数多、现在少了就按顺序加到用完；存在 Save.data.talents.sets，没打开试验时界面和原来一样
+ * @depends M11/ES-TALENT-01, config/talents.js TALENT_SETS
+ * @verify tools/test/check-talent-sets.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export const Presets = {
+  own() { const d = Talents.data(); if (!Array.isArray(d.sets)) d.sets = []; return d.sets; },
+  // 现成的一套在现在这么多点数下怎么加
+  plan(id) {
+    const s = TALENT_SETS.find((x) => x.id === id), out = {};
+    let left = Talents.earned();
+    const spread = (ids) => { for (let r = 0; r < MAX_RANK; r++) for (const k of ids) if (left > 0) { out[k] = (out[k] || 0) + 1; left--; } };
+    spread(s.prefer.slice(0, 2));
+    spread(s.prefer.slice(2));
+    return out;
+  },
+  mine(i) {
+    const s = this.own()[i], out = {};
+    if (!s) return null;
+    let left = Talents.earned();
+    for (const l of TALENT_LINES) { const n = Math.min(MAX_RANK, s[l.id] || 0, left); if (n > 0) { out[l.id] = n; left -= n; } }
+    return out;
+  },
+  save(i) {
+    if (i < 0 || i >= OWN_SETS || !Talents.spent()) return false;
+    const s = {};
+    for (const l of TALENT_LINES) if (Talents.rank(l.id)) s[l.id] = Talents.rank(l.id);
+    this.own()[i] = s;
+    Save.markDirty();
+    return true;
+  },
+  wear(alloc) { if (!alloc) return false; Talents.data().alloc = { ...alloc }; Save.markDirty(); return true; },
+  same(alloc) { return !!alloc && Talents.spent() > 0 && TALENT_LINES.every((l) => (alloc[l.id] || 0) === Talents.rank(l.id)); },
+};
 
 export const Talents = {
   data() {

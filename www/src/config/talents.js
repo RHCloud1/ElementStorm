@@ -24,3 +24,11 @@ function fateDesc(r) {
   const parts = Object.entries(n).map(([t, k]) => `${TOOL_NAME[t]} +${k}`);
   return parts.length ? `每局升级卡 ${parts.join('、')}` : '每局升级卡的刷新 / 锁定 / 放逐次数';
 }
+
+// 免费预设（ES-TALENT-02，试验玩法 sets；V3.1 第 8 章「避免一次加错永久落后」）：prefer 前两条先轮流加满，剩下的点按顺序铺开
+export const TALENT_SETS = [
+  { id: 'hit', name: '打得快', prefer: ['power', 'arcane', 'element', 'explore', 'survival', 'fate'] },
+  { id: 'hold', name: '站得住', prefer: ['survival', 'power', 'explore', 'arcane', 'element', 'fate'] },
+  { id: 'mix', name: '凑反应', prefer: ['element', 'fate', 'arcane', 'power', 'explore', 'survival'] },
+];
+export const OWN_SETS = 2; // 自己能存几套

@@ -21,6 +21,7 @@ export const TRIALS = {
   fall: { group: 'feel', name: '倒下与复活', desc: '倒下时定住，画出是谁从哪儿打的；复活后先指哪边空，敌人的子弹过一会儿再来', ready: true },
   why: { group: 'feel', name: '战后一句话', desc: '结算页写一件最管用的事，倒下了写主要是被谁打的', ready: true },
   replay: { group: 'feel', name: '点开复盘', desc: '结算页多一个「复盘」：拖时间线看每半分钟带着什么、谁打了多少', ready: true },
+  sets: { group: 'home', name: '天赋预设', desc: '天赋页多三套现成的加点，还能自己存两套，随时免费换', ready: true },
   hall: { group: 'home', name: '圣所展陈', desc: '主界面右上多一个「圣所」：七张图修到哪一步，还有收集架；只展示，不发东西', ready: true },
   shift: { group: 'fight', name: '无尽轮换', desc: '无尽里两次首领之间多一分钟考题，轮着考铺场、单体、防守、走位；提前说来什么、怕什么', ready: true },
   atlas: { group: 'home', name: '图鉴详情', desc: '图鉴里点怪物看怕什么、上次怎么倒下的；点元素看配方，能进训练场试；收藏的构筑能借去试', ready: true },

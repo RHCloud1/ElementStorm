@@ -3,9 +3,10 @@
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
 import { Sound } from '../systems/sound.js';
-import { TALENT_LINES, TALENT_POINTS, MAX_RANK } from '../config/talents.js';
-import { Talents } from '../systems/talents.js';
-import { pageBackdrop, goldTitle } from './hub-kit.js';
+import { TALENT_LINES, TALENT_POINTS, MAX_RANK, TALENT_SETS, OWN_SETS } from '../config/talents.js';
+import { Talents, Presets } from '../systems/talents.js';
+import { Trials } from '../systems/trials.js';
+import { GOLD, pageBackdrop, goldTitle, darkButton, tapper, toast } from './hub-kit.js';
 
 const TOP = 300;
 const ROW_H = 132;
@@ -30,7 +31,44 @@ export class TalentScene extends Phaser.Scene {
     const reset = this.add.text(cx, GAME_HEIGHT - 70, '全部重置', { fontFamily: FONT, fontSize: '28px', color: CSS.uiText, backgroundColor: '#1a1630', padding: { x: 30, y: 14 } })
       .setOrigin(0.5).setInteractive({ useHandCursor: true });
     reset.on('pointerup', () => this.resetAll());
+    this.sets = Trials.picked().includes('sets');
+    if (this.sets) { // 预设（ES-TALENT-02 试验）：重置挪到左边，右边两个「存成我的」
+      reset.setX(132);
+      this.savers = Array.from({ length: OWN_SETS }, (_, i) => {
+        const b = darkButton(this, 360 + i * 206, GAME_HEIGHT - 70, 194, 60, `存成「我的 ${i + 1}」`, { size: 22 });
+        tapper(b.setInteractive({ useHandCursor: true }), () => this.keep(i));
+        return b;
+      });
+    }
     this.render();
+  }
+
+  keep(i) {
+    const ok = Presets.save(i);
+    Sound.play(ok ? 'pick' : 'hit');
+    toast(this, ok ? `存好了，点「我的 ${i + 1}」随时换回来` : '还没加点，没有东西可以存');
+    this.render();
+    return ok;
+  }
+
+  wear(alloc) {
+    const ok = Presets.wear(alloc);
+    if (ok) Sound.play('pick');
+    this.render();
+    return ok;
+  }
+
+  // 五个预设：三套现成的、两套自己的；正在用的描金边
+  drawSets() {
+    this.setBtns = {};
+    const list = [...TALENT_SETS.map((s) => [s.id, s.name, Presets.plan(s.id)]), ...Array.from({ length: OWN_SETS }, (_, i) => ['own' + i, `我的 ${i + 1}`, Presets.mine(i)])];
+    list.forEach(([id, name, alloc], k) => {
+      const on = Presets.same(alloc), b = darkButton(this, 92 + k * 134, 1132, 126, 60, alloc ? name : '空着', { size: 23, color: on ? GOLD : alloc ? 0x8fa3d8 : 0x4a5578 });
+      if (!alloc) b.setAlpha(0.55);
+      tapper(b.setInteractive({ useHandCursor: true }), () => (alloc ? this.wear(alloc) : toast(this, '还没存过：加好点以后点右下角存一套')));
+      this.layer.push(b);
+      this.setBtns[id] = b;
+    });
   }
 
   tap(id, d) {
@@ -66,5 +104,6 @@ export class TalentScene extends Phaser.Scene {
         this.layer.push(b);
       }
     });
+    if (this.sets) this.drawSets();
   }
 }
