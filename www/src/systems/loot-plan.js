@@ -5,7 +5,7 @@
  *   换装前看得失：从一组核心换到另一组，每样实际变多少、哪几条会失效、刻印怎么变、什么条件才算（plan）
  *   两套搭配：只记核心的编号和名字，不复制核心；少了哪枚说清楚，不自己找一枚顶上（Kits）
  *   分解以后够不够重洗一次（afterScrap）
- * 存档 Save.data.runes.sets = [{ name, ids: [核心编号], els: [当时的元素和档，缺件时说得出少了什么] } | null, …]；旧档没有 = 没存过
+ * 存档 Save.data.runes.kits（不叫 sets：v0.1.20 以前的代码会把 sets 当成编号列表读，退回旧版会报错）= [{ name, ids: [核心编号], els: [当时的元素和档，缺件时说得出少了什么] } | null, …]；旧档没有 = 没存过
  * @module M08
  * @feature ES-LOOT-01
  * @owner Claude（主要开发者）
@@ -109,7 +109,7 @@ export const KITS = 2;
 export const NAME_MAX = 8;
 const tag = (r) => ({ el: r.el, q: r.q });
 export const Kits = {
-  list() { const d = Runes.data(); if (!Array.isArray(d.sets)) d.sets = []; return d.sets; },
+  list() { const d = Runes.data(); if (!Array.isArray(d.kits)) d.kits = []; return d.kits; },
   get(i) { return this.list()[i] || null; },
   // 名字：去掉头尾空格和换行，最多 8 个字；空的不收
   clean(name) { return [...String(name || '').replace(/[\s\u0000-\u001f]+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim(); },

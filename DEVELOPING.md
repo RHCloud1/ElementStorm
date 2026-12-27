@@ -419,7 +419,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 ### 6.14 核心整理（T-139～T-146，试验玩法 `loot`，分支 `feat/loot-followup`）
 - 算账都在 `systems/loot-plan.js`：`where(元素)` 去哪刷、`best(结算)` 战后看哪枚、`plan(现在, 换成)` 得失、`Kits` 两套搭配、`afterScrap` 分解以后。都是「看」，不写存档；只有 `Kits.save / wear / rename / drop / release` 会写。
 - 弹窗在 `scenes/loot-view.js`，核心页、图鉴、结算页共用。新加入口时传 `go / onClose`，关掉以后引用由那一页自己清；返回键在 `main.js` 先关 `lootBox / whereBox`。
-- 搭配存在 `Save.data.runes.sets`，按核心编号认（`Runes.add` 发的 `id`，不会变）。别按数组位置认。
+- 搭配存在 `Save.data.runes.kits`（别用 `sets`：v0.1.20 会把它当编号列表读，退回旧版会报错），按核心编号认（`Runes.add` 发的 `id`，不会变）。别按数组位置认。
 - `Runes.guard` 只有打开这个试验时才保护搭配里的核心，关掉就按原来的规则。
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。

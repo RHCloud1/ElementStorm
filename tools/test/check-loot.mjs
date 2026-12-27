@@ -173,7 +173,7 @@ try {
     const { X } = window, K = X.L.Kits, N = X.Runes, o = {}; X.reset(9);
     const id = ['fire', 'ice', 'wind', 'water', 'void'].map((el, i) => X.add(el, 1 + (i % 2), [['dmg', 1]]));
     o.empty = K.save(0); o.old = K.look(0); for (const k of [0, 1, 2]) N.equip(id[k]);
-    o.save = K.save(0); o.disk = JSON.parse(localStorage.getItem('es.save')).runes.sets[0].ids.join() === id.slice(0, 3).join(); o.names = [K.clean('  快 刷\n一二三四五六七八九  '), K.clean('   '), K.clean('⚡'.repeat(12)).length]; o.rename = [K.rename(0, '快刷'), K.rename(0, '  '), K.get(0).name];
+    o.save = K.save(0); o.disk = JSON.parse(localStorage.getItem('es.save')).runes.kits[0].ids.join() === id.slice(0, 3).join() && !('sets' in N.data()); /* 旧版会把 sets 当编号列表读 */ o.names = [K.clean('  快 刷\n一二三四五六七八九  '), K.clean('   '), K.clean('⚡'.repeat(12)).length]; o.rename = [K.rename(0, '快刷'), K.rename(0, '  '), K.get(0).name];
     N.off(id[0]); N.equip(id[3]); N.off(id[1]); N.equip(id[4]); K.save(1); o.on = [K.look(0).on, K.look(1).on]; o.third = K.save(2);
     o.guard = N.guard(N.get(id[0])); o.junk = N.junk().some((r) => r.id === id[0]); o.scrap = N.scrap([id[0]]); o.still = !!N.get(id[0]);
     o.wear = K.wear(0); o.now = N.data().on.join() === id.slice(0, 3).join(); o.count = N.data().list.length;
