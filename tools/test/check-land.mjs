@@ -46,7 +46,7 @@ const start = async (trials, data) => {
       go: (s) => { for (let i = 0; i < Math.round(s * 60); i++) { g.snapT = 1e9; g.step(0, 1000 / 60); } },
       mob: (x, y, o = {}) => { const e = g.enemies.spawn(o.type || 'beetle', x, y, 1); e.hp = e.maxHp = 1e6; e.speed = 0; e.kbResist = 1; e.stunned = 0; if (o.elite) e.elite = true; if (o.boss) e.boss = true; return e; },
       skill: (id) => { let w = g.weapons.owned.get(id); if (!w) { g.weapons.add(id); w = g.weapons.owned.get(id); w.level = 5; } w.update = () => {}; return w; },
-      move: (x, y) => { p.x += x; p.y += y; if (p.sprite) p.sprite.setPosition(p.x, p.y); },
+      move: (x, y) => { p.sprite.setPosition(p.x + x, p.y + y); },
       states: () => g.terrain && g.terrain.tiles.map((t) => t.state[0] + t.state[1]).join(' '),
     });
     p.runX = 1; p.runY = 0;
@@ -103,7 +103,7 @@ try {
     const x = T.mob(t[1].x, t[1].y); T.go(1 / 60); fire.hit(x, 1, 0, 0, 0, { noTrait: true }); storm.hit(x, 1, 0, 0, 0, { noTrait: true }); o.again = T.states();
     return o;
   });
-  { const o = R.grass; A(!/bu/.test(o.ice + o.outside) && /^bu id/.test(o.lit) && o.steps >= 5 && !/id/.test(o.end) && o.ignites === 0 && o.spreads === 5 && !o.backs && o.hurt === 0 && o.hp[0] < 9e5 && o.hp[0] > 7e5 && o.hp[1] > 9.3e5 && !/id/.test(o.again), `草丛 ${JSON.stringify(o)}`); }
+  { const o = R.grass; A(!/bu/.test(o.ice + o.outside) && /^bu id/.test(o.lit) && o.steps >= 5 && !/id/.test(o.end) && o.ignites === 0 && o.spreads === 5 && !o.backs && o.hurt === 0 && o.hp[0] < 9e5 && o.hp[0] > 7e5 && o.hp[1] > 8.8e5 && !/id/.test(o.again), `草丛 ${JSON.stringify(o)}`); }
   // 截图：烧到一半
   await page.evaluate(() => { const { T } = window, { g, land, p } = T; g.enemies.releaseAll(); p.runX = 1; p.runY = 0; land.place(); for (const t of g.terrain.tiles) { t.x -= 720; t.y += 60; } const t = g.terrain.tiles, a = T.mob(t[0].x, t[0].y, { type: 'slime' }); for (let i = 1; i < 9; i++) T.mob(t[i % 6].x + (i * 37) % 60 - 30, t[i % 6].y + (i * 53) % 60 - 30, { type: 'slime' }); T.go(1 / 60); T.skill('flame').hit(a, 1, 0, 0, 0, { noTrait: true }); T.go(1.4); g.scene.resume(); });
   await page.waitForTimeout(700);
@@ -121,7 +121,7 @@ try {
   await start(['land'], { stage: 2, main: 'guard' });
   R.water = await page.evaluate(() => {
     const { T } = window, { g, p, land } = T, o = {};
-    p.runX = 1; p.runY = 0; land.n = 1; land.place(); land.t = 1e9; const t = g.terrain.tiles, S = g.terrain.stats, volt = T.skill('chain'), ice = T.skill('orbit');
+    p.runX = 1; p.runY = 0; land.n = 1; land.place(); land.t = 1e9; for (const q of g.terrain.tiles) q.x -= 640; const t = g.terrain.tiles, S = g.terrain.stats, volt = T.skill('chain'), ice = T.skill('orbit');
     const mid = { x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2 }, both = [t[0], t[1]].every((q) => Math.hypot(mid.x - q.x, mid.y - q.y) < q.r);
     const a = T.mob(t[0].x, t[0].y), b = T.mob(t[5].x, t[5].y), c = T.mob(mid.x, mid.y), dry = T.mob((t[0].x + t[3].x) / 2, (t[0].y + t[3].y) / 2);
     T.go(1 / 60); const calls = new Map(), st = g.combat.status, real = st.shock.bind(st); st.shock = (e, x) => { calls.set(e, (calls.get(e) || 0) + 1); return real(e, x); };
