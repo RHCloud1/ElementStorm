@@ -19,14 +19,18 @@ import { TRAINING } from '../config/training.js';
 import { ENEMIES } from '../config/enemies.js';
 import { PULL } from '../config/pull.js';
 import { WEAPONS } from '../config/weapons.js';
+import { REGISTRY } from '../weapons/weapon-manager.js';
+import { pairByKey, elementOfSkill } from '../config/fusions.js';
+import { SPECS, specDef } from '../config/specs.js';
 
 const TOTAL = TRAINING.crowd.reduce((n, [, k]) => n + k, 0);
 const TURN = Math.PI * (3 - Math.sqrt(5)); // 黄金角：一圈圈铺开不扎堆
 const STEP = 0.5;                          // 每秒伤害多久记一次（秒）
 
 export class Training {
-  constructor(gs) {
+  constructor(gs, kit = null) {
     this.gs = gs;
+    this.kit = kit;     // { main, els, goals }：进来就带着（图鉴「借去训练场」）；没有 = 先打开技能面板
     this.seals = new Set(); // 借来试的刻印（T-127）
     this.asked = false; // 开局的技能面板弹过没有
     this.marks = [];    // 最近几秒的总伤害（每 STEP 秒一笔）
@@ -70,6 +74,35 @@ export class Training {
     }
   }
 
+  // 照一套构筑装上：成品直接做好，剩下的元素给满级的普通技能，按钮给主角技能。全是借的，出去就没了
+  wear({ main, els = [], goals = [] }) {
+    const { weapons: w, actives } = this.gs, used = new Set();
+    const make = (id) => { const inst = new REGISTRY[id](w.ctx); inst.level = w.maxLevel(id); return inst; };
+    for (const g of goals) {
+      if (g.k === 'fusion') {
+        const p = pairByKey(g.id);
+        if (!p || p.reserved) continue;
+        const inst = make(p.result || p.host);
+        if (p.result) inst.fusion = p; else inst.fuse(p.els.find((e) => e !== elementOfSkill(WEAPONS[p.host])), p);
+        inst.locked = true;
+        w.owned.set(p.result || `pair:${p.key}`, inst); // 键和技能面板（DebugScene pairKey）一样，面板里能接着拿掉
+        p.els.forEach((el) => used.add(el));
+      } else {
+        const c = specDef(g.id), id = g.id.split('.')[0];
+        if (!c || !REGISTRY[id]) continue;
+        const inst = make(id);
+        inst.specWith(c);
+        w.owned.set(id, inst);
+        used.add(elementOfSkill(WEAPONS[id]));
+      }
+    }
+    for (const id of Object.keys(SPECS)) {
+      const el = elementOfSkill(WEAPONS[id]);
+      if (els.includes(el) && !used.has(el) && !w.owned.has(id)) w.owned.set(id, make(id));
+    }
+    if (main) { actives.setMain(main); actives.cd = 0; }
+  }
+
   spot(i, p) {
     const { near, far } = TRAINING, k = Math.sqrt((i + 0.5) / TOTAL), a = i * TURN;
     return { x: p.x + Math.cos(a) * (near.x + (far.x - near.x) * k), y: p.y + Math.sin(a) * (near.y + (far.y - near.y) * k) };
@@ -77,6 +110,7 @@ export class Training {
 
   update(dt) {
     const gs = this.gs;
+    if (!this.asked && this.kit) { this.asked = true; this.wear(this.kit); }
     if (!this.asked) {
       const hud = gs.scene.get('Hud');
       if (hud && hud.sys.isActive() && hud.gs === gs) {

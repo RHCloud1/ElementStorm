@@ -71,6 +71,7 @@ import { Quiz } from '../systems/quiz.js';
 import { Replay } from '../systems/replay.js';
 import { QUIZ } from '../config/quiz.js';
 import { bestPart, whyDown } from '../systems/explain.js';
+import { Atlas } from '../systems/atlas.js';
 import { Farm, ShardDrops } from '../systems/farm.js';
 import { Runes } from '../systems/runes.js';
 
@@ -90,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     this.seedArg = data && Number.isFinite(data.seed) ? data.seed >>> 0 : null; // 指定种子（每日挑战 / 测试复现）
     this.charArg = this.resumeSnap?.character || (data && data.character) || null; // 角色（ES-CHAR-01；不传 = 存档里选的）
     this.trainArg = !this.resumeSnap && !!(data && data.training); // 训练场（ES-TRAIN-01，systems/training.js）：厚血怪、无敌、没有经验
+    this.kitArg = this.trainArg && data.kit ? data.kit : null; // 训练场里一进来就带着的技能（图鉴借构筑，ES-CODEX-02）
     this.quizArg = !this.resumeSnap && data && QUIZ[data.quiz] ? data.quiz : null; // 试炼题（ES-QUIZ-01）：固定起手和场地，按试用局处理
     if (this.quizArg) { this.mainWeapon = QUIZ[this.quizArg].main; this.stageN = QUIZ[this.quizArg].stage; this.charArg = 'wanderer'; }
     this.trial = this.trainArg || !!this.quizArg || (!this.resumeSnap && !!(data && data.trial)); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
@@ -270,7 +272,7 @@ export class GameScene extends Phaser.Scene {
       this.setupEndlessBosses();
       this.bosses.bossIndex = 0;
     }
-    this.training = this.trainArg ? new Training(this) : null;
+    this.training = this.trainArg ? new Training(this, this.kitArg) : null;
     this.terrain = null; // 元素地块（T-090）：实验场会建；主线由 land 放（试验）
     this.land = new Land(this); // 主线的草丛 / 水洼（ES-LAND-01，试验，没打开时什么都不做）
     if (this.daily && this.daily.week) Weekly.apply(this, !!this.resumeSnap); // 这一周的规则
@@ -754,6 +756,7 @@ export class GameScene extends Phaser.Scene {
       Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : this.daily ? 'daily' : undefined });
       if (victory) this.quests.up('clears');
       this.quests.flush();
+      if (!victory) Atlas.note(this); // 图鉴：倒在谁手里（ES-CODEX-02 试验）
       if (!victory) Energy.markDefeat(this); // T-041：登记待返（结算页被关掉时下次进主菜单补返）
       Save.setRun(null, true); // 这一局结束了（复活会重新开始拍快照）
     }
@@ -871,7 +874,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('Menu', { night: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, kit: this.kitArg || undefined, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）

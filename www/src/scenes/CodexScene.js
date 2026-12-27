@@ -15,6 +15,8 @@ import { pageBackdrop, goldTitle, dialogFrame, closeOut, closeText, goldButton, 
 import { Book, BOOK_MAX } from '../systems/book.js';
 import { CHARACTERS } from '../config/characters.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { Atlas } from '../systems/atlas.js';
+import { openEnemy, openElement, openReaction, borrow } from './codex-atlas.js';
 
 const PER_PAGE = 10;
 const ROW_H = 92;
@@ -33,6 +35,8 @@ export class CodexScene extends Phaser.Scene {
     this.btn(60, 64, '‹ 返回', () => this.scene.start('Menu'), 'left');
     const tabs = [...CODEX_CATS, { id: 'research', name: '研究' }];
     if (Trials.picked().includes('book') || Book.list.length) tabs.push({ id: 'book', name: '收藏' }); // 收藏构筑（ES-BOOK-01 试验）
+    if (Atlas.on()) tabs.splice(5, 0, { id: 'elements', name: '元素' }); // 图鉴详情（ES-CODEX-02 试验）
+    this.bookBox = null;
     const w = (GAME_WIDTH - 40) / tabs.length;
     this.tabTexts = {};
     tabs.forEach((t, i) => {
@@ -60,8 +64,13 @@ export class CodexScene extends Phaser.Scene {
 
   rowsOf(tab) {
     if (tab === 'book') return Book.list.map((b) => ({ title: (b.on ? '★ ' : '') + Book.title(b), hint: b.on ? '下一局提示' : '点开', found: true, sub: this.bookLine(b), fn: () => this.openBook(b) }));
+    if (tab === 'elements') {
+      return [...Object.keys(ELEMENTS), ...Object.keys(MAIN_ELEMENTS)].filter((el, i, a) => a.indexOf(el) === i && HUD_ELEMENT_FRAME[el] !== undefined).map((el) => { const d = Atlas.element(el), n = d.recipes.filter((r) => r.found).length; return { title: d.name, found: true, hint: `合成过 ${n} / ${d.recipes.length}`, sub: d.intel.length ? `适合：${d.intel.join('、')}` : '看配方、反应和觉醒', fn: () => openElement(this, el) }; });
+    }
     if (tab !== 'research') {
+      const ask = Atlas.on() ? { enemies: openEnemy, reactions: openReaction }[tab] : null;
       return Codex.entries(tab).map((e) => ({
+        fn: ask && (e.found || tab === 'reactions') ? () => ask(this, e.id) : null,
         title: e.found ? e.name : '？？？', hint: e.hint, sub: e.found ? e.sub : null, found: e.found,
         mark: tab === 'routes' ? e.sub : null,
       }));
@@ -93,6 +102,7 @@ export class CodexScene extends Phaser.Scene {
     this.all = this.rowsOf(tab);
     if (tab === 'research') this.progress.setText(`研究等级合计 ${Research.totalLevels()} · 每局按元素造成的有效伤害积累经验`);
     else if (tab === 'book') this.progress.setText(this.all.length ? `收藏了 ${this.all.length} / ${BOOK_MAX} 套 · 点一套看看` : '打完一局，在结算页左上角点「收藏这套」');
+    else if (tab === 'elements') this.progress.setText('点一种元素看配方，也能带去训练场试');
     else {
       const p = Codex.progress(tab);
       this.progress.setText(`已发现 ${p.found} / ${p.total}`);
@@ -157,14 +167,20 @@ export class CodexScene extends Phaser.Scene {
       layer.add(btn);
       this.bookHits.goals.push({ x: cx, y, state });
     });
-    const y1 = top + H - 230;
+    const lend = Atlas.on(), y1 = top + H - 230;
     const use = goldButton(this, cx, y1, w - 160, 84, b.on ? '不再提示' : '下一局照这套提示', { size: 32 });
     tapper(use.setInteractive({ useHandCursor: true }), () => { Book.use(b, !b.on); shut(); this.showTab('book'); toast(this, b.on ? '下一局相关的卡会标 ★，出什么卡不变' : '不提示了'); }, use.bg, 0xf0cd8a);
-    const del = darkButton(this, cx, y1 + 90, 240, 60, '删掉这套', { size: 24, color: 0xff9a8a });
+    if (lend) { // 借去训练场（ES-CODEX-02 试验）
+      const go = darkButton(this, cx - 130, y1 + 90, 240, 60, '借去训练场', { size: 24 });
+      tapper(go.setInteractive({ useHandCursor: true }), () => borrow(this, b), go.bg, 0xf0cd8a);
+      layer.add(go);
+      this.bookHits.lend = go;
+    }
+    const del = darkButton(this, lend ? cx + 130 : cx, y1 + 90, 240, 60, '删掉这套', { size: 24, color: 0xff9a8a });
     tapper(del.setInteractive({ useHandCursor: true }), () => { Book.remove(b); shut(); this.showTab('book'); }, del.bg, 0xff9a8a);
     layer.add([use, del]);
     this.bookHits.use = { x: cx, y: y1 };
-    this.bookHits.del = { x: cx, y: y1 + 90 };
+    this.bookHits.del = { x: lend ? cx + 130 : cx, y: y1 + 90 };
     closeText(this, layer, cx, top + H - 48, () => { shut(); this.showTab('book'); });
   }
 
