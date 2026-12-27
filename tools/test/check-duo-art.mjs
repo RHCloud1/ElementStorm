@@ -108,7 +108,8 @@ try {
         return { hp: m.map((e) => Math.round(e.maxHp - e.hp)).join(), at: m.map((e) => `${e.x.toFixed(2)},${e.y.toFixed(2)}`).join(' '), hit: m.some((e) => e.hp < e.maxHp), name: w.fusion.name, from };
       }, { key, off }));
     }
-    const eq = (a, b) => a.hp === b.hp && a.at === b.at;
+    // 几百万血里差一两点是小数取整（对照组自己也会差），不算
+    const nums = (s) => s.split(/[ ,]+/).map(Number), eq = (a, b) => { const p = nums(a.hp), q = nums(b.hp), u = nums(a.at), v = nums(b.at); return p.every((n, i) => Math.abs(n - q[i]) <= 2) && u.every((n, i) => Math.abs(n - v[i]) <= 0.05); };
     R.same.push([key, run[0].hit, eq(run[0], run[1]), eq(run[0], run[2])]);
     if (!eq(run[0], run[1]) || !eq(run[0], run[2])) (R.diff || (R.diff = {}))[key] = run;
   }

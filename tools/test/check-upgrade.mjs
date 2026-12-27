@@ -126,15 +126,18 @@ try {
   const go = async () => { await open(); const r = await saved(); await title(); await press('Menu', 's.contBtn'); return r; };
   const step = (sec, freeze) => page.evaluate(([sec, freeze]) => { const g = window.__ES.scene.getScene('Game'); g.player.immortal = true; g.spawner.update = () => {}; if (freeze) { g.encounters.update = () => {}; g.pickups.update = () => {}; g.xp.pending = 0; } for (let i = 0; i < sec * 30 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id, active: g.sys.isActive() }; }, [sec, freeze]);
   const near = (a, b) => a && b && a.id === b.id && Math.abs(a.time - b.time) <= 0.3;
+  // 旧局里可能正欠着选择、弹着提示：先收掉，回到正在打的样子
+  R.before = await page.evaluate(() => { const G = window.__ES.scene, g = G.getScene('Game'), up = ['LevelUp', 'ActiveTip', 'Pause'].filter((k) => G.isActive(k)); g.relicPending = 0; g.xp.pending = 0; g.activeTip = null; for (const k of up) G.stop(k); if (g.sys.isPaused()) g.scene.resume(); return up; });
+  await inGame();
   R.play = await step(8.5, true); await page.evaluate(hide); R.playBack = await go(); await inGame();
   A(R.play.active && near(R.play, R.playBack) && R.playBack.stage === 2, `正在打的时候切走 ${JSON.stringify([R.play, R.playBack])}`);
   await step(3.3, true);
-  R.cards = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.xp.pending = 1; for (let i = 0; i < 90 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
+  R.cards = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); let open = false; const f = g.openLevelUp.bind(g); g.openLevelUp = (...a) => { open = true; return f(...a); }; g.xp.pending = 1; for (let i = 0; i < 90 && !open; i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
   await cards(); R.cards.names = await names(); await page.evaluate(hide); R.cardsBack = await go(); await cards(); R.cardsBack.names = await names();
   A(near(R.cards, R.cardsBack) && R.cardsBack.pending === 1 && R.cards.names === R.cardsBack.names, `弹着升级卡切走，回来还是这几张 ${JSON.stringify([R.cards, R.cardsBack])}`);
   await page.screenshot({ path: `${out}/upgrade-cards.png` }); await closeCards(); await inGame();
   await step(3.3, true);
-  R.event = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.encounters.pending = 'altar'; for (let i = 0; i < 30 && g.sys.isActive(); i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
+  R.event = await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.encounters.pending = 'altar'; for (let i = 0; i < 30 && g.encounters.pending; i++) g.step(0, 1000 / 30); return { time: +g.run.time.toFixed(1), id: g.run.id }; });
   await cards(); R.event.names = await names(); await page.evaluate(hide); R.eventBack = await go(); await cards(); R.eventBack.names = await names();
   A(near(R.event, R.eventBack) && R.eventBack.event === 'altar' && R.event.names === R.eventBack.names, `走进祭坛正在选时切走，回来接着选 ${JSON.stringify([R.event, R.eventBack])}`);
   await closeCards(); await inGame();
