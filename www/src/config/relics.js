@@ -40,12 +40,12 @@ export const RELICS = {
   // 改名额的两件（T-121，试验玩法 vows）：只在闯关出、互斥；现在的构筑还凑得齐才出（systems/plan.js）。接着打无尽按无尽的名额
   feast: {
     name: '暴食之口', color: HEX.voidEl, trial: 'vows',
-    desc: '这一关能融合 3 组，但不能觉醒',
+    desc: '能融合 3 组，但不能觉醒',
     caps: { fusions: 3, specs: 0 },
   },
   vow: {
     name: '独行誓约', color: HEX.earth, trial: 'vows',
-    desc: '这一关能觉醒 4 个，多一个技能格，但只能融合 1 组',
+    desc: '能觉醒 4 个、多一格，只融合 1 组',
     caps: { fusions: 1, specs: 4, slots: 5 }, // 多一格：主角被融合用掉时成品要占一格，再放四个觉醒正好 5 格，不多这一格凑不齐
   },
 };

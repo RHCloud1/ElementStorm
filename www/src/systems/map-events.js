@@ -91,8 +91,8 @@ export class MapEvents {
   }
 
   task(el, { count, goal }) {
-    const n = elOf(el).name, also = el === 'ice' ? '，拦下子弹也算' : el === 'earth' ? '，截停突进也算' : '';
-    return count ? `用${n}打中 ${goal} 只不同的怪${also}` : `打死 ${goal} 只被${n}打过的怪`;
+    const n = elOf(el).name, also = el === 'ice' ? '拦弹' : el === 'earth' ? '截冲' : '';
+    return count ? (also ? `打中不同的怪或${also}，共 ${goal} 次` : `用${n}打中 ${goal} 只不同的怪`) : `打死 ${goal} 只被${n}打过的怪`;
   }
 
   begin(el, g) {
@@ -160,7 +160,7 @@ export class MapEvents {
     const gs = this.gs, cards = [], a = this.price(MERCHANT.reroll), b = this.price(MERCHANT.relic);
     if (a) cards.push({ kind: 'event', id: 'reroll', level: 0, isNew: false, name: '买一次刷新', desc: `升级时可以多刷新一次选项\n${a.text}`, color: MAP_EVENTS.merchant.color, icon: '刷' });
     const [relic] = b ? gs.relics.offer(1) : [];
-    if (relic) cards.push({ kind: 'event', id: 'relic', relic: relic.id, level: 0, isNew: false, name: `买遗物 · ${relic.name}`, desc: `${relic.desc}\n${b.text}`, color: relic.color, icon: relic.icon });
+    if (relic) cards.push({ kind: 'event', id: 'relic', relic: relic.id, level: 0, isNew: false, name: `买遗物 · ${relic.name}`, desc: `${b.text}\n${relic.desc}`, color: relic.color, icon: relic.icon });
     return {
       title: '流动商人', subtitle: cards.length ? '只收生命，不买就走' : '剩下的生命太少，商人不肯卖', cards: [...cards, leave],
       pick: (c) => {

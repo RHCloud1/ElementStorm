@@ -160,7 +160,7 @@ export class DebugScene extends Phaser.Scene {
     const seals = this.gs.training.seals;
     Object.entries(SEALS).forEach(([el, c], i) => {
       const ok = DEBUG_PANEL || Research.level(el) >= SEAL.study;
-      this.btn(476 + i * 94, y, 88, 40, c.name, { color: ok ? elOf(el).color : 0x55618a, on: seals.has(el) }, () => { if (ok) { if (seals.has(el)) seals.delete(el); else seals.add(el); } }, '18px');
+      this.btn(474 + i * 88, y, 82, 40, c.name, { color: ok ? elOf(el).color : 0x55618a, on: seals.has(el) }, () => { if (ok) { if (seals.has(el)) seals.delete(el); else seals.add(el); } }, '17px');
     });
   }
 

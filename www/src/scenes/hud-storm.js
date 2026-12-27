@@ -60,6 +60,7 @@ export class StormGauge {
   update(dt) {
     const s = this.hud.gs && this.hud.gs.storm, on = !!s && s.on && s.state !== 'off';
     if (this.box.visible !== on) this.box.setVisible(on);
+    if (this.hud.resText && this.hud.resText.visible === on) this.hud.resText.setVisible(!on); // 左边那行共鸣和量表挤在一起：有量表就收起来，点量表能看全
     if (!on) { if (this.tip.visible) this.tip.setVisible(false); return; }
     if (this.tip.visible && (this.tipT -= dt) <= 0) this.tip.setVisible(false);
     const a = s.act, o = s.eye, l = a || o ? null : s.target();
