@@ -388,6 +388,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas |
 | `shift` 无尽轮换 | `config/endless.js SHIFT`、`systems/endless-shift.js`、`config/intel.js shiftSeg`、`spawner.force` | check-shift |
 | `hall` 圣所展陈 | `systems/hall.js`、`scenes/HallScene.js` | check-hall |
+| `fall` 倒下与复活 | `systems/fall.js`、`entities/player.js fatal`（最后一下是谁、从哪儿来） | check-fall |
+| `sets` 天赋预设 | `systems/talents.js Presets`、`config/talents.js TALENT_SETS` | check-talent-sets |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |
 | `replay` 复盘 | `systems/replay.js`（每 30 秒一段）、`scenes/replay-view.js` | check-replay |
 | `week` 每周风暴 | `config/weekly.js`、`systems/weekly.js`、`scenes/text-entry.js`（打一行字的网页表单） | check-weekly |
@@ -398,7 +400,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 首领要改打法就写一个 driver：简单的照 `systems/boss-moves.js` 继承 `Moves`，写一张时间表 `steps` 就行，`bosses.driver` 在的时候原来的出招不走；手工摆首领的测试要设 `bosses.bossId`，不然 HUD 会报错。
 - 局外的回血倍率用 `player.healMul`，持续掉血用 `player.bleed(数, 来源名)`，不要直接改 `hp`。
 - 研究奖励：没做的写 `made: false`，做好了改成 `true`，等级早就到了的存档下次进主界面自动补一次。别先写「已解锁」。
-- 挨打来源：`player.takeDamage(数, 种类, 来源名)`，第三个参数给结算说明用，新加伤害来源时带上。
+- 挨打来源：`player.takeDamage(数, 种类, 来源名, 打人的东西)`。第三个给结算说明用；第四个给倒下定格画来路用：子弹带 `x y vx vy`，圈带 `x y r`，怪直接传怪。新加伤害来源时都带上。
 - 写这类测试用 `tools/test/lib/sandbox.js`：开一局停住，`T.go(秒)` 按固定步长走，`T.learn / fuse / wake / mob` 摆局面。主角坐标是只读的，要用 `p.sprite.setPosition`；离主角太远的怪会被挪回来，地块要先挪到身边再摆怪。
 - `page.evaluate` 只带回数字、文字、真假。箭头函数直接写 `scene.resume()` 会把整个场景带回来，测试进程内存会爆。
 - **同种子整局记录**（T-108）：`gh workflow run balance.yml --ref 分支 -f groups=record -f seeds=10 -f seconds=20 -f ids="flame.1+4@els=wind@trial=grow@side=a"`，一个 id 一个任务。选项见 `tools/test/record-run.mjs` 文件头。只用来前后比，机器人打得比人差。
