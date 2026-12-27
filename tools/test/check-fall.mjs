@@ -40,7 +40,7 @@ try {
   });
   A(R.rise.ok && R.rise.before === 2 && R.rise.after === 0 && R.rise.wiped === 2 && R.rise.zoom === 1 && R.rise.parts === 0 && R.rise.side && R.rise.quiet === 1.6 && R.rise.hp && R.rise.invuln === 2, `复活 ${JSON.stringify(R.rise)}`);
   R.hold = await page.evaluate(async () => {
-    const { T } = window, { g, p } = T, { ENEMIES } = await import('./src/config/enemies.js'), id = Object.keys(ENEMIES).find((k) => ENEMIES[k].behavior && ENEMIES[k].behavior.type === 'shooter'); if (!id) return { id: null, types: [...new Set(Object.values(ENEMIES).map((d) => d.behavior && d.behavior.type))] };
+    const { T } = window, { g, p } = T, { ENEMIES } = await import('./src/config/enemies.js'), id = Object.keys(ENEMIES).find((k) => ENEMIES[k].behavior && ENEMIES[k].behavior.type === 'ranged'); if (!id) return { id: null, types: [...new Set(Object.values(ENEMIES).map((d) => d.behavior && d.behavior.type))] };
     g.enemies.releaseAll(); const e = T.mob(-260, 0, { type: id }); e.bT = 0; let first = -1; for (let i = 0; i < 60 * 5 && first < 0; i++) { p.invuln = 9; e.bT = Math.min(e.bT, 0); T.go(1 / 60); if (g.behaviors.shots.some((s) => s.life > 0)) first = i / 60; } return { id, first, way: g.fall.way === null, art: g.fall.art === null };
   });
   A(R.hold.id && R.hold.first >= 1.5 && R.hold.first < 2.6, `敌弹停一会儿 ${JSON.stringify(R.hold)}`);

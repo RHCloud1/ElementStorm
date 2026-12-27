@@ -204,7 +204,7 @@ export class Player {
     if (last && last.from === from && at - last.t < 1) last.n += n; else this.hurtLog.push({ t: at, n, kind: 'other', from }); // 一秒并成一条，别把别的来源挤掉
     if (this.hurtLog.length > 40) this.hurtLog.shift();
     this.hp -= n;
-    if (this.hp <= 0) { this.hp = 0; this.alive = false; }
+    if (this.hp <= 0) { this.hp = 0; this.alive = false; this.fatal = { kind: 'other', from, at: null }; }
   }
 
   // 复活（P4 复活币用）
