@@ -2,7 +2,7 @@
 // 第 1、4、6 关的基线都从这里出，后面改节奏、特效、风暴都拿同一批种子比。逐局 digest 相同 = 真的同一局。
 // 用法（GitHub Actions balance.yml，groups=record，seconds 不用）：node record-run.mjs [url] [outDir] [seeds=5 或 11-20] [spec]
 //   spec = 起始技能[.1+4+6 关] 后面加 @：@els=ice+earth 只学这些元素（@els=none 纯系） @trial=pace+storm 打开试验 @grow=2 研修级数 @limit=120 只打这么久 @immortal=1 打不死
-//          @shots=60+390 这几秒截图 @solo=1 独立无尽 @char=角色 @norec=1 不记录 @base=1 风暴充能不算本系补偿 @pace=gap7+up1.4+down0.9 改开场节奏的数（config/game.js PACE） @side=a|b|m 成品成长偏哪边 @deep=0 不拿觉醒的深化
+//          @shots=60+390 这几秒截图 @solo=1 独立无尽 @char=角色 @norec=1 不记录 @base=1 风暴充能不算本系补偿 @pace=gap7+up1.4+down0.9 改开场节奏的数（config/game.js PACE） @fuse=1 融合出来以前不拿觉醒 @side=a|b|m 成品成长偏哪边 @deep=0 不拿觉醒的深化
 //   → record-<spec>.json（每局全部数据）、record-<spec>.md（汇总）、截图
 /**
  * @module M10
@@ -36,7 +36,7 @@ await Promise.all([0, 1, 2, 3].map(async () => {
   while (jobs.length) {
     const j = jobs.shift();
     const r = await playRun(browser, url, {
-      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, stormBase: !!T.base, side: T.side, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
+      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
       record: !T.norec, render: !T.norender, mortal: !T.immortal, shots: T.shots && j.seed === S0 ? T.shots.split('+').map(Number) : [],
     }).catch((e) => ({ ...j, main, result: '出错', errors: [String(e.stack || e)] }));
     for (const [at, data] of r.shots || []) fs.writeFileSync(`${out}/record-${spec}-s${j.stage}-${at}.png`, Buffer.from(data.split(',')[1], 'base64'));
@@ -62,6 +62,7 @@ for (const stage of stages) {
   row('结果', ['通关', '死亡', '到点'].map((k) => `${k} ${L.filter((r) => r.result === k).length}`).join('，'));
   for (const [k, name] of [['kill', '首杀（秒）'], ['choice', '第一次有效选择'], ['awaken', '第一次觉醒'], ['fusion', '第一次融合'], ['lastSkill', '最后一张技能卡'], ['lastChoice', '最后一次有效选择'], ['boss', '关底首领出场'], ['bossDead', '关底首领打死']]) row(name, span(L.map((r) => r.first[k]), n));
   row('结束等级 / 击杀', `${span(L.map((r) => r.level), n)} / ${span(L.map((r) => r.kills), n)}`);
+  if (L.some((r) => r.pops.some((x) => x.pick === 'grow'))) row('成品成长 / 觉醒深化拿了几次', span(L.map((r) => r.pops.filter((x) => x.pick === 'grow').length), n));
   row('剩下没用的技能点', span(L.map((r) => r.stats.points), n));
   const la = L.filter((r) => r.stats.land);
   if (la.length) row('地块：放几处 / 点着 / 蔓延 / 烧到几次 / 导电 / 电到几只 / 结冰', ['n', 'ignites', 'spreads', 'burnHits', 'shocks', 'shocked', 'freezes'].map((k) => span(la.map((r) => r.stats.land[k] || 0), n)).join(' / '));
