@@ -61,7 +61,7 @@ async function start(o) {
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   Save.data.trials = o.trials || [];
   if (o.pace) Object.assign((await import('./src/config/game.js')).PACE, o.pace); // 试不同的开场节奏
-  if (o.calm) (await import('./src/config/fusions.js')).PAIRS.find((p) => p.result === 'vacuum').mods.pullCalm = 1; // 原版真空射线贴身不吸（对照用）
+  if (o.calm === false) delete (await import('./src/config/fusions.js')).PAIRS.find((p) => p.result === 'vacuum').mods.pullCalm; // 真空射线照 v0.1.20 那样贴身也吸（对照用）
   if (o.stage > 1) { Save.data.unlocked = o.stage; for (let n = 1; n < o.stage; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; }
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
