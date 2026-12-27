@@ -2,7 +2,8 @@
 //   - 去哪刷：九种元素都有去处；锁着 / 没能量 / 免费写得对；次数和定向的记录一致；看的时候不写存档；点一关只定位，回来还在原来的筛选和页
 //   - 战后只看一枚：先定向，再是第一次拿到的紫色以上；分解掉的不拿出来；满仓放待领取；同一次结算只弹一次；杀进程不丢
 //   - 换装前：同元素互斥、伤害到顶、主角不是它，三种情况数对得上；看不写档；换完下一局的真实数字和预告一样
-//   - 两套搭配：编号不变就认得；缺了哪枚说清楚；批量分解拆不到；从搭配里拿掉要点两次；关掉试验和原来一样
+//   - 两套搭配：编号不变就认得；缺了哪枚说清楚；批量分解拆不到；从搭配里拿掉要点两次
+//   - 搭配里的核心一直受保护（T-147）：推荐试玩、原版规则、手动关、重启、恢复设置都一样；批量候选、预览、直接传编号都拆不到，碎片不变
 //   - 分解以后够不够重洗：和价格同一份；刻印发现过就一直在
 //   - 无尽结算：到了哪一档、下一档还差多久、给什么
 /**
@@ -178,14 +179,14 @@ try {
     o.guard = N.guard(N.get(id[0])); o.junk = N.junk().some((r) => r.id === id[0]); o.scrap = N.scrap([id[0]]); o.still = !!N.get(id[0]);
     o.wear = K.wear(0); o.now = N.data().on.join() === id.slice(0, 3).join(); o.count = N.data().list.length;
     N.data().list.reverse(); o.order = K.look(0).have.map((r) => r.id).join() === id.slice(0, 3).join(); // 按编号认，不按位置
-    X.Save.data.trials = []; o.off = N.guard(N.get(id[4])); X.Save.data.trials = ['loot'];
+    X.Save.data.trials = []; o.off = N.guard(N.get(id[0])); X.Save.data.trials = ['loot'];
     K.wear(1); o.rel = K.release(id[1]); o.free = N.guard(N.get(id[1])); N.scrap([id[1]]); o.left = K.look(0).have.length;
     N.data().list = N.data().list.filter((r) => r.id !== id[0]); const m = K.look(0); o.miss = [m.have.map((r) => r.id).join() === `${id[2]}`, m.missing.map((x) => `${x.el}${x.q}`).join(), m.on]; o.wearMiss = K.wear(0); o.nowMiss = N.data().on.join() === `${id[2]}`; o.nofill = N.data().on.length;
     const keep = JSON.stringify(X.Save.data.runes); X.Save.flush(); o.keep = keep; return o;
   });
   const K = R.kits;
   A(K.empty === false && K.old === null && K.save && K.disk && K.names[0] === '快 刷 一二三四' && K.names[1] === '' && K.names[2] === 8 && K.rename.join() === 'true,false,快刷' && K.on.join() === 'false,true' && K.third === false, `存、改名、只有两套 ${JSON.stringify(K)}`);
-  A(K.guard === 'set' && !K.junk && K.scrap === 0 && K.still && K.wear && K.now && K.count === 5 && K.order && K.off === null, `搭配里的拆不掉、不复制、按编号认；关掉试验照原来 ${JSON.stringify(K)}`);
+  A(K.guard === 'set' && !K.junk && K.scrap === 0 && K.still && K.wear && K.now && K.count === 5 && K.order && K.off === 'set', `搭配里的拆不掉、不复制、按编号认；关掉试验也一样 ${JSON.stringify(K)}`);
   A(K.rel === 1 && K.free === null && K.left === 2 && K.miss[0] && K.miss[1] === 'fire1' && !K.miss[2] && K.wearMiss && K.nowMiss && K.nofill === 1, `少了哪枚说得出，不自己找一枚顶上 ${JSON.stringify(K)}`);
   await page.reload(); await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 60000 }); await boot(); R.again = await js(() => { const k = window.X.L.Kits; return [k.get(0).name, k.look(0).missing.length, k.look(1).have.length]; }); A(R.again.join() === '快刷,1,3', `重新打开还在 ${R.again}`);
   // 点一遍：换上（缺件）、存成现在的要点两次、从搭配里拿掉要点两次
@@ -199,6 +200,37 @@ try {
   await js(() => window.__esBack()); await page.waitForTimeout(250);
   await js(() => { const s = window.__ES.scene.getScene('Rune'); window.X.Runes.off(1); s.render(); s.open(window.X.Runes.get(1)); }); await tap("sc('Rune').detail.scrap"); R.rel = [await js(() => window.X.L.Kits.using(1).length)]; await tap("sc('Rune').detail.scrap"); R.rel.push(await js(() => [window.X.L.Kits.using(1).length, !!window.X.Runes.get(1)].join())); A(R.rel.join('|') === '1|0,true', `从搭配拿掉要点两次，核心还在 ${JSON.stringify(R.rel)}`);
   await shot('loot-detail', 300);
+
+  // ---- 换了试玩配置，搭配里的核心也拆不掉（T-147）----
+  // 账：每种关法都试一遍，旧的候选列表直接传进去也不行
+  R.safe = await js(async () => {
+    const { X } = window, N = X.Runes, K = X.L.Kits, { Trials } = await import('./src/systems/trials.js'), o = { bad: [] }; X.reset(9, ['loot']); X.Save.data.trialsBefore = null;
+    const a = X.add('fire', 1, [['hp', 1]]), b = X.add('ice', 1, [['hp', 1]]), free = X.add('earth', 1, [['hp', 1]]); N.equip(a); N.equip(b); K.save(0); N.off(b); K.save(1); N.off(a);
+    const old = [a, b], sh = () => JSON.stringify(X.Save.data.shards), look = (tag) => { const s0 = sh(), junk = N.junk().map((r) => r.id), pre = N.preview(old), got = N.scrap(old); if (N.guard(N.get(a)) !== 'set' || N.guard(N.get(b)) !== 'set' || junk.join() !== `${free}` || pre.list.length || Object.keys(pre.got).length || got || !N.get(a) || !N.get(b) || sh() !== s0) o.bad.push([tag, junk, pre.list.length, got]); };
+    look('开着'); Trials.use('pick'); look('推荐试玩'); Trials.use('plain'); look('原版规则'); Trials.restore(); look('恢复设置'); Trials.toggle('loot'); look('手动关'); o.kits = [K.look(0).have.length, K.look(1).have.length].join(); X.Save.flush(); return o;
+  });
+  A(!R.safe.bad.length && R.safe.kits === '2,1', `换哪种配置都拆不掉，搭配也不清空 ${JSON.stringify(R.safe)}`);
+  await page.reload(); await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 60000 }); await boot();
+  R.safe2 = await js(() => {
+    const { X } = window, N = X.Runes, K = X.L.Kits, o = {}; o.loot = X.L.lootOn(); o.boot = [N.guard(N.get(1)), N.guard(N.get(2)), N.scrap([1, 2])].join();
+    K.drop(1); o.one = N.guard(N.get(1)); K.drop(0); o.none = [N.guard(N.get(1)), N.guard(N.get(2))].join(); // 两套都用着：删一套还护着，都删了才放开
+    N.equip(1); o.on = N.guard(N.get(1)); N.off(1); N.lock(1); o.lock = N.guard(N.get(1)); N.lock(1); o.free = N.scrap([1]);
+    N.data().kits = undefined; o.old = [N.guard(N.get(2)), N.junk().length].join(); N.data().kits = [null, { name: '坏' }]; o.odd = N.guard(N.get(2)); return o;
+  });
+  const Z = R.safe2;
+  A(!Z.loot && Z.boot === 'set,set,0' && Z.one === 'set' && Z.none === ',' && Z.on === 'on' && Z.lock === 'lock' && Z.free === 5 && Z.old === ',2' && Z.odd === null, `重开还护着；最后一套拿掉以后照原来的规则；旧档不变 ${JSON.stringify(Z)}`);
+  // 点一遍：设置里换成推荐试玩 → 批量分解 → 恢复我的 → 穿回同一枚
+  await js(() => { const { X } = window; X.reset(9, ['loot']); X.Save.data.trialsBefore = null; X.add('fire', 1, [['hp', 1]]); X.add('earth', 1, [['hp', 1]]); X.Runes.equip(1); X.L.Kits.save(0); X.Runes.off(1); X.Save.flush(); });
+  const swapTo = async (k) => {
+    await go('Menu'); await js(() => { const m = window.__ES.scene.getScene('Menu'); if (m.closeTitle) m.closeTitle(); m.openSettings(); });
+    const up = () => wait(() => { const l = window.__ES.scene.getScene('Menu').settingsLayer; return l && l.alpha === 1; }); await up(); await tap("sc('Menu').trialsBtn"); await wait((k) => { const s = window.__ES.scene.getScene('Menu'); return s.trialSets && s.trialSets[k] && s.trialSets[k].active && s.settingsLayer && s.settingsLayer.alpha === 1; }, k);
+    await tap(`sc('Menu').trialSets.${k}`); await wait(() => { const b = window.__ES.scene.getScene('Menu').trialYes; return b && b.active; }); await tap("sc('Menu').trialYes"); await wait(() => !window.__ES.scene.getScene('Menu').trialYes.active);
+  };
+  await swapTo('pick'); await go('Rune', { stage: 1 }); R.road = [await js(() => window.X.L.lootOn())];
+  await tap("sc('Rune').junkBtn"); await shot('loot-safe', 350); R.road.push(await js(() => window.__ES.scene.getScene('Rune').tidy.plan.list.map((r) => r.id).join())); await tap("sc('Rune').tidy.go");
+  R.road.push(await js(() => { const { X } = window; return [!!X.Runes.get(1), !!X.Runes.get(2), X.Save.shards('fire'), X.Save.shards('earth')].join(); }));
+  await swapTo('mine'); await go('Rune', { stage: 1 }); await tap("sc('Rune').lootBtns.kits"); await tap("sc('Rune').lootBox.slots[0].wear"); await tap("sc('Rune').lootBox.sub.main"); R.road.push(await js(() => [window.X.L.lootOn(), window.X.Runes.data().on.join()].join()));
+  A(R.road.join('|') === 'false|2|true,false,0,5|true,1', `真的点一遍：只拆了没人用的那枚，恢复后穿回同一枚 ${JSON.stringify(R.road)}`);
 
   // ---- 分解以后 ----
   R.scrap = await js(() => {
