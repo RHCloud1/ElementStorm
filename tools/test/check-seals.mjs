@@ -82,7 +82,7 @@ try {
   await S.start(['seal'], { stage: 3, main: 'orbit' });
   R.step = await page.evaluate(() => {
     const { T } = window, { g, p } = T, a = g.actives, o = {}; g.weapons.update = () => {}; T.w.owned.get('orbit').level = 5;
-    const go = (seal) => { g.enemies.releaseAll(); g.run.runes.forEach((r) => { r.seal = seal; }); const n = T.mob(150, 0), hard = T.mob(150, 60, { type: 'beetle' }), el = T.mob(150, -60, { elite: true }), far = T.mob(-250, 0); T.go(1 / 60); a.cd = 0; a.trigger(); T.go(0.1); const ice = [n, hard, el, far].map((e) => e.frozen > 0).join(), sn = [n, hard, el, far].map((e) => e.serial); p.sprite.setPosition(p.x + 150, p.y); T.go(0.05); const dead = [n, hard, el, far].map((e, i) => e.dead || e.serial !== sn[i]).join(); p.sprite.setPosition(p.x - 150, p.y); T.go(4); return { ice, dead, el: el.dead }; };
+    const go = (seal) => { g.enemies.releaseAll(); g.run.runes.forEach((r) => { r.seal = seal; }); const n = T.mob(150, 0), hard = T.mob(150, 38, { type: 'beetle' }), el = T.mob(150, -38, { elite: true }), far = T.mob(-250, 0); T.go(1 / 60); a.cd = 0; a.trigger(); T.go(0.1); const ice = [n, hard, el, far].map((e) => e.frozen > 0).join(), sn = [n, hard, el, far].map((e) => e.serial); p.sprite.setPosition(p.x + 150, p.y); T.go(0.05); const dead = [n, hard, el, far].map((e, i) => e.dead || e.serial !== sn[i]).join(); p.sprite.setPosition(p.x - 150, p.y); T.go(4); return { ice, dead, el: el.dead }; };
     o.on = go(1); o.off = go(0); return o;
   });
   { const o = R.step; A(o.on.ice === 'true,true,true,true' && o.on.dead === 'true,true,false,false' && !o.on.el && o.off.dead === 'false,false,false,false', `踏霜 ${JSON.stringify(o)}`); }
