@@ -38,8 +38,9 @@ try {
   { const o = R.chain, [n1, , hits, hurt] = o.after1.split(',').map(Number); A(n1 === 1 && hits === 3 && hurt === 3 && o.same === 1 && o.after2 === '2,1,0' && o.wait && o.made === 1 && /^传导 → 融化 → 扩散　多打中 \d+ 只$/.test(o.text) && o.charge === 3 && o.gain === 3, `接上 ${JSON.stringify(o)}`);
     A(o.quiet === 1 && o.again === 2 && o.late === 1 && o.far === 1 && o.gone === 0 && o.rng, `限频、断开 ${JSON.stringify(o)}`); }
   // 画面
-  await page.evaluate(() => { const { T } = window, { g } = T, L = g.links; g.enemies.releaseAll(); T.tick(8); const a = T.mob(-170, -150), b = T.mob(20, -210), c = T.mob(190, -110); T.go(1 / 60); L.react({ e: a, id: 'conduct' }); L.react({ e: b, id: 'melt' }); L.hits = 6; L.react({ e: c, id: 'swirl' }); T.tick(0.2); L.update = () => {}; g.scene.resume(); });
-  await S.shot('links', 300);
+  await page.evaluate(() => { const { T } = window, { g } = T, L = g.links; g.enemies.releaseAll(); T.tick(8); const a = T.mob(-170, -150), b = T.mob(20, -210), c = T.mob(190, -110); T.go(1 / 60); L.react({ e: a, id: 'conduct' }); L.react({ e: b, id: 'melt' }); L.hits = 6; L.react({ e: c, id: 'swirl' }); T.tick(0.2); const s = g.children.list.filter((o) => o.type === 'Text' && /多打中 6 只/.test(o.text)).pop(); window.__edge = s ? Math.abs(s.x - T.p.x) + s.width / 2 : -1; const b = window.__ES.scene.getScene('Hud').banner; if (b) b.setVisible(false); L.update = () => {}; g.scene.resume(); });
+  R.edge = await page.evaluate(() => Math.round(window.__edge)); A(R.edge > 0 && R.edge <= 350, `字在屏幕里 ${R.edge}`);
+  await S.shot('links', 120);
 
   // 打开和没打开：同样的几下，伤害、随机数一模一样
   const same = async (trials) => { await S.start(trials, { stage: 3, main: 'flame', seed: 5 }); await prep(); return page.evaluate(() => {

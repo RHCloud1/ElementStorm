@@ -12,7 +12,7 @@
  */
 import { LINKS } from '../config/links.js';
 import { REACTIONS } from '../config/elements.js';
-import { DEPTH, FONT } from '../config/game.js';
+import { DEPTH, FONT, GAME_WIDTH } from '../config/game.js';
 import { Trials } from './trials.js';
 import { Sound } from './sound.js';
 
@@ -58,6 +58,8 @@ export class Links {
     Sound.play('link');
     if (gs.storm) gs.storm.gain('link', LINKS.charge);
     const s = gs.add.text(w.x, w.y - 74, this.stats.last, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#fff3c8' }).setOrigin(0.5).setStroke('#0a1022', 5).setDepth(DEPTH.damageText);
+    const edge = GAME_WIDTH / 2 - s.width / 2 - 14, px = gs.player.x; // 靠边的怪：字往里收，别伸出屏幕
+    s.x = Math.max(px - edge, Math.min(px + edge, s.x));
     gs.tweens.add({ targets: s, y: s.y - 26, alpha: { from: 1, to: 0 }, delay: 500, duration: 900, onComplete: () => s.destroy() });
   }
 
