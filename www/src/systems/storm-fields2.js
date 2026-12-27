@@ -138,7 +138,8 @@ export const FIELDS2 = {
         asStorm(A, a, (st) => st.wet(e, c.wet));
         a.src.hit(e, c.damage, e.x - ux * 50, e.y - uy * 50, c.push, {});
       }
-      if (!w.linked && s.pools.some((o) => (o.x - w.x) * ux + (o.y - w.y) * uy <= w.d)) this.link(A, a, w);
+      // 浪头推到前面的水洼才连上（身后的水洼不算碰到；脚下那一处算）
+      if (!w.linked && s.pools.some((o) => { const d = (o.x - w.x) * ux + (o.y - w.y) * uy; return d > -45 && d <= w.d; })) this.link(A, a, w);
       if (w.d > 950) s.wave = null;
     },
     link(A, a, w) {

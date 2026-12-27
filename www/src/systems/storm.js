@@ -18,7 +18,8 @@
  * @evidence pending
  * @completed pending
  */
-import { STORM, STORMS } from '../config/storm.js';
+import { STORM, STORMS, stormOf } from '../config/storm.js';
+import { Research } from './research.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { WEAPONS } from '../config/weapons.js';
 import { elementOfSkill } from '../config/fusions.js';
@@ -64,6 +65,7 @@ export class Storm {
     // 记录（战报、测试读取）：opened 第几秒开始充能 / full 每次充满 / starts 每场 / missed 没走进去几次 / gains 各项来源加了多少
     this.log = { opened: null, ready: null, full: [], starts: [], missed: 0, gains: {}, peakShots: 0 };
     this.mark = null;
+    this.alts = this.on && Trials.on(gs.run, 'study') ? Research.alts() : {}; // 研究 Lv6 的变体：开局定下，这一局不变
     this.once = false;        // 训练场：只刮点出来的那一场，不充能
     this.art = this.on ? new StormArt(gs) : null;
     if (!this.on) return;
@@ -83,6 +85,9 @@ export class Storm {
   mine(src) { return !!src && src.startsWith(TAG); }
 
   get main() { return elementOfSkill(WEAPONS[this.gs.mainWeapon]); }
+
+  // 这一局这种元素的风暴是哪一个样子（名字、说明、数值）
+  cfg(el) { return stormOf(el, this.alts[el]); }
 
   // 领先的元素：{ el, n } 或 null
   lead() {
@@ -239,7 +244,7 @@ export class Storm {
     const at = this.spot();
     this.eye = { ...at, el, tier, lv: STORM.strong.filter((n) => tier >= n).length, lock: this.strength(tier), life: STORM.eyeLife };
     this.state = 'eye';
-    this.say(`${STORMS[el].name}风眼出现：${STORMS[el].tip}`);
+    this.say(`${this.cfg(el).name}风眼出现：${this.cfg(el).tip}`);
     Sound.play('open');
     return this.eye;
   }
@@ -268,7 +273,7 @@ export class Storm {
   }
 
   begin(o, left) {
-    const cfg = STORMS[o.el], dur = STORM.dur[o.tier >= STORM.long ? 1 : 0];
+    const cfg = this.cfg(o.el), dur = STORM.dur[o.tier >= STORM.long ? 1 : 0];
     this.state = 'active';
     this.act = { el: o.el, tier: o.tier, lv: o.lv, lock: o.lock, dur, left: left ?? dur, fresh: left === undefined, cfg, def: FIELDS[o.el], s: { t: 0 }, src: new StormSource(this.gs.weapons.ctx, cfg, o.lock) };
     if (left === undefined) {
@@ -326,6 +331,7 @@ export class Storm {
       eye: o ? rel(o) : null,
       act: a ? { el: a.el, tier: a.tier, lv: a.lv, lock: a.lock, left: a.left, s: a.def.save ? a.def.save(a, p) : null } : null,
       log: { ...this.log, gains: { ...this.log.gains } },
+      alts: Object.keys(this.alts).length ? this.alts : undefined, // 这一局用的变体
       second: null, // 次元素（风暴 C）：以后用
     };
   }
@@ -334,6 +340,7 @@ export class Storm {
     if (!this.on || !s) return;
     this.charge = Math.min(STORM.need, Math.max(0, +s.charge || 0));
     this.gave = !!s.gave;
+    this.alts = s.alts || {};
     if (s.log) this.log = { ...this.log, ...s.log };
     this.state = s.state === 'off' ? 'off' : 'charge';
     this.remark();

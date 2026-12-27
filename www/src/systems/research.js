@@ -13,7 +13,7 @@
  * @completed pending
  */
 import { Save } from './save.js';
-import { RESEARCH_ELEMENTS, RESEARCH_XP, RESEARCH_UNLOCKS, RESEARCH_GIFTS } from '../config/research.js';
+import { RESEARCH_ELEMENTS, RESEARCH_XP, RESEARCH_UNLOCKS, RESEARCH_GIFTS, TITLES } from '../config/research.js';
 import { Trials } from './trials.js';
 import { setRouteUnlock } from '../config/mains.js';
 
@@ -78,6 +78,28 @@ export const Research = {
     }
     if (out.length) Save.markDirty();
     return out;
+  },
+  // Lv6 风暴变体：{ 元素: true } 用变体的那几种（等级够的才算）；Lv9 称号：戴着的那个，没戴 = null
+  alts() {
+    const a = this.data().alt || {};
+    return Object.fromEntries(RESEARCH_ELEMENTS.filter((el) => a[el] && this.level(el) >= 6).map((el) => [el, true]));
+  },
+  setAlt(el, on) {
+    if (this.level(el) < 6) return false;
+    const d = this.data();
+    (d.alt || (d.alt = {}))[el] = on ? 1 : 0;
+    Save.markDirty();
+    return true;
+  },
+  title() {
+    const el = this.data().title;
+    return Trials.picked().includes('study') && TITLES[el] && this.level(el) >= 9 ? { el, text: TITLES[el] } : null;
+  },
+  setTitle(el) {
+    if (el && this.level(el) < 9) return false;
+    this.data().title = el || null;
+    Save.markDirty();
+    return true;
   },
   // 这件遗物现在能不能出：不是研究奖励的不管；是的话看等级（等级只涨不跌，不用先登记）
   relicOpen(id) {

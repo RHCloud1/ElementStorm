@@ -67,3 +67,18 @@ export const STORMS = {
     n: 3, tick: 0.25, damage: 24, ramp: 2.5, rampT: 3, hop: 0.35, bare: [0.15, 0.2, 0.25], boss: 0.5,
   },
 };
+
+// 风暴变体（研究 Lv6，试验 study；设计 V3.1 第 12 / 16 章「变体」没给数，这一版是 Claude 拟的，REVIEW）：只换打法，总伤害差不多。
+// 没写的数沿用上面那种；一种元素只能用一个样子，开局时定下，图鉴「研究」里换。
+export const STORM_ALTS = {
+  thunder: { name: '重雷', tip: '落雷少，每道更粗更疼，专打厚的', every: 0.75, n: [2, 2, 3], damage: 180, R: 100 },
+  ice: { name: '厚霜', tip: '霜线来得慢，宽一倍，一扫一大片', every: 1.6, warn: 0.5, w: 90, damage: 90 },
+  void: { name: '近日', tip: '黑日小一圈、收得更紧，中间更疼', away: 200, R: [290, 310, 330], pull: [240, 260, 280], damage: 19 },
+  fire: { name: '定火', tip: '火道不换地方，把怪引进去烧', every: 60, damage: 34, boomR: 96 },
+  water: { name: '深潭', tip: '水洼少但大一圈，浪一到里面挨得更重', pools: [2, 2, 3], R: 145, share: 0.65 },
+  wind: { name: '顺风', tip: '风小一半，状态往下风口带得更多更远', drift: [40, 48, 55], shot: 40, carries: [10, 14, 18], reach: 260 },
+  earth: { name: '断崖', tip: '岩脊短，每段更疼、晕得更久', seg: [3, 3, 4], damage: 135, stun: 0.8 },
+  poison: { name: '沼心', tip: '毒源少，更大、留得更久', most: [4, 5, 6], R: 100, life: 8, damage: 22 },
+  light: { name: '聚光', tip: '三束并成一束，盯着一只打到底', n: 1, damage: 58, bare: [0.3, 0.4, 0.5] },
+};
+export const stormOf = (el, alt) => (alt && STORM_ALTS[el] ? { ...STORMS[el], ...STORM_ALTS[el] } : STORMS[el]);

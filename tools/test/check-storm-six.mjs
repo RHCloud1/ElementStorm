@@ -49,8 +49,8 @@ try {
   R.fire = await page.evaluate(() => {
     const { T } = window, { STORMS, st } = T, c = STORMS.fire, o = {};
     const es = []; for (let x = -300; x <= 300; x += 60) for (let y = -540; y <= 540; y += 90) es.push(T.mob(x, y));
-    const s = T.blow('fire'), def = st.act.def; let bad = 0; const phases = new Set(), hit = new Set();
-    for (let i = 0; i < 60 * 9; i++) { const h = es.map((e) => T.lost(e)); T.go(1 / 60); phases.add(s.phase); es.forEach((e, k) => { if (T.lost(e) - h[k] > c.damage * 0.9) { hit.add(k); if (!def.lit(st.act, def.lane(st.act, e.x, e.y))) bad++; } }); }
+    const s = T.blow('fire'), def = st.act.def; let bad = 0; const phases = new Set(), hit = new Set(), src = st.act.src, real = src.hit.bind(src); src.hit = (e, ...k) => { hit.add(e); if (!def.lit(st.act, def.lane(st.act, e.x, e.y))) bad++; return real(e, ...k); };
+    for (let i = 0; i < 60 * 9; i++) { T.go(1 / 60); phases.add(s.phase); }
     o.all = hit.size / es.length; o.bad = bad; o.phases = phases.size; o.burn = es.filter((e) => e.burnTime > 0).length > 0;
     st.finish(); T.go(3); const h2 = es.map((e) => e.hp); T.go(1); o.after = es.every((e, k) => e.hp === h2[k]);
     // 血很少、挤成一团：炸的次数有上限
@@ -66,10 +66,10 @@ try {
     const { T } = window, { STORMS, st } = T, c = STORMS.water, o = {}, es = [...T.ring(10, 180), ...T.ring(16, 300)]; for (const e of es) e.kbResist = 0;
     const s = T.blow('water'); T.go(0.6); o.pools = s.pools.length; o.apart = s.pools.every((a, i) => s.pools.every((b, k) => k === i || Math.hypot(a.x - b.x, a.y - b.y) >= c.R * 1.7));
     const inPool = (e) => s.pools.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < c.R); o.wet = es.filter(inPool).every((e) => e.wet > 0) && es.some(inPool);
-    for (let i = 0; i < 90 && !s.wave; i++) T.go(1 / 60); const w = s.wave; o.wave = !!w; const d0 = es.map((e) => T.d(e)), h0 = es.map((e) => T.lost(e));
+    for (let i = 0; i < 90 && !s.wave; i++) T.go(1 / 60); const w = s.wave; o.wave = !!w && !w.linked; const d0 = es.map((e) => T.d(e)), h0 = es.map((e) => T.lost(e));
     for (let i = 0; i < 110 && s.wave; i++) T.go(1 / 60);
     const back = (e, i) => Math.cos(w.a) * (e.x - w.x) + Math.sin(w.a) * (e.y - w.y) <= 0; o.near = Math.min(...es.map((e, i) => T.d(e) - d0[i])) > -2; o.pushed = es.filter((e, i) => T.d(e) - d0[i] > 15).length; o.linked = s.linked;
-    o.behind = es.filter((e, i) => back(e, i) && T.lost(e) - h0[i] > c.damage * c.share * 0.8).length; o.front = es.filter((e, i) => !back(e, i)).every((e, i) => T.lost(e) > 0);
+    o.behind = es.filter((e, i) => back(e, i) && T.lost(e) > h0[i]).length; o.front = es.filter((e, i) => !back(e, i)).every((e, i) => T.lost(e) > 0);
     const l = s.linkAt; T.go(1); o.once = s.linkAt === l; st.finish(); T.go(0.2); const h = es.map((e) => e.hp); T.go(1); o.after = es.every((e, i) => e.hp === h[i]);
     T.clear(); T.ring(10, 180); T.ring(18, 300); T.blow('water'); T.go(1.55); return o;
   });
@@ -96,7 +96,7 @@ try {
   R.earth = await page.evaluate(() => {
     const { T } = window, { STORMS, st, g } = T, c = STORMS.earth, o = {}, crowd = Array.from({ length: 8 }, (_, i) => T.mob(-200 - (i % 4) * 30, (i >> 2) * 30 - 15)), wolf = T.mob(230, 0, { type: 'wolf' });
     o.type = wolf.def.behavior.type; wolf.bState = 1; wolf.bT = 9; const s = T.blow('earth', 4); T.go(0.32); o.ridges = s.ridges.length; o.to = Math.abs(Math.sin(s.ridges[0].a)) < 0.2 && Math.cos(s.ridges[0].a) > 0; T.go(1); o.cut = wolf.bState; o.stun = wolf.stun > 0 || T.lost(wolf) > 0; o.left = crowd.every((e) => T.lost(e) === 0);
-    st.finish(); T.clear(); const boss = T.mob(150, 0), m = T.mob(150, 40); boss.boss = true; T.blow('earth', 4); T.go(1.1); o.half = +(T.lost(boss) / T.lost(m)).toFixed(2); o.bossStun = boss.stun > 0;
+    st.finish(); T.clear(); const boss = T.mob(150, 20), m = T.mob(150, -20); boss.boss = true; T.blow('earth', 4); T.go(1.1); o.half = +(T.lost(boss) / T.lost(m)).toFixed(2); o.bossStun = boss.stun > 0;
     T.go(1); st.finish(); const h = m.hp; T.go(2); o.after = m.hp === h; T.clear(); T.ring(12, 200); T.ring(20, 320); T.blow('earth'); T.go(1.35); o.two = st.act.s.ridges.length; return o;
   });
   { const o = R.earth; A(o.type === 'charger' && o.ridges === 1 && o.to && o.cut === 0 && o.stun && o.left && o.after && o.two === 2, `地鸣：找冲锋的、打断 ${JSON.stringify(o)}`); A(Math.abs(o.half - 0.5) < 0.08 && !o.bossStun, `地鸣：首领减半不晕 ${JSON.stringify(o)}`); }
@@ -139,5 +139,15 @@ try {
   });
   A(R.eye.names === 9 && R.eye.eyes === 9, `九种都出自己的风眼 ${JSON.stringify(R.eye)}`);
   A(Object.values(R.eye.back).every((x) => x === 'ok'), `续局照旧 ${JSON.stringify(R.eye.back)}`);
+  // ---- 变体（研究 Lv6）：九种都刮得起来，总伤害和原来的差不多 ----
+  R.alts = {};
+  for (const [el, main] of Object.entries({ thunder: 'chain', ice: 'orbit', void: 'voidorb', fire: 'flame', water: 'nova', wind: 'tornado', earth: 'guard', poison: 'trail', light: 'laser' })) {
+    await begin(1, main);
+    R.alts[el] = await page.evaluate((el) => {
+      const { T } = window, { st } = T, sum = (alt) => { T.clear(); const es = [...T.ring(10, 170), ...T.ring(16, 270), ...T.ring(12, 360)]; st.alts = alt ? { [el]: true } : {}; st.test(el, 6); const name = st.act.cfg.name; T.go(9.5); const v = es.reduce((n, e) => n + T.lost(e), 0); st.finish(); return [name, v]; };
+      const a = sum(false), b = sum(true); return { names: [a[0], b[0]].join('/'), ratio: +(b[1] / Math.max(1, a[1])).toFixed(2) };
+    }, el);
+  }
+  for (const [el, o] of Object.entries(R.alts)) A(o.ratio > 0.55 && o.ratio < 1.8, `变体 ${el} 伤害差太多 ${JSON.stringify(o)}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

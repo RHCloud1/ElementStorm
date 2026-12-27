@@ -11,7 +11,7 @@
  * @evidence pending
  * @completed pending
  */
-import { STORM, STORMS } from '../config/storm.js';
+import { STORM } from '../config/storm.js';
 import { DEPTH, FONT, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { Settings } from './settings.js';
@@ -127,7 +127,7 @@ export class StormArt {
     const o = A.eye, a = A.act;
     this.label.setVisible(!!o);
     if (o) {
-      const i = info(o.el), say = `${STORMS[o.el].name}风眼 ${Math.ceil(o.life)}`;
+      const i = info(o.el), say = `${A.cfg(o.el).name}风眼 ${Math.ceil(o.life)}`;
       if (this.label.text !== say) this.label.setText(say).setColor(i.text);
       this.label.setPosition(o.x, o.y + STORM.eyeR + 12);
       this.pointer.update(dt, { x: o.x, y: o.y, kind: 'storm', tint: [i.color, i.core] });

@@ -56,7 +56,7 @@ export const RELICS = {
   },
   blood: {
     name: '血契', color: HEX.fire, trial: 'charms',
-    desc: '主角按钮冷却时也能按：付 8% 最大生命，马上再放一次（生命低于两成不能付）',
+    desc: '按钮冷却时付 8% 最大生命，马上再放一次（生命低于两成不行）',
     cost: 0.08, floor: 0.2, lock: 1, // lock：上一次按完 1 秒内不能付，防手抖
   },
   echo: {

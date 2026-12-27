@@ -11,7 +11,7 @@
  * @completed pending
  */
 import { FONT, GAME_WIDTH } from '../config/game.js';
-import { STORM, STORMS } from '../config/storm.js';
+import { STORM } from '../config/storm.js';
 import { elInfo } from '../systems/storm.js';
 
 const fitText = (t, w) => t.setScale(Math.min(1, w / t.width));
@@ -54,7 +54,7 @@ export class StormGauge {
     const l = s.lead();
     if (!l) return '';
     if (l.n < STORM.tier) return `${elInfo(l.el).name}到 ${STORM.tier} 点才会刮风暴，祭坛和融合、觉醒都能加`;
-    return `充满后出现「${STORMS[l.el].name}」风眼：${STORMS[l.el].tip}`;
+    return `充满后出现「${s.cfg(l.el).name}」风眼：${s.cfg(l.el).tip}`;
   }
 
   update(dt) {
@@ -66,7 +66,7 @@ export class StormGauge {
     const a = s.act, o = s.eye, l = a || o ? null : s.lead();
     const el = a ? a.el : o ? o.el : l && l.el, n = a ? a.tier : o ? o.tier : l ? l.n : 0;
     const k = a ? Math.max(0, a.left / a.dur) : s.charge / STORM.need;
-    const side = a ? `${STORMS[el].name} ${Math.ceil(Math.max(0, a.left))}` : o ? `风眼 ${Math.ceil(o.life)}` : s.state === 'gap' ? `${Math.ceil(s.t)} 秒后再出` : n < STORM.tier ? `差 ${STORM.tier - n} 点` : STORMS[el].name;
+    const side = a ? `${s.cfg(el).name} ${Math.ceil(Math.max(0, a.left))}` : o ? `风眼 ${Math.ceil(o.life)}` : s.state === 'gap' ? `${Math.ceil(s.t)} 秒后再出` : n < STORM.tier ? `差 ${STORM.tier - n} 点` : s.cfg(el).name;
     const sig = `${el}|${n}|${Math.round(k * W)}|${side}|${s.state}`;
     if (sig === this.sig) return;
     this.sig = sig;

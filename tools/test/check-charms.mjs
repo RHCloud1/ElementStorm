@@ -48,7 +48,7 @@ try {
   await S.start(['charms'], { stage: 3, main: 'flame' });
   R.blood = await page.evaluate(() => {
     const { T } = window, { g, p } = T, a = g.actives, o = {}; T.still(); p.stats.maxHp = p.hp = 1000; T.mob(200, 0);
-    a.trigger(); T.go(5); o.none = a.trigger(); g.relics.add('blood'); a.cd = 0; a.trigger(); T.go(1.5); o.open = [a.canPay, a.trigger()].join(); T.go(3.2); o.shut = !a.fx; o.can = a.canPay; const cd = a.cd; o.pay = a.trigger(); o.hp = p.hp; o.cd = a.cd > cd; o.twice = a.trigger(); T.go(4.3); p.hp = 190; o.low = a.trigger(); p.hp = 210; o.ok = a.trigger(); o.left = Math.round(p.hp); a.fx = null; a.usedAt = a.clock; o.fast = a.trigger(); return o;
+    a.trigger(); T.go(5); o.none = a.trigger(); g.relics.add('blood'); p.stats.maxHp = p.hp = 1000; a.cd = 0; a.trigger(); T.go(1.5); o.open = [a.canPay, a.trigger()].join(); T.go(3.2); o.shut = !a.fx; o.can = a.canPay; const cd = a.cd; o.pay = a.trigger(); o.hp = p.hp; o.cd = a.cd > cd; o.twice = a.trigger(); T.go(4.3); p.hp = 190; o.low = a.trigger(); p.hp = 210; o.ok = a.trigger(); o.left = Math.round(p.hp); a.fx = null; a.usedAt = a.clock; o.fast = a.trigger(); return o;
   });
   { const o = R.blood; A(!o.none && o.open === 'false,false' && o.shut && o.can && o.pay && o.hp === 920 && o.cd && !o.twice && !o.low && o.ok && o.left === 130 && !o.fast, `血契 ${JSON.stringify(o)}`); }
   await page.evaluate(() => { const { g } = window.T, a = g.actives; a.fx = null; a.cd = 9; window.T.p.hp = 900; g.scene.resume(); }); await S.shot('charms-pay', 600);

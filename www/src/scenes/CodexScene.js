@@ -8,7 +8,8 @@ import { CODEX_CATS } from '../config/codex.js';
 import { Codex } from '../systems/codex.js';
 import { Research } from '../systems/research.js';
 import { Trials } from '../systems/trials.js';
-import { RESEARCH_ELEMENTS } from '../config/research.js';
+import { RESEARCH_ELEMENTS, TITLES } from '../config/research.js';
+import { STORMS, STORM_ALTS } from '../config/storm.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { pageBackdrop, goldTitle, dialogFrame, closeOut, closeText, goldButton, darkButton, tapper, fit, toast } from './hub-kit.js';
 import { Book, BOOK_MAX } from '../systems/book.js';
@@ -72,9 +73,9 @@ export class CodexScene extends Phaser.Scene {
       const pending = un.find((u) => !u.done);
       if (Trials.picked().includes('study')) { // 研究奖励（T-128，试验）
         const word = { got: '✓', ready: '✓', locked: '', todo: '（还没做）' }, by = {};
-        for (const g of Research.gifts(el)) (by[g.lv] = by[g.lv] || []).push(g.text + word[g.state]);
+        for (const g of Research.gifts(el)) (by[g.lv] = by[g.lv] || []).push(g.text.replace('训练场能试刻印', '试刻印').replace('会出现', '') + word[g.state]);
         return { title: `${(ELEMENTS[el] || MAIN_ELEMENTS[el]).name} · 研究 Lv${lv}`, found: true, hint: nx ? `经验 ${k(Research.xp(el))} / ${k(nx.at)}` : `经验 ${k(Research.xp(el))}（满级）`,
-          sub: Object.entries(by).map(([n, list]) => `Lv${n} ${list.join('、')}`).join('　') };
+          sub: Object.entries(by).map(([n, list]) => `Lv${n} ${list.join('、')}`).join('　'), fn: lv >= 6 ? () => this.openStudy(el) : null };
       }
       const done = un.filter((u) => u.done).map((u) => u.text);
       return {
@@ -102,6 +103,28 @@ export class CodexScene extends Phaser.Scene {
   bookLine(b) {
     const el = Book.mainEl(b), name = (e) => (ELEMENTS[e] || MAIN_ELEMENTS[e] || {}).name || e, ch = CHARACTERS[b.char];
     return `主角 ${name(el)}${ch ? ` · ${ch.name}` : ''} · 第 ${b.stage} 关${b.won ? '通关' : ''} ${Math.floor(b.time / 60)} 分 ${b.time % 60} 秒`;
+  }
+
+  // 研究奖励能换的两样（试验 study）：Lv6 风暴用哪一种样子、Lv9 称号戴不戴
+  openStudy(el, still = false) {
+    const lv = Research.level(el), info = ELEMENTS[el] || MAIN_ELEMENTS[el], H = 640, alt = !!Research.alts()[el], worn = Research.title();
+    const again = () => this.openStudy(el, true), shut = () => { if (this.bookBox) { closeOut(this, this.bookBox); this.bookBox = null; } };
+    if (this.bookBox) this.bookBox.destroy();
+    this.still = still;
+    const { layer, cx, top, w } = dialogFrame(this, H, `${info.name} · 研究 Lv${lv}`);
+    this.still = false;
+    this.bookBox = layer;
+    this.studyHits = {};
+    const say = (y, str, size, color) => { const t = this.add.text(cx, y, str, { fontFamily: FONT, fontSize: size + 'px', color, align: 'center' }).setOrigin(0.5); layer.add(fit(t, w - 60)); };
+    const put = (id, x, y, bw, label, sub, on, fn) => { const c = on ? 0xf0cd8a : 0x7f8aa8, b = darkButton(this, x, y, bw, 92, label, { sub, size: 27, color: c }); tapper(b.setInteractive({ useHandCursor: true }), () => { Sound.play('pick'); fn(); again(); }, b.bg, c); layer.add(b); this.studyHits[id] = { x, y }; };
+    say(top + 108, `这种风暴用哪个样子${Trials.picked().includes('storm') ? '' : '（要打开「元素风暴」）'}`, 23, CSS.uiText);
+    put('base', cx, top + 176, w - 70, STORMS[el].name + (alt ? '' : ' ✓'), STORMS[el].tip, !alt, () => Research.setAlt(el, false));
+    put('alt', cx, top + 280, w - 70, STORM_ALTS[el].name + (alt ? ' ✓' : ''), STORM_ALTS[el].tip, alt, () => Research.setAlt(el, true));
+    say(top + 372, '称号（写在主界面角色名牌上面）', 23, CSS.uiText);
+    if (lv >= 9) { const on = !!worn && worn.el === el; put('title', cx, top + 440, w - 70, TITLES[el] + (on ? ' ✓' : ''), on ? '点一下摘下' : '点一下戴上', on, () => Research.setTitle(on ? null : el)); }
+    else say(top + 430, `「${TITLES[el]}」：研究到 Lv9`, 24, CSS.uiDim);
+    say(top + H - 104, '下一局开局生效', 20, CSS.uiDim);
+    closeText(this, layer, cx, top + H - 52, () => { shut(); this.showTab('research'); });
   }
 
   // 一套收藏：想学的元素能换，每个目标能单独关，选中的那套下一局打 ★

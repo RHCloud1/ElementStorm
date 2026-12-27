@@ -33,6 +33,7 @@ import { runeTex } from '../systems/rune-art.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
 import { Talents } from '../systems/talents.js';
+import { Research } from '../systems/research.js';
 import { Farm } from '../systems/farm.js';
 import { Quests } from '../systems/quests.js';
 import { shardTex } from '../systems/shard-art.js';
@@ -187,6 +188,8 @@ function drawHero(s, box, db) {
   c.setSize(w, 64).setInteractive({ useHandCursor: true });
   tapper(c, () => s.go('CharacterSelect'));
   s.heroBtn = c;
+  const ti = Research.title(); // 研究 Lv9 的称号（试验 study）：名牌上面一行
+  if (ti) box.add((s.heroTitle = text(s, c.x, c.y - 44, ti.text, 22, (ELEMENTS[ti.el] || MAIN_ELEMENTS[ti.el]).css).setOrigin(0.5).setStroke('#0a0d20', 6)));
   box.add([zone, c]);
 }
 
