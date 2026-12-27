@@ -328,7 +328,7 @@ export class Laser extends WeaponBase {
     const pull = this.mod('pullToBeam', 0);
     if (pull <= 0) return;
     const width = this.mod('pullWidth', 120) * this.ctx.player.stats.areaMul;
-    const calm = this.mod('pullCalm', 0) ? 150 : 0; // 往暗那边长过：贴着主角的不吸（吸力大了会把旁边的怪扫到身上，ES-GROW-01）
+    const calm = this.mod('pullCalm', 0) ? 150 : 0; // 贴着主角的不吸，不然光束一扫就把旁边的怪拽到身上（真空射线自带）
     const mx = px + ux * len * 0.5;
     const my = py + uy * len * 0.5;
     for (const e of this.ctx.grid.queryCircle(mx, my, len * 0.5 + width, this._near)) {
