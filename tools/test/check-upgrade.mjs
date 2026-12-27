@@ -1,7 +1,7 @@
 // 升级旧档与异常中断（T-134）：先用 v0.1.19 的游戏文件真的玩出一份旧档（从 git 标签取，同一个网址下换文件），再换成现在的版本打开：
 //   旧档       金币、晶核、材料、碎片、元素核心、研修、关卡、充值单号、能量、玩了多久，一样都不少、不多；连开两次也不变
 //   旧的一局   接着打：时间、等级、技能、本局金币、复活次数、能量都对得上；就算把试验全打开，也不给它补新规则
-//   切后台     打到一半切走、页面被系统杀掉：回来能接着打，最多少一次自动存档的间隔
+//   切后台     打到一半切走、页面被系统杀掉：回来从切走那一刻接着打
 //   领奖       领之前退出：还能领；领完马上退出：钱在、不能再领
 //   结算       通关那一刻页面没了：奖励只有一份，也没有能续的局；倒下时没点就退出：能量只返一次
 //   离线       开局不需要任何外部网址
@@ -124,7 +124,7 @@ try {
   });
   await open();
   R.back = await page.evaluate(() => { const r = window.__S.run; return r && { time: +r.run.time.toFixed(1), id: r.run.id, stage: r.stage }; });
-  A(R.back && R.back.id === R.hide.id && R.hide.time - R.back.time <= 5.5 && R.back.time <= R.hide.time + 0.1, `切后台被杀，还能接着打 ${JSON.stringify([R.hide, R.back])}`);
+  A(R.back && R.back.id === R.hide.id && R.hide.time - R.back.time <= 0.3 && R.back.time <= R.hide.time + 0.1, `切后台被杀，从切走那一刻接着打 ${JSON.stringify([R.hide, R.back])}`);
 
   // ---------------- 领奖前后退出 ----------------
   R.quest = await page.evaluate(() => { const Q = window.__Q; Q.add({ kills: 9e4, bosses: 99, clears: 9, fusions: 9, elites: 99, awakens: 9 }); window.__S.flush(); const t = Q.tasks().filter((x) => x.done && !x.got); return { id: t[0] && t[0].id, n: t.length, gold: window.__S.gold }; });

@@ -297,6 +297,7 @@ export class GameScene extends Phaser.Scene {
     // 切到后台（锁屏 / 来电 / 切 App）：自动打开暂停菜单，回来不会直接被怪围死
     const onHide = () => {
       if (!document.hidden || this.run.over || !this.scene.isActive()) return;
+      if (!this.trial) { this.snapT = SNAP_EVERY; Save.setRun(snapshot(this), true); } // 走之前先存：被系统杀掉也从这一刻接着打（T-134，原来最多倒退 5 秒）
       const hud = this.scene.get('Hud');
       if (hud && hud.openPause) hud.openPause();
     };

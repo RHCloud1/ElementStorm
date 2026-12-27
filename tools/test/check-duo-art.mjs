@@ -45,7 +45,7 @@ const start = async () => {
       // 一圈站着不动的靶子；走 s 秒，数新画面显示过几帧
       go: (s, walk) => { // walk = 来回走两步：毒潭要走动才留
         let seen = 0;
-        for (let i = 0; i < Math.round(s * 60); i++) { if (walk) p.x += Math.floor(i / 20) % 2 ? -2 : 2; g.snapT = 1e9; g.step(0, 1000 / 60); if (T.trio.img && T.trio.img.visible) seen++; }
+        for (let i = 0; i < Math.round(s * 60); i++) { if (walk) p.sprite.x += Math.floor(i / 20) % 2 ? -2 : 2; /* player.x 只读 */ g.snapT = 1e9; g.step(0, 1000 / 60); if (T.trio.img && T.trio.img.visible) seen++; }
         return seen;
       },
       mobs: () => { const m = []; for (let i = 0; i < 10; i++) { const a = i * 0.63, d = i ? 70 + (i % 3) * 45 : 24, /* 第一只贴身：毒潭在脚下 */ e = g.enemies.spawn('slime', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1e6); e.speed = 0; m.push(e); } return m; },
@@ -87,7 +87,7 @@ try {
       const { T } = window, { g, p } = T; T.fuse(key); T.mobs();
       const t0 = g.run.time, ev = () => T.trio.events.some((e) => { const a = g.run.time - e.at; return a > 0.05 && a < 0.2; });
       window.__done = false;
-      const tick = () => { p.x += Math.floor(g.run.time * 3) % 2 ? -1.5 : 1.5; const t = g.run.time - t0; if (t > 1.2 && T.trio.img && T.trio.img.visible && (ev() || t > 2.4)) { g.events.off('postupdate', tick); g.scene.pause(); window.__done = true; } };
+      const tick = () => { p.sprite.x += Math.floor(g.run.time * 3) % 2 ? -1.5 : 1.5; const t = g.run.time - t0; if (t > 1.2 && T.trio.img && T.trio.img.visible && (ev() || t > 2.4)) { g.events.off('postupdate', tick); g.scene.pause(); window.__done = true; } };
       g.events.on('postupdate', tick); g.scene.resume();
     }, key);
     await page.waitForFunction(() => window.__done, null, { timeout: 60000, polling: 50 });
