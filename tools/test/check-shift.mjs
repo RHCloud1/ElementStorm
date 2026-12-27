@@ -45,7 +45,7 @@ try {
   R.volley = await page.evaluate(async () => {
     const { SHIFT } = await import('./src/config/endless.js'), { g } = window.T, o = {}; const a = SHIFT.from + 2 * SHIFT.every; g.enemies.releaseAll(); g.shift.n = -1; g.spawner.force = null; window.__to(a + 1); o.kind = g.shift.kind; o.types = g.spawner.force.types.length;
     for (let i = 0; i < SHIFT.volley.ranged; i++) g.enemies.spawn('imp', window.T.p.x + 300, window.T.p.y + i * 20, 1); g.shift.countT = 0; window.__to(a + 2); o.capped = g.spawner.force.types.map((x) => x[0]).join(); g.enemies.releaseAll(); g.shift.countT = 0; window.__to(a + 3); o.back = g.spawner.force.types.length;
-    let made = 0; const was = g.enemies.spawn.bind(g.enemies); g.enemies.spawn = (...x) => { const e = was(...x); if (e) made++; return e; }; for (let i = 0; i < 60; i++) g.spawner.update(0.1, g.run.time); o.made = made; g.enemies.spawn = was; o.feared = g.enemies.list.filter((e) => !e.dead && e.fears).length; return o;
+    let made = 0; const was = g.enemies.spawn.bind(g.enemies); g.enemies.spawn = (...x) => { const e = was(...x); if (e) made++; return e; }; delete g.spawner.update; for (let i = 0; i < 60; i++) g.spawner.update(0.1, g.run.time); o.made = made; g.enemies.spawn = was; o.feared = g.enemies.list.filter((e) => !e.dead && e.fears).length; return o;
   });
   A(R.volley.kind === 'volley' && R.volley.types > 1 && R.volley.capped === 'slime' && R.volley.back > 1 && R.volley.made > 0 && R.volley.feared > 0, `齐射 ${JSON.stringify(R.volley)}`);
   await page.evaluate(() => { const g = window.T.g; const h = window.__ES.scene.getScene('Hud'); if (h.banner) h.banner.setVisible(false); g.scene.resume(); }); await S.shot('shift-volley', 3500); await page.evaluate(() => { window.T.g.scene.pause(); });
