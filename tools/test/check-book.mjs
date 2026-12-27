@@ -53,7 +53,7 @@ try {
   { const o = R.marks; A(o.sameCards && o.off === '' && o.fresh === 'weapon:nova,weapon:orbit,weapon:tornado' && /weapon:orbit/.test(o.mid) && !/nova|tornado/.test(o.mid.replace(/spec:\w+|fusion:\w+/g, '')) && !o.noFuse && o.fuse === 'fire+wind' && o.wake && o.swap !== o.mid && o.main && o.plain === '' && o.gone === false && o.still === o.mid, `标记 ${JSON.stringify(o)}`); }
   // 卡面：★ 出现在相关的卡上
   await S.start(['book'], { stage: 4, main: 'flame' });
-  await page.evaluate(() => { const { T } = window, { g, u } = T; const c = u.candidates(), f = (id) => c.find((x) => x.kind === 'weapon' && x.id === id); u.choices = () => [f('orbit'), f('chain'), f('tornado')]; g.scene.resume(); g.openLevelUp = g.__level; g.openLevelUp(); });
+  await page.evaluate(() => { const { T } = window, { g, u } = T; const c = u.candidates(), f = (id) => c.find((x) => x.kind === 'weapon' && x.id === id); u.choices = () => [f('orbit'), f('chain'), f('tornado')]; g.scene.resume(); delete g.openLevelUp; g.openLevelUp(); });
   await S.cards(); await S.shot('book-cards', 700);
   R.cards = await page.evaluate(() => window.__ES.scene.getScene('LevelUp').layout.map((l) => !!l.star).join());
   A(R.cards === 'true,false,true', `卡面标记 ${R.cards}`);

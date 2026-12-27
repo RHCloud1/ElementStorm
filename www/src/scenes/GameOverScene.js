@@ -255,7 +255,7 @@ export class GameOverScene extends Phaser.Scene {
         const r = Book.add(data.book);
         Sound.play('pick');
         if (r !== 'full') bb.setText('★ 已收藏').disableInteractive();
-        toast(this, r === 'full' ? `收藏满了（${BOOK_MAX} 套），先去图鉴「收藏」里删一套` : r === 'same' ? '这一套之前收藏过' : '记下了：图鉴「收藏」里点它，下一局有提示', 1180);
+        toast(this, r === 'full' ? `收藏满了（${BOOK_MAX} 套），先去图鉴「收藏」里删一套` : r === 'same' ? '这一套之前收藏过' : '记下了：图鉴「收藏」里点它，下一局有提示', 140);
       });
       this.bookButton = bb;
     }

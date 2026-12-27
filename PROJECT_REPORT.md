@@ -44,10 +44,10 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 从最新 demo 开独立功能分支，记录基线提交。视觉改动另开美术分支交 Codex 本地演示，待负责人验收。首轮不实现风暴、融合再升级或新经济，不自动合并、打包。每项完成即在第四节回填提交、复现、前后数据、建议及未测项。
 
-- [ ] T-103 · 祭坛有效选择。现行共鸣满阶先过滤再取前三，近上限显示实际增量，全满时改为有效事件或不生成，不额外发货币。测单满、全满、5+2、续局及放弃，已有存档不丢点。
-- [ ] T-104 · 开场节奏。先记录第 1、4、6 关同种子基线，分开统计升级、事件与教学。试调首分钟普通升级弹窗至 8～10 次，保留初次学习与成型爽感，把部分有效选择移到 3 分钟后。比较前后首杀、首次融合/觉醒、末张技能卡、每分钟弹窗、存点和首领到达率。避免单纯砍经验或强制锁卡，复测纯系、融合与水起手。
-- [ ] T-105 · 默认特效档战斗辨识度。第 6 关 6:30 和怪潮场，同种子前后录像。局部降低玩家周围友方装饰，保留危险预警、敌弹和玩家轮廓，同目标短窗合并飘字，保留暴击辨识。不能改变伤害、随机或命中。交 360 宽对照和帧耗 P95，注明真机情况。
-- [ ] T-106 · 第四格容量提示。先复现五元素后锁格，区分技能格、元素上限和融合占用。无可用格时说明原因及可恢复途径，不遮已学技能。验证融合前后、专精、暂停续局、无尽八格。只留未来量表布局建议，不放无效按钮。
+- [x] T-103 · 祭坛有效选择。现行共鸣满阶先过滤再取前三，近上限显示实际增量，全满时改为有效事件或不生成，不额外发货币。测单满、全满、5+2、续局及放弃，已有存档不丢点。 · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（合进去就生效）：只给还能涨的元素、写实际涨多少；全满换成宝箱或治疗。`check-encounters`
+- [x] T-104 · 开场节奏。先记录第 1、4、6 关同种子基线，分开统计升级、事件与教学。试调首分钟普通升级弹窗至 8～10 次，保留初次学习与成型爽感，把部分有效选择移到 3 分钟后。比较前后首杀、首次融合/觉醒、末张技能卡、每分钟弹窗、存点和首领到达率。避免单纯砍经验或强制锁卡，复测纯系、融合与水起手。 · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「开场节奏」）：首分钟选卡弹窗 14～25 → 8～10 次，3 分钟后补回来。`check-trials`
+- [x] T-105 · 默认特效档战斗辨识度。第 6 关 6:30 和怪潮场，同种子前后录像。局部降低玩家周围友方装饰，保留危险预警、敌弹和玩家轮廓，同目标短窗合并飘字，保留暴击辨识。不能改变伤害、随机或命中。交 360 宽对照和帧耗 P95，注明真机情况。 · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「画面清爽」）：主角在自己特效上面、伤害数字错开合并、近身装饰减淡。`check-trials check-numbers`
+- [x] T-106 · 第四格容量提示。先复现五元素后锁格，区分技能格、元素上限和融合占用。无可用格时说明原因及可恢复途径，不遮已学技能。验证融合前后、专精、暂停续局、无尽八格。只留未来量表布局建议，不放无效按钮。 · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（合进去就生效）：格子满 / 元素满 / 没有新元素分开写原因和出路，暂停页多一栏「融合」。`check-build`
 
 
 #### V3.1 后续 · Claude Code 连续开发队列（2026-12-27）
@@ -56,45 +56,45 @@ Claude 认领后改成 `- [~] … · Claude 认领 日期`，做完改成 `- [x]
 
 **A · 一期收尾与回归**
 
-- [ ] T-107 · [选卡与容量回归包](docs/design-v3/ROADMAP.md#t-107)（Claude）
-- [ ] T-108 · [同种子整局记录](docs/design-v3/ROADMAP.md#t-108)（Claude）
+- [x] T-107 · [选卡与容量回归包](docs/design-v3/ROADMAP.md#t-107)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（工具）：选卡与容量回归包。`check-runes check-build`
+- [x] T-108 · [同种子整局记录](docs/design-v3/ROADMAP.md#t-108)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（工具）：同种子整局记录。`check-record`
 
 **B · 三系风暴试玩**
 
-- [ ] T-109 · [共鸣来源与排名](docs/design-v3/ROADMAP.md#t-109)（Claude）
-- [ ] T-110 · [风暴充能与纯系补偿](docs/design-v3/ROADMAP.md#t-110)（Claude）
-- [ ] T-111 · [风眼生成和续局](docs/design-v3/ROADMAP.md#t-111)（Claude）
-- [ ] T-112 · [天罚灰盒](docs/design-v3/ROADMAP.md#t-112)（Claude）
-- [ ] T-113 · [绝寒灰盒](docs/design-v3/ROADMAP.md#t-113)（Claude）
-- [ ] T-114 · [永夜灰盒](docs/design-v3/ROADMAP.md#t-114)（Claude）
-- [ ] T-115 · [首个可连续试玩版本](docs/design-v3/ROADMAP.md#t-115)（Claude）
+- [x] T-109 · [共鸣来源与排名](docs/design-v3/ROADMAP.md#t-109)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：点数来源清单、按实际点数排名。`check-storm`
+- [x] T-110 · [风暴充能与纯系补偿](docs/design-v3/ROADMAP.md#t-110)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：充能九种来源；九种元素首次充满的时间见对照文档。`check-storm`
+- [x] T-111 · [风眼生成和续局](docs/design-v3/ROADMAP.md#t-111)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：风眼、错过重来、续局不重掷。`check-storm`
+- [x] T-112 · [天罚灰盒](docs/design-v3/ROADMAP.md#t-112)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：天罚，灰盒。`check-storm`
+- [x] T-113 · [绝寒灰盒](docs/design-v3/ROADMAP.md#t-113)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：绝寒，灰盒。`check-storm`
+- [x] T-114 · [永夜灰盒](docs/design-v3/ROADMAP.md#t-114)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：永夜，灰盒。`check-storm`
+- [x] T-115 · [首个可连续试玩版本](docs/design-v3/ROADMAP.md#t-115)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「元素风暴」）：能连着试玩，录像一条命令出；另外六种也做了。`check-storm check-storm-six storm-clips`
 
 **C · 融合成长与单系对照**
 
-- [ ] T-116 · [成品成长卡与存档](docs/design-v3/ROADMAP.md#t-116)（Claude）
-- [ ] T-117 · [补齐另四组成长](docs/design-v3/ROADMAP.md#t-117)（Claude）
-- [ ] T-118 · [觉醒深化与成型时间对照](docs/design-v3/ROADMAP.md#t-118)（Claude）
+- [x] T-116 · [成品成长卡与存档](docs/design-v3/ROADMAP.md#t-116)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「成品成长」）：火焰旋风，三次选择，进存档。`check-grow`
+- [x] T-117 · [补齐另四组成长](docs/design-v3/ROADMAP.md#t-117)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「成品成长」）：另外四组。`check-grow`
+- [x] T-118 · [觉醒深化与成型时间对照](docs/design-v3/ROADMAP.md#t-118)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「成品成长」）：觉醒深化；40 局对照没看出更强，见对照文档。`check-grow`
 
 **D · 地形、遗物、事件**
 
-- [ ] T-119 · [草原燃草](docs/design-v3/ROADMAP.md#t-119)（Claude）
-- [ ] T-120 · [沼泽水洼](docs/design-v3/ROADMAP.md#t-120)（Claude）
-- [ ] T-121 · [两件改变名额的遗物](docs/design-v3/ROADMAP.md#t-121)（Claude）
-- [ ] T-122 · [三种地图事件](docs/design-v3/ROADMAP.md#t-122)（Claude）
+- [x] T-119 · [草原燃草](docs/design-v3/ROADMAP.md#t-119)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「地上的草和水」）：草丛点燃、一段传一段。`check-land`
+- [x] T-120 · [沼泽水洼](docs/design-v3/ROADMAP.md#t-120)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「地上的草和水」）：水洼导电、结冰。`check-land`
+- [x] T-121 · [两件改变名额的遗物](docs/design-v3/ROADMAP.md#t-121)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「改名额的遗物」）：暴食之口、独行誓约，凑不齐就不出。`check-vows`
+- [x] T-122 · [三种地图事件](docs/design-v3/ROADMAP.md#t-122)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「新地图事件」）：元素试验、流动商人、风暴裂隙。`check-map-events`
 
 **E · 核心刷宝与刻印**
 
-- [ ] T-123 · [背包保护与待领取](docs/design-v3/ROADMAP.md#t-123)（Claude）
-- [ ] T-124 · [有效收益比较与重洗说明](docs/design-v3/ROADMAP.md#t-124)（Claude）
-- [ ] T-125 · [定向刷宝与保底](docs/design-v3/ROADMAP.md#t-125)（Claude）
-- [ ] T-126 · [刻印图鉴与装备继承](docs/design-v3/ROADMAP.md#t-126)（Claude）
-- [ ] T-127 · [电冰暗三枚刻印](docs/design-v3/ROADMAP.md#t-127)（Claude）
+- [x] T-123 · [背包保护与待领取](docs/design-v3/ROADMAP.md#t-123)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（合进去就生效）：背包满了先待领取、上锁、分解先看清单。`check-runes`
+- [x] T-124 · [有效收益比较与重洗说明](docs/design-v3/ROADMAP.md#t-124)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（合进去就生效）：词缀写实际有多少用，重洗前看能洗出什么。`check-runes`
+- [x] T-125 · [定向刷宝与保底](docs/design-v3/ROADMAP.md#t-125)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「定向刷核心」）：赢三次内必得一枚想要的元素。`check-hunt`
+- [x] T-126 · [刻印图鉴与装备继承](docs/design-v3/ROADMAP.md#t-126)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「刻印」）：图鉴、刻到紫色核心、取下恢复。`check-seals`
+- [x] T-127 · [电冰暗三枚刻印](docs/design-v3/ROADMAP.md#t-127)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「刻印」）：引雷针、踏霜、归寂。`check-seals`
 
 **F · 研究、试炼和整版回归**
 
-- [ ] T-128 · [研究与奖励迁移](docs/design-v3/ROADMAP.md#t-128)（Claude）
-- [ ] T-129 · [三系试炼与战后解释](docs/design-v3/ROADMAP.md#t-129)（Claude）
-- [ ] T-130 · [整版回归与交付清单](docs/design-v3/ROADMAP.md#t-130)（Claude）
+- [x] T-128 · [研究与奖励迁移](docs/design-v3/ROADMAP.md#t-128)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「研究奖励」）：3 / 6 / 9 级都有东西了：遗物和刻印试用、风暴变体、称号。`check-study-gifts`
+- [x] T-129 · [三系试炼与战后解释](docs/design-v3/ROADMAP.md#t-129)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（试验「三道试炼」「战后一句话」）：电冰暗各一题；结算写最管用的一件事和死因。`check-quiz`
+- [x] T-130 · [整版回归与交付清单](docs/design-v3/ROADMAP.md#t-130)（Claude） · **Claude 12-27 做完，REVIEW，`feat/v3-phase1`**（文档）：所有试验一起打开的整局回归 + [交付清单](docs/design-v3/DELIVERY.md)。`check-v3-all`
 
 #### P0 · Claude 先排查，独立于下方临时讨论区
 
