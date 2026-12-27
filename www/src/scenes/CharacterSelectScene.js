@@ -12,7 +12,11 @@ import { CHARACTERS, CHARACTER_IDS, isCharUnlocked, equippedChar } from '../conf
 import { CORES } from '../config/economy.js';
 import { WalletScene } from './WalletScene.js';
 import { panel } from './StormTitle.js';
-import { GOLD, cssOf, fit, tapper, pageBackdrop, pageHeader, backButton, walletBar, goldTitle, stateTag } from './hub-kit.js';
+import { GOLD, cssOf, fit, tapper, pageBackdrop, pageHeader, backButton, walletBar, goldTitle, stateTag, darkButton, dialogFrame, closeText, closeOut } from './hub-kit.js';
+import { FEATS } from '../config/feats.js';
+import { Feats } from '../systems/feats.js';
+import { THEMES } from '../config/stages.js';
+import { formatTime } from '../core/math.js';
 
 const ROW_W = 660;
 const ROW_H = 200;
@@ -44,6 +48,7 @@ export class CharacterSelectScene extends WalletScene {
 
   create() {
     this.open();
+    this.featBox = null;
     pageBackdrop(this);
     pageHeader(this);
     backButton(this, () => this.scene.start('Menu'));
@@ -77,7 +82,50 @@ export class CharacterSelectScene extends WalletScene {
     if (desc.height > room) desc.setScale(room / desc.height);
     box.add([bg, glow, hero, seal, icon, name, desc, tag]).setSize(ROW_W, ROW_H).setInteractive({ useHandCursor: true });
     tapper(box, () => { if (!this.fresh()) this.pick(id); }, bg, current ? GOLD : c.color);
-    return { id, open, current, box };
+    let feat = null;
+    if (open && Feats.on()) { // 角色履历（ES-CHAR-03 试验）
+      feat = darkButton(this, left + 78, ROW_H / 2 - 24, 116, 38, `履历${Feats.done(id) ? ' ★' : ''} ›`, { size: 20, color: Feats.done(id) ? GOLD : 0xc8d2ea });
+      tapper(feat.setInteractive({ useHandCursor: true }), () => { if (!this.fresh()) this.openFeat(id); });
+      box.add(feat);
+    }
+    return { id, open, current, box, feat };
+  }
+
+  // 履历：通关过哪些图、拿手的事、出场动作和侧向变化的开关
+  openFeat(id, still = false) {
+    const c = CHARACTERS[id], f = FEATS[id], d = Feats.of(id), done = Feats.done(id), H = f.side ? 900 : 800;
+    if (this.featBox) this.featBox.destroy();
+    this.still = still;
+    const { layer, cx, top, w } = dialogFrame(this, H, `${c.name} · 履历`, { color: c.color });
+    this.still = false;
+    this.featBox = layer;
+    const say = (x, y, str, size, color, ox = 0.5, bold = false) => { const t = this.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color }).setOrigin(ox, 0.5); layer.add(t); return t; };
+    fit(say(cx, top + 104, d.runs ? `出战 ${d.runs} 局，通关 ${d.wins} 局${d.deep ? `，最深到噩梦 ${d.deep}` : ''}${d.solo ? `，无尽最久 ${formatTime(d.solo)}` : ''}` : '还没带着出战过', 23, '#dbe4f8'), w - 60);
+    say(cx - w / 2 + 34, top + 158, '通关过的图', 22, '#aebbd4', 0);
+    THEMES.forEach((m, i) => {
+      const n = d.maps[m.key] || 0, x = cx + ((i % 4) - (i < 4 ? 1.5 : 1)) * 156, y = top + 206 + Math.floor(i / 4) * 62;
+      layer.add(panel(this, 146, 52, n ? 0x1d2c55 : 0x10172c, 1, 14).setStrokeStyle(2, n ? GOLD : 0x3a4566, n ? 0.9 : 0.7).setPosition(x, y));
+      fit(say(x, y, n ? `${m.name}${n > 1 ? ` ×${n}` : ''}` : m.name, 20, n ? '#fff3d8' : '#6c789a', 0.5, !!n), 134);
+    });
+    const y0 = top + 356;
+    say(cx - w / 2 + 34, y0, `专长「${f.name}」`, 27, done ? CSS.gold : CSS.uiText, 0, true);
+    say(cx + w / 2 - 34, y0, done ? '练成了' : `${Math.min(d.n, f.need)} / ${f.need} ${f.unit}`, 24, done ? CSS.gold : '#aebbd4', 1, true);
+    fit(say(cx - w / 2 + 34, y0 + 40, f.desc, 22, '#dbe4f8', 0), w - 68);
+    const bw = w - 68, k = Math.min(1, d.n / f.need), bar = this.add.graphics();
+    bar.fillStyle(0x0a1022, 1).fillRoundedRect(cx - bw / 2, y0 + 68, bw, 16, 8);
+    if (k > 0) bar.fillStyle(done ? GOLD : c.color, 1).fillRoundedRect(cx - bw / 2, y0 + 68, Math.max(16, bw * k), 16, 8);
+    layer.add(bar);
+    this.featHits = {};
+    const flip = (key, y, label, sub) => {
+      const on = done && d[key], b = darkButton(this, cx, y, w - 68, 84, `${label}${done ? (on ? ' · 开着 ✓' : ' · 关着') : ' · 练成以后有'}`, { size: 26, sub, color: on ? GOLD : 0x7f8aa8 });
+      if (done) tapper(b.setInteractive({ useHandCursor: true }), () => { Sound.play('pick'); Feats.flip(id, key); this.openFeat(id, true); }, b.bg, on ? GOLD : 0x7f8aa8);
+      layer.add(b);
+      this.featHits[key] = b;
+    };
+    flip('entry', y0 + 154, '出场动作', '每局开头一秒，只是好看');
+    if (f.side) flip('side', y0 + 254, `换成「${f.side.name}」`, f.side.desc);
+    say(cx, top + H - 108, '训练场和试炼不算；下一局开局生效', 20, '#8c98b8');
+    closeText(this, layer, cx, top + H - 54, () => { closeOut(this, layer); this.featBox = null; });
   }
 
   refreshWallet() {

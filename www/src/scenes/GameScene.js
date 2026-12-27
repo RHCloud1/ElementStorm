@@ -57,6 +57,7 @@ import { Weekly } from '../systems/weekly.js';
 import { Nightmare, NightRun } from '../systems/nightmare.js';
 import { Links } from '../systems/links.js';
 import { Kin } from '../systems/kin.js';
+import { FeatRun } from '../systems/feats.js';
 import { WEEKLY } from '../config/weekly.js';
 import { studyFair } from '../config/study.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
@@ -238,6 +239,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
+    this.feats = new FeatRun(this);       // 角色履历（ES-CHAR-03，试验）
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）
     this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
     this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
@@ -346,6 +348,7 @@ export class GameScene extends Phaser.Scene {
     this.night.update(dt);
     this.links.update(dt);
     this.kin.update(dt);
+    this.feats.update(dt);
     this.potions.update(dt);
     this.firstTips.update(dt);
     this.weapons.update(dt);
@@ -803,6 +806,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.grantResearch(); // 放弃本局也算（只发还没发过的部分）
     this.quests.flush();
+    this.feats.settle();
     if (this.solo) { // 独立无尽：不写主线成绩 / 首通 / 星级 / 解锁，不发主线存活和通关奖励（无尽每分钟奖励已经即时到账）
       this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, cores: 0, solo: true, best: Save.data.soloBest || 0 };
       Save.setRun(null);

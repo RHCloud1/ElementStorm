@@ -20,6 +20,7 @@ export const TRIALS = {
   week: { name: '每周风暴', desc: '「每日挑战」里多一个入口：一周一局固定的题，和自己、好友比', ready: true },
   why: { name: '战后一句话', desc: '结算页写一件最管用的事，倒下了写主要是被谁打的', ready: true },
   replay: { name: '点开复盘', desc: '结算页多一个「复盘」：拖时间线看每半分钟带着什么、谁打了多少', ready: true },
+  feats: { name: '角色履历', desc: '「角色」页记每个人通关过哪些图、拿手的事练到多少；练成有出场动作，磁环能换「存劲」', ready: true },
   book: { name: '收藏构筑', desc: '结算页能记下这一套，下一局遇到相关的卡标个 ★（不改概率）', ready: true },
   seal: { name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮的用法；发现以后能刻到紫色核心上', ready: true },
 };

@@ -147,9 +147,19 @@ export class CharacterSystem {
   eat() {
     const d = this.def;
     this.stats.gems++;
+    if (this.hold) { if (this.overT <= 0 && this.res < d.need && ++this.res >= d.need) this.ring = { t: 0, r: 90 }; return; } // 存劲（ES-CHAR-03）：满了先留着
     if (this.overT > 0 || ++this.res < d.need) return;
+    this.boost(d.overTime);
+  }
+
+  // 存劲：按了主角按钮，存满的才放得出来
+  release() {
+    if (this.hold && this.res >= this.def.need && this.overT <= 0) this.boost(this.def.overTime * this.hold);
+  }
+
+  boost(time) {
     this.res = 0;
-    this.overT = d.overTime;
+    this.overT = time;
     this.stats.overloads++;
     this.ring = { t: 0, r: 150 };
     this.gs.upgrades.recalcPlayer();
@@ -256,7 +266,7 @@ export class CharacterSystem {
     if (!d.resource) return '';
     if (this.id === 'thunderwalker') return this.overT > 0 ? `${d.name} · 超载 ${Math.ceil(this.overT)} 秒` : `${d.name} · 电能 ${Math.floor(this.res)}%`;
     if (this.id === 'frostknight') return `${d.name} · 霜甲 ${this.res}/${d.resource.max}`;
-    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${Math.ceil(this.overT)} 秒` : `${d.name} · 磁能 ${Math.floor(this.charge * 100)}%`;
+    if (this.id === 'magnetar') return this.overT > 0 ? `${d.name} · 过载 ${Math.ceil(this.overT)} 秒` : this.hold && this.charge >= 1 ? `${d.name} · 存满了，按主角按钮放` : `${d.name} · 磁能 ${Math.floor(this.charge * 100)}%`;
     if (this.id === 'abyssal') return `${d.name} · 深渊 +${Math.round(this.res * 100)}%`;
     return '';
   }
