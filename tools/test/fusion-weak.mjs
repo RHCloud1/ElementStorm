@@ -23,9 +23,7 @@ import fs from 'node:fs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || '.', SEEDS = +(process.argv[4] || 12), PAIR = process.argv[5] || 'water+earth';
 fs.mkdirSync(out, { recursive: true });
 const errs = [], rows = [];
-const MUDS = JSON.parse(process.env.MUDS || 'null') || {
-  can: {}, far: { ringR: 260 }, long: { stuck: 1 }, noring: { ringR: 0 }, nostun: { stuck: 0 }, big: { ringR: 260, stuck: 1, braceR: 190, slow: 0.6 }, fast: { ringR: 260, stuck: 1, damage: 34 },
-};
+const MUDS = JSON.parse(process.env.MUDS || 'null') || { can: {} };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async () => {
   const page = await browser.newPage({ viewport: { width: 270, height: 480 } });

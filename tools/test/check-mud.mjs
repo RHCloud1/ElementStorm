@@ -50,7 +50,7 @@ try {
   A(R.on.mud && R.on.on && R.on.text, `试验打开 ${JSON.stringify(R.on)}`);
   R.bed = await page.evaluate(() => {
     const { T } = window, m = T.mud.def.mud, o = {}; T.reset();
-    const mid = T.mob(200, 0), side = T.mob(0, 280), foot = T.mob(-150, 0), back = T.mob(-280, 0), out = T.mob(900, 0);
+    const mid = T.mob(200, 0), side = T.mob(0, 280), foot = T.mob(-170, 0), back = T.mob(-280, 0), out = T.mob(900, 0);
     T.wave(); T.go(1.6); // 浪推完
     const hf = foot.hp; const h = [mid, side, back, out].map((e) => e.hp), x = mid.x;
     o.done = T.mud.beds.length === 2 && T.mud.beds[0].done && T.mud.waves.size === 0; o.spots = T.mud.beds[0].spots.length;

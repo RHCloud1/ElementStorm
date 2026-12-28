@@ -145,7 +145,7 @@ export const WEAPONS = {
     slow: 0.5, slowTime: 2,  // 泥浆减速
     // 泥带（试验 mud，默认关，数值 REVIEW）：推过的扇形留 life 秒，每 tick 秒伤一次并减速
     //   出手时把 braceR 以内的怪往外推一把、陷住 stuck 秒，脚边也溅一圈半径 ringR 的泥（留在原地，不跟着走）
-    mud: { life: 3, tick: 0.5, damage: 26, slow: 0.5, braceR: 160, brace: 600, stuck: 0.6, ringR: 210 },
+    mud: { life: 3, tick: 0.5, damage: 34, slow: 0.6, braceR: 190, brace: 600, stuck: 1, ringR: 230 },
     levels: [
       // 用户：水土强度略高 → 伤害 60→52（约 -13%；以后也可以靠新怪的强度 / 机制来压）
       { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' },
