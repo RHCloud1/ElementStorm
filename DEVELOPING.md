@@ -421,6 +421,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 弹窗在 `scenes/loot-view.js`，核心页、图鉴、结算页共用。新加入口时传 `go / onClose`，关掉以后引用由那一页自己清；返回键在 `main.js` 先关 `lootBox / whereBox`。
 - 搭配存在 `Save.data.runes.kits`（别用 `sets`：v0.1.20 会把它当编号列表读，退回旧版会报错），按核心编号认（`Runes.add` 发的 `id`，不会变）。别按数组位置认。
 - `Runes.guard` 只看核心在不在搭配里，**不看试验开没开**（T-147：以前关掉开关就不护了，切到「推荐试玩」会被批量分解误拆）。凡是保护玩家东西的判断，都别挂在开关上。
+- 背包占几格用 `Runes.used`（带着的不算），满没满用 `Runes.full`，别再拿 `list.length` 和 `RUNE.bag` 比。
+- 定向第三场必得那枚的保底档在 `config/farm.js` 的 `HUNT.floor`（[普通, 噩梦]）。
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
