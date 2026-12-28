@@ -57,6 +57,8 @@ export const WEAPONS = {
     name: '真空射线', icon: '暗', element: null, mainElement: 'void', hidden: true,
     desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
     range: 300, tick: 0.2, beamHalfWidth: 12, rampRate: 0.5, rampMax: 4,
+    // 吞光吐光（试验 gulp，默认关，数值 REVIEW）：每一下攒 keep 成，每 every 秒对整条线（半宽 half）一起吐出来，旁边的怪吃 side 成；show = 画面多久
+    gulp: { every: 2.4, keep: 0.35, side: 0.6, half: 44, show: 0.45 },
     levels: [
       { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },
       { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },

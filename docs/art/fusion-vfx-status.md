@@ -9,7 +9,7 @@ Codex · 2026-12-21 · 核对主线 d4bdbaf 的 [PAIRS](../../www/src/config/fus
 | 元素 | 技能 | 配方键 | 实现入口 | 现状或下一步 |
 |---|---|---|---|---|
 | 风火 | 火焰旋风 | fire+wind | weapons/tornado | 火径与火旋风，负责人要求保留 |
-| 光暗 | 真空射线 | light+void | systems/vacuum-art | ES-VFX-26 直束暗芯与双侧流光已合入 |
+| 光暗 | 真空射线 | light+void | systems/vacuum-art | ES-VFX-26 第四版（Claude，12-28，负责人点名重做）在试玩页，未进 main，见 vacuum-v4.md |
 | 电光 | 闪电束 | light+thunder | weapons/laser | 多目标分束，负责人要求保留 |
 | 暗冰 | 极寒奇点 | ice+void | systems/fx-ports | 试映已接入，吸弹与冰晶坍缩 |
 | 水毒 | 蚀潮 | poison+water | systems/fx-ports | 试映已接入，毒潭与二次浪 |

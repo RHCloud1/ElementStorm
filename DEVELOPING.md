@@ -430,6 +430,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
+### 6.17 真空射线第四版、吞吐（分支 `feat/eclipse-beam`）
+
+画面 `systems/vacuum-art.js`（ES-VFX-26），看样子跑 `vacuum-shots.mjs`（只截图）。吞吐 `weapons/laser.js` 的 `Vacuum`（ES-GULP-01，试验 `gulp`），测试 `check-gulp.mjs`，量强弱 `fusion-weak.mjs`（ids=light+void，`GULPS`）。`trialDesc` 写成 `'=…'` 表示整句换掉。贴图边长是 2 的幂时会首尾相接，边上要留一圈空像素。
+
 ### 6.16 泥石流留泥、换关提醒（分支 `feat/mud-trail`）
 - 泥带在 `weapons/mudslide.js`（`beds`：扇形跟着泥浪铺，`half = π` 的是脚边那圈），数在 `config/weapons.js` `mudslide.mud`。掉血走 `combat.damage`，不走 `hit()`，所以不打断、不触发反应。
 - 试验改了某个融合的效果，就在 `config/fusions.js` 那一项写 `trialDesc: { 开关: '接在后面的一句' }`，融合卡片和暂停页会自己接上（`Trials.desc`）。
