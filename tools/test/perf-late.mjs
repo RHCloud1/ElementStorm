@@ -55,7 +55,8 @@ const begin = async () => {
 const build = (name) => page.evaluate(([name, pairs]) => {
   const P = window.P, n = { quiet: 60, fuse: 150, storm: 150, full: 260 }[name];
   P.build(name === 'quiet' ? [] : pairs); window.awaken(name === 'quiet' ? ['flame', 'laser'] : ['laser', 'guard']);
-  P.crowd(n); if (name === 'full') P.shots(); if (name === 'storm' || name === 'full') P.storm(); P.art();
+  P.crowd(name === 'full' ? n - 12 : n); if (name === 'full') P.shots(); // 敌人上限 260：给 12 只毒蟾留位置，不然放不进来
+  if (name === 'storm' || name === 'full') P.storm(); P.art();
   return P.g.enemies.list.length;
 }, [name, PAIRS]);
 const span = async (ms) => {
