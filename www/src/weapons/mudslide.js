@@ -184,11 +184,11 @@ export class Mudslide extends WeaponBase {
   // 脚边溅开的一圈泥：一次铺好
   splash(bed) {
     this.spots ||= this.newSpots();
-    for (const [r, n] of [[0.28, 5], [0.62, 10], [0.92, 14]]) for (let i = 0; i < n; i++) {
+    for (const [r, n] of [[0, 1], [0.42, 6], [0.8, 12]]) for (let i = 0; i < n; i++) {
       const s = this.spots.obtain();
       if (!s) return;
-      const a = ((i + r) * Math.PI * 2) / n, d = bed.dist * r * (0.94 + fxRand() * 0.1);
-      bed.spots.push(this.spot(s, bed.ox + Math.cos(a) * d, bed.oy + Math.sin(a) * d, (104 + fxRand() * 26) * this.area, MUD, 0.8, false));
+      const a = ((i + r) * Math.PI * 2) / n, d = bed.dist * r * (0.95 + fxRand() * 0.1), size = bed.dist * (1.02 + fxRand() * 0.16);
+      bed.spots.push(this.spot(s, bed.ox + Math.cos(a) * d, bed.oy + Math.sin(a) * d, size, MUD, 0.62, false));
     }
   }
 
@@ -205,11 +205,11 @@ export class Mudslide extends WeaponBase {
     for (let i = 0; i < n; i++) {
       const s = this.spots.obtain();
       if (!s) return;
-      const a = bed.angle - half + (2 * half * (i + 0.5)) / n, r = dist - 14 + fxRand() * 20, size = (112 + fxRand() * 30) * area;
+      const a = bed.angle - half + (2 * half * (i + 0.5)) / n, r = dist - 14 + fxRand() * 20, size = (180 + fxRand() * 40) * area;
       const x = bed.ox + Math.cos(a) * r, y = bed.oy + Math.sin(a) * r;
-      bed.spots.push(this.spot(s, x, y, size, MUD, 0.95, false));
+      bed.spots.push(this.spot(s, x, y, size, MUD, 0.7, false));
       const g = this.spots.obtain(), blue = (i + bed.rows) % 3 === 0; // 上面一层反光：土黄为主，隔两团一点水光
-      if (g) bed.spots.push(this.spot(g, x + (fxRand() - 0.5) * 30, y - 6, size * (blue ? 0.45 : 0.7), blue ? ELEMENTS.water.color : ELEMENTS.earth.color, blue ? 0.34 : 0.3, true));
+      if (g) bed.spots.push(this.spot(g, x + (fxRand() - 0.5) * 30, y - 6, size * (blue ? 0.32 : 0.5), blue ? ELEMENTS.water.color : ELEMENTS.earth.color, blue ? 0.34 : 0.3, true));
     }
   }
 

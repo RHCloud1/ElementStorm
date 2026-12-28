@@ -86,7 +86,7 @@ try {
     const { T } = window, g = T.g; T.learn('water'); T.learn('earth'); T.fuse('earth+water'); T.mud = T.w.owned.get('mudslide'); for (const w of T.w.owned.values()) if (w !== T.mud) { w.destroy(); w.update = () => {}; }
     T.mud.bestAngle = () => 0; T.mud.timer = 5; for (let i = 0; i < 12; i++) T.mob(120 + (i % 4) * 60, -80 + Math.floor(i / 4) * 80); g.scene.resume();
   });
-  for (const [name, ok] of [['mud-wave', '(m) => m.waves.active.some((w) => w.dist > 200)'], ['mud-bed', '(m) => m.beds.some((b) => b.done && b.life < 2.4)']]) {
+  for (const [name, ok] of [['mud-wave', '(m) => m.waves.active.some((w) => w.dist > 200)'], ['mud-bed', '(m) => m.beds.some((b) => b.half < 3 && b.done && b.life < 2.4)']]) {
     await page.waitForFunction((f) => (0, eval)(f)(window.T.mud), ok, { timeout: 90000, polling: 30 });
     await page.evaluate(() => { window.T.g.scene.pause(); }); await S.shot(name, 300); await page.evaluate(() => { window.T.g.scene.resume(); });
   }
