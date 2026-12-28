@@ -36,7 +36,8 @@ const one = async (k, off, end) => {
   const o = await page.evaluate(({ sec, end }) => {
     const { X, T } = window, g = T.g, a = X.purse(); T.still(); g.bosses.update = () => {};
     X.to(Math.max(1, sec - 30)); const t = X.to(sec, end === 'die'), w = X.want(sec), r = { t, w, rec: X.rec(), held: X.same(X.diff(a, X.purse()), {}) }; window.__a = a;
-    if (end === 'kill') { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; const disk = JSON.parse(localStorage.getItem('es.save')); r.disk = disk; return r; }
+    // 沙盒把场景停住了，停下要到下一帧才生效；停着的时候切后台不会再存（真玩时暂停之前存过）。这里要测的是「正打着就被切走」，所以那一刻当它没停
+    if (end === 'kill') { g.scene.isActive = () => true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; delete g.scene.isActive; const disk = JSON.parse(localStorage.getItem('es.save')); r.disk = disk; return r; }
     g.settle(); r.got = X.diff(a, X.purse()); g.settle(); r.again = X.same(X.diff(a, X.purse()), r.got); r.left = X.Save.data.endlessPending; return r;
   }, { sec, end });
   R.n++;
