@@ -1,12 +1,12 @@
 // 真空射线的画面（第四版，负责人 2026-12-28：「既没有光的明亮醒目 也没有黑洞的压迫深邃」）：一道横着的黑洞。
-//   从下到上：压暗的地面 → 弯着卷进来的弧光 → 纯黑的宽缝 →（怪站在这一层上面）→ 两条白热的亮边（往外金、再往外紫）和边上飞驰的光点 → 起点的光环、目标身上一颗亮星
+//   从下到上：压暗的地面 → 弯着卷进来的弧光 → 纯黑的宽缝 →（怪站在这一层上面）→ 两条白热的亮边（往外金、再往外紫）和边上飞驰的光点 → 起点一颗带亮圈的小黑洞、目标身上一颗亮星
 //   黑的只画黑（普通混合），亮的只画亮（ADD），两样不叠在一起，才黑得下去、亮得起来。命中点不画黑洞（负责人 12-12）。
 //   试验 gulp：q = 吞了多少（0～1，黑缝越来越宽、边越来越亮），burst = 吐光进行到哪（0～1，没在吐 = -1）
 import { DEPTH, UNDER_FOES } from '../config/game.js';
 import { Settings } from './settings.js';
 
 const ADD = Phaser.BlendModes.ADD;
-const CORE = 'eclipse-core', RIM = 'eclipse-rim', WISP = 'eclipse-arc', FLARE = 'eclipse-flare', GATE = 'eclipse-gate';
+const CORE = 'eclipse-core', RIM = 'eclipse-rim', WISP = 'eclipse-arc', FLARE = 'eclipse-flare', EYE = 'eclipse-eye', HALO = 'eclipse-halo';
 const RIM_W = 256, RIM_H = 128, RIM_Y = 24, ARC = 128; // 亮边贴图：第 RIM_Y 行是最亮的那条线，往下是朝外散开的光
 const WISPS = 16, KNOTS = 6;
 
@@ -45,9 +45,15 @@ function textures(scene) {
   canvas(scene, RIM, RIM_W, RIM_H, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
     const a = (x / w) * Math.PI * 2, n = 0.5 + 0.5 * Math.sin(a * 3 + 1.7 * Math.sin(a * 2)), n2 = 0.5 + 0.5 * Math.sin(a * 7 + 2.3 * Math.sin(a * 3 + 1));
     const v = y + 0.5 - RIM_Y, edge = Math.min(1, (h - y) / 24);
-    const line = Math.exp(-((v / (v < 0 ? 5 : 7.5)) ** 2)), halo = v < 0 ? 0 : (0.5 + 0.3 * n) * Math.exp(-v / (12 + 12 * n)) + 0.32 * n2 * Math.exp(-v / (20 + 22 * n2));
+    const line = Math.exp(-((v / (v < 0 ? 5 : 7.5)) ** 2)), halo = v < 0 ? 0 : (0.5 + 0.3 * n) * Math.exp(-v / (7 + 6 * n)) + 0.2 * n2 * Math.exp(-v / 13);
     const k = Math.min(1, Math.max(line * 1.15, halo)) * edge;
     return [...hot(k), Math.min(1, k * 1.2)];
+  }));
+  // 紫色光晕：两侧各一片，起点慢慢亮起来，疏密不匀
+  canvas(scene, HALO, 256, 128, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
+    const a = (x / w) * Math.PI * 2, n = 0.5 + 0.25 * Math.sin(a * 2 + 1.3) + 0.25 * Math.sin(a * 5 + 2 * Math.sin(a * 3)), open = Math.min(1, (x + 0.5) / 34), d = (y + 0.5) / h;
+    const k = 0.62 * (0.55 + 0.45 * n) * Math.exp(-d / (0.17 + 0.13 * n)) * Math.min(1, (1 - d) / 0.25) * open * open;
+    return [...hot(k * 0.8), k];
   }));
   // 弧光：外头垂直进来，弯到和黑缝平行；外面淡紫细，里面金白粗
   canvas(scene, WISP, ARC, ARC, (ctx, w) => pixels(ctx, w, w, (x, y) => {
@@ -55,14 +61,16 @@ function textures(scene) {
     const k = Math.exp(-d * d) * u ** 1.3 * Math.min(1, (1 - u) * 7 + 0.15);
     return [...hot(Math.min(1, u * 1.05)), k];
   }));
-  // 起点的光环：竖着的椭圆环，中间是空的，黑缝从里面伸出来
-  canvas(scene, GATE, 64, 128, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
-    const e = Math.hypot((x + 0.5 - w / 2) / (w * 0.27), (y + 0.5 - h / 2) / (h * 0.36)), k = e < 1 ? Math.exp(-(((1 - e) / 0.2) ** 2)) : Math.exp(-((e - 1) / 0.16)) * Math.max(0, Math.min(1, (1.4 - e) / 0.2));
-    return [...hot(k), k];
+  // 起点的小黑洞：纯黑的球，外面一圈白热亮线，再往外金、紫
+  canvas(scene, EYE, 128, 128, (ctx, w) => pixels(ctx, w, w, (x, y) => {
+    const d = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) / (w / 2);
+    if (d < 0.42) return [0, 0, 0, 1];
+    const k = d < 0.5 ? (d - 0.42) / 0.08 : Math.exp(-(d - 0.5) / 0.13) * Math.min(1, (1 - d) / 0.2);
+    return d < 0.5 ? [...hot(k).map((c) => c * k), 1] : [...hot(k), Math.min(1, k * 1.1)];
   }));
   // 吐光：整条亮白，边上带金
-  canvas(scene, FLARE, 4, 128, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
-    const d = Math.abs(y + 0.5 - h / 2) / (h / 2), k = d < 0.34 ? 1 : ((1 - d) / 0.66) ** 1.9;
+  canvas(scene, FLARE, 128, 128, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
+    const d = Math.abs(y + 0.5 - h / 2) / (h / 2), k = (d < 0.34 ? 1 : ((1 - d) / 0.66) ** 1.9) * Math.min(1, (x + 0.5) / 12);
     return [...hot(k), k];
   }));
 }
@@ -87,10 +95,11 @@ export class VacuumArt {
     this.core = strip(CORE, z);
     this.rims = [1, -1].map(() => scene.add.tileSprite(0, 0, 8, RIM_H, RIM).setOrigin(0, RIM_Y / RIM_H).setBlendMode(ADD).setDepth(DEPTH.projectile + 0.5).setVisible(false));
     this.knots = Array.from({ length: KNOTS }, () => scene.add.image(0, 0, 'glow').setBlendMode(ADD).setDepth(DEPTH.projectile + 0.6).setVisible(false));
-    this.gate = scene.add.image(0, 0, GATE).setBlendMode(ADD).setDepth(DEPTH.projectile + 0.7).setVisible(false);
+    this.halos = [1, -1].map(() => scene.add.image(0, 0, HALO).setOrigin(0, 0).setBlendMode(ADD).setDepth(z - 0.15).setVisible(false));
+    this.eye = scene.add.image(0, 0, EYE).setDepth(DEPTH.projectile + 1.1).setVisible(false);
     this.flare = strip(FLARE, DEPTH.projectile + 1).setBlendMode(ADD);
     this.stars = [0, 1, 2].map(() => scene.add.image(0, 0, 'glow').setBlendMode(ADD).setDepth(DEPTH.effect).setVisible(false));
-    this.all = [this.shade, ...this.wisps, this.core, ...this.rims, ...this.knots, this.gate, this.flare, ...this.stars];
+    this.all = [this.shade, ...this.wisps, this.core, ...this.rims, ...this.knots, ...this.halos, this.eye, this.flare, ...this.stars];
   }
 
   hide() {
@@ -121,7 +130,9 @@ export class VacuumArt {
       if (fx <= 0.5 && i > 1) { o.setVisible(false); return; }
       place(o, root + f * run, (i % 2 ? -1 : 1) * half).setRotation(angle).setDisplaySize(120, 26).setTint(0xfff6dc).setAlpha(0.9 * on);
     });
-    place(this.gate, root, 0).setRotation(angle).setDisplaySize(half * 2.2, half * 4.4 * (1 + 0.05 * Math.sin(t * 23))).setAlpha(1);
+    this.halos.forEach((o, i) => { const s = i ? -1 : 1; place(o, root, s * half).setRotation(angle).setScale(run / 256, (s * pull * 0.75) / 128).setAlpha(0.9 + 0.1 * Math.sin(t * 9 + i * 2)); });
+    const eye = (7 + 3.4 * rw) * (1 + 0.45 * q) * 5.2 * (1 + 0.03 * Math.sin(t * 23)); // 亮圈比黑缝宽三成，正好盖住亮边的起点
+    place(this.eye, root, 0).setDisplaySize(eye, eye).setAlpha(1);
     // 弧光：从吸力的边上弯着卷进黑缝，越近越小越亮；贴着主角的那一段不吸，也就不画
     const n = fx > 0.5 ? WISPS : 6, from = Math.min(calm, len * 0.6), pace = 1.15 + 0.6 * q;
     this.wisps.forEach((o, i) => {
