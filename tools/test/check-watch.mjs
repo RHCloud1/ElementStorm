@@ -42,7 +42,8 @@ const cases = {
     const { page, W } = await open('slow');
     await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'), u = g.update; g.sys.sceneUpdate = function (...a) { const t = performance.now(); while (performance.now() - t < 700); return u.apply(g, a); }; });
     const t = await page.evaluate(() => window.__ES.scene.getScene('Game').run.time);
-    const r = (R.slow = await W.until(at(t + 6), { label: '慢帧走 6 秒' }));
+    const r = (R.slow = await W.until(at(t + 2.5), { label: '慢帧走 2.5 秒' }));
+    // 每秒不到 5 帧时引擎每帧只算 1/60 秒：2.5 秒要一百五十帧上下，走 6 秒会撞上 240 秒封顶
     A(r.ms > 60000, `慢帧要真的慢过旧的 60 秒上限 ${JSON.stringify(r)}`);
     await page.context().close();
   },
