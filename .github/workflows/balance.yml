@@ -14,7 +14,7 @@
 #   groups=weakness：T-074 同种子三组（现行 / 只换 D22 怪表 / 怪表 + 环境规则，tools/test/balance-weakness.mjs），第 1～7 关 + 无尽，起始 Lv5 纯系不选卡；
 #     seconds = 清群秒数（< 30 时用 90），之后生成终局首领再跑 60 秒；ids 每个起始技能一个任务，结果 weakness-<id>.md / .json
 #   groups=record：T-108 同种子整局记录（tools/test/record-run.mjs）：seeds = 5 或 11-20，ids 每个任务一套（flame.1+4+6@trial=pace@els=ice+earth，写法见脚本开头），seconds 不用，结果 record-*.md / .json
-#   groups=perf：T-054 长局性能与重开回收（tools/test/perf-longrun.mjs，无头浏览器测量，不是真机；ids 填一个），结果 perf-longrun.md / .json；ids=duo = T-135 双元素新画面合入前后（perf-duo.mjs）
+#   groups=perf：T-054 长局性能与重开回收（tools/test/perf-longrun.mjs，无头浏览器测量，不是真机；ids 填一个），结果 perf-longrun.md / .json；ids=duo = T-135 双元素新画面合入前后（perf-duo.mjs）；ids=late = T-154 后期性能与暂停恢复（perf-late.mjs）
 #   groups=weak：T-152 / T-153 弱融合复测（tools/test/fusion-weak.mjs）：ids 每个任务一组（water+earth,wind+earth,wind+water,void+poison），seeds=12，seconds 不用，结果 weak-*.md / .json
 #   groups=growth：T-051 成长节奏审计（tools/test/growth-audit.mjs，读正式配置的模型推算；ids 填一个就行），结果 growth.md / growth.json
 name: Balance experiments
@@ -102,7 +102,7 @@ jobs:
           elif [ "$GROUPS" = "opening" ]; then
             node balance-opening.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "perf" ]; then
-            if [ "${{ matrix.id }}" = duo ]; then node perf-duo.mjs http://127.0.0.1:8080/ ../../balance-out 5; else node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5; fi
+            if [ "${{ matrix.id }}" = late ]; then node perf-late.mjs http://127.0.0.1:8080/ ../../balance-out 5; elif [ "${{ matrix.id }}" = duo ]; then node perf-duo.mjs http://127.0.0.1:8080/ ../../balance-out 5; else node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5; fi
           elif [ "$GROUPS" = "record" ]; then
             node record-run.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "pace" ]; then
