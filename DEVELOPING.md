@@ -430,6 +430,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
+### 6.16 泥石流留泥、换关提醒（分支 `feat/mud-trail`）
+- 泥带在 `weapons/mudslide.js`（`beds`：扇形跟着泥浪铺，`half = π` 的是脚边那圈），数在 `config/weapons.js` `mudslide.mud`。掉血走 `combat.damage`，不走 `hit()`，所以不打断、不触发反应。
+- 试验改了某个融合的效果，就在 `config/fusions.js` 那一项写 `trialDesc: { 开关: '接在后面的一句' }`，融合卡片和暂停页会自己接上（`Trials.desc`）。
+- 换关提醒：`Hunt.nudge(选着的关)` 返回该去哪一关，画在 `scenes/HomeView.js` `drawNudge`。
+- 比参数：`fusion-weak.mjs` 里 `MUDS` 多写几个名字，就会多跑几组 `fused~名字`。
+- 拍技能的截图要让游戏真跑几秒：用 `T.go` 快进时粒子不会消失，会堆成一片假画面。
+
 ### 6.15 第四轮（T-148～T-155，分支 `feat/round4`）
 - 发布只走 `android/publish.sh`（`check` / `release` / `summary`），别在 `android.yml` 里直接写 `gh release`。标签和提交对不上就停；同一个提交重发要勾 `replace`。脚本不移动标签。改它要跑 `check-release`。
 - 不进全套、手动跑的脚本：`ward-probe`（慢帧对照）、`fusion-weak`（balance.yml `groups=weak`）、`perf-late`（`groups=perf ids=late`）、`hunt-cost`、`bag-old-client`。
