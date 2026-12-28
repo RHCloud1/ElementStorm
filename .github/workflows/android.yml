@@ -16,13 +16,40 @@ on:
         description: 作为预发布（负责人 2026-12-25：直接发正式版，不用预发布）
         type: boolean
         default: false
+      replace:
+        description: 这个版本已经用同一个提交发过时，允许换掉旧包（提交不同一律不行，要换版本号）
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# 同一个版本号同时只跑一次，免得两次构建抢着发
+concurrency:
+  group: android-${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
+  # 先看版本号能不能发（T-149）：已经指着别的提交、或者查不到，就不用往下测和打包了
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Release script test
+        run: node tools/test/check-release.mjs
+      - name: Version is free
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLACE: ${{ inputs.replace }}
+          VERSION: ${{ inputs.version }}
+        run: ./android/publish.sh check "$VERSION" "$GITHUB_SHA"
+
   # 构建前先过全套检查（check.yml）：分 13 组并行；同样的内容 30 天内已经全套通过就不再重跑，直接打包。没过就不打包。
   check:
+    needs: tag
     permissions:
       contents: read
       actions: read
@@ -63,14 +90,13 @@ jobs:
         with:
           name: ElementStorm-${{ inputs.version }}
           path: dist/*.apk
+      - name: Summary
+        run: ./android/publish.sh summary "$VERSION" "$(git rev-parse HEAD)" dist
       - name: Release
         if: inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          flags=""
-          [ "${{ inputs.prerelease }}" = "true" ] && flags="--prerelease"
-          gh release create "${{ inputs.version }}" dist/*.apk $flags --target "$GITHUB_SHA" \
-            --title "元素风暴 ${{ inputs.version }}" \
-            --notes "安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，不联网也能玩；存档在本机，注册登录后玩的时候每 5 分钟、退出时各同步一次到账号。" \
-            || gh release upload "${{ inputs.version }}" dist/*.apk --clobber
+          PRERELEASE: ${{ inputs.prerelease }}
+          REPLACE: ${{ inputs.replace }}
+          NOTES: 安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，不联网也能玩；存档在本机，注册登录后玩的时候每 5 分钟、退出时各同步一次到账号。
+        run: ./android/publish.sh release "$VERSION" "$(git rev-parse HEAD)" dist

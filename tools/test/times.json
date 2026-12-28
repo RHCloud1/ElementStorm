@@ -137,5 +137,6 @@
   "ui-data-audit": 22,
   "vfx-review": 147,
   "check-watch": 170,
-  "check-ward": 45
+  "check-ward": 45,
+  "check-release": 5
 }
