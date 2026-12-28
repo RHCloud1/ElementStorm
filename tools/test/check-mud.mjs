@@ -88,9 +88,9 @@ try {
   });
   for (const [name, ok] of [['mud-wave', '(m) => m.waves.active.some((w) => w.dist > 200)'], ['mud-bed', '(m) => m.beds.some((b) => b.done && b.life < 2.4)']]) {
     await page.waitForFunction((f) => (0, eval)(f)(window.T.mud), ok, { timeout: 90000, polling: 30 });
-    await page.evaluate(() => window.T.g.scene.pause()); await S.shot(name, 300); await page.evaluate(() => window.T.g.scene.resume());
+    await page.evaluate(() => { window.T.g.scene.pause(); }); await S.shot(name, 300); await page.evaluate(() => { window.T.g.scene.resume(); });
   }
-  await page.evaluate(() => window.T.g.scene.pause()); await page.waitForTimeout(200);
+  await page.evaluate(() => { window.T.g.scene.pause(); }); await page.waitForTimeout(200);
   R.end = await page.evaluate(() => {
     const { T } = window, o = {}; o.snap = JSON.stringify(T.snap()).length > 100; T.mud.destroy(); o.beds = T.mud.beds.length; o.used = T.mud.spots.size; T.go(0.5); return o;
   });
