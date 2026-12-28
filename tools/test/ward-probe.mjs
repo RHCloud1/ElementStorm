@@ -60,6 +60,7 @@ async function one(name, how, n) {
     if (row.dots !== 6) errs.push(`${name}：光点 ${row.dots} 颗`);
   } catch (e) { row.stuck = e.watch || String(e.stack || e); errs.push(`${name}：${e.message}`); }
   runs.push(row);
+  console.error(JSON.stringify(row).slice(0, 400)); // 走一个报一个，中途断了也有数
   await ctx.close();
 }
 for (let n = 1; n <= 2; n++) for (const [k, how] of Object.entries({ normal: {}, slow250: { slow: 250 }, slow500: { slow: 500 }, pause: { pause: 1 }, hide: { hide: 1 } })) await one(k, how, n);

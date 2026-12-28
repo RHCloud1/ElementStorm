@@ -62,7 +62,7 @@ export async function watch(page) {
     const t0 = Date.now(), errs0 = errors.length, first = log[log.length - 1] || null;
     lag = 0;
     let mark = '', moved = t0, framed = t0, frame = null, replied = t0, kind = null;
-    const src = `(${cond.toString()})(${JSON.stringify(arg)})`;
+    const src = `!!(${cond.toString()})(${JSON.stringify(arg)})`; // 只带回真假：条件里写 && p.cells 这种会把整个场景搬回来，内存撑爆
     for (;;) {
       const r = crashed ? null : await within(page.evaluate(src), stall);
       if (r) replied = Date.now();

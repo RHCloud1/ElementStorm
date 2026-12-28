@@ -92,7 +92,7 @@ const cases = {
     await page.context().close();
   },
 };
-for (const [k, f] of Object.entries(cases)) { try { await f(); } catch (e) { errs.push(`TEST ${k}: ${e.stack || e}`); } }
+for (const [k, f] of Object.entries(cases)) { const t = Date.now(); try { await f(); } catch (e) { errs.push(`TEST ${k}: ${e.stack || e}`); } console.error(`${k} ${Math.round((Date.now() - t) / 1000)} 秒`); }
 await Promise.race([browser.close(), new Promise((ok) => setTimeout(ok, 5000))]);
 console.log(JSON.stringify({ ...R, errors: errs }, null, 1));
 process.exit(errs.length ? 1 : 0);

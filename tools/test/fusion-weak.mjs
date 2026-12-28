@@ -113,7 +113,7 @@ try {
   const SCENES = poison ? ['single', 'single:move', 'clusters', 'clusters:move'] : ['single', 'clusters', 'clusters:move', 'charge', 'charge:move'];
   for (const s of SCENES) for (const arm of Object.keys(ARMS)) for (let seed = 1; seed <= SEEDS; seed++) {
     const add = arm.split('+')[1];
-    jobs.push({ pair: PAIR, pairIds: meta.ids, arm, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: arm === 'main' ? meta.host : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
+    jobs.push({ pair: PAIR, pairIds: meta.ids, arm, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: arm === 'main' ? (meta.result ? meta.host : meta.ids.find((id) => id !== meta.host)) : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
   }
   jobs.push({ ...jobs[0], again: true }); // 同参数再来一遍：结果要一样
   let k = 0;
