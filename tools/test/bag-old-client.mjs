@@ -46,7 +46,7 @@ try {
   });
   R.made = brief(made);
   for (const [i, v] of ['v0.1.20', 'v0.1.19'].entries()) {
-    execSync(`git fetch -q --depth 1 origin tag ${v} && mkdir -p ${dir}/${v} && git archive ${v} www | tar -x -C ${dir}/${v}`, { stdio: ['ignore', 'ignore', 'inherit'] });
+    execSync(`cd "$(git rev-parse --show-toplevel)" && git fetch -q --depth=1 origin refs/tags/${v}:refs/tags/${v} && mkdir -p ${dir}/${v} && git archive ${v} www | tar -x -C ${dir}/${v}`, { shell: '/bin/bash', stdio: ['ignore', 'ignore', 'inherit'] });
     const port = 8091 + i; servers.push(spawn('python3', [new URL('serve.py', import.meta.url).pathname, String(port), `${dir}/${v}/www`], { stdio: 'ignore' }));
     await new Promise((ok) => setTimeout(ok, 1500));
     const at = `http://127.0.0.1:${port}/`, o = (R[v] = {});

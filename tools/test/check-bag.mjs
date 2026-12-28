@@ -31,13 +31,13 @@ const boot = async (book = null) => {
     const B = (window.B = { Save: (await f('save')).Save, Runes: (await f('runes')).Runes, Kits: (await f('loot-plan')).Kits, Cloud: (await f('cloud')).Cloud, Rng, C });
     // 账本：在游戏外面另记一份。all = 每个编号原来的样子；gone = 应该没了的；shards = 应该有多少碎片
     B.book = book || { all: {}, gone: [], shards: {} };
-    B.reset = () => { const d = B.Save.data; d.runes = { list: [], on: [], next: 1, seen: 0 }; d.shards = {}; d.trials = []; B.book = { all: {}, gone: [], shards: {} }; B.Save.flush(); };
+    B.reset = () => { const d = B.Save.data; d['runes'] = { list: [], on: [], next: 1, seen: 0 }; d.shards = {}; d.trials = []; B.book = { all: {}, gone: [], shards: {} }; B.Save.flush(); };
     B.drop = (el, q) => { const r = B.C.rollRune(el, q, B.rnd), o = B.Runes.add(r); B.book.all[r.id] = JSON.stringify([r.el, r.q, r.l]); if (o.scrap) { B.book.gone.push(r.id); B.pay(r.el, o.scrap.n); } return r.id; };
     B.pay = (el, n) => { B.book.shards[el] = (B.book.shards[el] || 0) + n; };
     B.scrap = (ids) => { const { list } = B.Runes.preview(ids); for (const r of list) { B.book.gone.push(r.id); B.pay(r.el, B.C.tierOf(r).scrap); } const n = B.Runes.scrap(ids); return { gone: list.map((r) => r.id), n }; };
     // 对账：有错就返回一句话
     B.audit = () => {
-      const d = B.Save.data.runes, bag = d.list.map((r) => r.id), wait = d.wait.map((r) => r.id), here = [...bag, ...wait], want = Object.keys(B.book.all).map(Number).filter((id) => !B.book.gone.includes(id));
+      const d = B.Runes.data(), bag = d.list.map((r) => r.id), wait = d.wait.map((r) => r.id), here = [...bag, ...wait], want = Object.keys(B.book.all).map(Number).filter((id) => !B.book.gone.includes(id));
       if (new Set(here).size !== here.length) return `重号 ${here}`;
       const lost = want.filter((id) => !here.includes(id)), extra = here.filter((id) => !want.includes(id));
       if (lost.length || extra.length) return `少了 ${lost}，多了 ${extra}`;
@@ -48,7 +48,7 @@ const boot = async (book = null) => {
       for (const el of B.C.RUNE_ELEMENTS) if (B.Save.shards(el) !== (B.book.shards[el] || 0)) return `${el} 碎片 ${B.Save.shards(el)}，应是 ${B.book.shards[el] || 0}`;
       return '';
     };
-    B.state = () => { const d = B.Save.data.runes; return { list: d.list.length, used: B.Runes.used, wait: d.wait.length, on: d.on.slice(), full: B.Runes.full, audit: B.audit() }; };
+    B.state = () => { const d = B.Runes.data(); return { list: d.list.length, used: B.Runes.used, wait: d.wait.length, on: d.on.slice(), full: B.Runes.full, audit: B.audit() }; };
     let a = 150; B.rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     B.seed = (n) => { a = n; };
   }, book);
@@ -75,9 +75,9 @@ try {
   for (const [name, trials] of [['全关', []], ['推荐试玩', ['pace', 'storm', 'clear', 'land', 'moves', 'shift', 'fall', 'recap']], ['只开核心整理', ['loot']]]) R.road.push(await page.evaluate(([name, trials]) => { const { B } = window; B.Save.data.trials = trials; const all = B.Save.data.runes.list.map((r) => r.id), { list } = B.Runes.preview(B.k), junk = B.Runes.junk().some((r) => B.k.includes(r.id)); return { name, hit: list.length, junk, guard: B.k.map((id) => B.Runes.guard(B.Runes.get(id))), n: all.length }; }, [name, trials]));
   A(R.road.every((x) => !x.hit && !x.junk && x.guard.every((g) => g === 'on' || g === 'set')), `六枚都护着 ${JSON.stringify(R.road)}`);
   await step('锁一枚', () => { const { B } = window, r = B.Runes.data().list.find((x) => x.el === 'water'); B.locked = r.id; return B.Runes.lock(r.id); });
-  s = await step('传进全部编号批量分解', () => { const { B } = window, d = B.Save.data.runes, r = B.scrap([...d.list, ...d.wait].map((x) => x.id)); return { ...r, left: d.list.map((x) => x.id), locked: B.locked, kept: [B.locked, ...B.k].every((id) => B.Runes.get(id)) }; });
+  s = await step('传进全部编号批量分解', () => { const { B } = window, d = B.Runes.data(), r = B.scrap([...d.list, ...d.wait].map((x) => x.id)); return { ...r, left: d.list.map((x) => x.id), locked: B.locked, kept: [B.locked, ...B.k].every((id) => B.Runes.get(id)) }; });
   A(s.out.kept && s.list === 7 && s.out.n > 0, `剩下的正好是六枚搭配 + 一枚锁着的 ${JSON.stringify(s)}`);
-  s = await step('同一批再点一次', () => { const { B } = window, d = B.Save.data.runes; return B.scrap(Object.keys(B.book.all).map(Number)); }); A(s.out.n === 0, `不会多给碎片 ${JSON.stringify(s.out)}`);
+  s = await step('同一批再点一次', () => { const { B } = window, d = B.Runes.data(); return B.scrap(Object.keys(B.book.all).map(Number)); }); A(s.out.n === 0, `不会多给碎片 ${JSON.stringify(s.out)}`);
   s = await step('缺一件再换上', () => { const { B } = window; B.Kits.wear(1); const id = B.k[0]; B.Kits.list()[0].ids = B.Kits.list()[0].ids.slice(); B.book.gone.push(id); B.Save.data.runes.list = B.Save.data.runes.list.filter((r) => r.id !== id); const look = B.Kits.look(0); return { wear: B.Kits.wear(0), have: look.have.length, missing: look.missing }; });
   A(s.out.wear && s.out.have === 2 && s.out.missing.length === 1 && s.on.length === 2, `缺的不补，另外两枚照换 ${JSON.stringify(s)}`);
   // 超额状态下重开、从账号恢复
@@ -98,7 +98,7 @@ try {
     let bad = null, peak = 0, wait = 0; const count = {};
     for (let part = 0; part < 5 && !bad; part++) {
       const r = await page.evaluate(() => {
-        const { B } = window, pick = (l) => l[Math.floor(B.rnd() * l.length)], els = B.C.RUNE_ELEMENTS, d = () => B.Save.data.runes, n = {}; let peak = 0, wait = 0;
+        const { B } = window, pick = (l) => l[Math.floor(B.rnd() * l.length)], els = B.C.RUNE_ELEMENTS, d = () => B.Runes.data(), n = {}; let peak = 0, wait = 0;
         const ops = {
           drop: () => B.drop(pick(els), 1 + Math.floor(B.rnd() * 5)), drop2: () => { for (let i = 0; i < 6; i++) B.drop(pick(els), 1 + Math.floor(B.rnd() * 5)); },
           equip: () => { const r = pick(d().list); if (r) B.Runes.equip(r.id, pick(d().on) ?? null); }, off: () => { const id = pick(d().on); if (id) B.Runes.off(id); }, offAll: () => d().on.slice().forEach((id) => B.Runes.off(id)),
