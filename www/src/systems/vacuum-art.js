@@ -20,10 +20,12 @@ function canvas(scene, key, w, h, paint) {
 }
 
 // 每个像素自己算：f(x, y) → [r, g, b, a]（0～1）
-function pixels(ctx, w, h, f) {
+// rim = true：最外一圈像素留空（贴图首尾相接，不留空会从对边漏一条细线过来）
+function pixels(ctx, w, h, f, rim = false) {
   const im = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = f(x, y), i = (y * w + x) * 4;
+    if (rim && (x < 1 || y < 1 || x > w - 2 || y > h - 2)) continue;
     for (let k = 0; k < 4; k++) im.data[i + k] = Math.round(255 * Math.max(0, Math.min(1, c[k])));
   }
   ctx.putImageData(im, 0, 0);
@@ -54,13 +56,13 @@ function textures(scene) {
     const a = (x / w) * Math.PI * 2, n = 0.5 + 0.25 * Math.sin(a * 2 + 1.3) + 0.25 * Math.sin(a * 5 + 2 * Math.sin(a * 3)), open = Math.min(1, (x + 0.5) / 34), d = (y + 0.5) / h;
     const k = 0.62 * (0.55 + 0.45 * n) * Math.exp(-d / (0.17 + 0.13 * n)) * Math.min(1, (1 - d) / 0.25) * open * open;
     return [...hot(k * 0.8), k];
-  }));
+  }, true));
   // 弧光：外头垂直进来，弯到和黑缝平行；外面淡紫细，里面金白粗
   canvas(scene, WISP, ARC, ARC, (ctx, w) => pixels(ctx, w, w, (x, y) => {
     const R = w - 9, u = Math.atan2(y + 0.5, w - x - 0.5) / (Math.PI / 2), d = Math.abs(Math.hypot(w - x - 0.5, y + 0.5) - R) / (1.2 + 6 * u * u);
     const k = Math.exp(-d * d) * u ** 1.3 * Math.min(1, (1 - u) * 7 + 0.15);
     return [...hot(Math.min(1, u * 1.05)), k];
-  }));
+  }, true));
   // 起点的小黑洞：纯黑的球，外面一圈白热亮线，再往外金、紫
   canvas(scene, EYE, 128, 128, (ctx, w) => pixels(ctx, w, w, (x, y) => {
     const d = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) / (w / 2);
@@ -116,7 +118,7 @@ export class VacuumArt {
     b.outer.setVisible(false);
     b.inner.setVisible(false);
     b.hot.setVisible(false);
-    const root = Math.min(24, distance * 0.35), run = Math.max(8, len - root); // 从主角身前一点开始，不盖住主角
+    const root = Math.min(46, distance * 0.35), run = Math.max(8, len - root); // 从主角身前一点开始，不盖住主角
     place(this.shade, root, 0).setRotation(angle).setDisplaySize(run, pull * 1.7).setAlpha(0.55 + 0.2 * q);
     place(this.core, root, 0).setRotation(angle).setDisplaySize(run, (half / 0.4) * 2).setAlpha(shut);
     this.rims.forEach((o, i) => {
