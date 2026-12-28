@@ -28,7 +28,7 @@ try {
       base.weapons = [{ id: 'vacuum', level: 5, formVer: 2, pairKey: key, result: true }]; restore(g, base);
       for (const w of g.weapons.owned.values()) if (w.id !== 'vacuum') { w.destroy(); w.update = () => {}; }
       for (const c of g.children.list) if (c.type === 'Text') c.setVisible(false);
-      const ca = Math.cos(aim), sa = Math.sin(aim), put = (u, v, type, hp) => { const e = g.enemies.spawn(type, g.player.x + ca * u - sa * v, g.player.y - 14 + sa * u + ca * v, 1); e.speed = 0; e.kbResist = 1; e.maxHp = e.hp = hp; return e; };
+      const ca = Math.cos(aim), sa = Math.sin(aim), put = (u, v, type, hp) => { const e = g.enemies.spawn(type, g.player.x + ca * u - sa * v, g.player.y - 14 + sa * u + ca * v, 1); e.speed = 0; e.kbResist = 1; e.maxHp = 1e5; e.hp = hp; return e; };
       const e = put(200, 0, 'slime', 1e9); e.elite = true; e.ccMul = 0; e.setScale(e.scaleX * 1.5);
       for (let i = 0; i < 10; i++) put(190 + (i % 5) * 34, (i < 5 ? -1 : 1) * (70 + (i * 37) % 80), 'slime', 1e9);
     };
@@ -39,7 +39,7 @@ try {
   for (const j of jobs) {
     await page.evaluate((j) => { window.__V.setup(j); }, j);
     let done = 0;
-    for (const f of j.at) { await page.evaluate((n) => { window.__V.tick(n); }, f - done); done = f; cells.push({ name: `${j.name} ${(f / 30).toFixed(1)} 秒`, img: (await page.screenshot({ clip: { x: 0, y: j.aim ? 60 : 180, width: 360, height: 300 } })).toString('base64') }); }
+    for (const f of j.at) { await page.evaluate((n) => { const V = window.__V, g = window.__ES.scene.getScene('Game'); V.tick(n - 1); const real = V.render; V.tick(1); for (const sc of window.__ES.scene.getScenes(true)) for (const c of sc.children.list) if (c.type === 'Text' || (c.type === 'Container' && c.list.some((x) => x.type === 'Text'))) c.setVisible(false); real(); }, f - done); done = f; cells.push({ name: `${j.name} ${(f / 30).toFixed(1)} 秒`, img: (await page.screenshot({ clip: { x: 0, y: j.aim ? 60 : 180, width: 360, height: 300 } })).toString('base64') }); }
   }
   const sheet = await browser.newPage({ viewport: { width: 1110, height: 800 } });
   for (let i = 0, n = 0; i < cells.length; i += 9, n++) {
