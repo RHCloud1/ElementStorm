@@ -67,6 +67,7 @@ import { Book } from '../systems/book.js';
 import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
 import { Land } from '../systems/land.js';
+import { CampaignDomain } from '../systems/campaign-domain.js';
 import { Storm } from '../systems/storm.js';
 import { Quiz } from '../systems/quiz.js';
 import { Replay } from '../systems/replay.js';
@@ -247,7 +248,10 @@ export class GameScene extends Phaser.Scene {
     this.feats = new FeatRun(this);       // 角色履历（ES-CHAR-03，试验）
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）
     this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
-    this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
+    // ES-DOMAIN-CAMPAIGN · Codex · 主线对照入口。续局以快照为准，不切换旧风眼的规则。
+    const domain = this.resumeSnap ? !!this.resumeSnap.storm?.domain
+      : DEBUG_PANEL && new URLSearchParams(globalThis.location?.search).get('domain') === '1';
+    this.storm = domain && !this.trial && !this.solo && !this.daily ? new CampaignDomain(this) : new Storm(this);
     this.fall = new Fall(this);           // 倒下定格、复活后指路（ES-FALL-01，试验）
     this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
@@ -408,6 +412,7 @@ export class GameScene extends Phaser.Scene {
       Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
+    else if (this.storm.domain && !this.storm.act && !this.storm.echoWait && (this.storm.due || this.storm.settings)) this.storm.choose();
     else if (this.storm.pick) this.openCards(this.storm.open());
     else if (this.encounters && this.encounters.pending) this.openEncounter();
     else if (this.relics.acts.spare.length) this.openSpare();
