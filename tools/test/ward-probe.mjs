@@ -14,6 +14,7 @@
  * @evidence docs/design-v3/ward-timeout.md
  * @completed pending
  */
+// page.evaluate 里别写成 () => 某某.start(...)：会把整个场景带回来，内存撑爆。要加花括号
 import { chromium } from 'playwright';
 import os from 'node:os';
 import { watch } from './lib/watch.mjs';
@@ -29,7 +30,7 @@ async function one(name, how, n) {
   try {
     await page.goto(url, { timeout: 90000 });
     await W.until(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), { clock: 'frame', stall: 60000, label: '主界面' });
-    await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 3, main: 'orbit', seed: 148 }));
+    await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 3, main: 'orbit', seed: 148 }); });
     await W.until(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.resonance && g.run && window.__ES.scene.getScene('Hud')?.gs === g; }, { clock: 'frame', label: '开局' });
     await page.evaluate(async (slow) => {
       const { pairByKey } = await import('./src/config/fusions.js');
@@ -47,12 +48,12 @@ async function one(name, how, n) {
     }, how.slow || 0);
     const walk = (t) => W.until((t) => { const g = window.__ES.scene.getScene('Game'); return g.run.time - window.t0 > t && g.ward.show === 1; }, { arg: t, label: '光点' });
     const a = Date.now(), f0 = await page.evaluate(() => window.__ES.loop.frame);
-    if (how.pause) { await walk(3); await page.evaluate(() => window.__ES.scene.getScene('Hud').openPause()); await page.waitForTimeout(3000); await page.evaluate(() => window.__ES.scene.getScene('Pause').resumeGame()); }
+    if (how.pause) { await walk(3); await page.evaluate(() => { window.__ES.scene.getScene('Hud').openPause(); }); await page.waitForTimeout(3000); await page.evaluate(() => { window.__ES.scene.getScene('Pause').resumeGame(); }); }
     if (how.hide) {
       const hide = (on) => page.evaluate((on) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); }, on);
       await walk(3); await hide(true); await page.waitForTimeout(3000); await hide(false);
       await W.until(() => { const p = window.__ES.scene.getScene('Pause'); return p?.sys.isActive() && p.cells; }, { clock: 'frame', label: '暂停页' });
-      await page.evaluate(() => window.__ES.scene.getScene('Pause').resumeGame());
+      await page.evaluate(() => { window.__ES.scene.getScene('Pause').resumeGame(); });
     }
     await walk(6);
     const s = (Date.now() - a) / 1000, frames = (await page.evaluate(() => window.__ES.loop.frame)) - f0;

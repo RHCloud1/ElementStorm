@@ -14,6 +14,7 @@
  * @evidence docs/design-v3/ward-timeout.md
  * @completed pending
  */
+// page.evaluate 里别写成 () => 某某.start(...)：会把整个场景带回来，内存撑爆。要加花括号
 import { chromium } from 'playwright';
 import { watch } from './lib/watch.mjs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
@@ -27,7 +28,7 @@ async function open(name) {
   if (name !== 'error') page.on('pageerror', (e) => errs.push(`${name}：${e.stack || e}`));
   await page.goto(url, { timeout: 90000 });
   await W.until(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), { clock: 'frame', stall: 60000, label: '主界面' });
-  await page.evaluate(() => window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'orbit', seed: 148 }));
+  await page.evaluate(() => { window.__ES.scene.getScene('Menu').scene.start('Game', { stage: 1, main: 'orbit', seed: 148 }); });
   await W.until(() => { const g = window.__ES.scene.getScene('Game'); return g?.sys.isActive() && g.run && window.__ES.scene.getScene('Hud')?.gs === g; }, { clock: 'frame', label: '开局' });
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.spawner.update = () => {}; g.bosses.update = () => {}; g.openLevelUp = () => {}; if (g.encounters) g.encounters.update = () => {}; });
   return { page, W };
@@ -47,17 +48,17 @@ const cases = {
   },
   async clock() {
     const { page, W } = await open('clock');
-    await page.evaluate(() => window.__ES.scene.getScene('Hud').openPause());
+    await page.evaluate(() => { window.__ES.scene.getScene('Hud').openPause(); });
     const r = (R.clock = await fail(W, at(999), { stall: 8000 }));
     A(r.kind === 'clock-stopped' && r.last.open.includes('Pause') && r.last.paused && r.waited < 30000, `停在暂停页 ${JSON.stringify(r)}`);
-    await page.evaluate(() => window.__ES.scene.getScene('Pause').resumeGame());
+    await page.evaluate(() => { window.__ES.scene.getScene('Pause').resumeGame(); });
     const t = await page.evaluate(() => window.__ES.scene.getScene('Game').run.time);
     R.unpause = await W.until(at(t + 1));
     await page.context().close();
   },
   async loop() {
     const { page, W } = await open('loop');
-    await page.evaluate(() => window.__ES.loop.stop());
+    await page.evaluate(() => { window.__ES.loop.stop(); });
     const r = (R.loop = await fail(W, at(999), { stall: 8000 }));
     A(r.kind === 'loop-stopped', `不画帧 ${JSON.stringify(r)}`);
     await page.context().close();
@@ -69,7 +70,7 @@ const cases = {
     A(r.kind === 'page-hidden' && r.last.hidden, `在后台 ${JSON.stringify(r)}`);
     await hide(page, false);
     await W.until(() => { const p = window.__ES.scene.getScene('Pause'); return p?.sys.isActive() && p.cells; }, { clock: 'frame', label: '回来停在暂停页' });
-    await page.evaluate(() => window.__ES.scene.getScene('Pause').resumeGame());
+    await page.evaluate(() => { window.__ES.scene.getScene('Pause').resumeGame(); });
     const t = await page.evaluate(() => window.__ES.scene.getScene('Game').run.time);
     R.resume = await W.until(at(t + 1), { label: '回来接着走' });
     await page.context().close();

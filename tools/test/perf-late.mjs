@@ -2,7 +2,7 @@
 //   场景（怪都打不死、一直在动）：quiet 60 只 + 两个技能 / fuse 150 只 + 三组融合 + 两个觉醒 / storm 再加一场元素风暴 / full 260 只 + 融合 + 风暴 + 12 只毒蟾的子弹
 //   每个场景分开记：first 换上配装后头 4 秒（第一次画、第一次传图）和 steady 之后 SEG 秒
 //     帧间隔中位数 / P95 / 最大、超过 50 毫秒的占比；一帧里算逻辑几毫秒、画几毫秒；各系统各几毫秒（从高到低）
-//   连开五局，每局都走 full：清完垃圾后的贴图、对象、监听、内存
+//   连开十二局，每局都走 full：清完垃圾后的贴图、对象、监听、内存
 //   暂停：在 storm 里暂停 3 秒再继续、切后台 3 秒再回来，各三次：局内时间、风暴剩余、技能冷却停没停；回来第一帧走了多少
 // 用法（balance.yml，groups=perf ids=late）：node perf-late.mjs [url] [outDir] [每段秒数=5]
 /**
@@ -85,8 +85,10 @@ try {
     await page.waitForTimeout(2500);
   }
   // 连开五局
-  for (let i = 0; i < 6; i++) {
+  let keys = null;
+  for (let i = 0; i < 12; i++) {
     await begin(); await build('full'); await page.waitForTimeout(2500);
+    { const now = await page.evaluate(() => Object.keys(window.__ES.textures.list)); if (keys) { const more = now.filter((k) => !keys.includes(k)), less = keys.filter((k) => !now.includes(k)); (R.tex ||= []).push({ game: i + 1, more, less }); console.log(`第 ${i + 1} 局 贴图 ${now.length} 多了 ${more.join(' ')} 少了 ${less.join(' ')}`); } keys = now; }
     R.restarts.push(await page.evaluate(() => { if (window.gc) { window.gc(); window.gc(); } const game = window.__ES, g = window.P.g, n = (e) => e.eventNames().reduce((a, k) => a + e.listenerCount(k), 0), hud = game.scene.getScene('Hud'); return { textures: Object.keys(game.textures.list).length, objects: g.children.list.length, hud: hud.children.list.length, bus: Object.values(g.bus.listeners).reduce((a, v) => a + v.length, 0), game: n(g.events), global: n(game.events), tweens: g.tweens.getTweens().length, heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576) }; }));
   }
 } catch (e) { R.errors.push('TEST: ' + String(e.stack || e)); }
@@ -94,7 +96,7 @@ await browser.close();
 const cn = { quiet: '60 只 + 两个技能', fuse: '150 只 + 三组融合', storm: '再加元素风暴', full: '260 只 + 融合 + 风暴 + 子弹' }, avg = (n, part, k) => { const l = R.scenes.filter((r) => r.name === n).map((r) => r[part][k]); return +(l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(1); };
 const md = ['# 后期性能（软件渲染，不代表手机）', '', `每格两遍的平均，稳定段 ${SEG} 秒`, '', '| 场景 | 哪一段 | 帧间隔中位 | P95 | 最大 | 超过 50 毫秒 % | 逻辑 | 画 |', '|---|---|---|---|---|---|---|---|',
   ...Object.keys(cn).flatMap((n) => [['first', '刚换上 4 秒'], ['steady', '稳定']].map(([p, t]) => `| ${cn[n]} | ${t} | ${['p50', 'p95', 'max', 'long', 'step', 'render'].map((k) => avg(n, p, k)).join(' | ')} |`)), '', '## 稳定段各系统每帧几毫秒（第一遍）', '', ...R.scenes.filter((r) => r.round === 1).map((r) => `- ${cn[r.name]}：${r.steady.top.map(([k, v]) => `${k} ${v}`).join('、')}；新画面 ${JSON.stringify(r.steady.art)}；贴图 ${r.steady.textures}、对象 ${r.steady.objects}、怪 ${r.steady.enemies}`), '',
-  '## 连开六局（第 1 局是热身）', '', '| 局 | 贴图 | 对象 | HUD 对象 | 总线监听 | 场景监听 | 全局监听 | 补间 | 内存 MB |', '|---|---|---|---|---|---|---|---|---|', ...R.restarts.map((r, i) => `| ${i + 1} | ${Object.values(r).join(' | ')} |`), '',
+  '## 连开十二局（第 1 局是热身）', '', '| 局 | 贴图 | 对象 | HUD 对象 | 总线监听 | 场景监听 | 全局监听 | 补间 | 内存 MB |', '|---|---|---|---|---|---|---|---|---|', ...R.restarts.map((r, i) => `| ${i + 1} | ${Object.values(r).join(' | ')} |`), '',
   '## 暂停和切后台', '', '| 方式 | 次 | 停着 3 秒里什么都没动 | 停前 → 停后 局内时间 | 回来第一帧走了 | 头三步 |', '|---|---|---|---|---|---|', ...R.pause.map((r) => `| ${r.how === 'pause' ? '暂停' : '切后台'} | ${r.i} | ${r.held ? '是' : '否'} | ${r.a.t} → ${r.b.t} | ${r.jump} | ${r.steps.join('、')} |`), ''].join('\n');
 fs.writeFileSync(join(out, 'perf-late.md'), md); fs.writeFileSync(join(out, 'perf-late.json'), JSON.stringify(R, null, 1));
 console.log(md);
