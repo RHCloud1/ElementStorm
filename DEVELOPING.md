@@ -351,6 +351,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
    - 逻辑坐标换 CSS 坐标按 `canvas.getBoundingClientRect()` 比例算。
    - 每个用例从新局开始（清场价格会递增）。
 
+10. **等游戏走几秒，用 `lib/watch.mjs`，别用现实时间掐表**（T-148）：`const W = await watch(page)`（在 `goto` 之前），再 `await W.until(() => 条件)`。慢机器每秒不到 5 帧，引擎每帧只算 1/60 秒，走 6 秒要 361 帧。它只在没有进展时失败，还会说清是卡死、暂停、切后台还是循环停了。
+11. **`page.evaluate(() => 某某.start(…))` 要加花括号**，条件里也别返回对象：不加会把整个场景搬回测试端，内存撑爆，看着像卡死。
+12. 量数据的脚本要核对场景真的摆出来了：敌人上限 260，满了以后 `spawn` 什么都不放，也不报错。
+
 ### 6.10 随机数与战斗事件（路线图 A 底座）
 - **随机**：不要写 `Math.random`（CI 会拦）。会影响结算的（伤害、暴击、目标、位置、掉落、选卡、怪的行为）用 `rand()`，只影响画面和声音的用 `fxRand()`，都从 `core/rng.js` 引。拿不准就用 `rand()`。表现随机用多少次都不会改变逻辑结果，这是「低特效结算不变」和种子复现的前提。
 - **事件**：`gs.bus.on('kill', (ev) => …)` 返回取消函数，场景关闭前要取消（总线跟着 Combat 每局新建，一般不用管）。payload 字段见 `events.js` 文件头。发事件前先 `bus.has(type)`，没人监听就别建对象。监听里可以照常调 `combat.hit / damage`，深度上限会截断无限连锁；需要「同一只怪同一帧只触发一次」就给 `emit` 传 key（例如 `e.serial`）。
@@ -425,6 +429,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 定向第三场必得那枚的保底档在 `config/farm.js` 的 `HUNT.floor`（[普通, 噩梦]）。
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
+
+### 6.15 第四轮（T-148～T-155，分支 `feat/round4`）
+- 发布只走 `android/publish.sh`（`check` / `release` / `summary`），别在 `android.yml` 里直接写 `gh release`。标签和提交对不上就停；同一个提交重发要勾 `replace`。脚本不移动标签。改它要跑 `check-release`。
+- 不进全套、手动跑的脚本：`ward-probe`（慢帧对照）、`fusion-weak`（balance.yml `groups=weak`）、`perf-late`（`groups=perf ids=late`）、`hunt-cost`、`bag-old-client`。
 
 ## 7. 踩坑清单
 
