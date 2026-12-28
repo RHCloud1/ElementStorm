@@ -177,15 +177,23 @@ export class Mudslide extends WeaponBase {
     bed.dist = dist;
     if (dist - bed.laid < 56) return;
     bed.laid = dist;
-    this.spots ||= new Pool(() => this.ctx.scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1).setTint(MUD), 120);
+    this.spots ||= new Pool(() => this.ctx.scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1), 200);
+    bed.rows = (bed.rows || 0) + 1;
     const half = this.def.halfAngle, n = Math.max(1, Math.round((2 * half * dist) / 74));
     for (let i = 0; i < n; i++) {
       const s = this.spots.obtain();
       if (!s) return;
       const a = bed.angle - half + (2 * half * (i + 0.5)) / n, r = dist - 14 + fxRand() * 20, size = (112 + fxRand() * 30) * area;
-      s.setPosition(bed.ox + Math.cos(a) * r, bed.oy + Math.sin(a) * r).setScale(size / 128, (size * 0.72) / 128).setAlpha(0.62);
-      bed.spots.push(s);
+      const x = bed.ox + Math.cos(a) * r, y = bed.oy + Math.sin(a) * r;
+      bed.spots.push(this.spot(s, x, y, size, MUD, 0.95, false));
+      const g = this.spots.obtain(), blue = (i + bed.rows) % 3 === 0; // 上面一层反光：土黄为主，隔两团一点水光
+      if (g) bed.spots.push(this.spot(g, x + (fxRand() - 0.5) * 30, y - 6, size * (blue ? 0.45 : 0.7), blue ? ELEMENTS.water.color : ELEMENTS.earth.color, blue ? 0.34 : 0.3, true));
     }
+  }
+
+  spot(s, x, y, size, tint, alpha, add) {
+    s.a0 = alpha;
+    return s.setPosition(x, y).setScale(size / 128, (size * 0.72) / 128).setTint(tint).setBlendMode(add ? ADD : Phaser.BlendModes.NORMAL).setAlpha(alpha);
   }
 
   updateBeds(dt) {
@@ -195,7 +203,7 @@ export class Mudslide extends WeaponBase {
       const b = this.beds[i];
       if (b.done) b.life -= dt; // 泥浪推完才开始数
       const fade = Math.min(1, Math.max(0, b.life / 0.6));
-      if (fade < 1) for (const s of b.spots) s.setAlpha(0.62 * fade);
+      if (fade < 1) for (const s of b.spots) s.setAlpha(s.a0 * fade);
       b.tickT -= dt;
       if (b.tickT <= 0 && b.life > 0) {
         b.tickT += m.tick;

@@ -81,7 +81,7 @@ try {
   const K = R.brace;
   A(K.kb.near > 0 && K.kb.tough > 0 && K.kb.tough < K.kb.near * 0.6 && K.kb.far === 0 && K.dash === 0 && K.near > 15, `贴身的推开、韧性打折、远的和冲刺的不动 ${JSON.stringify(K)}`);
   // 画面：两团怪站在泥里
-  await page.evaluate(() => { const { T } = window; T.reset(); for (let i = 0; i < 9; i++) T.mob(130 + (i % 3) * 70, -70 + Math.floor(i / 3) * 70); T.wave(); T.go(1.1); });
+  await page.evaluate(() => { const { T } = window; for (const w of T.w.owned.values()) if (w !== T.mud) w.destroy(); T.reset(); for (let i = 0; i < 9; i++) T.mob(130 + (i % 3) * 70, -70 + Math.floor(i / 3) * 70); T.wave(); T.go(1.1); });
   await S.shot('mud-wave');
   await page.evaluate(() => { window.T.go(1); });
   await S.shot('mud-bed');
