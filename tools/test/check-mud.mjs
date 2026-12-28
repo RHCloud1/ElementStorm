@@ -80,11 +80,17 @@ try {
   });
   const K = R.brace;
   A(K.kb.near > 0 && K.kb.tough > 0 && K.kb.tough < K.kb.near * 0.6 && K.kb.far === 0 && K.dash === 0 && K.near > 15, `贴身的推开、韧性打折、远的和冲刺的不动 ${JSON.stringify(K)}`);
-  // 画面：两团怪站在泥里
-  await page.evaluate(() => { const { T } = window; for (const w of T.w.owned.values()) if (w !== T.mud) w.destroy(); T.reset(); for (let i = 0; i < 9; i++) T.mob(130 + (i % 3) * 70, -70 + Math.floor(i / 3) * 70); T.wave(); T.go(1.1); });
-  await S.shot('mud-wave');
-  await page.evaluate(() => { window.T.go(1); });
-  await S.shot('mud-bed');
+  // 画面：让游戏正常跑起来再拍（快进时粒子不会消失，会堆成一把扇子）
+  await S.start(['mud'], { stage: 3, main: 'laser' });
+  await page.evaluate(() => {
+    const { T } = window, g = T.g; T.learn('water'); T.learn('earth'); T.fuse('earth+water'); T.mud = T.w.owned.get('mudslide'); for (const w of T.w.owned.values()) if (w !== T.mud) { w.destroy(); w.update = () => {}; }
+    T.mud.bestAngle = () => 0; T.mud.timer = 5; for (let i = 0; i < 12; i++) T.mob(120 + (i % 4) * 60, -80 + Math.floor(i / 4) * 80); g.scene.resume();
+  });
+  for (const [name, ok] of [['mud-wave', '(m) => m.waves.active.some((w) => w.dist > 200)'], ['mud-bed', '(m) => m.beds.some((b) => b.done && b.life < 2.4)']]) {
+    await page.waitForFunction((f) => (0, eval)(f)(window.T.mud), ok, { timeout: 90000, polling: 30 });
+    await page.evaluate(() => window.T.g.scene.pause()); await S.shot(name, 300); await page.evaluate(() => window.T.g.scene.resume());
+  }
+  await page.evaluate(() => window.T.g.scene.pause()); await page.waitForTimeout(200);
   R.end = await page.evaluate(() => {
     const { T } = window, o = {}; o.snap = JSON.stringify(T.snap()).length > 100; T.mud.destroy(); o.beds = T.mud.beds.length; o.used = T.mud.spots.size; T.go(0.5); return o;
   });
