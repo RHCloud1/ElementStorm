@@ -72,5 +72,5 @@ jobs:
           [ "${{ inputs.prerelease }}" = "true" ] && flags="--prerelease"
           gh release create "${{ inputs.version }}" dist/*.apk $flags \
             --title "元素风暴 ${{ inputs.version }}" \
-            --notes "安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，不联网也能玩；存档在本机，注册登录后每天同步一次到账号。" \
+            --notes "安卓包（侧载安装）：ElementStorm-版本.apk = 正式版；ElementStorm-版本-test.apk = 测试版（局内左上「技」可以随便选技能，包名不同，可以和正式版同时安装）。网页游戏离线打包在 APK 里，不联网也能玩；存档在本机，注册登录后玩的时候每 5 分钟、退出时各同步一次到账号。" \
             || gh release upload "${{ inputs.version }}" dist/*.apk --clobber
