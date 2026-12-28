@@ -70,9 +70,10 @@ try {
     const r = { name, round, first: await span(4000), steady: await span(SEG * 1000) }; R.scenes.push(r); console.log(JSON.stringify(r));
   }
   // 暂停、切后台
-  const look = () => page.evaluate(() => { const g = window.P.g, o = g.storm; return { t: +g.run.time.toFixed(3), storm: +(o.t || 0).toFixed(3), eye: o.eye ? +o.eye.life.toFixed(3) : null, state: o.state, still: +g.ward.still.toFixed(3), cd: [...g.weapons.owned.values()].map((w) => (typeof w.timer === 'number' ? +w.timer.toFixed(3) : null)), n: g.enemies.list.length, objects: g.children.list.length }; });
+  const look = () => page.evaluate(() => { const g = window.P.g, o = g.storm; return { t: +g.run.time.toFixed(3), storm: o.act ? +o.act.left.toFixed(3) : null, eye: o.eye ? +o.eye.life.toFixed(3) : null, state: o.state, still: +g.ward.still.toFixed(3), cd: [...g.weapons.owned.values()].map((w) => (typeof w.timer === 'number' ? +w.timer.toFixed(3) : null)), n: g.enemies.list.length, objects: g.children.list.length }; });
   const hide = (on) => page.evaluate((on) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); }, on);
   await begin(); await build('storm'); await page.waitForTimeout(1500);
+  if ((await look()).storm === null) throw Error('暂停那段：风暴没开起来，验不了它的时钟');
   await page.evaluate(() => { const g = window.P.g, s = g.step; window.steps = []; g.step = function (t, d) { window.steps.push(+Math.min(d / 1000, 0.05).toFixed(3)); if (window.steps.length > 400) window.steps.shift(); return s.call(this, t, d); }; });
   for (const how of ['pause', 'hide']) for (let i = 0; i < 3; i++) {
     if (how === 'pause') await page.evaluate(() => window.__ES.scene.getScene('Hud').openPause()); else await hide(true);
@@ -84,7 +85,7 @@ try {
     R.pause.push({ how, i: i + 1, held: JSON.stringify(a) === JSON.stringify(b), a, b, ...r });
     await page.waitForTimeout(2500);
   }
-  // 连开五局
+  // 连开十二局
   let keys = null;
   for (let i = 0; i < 12; i++) {
     await begin(); await build('full'); await page.waitForTimeout(2500);
