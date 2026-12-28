@@ -80,7 +80,7 @@ export const PAIRS = [
     // 用户 12-12：陨火太弱，一次只打两下 → 间隔不变但不要间断：每轮的时间里均匀地一颗接一颗落下（rain 颗 / 轮，约 0.67 秒一颗）
     mods: { damageMul: 1, cooldownMul: 1.4, radiusMul: 1.15, countOverride: 2, rain: 4, knockback: 300, stun: 0.4 } }, // 用户：范围再大一点 0.85→1.15
   // 水土：合成新技能 泥石流（潮汐环和岩盾都被消耗）
-  { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', mods: {} },
+  { els: ['water', 'earth'], host: 'nova', result: 'mudslide', name: '泥石流', desc: '朝敌群推出扇形泥浪：伤害、眩晕、潮湿、减速 50%，并把敌人推离自己', trialDesc: { mud: '；推过的路留 3 秒泥，踩进去减速掉血，出手先推开贴身的' }, mods: {} },
   // 火毒 腐炎领域（用户：整个火圈都会留下路径，大范围燃烧 + 毒伤害）：烈焰领域 ← 毒沼路径
   // 火改成烈焰喷射后：喷过的地方不断留下燃烧毒沼（原"腐炎领域"是整个火圈留路径）
   { els: ['fire', 'poison'], host: 'flame', name: '腐炎喷射', desc: '喷过的地方不断留下燃烧的毒沼（灼烧 + 中毒），火焰更宽，伤害 +80%',

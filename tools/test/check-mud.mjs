@@ -20,8 +20,9 @@ import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
 const open = async (trials) => {
   await S.start(trials, { stage: 3, main: 'laser' });
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const { T } = window, g = T.g;
+    T.Trials = await import('./src/systems/trials.js');
     T.steps = [T.learn('water'), T.learn('earth'), T.fuse('earth+water') || T.fuse('water+earth')].join();
     T.mud = T.w.owned.get('mudslide');
     for (const w of T.w.owned.values()) if (w !== T.mud) w.update = () => {};
@@ -29,13 +30,14 @@ const open = async (trials) => {
     T.reset = () => { g.enemies.releaseAll(); T.mud.destroy(); T.mud.timer = 99; T.Rng.seed(5); };
     // 往右推一浪：右边一只标靶，方向定死
     T.wave = () => { T.mud.bestAngle = () => 0; T.mud.launch(); };
-    return { steps: T.steps, mud: !!T.mud, on: T.mud && T.mud.mudOn };
+    const { Trials } = T.Trials;
+    return { text: Trials.desc(g.run, T.mud.fusion).includes('留 3 秒泥'), steps: T.steps, mud: !!T.mud, on: T.mud && T.mud.mudOn };
   });
 };
 try {
   // ---- 关着 ----
   R.off = await open([]);
-  A(R.off.mud && !R.off.on, `学水土、融合成泥石流，试验没开 ${JSON.stringify(R.off)}`);
+  A(R.off.mud && !R.off.on && !R.off.text, `学水土、融合成泥石流，试验没开 ${JSON.stringify(R.off)}`);
   R.offRun = await page.evaluate(() => {
     const { T } = window; T.reset();
     const far = T.mob(200, 0), near = T.mob(-80, 0); near.kbResist = 0;
@@ -45,7 +47,7 @@ try {
   A(R.offRun.beds === 0 && !R.offRun.spots && R.offRun.later === 0 && R.offRun.first > 0 && R.offRun.moved === 80, `关着：没有泥、不推贴身的 ${JSON.stringify(R.offRun)}`);
   // ---- 打开 ----
   R.on = await open(['mud']);
-  A(R.on.mud && R.on.on, `试验打开 ${JSON.stringify(R.on)}`);
+  A(R.on.mud && R.on.on && R.on.text, `试验打开 ${JSON.stringify(R.on)}`);
   R.bed = await page.evaluate(() => {
     const { T } = window, m = T.mud.def.mud, o = {}; T.reset();
     const mid = T.mob(200, 0), side = T.mob(0, 200), back = T.mob(-250, 0), out = T.mob(900, 0);
