@@ -65,7 +65,7 @@ try {
   A(R.onSpread.from && !R.onSpread.to, `打开：不再扩散状态 ${JSON.stringify(R.onSpread)}`);
   R.keep = await page.evaluate(() => {
     const { T } = window, o = {}; T.reset(); const t = T.mob(150, -14); T.go(1.2); o.one = Math.round(T.v.gulpDmg); o.t = +T.v.gulpT.toFixed(2);
-    T.g.enemies.releaseAll(); T.go(1); o.none = Math.round(T.v.gulpDmg); const n = T.mob(0, -150); T.go(0.4); o.two = Math.round(T.v.gulpDmg); o.lost = T.lost(n) > 0; return o;
+    t.x += 5000; T.go(0.05); o.one = Math.round(T.v.gulpDmg); T.go(1); o.none = Math.round(T.v.gulpDmg); const n = T.mob(0, -150); T.go(0.4); o.two = Math.round(T.v.gulpDmg); o.lost = T.lost(n) > 0; return o;
   });
   A(R.keep.one > 0 && R.keep.none === R.keep.one && R.keep.two > R.keep.none && R.keep.lost, `换目标不丢 ${JSON.stringify(R.keep)}`);
   R.art = await page.evaluate(async () => {
@@ -73,7 +73,7 @@ try {
     const art = T.v.beams[0].vacuumArt, seen = () => art.all.filter((x) => x.visible).length, wisps = () => art.wisps.filter((x) => x.visible).length;
     o.under = art.core.depth < t.depth && art.rims.every((r) => r.depth > t.depth); o.high = wisps(); const fx = Settings.fxMul;
     Settings.setFx('low'); T.go(0.1); o.low = [Settings.fxMul < fx, wisps()]; Settings.setFx('high'); T.go(0.1); o.len = Math.round(art.core.displayWidth);
-    T.g.enemies.releaseAll(); T.go(0.1); o.gone = seen(); T.mob(200, -14); T.go(0.1); o.again = seen() > 0; T.v.destroy(); o.end = seen(); return o;
+    t.x += 5000; T.go(0.1); o.gone = seen(); T.mob(200, -14); T.go(0.1); o.again = seen() > 0; T.v.destroy(); o.end = seen(); return o;
   });
   A(R.art.under && R.art.high === 16 && R.art.low[0] && R.art.low[1] === 6 && R.art.len > 200 && R.art.gone === 0 && R.art.again && R.art.end === 0, `画面收得干净 ${JSON.stringify(R.art)}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }

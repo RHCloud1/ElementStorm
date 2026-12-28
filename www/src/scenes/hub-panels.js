@@ -57,7 +57,7 @@ export function settingsPanel(s) {
 
 // 试验玩法（ES-TRIAL-01，只在测试版）：点一行打开 / 关掉，下一局开局生效
 export function trialsPanel(s) {
-  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = Math.min(86, Math.floor(690 / list.length)), h = 1144; // 一页九样就挤紧一点，别压到下面的按钮
+  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 86, h = 1144;
   const { layer, cx, top } = dialogFrame(s, h, '试验玩法'), on = Trials.picked();
   layer.add(text(s, cx, top + 100, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
   s.trialRows = {}; // 测试脚本读取

@@ -13,7 +13,7 @@ export const TRIALS = {
   golem: { group: 'fight', name: '首领新打法', desc: '七个首领都先画后打，一次只做一件事', ready: true },
   kin: { group: 'fight', name: '元素生态', desc: '水浇火怪会熄火，火烤冰怪留下一滩水，电水蛭会一群一起停', ready: true },
   mud: { group: 'build', name: '泥石流留泥', desc: '泥浪推过的路和脚边留三秒泥，减速掉血；出手先推开贴身的', ready: true },
-  gulp: { group: 'build', name: '真空射线吞吐', desc: '伤害先攒着，每 2.4 秒吐成光柱打整条线；不再扩散状态', ready: true },
+  gulp: { group: 'feel', name: '真空射线吞吐', desc: '伤害先攒着，每 2.4 秒吐成光柱打整条线；不再扩散状态', ready: true },
   vows: { group: 'build', name: '改名额的遗物', desc: '暴食之口：融合 3 组不觉醒；独行誓约：觉醒 4 融合 1', ready: true },
   charms: { group: 'build', name: '元素遗物', desc: '精英宝箱多七件遗物，每件改一条习惯', ready: true },
   events: { group: 'fight', name: '新地图事件', desc: '元素试验、流动商人；同时打开元素风暴还有风暴裂隙', ready: true },
