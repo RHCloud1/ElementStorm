@@ -15,6 +15,7 @@
 // 外观：beam 贴图横向拉伸，三层——超宽泛光(主色，淡) + 外层光(主色) + 白热细芯(白)，
 // 命中点大光斑 + 白色小光核 + 火花，枪口光晕，光束上偶尔飘出光点，全部 ADD 叠加（发光感来自白芯 + 泛光）。
 import { VacuumArt } from '../systems/vacuum-art.js';
+import { Trials } from '../systems/trials.js';
 import { Sound } from '../systems/sound.js';
 import { knockFalloff, timeToContact } from '../core/math.js';
 import { DEPTH } from '../config/game.js';
@@ -86,7 +87,7 @@ export class Laser extends WeaponBase {
       b.impact.setTint(vac ? 0x2a2aa0 : pal.color);
     }
     const vac = this.id === 'vacuum';
-    this.muzzle.setTint(vac ? 0xffd890 : pal.color);
+    this.muzzle.setTint(vac ? 0xffe9b8 : pal.color);
     this.sparks = this.ctx.combat.emitter('spark', vac ? 0xfff0c0 : pal.core, { speed: 260, life: 220, scale: 0.7 });
     this.motes = this.ctx.combat.emitter('ember', vac ? 0xffe2a0 : pal.color, { speed: 30, life: 350, scale: 0.6 });
   }
@@ -172,7 +173,8 @@ export class Laser extends WeaponBase {
         const hits = this.interceptHold > 0 && i === 0 ? [] : this.collectHits(b, t, px, py, ux, uy, len, pierce, w); // 截光占用主光束这一下
         const gm = b.guarding ? this.mod('guardMul', 1) : 1; // 折返：转火打近敌加伤
         const vip = i === 0 && this.id === 'laser' ? this.ctx.combat.traits.lumenMul : 1; // 光研修特性（T-046）：第一道主光束直击精英 / 首领
-        for (const e of hits) this.strike(e, dmg * gm * (e === t ? ramp * fullMul * (e.elite || e.boss ? vip : 1) : 1), px, py, ux, uy, tick);
+        const take = this.gulpOn && i === 0 ? this.swallow(dmg * ramp * fullMul, tick, hits.length > 0) : 1; // 吞光：每一下先少打一点，攒着
+        for (const e of hits) this.strike(e, dmg * take * gm * (e === t ? ramp * fullMul * (e.elite || e.boss ? vip : 1) : 1), px, py, ux, uy, tick);
         if (fullMul > 1 && hits.length) this.focusFullHits = (this.focusFullHits || 0) + 1; // 测试脚本读取
         this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
@@ -182,7 +184,8 @@ export class Laser extends WeaponBase {
         this.rockBurst(b, t, dmg, tick, px, py);
         this.splash(t, dmg, px, py, tick);
         if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
-        if (this.mod('pathSpread', false)) this.spreadAlongPath(hits, px, py, ux, uy, len);
+        if (this.mod('pathSpread', false) && !this.gulpOn) this.spreadAlongPath(hits, px, py, ux, uy, len);
+        if (this.gulpOn && i === 0 && this.gulpT >= this.def.gulp.every) this.spit(t, px, py, ux, uy, len);
       }
       this.pullToBeam(px, py, ux, uy, len, dt);
       if (t.dead) {
@@ -207,7 +210,8 @@ export class Laser extends WeaponBase {
       b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
       if (this.id === 'vacuum') {
         const art = b.vacuumArt || (b.vacuumArt = new VacuumArt(this.ctx.scene));
-        art.draw(b, px, py, ang, len, dist, rw, this.time, this.mod('pullWidth', 120) * ps.areaMul);
+        const g = this.gulpOn ? this.def.gulp : null, since = this.time - (this.spitAt ?? -9);
+        art.draw(b, px, py, ang, len, dist, rw, this.time, this.mod('pullWidth', 120) * ps.areaMul, this.mod('pullCalm', 0) ? 150 : 0, g ? Math.min(1, this.gulpT / g.every) : 0, g && since < g.show ? since / g.show : -1);
       }
       if (fxRand() < 0.5) this.sparks.emitParticleAt(t.x, t.y, 1);
       if (i === 0 && this.spec && s.ramp) this.drawFocusGems(px, py, ux, uy, dist, (vramp - 1) / Math.max(0.001, rampMax - 1), ramp >= rampMax - 1e-6);
@@ -908,8 +912,52 @@ export class Laser extends WeaponBase {
 
 // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光和虚空都被消耗，变成紫色的强化光束（数值在 config/weapons.js vacuum）。
 // 效果来自融合 mods：光束两侧的敌人被吸到光束上（暗 = 吸）、穿透、路径扩散、最大生命百分比伤害。
+/**
+ * 试验「吞光吐光」（gulp，默认关；负责人 2026-12-28：「效果是不是有必要重新设计 …一开始是把光风的给拿过来了」）：
+ *   吞：照着怪的时候每一下少打 keep 那么多，攒起来，两侧的怪照旧被吸到线上；每 every 秒吐一次：
+ *   吐：整条光束上的怪一起挨攒下的伤害（锁定的那只全额，其余 × side），不限只数。换目标、短暂没目标都不丢。
+ *   打开后去掉「路径上的状态扩散」——那是疾风射线（光 + 风）的本事。
+ * @module M03
+ * @feature ES-GULP-01
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 试验没打开时数值和原来一样；对锁定的那只总伤害不变（攒多少吐多少）；吐光不推、不眩晕、不加百分比生命伤害
+ * @depends config/weapons.js（vacuum.gulp）, systems/trials.js（gulp）, systems/vacuum-art.js
+ * @verify tools/test/check-gulp.mjs
+ * @evidence docs/art/vacuum-v4.md
+ * @completed pending
+ */
 export class Vacuum extends Laser {
   constructor(ctx) {
     super(ctx, 'vacuum');
+    this.gulpT = 0;   // 吞了多久
+    this.gulpDmg = 0; // 攒了多少
+  }
+
+  get gulpOn() { return Trials.on(this.ctx.scene.run, 'gulp'); }
+
+  // 返回这一下还打几成
+  swallow(full, tick, hit) {
+    if (!hit) return 1;
+    const g = this.def.gulp;
+    this.gulpT += tick;
+    this.gulpDmg += full * g.keep;
+    return 1 - g.keep;
+  }
+
+  spit(t, px, py, ux, uy, len) {
+    const g = this.def.gulp, amount = this.gulpDmg, half = g.half * this.area, mx = px + ux * len * 0.5, my = py + uy * len * 0.5, line = [];
+    this.gulpT = 0;
+    this.gulpDmg = 0;
+    this.spitAt = this.time;
+    for (const e of this.ctx.grid.queryCircle(mx, my, len * 0.5 + half + 40, this._near)) {
+      const ex = e.x - px, ey = e.y - py, along = ex * ux + ey * uy;
+      if (!e.dead && along > -10 && along < len && Math.abs(ex * uy - ey * ux) <= half + e.radius) line.push(e);
+    }
+    if (!t.dead && !line.includes(t)) line.push(t);
+    for (const e of line) this.hit(e, amount * (e === t ? 1 : g.side), px, py, 0, { pctHp: 0 });
+    this.spits = (this.spits || 0) + 1; // 测试脚本读取
+    this.lastSpit = { amount, n: line.length };
+    Sound.play('hole');
   }
 }

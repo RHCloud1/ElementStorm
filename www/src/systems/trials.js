@@ -32,9 +32,10 @@ export const Trials = {
     return !!(run && run.trials && run.trials.includes(id));
   },
 
-  // 融合说明：这一局开着的试验改了它，就把那一句接在后面（config/fusions.js trialDesc）
+  // 融合说明：这一局开着的试验改了它，就把那一句接在后面；写成 '=…' 的整句换掉（config/fusions.js trialDesc）
   desc(run, pair) {
-    return pair.desc + Object.entries(pair.trialDesc || {}).map(([id, s]) => (this.on(run, id) ? s : '')).join('');
+    const add = Object.entries(pair.trialDesc || {}).filter(([id]) => this.on(run, id)).map(([, s]) => s), whole = add.find((s) => s[0] === '=');
+    return whole ? whole.slice(1) : pair.desc + add.join('');
   },
 
   toggle(id) {

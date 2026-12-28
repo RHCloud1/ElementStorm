@@ -44,6 +44,7 @@ export const PAIRS = [
     mods: { pierceAdd: 3, pullWidth: 140, pathSpread: true, infuseEvery: 0.5, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 2.4 },
   // 光暗：合成技能 真空射线（光束两侧吸到光束上 + 穿透 + 路径扩散 + 最大生命 0.5%/跳）——补上最后一组，9 个元素两两都能融合
   { els: ['light', 'void'],   host: 'laser', result: 'vacuum', name: '真空射线', desc: '激光和虚空合成紫色真空光束：伤害翻倍、射程更远，两侧的敌人被吸到光束上，穿透 +2，路径上的状态扩散，附带最大生命百分比伤害',
+    trialDesc: { gulp: '=一道吞光的黑缝：两侧的敌人被吸到线上，伤害先攒着；每 2.4 秒一口气吐成亮白光柱，整条线上的敌人一起挨打。附带最大生命百分比伤害' },
     mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pullCalm: 1, pathSpread: true, pctHp: 0.005 } }, // pullCalm：负责人 12-27 同意加进正式版
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 +160%，每跳必定把敌人冻住一小会儿，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
