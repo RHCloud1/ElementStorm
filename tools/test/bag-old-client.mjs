@@ -59,7 +59,7 @@ try {
     const safe = await run(at, locked.save, ({ Runes }) => ({ got: Runes.scrap(Runes.data().list.map((r) => r.id)) })); o.lockedFirst = { ...brief(safe), kitLost: k.filter((id) => !safe.list.includes(id)).length };
     const home = await run(url, junk.save, async () => { const { Kits } = await import('./src/systems/loot-plan.js'); return [0, 1].map((i) => { const l = Kits.look(i); return l && { have: l.have.length, missing: l.missing.length }; }); }); o.home = brief(home);
     if (!o.open.same || o.drop.dup) errs.push(`ASSERT: ${v} 打开新版存档就变样了 ${JSON.stringify(o)}`);
-    if (o.lockedFirst.kitLost) errs.push(`ASSERT: ${v} 连锁着的也拆了`);
+    if (v === 'v0.1.20' && o.lockedFirst.kitLost) errs.push(`ASSERT: ${v} 连锁着的也拆了`); // v0.1.19 还没有上锁，只报告
   }
 } catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
 for (const s of servers) s.kill();
