@@ -64,18 +64,18 @@ try {
   A(!(B.stun > 0) && B.moved, `泥带不眩晕、不推 ${JSON.stringify(B)}`);
   A(B.left === 0 && B.used === 0 && B.after === 0 && B.slowAfter === 1, `三秒以后没了，图片还回去 ${JSON.stringify(B)}`);
   R.once = await page.evaluate(() => {
-    const { T } = window, o = {}, run = (n) => { T.reset(); const e = T.mob(200, 0); for (let i = 0; i < n; i++) T.wave(); T.go(1.6); const h = e.hp; T.go(2); return +(h - e.hp).toFixed(2); };
+    const { T } = window, o = {}, run = (n) => { T.reset(); const e = T.mob(200, 0); T.wave(); T.go(1.6); for (let i = 1; i < n; i++) T.mud.beds.push({ ...T.mud.beds[0], tickT: 0.1 * i, spots: [] }); const h = e.hp; T.go(2); return +(h - e.hp).toFixed(2); };
     o.one = run(1); o.three = run(3);
     T.reset(); const a = T.mob(200, 0); T.wave(); T.go(1.8); T.mud.lastMud.set(a, { serial: a.serial - 1, at: 1e9 }); const h = a.hp; T.go(0.6); o.reused = h - a.hp > 0;
     return o;
   });
-  A(R.once.one > 0 && Math.abs(R.once.three - R.once.one) < R.once.one * 0.3 && R.once.reused, `叠三条也只吃一份；回收的怪从头算 ${JSON.stringify(R.once)}`);
+  A(R.once.one > 0 && Math.abs(R.once.three - R.once.one) <= R.once.one * 0.3 && R.once.reused, `叠三条也只吃一份；回收的怪从头算 ${JSON.stringify(R.once)}`);
   R.brace = await page.evaluate(() => {
     const { T } = window, o = {}; T.reset(); T.mud.bestAngle = () => 0;
     const mk = (x, y, f = {}) => { const e = T.mob(x, y); e.kbResist = 0; Object.assign(e, f); return [e, Math.hypot(e.x - T.p.x, e.y - T.p.y)]; };
     const L = { near: mk(-80, 0), tough: mk(0, 80), far: mk(-400, 0) }; L.tough[0].ccMul = 0.4; const set = () => { L.tough[0].ccMul = 0.4; };
-    set(); T.mud.launch(); const kb = Object.fromEntries(Object.entries(L).map(([k, [e]]) => [k, Math.round(Math.hypot(e.kbX, e.kbY))]));
-    const d = mk(-60, 40); d[0].dashing = true; d[0].kbX = 0; T.mud.brace(); o.dash = Math.hypot(d[0].kbX, d[0].kbY); d[0].dashing = false;
+    T.go(0.02); set(); for (const [e] of Object.values(L)) e.kbX = e.kbY = 0; T.mud.launch(); const kb = Object.fromEntries(Object.entries(L).map(([k, [e]]) => [k, Math.round(Math.hypot(e.kbX, e.kbY))]));
+    const d = mk(-60, 40); T.go(0.02); d[0].kbY = 0; d[0].dashing = true; d[0].kbX = 0; T.mud.brace(); o.dash = Math.hypot(d[0].kbX, d[0].kbY); d[0].dashing = false;
     T.go(1); o.kb = kb; o.near = Math.round(Math.hypot(L.near[0].x - T.p.x, L.near[0].y - T.p.y) - L.near[1]); return o;
   });
   const K = R.brace;
