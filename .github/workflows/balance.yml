@@ -102,7 +102,7 @@ jobs:
           elif [ "$GROUPS" = "opening" ]; then
             node balance-opening.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "perf" ]; then
-            if [ "${{ matrix.id }}" = late ]; then node perf-late.mjs http://127.0.0.1:8080/ ../../balance-out 5; elif [ "${{ matrix.id }}" = duo ]; then node perf-duo.mjs http://127.0.0.1:8080/ ../../balance-out 5; else node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5; fi
+            if [ "${{ matrix.id }}" = late ]; then node perf-late.mjs http://127.0.0.1:8080/ ../../balance-out 15; elif [ "${{ matrix.id }}" = duo ]; then node perf-duo.mjs http://127.0.0.1:8080/ ../../balance-out 5; else node perf-longrun.mjs http://127.0.0.1:8080/ ../../balance-out 5; fi
           elif [ "$GROUPS" = "record" ]; then
             node record-run.mjs http://127.0.0.1:8080/ ../../balance-out "$SEEDS" "${{ matrix.id }}"
           elif [ "$GROUPS" = "pace" ]; then

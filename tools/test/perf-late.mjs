@@ -1,6 +1,6 @@
 // 后期性能与暂停恢复（T-154，手动跑，不进全套）：现在这一版，软件渲染（没有显卡）。只能看哪一块最费、会不会越开越多，不代表手机。
 //   场景（怪都打不死、一直在动）：quiet 60 只 + 两个技能 / fuse 150 只 + 三组融合 + 两个觉醒 / storm 再加一场元素风暴 / full 260 只 + 融合 + 风暴 + 12 只毒蟾的子弹
-//   每个场景分开记：first 换上配装后头 1.5 秒（第一次画、第一次传图）和 steady 之后 SEG 秒
+//   每个场景分开记：first 换上配装后头 4 秒（第一次画、第一次传图）和 steady 之后 SEG 秒
 //     帧间隔中位数 / P95 / 最大、超过 50 毫秒的占比；一帧里算逻辑几毫秒、画几毫秒；各系统各几毫秒（从高到低）
 //   连开五局，每局都走 full：清完垃圾后的贴图、对象、监听、内存
 //   暂停：在 storm 里暂停 3 秒再继续、切后台 3 秒再回来，各三次：局内时间、风暴剩余、技能冷却停没停；回来第一帧走了多少
@@ -67,7 +67,7 @@ try {
   await page.waitForFunction(() => window.__ES?.scene.getScene('Menu')?.sys.isActive(), null, { timeout: 90000 });
   for (const round of [1, 2]) for (const name of round === 1 ? ['quiet', 'fuse', 'storm', 'full'] : ['full', 'storm', 'fuse', 'quiet']) { // 倒着再来一遍，抵消机器忽快忽慢
     await begin(); await build(name);
-    const r = { name, round, first: await span(1500), steady: await span(SEG * 1000) }; R.scenes.push(r); console.log(JSON.stringify(r));
+    const r = { name, round, first: await span(4000), steady: await span(SEG * 1000) }; R.scenes.push(r); console.log(JSON.stringify(r));
   }
   // 暂停、切后台
   const look = () => page.evaluate(() => { const g = window.P.g, o = g.storm; return { t: +g.run.time.toFixed(3), storm: +(o.t || 0).toFixed(3), eye: o.eye ? +o.eye.life.toFixed(3) : null, state: o.state, still: +g.ward.still.toFixed(3), cd: [...g.weapons.owned.values()].map((w) => (typeof w.timer === 'number' ? +w.timer.toFixed(3) : null)), n: g.enemies.list.length, objects: g.children.list.length }; });
@@ -82,7 +82,7 @@ try {
     await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Pause'); return s?.sys.isActive() && s.cells; }, null, { timeout: 60000, polling: 50 });
     const r = await page.evaluate(() => new Promise((ok) => { const g = window.P.g, t0 = g.run.time; window.steps.length = 0; window.__ES.scene.getScene('Pause').resumeGame(); const w = () => (g.run.time > t0 ? ok({ jump: +(g.run.time - t0).toFixed(3), steps: window.steps.slice(0, 3) }) : requestAnimationFrame(w)); w(); }));
     R.pause.push({ how, i: i + 1, held: JSON.stringify(a) === JSON.stringify(b), a, b, ...r });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(2500);
   }
   // 连开五局
   for (let i = 0; i < 6; i++) {
@@ -93,7 +93,7 @@ try {
 await browser.close();
 const cn = { quiet: '60 只 + 两个技能', fuse: '150 只 + 三组融合', storm: '再加元素风暴', full: '260 只 + 融合 + 风暴 + 子弹' }, avg = (n, part, k) => { const l = R.scenes.filter((r) => r.name === n).map((r) => r[part][k]); return +(l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(1); };
 const md = ['# 后期性能（软件渲染，不代表手机）', '', `每格两遍的平均，稳定段 ${SEG} 秒`, '', '| 场景 | 哪一段 | 帧间隔中位 | P95 | 最大 | 超过 50 毫秒 % | 逻辑 | 画 |', '|---|---|---|---|---|---|---|---|',
-  ...Object.keys(cn).flatMap((n) => [['first', '刚换上 1.5 秒'], ['steady', '稳定']].map(([p, t]) => `| ${cn[n]} | ${t} | ${['p50', 'p95', 'max', 'long', 'step', 'render'].map((k) => avg(n, p, k)).join(' | ')} |`)), '', '## 稳定段各系统每帧几毫秒（第一遍）', '', ...R.scenes.filter((r) => r.round === 1).map((r) => `- ${cn[r.name]}：${r.steady.top.map(([k, v]) => `${k} ${v}`).join('、')}；新画面 ${JSON.stringify(r.steady.art)}；贴图 ${r.steady.textures}、对象 ${r.steady.objects}、怪 ${r.steady.enemies}`), '',
+  ...Object.keys(cn).flatMap((n) => [['first', '刚换上 4 秒'], ['steady', '稳定']].map(([p, t]) => `| ${cn[n]} | ${t} | ${['p50', 'p95', 'max', 'long', 'step', 'render'].map((k) => avg(n, p, k)).join(' | ')} |`)), '', '## 稳定段各系统每帧几毫秒（第一遍）', '', ...R.scenes.filter((r) => r.round === 1).map((r) => `- ${cn[r.name]}：${r.steady.top.map(([k, v]) => `${k} ${v}`).join('、')}；新画面 ${JSON.stringify(r.steady.art)}；贴图 ${r.steady.textures}、对象 ${r.steady.objects}、怪 ${r.steady.enemies}`), '',
   '## 连开六局（第 1 局是热身）', '', '| 局 | 贴图 | 对象 | HUD 对象 | 总线监听 | 场景监听 | 全局监听 | 补间 | 内存 MB |', '|---|---|---|---|---|---|---|---|---|', ...R.restarts.map((r, i) => `| ${i + 1} | ${Object.values(r).join(' | ')} |`), '',
   '## 暂停和切后台', '', '| 方式 | 次 | 停着 3 秒里什么都没动 | 停前 → 停后 局内时间 | 回来第一帧走了 | 头三步 |', '|---|---|---|---|---|---|', ...R.pause.map((r) => `| ${r.how === 'pause' ? '暂停' : '切后台'} | ${r.i} | ${r.held ? '是' : '否'} | ${r.a.t} → ${r.b.t} | ${r.jump} | ${r.steps.join('、')} |`), ''].join('\n');
 fs.writeFileSync(join(out, 'perf-late.md'), md); fs.writeFileSync(join(out, 'perf-late.json'), JSON.stringify(R, null, 1));
