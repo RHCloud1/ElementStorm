@@ -15,12 +15,13 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends config/resonance WARD, systems/ward, entities/player, systems/run-save, scenes/PauseScene
+ * @depends lib/watch.mjs, config/resonance WARD, systems/ward, entities/player, systems/run-save, scenes/PauseScene
  * @verify 本文件
  * @evidence pending
  * @completed pending
  */
 import { chromium } from 'playwright';
+import { watch } from './lib/watch.mjs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/';
 const out = process.argv[3] || '.';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -29,6 +30,7 @@ const A = (ok, msg) => { if (!ok) errs.push('ASSERT: ' + msg); };
 const page = await browser.newPage({ viewport: { width: 405, height: 720 } });
 page.on('pageerror', (e) => errs.push(String(e.stack || e)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+const W = await watch(page);
 const start = async (snap) => {
   await page.evaluate((snap) => {
     const sm = window.__ES.scene;
@@ -100,7 +102,8 @@ try {
   await page.screenshot({ path: `${out}/ward-toast.png` });
   R.toast = await page.evaluate(() => { const t = window.__ES.scene.getScene('Hud').discoverText; return { text: t.text, w: Math.round(t.displayWidth) }; });
   // 光点：站着 6 颗、颜色都不一样；走一步就散
-  await page.waitForFunction(() => window.__ES.scene.getScene('Game').run.time > 6 && window.__ES.scene.getScene('Game').ward.show === 1, null, { timeout: 60000, polling: 50 }).catch(async (e) => { R.stuck = await page.evaluate(() => { const sm = window.__ES.scene, g = sm.getScene('Game'); return { t: +g.run.time.toFixed(2), show: g.ward.show, on: g.ward.on, still: g.ward.still, tier: g.ward.tier, hp: g.player.hp, alive: g.player.alive, over: !!g.run.over, paused: g.sys.isPaused(), open: sm.getScenes(true).map((x) => x.sys.settings.key), fps: Math.round(window.__ES.loop.actualFps) }; }); throw e; }); // 等开场横幅过去再截图；等不到就把当时的样子记下来
+  // 等开场横幅过去再截图。每帧最多走 0.05 秒，走满 6 秒要 120 帧，慢的测试机画不完就会超过原来的 60 秒（T-148）：只要还在往前走就等，停住 20 秒就报是哪一种停
+  R.wait = await W.until(() => { const g = window.__ES.scene.getScene('Game'); return g.run.time > 6 && g.ward.show === 1; }, { label: '光点出现' });
   await page.screenshot({ path: `${out}/ward-dots.png` });
   R.dots = await page.evaluate(() => { const W = window.__ES.scene.getScene('Game').ward, on = W.dots.filter((d) => d.visible); return { n: on.length, colors: new Set(on.map((d) => d.tintTopLeft)).size, els: W.gs.resonance.els.length }; });
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.inputCtl.getDirection = () => ({ x: 1, y: 0 }); });
@@ -143,7 +146,7 @@ try {
   A(R.old.rules === 1 && R.old.ward === 0 && R.old.lost === 100 && R.old.healed === 0, `老规则的局没有护体 ${JSON.stringify(R.old)}`);
   A(R.nine.kinds === 9 && right(R.nine, top), `九种封顶 ${JSON.stringify(R.nine)}`);
   A(!R.none, '没有护体时暂停页不写');
-} catch (e) { errs.push('TEST: ' + String(e.stack || e)); }
+} catch (e) { if (e.watch) R.stuck = e.watch; errs.push('TEST: ' + String(e.stack || e)); }
 await browser.close();
 console.log(JSON.stringify({ ...R, errors: errs }, null, 1));
 if (errs.length) process.exit(1);
