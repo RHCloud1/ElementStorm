@@ -1,7 +1,7 @@
 // 水土合成技能 · 泥石流：每隔一段时间朝敌人最多的方向推出一道扇形泥浪（从脚下往外推进），
 // 前沿扫到的敌人：伤害 + 眩晕/强击退（土的特性）+ 潮湿 + 泥浆减速；之后被泥浪推着继续往外走（远离主角）。
 // 试验「泥石流留泥」（T-153，config/trials.js mud，默认关；弱在贴身没人管、单次伤害低）：
-//   推过的扇形留一条泥带，踩进去减速并持续受伤（不眩晕、不打断、不触发反应）；每浪出手时先把贴身的怪往外推一把。
+//   推过的扇形留一条泥带，踩进去减速并持续受伤（不眩晕、不打断、不触发反应）；每浪出手时脚边溅一圈泥，贴身的怪先被推开、陷住一下。
 /**
  * @module M03
  * @feature ES-MUD-01
@@ -91,7 +91,12 @@ export class Mudslide extends WeaponBase {
     w.dist = 20;
     w.hit.clear();
     w.bed = null;
-    if (this.mudOn) { this.brace(); this.beds.push((w.bed = { ox: w.ox, oy: w.oy, angle: w.angle, dist: w.dist, life: this.def.mud.life, tickT: 0, laid: 0, spots: [] })); }
+    if (this.mudOn) {
+      const m = this.def.mud, bed = (o) => { const b = { ox: w.ox, oy: w.oy, angle: w.angle, half: this.def.halfAngle, dist: w.dist, life: m.life, tickT: 0, laid: 0, spots: [], ...o }; this.beds.push(b); return b; };
+      this.brace();
+      w.bed = bed();
+      if (m.ringR > 0) this.splash(bed({ half: Math.PI, dist: m.ringR * this.area, done: true }));
+    }
     for (const b of w.blobs) {
       b.mud.setVisible(true);
       b.glow.setVisible(true);
@@ -168,16 +173,33 @@ export class Mudslide extends WeaponBase {
 
   // 出手前把贴身的怪往外推一把；冲刺中的推不动（T-082），首领按韧性打折
   brace() {
-    const { player, grid, enemies } = this.ctx, m = this.def.mud;
-    for (const e of grid.queryCircle(player.x, player.y, m.braceR * this.area, this._near)) if (!e.dead && !e.dashing) enemies.hitReact(e, player.x, player.y, m.brace);
+    const { player, grid, enemies, combat } = this.ctx, m = this.def.mud;
+    for (const e of grid.queryCircle(player.x, player.y, m.braceR * this.area, this._near)) {
+      if (e.dead || e.dashing) continue;
+      enemies.hitReact(e, player.x, player.y, m.brace);
+      if (m.stuck > 0) combat.status.stun(e, m.stuck);
+    }
   }
+
+  // 脚边溅开的一圈泥：一次铺好
+  splash(bed) {
+    this.spots ||= this.newSpots();
+    for (const [r, n] of [[0.28, 5], [0.62, 10], [0.92, 14]]) for (let i = 0; i < n; i++) {
+      const s = this.spots.obtain();
+      if (!s) return;
+      const a = ((i + r) * Math.PI * 2) / n, d = bed.dist * r * (0.94 + fxRand() * 0.1);
+      bed.spots.push(this.spot(s, bed.ox + Math.cos(a) * d, bed.oy + Math.sin(a) * d, (104 + fxRand() * 26) * this.area, MUD, 0.8, false));
+    }
+  }
+
+  newSpots() { return new Pool(() => this.ctx.scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1), 260); }
 
   // 泥浪走到哪，泥就铺到哪：每 56 像素一排
   lay(bed, dist, area) {
     bed.dist = dist;
     if (dist - bed.laid < 56) return;
     bed.laid = dist;
-    this.spots ||= new Pool(() => this.ctx.scene.add.image(0, 0, 'glow').setDepth(DEPTH.shadow - 1), 200);
+    this.spots ||= this.newSpots();
     bed.rows = (bed.rows || 0) + 1;
     const half = this.def.halfAngle, n = Math.max(1, Math.round((2 * half * dist) / 74));
     for (let i = 0; i < n; i++) {
@@ -197,7 +219,7 @@ export class Mudslide extends WeaponBase {
   }
 
   updateBeds(dt) {
-    const { grid, combat } = this.ctx, m = this.def.mud, half = this.def.halfAngle;
+    const { grid, combat } = this.ctx, m = this.def.mud;
     this.bedT += dt;
     for (let i = this.beds.length - 1; i >= 0; i--) {
       const b = this.beds[i];
@@ -213,7 +235,7 @@ export class Mudslide extends WeaponBase {
           if (e.dead) continue;
           let da = Math.atan2(e.y - b.oy, e.x - b.ox) - b.angle;
           da = Math.atan2(Math.sin(da), Math.cos(da));
-          if (Math.abs(da) > half) continue;
+          if (Math.abs(da) > b.half) continue;
           const last = this.lastMud.get(e); // 怪会回收再用，按编号认
           if (last && last.serial === e.serial && this.bedT < last.at) continue;
           this.lastMud.set(e, { serial: e.serial, at: this.bedT + m.tick - 0.02 });

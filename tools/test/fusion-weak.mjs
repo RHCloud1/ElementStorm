@@ -24,7 +24,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] |
 fs.mkdirSync(out, { recursive: true });
 const errs = [], rows = [];
 const MUDS = JSON.parse(process.env.MUDS || 'null') || {
-  can: {}, push: { brace: 700 }, hurt: { damage: 34 }, slow: { slow: 0.6 }, only: { damage: 0.001, slow: 0, brace: 700, braceR: 180 }, all: { damage: 34, slow: 0.5, brace: 700, braceR: 180 },
+  can: {}, far: { ringR: 260 }, long: { stuck: 1 }, noring: { ringR: 0 }, nostun: { stuck: 0 }, big: { ringR: 260, stuck: 1, braceR: 190, slow: 0.6 }, fast: { ringR: 260, stuck: 1, damage: 34 },
 };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async () => {
@@ -118,6 +118,7 @@ try {
   const poison = PAIR.includes('poison'), jobs = [];
   const ARMS = poison ? { dual: 10, fused: 11, main: 11 } : { dual: 10, fused: 11, main: 11, 'dual+chain': 15, 'fused+chain': 16, 'dual+laser': 15, 'fused+laser': 16 };
   if (PAIR === 'water+earth') for (const v of Object.keys(MUDS)) { ARMS[`fused~${v}`] = 11; if (v === 'can') { ARMS['main~can'] = 11; ARMS['fused+chain~can'] = 16; } }
+  if (Object.keys(MUDS).length > 1) for (const a of Object.keys(ARMS)) if (a.endsWith('laser')) delete ARMS[a]; // 比参数的时候少跑几组
   const SCENES = poison ? ['single', 'single:move', 'clusters', 'clusters:move'] : ['single', 'clusters', 'clusters:move', 'charge', 'charge:move'];
   for (const s of SCENES) for (const arm of Object.keys(ARMS)) for (let seed = 1; seed <= SEEDS; seed++) {
     const [base, v] = arm.split('~'), add = base.split('+')[1];

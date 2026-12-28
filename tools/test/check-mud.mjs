@@ -50,17 +50,17 @@ try {
   A(R.on.mud && R.on.on && R.on.text, `试验打开 ${JSON.stringify(R.on)}`);
   R.bed = await page.evaluate(() => {
     const { T } = window, m = T.mud.def.mud, o = {}; T.reset();
-    const mid = T.mob(200, 0), side = T.mob(0, 200), back = T.mob(-250, 0), out = T.mob(900, 0);
+    const mid = T.mob(200, 0), side = T.mob(0, 280), foot = T.mob(-150, 0), back = T.mob(-280, 0), out = T.mob(900, 0);
     T.wave(); T.go(1.6); // 浪推完
-    const h = [mid, side, back, out].map((e) => e.hp), x = mid.x;
-    o.done = T.mud.beds.length === 1 && T.mud.beds[0].done && T.mud.waves.size === 0; o.spots = T.mud.beds[0].spots.length;
+    const hf = foot.hp; const h = [mid, side, back, out].map((e) => e.hp), x = mid.x;
+    o.done = T.mud.beds.length === 2 && T.mud.beds[0].done && T.mud.waves.size === 0; o.spots = T.mud.beds[0].spots.length;
     const L = T.g.combat.ledger, before = JSON.stringify(L.skills || L.bySkill || {}).length;
-    T.go(1.02); o.lost = [mid, side, back, out].map((e, i) => +(h[i] - e.hp).toFixed(2)); o.slow = [mid, side].map((e) => +e.slowMul.toFixed(2)); o.stun = mid.stun; o.per = m.damage * T.mud.dmgNow; o.moved = Math.abs(mid.x - x) < 1; o.ledger = before > 0;
+    T.go(1.02); o.foot = hf - foot.hp; o.lost = [mid, side, back, out].map((e, i) => +(h[i] - e.hp).toFixed(2)); o.slow = [mid, side].map((e) => +e.slowMul.toFixed(2)); o.stun = mid.stun; o.per = m.damage * T.mud.dmgNow; o.moved = Math.abs(mid.x - x) < 1; o.ledger = before > 0;
     T.go(2.4); o.left = T.mud.beds.length; o.used = T.mud.spots.size; const hp = mid.hp; T.go(1); o.after = hp - mid.hp; o.slowAfter = mid.slowMul;
     return o;
   });
   const B = R.bed;
-  A(B.done && B.spots > 8 && B.lost[0] > 0 && B.lost.slice(1).every((x) => x === 0) && B.slow[0] < 0.7 && B.slow[1] === 1, `泥带里减速掉血，外面没事 ${JSON.stringify(B)}`);
+  A(B.done && B.spots > 8 && B.foot > 0 && B.lost[0] > 0 && B.lost.slice(1).every((x) => x === 0) && B.slow[0] < 0.7 && B.slow[1] === 1, `泥带里减速掉血，外面没事 ${JSON.stringify(B)}`);
   A(!(B.stun > 0) && B.moved, `泥带不眩晕、不推 ${JSON.stringify(B)}`);
   A(B.left === 0 && B.used === 0 && B.after === 0 && B.slowAfter === 1, `三秒以后没了，图片还回去 ${JSON.stringify(B)}`);
   R.once = await page.evaluate(() => {
@@ -75,11 +75,11 @@ try {
     const mk = (x, y, f = {}) => { const e = T.mob(x, y); e.kbResist = 0; Object.assign(e, f); return [e, Math.hypot(e.x - T.p.x, e.y - T.p.y)]; };
     const L = { near: mk(-80, 0), tough: mk(0, 80), far: mk(-400, 0) }; L.tough[0].ccMul = 0.4; const set = () => { L.tough[0].ccMul = 0.4; };
     T.go(0.02); set(); for (const [e] of Object.values(L)) e.kbX = e.kbY = 0; T.mud.launch(); const kb = Object.fromEntries(Object.entries(L).map(([k, [e]]) => [k, Math.round(Math.hypot(e.kbX, e.kbY))]));
-    const d = mk(-60, 40); T.go(0.02); d[0].kbY = 0; d[0].dashing = true; d[0].kbX = 0; T.mud.brace(); o.dash = Math.hypot(d[0].kbX, d[0].kbY); d[0].dashing = false;
-    T.go(1); o.kb = kb; o.near = Math.round(Math.hypot(L.near[0].x - T.p.x, L.near[0].y - T.p.y) - L.near[1]); return o;
+    const stun = Object.values(L).map(([e]) => e.stun > 0); const d = mk(-60, 40); T.go(0.02); d[0].kbY = 0; d[0].dashing = true; d[0].kbX = 0; T.mud.brace(); o.dash = Math.hypot(d[0].kbX, d[0].kbY); d[0].dashing = false;
+    T.go(1); o.kb = kb; o.stun = stun; o.near = Math.round(Math.hypot(L.near[0].x - T.p.x, L.near[0].y - T.p.y) - L.near[1]); return o;
   });
   const K = R.brace;
-  A(K.kb.near > 0 && K.kb.tough > 0 && K.kb.tough < K.kb.near * 0.6 && K.kb.far === 0 && K.dash === 0 && K.near > 15, `贴身的推开、韧性打折、远的和冲刺的不动 ${JSON.stringify(K)}`);
+  A(K.kb.near > 0 && K.kb.tough > 0 && K.kb.tough < K.kb.near * 0.6 && K.kb.far === 0 && K.stun.join() === 'true,true,false' && K.dash === 0 && K.near > 15, `贴身的推开、韧性打折、远的和冲刺的不动 ${JSON.stringify(K)}`);
   // 画面：让游戏正常跑起来再拍（快进时粒子不会消失，会堆成一把扇子）
   await S.start(['mud'], { stage: 3, main: 'laser' });
   await page.evaluate(() => {
