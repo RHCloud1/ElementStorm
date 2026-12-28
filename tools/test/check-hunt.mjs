@@ -168,6 +168,24 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/hunt-panel.png` });
   A(R.ui.open === 9 && /想要电核心/.test(R.ui.info) && /第 3 次必得/.test(R.ui.info) && /噩梦/.test(R.ui.info) && R.ui.el === 'ice' && /下一次必得/.test(R.ui.info2) && R.ui.gold > 0 && R.ui.bosses.split('、').length === R.ui.gold, `选元素、写清次数 ${JSON.stringify(R.ui)}`);
+
+  // ---- 换了关提醒一句（ES-HUNT-02）----
+  R.nudge = await page.evaluate(() => {
+    const m = window.__ES.scene.getScene('Menu'), H = window.__H, d = window.__S.data, o = {}, T = (b) => { b.emit('pointerdown'); b.emit('pointerup'); };
+    m.closeSettings(); H.aim('thunder');
+    const at = (n, wins, on = true) => { d.trials = on ? ['hunt'] : []; H.data().wins = wins; m.selectStage(n === 3 ? 4 : 3); m.selectStage(n); return m.nudgeBtn ? m.nudgeBtn.list.slice(1).map((t) => t.text).join('') : null; };
+    o.none = at(9, { thunder: 1 }); o.off = at(9, { thunder: 2 }, false); o.same = at(2, { thunder: 2 });
+    o.map = at(1, { thunder: 2 }); o.back = at(2, { 'thunder+': 2 }); o.hard = at(9, { thunder: 2 });
+    const run = m.picked; T(m.nudgeBtn); o.sel = m.sel; o.gone = m.nudgeBtn; o.started = !!m.picked || !!run;
+    at(9, { thunder: 2 }); const a = m.nudgeBtn.getBounds(), hit = (b) => { const r = b.getBounds(); return r.right > a.left && r.left < a.right && r.bottom > a.top && r.top < a.bottom; };
+    o.over = [m.heroBtn, m.stageCard, m.sideBtns.training, m.fightBtn].map(hit).join(); o.scale = m.nudgeBtn.list.slice(1).map((t) => +t.scaleX.toFixed(2)); return o;
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/hunt-nudge.png` });
+  const N = R.nudge;
+  A(N.none === null && N.off === null && N.same === null, `没到必得、没打开、选着的就是：不提 ${JSON.stringify(N)}`);
+  A(/^普通第 2 关下一场必得电核心/.test(N.hard) && /^普通第 \d 关/.test(N.map) && /^噩梦第 9 关/.test(N.back) && N.sel === 2 && N.gone === null && !N.started, `写清去哪，点了只换关 ${JSON.stringify(N)}`);
+  A(N.over === 'false,false,false,false' && N.scale.every((x) => x > 0.9), `不压着别的按钮、字没缩小 ${JSON.stringify(N)}`);
 } catch (e) {
   errs.push('EXCEPTION: ' + (e.stack || e));
 }

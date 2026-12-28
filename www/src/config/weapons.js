@@ -143,6 +143,8 @@ export const WEAPONS = {
     band: 46,                // 泥浪前沿的厚度（命中判定）
     carry: 0.75,             // 被卷进泥浪的敌人跟着往外推的比例
     slow: 0.5, slowTime: 2,  // 泥浆减速
+    // 泥带（试验 mud，默认关，数值 REVIEW）：推过的扇形留 life 秒，每 tick 秒伤一次并减速；出手时把 braceR 以内的怪往外推一把
+    mud: { life: 3, tick: 0.5, damage: 22, slow: 0.4, braceR: 150, brace: 420 },
     levels: [
       // 用户：水土强度略高 → 伤害 60→52（约 -13%；以后也可以靠新怪的强度 / 机制来压）
       { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' }, { damage: 52, cooldown: 3.2, desc: '' },

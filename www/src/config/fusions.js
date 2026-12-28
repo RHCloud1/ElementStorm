@@ -31,7 +31,7 @@ export const PAIRS = [
   { els: ['wind', 'fire'],    host: 'tornado', name: '火焰旋风', desc: '保留原来的旋风，另外再加：燃烧的龙卷风：伤害 +240%、灼烧，沿途留下更烫的火焰地面', mods: { trailFire: 1, trailMul: 0.6, radiusMul: 1.1 }, dmgMul: 3.4 }, // 用户：火旋风削弱一点 4→3.4
   { els: ['wind', 'thunder'], host: 'tornado', name: '雷暴旋风', desc: '保留原来的旋风，另外再加：带电的龙卷风：伤害 +250%，命中放出电弧连锁，数量 +1', mods: { countAdd: 1 }, dmgMul: 3.5 },
   // 暴风雨（用户 12-14：风水做成暴风雨，全图挂潮湿；龙卷风改成范围内随机刷）：合成新技能 tempest（weapons/tempest.js）
-  { els: ['wind', 'water'],   host: 'tornado', result: 'tempest', name: '暴风雨', desc: '保留原来的旋风，另外再加：整张地图下起暴风雨：所有敌人一直潮湿（配合电的传导、冰的冻结）；身边一大片范围内不停随机刮起龙卷风，卷到的敌人被击飞吹开', mods: {} },
+  { els: ['wind', 'water'],   host: 'tornado', result: 'tempest', name: '暴风雨', desc: '保留原来的旋风，另外再加：整张地图下起暴风雨：所有敌人一直潮湿（配电最好，配冰能冻住）；身边一大片范围内不停随机刮起龙卷风，卷到的敌人被击飞吹开', mods: {} },
   // 漩涡（用户：水风暴偏弱、不知道有什么用）→ 几乎不动的大漩涡，长时间把一大片怪聚到一起并打湿（配合电的传导 / 范围技能）
   // 12-14 被暴风雨取代（代码保留：tornado.js 的 pull / carry / fling / spawnAhead）
   // { els: ['wind', 'water'],   host: 'tornado', name: '漩涡', desc: '在前方生成几乎不动的巨大漩涡，把一大片敌人吸到一起并打湿（配合电的传导）；被吸住的怪不造成碰撞伤害，漩涡结束时把它们往远处抛出，伤害 ×3', mods: { radiusMul: 1.4, pull: 210, carry: 1, speedMul: 0.25, lifeMul: 1.7, spawnAhead: 240, fling: 1100 }, dmgMul: 3 },
@@ -132,7 +132,7 @@ export const PAIRS = [
   // 光毒：蚀骨射线（用户 12-12：光毒没试过，看看能不能改；原"腐蚀射线"目标周围中毒）→ 目标脚下不断滴毒液成毒滩，光束对中毒的敌人每层 +8% 伤害
   { els: ['poison', 'light'], host: 'laser', name: '蚀骨射线', desc: '毒光束：目标脚下每 3 秒滴下 5 滩毒液（3 秒，范围内敌人持续中毒），光束对中毒的敌人每层中毒伤害 +8%（最多 10 层 = +80%），伤害 +120%',
     mods: { toxEvery: 0.6, toxRadius: 75, toxLife: 3, toxMul: 0.4, toxPerStack: 0.08 }, dmgMul: 2.2 },
-  { els: ['void', 'poison'], host: 'trail', name: '蚀魂毒沼', desc: '黑紫色的毒沼：每 5 次结算额外扣掉最大生命的 3%（越厚的怪越疼），毒沼更宽，伤害 +100%', mods: { pctHp: 0.006, radiusMul: 1.1 }, dmgMul: 2 },
+  { els: ['void', 'poison'], host: 'trail', name: '蚀魂毒沼', desc: '走过的地方留下黑紫色的毒沼：每 5 次结算额外扣掉最大生命的 3%（越厚的怪越疼），毒沼更宽，伤害 +100%', mods: { pctHp: 0.006, radiusMul: 1.1 }, dmgMul: 2 },
   // 土
   // 风土：合成新技能 沙尘暴（用户：要有新意）。旧的第一版"沙暴"（龙卷风 + 眩晕击退）替换掉
   { els: ['wind', 'earth'], host: 'tornado', result: 'sandstorm', name: '沙尘暴', desc: '保留原来的旋风，另外再加：从脚下朝两边各推出一堵沙墙扫过整个屏幕：砂石伤害、把敌人往外卷走，并致盲——看不见你、往远处乱走、不造成碰撞伤害、受到伤害 +15%', mods: {} },
