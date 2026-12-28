@@ -4,6 +4,7 @@
 //   场景：single 单体 2 万血 / clusters 两团 32 只 / clusters:move 边走边打 / charge 突进夹远程 / charge:move
 //   每局 15 秒，记：伤害、击杀、清完、挨打（碰撞 / 子弹分开）、第一次挨打、没人管的秒数（身边 130 内有没被控住的怪）、没碰到过几只、活着的还剩几成血
 //   三组各自的账：泥石流 下一浪出手时，上一浪推过的怪还在不在打得到的地方；沙尘暴 致盲和没致盲各挨多少、致盲挡掉多少次碰撞；暴风雨 潮湿盖住多少
+//   泥石流多几组「~」：打开试验 mud（ES-MUD-01）的泥带，MUDS 里每个名字是一套参数，can = 正式写在 config/weapons.js 的那套
 //   poison+void 只看站着不动 / 走动，毒沼有没有伤害
 // 用法（balance.yml，groups=weak，ids=water+earth,wind+earth,wind+water,void+poison，seeds=12）：node fusion-weak.mjs [url] [outDir] [seeds] [pair]
 /**
@@ -22,6 +23,7 @@ import fs from 'node:fs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || '.', SEEDS = +(process.argv[4] || 12), PAIR = process.argv[5] || 'water+earth';
 fs.mkdirSync(out, { recursive: true });
 const errs = [], rows = [];
+const MUDS = JSON.parse(process.env.MUDS || 'null') || { can: {} };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async () => {
   const page = await browser.newPage({ viewport: { width: 270, height: 480 } });
@@ -46,6 +48,9 @@ const sim = async (page, job) => {
     const { Rng } = await import('./src/core/rng.js');
     const g = window.__ES, gs = g.scene.getScene('Game'), p = gs.player, W = gs.weapons;
     g.loop.sleep();
+    const { WEAPONS } = await import('./src/config/weapons.js'), M = (window.__mud0 ||= { ...WEAPONS.mudslide.mud });
+    Object.assign(WEAPONS.mudslide.mud, M, job.mud || {});
+    gs.run.trials = job.mud ? ['mud'] : undefined;
     const early = gs.run.time; // 接手前实时跑掉的（应该很短，写进结果）
     if (job.arm !== 'dual' && !job.arm.startsWith('dual+')) {
       const host = W.owned.get(window.__pair.host), mat = [...W.owned.values()].find((w) => w !== host && job.pairIds.includes(w.id));
@@ -110,14 +115,16 @@ try {
   meta = await pages[0].evaluate(async (pair) => { const { PAIRS } = await import('./src/config/fusions.js'), { MAIN_WEAPONS } = await import('./src/config/mains.js'); const id = Object.fromEntries(MAIN_WEAPONS.map((m) => [m.el, m.id])), p = PAIRS.find((x) => !x.reserved && x.els.slice().sort().join('+') === pair.split('+').sort().join('+')); return { name: p.name, host: p.host, result: p.result || null, ids: p.els.map((e) => id[e]) }; }, PAIR);
   const poison = PAIR.includes('poison'), jobs = [];
   const ARMS = poison ? { dual: 10, fused: 11, main: 11 } : { dual: 10, fused: 11, main: 11, 'dual+chain': 15, 'fused+chain': 16, 'dual+laser': 15, 'fused+laser': 16 };
+  if (PAIR === 'water+earth') for (const v of Object.keys(MUDS)) { ARMS[`fused~${v}`] = 11; if (v === 'can') { ARMS['main~can'] = 11; ARMS['fused+chain~can'] = 16; } }
+  if (Object.keys(MUDS).length > 1) for (const a of Object.keys(ARMS)) if (a.endsWith('laser')) delete ARMS[a]; // 比参数的时候少跑几组
   const SCENES = poison ? ['single', 'single:move', 'clusters', 'clusters:move'] : ['single', 'clusters', 'clusters:move', 'charge', 'charge:move'];
   for (const s of SCENES) for (const arm of Object.keys(ARMS)) for (let seed = 1; seed <= SEEDS; seed++) {
-    const add = arm.split('+')[1];
-    jobs.push({ pair: PAIR, pairIds: meta.ids, arm, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: arm === 'main' ? (meta.result ? meta.host : meta.ids.find((id) => id !== meta.host)) : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
+    const [base, v] = arm.split('~'), add = base.split('+')[1];
+    jobs.push({ pair: PAIR, pairIds: meta.ids, key: arm, arm: base, mud: v ? MUDS[v] : null, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: base === 'main' ? (meta.result ? meta.host : meta.ids.find((id) => id !== meta.host)) : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
   }
   jobs.push({ ...jobs[0], again: true }); // 同参数再来一遍：结果要一样
   let k = 0;
-  await Promise.all(pages.map(async (page) => { while (k < jobs.length) { const j = jobs[k++]; rows.push({ scene: j.sceneKey, arm: j.arm, seed: j.seed, again: j.again, ...(await sim(page, j)) }); } }));
+  await Promise.all(pages.map(async (page) => { while (k < jobs.length) { const j = jobs[k++]; rows.push({ scene: j.sceneKey, arm: j.key, seed: j.seed, again: j.again, ...(await sim(page, j)) }); } }));
   const twice = rows.find((r) => r.again), once = rows.find((r) => !r.again && r.scene === twice.scene && r.arm === twice.arm && r.seed === twice.seed);
   if (once.dealt !== twice.dealt || once.hurt !== twice.hurt) errs.push(`ASSERT: 同种子两遍不一样 ${once.dealt} / ${twice.dealt}，${once.hurt} / ${twice.hurt}`);
   const get = (s, a) => rows.filter((r) => !r.again && r.scene === s && r.arm === a).sort((x, y) => x.seed - y.seed);
@@ -125,7 +132,7 @@ try {
   for (const s of SCENES) {
     md += `\n## ${s}\n| 搭配（升级次数） | 伤害 | 击杀 | 清完（秒，几局清完） | 挨打 | 其中碰撞 | 第一次挨打 | 没人管的秒数 | 没碰到过 | 活着的剩几成血 | 控住占比 | 和双技能比：挨打差 | 伤害差 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
     const base = get(s, 'dual');
-    for (const [a, cost] of Object.entries(ARMS)) { const R = get(s, a), c = R.map((r) => r.clearAt).filter((x) => x !== null), v = (key) => span(R.map((r) => r[key])), b = a.startsWith('fused+') ? get(s, a.replace('fused', 'dual')) : base, diff = (key) => (a === 'dual' || a.startsWith('dual+') ? '—' : span(R.map((r, i) => r[key] - b[i][key]))); md += `| ${a}（${cost}） | ${v('dealt')} | ${v('kills')} / ${R[0].total} | ${span(c)}，${c.length} | ${v('hurt')} | ${v('contact')} | ${v('firstHurt')} | ${v('loose')} | ${v('untouched')} | ${v('left')} | ${v('held')} | ${diff('hurt')} | ${diff('dealt')} |\n`; }
+    for (const [a, cost] of Object.entries(ARMS)) { const R = get(s, a), c = R.map((r) => r.clearAt).filter((x) => x !== null), v = (key) => span(R.map((r) => r[key])), b = a.startsWith('fused+') ? get(s, a.split('~')[0].replace('fused', 'dual')) : base, diff = (key) => (a === 'dual' || a.startsWith('dual+') ? '—' : span(R.map((r, i) => r[key] - b[i][key]))); md += `| ${a}（${cost}） | ${v('dealt')} | ${v('kills')} / ${R[0].total} | ${span(c)}，${c.length} | ${v('hurt')} | ${v('contact')} | ${v('firstHurt')} | ${v('loose')} | ${v('untouched')} | ${v('left')} | ${v('held')} | ${diff('hurt')} | ${diff('dealt')} |\n`; }
   }
   md += `\n融合 + 一个技能的「差」是和 双技能 + 同一个技能 比。\n\n## 这一组自己的账\n| 场景 | 搭配 | 致盲占比 | 大半致盲的秒数 | 那时挨打 | 其余时间挨打 | 致盲挡掉的贴身秒数 | 潮湿占比 | 反应次数（合计） | 泥浪：推过几次 / 打死 / 推远了 / 偏到边上 / 还打得到 |\n|---|---|---|---|---|---|---|---|---|---|\n`;
   for (const s of SCENES) for (const a of Object.keys(ARMS)) {

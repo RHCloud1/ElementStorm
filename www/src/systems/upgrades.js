@@ -384,7 +384,7 @@ export class UpgradeSystem {
       if (!mat || mat === host) continue;
       out.push({
         kind: 'fusion', id: host.id, material: mat.id, fusion: pair, level: 0, isNew: false,
-        name: pair.name, desc: pair.desc, color: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).color, icon: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).name,
+        name: pair.name, desc: Trials.desc(this.run, pair), color: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).color, icon: (ELEMENTS[matEl] || MAIN_ELEMENTS[matEl]).name,
         hint: (pair.result ? `${host.def.name} + ${mat.def.name} 合成新技能` : `${host.def.name} 吸收 ${mat.def.name}（消耗）`) + this.keepNote(host, mat, pair) + this.affixNote(host, mat, !!pair.result),
         frees: pair.result ? (host.id !== w.starter) + (mat.id !== w.starter) - 1 : mat.id !== w.starter ? 1 : 0, // 腾出几格：主角技能本来就不占格
         weight: FUSION_WEIGHT,

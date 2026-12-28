@@ -14,7 +14,8 @@
  * @evidence pending
  * @completed pending
  */
-import { HUNT, MAPS } from '../config/farm.js';
+import { HUNT, MAPS, dropsOf } from '../config/farm.js';
+import { stageAt } from '../config/stages.js';
 import { rollRune, rollTier } from '../config/runes.js';
 import { rand } from '../core/rng.js';
 import { Runes } from './runes.js';
@@ -40,6 +41,21 @@ export const Hunt = {
   got(el, hard) { return ((Save.data.hunt && Save.data.hunt.got) || {})[keyOf(el, hard)] || 0; },
   // 下一次的说法
   odds(el, hard) { return this.wins(el, hard) >= HUNT.sure - 1 ? 1 : HUNT.odds; },
+
+  // 有一档「下一场必得」、可是选着的这一关算不进去：返回该去的那一关 { n, hard, el }，没有 = null（主界面一行小字，ES-HUNT-02）
+  //   先看和选着的同一档难度；关卡挑同一张图的，不行就挑能打的里最靠前的
+  nudge(sel) {
+    if (!this.on) return null;
+    const el = this.el, due = (hard) => this.odds(el, hard) >= 1, ok = (n) => n >= 1 && n <= Save.unlocked && dropsOf(stageAt(n)).includes(el);
+    if (ok(sel) && due(hardOf(sel))) return null;
+    for (const hard of [hardOf(sel), !hardOf(sel)]) {
+      if (!due(hard)) continue;
+      const map = (sel - 1) % MAPS, first = hard ? MAPS + 1 : 1, list = [first + map, ...Array.from({ length: MAPS }, (_, i) => first + i)];
+      const n = list.find(ok);
+      if (n) return { n, hard, el };
+    }
+    return null;
+  },
 
   // 开局第一帧（Energy.charge 写好 run.loot 之后）
   begin(run) {

@@ -35,6 +35,7 @@ import { formatTime } from '../core/math.js';
 import { nowNumber, newAbility } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
 import { Runes } from '../systems/runes.js';
+import { Trials } from '../systems/trials.js';
 import { RUNE, elOf, tierOf, lineText, valueOf } from '../config/runes.js';
 import { touchPad } from './touch-pad.js';
 
@@ -361,14 +362,14 @@ export class PauseScene extends Phaser.Scene {
       const s = inst.spec || a;
       if (inst.fusion) title = inst.fusion.name;
       tag = `主角 · ${inst.fusion ? '融合 ' + inst.fusion.els.map(elName).join(' + ') : elName(el)}${s ? ' · ' + s.name : ''} · Lv.${inst.level}`;
-      desc = inst.fusion ? inst.fusion.desc : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
+      desc = inst.fusion ? Trials.desc(gs.run, inst.fusion) : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
       if (inst === w.kept) desc += `\n已经融合进别的技能，自己还留在场上${inst.keptMul < 1 ? '，伤害减半' : ''}`;
       const act = gs.actives && gs.actives.main;
       if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${gs.actives.cdMax < 10 ? +gs.actives.cdMax.toFixed(1) : Math.round(gs.actives.cdMax)} 秒）`;
     } else if (inst.fusion) {
       title = inst.fusion.name;
       tag = `融合 · ${inst.fusion.els.map(elName).join(' + ')}`;
-      desc = inst.fusion.desc;
+      desc = Trials.desc(gs.run, inst.fusion);
     } else if (inst.spec && inst.spec.active) {
       title = inst.spec.name;
       tag = `主动专精 · ${elName(el)}`;

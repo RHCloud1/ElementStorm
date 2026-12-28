@@ -48,6 +48,7 @@ import { HUD_ELEMENT_FRAME, RES_FRAME } from './SkillBar.js';
 import { landscape, panel, stormAir } from './StormTitle.js';
 import { hubIcon, calendarIcon, vistaDisc } from './hub-icons.js';
 import { Hall } from '../systems/hall.js';
+import { Hunt } from '../systems/hunt.js';
 import { GOLD, NIGHT, cssOf, readable, fit, tapper, walletBar, goldTitle, goldButton, darkButton, redDot, toast, intelChip, elementRow, calm, smoothStart } from './hub-kit.js';
 
 const CX = W / 2;
@@ -288,6 +289,33 @@ function swipe(s, card, n) {
   card.on('pointerout', (p) => { if (p) end(p); }); // 手指划出卡片也算松手
 }
 
+/**
+ * 换了难度容易忘：别的关「下一场必得」时，关卡卡片右上方出一块两行的小字，点一下跳到那一关；不点不影响出战（T-151 的建议，负责人 12-28）
+ * @module M12
+ * @feature ES-HUNT-02
+ * @owner Claude（主要开发者，直接推 main）
+ * @status REVIEW
+ * @contract 只在定向刷核心（试验 hunt）打开、下一场必得、选着的关又算不进去时出现；不弹窗、不自动换关
+ * @depends systems/hunt.js（nudge）
+ * @verify tools/test/check-hunt.mjs（nudge）
+ * @evidence pending
+ * @completed pending
+ */
+function drawNudge(s) {
+  if (s.nudgeBtn) s.nudgeBtn.destroy();
+  s.nudgeBtn = null;
+  const go = Hunt.nudge(s.sel);
+  if (!go) return;
+  const el = ELEMENTS[go.el] || MAIN_ELEMENTS[go.el], c = s.add.container(578, s.homeY.stage - 102);
+  const bg = panel(s, 236, 60, NIGHT, 0.92, 16).setStrokeStyle(2, GOLD, 0.9);
+  c.add([bg, fit(text(s, 0, -13, `${go.hard ? '噩梦' : '普通'}第 ${go.n} 关下一场`, 20, '#dfe6f5').setOrigin(0.5), 216), fit(text(s, 0, 13, `必得${el.name}核心 ›`, 21, CSS.gold).setOrigin(0.5), 216)]);
+  c.setSize(236, 72).setInteractive({ useHandCursor: true });
+  tapper(c, () => s.selectStage(go.n));
+  c.go = go;
+  s.nudgeBtn = c;
+  s.homeGroups.action.add(c);
+}
+
 export function drawAction(s) {
   if (s.actionBox) s.actionBox.destroy();
   const box = (s.actionBox = s.add.container(0, s.homeY.action));
@@ -299,6 +327,7 @@ export function drawAction(s) {
     s.tweens.add({ targets: glow, alpha: 0.42, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
   s.contBtn = s.fightBtn = null;
+  drawNudge(s);
   if (snap) {
     const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? Weekly.label(snap.run.daily) : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
     s.contBtn = goldButton(s, 254, 0, 440, 100, '继续上一局', { size: 40, sub: `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}` });
