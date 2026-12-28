@@ -100,7 +100,7 @@ try {
   await page.screenshot({ path: `${out}/ward-toast.png` });
   R.toast = await page.evaluate(() => { const t = window.__ES.scene.getScene('Hud').discoverText; return { text: t.text, w: Math.round(t.displayWidth) }; });
   // 光点：站着 6 颗、颜色都不一样；走一步就散
-  await page.waitForFunction(() => window.__ES.scene.getScene('Game').run.time > 6 && window.__ES.scene.getScene('Game').ward.show === 1, null, { timeout: 60000, polling: 50 }); // 等开场横幅过去再截图
+  await page.waitForFunction(() => window.__ES.scene.getScene('Game').run.time > 6 && window.__ES.scene.getScene('Game').ward.show === 1, null, { timeout: 60000, polling: 50 }).catch(async (e) => { R.stuck = await page.evaluate(() => { const sm = window.__ES.scene, g = sm.getScene('Game'); return { t: +g.run.time.toFixed(2), show: g.ward.show, on: g.ward.on, still: g.ward.still, tier: g.ward.tier, hp: g.player.hp, alive: g.player.alive, over: !!g.run.over, paused: g.sys.isPaused(), open: sm.getScenes(true).map((x) => x.sys.settings.key), fps: Math.round(window.__ES.loop.actualFps) }; }); throw e; }); // 等开场横幅过去再截图；等不到就把当时的样子记下来
   await page.screenshot({ path: `${out}/ward-dots.png` });
   R.dots = await page.evaluate(() => { const W = window.__ES.scene.getScene('Game').ward, on = W.dots.filter((d) => d.visible); return { n: on.length, colors: new Set(on.map((d) => d.tintTopLeft)).size, els: W.gs.resonance.els.length }; });
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.inputCtl.getDirection = () => ({ x: 1, y: 0 }); });
