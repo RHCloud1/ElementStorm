@@ -167,7 +167,7 @@ try {
     });
     // 光暗：照久了能到几倍；边上的怪一秒被拉多少
     const beam = (seq) => {
-      const w = T.make('light+void', seq), t = T.mob(200, 0, { elite: true }), side = T.mob(180, 100), wide = T.mob(180, 100 + 75), close = T.mob(90, -90); side._laserLock = wide._laserLock = close._laserLock = true; /* 光束只照正前方那只 */ T.go(0.05); const y0 = side.y, z0 = wide.y; T.go(0.3); const pull = y0 - side.y, pw = z0 - wide.y; close.x = T.p.x + 90; close.y = T.p.y - 90; T.go(0.2); const shut = close.y - (T.p.y - 90); T.go(14);
+      const w = T.make('light+void', seq), t = T.mob(200, 0, { elite: true }), side = T.mob(180, 100), wide = T.mob(180, 100 + 75), close = T.mob(90, -90); side._laserLock = wide._laserLock = close._laserLock = true; /* 光束只照正前方那只 */ T.go(0.05); const y0 = side.y, z0 = wide.y; T.go(0.15); const pull = y0 - side.y, pw = z0 - wide.y; close.x = T.p.x + 90; close.y = T.p.y - 90; T.go(0.2); const shut = close.y - (T.p.y - 90); T.go(14);
       return { ramp: r1(Math.max(...w.beams.map((b) => b.ramp || 0))), pull: r1(pull), wide: r1(pw), close: r1(shut) };
     };
     o['light+void'] = three('light+void', beam);

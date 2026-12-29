@@ -54,7 +54,7 @@ try {
   R.off = await open([]);
   A(R.off.v && !R.off.on && R.off.text.includes('路径上的状态扩散'), `学光暗、融合，试验没开 ${JSON.stringify(R.off)}`);
   R.offRun = await scene(); R.offSpread = await spread();
-  A(R.offRun.spits === 0 && R.offRun.held === 0 && R.offRun.line.filter((x) => x > 0).length === 2, `关着：不攒不吐，只穿两只 ${JSON.stringify(R.offRun)}`);
+  A(R.offRun.spits === 0 && R.offRun.held === 0 && R.offRun.line.every((x) => x > 0) && R.offRun.out === 0, `关着：不攒不吐，整条线都挨 ${JSON.stringify(R.offRun)}`);
   A(R.offSpread.from && R.offSpread.to, `关着：状态照旧扩散 ${JSON.stringify(R.offSpread)}`);
   R.on = await open(['gulp']);
   A(R.on.v && R.on.on && R.on.text.startsWith('一道吞光的黑缝') && !R.on.text.includes('扩散'), `试验打开 ${JSON.stringify(R.on)}`);

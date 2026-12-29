@@ -10,7 +10,7 @@
 // mods：数值调整/专属效果，由各技能类读取（weapon.mod(key, 默认值)），支持的键：
 //   laser   rangeMul beamsAdd pierceAdd widthMul slowTarget noTrait pushback frozenBonus
 //           splashRadius splashMul splashSlow splashTrait splashKnock freezeAfter freezeTime（目标周围溅射：减速 / 元素 / 击退 / 持续照射冻结）
-//           pullToBeam pullWidth（真空射线：把光束两侧的敌人吸到光束上） pullCalm（1 = 沿光束离主角 150 以内的不吸，免得把旁边的怪拽到身上）
+//           pierceAll（整条线都打） pullToBeam pullWidth（真空射线：把光束两侧的敌人吸到光束上） pullCalm（1 = 沿光束离主角 150 以内的不吸，免得把旁边的怪拽到身上）
 //   tornado countAdd radiusMul speedMul pull trailFire(1=沿途留下火焰) airTimeMul(浮空时间倍数) lifeMul(持续时间倍数)
 //   nova    wavesAdd radiusMul
 //   orbit   countAdd orbitMul sizeMul knockback frostNova(寒潮间隔) novaRadius
@@ -43,9 +43,9 @@ export const PAIRS = [
   { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束带着风：本局学过的所有元素效果（灼烧、潮湿、寒冷、中毒、电弧、崩裂……）每秒两次挂给光束上被击中的所有目标，穿透 +3，路径上的状态也扩散过去，伤害 +140%',
     mods: { pierceAdd: 3, pullWidth: 140, pathSpread: true, infuseEvery: 0.5, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 2.4 },
   // 光暗：合成技能 真空射线（光束两侧吸到光束上 + 穿透 + 路径扩散 + 最大生命 0.5%/跳）——补上最后一组，9 个元素两两都能融合
-  { els: ['light', 'void'],   host: 'laser', result: 'vacuum', name: '真空射线', desc: '激光和虚空合成紫色真空光束：伤害翻倍、射程更远，两侧的敌人被吸到光束上，穿透 +2，路径上的状态扩散，附带最大生命百分比伤害',
+  { els: ['light', 'void'],   host: 'laser', result: 'vacuum', name: '真空射线', desc: '激光和虚空合成紫色真空光束：伤害翻倍、射程更远，两侧的敌人被吸到光束上，线上的敌人全部受伤，路径上的状态扩散，附带最大生命百分比伤害',
     trialDesc: { gulp: '=一道吞光的黑缝：两侧的敌人被吸到线上，伤害先攒着；每 2.4 秒一口气吐成亮白光柱，整条线上的敌人一起挨打。附带最大生命百分比伤害' },
-    mods: { pierceAdd: 2, pullToBeam: 170, pullWidth: 140, pullCalm: 1, pathSpread: true, pctHp: 0.005 } }, // pullCalm：负责人 12-27 同意加进正式版
+    mods: { pierceAll: true, pullToBeam: 300, pullWidth: 160, pullCalm: 1, pathSpread: true, pctHp: 0.005 } }, // pullCalm：负责人 12-27 同意加进正式版。12-29：吸力 170 → 300、两侧 140 → 160（黑洞最强处是 260）；穿透 2 只 → 整条线
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 +160%，每跳必定把敌人冻住一小会儿，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释
