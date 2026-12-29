@@ -432,7 +432,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 ### 6.17 真空射线第四版、吞吐（分支 `feat/eclipse-beam`）
 
-画面 `systems/vacuum-art.js`（ES-VFX-26），看样子跑 `vacuum-shots.mjs`（只截图）。吞吐 `weapons/laser.js` 的 `Vacuum`（ES-GULP-01，试验 `gulp`），测试 `check-gulp.mjs`，量强弱 `fusion-weak.mjs`（ids=light+void，`GULPS`）。打法（挑方向、整条线、小激光）也在 `Vacuum`（ES-AIM-02），测试 `check-vacuum.mjs`。`trialDesc` 写成 `'=…'` 表示整句换掉。贴图边长是 2 的幂时会首尾相接，边上要留一圈空像素。
+画面 `systems/vacuum-art.js`（ES-VFX-26），看样子跑 `vacuum-shots.mjs`（只截图）。吞吐 `weapons/laser.js` 的 `Vacuum`（ES-GULP-01，试验 `gulp`），测试 `check-gulp.mjs`，量强弱 `fusion-weak.mjs`（ids=light+void，`GULPS`）。打法（瞄准、限速转向、整条线、小激光）也在 `Vacuum`（ES-AIM-02），测试 `check-vacuum.mjs`。光束的朝向在 `b.steer.a`，和「指着目标」不是一回事：要用方向就读它，锁定的那只可能还没照到（`b.steer.off`）。`trialDesc` 写成 `'=…'` 表示整句换掉。贴图边长是 2 的幂时会首尾相接，边上要留一圈空像素。
 
 ### 6.16 泥石流留泥、换关提醒（分支 `feat/mud-trail`）
 - 泥带在 `weapons/mudslide.js`（`beds`：扇形跟着泥浪铺，`half = π` 的是脚边那圈），数在 `config/weapons.js` `mudslide.mud`。掉血走 `combat.damage`，不走 `hit()`，所以不打断、不触发反应。
