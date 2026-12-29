@@ -6,7 +6,8 @@
 //   noTrait 不施加元素特性 / pushback 每次结算把目标往后推 / frozenBonus 打冻结目标的伤害倍数
 //   splashRadius/splashMul/splashSlow/freezeAfter/freezeTime/freezeOnHit/frostRate 冷冻光束：被照的小怪直接冻住；精英 / Boss 累计冻结条（见 buildCold）；
 //   目标周围溅射（低伤害 + 减速 + 累计寒意）
-//   pullToBeam/pullWidth 光束两侧的敌人往中线吸（旧真空射线，用户觉得像光暗组合，现已不用，保留）
+//   glide 会转的射线（疾风射线、真空射线）：见 glides
+//   pullToBeam/pullWidth 光束两侧的敌人往中线吸（负责人 12-29：还给疾风射线）
 //   gustEvery/gustAir/gustPush/gustLand 定期击飞并吹远（试过一版疾风射线，用户觉得击退减速是水的，现不用，保留）/ burnBonus 打灼烧目标增伤
 //   fireCone/coneLength/coneHalf/coneMul/coneBurn/coneBurnTime 灼热射线：火从目标身上穿透出去，目标身后一片扇形火焰（同烈焰喷射），
 //     扇形内敌人受伤并短暂持续灼烧
@@ -38,6 +39,9 @@ const MUZZLE_Y = -14;      // 光束从玩家胸口发出
 const FUSED_RANGE_MIN = 1.3; // 融合光束的最低射程倍数
 const VIEW_KEEP = 40;        // 已经锁定的目标走出屏幕这么远才放弃（新目标必须在屏幕里）
 
+// 从角度 a 转到 b 最近要转多少（-π ~ π）
+const turnTo = (a, b) => { const d = (b - a) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
+
 export class Laser extends WeaponBase {
   constructor(ctx, id = 'laser') {
     super(ctx, id);
@@ -60,6 +64,9 @@ export class Laser extends WeaponBase {
       this.beams.push({ bloom, outer, inner, impact, hot, cone, ring1, ring2, vacuumArt: null, frost, frostGlow, target: null, tickT: 0, hits: [] });
     }
     this.time = 0;
+    this.seekers = [];
+    this.seekAt = 0;
+    this.seekT = 0;
     this.firePuffs = new FirePuffs(scene, 60, DEPTH.projectile);
     this.muzzle = scene.add.image(0, 0, 'glow').setDepth(DEPTH.projectile + 2).setBlendMode(ADD).setVisible(false);
     this._near = [];
@@ -209,8 +216,9 @@ export class Laser extends WeaponBase {
       b.outer.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 1.4 * flicker * (1 + .15 * shine) * (pure ? 1.36 : 1)).setAlpha(0.95);
       b.inner.setVisible(true).setPosition(px, py).setRotation(ang).setScale(sx, rw * 0.5 * (1 + .25 * shine) * (pure ? 1.41 : 1)).setAlpha(1);
       if (this.hasElement('ice')) blockSegment(this.ctx.scene, px, py, px + ux * len, py + uy * len, this.def.beamHalfWidth * rw + 6); // 冰：光束挡子弹
-      b.impact.setVisible(true).setPosition(t.x, t.y).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
-      b.hot.setVisible(true).setPosition(t.x, t.y).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
+      const ix = st ? px + ux * st.d : t.x, iy = st ? py + uy * st.d : t.y; // 会转的射线：光斑跟着光束走
+      b.impact.setVisible(true).setPosition(ix, iy).setScale((78 * rw * flicker) / 128).setAlpha(0.85);
+      b.hot.setVisible(true).setPosition(ix, iy).setScale((26 * rw * flicker) / 128).setAlpha(this.id === 'vacuum' ? 0 : 0.95);
       if (this.id === 'vacuum') {
         const art = b.vacuumArt || (b.vacuumArt = new VacuumArt(this.ctx.scene));
         const g = this.gulpOn ? this.def.gulp : null, since = this.time - (this.spitAt ?? -9);
@@ -227,6 +235,7 @@ export class Laser extends WeaponBase {
       }
     }
 
+    if (this.glides) this.seek(dt);
     this.muzzle.setVisible(any);
     if (any) this.muzzle.setPosition(px, py).setScale((58 + fxRand() * 10) / 128).setAlpha(0.9);
   }
@@ -235,7 +244,7 @@ export class Laser extends WeaponBase {
   collectHits(b, t, px, py, ux, uy, len, pierce, w) {
     const hits = b.hits;
     hits.length = 0;
-    hits.push(t);
+    if (!(b.steer && b.steer.off)) hits.push(t); // 还没转到：锁定的那只先不挨，线上的照打
     if (pierce <= 0) return hits;
     const half = this.def.beamHalfWidth * w;
     if (pierce === Infinity) { // 整条线都打（真空射线，负责人 12-29：「远处好像只有吸力没有伤害」）
@@ -383,12 +392,117 @@ export class Laser extends WeaponBase {
     }
   }
 
-  // 光束方向要不要慢半拍；默认不要，一直正对目标（真空射线见 Vacuum）
-  steer() { return null; }
+  // 会吸怪的射线（疾风射线、真空射线）：打近的、少转的优先，转向限速，小激光锁瞬移怪
+  get glides() { return !!this.mod('glide', false); }
+
+  /**
+   * 瞄准（负责人 2026-12-29 第二次）：「手感特别奇怪 …怪本身就会趋于直线 …有时候还会瞬间改变角度 可以限制一下他的转向速度
+   *   依然是原来打近的 但是会倾向于优先打需要转向幅度小的 增加一个权重 …两者综合来看」。
+   *   挑谁：距离 + 要转的角度折成的距离（转半圈算 turnCost），小的先打。盯上了就打到死 / 跑出范围；精英、首领仍然优先，几只里也这样挑。
+   *   怎么转：光束有自己的朝向，换目标也从现在的朝向转过去，每秒最多 turn 度，起步、收住都是渐变的，不会跳。
+   *   转的路上照到谁打谁；锁定的那只真照到了才掉血、才开始专注。断开超过 hold 秒重新亮起来，直接指着新目标。
+   *   会瞬移的怪不抢主光束（除非只剩它），交给小激光（seek）：每 tick 秒照一下，「照住」它。
+   * @module M03
+   * @feature ES-AIM-02
+   * @owner Claude（主要开发者，直接推 main）
+   * @status REVIEW
+   * @contract 只有带 glide 的射线这样挑（疾风射线、真空射线）；亮着的时候每秒最多转 turn 度；小激光只照会瞬移的小怪和精英，不照首领、不叠元素效果、不带百分比生命
+   * @depends config/weapons.js（vacuum.aim / seeker）, systems/behaviors.js（expose）
+   * @verify tools/test/check-vacuum.mjs
+   * @evidence docs/art/vacuum-v4.md
+   * @completed pending
+   */
+  pickNear(range, vipOnly, b) {
+    const { player, enemies } = this.ctx, r2 = range * range, s = this.lit(b) ? b.steer : null, a = this.def.aim, px = player.x, py = player.y + MUZZLE_Y;
+    let best = null, cost = Infinity, rank = 0; // rank：3 精英 / 首领，2 普通，1 会瞬移的
+    for (const e of enemies.list) {
+      if (e.dead || e._laserLock || !inView(player, e)) continue;
+      const vip = e.elite || e.boss;
+      if (vipOnly && !vip) continue;
+      const k = vip ? 3 : e.def.behavior && e.def.behavior.type === 'blink' ? 1 : 2;
+      if (k < rank) continue;
+      const dx = e.x - px, dy = e.y - py, d2 = dx * dx + dy * dy;
+      if (d2 > r2) continue;
+      const v = Math.sqrt(d2) + (s ? (Math.abs(turnTo(s.a, Math.atan2(dy, dx))) / Math.PI) * a.turnCost : 0);
+      if (k > rank || v < cost) { rank = k; cost = v; best = e; }
+    }
+    return best;
+  }
+
+  // 这道光束刚才还亮着
+  lit(b) { return !!b.steer && this.time - b.steer.at <= this.def.aim.hold; }
+
+  // 光束的朝向：从现在的角度转过去。照着的那只不和别的怪互相挤（照样走、照样咬人），免得被吸过来的挤歪
+  steer(b, t, ux, uy, dt) {
+    if (!this.glides) return null; // 别的光束一直正对目标
+    if (!t.boss) t.roomTo = 0;
+    const a = this.def.aim, want = Math.atan2(uy, ux), px = this.ctx.player.x, py = this.ctx.player.y + MUZZLE_Y, dist = Math.hypot(t.x - px, t.y - py);
+    let s = b.steer;
+    if (!this.lit(b)) s = b.steer = { a: want, w: 0, d: dist, x: ux, y: uy, at: 0, off: false };
+    else {
+      const gap = turnTo(s.a, want), top = (a.turn * Math.PI) / 180, go = Math.max(-top, Math.min(top, gap / a.ease)), push = ((a.accel * Math.PI) / 180) * dt;
+      s.w += Math.max(-push, Math.min(push, go - s.w));
+      if (gap * s.w > 0 && Math.abs(s.w * dt) > Math.abs(gap)) s.w = gap / dt; // 不转过头
+      s.a = turnTo(0, s.a + s.w * dt);
+      s.d += (dist - s.d) * (1 - Math.exp(-dt / a.ease)); // 亮星沿着光束滑过去
+    }
+    s.at = this.time;
+    s.x = Math.cos(s.a);
+    s.y = Math.sin(s.a);
+    const ex = t.x - px, ey = t.y - py;
+    s.off = ex * s.x + ey * s.y <= 0 || Math.abs(ex * s.y - ey * s.x) > this.def.beamHalfWidth * this.stats.width * this.mod('widthMul', 1) + t.radius;
+    return s;
+  }
+
+  seek(dt) {
+    const s = this.def.seeker, { player, enemies } = this.ctx, main = this.beams[0].target, R2 = (s.range * this.area) ** 2, px = player.x, py = player.y + MUZZLE_Y;
+    const fits = (e) => !e.dead && e !== main && !e.boss && e.def.behavior && e.def.behavior.type === 'blink' && inView(player, e) && (e.x - px) ** 2 + (e.y - py) ** 2 <= R2;
+    while (this.seekers.length < s.count) this.seekers.push({ e: null, serial: 0, parts: null });
+    for (const k of this.seekers) if (k.e && (k.e.serial !== k.serial || !player.alive || !fits(k.e))) this.dropSeeker(k);
+    this.seekAt -= dt;
+    if (this.seekAt <= 0 && player.alive) {
+      this.seekAt = 0.1;
+      for (const k of this.seekers) {
+        if (k.e) continue;
+        let best = null, bestD = Infinity; // 刚落地的先照，其次最近的
+        for (const e of enemies.list) {
+          if (!fits(e) || this.seekers.some((q) => q.e === e)) continue;
+          const d = (e.x - px) ** 2 + (e.y - py) ** 2 - (e.spotT > 0 ? 1e7 : 0);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        if (!best) break;
+        k.e = best;
+        k.serial = best.serial;
+        this.seeks = (this.seeks || 0) + 1; // 测试脚本读取
+      }
+    }
+    this.seekT -= dt;
+    const beat = this.seekT <= 0;
+    if (beat) this.seekT = s.tick;
+    for (const k of this.seekers) {
+      if (!k.e) continue;
+      if (beat) this.hit(k.e, this.stats.dps * s.mul * s.tick * player.stats.damageMul, px, py, 0, { small: true, noTrait: true, pctHp: 0 });
+      if (k.e.dead) { this.dropSeeker(k); continue; }
+      if (!k.parts) {
+        const add = (key, depth, tint) => this.ctx.scene.add.image(0, 0, key).setDepth(depth).setBlendMode(ADD).setTint(tint);
+        k.parts = [add('beam', DEPTH.projectile + 1.2, this.id === 'vacuum' ? 0xffd23f : this.palette.color).setOrigin(0, 0.5), add('beam', DEPTH.projectile + 1.3, 0xffffff).setOrigin(0, 0.5), add('glow', DEPTH.effect, 0xffe9a8)];
+      }
+      const dx = k.e.x - px, dy = k.e.y - py, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), w = 0.55 + 0.08 * Math.sin(this.time * 40), [glow, core, spot] = k.parts;
+      glow.setVisible(true).setPosition(px, py).setRotation(a).setScale(d / BEAM_TEX_W, w).setAlpha(0.9);
+      core.setVisible(true).setPosition(px, py).setRotation(a).setScale(d / BEAM_TEX_W, w * 0.35).setAlpha(1);
+      spot.setVisible(true).setPosition(k.e.x, k.e.y).setScale(0.42).setAlpha(0.9);
+    }
+  }
+
+  dropSeeker(k) {
+    k.e = null;
+    if (k.parts) for (const o of k.parts) o.setVisible(false);
+  }
 
   // 离玩家最近、且没被其他光束锁定的敌人；精英 / Boss 优先（范围内有就挑最近的精英 / Boss），刚在亮出来的落点落地的瞬移怪一样优先（spotT，behaviors.js）。
   // 闪电束：潮湿的敌人优先（距离按 WET_PRIORITY 缩短）。vipOnly：只找精英 / Boss
-  pickTarget(range, vipOnly = false) {
+  pickTarget(range, vipOnly = false, beam = this.beams[0]) {
+    if (this.glides) return this.pickNear(range, vipOnly, beam);
     const { player, enemies } = this.ctx;
     let best = null;
     let bestD = Infinity;
@@ -496,7 +610,10 @@ export class Laser extends WeaponBase {
     const c = this.ctx.combat;
     const tr = c.traits;
     const amount = dmg * (every / tick) * 0.5; // 状态强度按这段时间伤害的一半算（灼烧 / 中毒每层 dps 由此折算）
-    for (const e of hits) {
+    // 整条线都打的射线：元素只挂给锁定的那只和最近的几只，不然一线的怪全带满
+    const most = this.mod('infuseMax', 0), { x: ox, y: oy } = this.ctx.player, on = most && hits.length > most ? [hits[0], ...hits.slice(1).sort((p, q) => (p.x - ox) ** 2 + (p.y - oy) ** 2 - (q.x - ox) ** 2 - (q.y - oy) ** 2)].slice(0, most) : hits;
+    this.infused = on.length; // 测试脚本读取
+    for (const e of on) {
       if (e.dead) continue;
       for (const el of els) {
         if (e.dead) break;
@@ -916,15 +1033,13 @@ export class Laser extends WeaponBase {
   destroy() {
     if (this.guardMark) this.guardMark.setVisible(false);
     this.firePuffs.clear();
-    for (const b of this.beams) this.hide(b);
+    for (const b of this.beams) { this.hide(b); b.steer = null; }
+    for (const k of this.seekers) this.dropSeeker(k);
     if (this.spikes) this.spikes.releaseAll();
     if (this.pools) this.pools.forEachActive((p) => { p.lit.setVisible(false); this.pools.release(p); });
     this.muzzle.setVisible(false);
   }
 }
-
-// 从角度 a 转到 b 最近要转多少（-π ~ π）
-const turnTo = (a, b) => { const d = (b - a) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 
 // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光和虚空都被消耗，变成紫色的强化光束（数值在 config/weapons.js vacuum）。
 // 效果来自融合 mods：光束两侧的敌人被吸到光束上（暗 = 吸）、穿透、路径扩散、最大生命百分比伤害。
@@ -948,136 +1063,12 @@ export class Vacuum extends Laser {
     super(ctx, 'vacuum');
     this.gulpT = 0;   // 吞了多久
     this.gulpDmg = 0; // 攒了多少
-    this.seekers = [];
-    this.seekAt = 0;
-    this.seekT = 0;
-  }
-
-  update(dt) {
-    super.update(dt);
-    this.seek(dt);
-  }
-
-  destroy() {
-    super.destroy();
-    for (const b of this.beams) b.steer = null;
-    for (const k of this.seekers) this.dropSeeker(k);
   }
 
   // 光往哪流：平时往外射；试验 backflow 往回收；吞吐的时候，吞是往回、吐是往外
   flowDir(since) {
     if (this.gulpOn) return since < this.def.gulp.show ? 1 : -1;
     return Trials.on(this.ctx.scene.run, 'backflow') ? -1 : 1;
-  }
-
-  /**
-   * 瞄准（负责人 2026-12-29 第二次）：「手感特别奇怪 …怪本身就会趋于直线 …有时候还会瞬间改变角度 可以限制一下他的转向速度
-   *   依然是原来打近的 但是会倾向于优先打需要转向幅度小的 增加一个权重 …两者综合来看」。
-   *   挑谁：距离 + 要转的角度折成的距离（转半圈算 turnCost），小的先打。盯上了就打到死 / 跑出范围；精英、首领仍然优先，几只里也这样挑。
-   *   怎么转：光束有自己的朝向，换目标也从现在的朝向转过去，每秒最多 turn 度，起步、收住都是渐变的，不会跳。
-   *   转的路上照到谁打谁；锁定的那只真照到了才掉血、才开始专注。断开超过 hold 秒重新亮起来，直接指着新目标。
-   *   会瞬移的怪不抢主光束（除非只剩它），交给小激光（seek）：每 tick 秒照一下，「照住」它。
-   * @module M03
-   * @feature ES-AIM-02
-   * @owner Claude（主要开发者，直接推 main）
-   * @status REVIEW
-   * @contract 只有真空射线这样挑；亮着的时候每秒最多转 turn 度；小激光只照会瞬移的小怪和精英，不照首领、不叠元素效果、不带百分比生命
-   * @depends config/weapons.js（vacuum.aim / seeker）, systems/behaviors.js（expose）
-   * @verify tools/test/check-vacuum.mjs
-   * @evidence docs/art/vacuum-v4.md
-   * @completed pending
-   */
-  pickTarget(range, vipOnly = false, b = this.beams[0]) {
-    const { player, enemies } = this.ctx, r2 = range * range, s = this.lit(b) ? b.steer : null, a = this.def.aim, px = player.x, py = player.y + MUZZLE_Y;
-    let best = null, cost = Infinity, rank = 0; // rank：3 精英 / 首领，2 普通，1 会瞬移的
-    for (const e of enemies.list) {
-      if (e.dead || e._laserLock || !inView(player, e)) continue;
-      const vip = e.elite || e.boss;
-      if (vipOnly && !vip) continue;
-      const k = vip ? 3 : e.def.behavior && e.def.behavior.type === 'blink' ? 1 : 2;
-      if (k < rank) continue;
-      const dx = e.x - px, dy = e.y - py, d2 = dx * dx + dy * dy;
-      if (d2 > r2) continue;
-      const v = Math.sqrt(d2) + (s ? (Math.abs(turnTo(s.a, Math.atan2(dy, dx))) / Math.PI) * a.turnCost : 0);
-      if (k > rank || v < cost) { rank = k; cost = v; best = e; }
-    }
-    return best;
-  }
-
-  // 这道光束刚才还亮着
-  lit(b) { return !!b.steer && this.time - b.steer.at <= this.def.aim.hold; }
-
-  // 光束的朝向：从现在的角度转过去。照着的那只不和别的怪互相挤（照样走、照样咬人），免得被吸过来的挤歪
-  steer(b, t, ux, uy, dt) {
-    if (!t.boss) t.roomTo = 0;
-    const a = this.def.aim, want = Math.atan2(uy, ux), px = this.ctx.player.x, py = this.ctx.player.y + MUZZLE_Y, dist = Math.hypot(t.x - px, t.y - py);
-    let s = b.steer;
-    if (!this.lit(b)) s = b.steer = { a: want, w: 0, d: dist, x: ux, y: uy, at: 0, off: false };
-    else {
-      const gap = turnTo(s.a, want), top = (a.turn * Math.PI) / 180, go = Math.max(-top, Math.min(top, gap / a.ease)), push = ((a.accel * Math.PI) / 180) * dt;
-      s.w += Math.max(-push, Math.min(push, go - s.w));
-      if (gap * s.w > 0 && Math.abs(s.w * dt) > Math.abs(gap)) s.w = gap / dt; // 不转过头
-      s.a = turnTo(0, s.a + s.w * dt);
-      s.d += (dist - s.d) * (1 - Math.exp(-dt / a.ease)); // 亮星沿着光束滑过去
-    }
-    s.at = this.time;
-    s.x = Math.cos(s.a);
-    s.y = Math.sin(s.a);
-    const ex = t.x - px, ey = t.y - py;
-    s.off = ex * s.x + ey * s.y <= 0 || Math.abs(ex * s.y - ey * s.x) > this.def.beamHalfWidth * this.stats.width * this.mod('widthMul', 1) + t.radius;
-    return s;
-  }
-
-  // 还没转到：锁定的那只先不挨，线上的照打
-  collectHits(b, t, px, py, ux, uy, len, pierce, w) {
-    const hits = super.collectHits(b, t, px, py, ux, uy, len, pierce, w);
-    if (b.steer && b.steer.off) hits.shift();
-    return hits;
-  }
-
-  seek(dt) {
-    const s = this.def.seeker, { player, enemies } = this.ctx, main = this.beams[0].target, R2 = (s.range * this.area) ** 2, px = player.x, py = player.y + MUZZLE_Y;
-    const fits = (e) => !e.dead && e !== main && !e.boss && e.def.behavior && e.def.behavior.type === 'blink' && inView(player, e) && (e.x - px) ** 2 + (e.y - py) ** 2 <= R2;
-    while (this.seekers.length < s.count) this.seekers.push({ e: null, serial: 0, parts: null });
-    for (const k of this.seekers) if (k.e && (k.e.serial !== k.serial || !player.alive || !fits(k.e))) this.dropSeeker(k);
-    this.seekAt -= dt;
-    if (this.seekAt <= 0 && player.alive) {
-      this.seekAt = 0.1;
-      for (const k of this.seekers) {
-        if (k.e) continue;
-        let best = null, bestD = Infinity; // 刚落地的先照，其次最近的
-        for (const e of enemies.list) {
-          if (!fits(e) || this.seekers.some((q) => q.e === e)) continue;
-          const d = (e.x - px) ** 2 + (e.y - py) ** 2 - (e.spotT > 0 ? 1e7 : 0);
-          if (d < bestD) { bestD = d; best = e; }
-        }
-        if (!best) break;
-        k.e = best;
-        k.serial = best.serial;
-        this.seeks = (this.seeks || 0) + 1; // 测试脚本读取
-      }
-    }
-    this.seekT -= dt;
-    const beat = this.seekT <= 0;
-    if (beat) this.seekT = s.tick;
-    for (const k of this.seekers) {
-      if (!k.e) continue;
-      if (beat) this.hit(k.e, this.stats.dps * s.mul * s.tick * player.stats.damageMul, px, py, 0, { small: true, noTrait: true, pctHp: 0 });
-      if (k.e.dead) { this.dropSeeker(k); continue; }
-      if (!k.parts) {
-        const add = (key, depth, tint) => this.ctx.scene.add.image(0, 0, key).setDepth(depth).setBlendMode(ADD).setTint(tint);
-        k.parts = [add('beam', DEPTH.projectile + 1.2, 0xffd23f).setOrigin(0, 0.5), add('beam', DEPTH.projectile + 1.3, 0xffffff).setOrigin(0, 0.5), add('glow', DEPTH.effect, 0xffe9a8)];
-      }
-      const dx = k.e.x - px, dy = k.e.y - py, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), w = 0.55 + 0.08 * Math.sin(this.time * 40), [glow, core, spot] = k.parts;
-      glow.setVisible(true).setPosition(px, py).setRotation(a).setScale(d / BEAM_TEX_W, w).setAlpha(0.9);
-      core.setVisible(true).setPosition(px, py).setRotation(a).setScale(d / BEAM_TEX_W, w * 0.35).setAlpha(1);
-      spot.setVisible(true).setPosition(k.e.x, k.e.y).setScale(0.42).setAlpha(0.9);
-    }
-  }
-
-  dropSeeker(k) {
-    k.e = null;
-    if (k.parts) for (const o of k.parts) o.setVisible(false);
   }
 
   get gulpOn() { return Trials.on(this.ctx.scene.run, 'gulp'); }
