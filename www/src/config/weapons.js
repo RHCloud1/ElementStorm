@@ -58,9 +58,8 @@ export const WEAPONS = {
     desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
     range: 300, tick: 0.2, beamHalfWidth: 12, rampRate: 0.5, rampMax: 4,
     // 吞光吐光（试验 gulp，默认关，数值 REVIEW）：每一下攒 keep 成，每 every 秒对整条线（半宽 half）一起吐出来，旁边的怪吃 side 成；show = 画面多久
-    // 挑方向（负责人 12-29，数值 REVIEW）：精英 / 首领优先，其次怪多的直线。tries 一次最多比几个方向；close 以内的每只算 closeMul；两侧吸得过来的算 side；
-    //   stay 现在的方向多算几成；新方向要多到 better 倍、多 more 只才换；lag 方向的惯性（秒）
-    aim: { tries: 24, close: 170, closeMul: 1.5, side: 0.4, stay: 1.2, better: 1.4, more: 2, lag: 0.2 },
+    // 瞄准（负责人 12-29 第二次，数值 REVIEW）：打近的，转得少的优先。turnCost 转半圈折成多远；turn 每秒最多转几度；accel 起步（度 / 秒²）；ease 收住（秒）；hold 断开多久以内接着原来的朝向
+    aim: { turnCost: 240, turn: 200, accel: 1600, ease: 0.16, hold: 0.3 },
     // 小激光：照会瞬移的怪（「照住」），主光束不用转。最多 count 道，range 以内，每 tick 秒一下，伤害 = 主光束 × mul
     seeker: { count: 2, range: 420, tick: 0.3, mul: 0.25 },
     gulp: { every: 2.4, keep: 0.35, side: 0.6, half: 44, show: 0.45 },
