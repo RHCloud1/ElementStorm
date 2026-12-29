@@ -34,7 +34,7 @@ try {
         for (const [u, v] of [[-150, 90], [-60, -190]]) put(u, v, 'wisp', 1e9).bT = 99;
         return;
       }
-      const e = put(200, 0, 'slime', 1e9); e.elite = true; e.ccMul = 0; e.setScale(e.scaleX * 1.5);
+      const e = put(200, 0, 'slime', 1e9); e.elite = true; e.ccMul = 0.5; e.setScale(e.scaleX * 1.5);
       for (let i = 0; i < 10; i++) put(190 + (i % 5) * 34, (i < 5 ? -1 : 1) * (70 + (i * 37) % 80), 'slime', 1e9);
     };
     return !!TRIALS.gulp;

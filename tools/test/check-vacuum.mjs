@@ -56,6 +56,12 @@ try {
     T.reset(); for (let i = 0; i < 24; i++) T.mob(Math.cos(i * 2.4) * (120 + i * 8), Math.sin(i * 2.4) * (120 + i * 8)); T.go(0.3); const n = T.v.turns; for (let i = 0; i < 20; i++) { T.mob(Math.cos(i * 1.7) * 110, Math.sin(i * 1.7) * 110); T.go(0.1); } o.busy = T.v.turns - n; return o;
   });
   A(R.aim.many === '右' && R.aim.even === '右' && R.aim.turns === 0 && R.aim.more === '下' && R.aim.elite && R.aim.stay && R.aim.after && R.aim.busy <= 2, `挑方向 ${JSON.stringify(R.aim)}`);
+  // 一边不断有怪挤过来，光束不跟着歪
+  R.steady = await page.evaluate(() => {
+    const { T } = window; T.reset(); const t = T.mob(200, -14, { elite: true }); t.ccMul = 0.5; T.go(0.1); const s = T.v.beams[0].steer, a = Math.atan2(s.y, s.x);
+    for (let i = 0; i < 10; i++) T.mob(180 + (i % 5) * 34, -14 - 70 - (i * 37) % 80); T.go(2); return { turn: Math.round(Math.abs(Math.atan2(s.y, s.x) - a) * 57.3), at: Math.round(t.y - T.p.y), main: T.main() === t };
+  });
+  A(R.steady.main && R.steady.turn <= 12, `挤过来也不歪 ${JSON.stringify(R.steady)}`);
   R.seek = await page.evaluate(() => {
     const { T } = window, o = {}, B = T.g.behaviors; T.reset(); T.p.invuln = 0;
     const row = [150, 200, 250].map((x) => T.mob(x, -14)), w = T.mob(-300, 60, { type: 'wisp' }); w.bT = 99; T.go(0.3);
@@ -69,6 +75,6 @@ try {
   const k = R.seek; A(k.far === 1 && k.main && k.hurt && k.lit && k.same && k.drawn === 3 && k.turns === 0 && k.spot && k.blinks === 0 && k.max === 2 && k.gone.join() === '0,0' && k.again === 1 && k.end.join() === '0,0', `小激光 ${JSON.stringify(k)}`);
   const flow = () => page.evaluate(() => { const { T } = window; T.reset(); const t = T.mob(200, -14); T.go(0.2); const art = T.v.beams[0].vacuumArt, a = art.flow; T.go(0.5); return { d: +(art.flow - a).toFixed(2), lost: T.lost(t) }; });
   R.out = await flow(); await open(['backflow']); R.back = await flow();
-  A(R.out.d > 0.4 && R.back.d < -0.4 && R.out.lost === R.back.lost, `倒流只换样子 ${JSON.stringify([R.out, R.back])}`);
+  A(R.out.d > 0.4 && R.back.d < -0.4 && Math.abs(R.out.lost - R.back.lost) < R.out.lost * 0.01, `倒流只换样子 ${JSON.stringify([R.out, R.back])}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

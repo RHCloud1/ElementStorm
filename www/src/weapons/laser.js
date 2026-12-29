@@ -148,8 +148,10 @@ export class Laser extends WeaponBase {
       const dx = t.x - px;
       const dy = t.y - py;
       const dist = Math.hypot(dx, dy) || 1;
-      const ux = dx / dist;
-      const uy = dy / dist;
+      let ux = dx / dist;
+      let uy = dy / dist;
+      const st = this.steer(b, t, ux, uy, dt);
+      if (st) { ux = st.x; uy = st.y; }
       // 光束末端停在目标身上；融合带穿透时射穿目标一直射到屏幕边
       const len = pierce > 0 ? Math.max(dist, edgeDist(ux, uy, 20)) : dist;
 
@@ -379,6 +381,9 @@ export class Laser extends WeaponBase {
       e.kbY += uy * push;
     }
   }
+
+  // 光束方向要不要慢半拍；默认不要，一直正对目标（真空射线见 Vacuum）
+  steer() { return null; }
 
   // 正在打小怪时，每 0.25 秒看一次要不要换个方向；默认不换（真空射线见 Vacuum）
   betterLine(b, t) { return t; }
@@ -1031,6 +1036,16 @@ export class Vacuum extends Laser {
     b.ux = ux;
     b.uy = uy;
     return super.collectHits(b, t, px, py, ux, uy, len, pierce, w);
+  }
+
+  // 同一只目标：方向带一点惯性。吸过来的怪会把目标往旁边挤，光束不跟着歪，反过来把目标吸回线上；换了目标立刻指过去
+  steer(b, t, ux, uy, dt) {
+    const s = b.steer || (b.steer = { x: ux, y: uy, e: null, serial: 0 });
+    if (s.e !== t || s.serial !== t.serial || s.x * ux + s.y * uy < 0.8) { s.e = t; s.serial = t.serial; s.x = ux; s.y = uy; return s; }
+    const k = 1 - Math.exp(-dt / this.def.aim.lag), x = s.x + (ux - s.x) * k, y = s.y + (uy - s.y) * k, n = Math.hypot(x, y) || 1;
+    s.x = x / n;
+    s.y = y / n;
+    return s;
   }
 
   seek(dt) {
