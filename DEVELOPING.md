@@ -430,7 +430,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
-### 6.17 真空射线第四版、吞吐（分支 `feat/eclipse-beam`）
+### 6.18 日蚀、疾风射线（分支 `feat/solar-eclipse`）
+
+- 日蚀：`weapons/eclipse.js`（ES-SOL-01）、`systems/eclipse-art.js`；测试 `check-eclipse.mjs`，看样子跑 `eclipse-shots.mjs`，比参数用 `fusion-weak.mjs` 的 `SUNS`。
+- 会转的射线：配方写 `glide: true`，打法在 `Laser`（`pickNear / steer / seek`），参数在 `config/weapons.js` `RAY`。现在只有疾风射线用。
+- 配方换成品（`result` 改名）时，旧局由 `run-save.js` 按配方换成新的，不用另写迁移。
+
+### 6.17 真空射线第四版、吞吐（分支 `feat/eclipse-beam`；12-29 起不再合成，代码留着）
 
 画面 `systems/vacuum-art.js`（ES-VFX-26），看样子跑 `vacuum-shots.mjs`（只截图）。吞吐 `weapons/laser.js` 的 `Vacuum`（ES-GULP-01，试验 `gulp`），测试 `check-gulp.mjs`，量强弱 `fusion-weak.mjs`（ids=light+void，`GULPS`）。打法（瞄准、限速转向、整条线、小激光）也在 `Vacuum`（ES-AIM-02），测试 `check-vacuum.mjs`。光束的朝向在 `b.steer.a`，和「指着目标」不是一回事：要用方向就读它，锁定的那只可能还没照到（`b.steer.off`）。`trialDesc` 写成 `'=…'` 表示整句换掉。贴图边长是 2 的幂时会首尾相接，边上要留一圈空像素。
 

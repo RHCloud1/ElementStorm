@@ -89,7 +89,7 @@ export class Eclipse extends WeaponBase {
   }
 
   run(dt) {
-    const s = this.sun, d = this.def, { player, combat } = this.ctx;
+    const s = this.sun, d = this.def, { player } = this.ctx;
     if (!this.art) this.art = new EclipseArt(this.ctx.scene);
     if (s.fly) {
       const dx = s.tx - s.x, dy = s.ty - s.y, left = Math.hypot(dx, dy), step = d.fly * dt;
@@ -102,8 +102,6 @@ export class Eclipse extends WeaponBase {
       s.x = s.tx;
       s.y = s.ty;
       s.fly = false;
-      combat.flash(s.x, s.y, this.holeR * 4, 0xffe2a0, 0.8, 220);
-      combat.shockwave(s.x, s.y, this.holeR * 1.6, 0xffc65a);
       Sound.play('hole');
     }
     s.age += dt;
