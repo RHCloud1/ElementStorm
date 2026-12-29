@@ -22,7 +22,10 @@ export class CampaignDomain extends Storm{
     gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
   }
   note(){}
-  gain(){}
+  // 充能自己算（sample / update）；只有「风暴裂隙」（新地图事件）直接充满
+  gain(why){if(why==='rift'&&!this.act&&!this.echoWait)this.charge=100}
+  // 返回键：选领域时必须选，只吃掉这一下；看释放方式时关掉
+  back(){if(!this.panel)return false;if(this.close)this.close();return true}
   say(){}
   cfg(el){
     const v=super.cfg(el);
@@ -85,7 +88,7 @@ export class CampaignDomain extends Storm{
   launch(el,sub,dur,first,restore){
     const g=this.gs,tier=sub?this.d.trait?8:7:4;
     this.charge=0;
-    this.begin({el,tier,lv:tier===8?2:tier===7?1:0,lock:restore?.lock??this.strength(tier)},restore?.left);
+    this.begin({el,tier,lv:tier===8?2:tier===7?1:0,dur,lock:restore?.lock??this.strength(tier)},restore?.left);
     const a=this.act;
     a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
     if(restore){if(restore.s&&a.def.load)a.def.load(this,a,restore.s,g.player);a.s.t=dur-a.left}
@@ -133,10 +136,12 @@ export class CampaignDomain extends Storm{
     const helper=['从已学元素中选一个。满能后遇险自动展开，点能量条可抢先释放。','选择同系深化，或让另一种元素附加效果。技能和格子保持不变。','选择一次，本局后续每次展开都生效。','蓄能时点进这里切换模式。满能时点能量条立即展开。'][phase];
     shell.innerHTML='<section><small>元 素 领 域　 /　'+(phase<3?'0'+(phase+1):'设置')+'</small><h2>'+title+'</h2><p>'+helper+'</p><div></div></section>';
     const list=shell.querySelector('div');
+    const done=()=>{this.timer=0;shell.remove();this.panel=null;this.close=null;g.inputCtl.reset();g.scene.resume()};
+    this.close=phase===3?done:null;
     const add=(name,desc,el,fn)=>{
       const b=document.createElement('button');b.style.setProperty('--c',elInfo(el).text||'#ffe4ab');
       b.innerHTML='<strong>'+name+'</strong><span>'+desc+'</span>';
-      b.onclick=()=>{fn();this.due=false;this.timer=0;shell.remove();this.panel=null;g.inputCtl.reset();g.scene.resume()};
+      b.onclick=()=>{fn();this.due=false;done()};
       list.append(b)
     };
     if(phase<2)for(const el of d.known){

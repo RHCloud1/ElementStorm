@@ -19,7 +19,7 @@ import { playRun } from './lib/run-bot.js';
 import { sandbox } from './lib/sandbox.js';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', S = await sandbox(process.argv), { page, A } = S, R = {};
 try {
-  const all = await page.evaluate(async () => { const { TRIALS } = await import('./src/config/trials.js'); return Object.keys(TRIALS).filter((k) => TRIALS[k].ready); });
+  const all = await page.evaluate(async () => { const { TRIALS } = await import('./src/config/trials.js'); return Object.keys(TRIALS).filter((k) => TRIALS[k].ready && k !== 'domain'); }); // 元素领域和元素风暴二选一，领域另有 check-domain
   A(all.length === 30, `试验个数 ${all}`);
   // ---- 存一半再读 ----
   await S.start(all, { stage: 1, main: 'flame' });
