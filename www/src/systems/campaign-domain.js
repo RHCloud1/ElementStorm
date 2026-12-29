@@ -1,0 +1,166 @@
+// ES-DOMAIN-CAMPAIGN · Codex · 主线本地试验，复用原战斗、领域演出与局内存档。
+import {Storm,elInfo} from './storm.js';
+import {StormArt} from './storm-art.js';
+import {ResonanceSystem} from './resonance.js';
+import {PRIMARY,primaryTick,primaryEnd} from './domain-rules.js';
+import {MODS,modTick} from './domain-mods.js';
+import {celestial} from './storm-celestial.js';
+import {spectrum} from './storm-spectrum.js';
+const modes=['智能','手动','自动'];
+const names={fire:'火',water:'水',wind:'风',thunder:'电',ice:'冰',poison:'毒',void:'暗',light:'光',earth:'土'};
+const flavor={fire:'连环引爆',water:'潮汐推敌',ice:'冻结围攻',thunder:'雷网清场',poison:'毒潭蔓延',void:'吸聚坍缩',earth:'震地断冲',wind:'气流分敌',light:'集火强敌'};
+const clamp=v=>Math.max(0,Math.min(1,v));
+export class CampaignDomain extends Storm{
+  constructor(gs){
+    super(gs);
+    if(!this.on){this.on=true;this.art=new StormArt(gs);this.listen()}
+    this.state='charge';this.domain=true;this.pressure=0;this.timer=0;this.high=0;
+    this.d={main:null,sub:null,trait:null,mode:0,known:[],lastElite:0,seen:0};
+    this.times=[.15,.45,.70].map(k=>Math.round(gs.stage.duration*k));
+    this.oldKills=gs.run.kills;this.oldReacts=0;
+    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time});
+    gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
+  }
+  note(){}
+  gain(){}
+  say(){}
+  cfg(el){
+    const v=super.cfg(el);
+    return el==='void'?{...v,pull:[350,415,480],R:[440,470,500]}:v
+  }
+  get phase(){return !this.d.main?0:!this.d.sub?1:!this.d.trait?2:3}
+  sample(){
+    const g=this.gs,p=g.player,d=this.d;
+    for(const w of g.weapons.owned.values())for(const el of ResonanceSystem.elementsOf(w))
+      if(PRIMARY[el]&&!d.known.includes(el))d.known.push(el);
+    let threat=0,mask=0,boss=false,elite=false;
+    for(const e of g.enemies.list){
+      if(e.dead||e.hp<=0)continue;
+      const x=e.x-p.x,y=e.y-p.y,r=x*x+y*y;
+      if(e.boss&&r<800*800)boss=true;
+      if(e.elite&&r<390*390)elite=true;
+      if(r>310*310)continue;
+      threat+=r<125*125?2.6:r<210*210?1.4:.55;
+      mask|=1<<((x>0?1:0)+(y>0?2:0))
+    }
+    let shots=0;
+    for(const list of [g.behaviors.shots,g.bosses.shots])for(const s of list||[])
+      if(s.life>0&&(s.x-p.x)**2+(s.y-p.y)**2<210**2)shots++;
+    const hurt=clamp((.45-p.hp/p.stats.maxHp)/.3);
+    this.pressure=clamp((threat+Math.min(6,shots)*1.2)/16+(mask===15?.2:0)+(elite?.34:0)+(boss?.72:0)+(threat||shots?hurt*.28:0));
+    this.high=this.pressure>=.62?this.high+.2:0;
+    const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
+    if(!this.act&&!this.echoWait){
+      const extra=Math.max(0,g.run.kills-this.oldKills)*.032+Math.max(0,reacts-this.oldReacts)*.045;
+      this.charge=Math.min(100,this.charge+Math.min(.054,extra))
+    }
+    this.oldKills=g.run.kills;this.oldReacts=reacts;
+    const at=this.times[this.phase];
+    this.due=!!(!g.run.sweep&&at&&d.known.length&&(g.run.time>=at||d.lastElite>=at-12))
+  }
+  update(dt){
+    const g=this.gs,d=this.d;
+    if((this.timer-=dt)<=0){this.timer=.2;this.sample()}
+    if(this.act){
+      const a=this.act;
+      this.run(dt);this.art.update(this,dt);
+      if(!this.act&&g.player.alive&&a.first&&d.trait==='echo'){
+        if(d.main===d.sub)this.echoWait=3;
+        else this.launch(d.sub,d.main,7,false)
+      }
+      return
+    }
+    if(this.echoWait){
+      this.echoWait=Math.max(0,this.echoWait-dt);
+      if(!this.echoWait)this.launch(d.main,d.sub,8,false);
+      return
+    }
+    this.charge=Math.min(100,this.charge+dt*(1.08+.87*this.pressure));
+    if(!d.main||this.charge<100||this.due)return;
+    if(this.cast||d.mode===2||(d.mode===0&&this.high>=.6)){
+      this.cast=false;
+      this.launch(d.main,d.sub,d.trait==='echo'?(d.sub===d.main?8:7):d.trait==='long'?18:d.sub?14:12,true)
+    }
+  }
+  launch(el,sub,dur,first,restore){
+    const g=this.gs,tier=sub?this.d.trait?8:7:4;
+    this.charge=0;
+    this.begin({el,tier,lv:tier===8?2:tier===7?1:0,lock:restore?.lock??this.strength(tier)},restore?.left);
+    const a=this.act;
+    a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
+    if(restore){if(restore.s&&a.def.load)a.def.load(this,a,restore.s,g.player);a.s.t=dur-a.left}
+    else{
+      if(first)g.player.invuln=Math.max(g.player.invuln||0,1.25);
+      g.onDiscover?.(PRIMARY[el].name+' · '+(first?'领域展开':el===sub?'再临':'逆转'));
+    }
+    const raw=a.src.hit.bind(a.src),def=a.def;
+    a.modHits=[];
+    a.src.hit=(e,...args)=>{if(a.collect&&a.modHits.length<24)a.modHits.push(e);return raw(e,...args)};
+    a.def={...def,run:(A,a,dt)=>{
+      a.collect=!!sub&&el!==sub;def.run(A,a,dt);a.collect=false;
+      primaryTick(g,a,dt,el===sub);
+      if(sub&&el!==sub)modTick(g,a,dt,sub)
+    },end:(A,a)=>{primaryEnd(a);def.end(A,a)}}
+  }
+  draw(ports){
+    const a=this.act;if(!a)return;
+    const P=ports.pen.begin(18),k=Math.min(1,a.left/.8);
+    if(a.el==='thunder'||a.el==='void')spectrum[a.el](P,this,a,k);
+    else celestial(P,this,a,k)
+  }
+  saveState(){
+    const a=this.act;
+    return {domain:{...this.d,known:[...this.d.known]},charge:this.charge,wait:this.echoWait,log:this.log,
+      active:a?{...super.saveState().act,dur:a.dur,first:a.first,sub:a.sub}:null}
+  }
+  loadState(s){
+    if(!s?.domain)return;
+    this.d=s.domain;this.oldKills=this.gs.run.kills;this.charge=s.charge;this.log=s.log;this.echoWait=s.wait;
+    const a=s.active;if(a)this.launch(a.el,a.sub,a.dur,a.first,a)
+  }
+  tap(){
+    if(!this.gs.sys.isActive()||this.gs.run.over||this.panel)return;
+    if(this.act||this.echoWait)return;
+    if(this.charge>=100&&this.d.main)this.cast=true;
+    else this.settings=true
+  }
+  choose(){
+    const g=this.gs,d=this.d,phase=this.due?this.phase:3;
+    this.settings=false;g.inputCtl.reset();g.keepRun();g.scene.pause();
+    const shell=this.panel=document.createElement('div');
+    shell.className='domain-overlay';
+    const title=['觉醒主领域','选择领域共鸣','选择终阶特性','领域释放方式'][phase];
+    const helper=['从已学元素中选一个。满能后遇险自动展开，点能量条可抢先释放。','选择同系深化，或让另一种元素附加效果。技能和格子保持不变。','选择一次，本局后续每次展开都生效。','蓄能时点进这里切换模式。满能时点能量条立即展开。'][phase];
+    shell.innerHTML='<section><small>元 素 领 域　 /　'+(phase<3?'0'+(phase+1):'设置')+'</small><h2>'+title+'</h2><p>'+helper+'</p><div></div></section>';
+    const list=shell.querySelector('div');
+    const add=(name,desc,el,fn)=>{
+      const b=document.createElement('button');b.style.setProperty('--c',elInfo(el).text||'#ffe4ab');
+      b.innerHTML='<strong>'+name+'</strong><span>'+desc+'</span>';
+      b.onclick=()=>{fn();this.due=false;this.timer=0;shell.remove();this.panel=null;g.inputCtl.reset();g.scene.resume()};
+      list.append(b)
+    };
+    if(phase<2)for(const el of d.known){
+      const p=PRIMARY[el],m=MODS[el];
+      if(!phase)add(names[el]+' · '+p.name+'　'+flavor[el],p.desc,el,()=>d.main=el);
+      else if(el===d.main)add('纯'+names[el]+' · '+p.name,p.pure,el,()=>d.sub=el);
+      else add(names[el]+' · '+m.name,m.desc,el,()=>d.sub=el)
+    }
+    else if(phase===2){
+      add('恒定 · 持续 18 秒','保持当前组合，延长反攻时间。',d.main,()=>d.trait='long');
+      add(d.main===d.sub?'再临 · 二次爆发':'逆转 · 主副互换',d.main===d.sub?'持续 8 秒，间隔 3 秒后再展开 8 秒。':PRIMARY[d.main].name+'持续 7 秒，随后换成'+PRIMARY[d.sub].name+'持续 7 秒。',d.sub,()=>d.trait='echo')
+    }else modes.forEach((v,i)=>add(v+(i===d.mode?'　✓':''),['满能后留到被围攻或首领逼近。','保留能量，等你点按。','蓄满立即展开。'][i],d.main||d.known[0]||'light',()=>d.mode=i));
+    document.body.append(shell)
+  }
+  gauge(h){
+    const a=this.act,d=this.d,el=a?.el||d.main||'light',k=a?clamp(a.left/a.dur):this.charge/100;
+    const name=!d.main?'领域蓄能':PRIMARY[el].name+(d.sub?' · '+(d.main===d.sub?'纯系':MODS[a?.sub||d.sub].name):'');
+    const side=a?'展开 '+Math.ceil(a.left)+'秒':this.echoWait?'再临 '+Math.ceil(this.echoWait)+'秒':!d.main?Math.max(0,Math.ceil(this.times[0]-this.gs.run.time))+'秒后觉醒':k>=1?'点击展开 · '+modes[d.mode]:(this.pressure>=.62?'加速':modes[d.mode])+' '+Math.floor(k*100)+'%';
+    const sig=name+side+Math.floor(k*236);
+    if(h.sig===sig)return;h.sig=sig;
+    const c=elInfo(el),full=k>=1||!!a;
+    h.name.setText(name).setColor(c.text||c.css);h.side.setText(side).setColor(full?'#ffeaab':'#e9eeff');
+    const pen=h.g;pen.clear();pen.fillStyle(0x081126,.93).fillRoundedRect(-118,-9,236,18,9);
+    if(k>.01)pen.fillStyle(c.color,.95).fillRoundedRect(-116,-7,Math.max(14,232*k),14,7);
+    pen.lineStyle(full?3:2,full?0xffe4ac:0x99b9e5,.9).strokeRoundedRect(-118,-9,236,18,9)
+  }
+}

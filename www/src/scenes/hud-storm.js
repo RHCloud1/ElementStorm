@@ -42,6 +42,7 @@ export class StormGauge {
 
   toggle() {
     const s = this.hud.gs.storm;
+    if(s.domain)return s.tap();
     if (this.tip.visible) { this.tip.setVisible(false); return; }
     const lines = sourceLines(this.hud.gs.resonance, s.main).slice(0, 4).map((l) => l.text);
     this.tip.setText([...lines, this.rule(s)].join('\n')).setVisible(true);
@@ -63,6 +64,7 @@ export class StormGauge {
     if (this.hud.resText && this.hud.resText.visible === on) this.hud.resText.setVisible(!on); // 左边那行共鸣和量表挤在一起：有量表就收起来，点量表能看全
     if (!on) { if (this.tip.visible) this.tip.setVisible(false); return; }
     if (this.tip.visible && (this.tipT -= dt) <= 0) this.tip.setVisible(false);
+    if(s.domain)return s.gauge(this);
     const a = s.act, o = s.eye, l = a || o ? null : s.lead();
     const el = a ? a.el : o ? o.el : l && l.el, n = a ? a.tier : o ? o.tier : l ? l.n : 0;
     const k = a ? Math.max(0, a.left / a.dur) : s.charge / STORM.need;
