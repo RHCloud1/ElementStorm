@@ -65,10 +65,10 @@ try {
     T.reset(); last = null; const a = at(0, 160); T.go(0.3); const mid = at(75, 200), b = at(150, 160, { elite: true }); T.go(0.3); // 精英在 150 度：转过去
     const h0 = T.lost(b); o.not = h0 === 0; o.swing = run(1.2); o.on = off(b); o.hurt = T.lost(b) > 0; o.mid = T.lost(mid) > 0; let worst = 0; for (let i = 0; i < 20; i++) { T.go(0.05); worst = Math.max(worst, off(b)); } o.calm = worst;
     die(b); o.kill = run(1); // 死了换下一只：不灭、不跳
-    T.reset(); last = null; T.Rng.seed(9); for (let i = 0; i < 24; i++) at(i * 137, 120 + i * 8, { hp: 3000 }); T.go(0.3); let t2 = 0, d2 = 0; for (let i = 0; i < 40; i++) { at(i * 97, 130 + (i * 31) % 160, { hp: 3000 }); const [x, y] = run(0.1); t2 = Math.max(t2, x); d2 += y; } o.busy = [t2, d2]; o.kills = T.g.run.kills;
+    T.reset(); last = null; T.Rng.seed(9); const k0 = T.g.run.kills; for (let i = 0; i < 24; i++) at(i * 137, 120 + i * 8, { hp: 250 }); T.go(0.3); let t2 = 0, d2 = 0; for (let i = 0; i < 40; i++) { at(i * 97, 130 + (i * 31) % 160, { hp: 250 }); const [x, y] = run(0.1); t2 = Math.max(t2, x); d2 += y; } o.busy = [t2, d2]; o.kills = T.g.run.kills - k0;
     T.v.update = real; void a; return o;
   });
-  const U = R.turn; A(U.not && U.swing[0] <= U.limit + 1 && U.swing[0] > U.limit * 0.6 && U.swing[1] === 0 && U.on <= 2 && U.hurt && U.mid && U.calm <= 2 && U.kill[0] <= U.limit + 1 && U.kill[1] === 0 && U.busy[0] <= U.limit + 1 && U.busy[1] === 0 && U.kills > 5, `转向 ${JSON.stringify(U)}`);
+  const U = R.turn; A(U.not && U.swing[0] <= U.limit + 1 && U.swing[0] > U.limit * 0.6 && U.swing[1] === 0 && U.on <= 2 && U.hurt && U.mid && U.calm <= 2 && U.kill[0] <= U.limit + 1 && U.kill[1] === 0 && U.busy[0] > 60 && U.busy[0] <= U.limit + 1 && U.busy[1] === 0 && U.kills > 10, `转向 ${JSON.stringify(U)}`);
   // 一边不断有怪挤过来，光束不跟着歪
   R.steady = await page.evaluate(() => {
     const { T } = window; T.reset(); const t = T.mob(200, -14, { elite: true }); t.ccMul = 0.5; T.go(0.1); const s = T.v.beams[0].steer, a = Math.atan2(s.y, s.x);
