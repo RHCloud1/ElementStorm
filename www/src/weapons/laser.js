@@ -1038,8 +1038,10 @@ export class Vacuum extends Laser {
     return super.collectHits(b, t, px, py, ux, uy, len, pierce, w);
   }
 
-  // 同一只目标：方向带一点惯性。吸过来的怪会把目标往旁边挤，光束不跟着歪，反过来把目标吸回线上；换了目标立刻指过去
+  // 光束不被挤歪：主光束照着的那只不和别的怪互相挤（和掉进黑洞的一样，照样走、照样咬人），
+  // 方向再带一点惯性，晃出去的会被吸回线上；换了目标立刻指过去
   steer(b, t, ux, uy, dt) {
+    if (!t.boss) t.roomTo = 0;
     const s = b.steer || (b.steer = { x: ux, y: uy, e: null, serial: 0 });
     if (s.e !== t || s.serial !== t.serial || s.x * ux + s.y * uy < 0.8) { s.e = t; s.serial = t.serial; s.x = ux; s.y = uy; return s; }
     const k = 1 - Math.exp(-dt / this.def.aim.lag), x = s.x + (ux - s.x) * k, y = s.y + (uy - s.y) * k, n = Math.hypot(x, y) || 1;
