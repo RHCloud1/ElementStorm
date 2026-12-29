@@ -1,11 +1,10 @@
-// 会吸怪的两条射线（疾风射线 光 + 风、真空射线 光 + 暗；ES-AIM-02，负责人 2026-12-29），不用开试验，两条各跑一遍：
+// 会吸怪的射线（疾风射线 光 + 风；以前是真空射线的打法，ES-AIM-02，负责人 2026-12-29），不用开试验：
 //   line   整条线都打：屏幕边上的也掉血，屏幕外、线外的不掉
 //   pull   两侧往线上吸，比黑洞最强的地方还快；贴身 150 以内不吸；韧性高的吸得少
 //   aim    打近的，转得少的优先（两样一起算）；盯上的打到死才换；精英、首领一来就先打
 //   turn   亮着的时候每一步转的角度不超过限速：换目标、目标死了、精英来了、周围一直刷怪都不跳；转到了准、不来回晃；路过的照打，没转到的那只不掉血
 //   seek   瞬移怪落地：小激光照住它，主光束不转；照着就不能再瞬移；怪没了、技能拆了，小激光收干净；最多两道
 //   infuse 疾风射线：学过的元素一次只挂给最近的 4 只
-//   flow   试验 backflow 只换光流的方向，伤害一样
 // 用法（CI：tools/test/ci.sh）：node check-vacuum.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M03
@@ -20,7 +19,7 @@
  */
 import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
-const open = async (trials, other = 'void', id = 'vacuum') => {
+const open = async (trials, other = 'wind', id = 'laser') => {
   await S.start(trials, { stage: 3, main: 'laser' });
   return page.evaluate(([other, id]) => {
     const { T } = window, { g, p } = T;
@@ -36,7 +35,7 @@ const open = async (trials, other = 'void', id = 'vacuum') => {
   }, [other, id]);
 };
 try {
-  for (const [other, id] of [['wind', 'laser'], ['void', 'vacuum']]) {
+  for (const [other, id] of [['wind', 'laser']]) {
   const Q = (R[id] = {});
   Q.open = await open([], other, id); A(Q.open.v, `${other} 融合 ${JSON.stringify(Q.open)}`);
   Q.line = await page.evaluate(() => {
@@ -94,8 +93,5 @@ try {
     A(Q.infuse.n === 4 && Q.infuse.hurt, `元素只挂最近 4 只 ${JSON.stringify(Q.infuse)}`); await S.shot('gale', 300);
   }
   }
-  const flow = () => page.evaluate(() => { const { T } = window; T.reset(); const t = T.mob(200, -14); T.go(0.2); const art = T.v.beams[0].vacuumArt, a = art.flow; T.go(0.5); return { d: +(art.flow - a).toFixed(2), lost: T.lost(t) }; });
-  R.out = await flow(); await open(['backflow']); R.back = await flow();
-  A(R.out.d > 0.4 && R.back.d < -0.4 && Math.abs(R.out.lost - R.back.lost) < R.out.lost * 0.01, `倒流只换样子 ${JSON.stringify([R.out, R.back])}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

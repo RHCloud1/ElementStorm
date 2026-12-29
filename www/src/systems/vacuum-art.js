@@ -12,7 +12,7 @@ const CORE = 'eclipse-core', RIM = 'eclipse-rim', WISP = 'eclipse-arc', FLARE = 
 const RIM_W = 256, RIM_H = 128, RIM_Y = 24, ARC = 128; // 亮边贴图：第 RIM_Y 行是最亮的那条线，往下是朝外散开的光
 const WISPS = 16, KNOTS = 6;
 
-function canvas(scene, key, w, h, paint) {
+export function canvas(scene, key, w, h, paint) {
   if (scene.textures.exists(key)) return;
   const c = document.createElement('canvas');
   c.width = w;
@@ -23,7 +23,7 @@ function canvas(scene, key, w, h, paint) {
 
 // 每个像素自己算：f(x, y) → [r, g, b, a]（0～1）
 // rim = true：最外一圈像素留空（贴图首尾相接，不留空会从对边漏一条细线过来）
-function pixels(ctx, w, h, f, rim = false) {
+export function pixels(ctx, w, h, f, rim = false) {
   const im = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = f(x, y), i = (y * w + x) * 4;
@@ -35,7 +35,7 @@ function pixels(ctx, w, h, f, rim = false) {
 
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const WHITE = [1, 1, 0.96], GOLD = [1, 0.74, 0.28], VIOLET = [0.42, 0.24, 1];
-const hot = (k) => (k > 0.55 ? mix(GOLD, WHITE, (k - 0.55) / 0.45) : mix(VIOLET, GOLD, k / 0.55)); // 越亮越白，暗下去先金后紫
+export const hot = (k) => (k > 0.55 ? mix(GOLD, WHITE, (k - 0.55) / 0.45) : mix(VIOLET, GOLD, k / 0.55)); // 越亮越白，暗下去先金后紫
 
 function textures(scene) {
   // 黑缝：中间一大半是纯黑，往外化成很深的蓝紫

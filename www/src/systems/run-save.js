@@ -161,12 +161,13 @@ export function rebuildWeapons(gs, list, warn = []) {
       continue;
     }
     if (s.result && pair) {
-      const R = new REGISTRY[s.id](w.ctx);
-      R.level = w.maxLevel(s.id);
+      const id = pair.result && REGISTRY[pair.result] ? pair.result : s.id; // 配方换了成品（光暗 12-29：真空射线 → 日蚀）：旧局接着玩时跟着换
+      const R = new REGISTRY[id](w.ctx);
+      R.level = w.maxLevel(id);
       R.fusion = pair;
       R.locked = true;
       replayTriad(R, s, warn);
-      w.owned.set(s.id, R);
+      w.owned.set(id, R);
       continue;
     }
     if (!REGISTRY[s.id]) continue;

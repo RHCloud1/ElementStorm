@@ -165,13 +165,11 @@ try {
       w.tideJets.push({ ox: p.x, oy: p.y, a: 0, start: w.time, u: 0, x: p.x, y: p.y, width: 28 }); let far = 0, t = 0; for (let i = 0; i < 300 && w.tideJets.length; i++) { w.timer = 99; T.go(1 / 60); if (w.tideJets[0]) { far = Math.max(far, w.tideJets[0].x - w.tideJets[0].ox); t += 1 / 60; } }
       return { life: r1(life), far: Math.round(far), t: r1(t) };
     });
-    // 光暗：照久了能到几倍；边上的怪一秒被拉多少
-    const beam = (seq) => {
-      const w = T.make('light+void', seq), t = T.mob(200, 0, { elite: true }), side = T.mob(180, 100), wide = T.mob(180, 100 + 75), close = T.mob(90, -90); side._laserLock = wide._laserLock = close._laserLock = true; /* 光束只照正前方那只 */ T.go(0.05); const y0 = side.y, z0 = wide.y; T.go(0.15); const pull = y0 - side.y, pw = z0 - wide.y; close.x = T.p.x + 90; close.y = T.p.y - 90; T.go(0.2); const shut = close.y - (T.p.y - 90); T.go(14);
-      return { ramp: r1(Math.max(...w.beams.map((b) => b.ramp || 0))), pull: r1(pull), wide: r1(pw), close: r1(shut) };
-    };
-    o['light+void'] = three('light+void', beam);
-    { const m = T.PAIRS.find((x) => x.result === 'vacuum').mods, k = m.pullCalm; delete m.pullCalm; o.noCalm = beam([]).close; m.pullCalm = k; } // 反例：去掉这条，贴身的就会被拽
+    // 光暗（日蚀）：光伸多远、扫一下多疼；黑洞多大、停多久
+    o['light+void'] = three('light+void', (seq) => {
+      const w = T.make('light+void', seq), t = T.mob(260, 0, { elite: true }); w.timer = 0; let life = 0, arm = 0, R = 0; for (let i = 0; i < 600 && (w.sun || !life); i++) { T.go(1 / 60); if (w.sun && !w.sun.fly) { life += 1 / 60; arm = Math.max(arm, w.sun.arm); R = Math.max(R, w.sun.R); } } void t;
+      return { life: r1(life), arm: Math.round(arm), R: Math.round(R), sweep: w.mod('sweepAdd', 0) };
+    });
     return o;
   });
   const F = R.fx, near = (a, b, k = 0.06) => Math.abs(a - b) <= k * Math.max(1, Math.abs(b));
@@ -179,7 +177,7 @@ try {
   { const f = F['light+thunder']; A(f.none.main === 0 && f.none.elite === 0 && f.a.main === 9 && f.a.elite === 0 && f.b.main === 0 && f.b.elite === 9 && f.b.side === 0 && f.b.late === 0 && f.mix.main === 6 && f.mix.elite === 3, `光电 ${JSON.stringify(f)}`); }
   { const f = F['ice+void']; A(f.none.after === 0 && near(f.a.after, 1.2, 0.1) && f.b.after === 0 && f.a.R === f.none.R && f.a.edge === 'true,false' && near(f.b.pull, f.none.pull * 1.9) && f.a.pull === f.none.pull && near(f.mix.after, 0.8, 0.1), `冰暗：吸弹范围没变 ${JSON.stringify(f)}`); }
   { const f = F['poison+water']; A(near(f.a.life - f.none.life, 3.6, 0.05) && f.a.far === f.none.far && near(f.b.far, f.none.far * 1.6, 0.04) && near(f.b.life, f.none.life, 0.02) && f.mix.life > f.none.life + 2 && f.mix.far > f.none.far * 1.15, `毒水 ${JSON.stringify(f)}`); }
-  { const f = F['light+void']; A(f.a.ramp > f.none.ramp * 1.3 && f.b.ramp === f.none.ramp && f.b.pull > f.none.pull * 1.4 && near(f.a.pull, f.none.pull) && f.none.wide === 0 && f.b.wide > 0 && f.mix.ramp > f.none.ramp && f.mix.pull > f.none.pull && [f.none, f.a, f.b, f.mix].every((x) => x.close === 0) && F.noCalm > 5, `光暗：长没长过，贴身的都不吸 ${JSON.stringify([f, F.noCalm])}`); }
+  { const f = F['light+void']; A(near(f.a.arm - f.none.arm, 72, 0.03) && f.a.sweep === 180 && f.a.R === f.none.R && near(f.a.life, f.none.life, 0.02) && near(f.b.life - f.none.life, 1.5, 0.05) && near(f.b.R - f.none.R, 24, 0.1) && f.b.arm === f.none.arm && f.b.sweep === 0 && f.mix.arm > f.none.arm && f.mix.R > f.none.R, `光暗 ${JSON.stringify(f)}`); }
   // ---- 觉醒深化（T-118） ----
   R.deep = await page.evaluate(() => {
     const { T } = window, { p, g, u } = T, o = {}, r1 = (x) => +x.toFixed(2);

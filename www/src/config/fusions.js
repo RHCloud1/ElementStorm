@@ -43,10 +43,10 @@ export const PAIRS = [
   // 负责人 12-29：「要不把原本的效果换给疾风射线吧」→ 吸到线上、整条线都打、转向限速、小激光锁瞬移怪都给它；学过的元素照旧挂，但只挂最近的 4 只（以前就是 4 只）。数值 REVIEW
   { els: ['wind', 'light'],   host: 'laser',   name: '疾风射线', desc: '光束带着风：把两侧的敌人吹到光束上，线上的敌人全部受伤；本局学过的所有元素效果每秒两次挂给线上最近的敌人，路径上的状态也扩散过去，伤害 +140%',
     mods: { glide: true, pierceAll: true, pullToBeam: 300, pullWidth: 160, pullCalm: 1, pathSpread: true, infuseEvery: 0.5, infuseMax: 4, infuseStun: 0.35, infuseRock: 0.5 }, dmgMul: 2.4 },
-  // 光暗：合成技能 真空射线（光束两侧吸到光束上 + 穿透 + 路径扩散 + 最大生命 0.5%/跳）——补上最后一组，9 个元素两两都能融合
-  { els: ['light', 'void'],   host: 'laser', result: 'vacuum', name: '真空射线', desc: '激光和虚空合成紫色真空光束：伤害翻倍、射程更远，两侧的敌人被吸到光束上，线上的敌人全部受伤，路径上的状态扩散，附带最大生命百分比伤害',
-    trialDesc: { gulp: '=一道吞光的黑缝：两侧的敌人被吸到线上，伤害先攒着；每 2.4 秒一口气吐成亮白光柱，整条线上的敌人一起挨打。附带最大生命百分比伤害' },
-    mods: { glide: true, pierceAll: true, pullToBeam: 300, pullWidth: 160, pullCalm: 1, pathSpread: true, pctHp: 0.005 } }, // pullCalm：负责人 12-27 同意加进正式版。12-29：吸力 170 → 300、两侧 140 → 160（黑洞最强处是 260）；穿透 2 只 → 整条线
+  // 光暗：日蚀（负责人 12-29：「光暗融合感觉得重新设计一下」→ 方案「可以」）：黑洞 + 两道转着扫的光。不冻、不吸子弹、不坍缩（那是暗冰和暗）
+  { els: ['light', 'void'],   host: 'laser', result: 'eclipse', name: '日蚀', desc: '往怪堆里扔出一颗黑洞，优先落在精英和首领身上：碰到黑洞的敌人被拽住持续受伤，黑洞两头各射出一道亮光，像灯塔一样转着扫过四周。附带最大生命百分比伤害',
+    mods: { pctHp: 0.005 } },
+  // 旧版真空射线（保留，weapons/laser.js Vacuum）：mods: { glide: true, pierceAll: true, pullToBeam: 300, pullWidth: 160, pullCalm: 1, pathSpread: true, pctHp: 0.005 }，result: 'vacuum'
   // 电
   { els: ['thunder', 'ice'],   host: 'chain', name: '冰链', desc: '伤害 +160%，每跳必定把敌人冻住一小会儿，同时释放闪电 +1', mods: { chainsAdd: 1, bounceFreeze: 0.6 }, dual: true, dmgMul: 2.6 },
   // 水电：合成新技能 雷霆风暴（用户：类似凯南大招那种围绕自身的雷暴；只借鉴机制）；旧的"水雷链"见下方注释

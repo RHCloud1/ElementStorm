@@ -1,6 +1,7 @@
 // 管理玩家已拥有的技能（主武器激光 + 元素技能）。新增技能：在 REGISTRY 注册类，并在 config/weapons.js 加数值。
 import { Aura, Miasma } from './aura.js';
 import { Laser, Vacuum } from './laser.js';
+import { Eclipse } from './eclipse.js';
 import { elementOfSkill } from '../config/fusions.js';
 import { VoidOrb } from './voidorb.js';
 import { ChainLightning } from './chain.js';
@@ -39,6 +40,7 @@ export const REGISTRY = {
   toxnet: Toxnet,
   rodpillar: Rodpillar,
   vacuum: Vacuum,
+  eclipse: Eclipse,
   tornado: Tornado,
   tempest: Tempest,
 };
