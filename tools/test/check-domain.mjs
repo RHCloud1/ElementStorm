@@ -88,19 +88,23 @@ try {
     const { T } = window, { S: D, g } = T, o = { bad: [], sum: {} }, L = g.combat.ledger, w = [...g.weapons.owned.values()][0];
     ELS.forEach((el, i) => {
       for (const sub of [el, ELS[(i + 4) % 9]]) {
-        T.set(el, sub, null, 2); const ring = T.ring(20, 170), from = JSON.stringify(L.bySkill || L.skills || {}); D.charge = 100; T.go(0.05); const a = D.act; let peak = 0;
+        T.set(el, sub, null, 2); const ring = T.ring(20, 170), sum0 = { all: 0, storm: 0 }; for (const [k, v] of L.src) { sum0.all += v.eff; if (k.startsWith('风暴 · ')) sum0.storm += v.eff; } D.charge = 100; T.go(0.05); const a = D.act; let peak = 0;
         const h0 = ring.reduce((s, e) => s + e.hp, 0); for (let k = 0; k < 60; k++) { for (const e of ring.slice(0, 5)) w.hit(e, 40, T.p.x, T.p.y, 0, { small: true }); T.go(0.2); if (a.primaryRule) peak = Math.max(peak, a.primaryRule.rows.size); }
         const lost = h0 - ring.reduce((s, e) => s + e.hp, 0); o.sum[`${el}+${sub}`] = [Math.round(lost), a.ruleCount || 0, a.modCount || 0].join('/');
         if (!(lost > 60 * 200) || !Number.isFinite(lost) || !(a.ruleCount > 0) || (sub !== el && !(a.modCount > 0)) || peak > 24 || ring.some((e) => !Number.isFinite(e.x + e.y + e.hp))) o.bad.push(`${el}+${sub} ${o.sum[`${el}+${sub}`]} ${peak}`);
+        const booked = { all: -sum0.all, storm: -sum0.storm }; for (const [k, v] of L.src) { booked.all += v.eff; if (k.startsWith('风暴 · ')) booked.storm += v.eff; }
+        if (!(booked.storm > 0) || Math.abs(booked.all / lost - 1) > 0.01) o.bad.push(`${el}+${sub} 记账 ${JSON.stringify(booked)} 掉血 ${lost}`); // 掉的血每一笔都记了，领域的在「风暴 ·」名下
         D.finish(); if (a.primaryRule) o.bad.push(`${el} 没收监听`);
       }
     });
     // 自己不触发自己：没有技能出手时，除了毒潭，主规则一次都不该兑现
     o.self = ELS.filter((el) => { T.set(el, el, null, 2); T.ring(20, 150); D.charge = 100; T.go(4); const n = D.act.ruleCount || 0; D.finish(); return n > 0; }).join();
-    // 死了收掉、对象池换怪不串
-    T.set('fire', 'ice', 'echo', 2); T.ring(20, 120, 200); D.charge = 100; T.go(1); g.enemies.releaseAll(); T.ring(20, 120, 200); T.go(1); o.pool = !!D.act; const src = Object.keys(L.bySkill || L.skills || {}).join(); o.src = src.includes('风暴 ·'); return o;
+    // 对象池换怪不串
+    T.set('fire', 'ice', 'echo', 2); T.ring(20, 120, 200); D.charge = 100; T.go(1); g.enemies.releaseAll(); T.ring(20, 120, 200); T.go(1); o.pool = !!D.act;
+    // 死了：立刻收掉，不接逆转；复活以后从零重新攒
+    const a = D.act, el0 = a.el; T.p.alive = false; D.update(1 / 60); o.dead = !D.act && !D.echoWait && !a.primaryRule && D.charge === 0; T.p.alive = true; T.p.invuln = 1e9; D.d.mode = 1; T.go(2); o.revived = el0 === 'fire' && !D.act && D.charge > 0 && D.charge < 20; return o;
   }, ELS);
-  A(R.harm.bad.length === 0 && (R.harm.self === '' || R.harm.self === 'poison') && R.harm.pool, `伤害 ${JSON.stringify(R.harm)}`);
+  A(R.harm.bad.length === 0 && (R.harm.self === '' || R.harm.self === 'poison') && R.harm.pool && R.harm.dead && R.harm.revived, `伤害 ${JSON.stringify(R.harm)}`);
   // ---- 存读 ----
   R.save = {};
   for (const [name, make] of [['mid', "T.set('fire','ice','echo',2);T.ring();T.S.charge=100;T.go(3)"], ['second', "T.set('fire','ice','echo',2);T.ring();T.S.charge=100;T.go(9)"], ['wait', "T.set('water','water','echo',2);T.ring();T.S.charge=100;T.go(9)"], ['ask', "T.set('fire');T.S.d.main=null;T.S.times=[45,135,210];T.g.run.time=50;T.S.timer=0;T.go(0.3)"]]) {
