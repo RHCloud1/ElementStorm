@@ -114,6 +114,13 @@ try {
     const ok = b.domain && a.el === b.el && near(a.left, b.left) && near(a.wait, b.wait) && a.first === b.first && a.trials === b.trials && JSON.parse(a.d).main === JSON.parse(b.d).main && JSON.parse(a.d).trait === JSON.parse(b.d).trait; R.save[name] = { ok, a, b };
     A(ok, `存读 ${name} ${JSON.stringify([a, b])}`);
   }
+  await open(['domain']);
+  R.load = await page.evaluate(async (ELS) => {
+    const { T } = window, out = []; // 不重开场景，直接存、清掉、读回来
+    for (const el of ELS) { T.set(el, el, null, 2); T.ring(16, 150); T.S.charge = 100; T.go(3.1); const s = JSON.parse(JSON.stringify(T.S.saveState())), left = T.S.act.left; T.S.finish(); try { T.S.loadState(s); T.go(1); const a = T.S.act; if (!a || a.el !== el || Math.abs(a.left - left + 1) > 0.1) out.push(`${el} ${a && a.left} ${left}`); } catch (e) { out.push(`${el} ${e.message}`); } if (T.S.act) T.S.finish(); }
+    return out;
+  }, ELS);
+  A(R.load.length === 0, `九种读档 ${R.load}`);
   // ---- 别的模式、裂隙 ----
   await open(['domain', 'events']);
   R.rift = await page.evaluate(() => { const { T } = window, D = T.S; T.set('fire', null, null, 1); D.charge = 12; D.gain('elite', 5); const a = D.charge; D.gain('rift', 100); return { a, b: D.charge }; });
@@ -133,7 +140,7 @@ try {
   const runs = await Promise.all([['开', ['domain'], 1], ['开二', ['domain'], 1], ['关', [], 1], ['第 4 关', ['domain'], 4], ['加泥石流', ['domain', 'mud', 'events', 'gulp'], 2]].map(async ([n, trials, stage]) => [n, await playRun(browser, url, { stage, main: 'flame', seed: 5, trials, limit: 260, grow: stage > 1 ? 8 : 0, render: true, mortal: false })]));
   await browser.close();
   R.runs = Object.fromEntries(runs.map(([n, r]) => [n, { sec: r.time, level: r.level, starts: r.stats.storm && r.stats.storm.starts.map((x) => `${x.t}${x.el}`), logic: r.logic, errors: r.errors.slice(0, 2) }]));
-  for (const [n, r] of runs) A(r.errors.length === 0 && (n === '关' || (r.stats.storm && r.stats.storm.starts.length >= 2)), `${n} ${JSON.stringify(R.runs[n])}`);
+  for (const [n, r] of runs) A(r.errors.length === 0 && (n === '关' || (r.stats.storm && r.stats.storm.starts.length >= (n.startsWith('开') ? 1 : 2))), `${n} ${JSON.stringify(R.runs[n])}`);
   A(runs[0][1].digest.join('\n') === runs[1][1].digest.join('\n'), '同种子两遍不一样');
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

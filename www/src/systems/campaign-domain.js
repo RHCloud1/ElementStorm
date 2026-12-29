@@ -91,7 +91,7 @@ export class CampaignDomain extends Storm{
     this.begin({el,tier,lv:tier===8?2:tier===7?1:0,dur,lock:restore?.lock??this.strength(tier)},restore?.left);
     const a=this.act;
     a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
-    if(restore){if(restore.s&&a.def.load)a.def.load(this,a,restore.s,g.player);a.s.t=dur-a.left}
+    if(restore){if(restore.s&&a.def.load)a.def.load(a,restore.s,g.player);a.s.t=dur-a.left}
     else{
       if(first)g.player.invuln=Math.max(g.player.invuln||0,1.25);
       g.onDiscover?.(PRIMARY[el].name+' · '+(first?'领域展开':el===sub?'再临':'逆转'));
