@@ -141,6 +141,6 @@
   "check-release": 5,
   "check-bag": 60,
   "check-mud": 25,
-  "check-gulp": 25,
+  "check-eclipse": 25,
   "check-vacuum": 25
 }

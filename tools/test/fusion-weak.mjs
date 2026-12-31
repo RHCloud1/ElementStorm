@@ -5,7 +5,7 @@
 //   每局 15 秒，记：伤害、击杀、清完、挨打（碰撞 / 子弹分开）、第一次挨打、没人管的秒数（身边 130 内有没被控住的怪）、没碰到过几只、活着的还剩几成血
 //   三组各自的账：泥石流 下一浪出手时，上一浪推过的怪还在不在打得到的地方；沙尘暴 致盲和没致盲各挨多少、致盲挡掉多少次碰撞；暴风雨 潮湿盖住多少
 //   泥石流多几组「~」：打开试验 mud（ES-MUD-01）的泥带，MUDS 里每个名字是一套参数，can = 正式写在 config/weapons.js 的那套
-//   真空射线（light+void）同样多几组「~」：试验 gulp（ES-GULP-01），GULPS 里每个名字是一套参数
+//   日蚀（light+void）可以多几组「~」：SUNS 里每个名字是一套 WEAPONS.eclipse 的参数
 //   poison+void 只看站着不动 / 走动，毒沼有没有伤害
 // 用法（balance.yml，groups=weak，ids=water+earth,wind+earth,wind+water,void+poison，seeds=12）：node fusion-weak.mjs [url] [outDir] [seeds] [pair]
 /**
@@ -24,7 +24,7 @@ import fs from 'node:fs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || '.', SEEDS = +(process.argv[4] || 12), PAIR = process.argv[5] || 'water+earth';
 fs.mkdirSync(out, { recursive: true });
 const errs = [], rows = [];
-const MUDS = JSON.parse(process.env.MUDS || 'null') || { can: {} }, GULPS = JSON.parse(process.env.GULPS || 'null') || { can: {}, half: { keep: 0.5 }, fast: { every: 1.6 } };
+const MUDS = JSON.parse(process.env.MUDS || 'null') || { can: {} }, SUNS = JSON.parse(process.env.SUNS || 'null') || { soft: { core: 260, sweep: 300 }, hard: { core: 420, sweep: 480 } };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async () => {
   const page = await browser.newPage({ viewport: { width: 270, height: 480 } });
@@ -51,8 +51,8 @@ const sim = async (page, job) => {
     g.loop.sleep();
     const { WEAPONS } = await import('./src/config/weapons.js'), M = (window.__mud0 ||= { ...WEAPONS.mudslide.mud });
     Object.assign(WEAPONS.mudslide.mud, M, job.mud || {});
-    const G = (window.__gulp0 ||= { ...WEAPONS.vacuum.gulp }); Object.assign(WEAPONS.vacuum.gulp, G, job.gulp || {});
-    gs.run.trials = job.mud ? ['mud'] : job.gulp ? ['gulp'] : undefined;
+    const G = (window.__sun0 ||= { ...WEAPONS.eclipse }); Object.assign(WEAPONS.eclipse, G, job.sun || {});
+    gs.run.trials = job.mud ? ['mud'] : undefined;
     const early = gs.run.time; // 接手前实时跑掉的（应该很短，写进结果）
     if (job.arm !== 'dual' && !job.arm.startsWith('dual+')) {
       const host = W.owned.get(window.__pair.host), mat = [...W.owned.values()].find((w) => w !== host && job.pairIds.includes(w.id));
@@ -118,12 +118,12 @@ try {
   const poison = PAIR.includes('poison'), jobs = [];
   const ARMS = poison ? { dual: 10, fused: 11, main: 11 } : { dual: 10, fused: 11, main: 11, 'dual+chain': 15, 'fused+chain': 16, 'dual+laser': 15, 'fused+laser': 16 };
   if (PAIR === 'water+earth') for (const v of Object.keys(MUDS)) { ARMS[`fused~${v}`] = 11; if (v === 'can') { ARMS['main~can'] = 11; ARMS['fused+chain~can'] = 16; } }
-  if (PAIR.split('+').sort().join('+') === 'light+void') for (const v of Object.keys(GULPS)) { ARMS[`fused~${v}`] = 11; if (v === 'can') ARMS['main~can'] = 11; }
+  if (PAIR.split('+').sort().join('+') === 'light+void') for (const v of Object.keys(SUNS)) ARMS[`fused~${v}`] = 11;
   if (Object.keys(MUDS).length > 1 || PAIR.includes('light')) for (const a of Object.keys(ARMS)) if (a.endsWith('laser')) delete ARMS[a]; // 比参数的时候少跑几组
   const SCENES = poison ? ['single', 'single:move', 'clusters', 'clusters:move'] : ['single', 'clusters', 'clusters:move', 'charge', 'charge:move'];
   for (const s of SCENES) for (const arm of Object.keys(ARMS)) for (let seed = 1; seed <= SEEDS; seed++) {
     const [base, v] = arm.split('~'), add = base.split('+')[1];
-    jobs.push({ pair: PAIR, pairIds: meta.ids, key: arm, arm: base, mud: v && PAIR === 'water+earth' ? MUDS[v] : null, gulp: v && PAIR !== 'water+earth' ? GULPS[v] : null, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: base === 'main' ? (meta.result ? meta.host : meta.ids.find((id) => id !== meta.host)) : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
+    jobs.push({ pair: PAIR, pairIds: meta.ids, key: arm, arm: base, mud: v && PAIR === 'water+earth' ? MUDS[v] : null, sun: v && PAIR !== 'water+earth' ? SUNS[v] : null, scene: s.split(':')[0], sceneKey: s, move: s.endsWith('move'), seed, sec: 15, main: base === 'main' ? (meta.result ? meta.host : meta.ids.find((id) => id !== meta.host)) : 'orbit', weapons: [...meta.ids, ...(add ? [add] : [])] });
   }
   jobs.push({ ...jobs[0], again: true }); // 同参数再来一遍：结果要一样
   let k = 0;

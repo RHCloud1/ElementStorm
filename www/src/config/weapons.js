@@ -16,6 +16,14 @@
  * @evidence docs/balance-single-elements.md
  * @completed 2026-12-24
  */
+// 会转的射线共用（疾风射线、真空射线，负责人 12-29）
+const RAY = {
+  // 瞄准（负责人 12-29 第二次，数值 REVIEW）：打近的，转得少的优先。turnCost 转半圈折成多远；turn 每秒最多转几度；accel 起步（度 / 秒²）；ease 收住（秒）；hold 断开多久以内接着原来的朝向
+  aim: { turnCost: 240, turn: 200, accel: 1600, ease: 0.16, hold: 0.3 },
+  // 小激光：照会瞬移的怪（「照住」），主光束不用转。最多 count 道，range 以内，每 tick 秒一下，伤害 = 主光束 × mul
+  seeker: { count: 2, range: 420, tick: 0.3, mul: 0.25 },
+};
+
 export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕边）。
@@ -25,6 +33,7 @@ export const WEAPONS = {
   laser: {
     name: '激光', icon: '光', element: null, main: true, mainElement: 'light',
     desc: '持续照射近处的敌人，单体伤害高',
+    ...RAY,
     range: 260,              // 攻击范围：怪要靠得比较近才开火
     tick: 0.2,               // 伤害结算间隔（咏唱加速会缩短）
     beamHalfWidth: 12,       // 穿透判定（仅融合）：敌人离光束中线多近算被射中（× 光束粗细）
@@ -50,7 +59,24 @@ export const WEAPONS = {
     ],
   },
 
-  // 光暗合成技能 · 真空射线（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
+  // 光暗合成技能 · 日蚀（负责人 12-29，代替真空射线；weapons/eclipse.js）。数值全部 REVIEW
+  eclipse: {
+    name: '日蚀', icon: '暗', element: null, mainElement: 'void', hidden: true,
+    desc: '往怪堆里扔出一颗黑洞，两头各射出一道亮光，转着扫过四周',
+    range: 420,              // 往多远扔
+    minDist: 150,            // 离主角至少这么远，不把怪拽到脸上
+    tries: 16,               // 挑最密的地方时最多比几只
+    fly: 900, open: 0.3, close: 0.25, // 飞过去的速度；展开、收起各几秒
+    life: 4.2, cooldown: 0.6, // 停几秒；收了以后隔多久再放
+    follow: 70,              // 跟着精英 / 首领挪的速度
+    hole: 58, pull: 260,     // 黑洞半径；拽的力气（和满级黑洞一样）
+    tick: 0.3, core: 330,    // 黑洞里每隔几秒一下、一下多少
+    arm: 290, half: 24, spin: 110, // 光从中心伸多远、半宽、每秒转几度（两道光，约 1.6 秒扫到一次）
+    sweep: 380, again: 0.6,  // 扫过一下多少；同一只多久以内不重复
+    levels: [{ desc: '' }, { desc: '' }, { desc: '' }, { desc: '' }, { desc: '' }],
+  },
+
+  // 光暗旧版 · 真空射线（12-29 起不再合成，代码留着；它的打法给了疾风射线）（用户：真空射线给光暗融合）：激光 + 虚空都被消耗，紫色强化光束。
   // 激光的结构（复用 Laser 类），伤害约激光满级 ×2、射程比融合光束略长（525 → 400，负责人 12-24 射程削弱）；吸怪 / 穿透 / 百分比伤害来自融合 mods；
   // 光束更粗（width 2.4，用户：线太细），外观是吸积盘：黑芯 + 白黄高光 + 外层黑紫雾（laser.js）
   vacuum: {
@@ -58,10 +84,7 @@ export const WEAPONS = {
     desc: '紫色的真空光束：两侧的敌人被吸到光束上，穿透，附带最大生命百分比伤害',
     range: 300, tick: 0.2, beamHalfWidth: 12, rampRate: 0.5, rampMax: 4,
     // 吞光吐光（试验 gulp，默认关，数值 REVIEW）：每一下攒 keep 成，每 every 秒对整条线（半宽 half）一起吐出来，旁边的怪吃 side 成；show = 画面多久
-    // 瞄准（负责人 12-29 第二次，数值 REVIEW）：打近的，转得少的优先。turnCost 转半圈折成多远；turn 每秒最多转几度；accel 起步（度 / 秒²）；ease 收住（秒）；hold 断开多久以内接着原来的朝向
-    aim: { turnCost: 240, turn: 200, accel: 1600, ease: 0.16, hold: 0.3 },
-    // 小激光：照会瞬移的怪（「照住」），主光束不用转。最多 count 道，range 以内，每 tick 秒一下，伤害 = 主光束 × mul
-    seeker: { count: 2, range: 420, tick: 0.3, mul: 0.25 },
+    ...RAY,
     gulp: { every: 2.4, keep: 0.35, side: 0.6, half: 44, show: 0.45 },
     levels: [
       { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' }, { dps: 340, range: 400, width: 2.4, pierce: 0, ramp: true, desc: '' },
