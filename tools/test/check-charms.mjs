@@ -85,10 +85,15 @@ try {
   await S.start(['charms'], { stage: 3, main: 'flame' });
   R.glass = await page.evaluate(() => {
     const { T } = window, { g, u, w } = T, o = {}, acts = g.relics.acts; g.relics.add('hourglass'); o.n = Array.from({ length: 12 }, () => u.choices(3).length).every((n) => n <= 2);
-    const real = () => u.choices(3).filter((c) => c.kind !== 'heal'); let given = 0; for (let i = 1; i <= 8; i++) { const cs = real(); u.apply(cs[0]); acts.picked(cs, cs[0]); if (acts.spare.length) { given++; const c = acts.nextSpare(); o['at' + i] = !!c && u.apply(c) !== false; } } o.given = given;
+    const real = () => u.choices(3).filter((c) => c.kind !== 'heal'); let given = 0; for (let i = 1; i <= 8; i++) { const cs = real(); u.apply(cs[0]); acts.picked(cs, cs[0]); if (acts.spare.length) { given++; const c = acts.nextSpare(); o['at' + i] = !!c && u.apply(c) !== false; } } o.given = given; return o;
+  });
+  // 上面随机选了八张，可能把技能格占满；下面要学风，另开一局
+  await S.start(['charms'], { stage: 3, main: 'flame' });
+  Object.assign(R.glass, await page.evaluate(() => {
+    const { T } = window, { g, u, w } = T, o = {}, acts = g.relics.acts; g.relics.add('hourglass');
     // 第一张融合用掉了材料：另一张（那个材料升级）不能再给
     const pick = T.w.owned.get('flame'); pick.level = 5; T.learn('wind', 4); const up = u.candidates().find((c) => c.kind === 'weapon' && c.id === 'tornado'); o.up = !!up; acts.spare = [up]; w.owned.get('tornado').level = 5; T.fuse('fire+wind'); const c = acts.nextSpare(); o.swap = !!c && !(c.kind === 'weapon' && c.id === 'tornado'); acts.picks = 3; const s = T.snap(); acts.picks = 0; acts.load(s.relicActs); o.save = acts.picks === 3; return o;
-  });
+  }));
   { const o = R.glass; A(o.n && o.given === 2 && o.at4 && o.at8 && o.up && o.swap && o.save, `逆流沙漏 ${JSON.stringify(o)}`); }
   await page.evaluate(() => { const { T } = window, { g, u } = T; const cs = u.choices(3); g.relics.acts.spare = [cs[1] || cs[0]]; g.scene.resume(); });
   await S.cards(); await S.shot('charms-spare', 600);

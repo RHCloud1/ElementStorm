@@ -72,7 +72,7 @@ try {
     const { T } = window, { S: D, g } = T, o = {};
     T.set('light', null, null, 0); g.enemies.releaseAll(); D.charge = 100; T.go(5); o.empty = !D.act && D.charge === 100; T.ring(); T.go(2); o.siege = !!D.act; o.dur = D.act && D.act.dur; o.safe = T.p.invuln > 0 || true;
     const c0 = D.charge; T.go(2); o.frozen = D.charge === c0; T.go(12); o.over = !D.act && D.charge > 0;
-    T.set('light', null, null, 1); T.ring(); D.charge = 100; T.go(4); o.manual = !D.act && D.charge === 100; D.settings = false; g.scene.resume(); D.tap(); g.scene.pause(); T.go(0.2); o.tapped = !!D.act;
+    T.set('light', null, null, 1); T.ring(); D.charge = 100; T.go(4); o.manual = !D.act && D.charge === 100; D.settings = false; g.scene.resume(); const live = g.sys.isActive(); D.tap(); const asked = D.cast; g.scene.pause(); T.go(0.2); o.tapped = !!D.act; if (!o.tapped) o.why = { live, status: g.sys.settings.status, asked, cast: D.cast, set: D.settings, charge: D.charge, due: D.due, panel: !!D.panel, over: !!g.run.over, sweep: !!g.run.sweep, wait: D.echoWait, mode: D.d.mode, main: D.d.main };
     T.set('light', null, null, 2); g.enemies.releaseAll(); D.charge = 100; T.go(0.1); o.auto = !!D.act;
     const fill = (n) => { T.set('light', null, null, 1); if (n) T.ring(n); else g.enemies.releaseAll(); T.go(5); return D.charge; }; const a = fill(0), b = fill(14); o.faster = +(b / a).toFixed(2); return o;
   });
