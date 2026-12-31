@@ -48,7 +48,7 @@ function textures(scene) {
   canvas(scene, FAN, 320, 256, (ctx, w, h) => pixels(ctx, w, h, (x, y) => {
     const dx = x + 0.5, dy = h - 12 - (y + 0.5), u = Math.hypot(dx, dy) / (w - 4), a = Math.atan2(dy, dx) / FAN_A;
     if (a > 1 || u > 1) return [0, 0, 0, 0];
-    const back = a < 0 ? Math.exp(-((a / 0.05) ** 2)) : (1 - a) ** 1.8, k = 0.62 * back * Math.min(1, u / 0.12) * Math.min(1, (1 - u) / 0.5) ** 1.2;
+    const back = a < 0 ? Math.exp(-((a / 0.05) ** 2)) : (1 - a) ** 1.3, k = 0.95 * back * Math.min(1, u / 0.12) * Math.min(1, (1 - u) / 0.5) ** 1.2;
     return [...hot(k), k];
   }, true));
 }
