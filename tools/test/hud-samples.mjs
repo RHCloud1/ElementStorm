@@ -120,6 +120,7 @@ for (const view of VIEWS) {
           gs.setupEndlessBosses();
           gs.bosses.bossIndex = 0;
         });
+        for (let i = 0; i < 50; i++) { await page.waitForTimeout(200); meta.bar = await barOf(); if (meta.bar && meta.bar.mode === 'endless') break; } // 机器忙时 0.4 秒里可能一帧都没画，等它真的换过来；10 秒还不换就是坏了
         await page.waitForTimeout(400);
         meta.bar = await barOf();
         meta.caps = await page.evaluate(() => { const st = window.__ES.scene.getScene('Game').upgrades.capStatus(); return { mode: st.endless ? 'endless' : 'stage', slots: st.slots.join('/'), elements: st.elements.join('/'), specs: st.specs.join('/'), fusions: st.fusions.join('/') }; });
