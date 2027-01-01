@@ -145,7 +145,7 @@ export class Mudslide extends WeaponBase {
       const ux = Math.cos(w.angle);
       const uy = Math.sin(w.angle);
       for (const e of grid.queryCircle(w.ox, w.oy, w.dist + d.band, this._near)) {
-        if (e.dead) continue;
+        if (e.dead || e.high) continue;
         const dx = e.x - w.ox;
         const dy = e.y - w.oy;
         const r = Math.hypot(dx, dy);

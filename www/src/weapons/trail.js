@@ -60,7 +60,7 @@ export class Trail extends WeaponBase {
     const { enemies } = this.ctx;
     const inside = new Set();
     this.pool.forEachActive((f) => {
-      for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, this._near)) if (!e.dead) inside.add(e);
+      for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, this._near)) if (!e.dead && !e.high) inside.add(e);
     });
     const delay = this.mod('mireDelay', 0.8);
     const slow = this.mod('mireSlow', 0.35);
@@ -130,7 +130,7 @@ export class Trail extends WeaponBase {
       if (f.tickT <= 0) {
         f.tickT = tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {
-          if (e.dead) continue;
+          if (e.dead || e.high) continue;
           if (!one || this.oneDue(e, tick)) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
           if (!e.dead && deep) this.deepen(e, f);
         }

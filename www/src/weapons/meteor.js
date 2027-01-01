@@ -169,7 +169,7 @@ export class Meteor extends WeaponBase {
       if (g.tickT <= 0) {
         g.tickT = this.def.groundTick;
         for (const e of this.ctx.grid.queryCircle(g.x, g.y, g.r, near)) {
-          if (!e.dead) this.hit(e, g.dmg, g.x, g.y, 0, { small: true });
+          if (!e.dead && !e.high) this.hit(e, g.dmg, g.x, g.y, 0, { small: true });
         }
       }
       if (g.life <= 0) {

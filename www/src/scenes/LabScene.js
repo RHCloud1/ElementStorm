@@ -31,11 +31,15 @@ export class LabScene extends Phaser.Scene {
     text(56, '测试 · 实验场', 34, CSS.uiAccent, true);
     text(96, this.gs.lab ? '不扣能量、不发奖励、不影响进度和存档' : '进入时会先保存当前这一局，之后可以在主菜单继续', 20, CSS.uiDim);
     let y = 170;
+    const row = LAB_SCENE_IDS.filter((id) => LAB_SCENES[id].row);
     for (const id of LAB_SCENE_IDS) {
       const d = LAB_SCENES[id];
+      if (d.row) continue;
       this.btn(cx, y, 640, 74, d.name, this.sel.scene === id, () => { this.sel.scene = id; }, d.desc);
       y += 86;
     }
+    row.forEach((id, i) => this.btn(cx + (i - (row.length - 1) / 2) * 216, y, 208, 74, LAB_SCENES[id].name, this.sel.scene === id, () => { this.sel.scene = id; }, LAB_SCENES[id].desc)); // 新怪三场并成一排
+    y += 86;
     y += 6;
     this.btn(cx - 163, y, 314, 60, `种子 ${this.sel.seed}`, false, () => { this.sel.seed = LAB_SEED; this.msg = '已恢复默认种子'; });
     this.btn(cx + 163, y, 314, 60, '换一个种子', false, () => { this.sel.seed = newSeed(); });

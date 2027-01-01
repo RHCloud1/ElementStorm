@@ -430,6 +430,14 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
+### 6.21 九系猎场第一批（试验 `foes`，分支 `feat/foe-families`）
+
+- 怪在 `config/enemies.js`（flea / rhino / skate，带 `trial: 'foes'`，没打开时图鉴里不列），什么时候来、来几只在 `config/foes.js`，动作、排队、姿势在 `systems/foes.js`（ES-FOE-01），测试 `check-foes.mjs`，九种元素对照 `measure-foes.mjs`（不在全套里）。
+- 角锤犀还是 `charger`（多了 lock / pant / stuck），所以原来管冲刺的规则（土截停、主动冰、主动风、免疫推拉）都直接有效；`bState` 3 = 喘气，4 = 卡角。
+- `e.high` = 高飞：**贴地的伤害要跳过它**。现在跳过的有震地、地脊、岩刺、岩柱、泥浪、毒沼、陨石坑、风留下的痕迹；新写贴地技能时照着加 `|| e.high`。
+- 占位图由 `tools/art/sprites.py` 生成，动作只用缩放、旋转、抬高摆；正式分件原画等 Codex。
+- 实验场（技能面板右上「实验场」）有三场，不用开试验。
+
 ### 6.20 主线元素领域（Codex 写，T-156 审核；分支 `feat/domain-review`）
 
 规则 `systems/campaign-domain.js`、`domain-rules.js`、`domain-mods.js`，借旧风暴的 `Storm` 壳子（`gs.storm.domain` = 现在是领域）。试验开关 `domain` 和 `storm` 互斥（`config/trials.js` 的 `not`）。测试 `check-domain.mjs`，性能 `perf-domain.mjs`（不在全套里）。续局数据在快照 `storm` 里，`def.load(a, s, player)` 的参数别写反。
