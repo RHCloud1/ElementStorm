@@ -18,7 +18,7 @@ const prep = (o) => page.evaluate(async ({ stage, kind, wins = 0, runes, day = 0
   const { Save } = await import('./src/systems/save.js'), { Energy } = await import('./src/systems/energy.js'), d = Save.data;
   window.__now = new Date(2026, 11, 24 + day, 12).getTime(); Energy.clock = () => window.__now; d.energy = null; d.unlocked = 14; d.best = {};
   for (let n = 1; n <= 14; n++) if (kind !== 'first' || n !== stage) d.best[n] = { cleared: true, time: 400, kills: 1, stars: 3 };
-  if (kind === 'paid') Energy.useFree(stage);
+  if (kind !== 'free') Energy.useFree(stage); // 免费的排在首通前面：今天的用掉了才是单独的首通
   d.runes = runes || { list: [], on: [], next: 1, seen: 0 }; d.hunt = { el: 'thunder', wins: { thunder: wins, 'thunder+': wins }, got: {} }; d.shards = {};
 }, o);
 // 打一局再结算。mess：中间乱来多少（推进几秒、打死几只、多抽几次战斗随机）；back：退出续局几次；u：定向的运气
