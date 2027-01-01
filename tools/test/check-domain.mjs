@@ -6,7 +6,7 @@
 //   save    展开到一半、等再临的时候存了再读：元素、剩余时间、是第几段都对得上；选择弹着的时候存，读回来还会再问
 //   harm    领域的伤害记在「风暴 ·」名下，自己不触发自己；结束后不留监听；死了收掉；对象池换了怪不串
 //   event   「风暴裂隙」守住真的充满；每日 / 无尽 / 训练场还是老样子
-//   run     机器人整局不报错、真的放得出来、同种子两遍一样；怪潮里每一步耗时和不开时比
+//   整局的机器人在 check-domain-runs.mjs（2027-01-01 拆出去，和这里分组同时跑）
 // 用法（CI：tools/test/ci.sh）：node check-domain.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），截图 domain-*.png
 /**
  * @module M10
@@ -14,15 +14,13 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends systems/campaign-domain.js, systems/domain-rules.js, systems/domain-mods.js, config/trials.js, tools/test/lib/sandbox.js, tools/test/lib/run-bot.js
+ * @depends systems/campaign-domain.js, systems/domain-rules.js, systems/domain-mods.js, config/trials.js, tools/test/lib/sandbox.js
  * @verify 本文件
  * @evidence pending
  * @completed pending
  */
-import { chromium } from 'playwright';
 import { sandbox } from './lib/sandbox.js';
-import { playRun } from './lib/run-bot.js';
-const S = await sandbox(process.argv), { page, A } = S, R = {}, url = process.argv[2] || 'http://127.0.0.1:8080/';
+const S = await sandbox(process.argv), { page, A } = S, R = {};
 const ELS = ['fire', 'water', 'wind', 'thunder', 'ice', 'poison', 'void', 'light', 'earth'];
 const open = async (trials, data = { stage: 1, main: 'laser' }) => {
   await S.start(trials, data);
@@ -137,14 +135,5 @@ try {
     await page.evaluate(([el, sub]) => { const { T } = window; T.p.invuln = 1e9; T.set(el, sub, 'long', 2); T.ring(26, 210); T.S.charge = 100; T.g.scene.resume(); }, [el, sub]);
     await page.waitForFunction(() => window.T.S.act && window.T.S.act.s.t > 2.5, null, { timeout: 90000 }); await page.evaluate(() => { window.T.g.scene.pause(); }); await S.shot(`domain-${el}`, 300);
   }
-} catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
-// ---- 整局 ----
-try {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const runs = await Promise.all([['开', ['domain'], 1], ['开二', ['domain'], 1], ['关', [], 1], ['第 4 关', ['domain'], 4], ['加泥石流', ['domain', 'mud', 'events', 'gulp'], 2]].map(async ([n, trials, stage]) => [n, await playRun(browser, url, { stage, main: 'flame', seed: 5, trials, limit: 260, grow: stage > 1 ? 8 : 0, render: true, mortal: false })]));
-  await browser.close();
-  R.runs = Object.fromEntries(runs.map(([n, r]) => [n, { sec: r.time, level: r.level, starts: r.stats.storm && r.stats.storm.starts.map((x) => `${x.t}${x.el}`), logic: r.logic, errors: r.errors.slice(0, 2) }]));
-  for (const [n, r] of runs) A(r.errors.length === 0 && (n === '关' || (r.stats.storm && r.stats.storm.starts.length >= (n.startsWith('开') ? 1 : 2))), `${n} ${JSON.stringify(R.runs[n])}`);
-  A(runs[0][1].digest.join('\n') === runs[1][1].digest.join('\n'), '同种子两遍不一样');
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);

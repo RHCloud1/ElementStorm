@@ -434,6 +434,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 规则 `systems/campaign-domain.js`、`domain-rules.js`、`domain-mods.js`，借旧风暴的 `Storm` 壳子（`gs.storm.domain` = 现在是领域）。试验开关 `domain` 和 `storm` 互斥（`config/trials.js` 的 `not`）。测试 `check-domain.mjs`，性能 `perf-domain.mjs`（不在全套里）。续局数据在快照 `storm` 里，`def.load(a, s, player)` 的参数别写反。
 
+整局机器人在 `check-domain-runs.mjs`，从 `check-domain` 拆出来（2027-01-01）。领域的满屏画每步都重画，五局一起要四十多分钟，会把 CI 整组拖过 60 分钟；`run-bot.js` 的 `thin: 10` 让它隔 10 步画一次，只省时间、不影响对局，量耗时和截图前的几步照画。别的整局测试开领域时也该带上。
+
 首关第一次提前（T-164，分支 `feat/domain-first`）：`DEBUT` 只在第 1 关没通过、这局还没放过时生效，状态是 `gs.storm.d.debut`，跟着存档走。领域自己打死的怪（来源以「风暴 · 」开头）不给充能。机器人加了 `@debut=0`（关掉提前，用来前后对照）和 `first.domainPick / domainFull / domainOpen / domainHit`。测试 `check-domain-own`；手动量耗时用 `perf-domain-foes`、`perf-domain-canvas`：要走整个场景（`game.scene.update`），只推 `g.step` 时粒子和动画不走，会越量越慢；领域画布每步都重画，量之前先空画一帧清掉积压。
 
 ### 6.19 元素圣器、昵称头像（分支 `feat/regalia`、`feat/profile`）

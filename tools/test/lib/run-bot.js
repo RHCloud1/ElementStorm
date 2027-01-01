@@ -21,7 +21,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   els    只学这几个技能（id 数组；不给 = 像会玩的人那样随便学、能融合就融合、能觉醒就觉醒），[] = 纯系（只有起始技能）
  *   trials 打开哪些试验（config/trials.js 的 id 数组）  grow 每个元素研修几级（0 = 白板号）  character 角色
  *   limit  最多打多少秒（不给 = 关底时间 + 180）  record 记不记  render 量不量渲染帧  shots 哪几秒截图  mortal false = 打不死（只看节奏）
- *   solo   独立无尽
+ *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 } });
@@ -143,6 +143,10 @@ async function start(o) {
     pop('event', { id: 'domain', pick: [d.main, d.sub, d.trait][k] });
     mark('domainPick');
   };
+  if (gs.storm && gs.storm.domain && o.thin) { // 每步重画一张满屏大图，五局一起跑要四十多分钟（2027-01-01）；量渲染、截图前的几步不省
+    const S = gs.storm, paint = S.draw.bind(S), soon = (at) => at !== undefined && run.time > at - 0.2;
+    S.draw = (ports) => { if (R.frames % o.thin === 0 || soon(R.nextDigest) || soon((o.shots || [])[0])) paint(ports); };
+  }
   // 第一次：选到主领域、能量充满、真的展开、展开以后真的打到怪；之后只数次数
   if (gs.storm && gs.storm.domain) {
     const S = gs.storm, up = S.update.bind(S), go = S.launch.bind(S);
