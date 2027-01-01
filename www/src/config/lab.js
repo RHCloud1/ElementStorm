@@ -29,6 +29,9 @@ export const LAB_SCENES = {
   fluff: { name: '霜绒群', stage: 1, row: true, desc: '三列四排，前排带壳', wave: () => Array.from({ length: 12 }, (_, i) => ({ type: 'fluff', x: ((i % 3) - 1) * 46, y: -240 - Math.floor(i / 3) * 46, hpMul: 6, file: i % 3 })) },
   stove: { name: '炭炉兽', stage: 1, row: true, desc: '两只，从两边来', wave: () => [{ type: 'stove', x: -260, y: -220, hpMul: 6 }, { type: 'stove', x: 280, y: 160, hpMul: 6 }] },
   needler: { name: '棘针射手', stage: 1, row: true, desc: '三只，隔开站', wave: () => ring('needler', 3, 330, { hpMul: 6 }, 0.9) },
+  carrier: { name: '运兵虫', stage: 1, row: true, desc: '两只，走近放幼虫', wave: () => [{ type: 'carrier', x: -280, y: -160, hpMul: 6 }, { type: 'carrier', x: 300, y: 120, hpMul: 6 }] },
+  priest: { name: '缝魂祭司', stage: 1, row: true, desc: '一只，带十只史莱姆', wave: () => [{ type: 'priest', x: 0, y: -340, hpMul: 6 }, ...ring('slime', 10, 230)] },
+  stalker: { name: '围猎石傀', stage: 1, row: true, desc: '三只，三面围', wave: () => ring('stalker', 3, 330, { hpMul: 6, team: true }, 0.5) },
   skate: { name: '剪翼鳐', stage: 1, row: true, desc: '四只在天上绕', wave: () => ring('skate', 4, 330, { hpMul: 6 }, 0.6) },
 };
 export const LAB_SCENE_IDS = Object.keys(LAB_SCENES);

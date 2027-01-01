@@ -24,7 +24,7 @@ export class CampaignDomain extends Storm{
     this.times=[.15,.45,.70].map(k=>Math.round(gs.stage.duration*k));
     this.oldKills=gs.run.kills;this.oldReacts=0;
     this.own=0; // 这一小段里领域自己（含收场后残留的持续伤害）打死的：不给下一次充能（T-165）
-    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
+    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(e.free||String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
     gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
   }
   note(){}

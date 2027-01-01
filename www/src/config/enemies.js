@@ -190,6 +190,33 @@ export const ENEMIES = {
     tenacity: 20, knockbackResist: 0.1, eye: HEX.eyeBlood,
     behavior: { type: 'needler', pose: 'needler', keep: 310, range: 480, every: 3.6, windup: 0.75, needles: [-0.17, 0.17, 0], gap: 0.24, needle: true, speed: 330, damage: 8, radius: 8, color: HEX.hp, core: 0xffffff },
   },
+  // ---- 九系猎场第三批（毒、光、暗）----
+  // 毒：铆壳运兵虫——金属壳（怕酸抗电），慢慢走近，开舱放幼虫；锈住就放不出来
+  carrier: {
+    name: '运兵虫', texture: 'carrier', trial: 'foes', material: 'metal',
+    hp: 520, speed: 48, damage: 12, radius: 29, xp: 34,
+    tenacity: 40, knockbackResist: 0.6, eye: HEX.eyeToxic,
+    behavior: { type: 'carrier', pose: 'carrier', range: 330, every: 4.4, open: 0.7, shut: 0.9, jam: 1.6, brood: 4, rounds: 3 },
+  },
+  larva: {
+    name: '铆壳幼虫', texture: 'larva', trial: 'foes',
+    hp: 26, speed: 128, damage: 4, radius: 11, xp: 0, // 放出来的，不给经验、金币、充能
+    knockbackResist: 0, eye: HEX.eyeToxic, anim: 'squash',
+  },
+  // 光：缝魂祭司——躲在后面，举杖把刚倒下的一只怪拉起来；光照几下就断，别的技能要多打一点
+  priest: {
+    name: '缝魂祭司', texture: 'priest', trial: 'foes',
+    hp: 420, speed: 76, damage: 9, radius: 22, xp: 30,
+    tenacity: 20, knockbackResist: 0.2, eye: HEX.eyeVoid,
+    behavior: { type: 'priest', pose: 'priest', keep: 330, every: 4, cast: 1.5, rest: 1.6, reach: 320, fresh: 6, lit: 3, crack: 0.12, hp: 0.5, most: 6 },
+  },
+  // 暗：围猎石傀——三只从三个方向围上来，站开了才一起合拢；被拉到一堆就散
+  stalker: {
+    name: '围猎石傀', texture: 'stalker', trial: 'foes',
+    hp: 330, speed: 74, damage: 13, radius: 25, xp: 22,
+    tenacity: 20, knockbackResist: 0.3, eye: HEX.voidRim,
+    behavior: { type: 'stalker', pose: 'stalker', ring: 235, near: 340, apart: 60, clump: 120, ready: 0.9, close: 1.5, rush: 2.3, rest: 2.6, lost: 1.2 },
+  },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
   // 12-14（设计指导 v2 D10，用户同意）：Boss 不能接近免疫任何元素，抗性下限 BOSS_RESIST_FLOOR = 0.5（combat.damage 里也兜底），

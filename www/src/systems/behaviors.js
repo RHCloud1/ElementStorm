@@ -337,7 +337,7 @@ export class Behaviors {
         g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
         g.strokeCircle(e.x, e.y, b.radius * k);
       } else if (b.type === 'swooper') drawLanding(g, e, b);
-      else if (b.type === 'stove' || b.type === 'needler') drawAim(g, e, b);
+      else if (b.type === 'stove' || b.type === 'needler' || b.type === 'priest' || b.type === 'stalker') drawAim(g, e, b);
       else if (b.type === 'blink') {
         if (e.bState === 1) { // 要落在哪：一圈光，外圈越收越紧，合上的时候怪就到了
           const k = 1 - Math.max(0, e.bT) / LIGHT_HOLD.warn;

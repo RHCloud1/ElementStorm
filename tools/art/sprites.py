@@ -832,6 +832,86 @@ def needler():
     return c
 
 
+def carrier():
+    """铆壳运兵虫（九系猎场 · 毒，占位图）：长圆的铁壳，一排铆钉，肚子上一道发绿光的舱门，六条短腿"""
+    w, h = 100, 64
+    c = Canvas(w, h)
+    tox, steel = rgb('eyeToxic'), (0.56, 0.62, 0.72)
+
+    def body_at(dx, dy):
+        shell = union(ellipse(44 + dx, 30 + dy, 38, 21), ellipse(36 + dx, 26 + dy, 26, 19))
+        head = union(ellipse(82 + dx, 36 + dy, 11, 10), capsule(88 + dx, 29 + dy, 97 + dx, 20 + dy, 1.8))
+        legs = union(*[capsule(x + dx, 46 + dy, x + k + dx, 58 + dy, 3.4) for x, k in ((18, -4), (32, -2), (46, 0), (60, 2), (72, 4))])
+        return union(shell, head, legs)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), steel, 0.14), mix(rgb('enemyRim'), steel, 0.7), offset=2.3)
+    c.fill(subtract(ellipse(44, 30, 31, 16), ellipse(44, 33, 31, 16)), steel, alpha=0.55, mode='atop')
+    for x, y in ((18, 23), (30, 16), (44, 14), (58, 17), (70, 24)):
+        c.fill(circle(x, y, 2.0), steel, alpha=0.95, mode='atop')
+    hatch = _glowing(w, h, lambda g: (g.fill(ellipse(42, 38, 15, 5), tox, alpha=0.75), g.fill(capsule(30, 38, 54, 38, 0.9), WHITE, alpha=0.7)), 4, 1.3)
+    c.draw(hatch, 0, 0)
+    _eyes(c, w, h, [(85, 34, 0.1)], tox, r=(2.4, 2.2))
+    return c
+
+
+def larva():
+    """铆壳幼虫（占位图）：三节小虫，头上一点绿光"""
+    w, h = 34, 24
+    c = Canvas(w, h)
+    tox = rgb('eyeToxic')
+
+    def body_at(dx, dy):
+        return union(ellipse(8 + dx, 14 + dy, 6, 5), ellipse(16 + dx, 12 + dy, 7, 6.5), ellipse(25 + dx, 12 + dy, 7, 6.5),
+                     *[capsule(x + dx, 17 + dy, x + dx, 21 + dy, 1.2) for x in (9, 16, 24)])
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), tox, 0.16), mix(rgb('enemyRim'), tox, 0.55), offset=1.5)
+    _eyes(c, w, h, [(27, 11, 0)], tox, r=(2.0, 2.0))
+    return c
+
+
+def priest():
+    """缝魂祭司（九系猎场 · 光，占位图）：拖地长袍、尖兜帽，身前一根带灯的长杖；紫眼、品红灯火"""
+    w, h = 66, 84
+    c = Canvas(w, h)
+    soul, rim2 = rgb('eyeVoid'), rgb('voidRim')
+
+    def body_at(dx, dy):
+        robe = polygon([(30 + dx, 22 + dy), (44 + dx, 44 + dy), (50 + dx, 79 + dy), (40 + dx, 75 + dy), (30 + dx, 81 + dy), (20 + dx, 75 + dy), (9 + dx, 79 + dy), (16 + dx, 44 + dy)])
+        hood = union(ellipse(30 + dx, 22 + dy, 12, 13), polygon([(20 + dx, 17 + dy), (25 + dx, 2 + dy), (38 + dx, 13 + dy)]))
+        arm = capsule(36 + dx, 40 + dy, 53 + dx, 36 + dy, 3.4)
+        staff = union(capsule(54 + dx, 14 + dy, 54 + dx, 80 + dy, 1.8), capsule(54 + dx, 14 + dy, 46 + dx, 8 + dy, 1.6), capsule(54 + dx, 14 + dy, 62 + dx, 8 + dy, 1.6))
+        return union(robe, hood, arm, staff)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), soul, 0.14), mix(rgb('enemyRim'), soul, 0.55), offset=2.0)
+    lamp = _glowing(w, h, lambda g: (g.fill(circle(54, 8, 4.4), rim2, alpha=0.9), g.fill(circle(54, 8, 1.8), WHITE),
+                                     g.fill(capsule(30, 46, 30, 70, 0.9), soul, alpha=0.6)), 4.5, 1.5)
+    c.draw(lamp, 0, 0)
+    _eyes(c, w, h, [(29, 23, 0.1), (37, 23, -0.1)], soul, r=(2.0, 2.4))
+    return c
+
+
+def stalker():
+    """围猎石傀（九系猎场 · 暗，占位图）：几块大石头拼成的宽肩傀儡，两只拳头垂到地上，石缝里透品红光"""
+    w, h = 84, 76
+    c = Canvas(w, h)
+    rim2, stone = rgb('voidRim'), (0.50, 0.47, 0.62)
+
+    def body_at(dx, dy):
+        torso = polygon([(22 + dx, 24 + dy), (38 + dx, 14 + dy), (58 + dx, 20 + dy), (64 + dx, 38 + dy), (54 + dx, 56 + dy), (30 + dx, 56 + dy), (20 + dx, 40 + dy)])
+        head = polygon([(44 + dx, 8 + dy), (58 + dx, 6 + dy), (64 + dx, 16 + dy), (56 + dx, 24 + dy), (43 + dx, 20 + dy)])
+        fists = union(polygon([(4 + dx, 42 + dy), (16 + dx, 38 + dy), (22 + dx, 50 + dy), (16 + dx, 64 + dy), (4 + dx, 60 + dy)]),
+                      polygon([(64 + dx, 44 + dy), (77 + dx, 42 + dy), (81 + dx, 56 + dy), (74 + dx, 66 + dy), (62 + dx, 60 + dy)]))
+        arms = union(capsule(24 + dx, 28 + dy, 13 + dx, 46 + dy, 5), capsule(60 + dx, 28 + dy, 71 + dx, 48 + dy, 5))
+        legs = union(capsule(34 + dx, 54 + dy, 32 + dx, 69 + dy, 5.5), capsule(50 + dx, 54 + dy, 53 + dx, 69 + dy, 5.5))
+        return union(torso, head, fists, arms, legs)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), stone, 0.2), mix(rgb('enemyRim'), stone, 0.72), offset=2.4)
+    cracks = _glowing(w, h, lambda g: [g.fill(capsule(*p, 1.0), rim2, alpha=0.85) for p in ((34, 24, 42, 36), (42, 36, 36, 48), (42, 36, 54, 42), (10, 48, 15, 55), (70, 50, 74, 57))], 3, 1.3)
+    c.draw(cracks, 0, 0)
+    _eyes(c, w, h, [(56, 14, 0.15)], rim2, r=(2.8, 1.9))
+    return c
+
+
 def glow(size=128):
     """柔和光晕：ADD 叠加用"""
     c = Canvas(size, size)

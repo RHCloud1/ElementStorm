@@ -1,5 +1,6 @@
 // 九系猎场：跳露虫（蹦着走折线）、角锤犀（锁线直冲，被土截停就卡角）、剪翼鳐（高飞 → 俯冲 → 落地）；
-//   第二批 霜绒（三列，前排的壳替后面挡）、炭炉兽（蓄热喷火星，水浇灭）、棘针射手（画线、错开射三针）。数在 config/foes.js 和 enemies.js。
+//   第二批 霜绒（三列，前排的壳替后面挡）、炭炉兽（蓄热喷火星，水浇灭）、棘针射手（画线、错开射三针）；
+//   第三批 运兵虫（开舱放幼虫，锈住就卡）、缝魂祭司（牵线拉起倒下的怪，光能断）、围猎石傀（三面合围，拉到一堆就散）。数在 config/foes.js 和 enemies.js。
 /**
  * @module M05
  * @feature ES-FOE-01
@@ -12,7 +13,7 @@
  * @evidence pending
  * @completed pending
  */
-import { FOES, SKY, RIDGE, STUCK_MUL, SHELL, DOUSE } from '../config/foes.js';
+import { FOES, SKY, RIDGE, STUCK_MUL, SHELL, DOUSE, HATCH_MUL } from '../config/foes.js';
 import { ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { DEPTH, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -40,7 +41,11 @@ export function foeInit(e) {
   e.leadNo = 0;
   e.heat = 0;      // 炭炉兽烧到几成
   e.cold = 0;      // 炭炉兽被浇灭还剩几秒
-  e.shotN = 0;     // 棘针射手这一轮射到第几根
+  e.shotN = 0;     // 棘针射手这一轮射到第几根；运兵虫放了几回；祭司拉起过几只
+  e.free = false;  // 放出来的、拉起来的：不给经验、金币、碎片、充能
+  e.team = null;   // 围猎石傀：一起来的三只共用一份
+  e.hp0 = 0;       // 祭司举杖时还有多少血
+  e.litN = 0;      // 祭司这一次举杖被光照了几下
   const t = e.def.behavior && e.def.behavior.type;
   if (t === 'hopper') e.bT = rand() * 0.3;
   if (t === 'swooper') { e.alt = 1; e.high = true; e.harmlessT = 0.1; e.bT = 1.2 + rand() * 1.2; }
@@ -128,6 +133,73 @@ export const FOE_MOVES = {
     if (rand() < 0.4) e.bSide = -e.bSide;
   },
 
+  // 运兵虫：0 走近 → 1 开舱 → 放一窝 → 3 合舱；锈着的时候开不了 → 4 卡住
+  carrier(B, e, b, dt, dx, dy, d, cc, mv) {
+    if (e.bState !== 0) mv.s = 0;
+    if (cc) return;
+    e.bT -= dt;
+    if (e.bT > 0) return;
+    if (e.bState === 0) {
+      if (d > b.range || e.shotN >= b.rounds || B.hush > 0) return;
+      e.bState = 1;
+      e.bT = b.open;
+    } else if (e.bState === 1) {
+      e.shotN++;
+      const stuck = e.rustT > 0;
+      e.bState = stuck ? 4 : 3;
+      e.bT = stuck ? b.jam : b.shut;
+      if (B.onBrood) B.onBrood(e, b, stuck);
+    } else { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); }
+  },
+
+  // 缝魂祭司：0 躲远点走 → 1 举杖牵线（落点在 bX、bY）→ 拉起来 / 断线 → 3 歇着
+  priest(B, e, b, dt, dx, dy, d, cc, mv) {
+    if (e.bState === 0) {
+      if (d > b.keep + 40) mv.s = 1;
+      else if (d < b.keep - 40) mv.s = -0.9;
+      else { mv.x = (-dy / d) * e.bSide; mv.y = (dx / d) * e.bSide; mv.s = 0.5; }
+      if (cc || B.hush > 0 || e.shotN >= b.most) return;
+      e.bT -= dt;
+      const body = e.bT <= 0 && B.onBody ? B.onBody(e, b) : null; // 近处有刚倒下的才举杖
+      if (!body) return;
+      e.bState = 1;
+      e.bT = b.cast;
+      e.bX = body.x;
+      e.bY = body.y;
+      e.body = body.type;
+      e.hp0 = e.hp;
+      e.litN = 0;
+      return;
+    }
+    mv.s = 0;
+    if (e.bState === 1) {
+      e.spotT = 0.1; // 光束优先照它
+      B._tele.push(e);
+      if (e.litN >= b.lit || e.hp0 - e.hp >= e.maxHp * b.crack) { e.bState = 3; e.bT = b.rest; e.spotT = 0; B.onSewn(e, b, false); return; }
+    }
+    if (cc) return;
+    e.bT -= dt;
+    if (e.bT > 0) return;
+    if (e.bState === 1) { e.shotN++; e.spotT = 0; B.onSewn(e, b, true); e.bState = 3; e.bT = b.rest * 0.6; } else { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); }
+  },
+
+  // 围猎石傀：三只共用 team（st 0 各走各的方向围过来 → 1 站开了，停住示意 → 2 一起合拢 → 3 歇着）。一只都不落单地算
+  stalker(B, e, b, dt, dx, dy, d, cc, mv) {
+    const team = e.team;
+    if (!team) return; // 单独放出来的：就是追
+    const live = team.list.filter(([x, no]) => !x.dead && x.serial === no).map(([x]) => x);
+    if (live[0] === e) hunt(B, team, live, b, dt);
+    if (live.length < 2) return;
+    const st = team.st;
+    if (st === 1) { mv.s = 0; B._tele.push(e); return; }
+    if (st === 2) { mv.s = b.rush; return; }
+    if (st === 3) { mv.s = 0.35; return; }
+    const tx = B.player.x + Math.cos(e.bX) * b.ring - e.x, ty = B.player.y + Math.sin(e.bX) * b.ring - e.y, r = Math.hypot(tx, ty) || 1; // 往自己那一边走
+    mv.x = tx / r;
+    mv.y = ty / r;
+    mv.s = r < 24 ? 0.2 : 1.7;
+  },
+
   // 0 在天上绕 → 1 收翅、落点画出来 → 2 扑下来 → 3 趴在地上 → 0；4 = 被风吹得掉下来
   swooper(B, e, b, dt, dx, dy, d, cc, mv) {
     if (cc) { // 冻住、震晕、卷起来：掉到地上，松开以后还要趴一会儿
@@ -182,6 +254,40 @@ export function drawLanding(g, e, b) {
   if (k < 1) g.strokeCircle(e.bX, e.bY, r * (2.2 - 1.2 * k));
 }
 
+// 石傀站没站开：离主角都不远，从主角看过去彼此隔得开，也没有挨在一起
+function spread(B, live, b) {
+  const p = B.player;
+  for (let i = 0; i < live.length; i++) {
+    const x = live[i];
+    if (x.pin || (x.x - p.x) ** 2 + (x.y - p.y) ** 2 > b.near ** 2) return false;
+    for (let j = 0; j < i; j++) {
+      const y = live[j], a = Math.atan2(x.y - p.y, x.x - p.x) - Math.atan2(y.y - p.y, y.x - p.x);
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < (b.apart * Math.PI) / 180 || (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2) return false;
+    }
+  }
+  return true;
+}
+
+function hunt(B, team, live, b, dt) {
+  const p = B.player;
+  if (live.length < 2) { team.st = 0; return; }
+  team.t -= dt;
+  if (team.st === 1) { // 示意的时候被拉开、拉到一堆：散了
+    const pulled = live.some((x) => x.pin) || live.some((x, i) => live.some((y, j) => j < i && (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2));
+    if (pulled) { team.st = 3; team.t = b.rest; team.lost = true; B.stats.scattered = (B.stats.scattered || 0) + 1; B.combat.showReaction(live[0], { name: '合围散了', css: '#e0a8ff' }); return; }
+    if (team.t <= 0) { team.st = 2; team.t = b.close; B.stats.closes = (B.stats.closes || 0) + 1; }
+  } else if (team.st === 2) {
+    if (team.t <= 0 || live.some((x) => x.pin)) { team.lost = live.some((x) => x.pin); team.st = 3; team.t = b.rest; }
+  } else if (team.st === 3) {
+    if (team.t <= 0) { // 歇完重新分方向：离谁近就去哪边
+      team.st = 0; team.t = 0; team.lost = false;
+      const a = Math.atan2(live[0].y - p.y, live[0].x - p.x), order = live.slice(1).sort((x, y) => turn(x, p, a) - turn(y, p, a));
+      [live[0], ...order].forEach((x, i) => { x.bX = a + (i * Math.PI * 2) / live.length; });
+    }
+  } else if (!(B.hush > 0) && spread(B, live, b)) { team.st = 1; team.t = b.ready; }
+}
+const turn = (x, p, a) => { const k = Math.atan2(x.y - p.y, x.x - p.x) - a; return (k + Math.PI * 4) % (Math.PI * 2); };
+
 // 炭炉兽要喷的那一扇、棘针射手要射的线（behaviors.update 画预警时调用）
 export function drawAim(g, e, b) {
   const a = Math.atan2(e.bY, e.bX);
@@ -189,6 +295,18 @@ export function drawAim(g, e, b) {
     const k = 1 - Math.max(0, e.bT) / b.windup, half = b.spread / 2 + 0.06, r = 300;
     g.fillStyle(HEX.fire, 0.06 + 0.14 * k).slice(e.x, e.y, r, a - half, a + half).fillPath();
     g.lineStyle(2, HEX.fireCore, 0.35 + 0.45 * k).slice(e.x, e.y, r * k, a - half, a + half).strokePath();
+    return;
+  }
+  if (b.type === 'priest') { // 牵线，和要站起来的地方
+    const k = 1 - Math.max(0, e.bT) / b.cast, mx = (e.x + e.bX) / 2, my = (e.y + e.bY) / 2 - 24;
+    g.lineStyle(3, HEX.voidEl, 0.4 + 0.5 * k).beginPath().moveTo(e.x, e.y - e.radius).lineTo(mx, my).lineTo(e.bX, e.bY).strokePath();
+    g.fillStyle(HEX.voidEl, 0.15 + 0.25 * k).fillCircle(e.bX, e.bY, 20).lineStyle(2, HEX.voidRim, 0.5 + 0.4 * k).strokeCircle(e.bX, e.bY, 20 + 22 * (1 - k));
+    return;
+  }
+  if (b.type === 'stalker') { // 从哪边压过来：三道宽带，中间的空档就是出路
+    const p = e.team, t = 1 - Math.max(0, p.t) / b.ready, r = Math.hypot(p.px - e.x, p.py - e.y) || 1, x = (p.px - e.x) / r, y = (p.py - e.y) / r;
+    g.lineStyle(e.radius * 1.5, HEX.hp, 0.1 + 0.16 * t).lineBetween(e.x, e.y, e.x + x * r, e.y + y * r);
+    g.lineStyle(2, HEX.hp, 0.5 + 0.4 * t).lineBetween(e.x, e.y, e.x + x * r * t, e.y + y * r * t);
     return;
   }
   const k = e.bState === 1 ? 1 - Math.max(0, e.bT) / b.windup : 1;
@@ -206,7 +324,8 @@ export class Foes {
     this.later = [];      // 晚一点到的那一路 [还差几秒, 做什么]
     this.told = new Set();
     this.ridgeT = 0;      // 地脊还要几秒
-    this.stats = { groups: [], falls: 0, ridges: 0, melts: 0, cracks: 0, douses: 0 };
+    this.stats = { groups: [], falls: 0, ridges: 0, melts: 0, cracks: 0, douses: 0, broods: 0, jams: 0, raised: 0, cut: 0 };
+    this.bodies = [];     // 刚倒下的怪 { x, y, type, t }，缝魂祭司用
     this.g = null;
     gs.behaviors.onFoe = () => this.wake(); // 第一只这样的怪出来时才开始听、开始画
   }
@@ -216,6 +335,8 @@ export class Foes {
     gs.behaviors.onFoe = null;
     this.g = gs.add.graphics().setDepth(DEPTH.shadow);
     gs.combat.bus.on('hit', (ev) => this.hit(ev));
+    gs.combat.onKill((e) => { if (e.boss || e.elite || e.free || e.typeId === 'priest') return; if (this.bodies.length >= 16) this.bodies.shift(); this.bodies.push({ x: e.x, y: e.y, type: e.typeId, t: gs.run.time }); });
+    Object.assign(gs.behaviors, { onBrood: (...a) => this.brood(...a), onBody: (...a) => this.body(...a), onSewn: (...a) => this.sewn(...a) });
   }
 
   // 风打中天上的：推得更远，连着两下就掉下来
@@ -224,6 +345,7 @@ export class Foes {
     if (e.boss) return;
     if (type === 'column') { if (e.shell > 0 && e.openUp < 1) this.chip(e, amount * (w && w.hasElement && w.hasElement('fire') ? SHELL.fire : 1)); return; }
     if (type === 'stove') { if (w && w.hasElement && w.hasElement('water')) this.douse(e); return; }
+    if (type === 'priest') { if (e.bState === 1 && w && w.hasElement && w.hasElement('light')) e.litN++; return; }
     if (type !== 'swooper') return;
     const wind = w && w.hasElement && w.hasElement('wind'), base = e.elite ? Math.max(0.5, e.def.knockbackResist) : e.def.knockbackResist;
     e.kbResist = e.high && wind ? 1 - (1 - base) * SKY.push : base;
@@ -239,6 +361,39 @@ export class Foes {
     e.bT = e.def.behavior.stall;
     this.stats.falls++;
     this.gs.combat.showReaction(e, { name: '失速', css: '#9df5dc' });
+  }
+
+  // 放出来、拉起来的怪：不给好处
+  raise(type, x, y) {
+    const e = this.put(type, x, y, { free: true, xpValue: 0 });
+    if (e) e.harmlessT = 0.4;
+    return e;
+  }
+
+  // 运兵虫开舱：朝主角那边放一窝；锈住了就放不出来
+  brood(e, b, stuck) {
+    const { combat, player: p } = this.gs;
+    if (stuck) { this.stats.jams++; combat.showReaction(e, { name: '卡舱', css: '#b8f06a' }); return; }
+    this.stats.broods++;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    for (let i = 0; i < b.brood; i++) { const t = a + (i - (b.brood - 1) / 2) * 0.55; this.raise('larva', e.x + Math.cos(t) * (e.radius + 12), e.y + Math.sin(t) * (e.radius + 12)); }
+  }
+
+  // 祭司近处最近倒下的一只；太靠近主角的不拉（免得贴脸站起来）
+  body(e, b) {
+    const { run, player: p } = this.gs;
+    this.bodies = this.bodies.filter((q) => run.time - q.t < b.fresh);
+    let best = -1, far = b.reach ** 2;
+    this.bodies.forEach((q, i) => { const r = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (r < far && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 > 130 ** 2) { far = r; best = i; } });
+    return best < 0 ? null : this.bodies.splice(best, 1)[0];
+  }
+
+  sewn(e, b, ok) {
+    const { combat } = this.gs;
+    if (!ok) { this.stats.cut++; combat.showReaction(e, { name: '断线', css: '#ffe89a' }); combat.burst(e.bX, e.bY, HEX.voidRim, 8, 'spark', { speed: 160, life: 300, scale: 0.6 }); return; }
+    this.stats.raised++;
+    const o = this.raise(e.body, e.bX, e.bY);
+    if (o) { o.hp = o.maxHp * b.hp; combat.burst(o.x, o.y, HEX.voidEl, 8, 'ember', { speed: 90, life: 420, scale: 0.9 }); }
   }
 
   // 霜绒排队：没有前面那只 = 排头，带壳
@@ -339,6 +494,14 @@ export class Foes {
       n = F.n;
       const a2 = a + side * between(F.apart);
       for (let k = 0; k < F.n; k++) { const q = spawner.edgePoint(k ? a2 : a, SPAWN.margin + 20); this.put(type, q.x, q.y, { heat: k * 0.4 }); }
+    } else if (type === 'carrier' || type === 'priest') {
+      n = F.n;
+      const a2 = F.apart ? a + side * between(F.apart) : a;
+      for (let k = 0; k < F.n; k++) { const q = spawner.edgePoint(k ? a2 : a, SPAWN.margin + 20); this.put(type, q.x, q.y, { bT: 1 + k * 1.5, bSide: side }); }
+    } else if (type === 'stalker') { // 三面来，一只一个方向
+      n = F.n;
+      const team = { st: 0, t: 0, list: [], px: p.x, py: p.y, lost: false };
+      for (let k = 0; k < F.n; k++) { const t = a + (k * Math.PI * 2) / F.n, q = spawner.edgePoint(t, SPAWN.margin + 20), e = this.put(type, q.x, q.y, { bX: t, team }); if (e) team.list.push([e, e.serial]); }
     } else if (type === 'needler') {
       n = F.n;
       for (let k = 0; k < F.n; k++) { const q = spawner.edgePoint(a + (k - 1) * F.gap, SPAWN.margin + 20); this.put(type, q.x, q.y, { bT: 1 + k * 0.7, bSide: side }); }
@@ -397,6 +560,8 @@ export class Foes {
         if (e.bState === 4) e.harmlessT = Math.max(e.harmlessT, 0.05); // 角卡着：碰到也不伤人
       }
       if (b.type === 'column') this.guard(e, dt);
+      if (b.type === 'carrier') e.openUp = e.bState === 1 || e.bState === 3 || e.bState === 4 ? HATCH_MUL : 1;
+      if (b.type === 'stalker') { e.openUp = e.team && e.team.lost ? b.lost : 1; if (e.team && e.team.st === 0) { e.team.px = gs.player.x; e.team.py = gs.player.y; } }
       if (b.type === 'stove') {
         e.openUp = e.bState === 3 ? DOUSE.openUp : 1;
         e.kbResist = e.cold > 0 ? 1 - DOUSE.push : e.elite ? Math.max(0.5, e.def.knockbackResist) : e.def.knockbackResist;
@@ -445,6 +610,24 @@ const POSE = {
     if (e.bState === 1) return { x: 1.08 + 0.03 * Math.sin(t * 40), y: 1.1, r: -0.06 };    // 鼓起来发抖
     if (e.bState === 3) return { x: 1.08, y: 0.88 + 0.04 * Math.sin(t * 10) };            // 喷完瘪下去喘
     return { x: 1 + 0.05 * e.heat, y: 1 + 0.06 * e.heat + 0.03 * Math.sin(t * 6 + e.phase), r: e.cold > 0 ? 0.05 * Math.sin(t * 24) : 0 };
+  },
+  carrier(e, b, t) {
+    if (e.bState === 1) return { x: 1.05 + 0.02 * Math.sin(t * 30), y: 1.12 };
+    if (e.bState === 3) return { x: 1.1, y: 0.92 };
+    if (e.bState === 4) return { x: 1.04, y: 1, r: 0.06 * Math.sin(t * 34) };           // 舱门卡着直抖
+    return { x: 1, y: 1 + 0.03 * Math.sin(t * 7 + e.phase), r: 0.02 * Math.sin(t * 7 + e.phase) };
+  },
+  priest(e, b, t) {
+    if (e.bState === 1) return { x: 0.94, y: 1.12 + 0.02 * Math.sin(t * 18), up: 8 };     // 举杖，人往上提
+    if (e.bState === 3) return { x: 1.06, y: 0.9, r: 0.12 };                            // 杖头往后坠
+    return { x: 1, y: 1, up: 4 + 3 * Math.sin(t * 3 + e.phase) };
+  },
+  stalker(e, b, t) {
+    const st = e.team ? e.team.st : 0;
+    if (st === 1) return { x: 1.1, y: 0.9 + 0.02 * Math.sin(t * 26) };                   // 压低身子
+    if (st === 2) return { x: 1.08, y: 0.96, r: 0.1 };
+    if (st === 3) return { x: 1.02, y: 0.94 + 0.03 * Math.sin(t * 9) };
+    return { x: 1, y: 1 + 0.03 * Math.sin(t * 8 + e.phase), r: 0.04 * Math.sin(t * 8 + e.phase) };
   },
   needler(e, b, t) {
     if (e.bState === 1) return { x: 0.9, y: 1.1, r: -0.1 * (1 - Math.max(0, e.bT) / b.windup) }; // 往后仰

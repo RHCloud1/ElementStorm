@@ -232,7 +232,7 @@ export class GameScene extends Phaser.Scene {
     this.researchGiven = {};                // 已经发过研究经验的部分（按元素，ES-LAB-01）
     this.lastResearch = [];
     this.perf = new PerfMonitor(this);      // 性能监控（ES-PERF-03，测试版 HUD / 战报显示）
-    this.combat.onKill((e) => this.xp.drop(e.x, e.y, e.xpValue * (this.stage.xpMul || 1))); // D16 缩时补经验
+    this.combat.onKill((e) => e.free || this.xp.drop(e.x, e.y, e.xpValue * (this.stage.xpMul || 1))); // D16 缩时补经验
     this.pickups = new PickupSystem(this, this.player, this.combat, this.xp, this.run);
     this.bosses = new BossDirector({
       scene: this, enemies: this.enemies, spawner: this.spawner, combat: this.combat,
@@ -266,12 +266,13 @@ export class GameScene extends Phaser.Scene {
     this.coins.auto = this.xp.auto; // 磁环：金币也自己飞来
     this.coins.onEat = this.xp.auto && (() => this.character.stats.coins++);
     this.combat.onKill((e) => {
+      if (e.free) return; // 放出来、拉起来的怪什么都不给（ES-FOE-01）
       if (e.boss) { this.run.bossKills++; this.coins.drop(e.x, e.y, GOLD.bossValue, GOLD.bossCoins); }
       else if (e.elite && !e.extra) this.coins.drop(e.x, e.y, GOLD.eliteValue, GOLD.eliteCoins);
       else if (rand() < GOLD.dropChance) this.coins.drop(e.x, e.y, 1, 1);
     });
     this.shards = new ShardDrops(this); // 碎片掉落（ES-FARM-01）
-    this.combat.onKill((e) => Farm.onKill(this, e).forEach(([el, n]) => this.shards.drop(e.x, e.y, el, n)));
+    this.combat.onKill((e) => e.free || Farm.onKill(this, e).forEach(([el, n]) => this.shards.drop(e.x, e.y, el, n)));
     // HUD 上的按钮区域不触发摇杆
     this.inputCtl.blocker = (x, y) => {
       const hud = this.scene.get('Hud');
