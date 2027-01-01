@@ -49,11 +49,11 @@ const CSS_TEXT = `
 #es-account .faces{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 12px}
 #es-account .faces .face{padding:0}
 #es-account .faces .on{border-color:#f0cd8a;box-shadow:0 0 0 2px #f0cd8a}
-#es-account .card{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px;border:1px solid #3a4a78;border-radius:12px;background:#0a1226}
+#es-account .card{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 12px;padding:12px;border:1px solid #3a4a78;border-radius:12px;background:#0a1226}
 #es-account .card div{flex:1;min-width:0;font-size:13px;line-height:1.7;color:#a9b8d6}
 #es-account .card b{display:block;font-size:18px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #es-account .card button{flex:none;height:44px;padding:0 12px;font-size:14px;color:#ffe7a8}
-#es-account .card .uid{height:32px;padding:0 8px;margin-left:-8px;background:none;font-size:13px;font-weight:normal;color:#8fe6ff}
+#es-account .card .uid{flex:1 0 100%;height:34px;margin:-2px 0 -6px;background:none;font-size:13px;font-weight:normal;color:#8fe6ff}
 #es-account .who{font-size:16px;color:#fff;text-align:center;word-break:break-all}`;
 
 const EMAIL = '<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="邮箱" maxlength="254" required>';
@@ -75,8 +75,8 @@ const VIEWS = {
   reset: { title: '重设密码', how: 'reset', purpose: 'reset', go: '重设密码并登录', body: NOTE + EMAIL + CODE + PASS('新密码（至少 8 位）', 'new-password'), links: LINK('login', '返回登录') },
   hint: { title: '进度还没有备份', go: '注册 / 登录', body: '<p>没登录时，进度只存在这台手机上，卸载游戏或换手机就会丢。注册一个账号就能存到云端。</p>', close: '先玩再说' },
   choice: { title: '留哪份进度？', go: '就留这份', body: '<p>两份各有多少，选一份接着玩，另一份会被换掉。</p><button type="button" class="pick" data-pick="local"></button><button type="button" class="pick" data-pick="cloud"></button>', close: '先不登录' },
-  profile: { title: '昵称和头像', go: '保存', body: FACES + NICK + '<p class="free"></p>', links: '' },
-  me: { title: '账号', go: '立即同步', body: `<div class="card" hidden><span class="face"></span><div><b></b><span class="hero"></span><br><button type="button" class="uid" data-do="uid"></button></div><button type="button" data-go="profile">改资料</button></div><p class="who"></p><p class="state"></p><button type="button" class="pay" data-do="topup">充值<small>${TOPUP_NOTE}</small></button><p>退出登录后，这台设备会变成新存档；再登录就能接着玩。</p>`, links: LINK('out', '退出登录') },
+  profile: { title: '昵称和头像', go: '保存', body: FACES + NICK + '<p class="free"></p>', links: '<span></span>' },
+  me: { title: '账号', go: '立即同步', body: `<div class="card" hidden><span class="face"></span><div><b></b><span class="hero"></span></div><button type="button" data-go="profile">改资料</button><button type="button" class="uid" data-do="uid"></button></div><p class="who"></p><p class="state"></p><button type="button" class="pay" data-do="topup">充值<small>${TOPUP_NOTE}</small></button><p>退出登录后，这台设备会变成新存档；再登录就能接着玩。</p>`, links: LINK('out', '退出登录') },
 };
 
 const hhmm = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
