@@ -474,7 +474,7 @@ export class RuneScene extends Phaser.Scene {
     if (this.sealBox || this.layer || this.tidy || this.lootBox) return;
     Sound.play('pick');
     const from = (k) => Object.keys(REALMS).find((id) => REALMS[id].pool.includes(k)), list = Object.entries(LEGENDS), open = Realm.open, live = Realm.live();
-    const h = 286 + list.length * 214, { layer, cx, top } = dialogFrame(this, h, '领域传奇'), go = {};
+    const h = 244 + list.length * 214, { layer, cx, top } = dialogFrame(this, h, '领域传奇'), go = {};
     layer.add(text(this, cx, top + 106, '刻在核心上，改的是领域怎么用。一局只有一件起作用', 20, '#aebbd4').setOrigin(0.5));
     const rows = list.map(([k, L], i) => {
       const y = top + 236 + i * 214, n = Realm.got(k), on = !!live && live.d === k, id = from(k), bg = panel(this, 624, 200, n ? 0x1d3350 : 0x141b34, 1, 16).setStrokeStyle(2, n ? GOLD : 0x55618a, 0.85).setPosition(cx, y);
