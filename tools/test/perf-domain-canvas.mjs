@@ -11,7 +11,7 @@ async function cell(el, kind) {
       const { CANVAS } = await import('./src/systems/storm-celestial.js'); CANVAS.k = kind === 'half' ? 0.5 : 1;
       const { T } = window, { g, p } = T, D = g.storm, game = window.__ES, r = game.renderer, gl = r.gl, px = new Uint8Array(4); let paints = 0, size = 0;
       const make = g.textures.createCanvas.bind(g.textures); g.textures.createCanvas = (k, w, h) => { const t = make(k, w, h); if (/^storm-celestial/.test(k)) { size = w; const up = t.refresh.bind(t); t.refresh = () => { paints++; return up(); }; } return t; };
-      let clock = performance.now(); const step = () => { clock += 1000 / 60; g.snapT = 1e9; game.scene.update(clock, 1000 / 60); };
+      let clock = performance.now(); const step = () => { clock += 1000 / 60; g.snapT = 1e9; if (!g.sys.isActive()) g.sys.resume(); game.scene.update(clock, 1000 / 60); };
       const draw = () => { r.preRender(); game.scene.render(r); r.postRender(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
       game.loop.stop(); g.sys.resume(); p.invuln = 1e9; T.still(); if (T.enc) T.enc.update = () => {};
       for (let i = 0; i < 120; i++) { step(); if (i % 10 === 0) draw(); }

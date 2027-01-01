@@ -14,9 +14,10 @@ try {
       for (const q of [0.6, 2.2, 3.9, 5.2]) { const e = T.mob(Math.cos(q) * 250, Math.sin(q) * 290, { type: 'needler' }); e.bT = 2.1; }
       Object.assign(D.d, { main: el, sub: el, trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100;
       const hud = game.scene.getScene('Hud'); if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; }
-      game.loop.stop(); g.sys.resume(); let t = performance.now(); for (let i = 0; i < 84; i++) { t += 1000 / 30; g.snapT = 1e9; if (i % 4) game.scene.update(t, 1000 / 30); else game.step(t, 1000 / 30); } game.step(t + 1000 / 30, 1000 / 30);
-      return [!!D.act, g.textures.get('storm-celestial-Game').getSourceImage().width].join();
+      game.loop.stop(); g.sys.resume(); let t = performance.now(); for (let i = 0; i < 84; i++) { t += 1000 / 30; g.snapT = 1e9; if (!g.sys.isActive()) g.sys.resume(); /* 开局排着的暂停会晚一步生效 */ if (i % 4) game.scene.update(t, 1000 / 30); else game.step(t, 1000 / 30); } game.step(t + 1000 / 30, 1000 / 30);
+      return [!!D.act && g.run.time > 1, g.textures.get('storm-celestial-Game').getSourceImage().width].join();
     }, [el, k]);
+    if (R[`${el}-${k}`] !== `true,${760 * k}`) errs.push(`ASSERT: ${el} ${k} 没展开 ${R[`${el}-${k}`]}`);
     await S.shot(`half-${el}-${k === 1 ? 'full' : 'half'}`, 0);
     errs.push(...S.errs); await page.context().browser().close();
   }
