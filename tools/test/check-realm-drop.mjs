@@ -98,6 +98,16 @@ try {
   }, trials);
   R.cores = await cores(['realm']); await S.shot('realm-drop-cores', 500); R.coresOff = await cores([]); await S.shot('realm-drop-cores-off', 500);
   { const o = R.cores, q = R.coresOff; A(o.why[0] === '' && /现在是「潮汐沙漏」/.test(o.why[1]) && /换下「潮汐沙漏」/.test(o.why[2]) && /现在是/.test(o.why[3]) && o.slots.join() === '潮汐沙漏 · 起作用,永恒刻印 · 没起作用' && o.cells === 2 && /永恒刻印（一局只有一件/.test(o.detail), `核心页 ${JSON.stringify(o)}`); A(q.why.every((x) => /打开试验/.test(x)) && q.slots.every((x) => /没起作用/.test(x)) && q.slots.length === 2 && q.cells === 2 && /要打开试验/.test(q.detail), `试验关着 ${JSON.stringify(q)}`); }
+  // 领域传奇从哪来（ES-REALM-03）：没开试验没有入口；秘境没开放只写怎么开放；点「去秘境」设成目标、回主界面打开秘境面板
+  const legends = (best) => page.evaluate(async (best) => {
+    const { Save } = await import('./src/systems/save.js'), { Realm } = await import('./src/systems/realm.js'), s = window.__ES.scene.getScene('Rune'); Save.data.best = best ? { 3: { cleared: true, time: 600, kills: 1, stars: 1 } } : {}; Save.data.realm = { aim: 'hourglass', miss: { eternal: 3 }, got: { hourglass: 2 }, clears: 3, last: 0 };
+    if (!s.legendBtn) return null; s.openLegends(); return { rows: s.sealBox.rows.map((r) => [r.k, r.n, r.on, r.way].join()), go: Object.keys(s.sealBox.go).join(), aim: Realm.aim('tide') };
+  }, best);
+  R.from = [await legends(true)]; await cores(['realm']); R.from.push(await legends(false)); await S.shot('realm-drop-legends-locked', 300); await cores(['realm', 'seal', 'study']); R.from.push(await legends(true)); await S.shot('realm-drop-legends', 300);
+  { const [off, lock, on] = R.from; A(off === null && lock.go === '' && /通过第 3 关后开放/.test(lock.rows[0]) && on.go === 'hourglass,eternal' && /^hourglass,2,true,/.test(on.rows[0]) && /^eternal,0,false,.*最多赢 5 次必得/.test(on.rows[1]) && on.aim === 'hourglass', `传奇从哪来 ${JSON.stringify(R.from)}`); }
+  await page.evaluate(() => { const b = window.__ES.scene.getScene('Rune').sealBox.go.eternal; b.emit('pointerdown', { x: 0, y: 0 }); b.emit('pointerup', { x: 0, y: 0 }); });
+  await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.settingsLayer && m.realmGo && m.realmGo.active; }, null, { timeout: 15000, polling: 50 }); await S.shot('realm-drop-legends-go', 500);
+  R.went = await page.evaluate(async () => { const { Realm } = await import('./src/systems/realm.js'); return [Realm.aim('tide'), !!window.__ES.scene.isActive('Game')].join(); }); A(R.went === 'eternal,false', `去秘境 ${R.went}`);
   // ---- T-173 连着选卡 ----
   const chain = async (trials, data) => { await S.start(trials, { main: 'laser', ...data }); await wake(); return page.evaluate(() => { const { g } = window.T; return [!!g.xp.chain, !!g.xp.batch, g.run.xpNext].join(); }); };
   await bag(); R.on = [await chain(['realm'], { realm: 'tide' }), await chain(['realm', 'chain'], { stage: 2 }), await chain(['realm', 'chain'], { realm: 'tide' })];
