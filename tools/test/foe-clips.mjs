@@ -29,9 +29,9 @@ async function clip(kind, main) {
     if (T.enc) T.enc.update = () => {}; g.run.time = 60; g.weapons.owned.values().next().value.level = 3;
     for (let i = 0; i < 10; i++) { const a = i * 0.628; const e = T.mob(Math.cos(a) * 340, Math.sin(a) * 340, { hp: 60 }); e.speed = e.def.speed; e.kbResist = 0; }
     g.foes.schedule = function (dt) { for (const q of this.later.filter((x) => (x[0] -= dt) <= 0)) { this.later.splice(this.later.indexOf(q), 1); q[1](); } };
-    game.loop.stop(); g.scene.resume(); window.__t = performance.now(); let n = 0;
-    window.__frame = (k) => { for (let i = 0; i < k; i++) { if (n % 210 === 0) g.foes.send(kind); n++; window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; game.step(window.__t, 1000 / 30); } };
-    window.__frame(2);
+    game.loop.stop(); g.scene.resume(); window.__t = performance.now(); let n = -240; // 先走 8 秒，等开场的关卡标题消失
+    window.__frame = (k) => { for (let i = 0; i < k; i++) { if (n >= 0 && n % 210 === 0) g.foes.send(kind); n++; window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; game.step(window.__t, 1000 / 30); } };
+    window.__frame(240);
   }, kind);
   // 参数照 playwright 自己录像用的写（它带的 ffmpeg 是精简版，只认这几样）
   const ff = spawn(ffmpeg, ['-loglevel', 'error', '-f', 'image2pipe', '-avioflags', 'direct', '-fpsprobesize', '0', '-probesize', '32', '-analyzeduration', '0', '-c:v', 'mjpeg', '-r', String(FPS), '-i', 'pipe:0', '-y', '-an', '-r', String(FPS), '-c:v', 'vp8', '-qmin', '0', '-qmax', '40', '-crf', '10', '-deadline', 'realtime', '-speed', '8', '-b:v', '1500k', '-threads', '1', file]);
