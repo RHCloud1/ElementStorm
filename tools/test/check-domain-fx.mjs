@@ -1,8 +1,8 @@
-// 低特效档的领域背景画布长宽各减半（T-180，ES-STORM-ART-02.l）：高、中两档照旧；打到一半换画质、来回切、退出续局、离开这一局，纹理不多建、不漏删，画面大小和位置不变，战斗和界面不受影响
+// 低特效档的领域背景画布长宽各减半（T-180，ES-PERF-03.h）：高、中两档照旧；打到一半换画质、来回切、退出续局、离开这一局，纹理不多建、不漏删，画面大小和位置不变，战斗和界面不受影响
 // 用法（CI：tools/test/ci.sh）：node check-domain-fx.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M07
- * @feature ES-STORM-ART-02.l
+ * @feature ES-PERF-03.h
  * @owner Claude
  * @status REVIEW
  * @contract 只读游戏，不改代码
