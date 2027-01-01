@@ -150,5 +150,7 @@
   "check-vacuum": 25,
   "check-gulp": 25,
   "check-domain": 150,
-  "check-domain-runs": 500
+  "check-domain-runs": 500,
+  "check-trial-mix": 200,
+  "check-trial-mix-runs": 400
 }
