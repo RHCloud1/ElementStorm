@@ -45,7 +45,7 @@ export class GameOverScene extends Phaser.Scene {
 
     const wt = data.reward && data.reward.daily && data.reward.daily.title;
     const rl = data.reward && data.reward.realm; // 秘境（ES-REALM-01）：掉了哪件、目标还差几次
-    const notes = [rl && (rl.legend ? `「${LEGENDS[rl.legend].name}」：${LEGENDS[rl.legend].short}` : `想要的「${LEGENDS[rl.aim].name}」没掉，再打赢 ${rl.left} 次${rl.left > 1 ? '内' : ''}必得`), data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`, data.reward && data.reward.night && `拿到称号「${data.reward.night}」：开噩梦 3 时能戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
+    const notes = [rl && (rl.legend ? `「${LEGENDS[rl.legend].name}」：${LEGENDS[rl.legend].short}` : `想要的「${LEGENDS[rl.aim].name}」没掉，再打赢 ${rl.left} 次${rl.left > 1 ? '内' : ''}必得`), data.legend, data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`, data.reward && data.reward.night && `拿到称号「${data.reward.night}」：开噩梦 3 时能戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
     this.add.image(cx, 380 - up, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
     this.add.text(cx, 380 - up, data.victory ? '通 关 ！' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
@@ -426,6 +426,7 @@ export class GameOverScene extends Phaser.Scene {
     if (r.perf) {
       const p = r.perf;
       lines.push([`性能（测试版）　帧 P95 ${p.frameP95}ms · 逻辑 P95 ${p.logicP95}ms（最大 ${p.logicMax}）· 卡顿 ${p.spikes} 次 · 同屏最多 ${p.peakEnemies} 只 · 反应预算截断 ${p.reactionSkipped} · 对象池丢弃 ${p.drops}`, 'dim']);
+      if (p.picks && p.picks.n) lines.push([`选卡（测试版）　升级选了 ${p.picks.n} 次 · 弹出来 ${p.picks.pops} 次 · 一共停了 ${Math.round(p.picks.ms / 1000)} 秒`, 'dim']);
     }
     const box = this.add.container(0, 0);
     layer.push(box);

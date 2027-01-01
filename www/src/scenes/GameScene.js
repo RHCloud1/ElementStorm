@@ -122,6 +122,7 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     this.shotsBlocked = this.shotsIntercepted = 0; // 这一局拦下几发子弹（场景复用实例，不清会把上一局的也算进来）
+    this.picks = { n: 0, pops: 0, ms: 0, at: 0 }; // 选了几次、弹了几次、一共停了多久（T-173，只在测试版战报里看）
     this.settled = false; // 结算奖励是否已发（scene.restart 复用同一个实例，要重置）
     this.endlessSettled = null; // T-014 无尽待领入账结果
     this.energyRefunded = 0;    // T-013 本局返还的能量
@@ -649,6 +650,8 @@ export class GameScene extends Phaser.Scene {
     }
     const act = this.actives.formStats();
     if (act) forms.push(`主动：${act}`);
+    const lg = this.storm && this.storm.domain ? this.storm.legendText() : null; // 领域传奇这一局起了什么作用（T-174）
+    if (lg) forms.push(lg);
     const po = this.potions.summary();
     if (po) forms.push(`技能点：${po}`);
     const t = this.player.taken || {};
@@ -664,7 +667,7 @@ export class GameScene extends Phaser.Scene {
       discoveries: this.codex.found.map((f) => f.name), // 本局图鉴新发现
       research: this.lastResearch,          // 本局研究经验（endRun 时发）
       character: this.character.summary(),  // 角色机制统计（ES-CHAR-01）
-      perf: DEBUG_PANEL ? this.perf.summary() : null, // 性能汇总（只在测试版）
+      perf: DEBUG_PANEL ? { ...this.perf.summary(), picks: { ...this.picks } } : null, // 性能汇总（只在测试版）
       endless: this.run.endless ? { time: Math.floor(this.run.time - this.run.endlessAt), chests: this.run.endlessChests, gold: this.run.endlessGold, pendGold: this.run.endlessPendGold || 0, mat: { ...(this.run.endlessMat || {}) }, firsts: this.endlessFirstNames(), next: this.nextTierInfo(), shifts: this.shift.on ? this.shift.passed : 0 } : null,
       resumed: !!this.resumeSnap, // 继续上一局时只统计恢复之后的部分
     };
@@ -696,15 +699,18 @@ export class GameScene extends Phaser.Scene {
 
   // again：开场节奏试验（T-104），攒着的几次接着选，不回战斗
   openLevelUp(again = false) {
-    if (!again) { this.keepRun(); this.batch = { i: 0, n: this.xp.pace ? this.xp.pending : 1 }; }
+    this.keepRun(); // 连着选的时候每选完一次也存：中途被关掉，接着选剩下的几次（T-173）
+    if (!again) this.batch = { i: 0, n: this.xp.batch ? this.xp.pending : 1 };
     this.batch.i++;
+    this.picks.n++;
+    if (!again) { this.picks.pops++; this.picks.at = performance.now(); }
     const choices = this.upgrades.choices(3);
     if (choices.some((c) => c.kind === 'spec')) this.firstTips.want('spec'); // T-055：选卡关掉、游戏继续后再提示
     if (this.run.awakenAt == null && choices.some((c) => c.kind === 'awaken')) this.run.awakenAt = Math.round(this.run.time); // 觉醒出现时间统计
     if (!again) this.scene.pause();
     const data = {
       choices,
-      more: this.batch.n > 1 ? `攒了 ${this.batch.n} 次，这是第 ${this.batch.i} 次` : '',
+      more: this.batch.n > 1 && this.xp.chain ? `连着选：还能选 ${this.batch.n - this.batch.i + 1} 次` : this.batch.n > 1 ? `攒了 ${this.batch.n} 次，这是第 ${this.batch.i} 次` : '',
       draft: this.upgrades, // 刷新 / 锁定 / 放逐 / 跳过（ES-DRAFT-02）
       level: this.run.level - this.xp.pending + 1,
       stored: this.potions.back ? this.potions.n + 1 : 0, // 用存着的技能点选（ES-POTION-01）：标题写还剩几点，跳过 = 先存着
@@ -715,7 +721,8 @@ export class GameScene extends Phaser.Scene {
           this.potions.learned(choice);
           this.relics.acts.picked(choices, choice);
         }
-        if (this.xp.pace && this.batch.i < this.batch.n && this.xp.pending > 0 && !this.activeTip && !this.potions.collect()) { this.openLevelUp(true); return; }
+        if (this.xp.batch && this.batch.i < this.batch.n && this.xp.pending > 0 && !this.activeTip && !this.potions.collect()) { this.openLevelUp(true); return; }
+        this.picks.ms += performance.now() - this.picks.at;
         this.scene.stop('LevelUp');
         this.scene.resume(); // 还有待选升级时，下一帧会再次打开
       },
@@ -820,6 +827,7 @@ export class GameScene extends Phaser.Scene {
         gold: run.gold,
         stage: this.stage,
         reward: this.reward,
+        legend: this.realm && this.storm && this.storm.domain ? this.storm.legendText() : null, // 秘境结算页多一行（T-174）；主线在战报里看
         loot: run.loot, // 没通关时说明碎片带不走（ES-FARM-01）
         quiz: this.quiz ? this.quiz.result() : null,
         best: !this.trial && Trials.on(run, 'why') ? bestPart(this) : null, // 战后一句话（T-129 试验）

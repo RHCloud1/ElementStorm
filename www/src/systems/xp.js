@@ -1,7 +1,7 @@
 // 经验：经验球掉落、磁吸、拾取、升级计数。升级界面由 GameScene 根据 pending 打开。
 import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
-import { DEPTH, LIMITS, xpToNext, PACE } from '../config/game.js';
+import { DEPTH, LIMITS, xpToNext, PACE, CHAIN } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { rand } from '../core/rng.js';
 import { Trials } from './trials.js';
@@ -19,6 +19,7 @@ export class XpSystem {
     this.pool = new Pool(() => scene.add.image(0, 0, 'gem').setDepth(DEPTH.gem), LIMITS.maxGems);
     this.pool.name = 'gems';
     this.pace = Trials.on(run, 'pace'); // T-104 开场节奏试验
+    this.chain = !!(scene.realm && Trials.on(run, 'chain')); // T-173 秘境连着选卡试验：只攒着选，不改经验
     this.since = 0;                     // 上一次停下来选（升级 / 遗物 / 事件）到现在多久
     run.xpNext = xpToNext(run.level, this.pace);
   }
@@ -67,12 +68,16 @@ export class XpSystem {
     return got;
   }
 
+  // 攒着的几次一起选（两个试验任一个打开）
+  get batch() { return this.pace || this.chain; }
+
   // 现在能不能停下来选（没打开试验 = 升级就停）
   get due() {
-    if (!this.pace || this.run.level - this.pending < PACE.keep) return true;
-    if (this.since < PACE.gap) return false;
-    if (this.since >= PACE.gap + PACE.wait) return true;
-    const p = this.player, R = PACE.near;
+    const C = this.pace ? PACE : CHAIN;
+    if (!this.batch || this.run.level - this.pending < C.keep) return true;
+    if (this.since < C.gap) return false;
+    if (this.since >= C.gap + C.wait) return true;
+    const p = this.player, R = C.near;
     return !this.scene.grid.queryCircle(p.x, p.y, R, this._near || (this._near = [])).some((e) => !e.dead);
   }
 
