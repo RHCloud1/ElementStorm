@@ -884,7 +884,7 @@ def priest():
         staff = union(capsule(54 + dx, 14 + dy, 54 + dx, 80 + dy, 1.8), capsule(54 + dx, 14 + dy, 46 + dx, 8 + dy, 1.6), capsule(54 + dx, 14 + dy, 62 + dx, 8 + dy, 1.6))
         return union(robe, hood, arm, staff)
 
-    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), soul, 0.16), mix(rgb('enemyRim'), soul, 0.75), offset=2.2)  # 轮廓提亮（T-172）
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), soul, 0.26), mix(rgb('enemyRim'), rim2, 0.62), offset=2.3)  # 轮廓提亮（T-172）
     lamp = _glowing(w, h, lambda g: (g.fill(circle(54, 8, 4.4), rim2, alpha=0.9), g.fill(circle(54, 8, 1.8), WHITE),
                                      g.fill(capsule(30, 46, 30, 70, 0.9), soul, alpha=0.6)), 4.5, 1.5)
     c.draw(lamp, 0, 0)

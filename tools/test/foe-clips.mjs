@@ -26,11 +26,11 @@ async function clip(kind, main, stage) {
   await S.start(['foes'], { stage, main, seed: 7 });
   await page.evaluate((kind) => {
     const { T } = window, { g, p } = T, game = window.__ES;
-    if (T.enc) T.enc.update = () => {}; g.run.time = 60; for (const el of ['thunder', 'poison', 'light']) T.learn(el, 3);
+    if (T.enc) T.enc.update = () => {}; g.run.time = 60; for (const el of kind === 'priest' ? ['poison', 'ice'] : ['thunder', 'poison', 'light']) T.learn(el, 3); // 祭司：不带光和电，不然举杖总被打断
     for (let i = 0; i < 10; i++) { const a = i * 0.628; const e = T.mob(Math.cos(a) * 340, Math.sin(a) * 340, { hp: 60 }); e.speed = e.def.speed; e.kbResist = 0; }
     g.foes.schedule = function (dt) { for (const q of this.later.filter((x) => (x[0] -= dt) <= 0)) { this.later.splice(this.later.indexOf(q), 1); q[1](); } };
     game.loop.stop(); g.scene.resume(); window.__t = performance.now(); let n = -240; // 先走 8 秒，等开场的关卡标题消失
-    window.__frame = (k, quick) => { for (let i = 0; i < k; i++) { if (n >= 0 && n % 210 === 0) g.foes.send(kind); n++; window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; if (quick) game.scene.update(window.__t, 1000 / 30); else game.step(window.__t, 1000 / 30); } }; // quick：只推进不画，画面积压多了截图会等超时
+    window.__frame = (k, quick) => { for (let i = 0; i < k; i++) { if (n >= 0 && n % 210 === 0) g.foes.send(kind); n++; if (kind === 'priest' && n % 30 === 0) for (const e of g.enemies.list) if (e.typeId === 'priest') g.foes.bodies.push({ x: e.x + 40, y: e.y - 90, type: 'slime', t: g.run.time }); window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; if (quick) game.scene.update(window.__t, 1000 / 30); else game.step(window.__t, 1000 / 30); } }; // quick：只推进不画，画面积压多了截图会等超时
     g.firstTips.enabled = false; g.onDiscover = () => {}; // 新手提示、发现提示也不要
     window.__frame(240, true);
     const hud = game.scene.getScene('Hud'); if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; } // 开场标题按真实时间淡出，快进没用，直接拿掉
