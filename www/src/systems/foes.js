@@ -273,12 +273,18 @@ function hunt(B, team, live, b, dt) {
   const p = B.player;
   if (live.length < 2) { team.st = 0; return; }
   team.t -= dt;
-  if (team.st === 1) { // 示意的时候被拉开、拉到一堆：散了
-    const pulled = live.some((x) => x.pin) || live.some((x, i) => live.some((y, j) => j < i && (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2));
-    if (pulled) { team.st = 3; team.t = b.rest; team.lost = true; B.stats.scattered = (B.stats.scattered || 0) + 1; B.combat.showReaction(live[0], { name: '合围散了', css: '#e0a8ff' }); return; }
+  const held = live.some((x) => x.pin), heap = live.some((x, i) => live.some((y, j) => j < i && (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2));
+  // 示意时被抓住、被拉到一堆，合拢的路上被抓住：都散了（合拢到主角身边本来就会挨着，那时挨着不算）
+  if ((team.st === 1 && (held || heap)) || (team.st === 2 && held)) {
+    team.st = 3; team.t = b.rest; team.lost = true;
+    B.stats.scattered = (B.stats.scattered || 0) + 1;
+    B.combat.showReaction(live[0], { name: '合围散了', css: '#e0a8ff' });
+    return;
+  }
+  if (team.st === 1) {
     if (team.t <= 0) { team.st = 2; team.t = b.close; B.stats.closes = (B.stats.closes || 0) + 1; }
   } else if (team.st === 2) {
-    if (team.t <= 0 || live.some((x) => x.pin)) { team.lost = live.some((x) => x.pin); team.st = 3; team.t = b.rest; }
+    if (team.t <= 0) { team.st = 3; team.t = b.rest; }
   } else if (team.st === 3) {
     if (team.t <= 0) { // 歇完重新分方向：离谁近就去哪边
       team.st = 0; team.t = 0; team.lost = false;
