@@ -14,7 +14,6 @@ import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { LIGHT_HOLD } from '../config/enemies.js';
 import { rand, fxRand } from '../core/rng.js';
-import { FOE_MOVES, foeInit, drawLanding } from './foes.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64;
@@ -57,8 +56,6 @@ export class Behaviors {
     e.dashPX = null;    // 冲刺中上一帧移动后的位置（外力位移还原用）
     e.litT = 0;         // >0：刚被光照到，不能瞬移
     e.spotT = 0;        // >0：刚在亮出来的落点落地，光束优先照它（laser.pickTarget）
-    foeInit(e);         // 九系猎场（ES-FOE-01）
-    if (b && b.pose && this.onFoe) this.onFoe();
   }
 
   // 返回本帧的移动 { x, y（单位方向）, s（速度倍数）}
@@ -108,7 +105,6 @@ export class Behaviors {
           this._tele.push(e);
           if (cc) break;                            // T-082：冻结 / 眩晕期间蓄力暂停（不重置，解除后接着蓄）
           e.bT -= dt;
-          if (b.lock && e.bT > b.lock) { e.bX = dx / d; e.bY = dy / d; } // 角锤犀：最后 lock 秒才把方向定死
           if (e.bT <= 0) { e.bState = 2; e.bT = b.dashTime; e.dashing = true; e.dashCut = false; e.dashPX = null; this.stats.dashes++; }
         } else if (e.bState === 2) {                // 冲刺
           if (cc) { this.endDash(e); break; }       // 只剩眩晕能走到这里（冻结 / 浮空在冲刺中被挡掉）
@@ -116,15 +112,8 @@ export class Behaviors {
           mv.y = e.bY;
           mv.s = b.dashSpeed / e.speed;
           e.bT -= dt;
-          if (fxRand() < 0.5) this.combat.burst(e.x, e.y, b.dust ?? HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
-          if (e.bT <= 0) { e.bState = b.pant ? 3 : 0; e.bT = b.pant || b.every * (0.85 + rand() * 0.3); e.dashing = false; e.dashPX = null; }
-        } else if (e.bState >= 3) {                 // 角锤犀：3 冲过头、滑一段喘气；4 角卡在土里。到点才能动，别的控制不延长也不打断
-          e.bT -= dt;
-          mv.x = e.bX;
-          mv.y = e.bY;
-          mv.s = e.bState === 3 && !cc ? 2.4 * Math.max(0, e.bT / b.pant - 0.6) : 0;
-          if (e.bState === 4) { e.kbX = 0; e.kbY = 0; }
-          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); }
+          if (fxRand() < 0.5) this.combat.burst(e.x, e.y, HEX.ice, 1, 'ember', { speed: 40, life: 300, scale: 0.6 });
+          if (e.bT <= 0) { e.bState = 0; e.bT = b.every * (0.85 + rand() * 0.3); e.dashing = false; e.dashPX = null; }
         } else if (!cc) {
           e.bT -= dt;
           if (e.bT <= 0 && d < b.range) {
@@ -151,7 +140,6 @@ export class Behaviors {
         break;
       }
       default:
-        if (FOE_MOVES[b.type]) FOE_MOVES[b.type](this, e, b, dt, dx, dy, d, cc, mv);
         break;
     }
     return mv;
@@ -161,10 +149,8 @@ export class Behaviors {
   endDash(e, why) {
     if (!e.dashing) return false;
     const b = e.def.behavior;
-    const jam = b && b.stuck && (why === 'earth' || why === 'guard'); // 角锤犀撞上土：角卡住，不走韧性
-    e.bState = jam ? 4 : 0;
-    e.bT = jam ? b.stuck : b ? b.every : 1;
-    if (jam) { this.stats.jams = (this.stats.jams || 0) + 1; this.dust(e, 10); this.combat.showReaction(e, { name: '卡角', css: '#f0d29a' }); }
+    e.bState = 0;
+    e.bT = b ? b.every : 1;
     e.dashing = false;
     e.dashPX = null;
     e.kbX = 0;
@@ -178,8 +164,7 @@ export class Behaviors {
   interrupt(e) {
     const b = e.def.behavior;
     let did = false;
-    if (b.stuck && e.bState >= 2) { if (e.bState === 2) this.endDash(e, 'earth'); } // 角锤犀：冲着的时候打中 = 卡角；喘气、卡着时不重来
-    else if (b.type === 'charger' && e.bState !== 0) { this.endDash(e, 'earth'); e.bState = 0; e.bT = b.every; did = true; }
+    if (b.type === 'charger' && e.bState !== 0) { this.endDash(e, 'earth'); e.bState = 0; e.bT = b.every; did = true; }
     else if (b.type === 'exploder' && e.bState === 1) { e.bState = 0; e.clearTint(); e.kbX *= 0.3; did = true; }
     else if (b.type === 'blink' && (e.bState === 1 || e.bT < b.every * 0.5)) { e.bState = 0; e.bT = b.every; did = true; }
     if (did) {
@@ -212,8 +197,6 @@ export class Behaviors {
       this.combat.showReaction(e, { name: '照住', css: '#ffe89a' });
     }
   }
-
-  dust(e, n) { this.combat.burst(e.x, e.y + e.radius * 0.6, e.def.behavior.dust ?? 0xa9b6c4, n, 'ember', { speed: 130, life: 420, scale: 0.8 }); }
 
   // 选好落点并亮出来：地点这时候就定死，warn 秒后落在那里
   aimBlink(e, b) {
@@ -336,8 +319,7 @@ export class Behaviors {
         g.fillCircle(e.x, e.y, b.radius);
         g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
         g.strokeCircle(e.x, e.y, b.radius * k);
-      } else if (b.type === 'swooper') drawLanding(g, e, b);
-      else if (b.type === 'blink') {
+      } else if (b.type === 'blink') {
         if (e.bState === 1) { // 要落在哪：一圈光，外圈越收越紧，合上的时候怪就到了
           const k = 1 - Math.max(0, e.bT) / LIGHT_HOLD.warn;
           const r = e.radius * 1.5;

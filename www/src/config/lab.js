@@ -23,10 +23,6 @@ export const LAB_SCENES = {
     wave: () => [...pack('slime', -210, -230, 14, 44, { hpMul: 6 }), ...pack('slime', 230, 200, 14, 44, { hpMul: 6 }), ...ring('bat', 6, 330, { hpMul: 6 })],
     tiles: [{ kind: 'water', x: -210, y: -230, r: 120 }, { kind: 'water', x: 230, y: 200, r: 130 }, { kind: 'water', x: 260, y: -250, r: 95 }, { kind: 'water', x: -250, y: 220, r: 95 }],
   },
-  // 九系猎场第一批（ES-FOE-01）：三种新怪各摆一场，选技能那页并成一排
-  flea: { name: '跳露虫', stage: 1, row: true, desc: '两路各 7 只', wave: () => [-1, 1].flatMap((s) => Array.from({ length: 7 }, (_, i) => ({ type: 'flea', x: s * (330 + (i % 2) * 70), y: -260 + i * 85, hpMul: 6 }))) },
-  rhino: { name: '角锤犀', stage: 1, row: true, desc: '两只，从不同方向', wave: () => [{ type: 'rhino', x: -240, y: -330, hpMul: 6 }, { type: 'rhino', x: 320, y: 120, hpMul: 6 }] },
-  skate: { name: '剪翼鳐', stage: 1, row: true, desc: '四只在天上绕', wave: () => ring('skate', 4, 330, { hpMul: 6 }, 0.6) },
 };
 export const LAB_SCENE_IDS = Object.keys(LAB_SCENES);
 export const LAB_SEED = 20261223;

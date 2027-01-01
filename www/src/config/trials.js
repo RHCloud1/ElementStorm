@@ -28,7 +28,6 @@ export const TRIALS = {
   replay: { group: 'feel', name: '点开复盘', desc: '结算页拖时间线，看每半分钟谁打了多少', ready: true },
   sets: { group: 'home', name: '天赋预设', desc: '三套现成的加点，自己再存两套，随时免费换', ready: true },
   hall: { group: 'home', name: '圣所展陈', desc: '主界面右上多一个入口：七张图的修复和收集架', ready: true },
-  foes: { group: 'feel', name: '三种新怪', desc: '主线里轮着来：成群蹦的跳露虫、直冲的角锤犀、会飞的剪翼鳐', ready: true }, // 「战场」那页满了
   shift: { group: 'fight', name: '无尽轮换', desc: '无尽里两次首领之间多一分钟考题，提前预告', ready: true },
   atlas: { group: 'home', name: '图鉴详情', desc: '图鉴能点开怪和元素；收藏的构筑能借去训练场', ready: true },
   feats: { group: 'home', name: '角色履历', desc: '「角色」页看每个人的专长；练成有出场动作', ready: true },

@@ -47,7 +47,7 @@ export class Fissure extends WeaponBase {
     let target = null;
     let bestD = d.range * d.range;
     for (const e of enemies.list) {
-      if (e.dead || e.high) continue;
+      if (e.dead) continue;
       const dd = (e.x - player.x) ** 2 + (e.y - player.y) ** 2;
       if (dd < bestD) {
         bestD = dd;
@@ -87,7 +87,7 @@ export class Fissure extends WeaponBase {
     }
     combat.burst(q.x, q.y, pal.core, 4, 'ember', { speed: 150, life: 380, scale: 0.8 });
     for (const e of grid.queryCircle(q.x, q.y, q.r, this._near)) {
-      if (!e.dead && !e.high && e._fissureAt !== q.at) {
+      if (!e.dead && e._fissureAt !== q.at) {
         e._fissureAt = q.at; // 同一根岩刺只打一次
         this.hit(e, q.dmg, q.x, q.y + 30, 90, { blast: true });
       }

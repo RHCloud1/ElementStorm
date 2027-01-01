@@ -41,8 +41,6 @@ const DO = { // 按怪的出招写怎么对付；写的都是代码里真有的�
   charger: '会蓄力直冲：蓄力时冻得住，冲起来就只有土能截停',
   blink: '会瞬移到你身边：带着光能提前看到落点，照到以后 2 秒不能再瞬移',
   exploder: '冲过来自爆：冻住、打晕、吹飞会让引信从头来',
-  hopper: '分两路蹦着来，隔得开：电能一只接一只跳，绕到一边能把它们拖成一队',
-  swooper: '飞着时贴地的技能打不到：等它扑下来，风连着吹两下也会掉，冻住、打晕一样会掉',
 };
 const pct = (m) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
@@ -57,7 +55,6 @@ export const Atlas = {
     const rows = Object.entries(mul).map(([el, m]) => ({ el, m, text: `${elInfo(el).name} ${pct(m)}` }));
     const how = [];
     if (d.behavior && DO[d.behavior.type]) how.push(DO[d.behavior.type]);
-    if (d.behavior && d.behavior.stuck) how.push('冲起来时被土打中，角会卡在地里，这一会儿多掉血');
     if (d.alwaysWet) how.push('身上一直是湿的：电会传一片，冰能直接冻住');
     if (d.group) how.push(`一来就是一群：打一片的技能好用`);
     const ten = d.boss ? TENACITY.boss.tenacity : d.tenacity || 0;

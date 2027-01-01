@@ -146,28 +146,6 @@ export const ENEMIES = {
     elementMul: { void: 0.3, light: 1.5, thunder: 1.2 },
     behavior: { type: 'ranged', keep: 300, every: 2.8, speed: 250, damage: 10, radius: 13, color: HEX.voidEl, core: HEX.voidRim },
   },
-  // ---- 九系猎场第一批（ES-FOE-01，试验 foes 才会刷出来；动作在 systems/foes.js。数值 REVIEW，占位图）----
-  // 电：跳露虫——一群小的分两路蹦着走折线，彼此隔得开，电弧一跳接一跳刚好够得着
-  flea: {
-    name: '跳露虫', texture: 'flea', trial: 'foes',
-    hp: 36, speed: 112, damage: 5, radius: 15, xp: 3,
-    knockbackResist: 0, eye: HEX.eyeTide,
-    behavior: { type: 'hopper', pose: 'flea', leap: 2.5, hop: 0.3, rest: 0.26, bend: 0.75, legs: 3 },
-  },
-  // 土：角锤犀——刨地、锁方向、直冲；被土截停就把角卡在地里 stuck 秒。冲过头要喘 pant 秒
-  rhino: {
-    name: '角锤犀', texture: 'rhino', trial: 'foes',
-    hp: 380, speed: 62, damage: 15, radius: 30, xp: 26,
-    tenacity: 40, knockbackResist: 0.6, eye: HEX.eyeEmber,
-    behavior: { type: 'charger', pose: 'rhino', horn: true, range: 430, every: 3.8, windup: 0.95, lock: 0.25, dashSpeed: 620, dashTime: 0.7, pant: 1.1, stuck: 0.9, dust: 0xb49a72 },
-  },
-  // 风：剪翼鳐——在天上绕，收翅、扑下来、趴一会儿再起飞；飞着时贴地的技能打不到
-  skate: {
-    name: '剪翼鳐', texture: 'skate', trial: 'foes',
-    hp: 190, speed: 105, damage: 11, radius: 25, xp: 16,
-    tenacity: 20, knockbackResist: 0, eye: HEX.eyeFrost, flying: true,
-    behavior: { type: 'swooper', pose: 'skate', keep: 250, range: 400, every: 3.4, windup: 0.7, glide: 0.5, fastest: 900, down: 0.9, stall: 1.2, rise: 0.6 },
-  },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
   // 12-14（设计指导 v2 D10，用户同意）：Boss 不能接近免疫任何元素，抗性下限 BOSS_RESIST_FLOOR = 0.5（combat.damage 里也兜底），
