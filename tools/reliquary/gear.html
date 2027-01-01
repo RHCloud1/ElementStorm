@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>元素风暴 · 圣器工坊</title
+  ><link rel="stylesheet" href="gear.css" />
+  <header>
+    <span>✧　元素风暴</span><a href="./index.html">圣器图鉴　›</a>
+  </header>
+  <main>
+    <section>
+      <div id="worn"></div>
+      <div class="stage"><canvas width="512" height="512"></canvas></div>
+      <div id="details"></div>
+      <footer>
+        <button id="drop">掉落预览</button><button id="equip"></button>
+      </footer>
+    </section>
+    <article>
+      <h2>圣器背包 <small>九系 · 六阶</small></h2>
+      <nav></nav>
+      <div id="grid"></div>
+    </article>
+  </main>
+  <dialog>
+    <div id="reveal">
+      <div class="rays"></div>
+      <h2>✦　获得圣器　✦</h2>
+      <canvas width="512" height="512"></canvas>
+      <div id="caption"></div>
+      <footer>
+        <button id="again">再看一次</button
+        ><button id="return">返回背包</button>
+      </footer>
+    </div>
+  </dialog>
+  <script src="render.js"></script>
+  <script src="gear.js"></script>
+</html>
