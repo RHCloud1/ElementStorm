@@ -31,6 +31,7 @@ async function clip(kind, main) {
     g.foes.schedule = function (dt) { for (const q of this.later.filter((x) => (x[0] -= dt) <= 0)) { this.later.splice(this.later.indexOf(q), 1); q[1](); } };
     game.loop.stop(); g.scene.resume(); window.__t = performance.now(); let n = -240; // 先走 8 秒，等开场的关卡标题消失
     window.__frame = (k, quick) => { for (let i = 0; i < k; i++) { if (n >= 0 && n % 210 === 0) g.foes.send(kind); n++; window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; if (quick) game.scene.update(window.__t, 1000 / 30); else game.step(window.__t, 1000 / 30); } }; // quick：只推进不画，画面积压多了截图会等超时
+    g.firstTips.enabled = false; g.onDiscover = () => {}; // 新手提示、发现提示也不要
     window.__frame(240, true);
     const hud = game.scene.getScene('Hud'); if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; } // 开场标题按真实时间淡出，快进没用，直接拿掉
   }, kind);
