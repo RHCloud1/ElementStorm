@@ -38,7 +38,7 @@ try {
   // 低特效的火领域里站着四种重画过的怪（T-184）：都在、都在画，预警照样画出来，和高画质打出来的一样
   const four = async (fx) => { await S.start(['domain', 'foes'], { stage: 3, main: 'flame', seed: 7 }); return page.evaluate(async (fx) => {
     const { Settings } = await import('./src/systems/settings.js'), { Rng } = await import('./src/core/rng.js'), { T } = window, { g, p } = T, D = g.storm; Settings.setFx(fx); T.still(); if (T.enc) T.enc.update = () => {}; g.onDiscover = () => {}; g.firstTips.enabled = false; p.invuln = 1e9; Rng.seed(5);
-    const es = ['skate', 'priest', 'needler', 'stove'].map((type, i) => T.mob([-190, 190, -170, 170][i], [-260, -230, 230, 260][i], { type })); Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; let aim = 0;
+    const es = ['skate', 'priest', 'needler', 'stove'].map((type, i) => T.mob([-190, 190, -170, 170][i], [-260, -230, 230, 260][i], { type })); for (const e of es) e.speed = e.def.speed; /* 沙盒默认不让怪走，鳐扑下来要用速度 */ Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; let aim = 0;
     for (let i = 0; i < 90; i++) { T.go(1 / 30); if (es.some((e) => e.bState === 1)) aim++; } g.sys.events.emit('postupdate'); return { act: D.act && D.act.el, seen: es.map((e) => e.visible && !e.dead).join(), aim: aim > 10, end: [Rng.state(), p.hp, ...es.map((e) => [e.typeId, Math.round(e.hp), Math.round(e.x - p.x), Math.round(e.y - p.y), e.bState].join())].join('|') };
   }, fx); };
   R.four = [await four('high')]; await S.shot('domain-fx-high', 400); R.four.push(await four('low')); await S.shot('domain-fx-low', 400);
