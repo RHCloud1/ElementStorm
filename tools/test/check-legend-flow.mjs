@@ -20,9 +20,9 @@ const scene = async (key, data = {}) => { // 换到主界面或核心页
   await page.waitForFunction((key) => { const s = window.__ES.scene.getScene(key); return s.sys.isActive() && (key !== 'Menu' || (s.sideBtns && s.sideBtns.daily)); }, key, { timeout: 20000, polling: 50 }); await page.waitForTimeout(400);
 };
 const tap = `(b) => { b.emit('pointerdown', { x: 0, y: 0 }); b.emit('pointerup', { x: 0, y: 0 }); }`;
-const state = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'), { Realm } = await import('./src/systems/realm.js'), { Runes } = await import('./src/systems/runes.js'), d = Save.data; return { got: [Realm.got('hourglass'), Realm.got('eternal')].join(), left: Realm.left('eternal'), clears: (d.realm || {}).clears || 0, lend: Realm.lend, aim: Realm.aim('tide'), bag: Runes.data().list.filter((r) => r.d).map((r) => r.d).join(), wait: Runes.waiting.filter((r) => r.d).map((r) => r.d).join(), on: Runes.equipped().map((r) => r.d || r.el).join() }; });
+const state = () => page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'), { Realm } = await import('./src/systems/realm.js'), { Runes } = await import('./src/systems/runes.js'), d = Save.data; return { got: [Realm.got('hourglass'), Realm.got('eternal')].join(), left: Realm.left('eternal'), clears: (d.realm || {}).clears || 0, canLend: Realm.lend, aim: Realm.aim('tide'), bag: Runes.data().list.filter((r) => r.d).map((r) => r.d).join(), wait: Runes.waiting.filter((r) => r.d).map((r) => r.d).join(), on: Runes.equipped().map((r) => r.d || r.el).join() }; });
 const legends = async (shot) => { // 核心页的「领域传奇」
-  await scene('Rune', { stage: 1 }); const o = await page.evaluate((words) => { const s = window.__ES.scene.getScene('Rune'); s.openLegends(); return { rows: s.sealBox.rows.map((r) => [r.k, r.n, r.on].join()), ways: s.sealBox.rows.map((r) => r.way), go: Object.keys(s.sealBox.go).join(), say: (0, eval)(words)(s).filter((x) => /正在起作用|得到过|还没有/.test(x)) }; }, words);
+  await scene('Rune', { stage: 1 }); const o = await page.evaluate((words) => { const s = window.__ES.scene.getScene('Rune'); s.openLegends(); return { rows: s.sealBox.rows.map((r) => [r.k, r.n, r.on].join()), ways: s.sealBox.rows.map((r) => r.way), go: Object.keys(s.sealBox.go).join(), say: (0, eval)(words)(s).filter((x) => /^(正在起作用|得到过 \d+ 枚|还没有)$/.test(x)) }; }, words);
   if (shot) await S.shot(`legend-${shot}`, 400); return o;
 };
 const fight = async (won, luck, shot) => { // 打一局，真的走结算
@@ -45,7 +45,7 @@ try {
   await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); for (const n of [1, 2, 3]) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; Save.data.unlocked = 4; });
   R.open = await legends(); await page.evaluate((tap) => (0, eval)(tap)(window.__ES.scene.getScene('Rune').sealBox.go.eternal), tap);
   await page.waitForFunction(() => { const m = window.__ES.scene.getScene('Menu'); return m.sys.isActive() && m.settingsLayer && m.realmGo && m.realmGo.active; }, null, { timeout: 15000, polling: 50 }); await S.shot('legend-2-aim', 500);
-  R.aim = [await state(), await page.evaluate((words) => (0, eval)(words)(window.__ES.scene.getScene('Menu')).filter((x) => /借你用|必得/.test(x)).join('|'), words)]; A(R.open.go === 'hourglass,eternal' && R.aim[0].aim === 'eternal' && R.aim[0].lend && /「永恒刻印」借你用/.test(R.aim[1]) && /最多再赢 8 次必得/.test(R.aim[1]), `选目标 ${JSON.stringify(R.aim)}`);
+  R.aim = [await state(), await page.evaluate((words) => (0, eval)(words)(window.__ES.scene.getScene('Menu')).filter((x) => /借你用|必得/.test(x)).join('|'), words)]; A(R.open.go === 'hourglass,eternal' && R.aim[0].aim === 'eternal' && R.aim[0].canLend && /「永恒刻印」借你用/.test(R.aim[1]) && /最多再赢 8 次必得/.test(R.aim[1]), `选目标 ${JSON.stringify(R.aim)}`);
   // 3 借一件打输：什么都不给、保底不动、不算拿到；重来还借
   R.lost = await fight(false, MISS, '3-lost'); { const o = R.lost; A(o.lend && o.legend === 'eternal' && o.works && o.got === '0,0' && o.left === 8 && o.clears === 0 && o.bag === '' && /^永恒刻印：/.test(o.say.join('|')), `借着打输 ${JSON.stringify(o)}`); }
   R.after = await legends(); A(R.after.rows[1] === 'eternal,0,false' && R.after.say.join() === '还没有,还没有', `借的不算拿到 ${JSON.stringify(R.after)}`);
@@ -73,7 +73,7 @@ try {
   for (const realm of [null, {}, { aim: 'eternal' }, { aim: 'eternal', clears: 2 }, { aim: 'gone', miss: null, got: null, clears: 1, last: 0 }]) {
     await page.evaluate(async (realm) => { const { Save } = await import('./src/systems/save.js'); Save.data.realm = JSON.parse(JSON.stringify(realm)); Save.data.runes = { list: [{ id: 1, el: 'water', q: 4, l: [['dmg', 1]], d: 'later' }], on: [1, 9], next: 2, seen: 1 }; }, realm);
     const a = await legends(), o = await fight(true, { u: 0.01, v: 0.9, w: 0.9 }); R.old.push([a.rows.length, o.got, o.clears, o.legend]);
-    A(a.rows.length === 2 && o.got === '0,1' && o.clears === ((realm || {}).clears || 0) + 1 && (o.lend ? null : o.legend === null) !== false, `缺字段 ${JSON.stringify([realm, o])}`);
+    A(a.rows.length === 2 && o.got === '0,1' && o.clears === ((realm || {}).clears || 0) + 1 && (o.lend ? ['hourglass', 'eternal'].includes(o.legend) : o.legend === null), `缺字段 ${JSON.stringify([realm, o])}`);
   }
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
