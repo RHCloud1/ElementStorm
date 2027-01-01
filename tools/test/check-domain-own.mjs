@@ -42,7 +42,7 @@ const debut = async () => {
   try {
     await open(1, false);
     o.on = await page.evaluate(() => window.T.S.d.debut); o.near = await rate(250); o.empty = await rate(0); o.seen = await rate(560); o.far = await rate(900); o.few = await fire(6, 190); o.none = await fire(0, 0); o.manual = await fire(6, 190, 1);
-    o.late = await page.evaluate(() => { const { T } = window; T.set('light', null, null, 0); T.S.d.debut = true; T.ring(1, 180); T.S.high = 0; T.S.charge = 100; let t = 0; while (!T.S.act && t < 15) { T.go(0.1); t += 0.1; } const r = T.S.act ? +t.toFixed(1) : -1; if (T.S.act) T.S.finish(); return r; }); // 身边只有一两只：满了 8 秒以后才放
+    o.late = await page.evaluate(() => { const { T } = window; T.set('light', null, null, 0); T.S.d.debut = true; T.ring(2, 180); T.S.high = 0; T.S.charge = 100; let t = 0; while (!T.S.act && t < 15) { T.go(0.1); t += 0.1; } const r = T.S.act ? +t.toFixed(1) : -1; if (T.S.act) T.S.finish(); return r; }); // 身边只有一两只：满了 8 秒以后才放
     o.saved = await page.evaluate(() => window.T.snap().storm.domain.debut);
     await open(1, true); o.again = await page.evaluate(() => window.T.S.d.debut); o.againFew = await fire(6, 190); o.againNear = await rate(250);
     await open(4, false); o.four = await page.evaluate(() => window.T.S.d.debut);
