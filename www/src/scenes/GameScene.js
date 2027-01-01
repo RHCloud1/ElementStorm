@@ -68,6 +68,7 @@ import { Book } from '../systems/book.js';
 import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
 import { Land } from '../systems/land.js';
+import { CampaignDomain } from '../systems/campaign-domain.js';
 import { Storm } from '../systems/storm.js';
 import { Quiz } from '../systems/quiz.js';
 import { Replay } from '../systems/replay.js';
@@ -243,13 +244,17 @@ export class GameScene extends Phaser.Scene {
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
     this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
+    // 主线元素领域（T-156）：设置里的开关，或者测试版网址加 ?domain=1；和旧风眼二选一。续局看这一局带的开关
+    if (!this.resumeSnap && DEBUG_PANEL && !this.trial && !this.solo && !this.daily && new URLSearchParams(globalThis.location?.search).get('domain') === '1') this.run.trials = [...(this.run.trials || []).filter((id) => id !== 'storm'), 'domain'];
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
     this.feats = new FeatRun(this);       // 角色履历（ES-CHAR-03，试验）
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）
     this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
-    this.storm = new Storm(this);         // 元素风暴（ES-STORM-01，试验，没打开时什么都不做）
+    // ES-DOMAIN-CAMPAIGN · Codex · 主线领域
+    const domain = Trials.on(this.run, 'domain') || !!(this.resumeSnap && this.resumeSnap.storm?.domain);
+    this.storm = domain && !this.trial && !this.solo && !this.daily ? new CampaignDomain(this) : new Storm(this);
     this.fall = new Fall(this);           // 倒下定格、复活后指路（ES-FALL-01，试验）
     this.replay = new Replay(this);       // 复盘（ES-REPLAY-01，试验，没打开时不记）
     this.sweep = new Sweep(this);         // 关底首领死后的清场阶段
@@ -410,6 +415,7 @@ export class GameScene extends Phaser.Scene {
       Save.setRun(snapshot(this), now);
     }
     if (this.relicPending > 0) this.openRelic();
+    else if (this.storm.domain && !this.storm.act && !this.storm.echoWait && (this.storm.due || this.storm.settings)) this.storm.choose();
     else if (this.storm.pick) this.openCards(this.storm.open());
     else if (this.encounters && this.encounters.pending) this.openEncounter();
     else if (this.relics.acts.spare.length) this.openSpare();

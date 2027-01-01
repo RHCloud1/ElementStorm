@@ -3,7 +3,9 @@
 //   name / desc 给测试的人看；ready = false 还没做完，不显示
 export const TRIALS = {
   pace: { group: 'feel', name: '开场节奏', desc: '第一分钟少弹几次选卡，挪到 3 分钟以后', ready: true },
-  storm: { group: 'fight', name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（九种元素各一种）', ready: true },
+  // 主线元素领域（Codex ES-DOMAIN-CAMPAIGN，T-156）：和旧的风眼二选一（not），开一个就关另一个。「战场」那页满了，放在「手感」
+  domain: { group: 'feel', name: '元素领域', desc: '新的主线风暴：开局攒能量，选主领域和共鸣，被围住时展开', not: ['storm'], ready: true },
+  storm: { not: ['domain'], group: 'fight', name: '元素风暴', desc: '融合或觉醒后充能，充满走进风眼刮一场（九种元素各一种）', ready: true },
   clear: { group: 'feel', name: '画面清爽', desc: '主角在自己的特效上面看得见，伤害数字错开、合并', ready: true },
   links: { group: 'fight', name: '元素连锁', desc: '连着三种反应时画线，给风暴充一点能', ready: true },
   hunt: { group: 'build', name: '定向刷核心', desc: '「今日材料」里选元素，去它的图赢，第三次必得且至少绿色', ready: true },

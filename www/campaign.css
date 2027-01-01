@@ -1,0 +1,6 @@
+.domain-overlay{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at center,#14274866,#040716e0);backdrop-filter:blur(4px);display:grid;place-items:center;font-family:system-ui,sans-serif;color:#f7f1de;touch-action:pan-y}
+.domain-overlay section{box-sizing:border-box;width:min(92vw,425px);max-height:87dvh;overflow:auto;touch-action:pan-y;padding:25px 20px;border:1px solid #bda16c;border-radius:22px;background:linear-gradient(144deg,#1c2742fa,#0a1024fa);box-shadow:0 10px 70px #02031388;text-align:center}
+.domain-overlay small{letter-spacing:3px;color:#ffd58a}.domain-overlay h2{font: bold 27px serif;margin:10px auto}
+.domain-overlay p,.domain-overlay span{color:#d3daee;font-size:14px;line-height:1.6}.domain-overlay p{margin:0 0 18px}
+.domain-overlay button{display:block;width:100%;padding:13px 15px;margin:9px 0 0;text-align:left;border-radius:13px;background:linear-gradient(105deg,color-mix(in srgb,var(--c) 13%,#141d33),#111933);border:1px solid color-mix(in srgb,var(--c) 60%,#121c3a);color:var(--c);cursor:pointer;touch-action:pan-y}
+.domain-overlay strong{display:block;margin-bottom:4px;font-size:17px}.domain-overlay button:hover{border-color:#fff}.domain-overlay button:active{filter:brightness(1.35)}
