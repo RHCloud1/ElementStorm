@@ -55,7 +55,7 @@ try {
   }
   A(Object.values(R.snap).every(([n, r]) => n === 1 && r) && R.snap.legend[1].includes('eternal') && R.snap.sure[1].includes('eternal') && !R.snap.plain[1].includes('"d"'), `快照读写 ${JSON.stringify(R.snap)}`);
   // ---- T-170 结算边界 ----
-  const fill = Array.from({ length: 80 }, (_, i) => ({ id: i + 1, el: 'fire', q: 3, l: [['dmg', 1]] }));
+  const fill = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, el: 'fire', q: 3, l: [['dmg', 1]] }));
   await bag({ list: fill, auto: 2, realm: { miss: { eternal: 7 } } }); await begin(); R.full = await end(true); await S.shot('realm-drop-full', 300);
   A(R.full.n === 1 && R.full.wait === 1 && /"lock":1/.test(R.full.rune) && R.full.left === 8 && R.full.same && !R.full.run, `背包满 ${JSON.stringify(R.full)}`);
   R.take = await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'), { Runes } = await import('./src/systems/runes.js'), id = Runes.waiting[0].id, o = { guard: Runes.guard(Runes.waiting[0]), scrap: Runes.scrap([id]), none: Runes.take() }; Save.data.runes.list.splice(0, 5); o.got = Runes.take(); o.in = !!Runes.get(id) && Runes.get(id).d; return o; });
@@ -105,14 +105,14 @@ try {
   R.gap = await page.evaluate(() => { const { g } = window.T, X = g.xp, o = {}; g.enemies.releaseAll(); g.run.level = 3; X.pending = 1; X.since = 0; o.early = X.due; g.run.level = 9; X.since = 6.5; o.hold = X.due; X.since = 7.1; o.open = X.due; const e = window.T.mob(60, 0); g.grid.clear && g.grid.clear(); g.enemies.update(1 / 60); o.near = X.due; X.since = 9.6; o.force = X.due; g.enemies.releaseAll(); return o; });
   A(R.gap.early && !R.gap.hold && R.gap.open && R.gap.force, `间隔 ${JSON.stringify(R.gap)}`);
   // 攒了 4 次：一层里选完，每次重新算卡；选到一半被关掉，续局接着选剩下的
-  await page.evaluate(() => { const { g } = window.T; g.openLevelUp = g.__level; g.run.level = 9; g.xp.pending = 4; g.xp.since = 99; g.openLevelUp(); });
+  await page.evaluate(() => { const { g } = window.T; delete g.openLevelUp; g.run.level = 9; g.xp.pending = 4; g.xp.since = 99; g.openLevelUp(); });
   const see = async () => { await S.cards(); return page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'), out = []; const walk = (c) => { if (c.text) out.push(c.text); (c.list || []).forEach(walk); }; s.children.list.forEach(walk); return { more: out.find((x) => /连着选/.test(x)) || '', n: s.choices.length, ids: s.choices.map((c) => c.kind + (c.id || '')).join(), paused: window.T.g.sys.isPaused() }; }); };
   const next = () => page.evaluate(() => { const s = window.__ES.scene.getScene('LevelUp'); window.__seen = s.cardLayer; const c = s.choices.find((x) => x.kind === 'weapon') || s.choices[0]; s.onPick(c.pairs ? c.pairs[0] : c); });
   R.chain = []; for (let i = 0; i < 2; i++) { R.chain.push(await see()); if (!i) await S.shot('realm-drop-chain', 400); await next(); await page.waitForTimeout(400); }
   const mid = await page.evaluate(async () => { const { Save } = await import('./src/systems/save.js'); return [JSON.parse(JSON.stringify(Save.run)), [...window.T.g.weapons.owned.values()].map((w) => w.id + w.level).join()]; });
   R.chain.push(await see()); R.midway = [mid[0].pending, mid[1]];
   A(R.chain.map((x) => x.more.replace(/\D/g, '')).join() === '4,3,2' && R.chain.every((x) => x.n === 3 && x.paused) && R.midway[0] === 2, `连着选 ${JSON.stringify([R.chain, R.midway])}`);
-  await S.start(['realm', 'chain'], { resume: mid[0] }); await wake(); R.rest = await page.evaluate(() => { const { g } = window.T; const own = [...g.weapons.owned.values()].map((w) => w.id + w.level).join(), n = g.xp.pending; g.openLevelUp = g.__level; g.openLevelUp(); return [n, own]; });
+  await S.start(['realm', 'chain'], { resume: mid[0] }); await wake(); R.rest = await page.evaluate(() => { const { g } = window.T; const own = [...g.weapons.owned.values()].map((w) => w.id + w.level).join(), n = g.xp.pending; delete g.openLevelUp; g.openLevelUp(); return [n, own]; });
   R.restSee = await see(); A(R.rest[0] === 2 && R.rest[1] === mid[1] && R.restSee.ids === R.chain[2].ids, `选到一半续局 ${JSON.stringify([R.rest, R.restSee, R.chain[2]])}`);
   await next(); await page.waitForTimeout(400); await see(); await next(); await page.waitForFunction(() => !window.__ES.scene.getScene('LevelUp').sys.isActive(), null, { timeout: 15000 });
   R.done = await page.evaluate(() => { const { g } = window.T; g.scene.pause(); return { left: g.xp.pending, picks: g.picks.n, pops: g.picks.pops, ms: g.picks.ms > 100 }; }); A(R.done.left === 0 && R.done.picks === 2 && R.done.pops === 1 && R.done.ms, `选完 ${JSON.stringify(R.done)}`);

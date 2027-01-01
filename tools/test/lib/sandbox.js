@@ -27,7 +27,7 @@ export async function sandbox(argv, opt = {}) {
     await page.evaluate(async () => {
       const g = window.__ES.scene.getScene('Game'), p = g.player, save = await import('./src/systems/run-save.js'), { PAIRS } = await import('./src/config/fusions.js'), { SPECS } = await import('./src/config/specs.js'), { Rng } = await import('./src/core/rng.js');
       if (g.sys.isActive()) g.scene.pause();
-      g.spawner.update = () => {}; g.bosses.update = () => {}; g.pickups.update = () => {}; g.openRelic = () => {}; g.__level = g.openLevelUp; g.openLevelUp = () => {};
+      g.spawner.update = () => {}; g.bosses.update = () => {}; g.pickups.update = () => {}; g.openRelic = () => {}; g.__level = Object.getPrototypeOf(g).openLevelUp; g.openLevelUp = () => {};
       p.stats.maxHp = p.hp = 1000; p.takeDamage = () => {};
       const T = (window.T = {
         g, p, u: g.upgrades, w: g.weapons, save, PAIRS, SPECS, Rng, enc: g.encounters,
