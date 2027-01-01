@@ -22,6 +22,8 @@ const CASES = {
   crowd: { stage: 6, main: 'chain', seed: 12, els: ['orbit', 'guard', 'voidorb'], trials: ['foes', 'land', 'golem', 'kin', 'charms'] },
   realm: { stage: 2, main: 'laser', seed: 13, realm: 'tide', legend: 'eternal', trials: ['realm'] },
   domain: { stage: 5, main: 'voidorb', seed: 14, trials: ['domain', 'regalia', 'grow', 'events'], regalia: 'fire' },
+  fire: { stage: 1, main: 'flame', seed: 15, els: [], trials: ['domain', 'foes'] }, // 火领域（T-180）：低画质那张背景画布长宽各减半
+  realmFire: { stage: 2, main: 'flame', seed: 16, els: [], realm: 'tide', trials: ['realm', 'domain'] },
 };
 const NAMES = ['时间', '等级', '击杀', '生命', '横坐标', '纵坐标', '随机序列', '金币', '场上怪数', '构筑'];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -42,6 +44,7 @@ for (const [name, r] of Object.entries(R)) {
   same(`${name} 低画质`, r.high, r.low);
   if (r.clear) same(`${name} 画面清爽`, r.high, r.clear);
   if (r.low.fx !== 'low' || r.high.fx !== 'high') errs.push(`ASSERT: ${name} 画质没换上 ${r.high.fx} ${r.low.fx}`);
+  if (/fire/i.test(name) && (r.high.canvas.join() !== 'fire,storm-celestial-Game' || r.low.canvas.join() !== 'fire,storm-celestial-Game-half')) errs.push(`ASSERT: ${name} 火领域的画布 ${r.high.canvas} ${r.low.canvas}`);
   report[name] = { level: r.high.level, kills: r.high.kills, build: r.high.build, last: r.high.digest.at(-1) };
 }
 await browser.close();

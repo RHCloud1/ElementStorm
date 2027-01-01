@@ -309,6 +309,7 @@ async function start(o) {
     const base = {
       stage: o.stage, main: o.main, seed: o.seed, els: o.els || null, trials: run.trials || [], solo: !!o.solo, record: o.record !== false,
       time: +run.time.toFixed(1), result: R.end ? (R.end.victory ? '通关' : '死亡') : '到点', level: run.level, kills: run.kills, build: build(), fx: (Save.data.settings || {}).fx || 'high', digest: R.digest, shots: R.shots,
+      canvas: [gs.storm && gs.storm.domain ? gs.storm.d.main : '', ...Object.keys(game.textures.list).filter((k) => k.startsWith('storm-celestial'))], // 领域背景用了哪几张画布（T-180）
       reward: { gold: run.gold, total: rw.total || 0, stars: rw.stars || 0, cores: rw.cores || 0, shards: (run.loot && run.loot.got) || {}, relics: [...gs.relics.owned] },
     };
     if (o.record === false) return base;

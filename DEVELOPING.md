@@ -436,6 +436,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - `gs.realm` = 现在打的是哪张秘境。它和每日挑战一样不耗能量、不写主线成绩、不能复活、没有随机事件，新写「主线才有」的规则时把它一起排除。
 - 传奇刻在核心上（`r.d`），和刻印占同一个位置。开局写进 `run.legend`（进快照），`campaign-domain.js` 只看它。
 - 掉什么开局就定（`run.realm` 的 u / v / w，进快照），连品质、词缀、档位都由这三个数算出来（`core/rng.js` 的 `streamOf`，T-169），**结算时不准再抽 `rand()`**；按局号只发一次。测试 `check-realm-drop.mjs`。
+- 主线的核心也一样（T-177 / T-178）：`Farm.settle` 给每种来源一条 `rewardStream(run.seed, 名字)`（`core/rng.js`），只看开局种子。以后再加一种局内奖励，换个名字就行，**不要共用一条，也不要抽 `rand()`**。直接领取、任务送的没有战斗，仍用 `rand()`。测试 `check-loot-fixed.mjs`。
+- `Save.data.realm` 可能缺字段（旧档、别的设备同步来的），一律走 `Realm.data()` 补齐再写（T-183）。从没解锁到两件都有的整条流程：`check-legend-flow.mjs`。
+- 攒着选（`XpSystem.due`）：`since` 会被任何弹窗清零，`held` 是最早那次没选的升级等了多久，到 gap + wait 就放行（T-182）。测试 `check-chain.mjs`。
+- 领域的满屏背景（`storm-celestial.js`）：特效「低」用半尺寸画布，两种尺寸各一张贴图，用到才建（T-180）。测试 `check-domain-fx.mjs`；画质不改变战斗由 `check-quality.mjs` 看着。
 - 领域的战绩在 `CampaignDomain.tally`（只记不改，进快照），结算页和战报用 `legendText()`。攒能量一律走 `fill()`，别直接改 `charge`，不然沙漏多攒的数不准。
 - 哪一件传奇起作用只问 `Realm.live()`；核心页要写的原因用 `Realm.why(r)`。
 - 「秘境连着选卡」（试验 `chain`，数在 `config/game.js` 的 `CHAIN`；`inside: 'realm'` = 开关只在秘境面板里，不进设置页，设置页一页最多 8 个）：只在秘境里生效，只攒着选，不改经验。连着选时每选完一次都会存快照（`openLevelUp` 里的 `keepRun`）。
