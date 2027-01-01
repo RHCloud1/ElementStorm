@@ -89,8 +89,9 @@ try {
   // ---- 出生不贴脸：每种各来 12 批，主角在跑；离主角多远、在不在画面里（T-163） ----
   await begin(['foes']);
   R.birth = await page.evaluate(() => {
-    const { T } = window, { g, p } = T, F = g.foes, o = {}, put = F.put.bind(F), view = () => g.cameras.main.worldView; let list = [];
-    F.put = (...a) => { const e = put(...a); if (e) { const v = view(); list.push([Math.hypot(e.x - p.x, e.y - p.y), e.x > v.left && e.x < v.right && e.y > v.top && e.y < v.bottom]); } return e; };
+    const { T } = window, { g, p } = T, F = g.foes, o = {}, put = F.put.bind(F); let list = [];
+    F.put = (...a) => { const e = put(...a); if (e) list.push([Math.hypot(e.x - p.x, e.y - p.y), Math.abs(e.x - p.x) < 360 && Math.abs(e.y - p.y) < 640]); // 停住推进时镜头不跟，按主角在正中算
+      return e; };
     for (const k of ['flea', 'rhino', 'skate']) { list = []; for (let i = 0; i < 12; i++) { g.enemies.releaseAll(); p.sprite.x += 140 * Math.cos(i); p.sprite.y += 140 * Math.sin(i); F.send(k); for (let j = 0; j < 30; j++) { p.sprite.x += 4 * Math.cos(i); p.sprite.y += 4 * Math.sin(i); T.go(0.05); } } o[k] = [list.length, Math.round(Math.min(...list.map((x) => x[0]))), list.filter((x) => x[1]).length]; }
     g.enemies.releaseAll(); F.put = put; return o;
   });
