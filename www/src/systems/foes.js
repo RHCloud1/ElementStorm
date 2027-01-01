@@ -166,7 +166,8 @@ export const FOE_MOVES = {
       e.bT = b.cast;
       e.bX = body.x;
       e.bY = body.y;
-      e.body = body.type;
+      e.corpse = body.type; // 别叫 body：那是 Phaser 精灵自己的
+      e.spotT = 0.1;
       e.hp0 = e.hp;
       e.litN = 0;
       return;
@@ -392,7 +393,7 @@ export class Foes {
     const { combat } = this.gs;
     if (!ok) { this.stats.cut++; combat.showReaction(e, { name: '断线', css: '#ffe89a' }); combat.burst(e.bX, e.bY, HEX.voidRim, 8, 'spark', { speed: 160, life: 300, scale: 0.6 }); return; }
     this.stats.raised++;
-    const o = this.raise(e.body, e.bX, e.bY);
+    const o = this.raise(e.corpse, e.bX, e.bY);
     if (o) { o.hp = o.maxHp * b.hp; combat.burst(o.x, o.y, HEX.voidEl, 8, 'ember', { speed: 90, life: 420, scale: 0.9 }); }
   }
 
@@ -520,7 +521,7 @@ export class Foes {
     if (this.t < 0) this.n = Math.max(0, Math.ceil((run.time - FOES.from) / FOES.every));
     this.t = FOES.from + this.n * FOES.every;
     if (run.time < this.t) return;
-    const kinds = FOES.order[this.n % FOES.order.length];
+    const kinds = FOES.order[(this.n + (gs.stageN - 1) * FOES.shift) % FOES.order.length]; // 一关只够来六七批：每关从不同的地方轮起
     this.n++;
     const { seg } = spawner.segmentAt(run.time), boss = (bosses.boss && !bosses.boss.dead) || bosses.nextBossAt - run.time < 8;
     if (run.sweep || run.endless || boss || seg.crowd || gs.enemies.count > FOES.most) return; // 这一轮让给首领、怪潮
