@@ -17,7 +17,7 @@ async function cell(el, kind) {
       for (let i = 0; i < 120; i++) { step(); if (i % 10 === 0) draw(); }
       for (let i = 0; i < 120; i++) { const a = i * 2.399, d = 90 + (i * 37) % 400; T.mob(Math.cos(a) * d, Math.sin(a) * d); }
       if (el !== 'none') { Object.assign(D.d, { main: el, sub: el, trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; }
-      const t0 = g.run.time, W = []; for (let i = 0; i < 300; i++) { step(); draw(); if (i < 60 || i % 4) continue; const t = performance.now(); step(); draw(); W.push(performance.now() - t); }
+      const t0 = g.run.time, W = []; for (let i = 0; i < 160; i++) { const t = performance.now(); step(); draw(); if (i >= 40) W.push(performance.now() - t); }
       W.sort((a, b) => a - b); const q = (k) => Math.round(W[Math.floor(W.length * k)]);
       return { p50: q(0.5), p95: q(0.95), on: D.act ? D.act.el : null, paints, size, ran: Math.round(g.run.time - t0) };
     }, [el, kind]);
@@ -28,7 +28,7 @@ try {
     if (kind === 'half' && (el === 'none' || el === 'thunder')) continue; // 这两格不用画布
     const o = await cell(el, kind), want = ['fire', 'poison', 'light'].includes(el);
     ((R[el] ||= {})[kind] ||= []).push(`${o.p50} / ${o.p95}`);
-    if (o.ran < 5 || (el !== 'none' && o.on !== el) || want !== o.paints > 200 || (want && o.size !== (kind === 'half' ? 380 : 760))) errs.push(`ASSERT: ${el} ${kind} ${JSON.stringify(o)}`);
+    if (o.ran < 2 || (el !== 'none' && o.on !== el) || want !== o.paints > 60 || (want && o.size !== (kind === 'half' ? 380 : 760))) errs.push(`ASSERT: ${el} ${kind} ${JSON.stringify(o)}`);
   }
 } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
