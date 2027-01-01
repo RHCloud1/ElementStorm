@@ -74,6 +74,7 @@
   "check-realm": 70,
   "check-realm-drop": 80,
   "check-chain": 60,
+  "check-gale-owe": 90,
   "check-legend-flow": 100,
   "check-regalia-art": 20,
   "check-lab": 28,
