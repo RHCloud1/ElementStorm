@@ -18,7 +18,8 @@ import { fxRand } from '../core/rng.js';
 const KEY = 'es.profile'; // { uid 账号, profile, pending 没收到回复的那次, asked 提醒过起名 }
 const PATH = '/v1/profile';
 export const AVATARS = ['light', 'void', 'fire', 'water', 'ice', 'thunder', 'wind', 'earth', 'poison'];
-export const NAME_MIN = 2, NAME_MAX = 12;
+export const NAME_MIN = 2;
+export const NAME_MAX = 12;
 
 const FAKE = ['官方', '客服', '管理员', '系统消息', '元素风暴', 'admin', 'official', 'elementstorm'];
 const FIRST = ['追风的', '听雨的', '踏雪的', '逐光的', '守夜的', '点火的', '引雷的', '寻路的', '沉睡的', '赶路的', '爱笑的', '迷路的'];
