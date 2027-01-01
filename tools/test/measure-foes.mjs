@@ -1,5 +1,5 @@
 // 三种新怪 × 九种元素的对照（ENEMY-FAMILIES.md「第一批验证」）：同样的总血量，跳露虫两翼 vs 密集三列；角锤犀、剪翼鳐、两种一起。
-// 只带一种元素、站着不动、满级不融合。写数不判对错。用法（CI：check.yml only=measure-foes）：node measure-foes.mjs [url] [outDir]
+// 只带一种元素、站着不动、三级不融合。写数不判对错。用法（CI：check.yml only=measure-foes）：node measure-foes.mjs [url] [outDir]
 import { writeFileSync } from 'node:fs';
 import { sandbox } from './lib/sandbox.js';
 const ELS = ['thunder', 'fire', 'light', 'water', 'ice', 'earth', 'wind', 'poison', 'void'], R = {}, errs = [], t0 = Date.now();

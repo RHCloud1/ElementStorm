@@ -9,5 +9,7 @@ export const FOES = {
 };
 // 天上的怪（剪翼鳐）：lift 画多高；风连着打中 hits 次（window 秒内）就掉下来，同一只 again 秒内不重复；push 飞着时被风推多远（倍）
 export const SKY = { lift: 40, hits: 2, window: 1.6, again: 4, push: 1.5 };
+// 地脊（大纲「撞上地脊立即停下」）：身上有土技能时，角锤犀冲到离主角 r 以内会顶起一排地刺把它截住，每 cd 秒一次。震地隔几秒才一下，光靠震地 25 秒只碰得上一次
+export const RIDGE = { r: 125, cd: 5 };
 // 角卡在土里时多受多少伤
 export const STUCK_MUL = 1.3;

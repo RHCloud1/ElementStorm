@@ -44,7 +44,7 @@ try {
   // ---- 角锤犀 ----
   await begin(['foes'], 'guard');
   R.rhino = await page.evaluate(() => {
-    const { T } = window, { g, p } = T, B = g.behaviors, o = {}; T.learn('ice', 1); T.still(); g.foes.on = false;
+    const { T } = window, { g, p } = T, B = g.behaviors, o = {}; T.learn('ice', 1); T.still(); g.foes.on = false; g.foes.ridgeT = 1e9;
     let e = T.put('rhino', 300, 0, { bT: 0.1 }); T.until(() => e.bState === 1); const x0 = p.x, y0 = p.y; p.sprite.y += 120; T.go(0.4); o.track = +e.bY.toFixed(2) > 0.2; T.until(() => e.bT <= 0.25); const by = e.bY; p.sprite.y -= 240; T.go(0.15); o.lock = e.bY === by && e.bState === 1;
     T.until(() => e.dashing); const sx = e.x; g.combat.status.freeze && g.combat.status.freeze(e, 1); T.go(0.2); o.through = e.dashing && Math.abs(e.x - sx) > 60; T.until(() => !e.dashing); o.pant = e.bState; o.panting = T.until(() => e.bState === 0); p.sprite.x = x0; p.sprite.y = y0; g.enemies.releaseAll();
     e = T.put('rhino', 300, 0, { bT: 0.1 }); T.until(() => e.dashing); T.go(0.05); T.hit('earth', e); o.jam = [e.bState, e.dashing, B.stats.jams].join(); const jx = e.x; T.go(1 / 30); let h = e.hp; g.combat.damage(e, 100, {}); o.open = Math.round(h - e.hp); e.kbX = -900; T.go(0.5); o.stay = Math.abs(e.x - jx) < 3; T.hit('earth', e); o.once = B.stats.jams; o.freeIn = T.until(() => e.bState === 0);
@@ -52,6 +52,14 @@ try {
     const w = T.put('wolf', 300, 0, { bT: 0.1 }); T.until(() => w.dashing); T.hit('earth', w); o.wolf = [w.bState, w.dashing, B.stats.jams, w.openUp].join(); g.enemies.releaseAll(); return o;
   });
   { const o = R.rhino; A(o.track && o.lock && o.through && o.pant === 3 && o.panting > 0.8 && o.panting < 1.4 && o.jam === '4,false,1' && o.open === 130 && o.stay && o.once === 1 && o.freeIn > 0.2 && o.freeIn < 0.5 && o.shut === 100 && o.wind === '0,1' && o.wolf === '0,false,1,1', `角锤犀 ${JSON.stringify(o)}`); }
+  // 地脊：带着土，冲到跟前自己顶起来，每 5 秒一次，两只只拦一只；没有土不拦
+  R.ridge = await page.evaluate(() => {
+    const { T } = window, { g, p } = T, F = g.foes, o = {}, rush = (x) => T.put('rhino', x, 0, { bT: 0.05 }), dist = (e) => Math.round(Math.abs(e.x - p.x)); F.ridgeT = 0; T.hurt.length = 0;
+    let e = rush(330); T.until(() => e.dashing); T.until(() => !e.dashing); o.one = [e.bState, F.stats.ridges, T.hurt.length].join(); o.at = dist(e); o.wait = +F.ridgeT.toFixed(0);
+    const b = rush(-330); T.until(() => b.dashing); T.until(() => !b.dashing); o.two = [b.bState, F.stats.ridges, T.hurt.length > 0].join(); g.enemies.releaseAll(); T.go(5);
+    const own = g.weapons.owned.get('guard'); g.weapons.owned.delete('guard'); e = rush(330); T.until(() => e.dashing); T.until(() => !e.dashing); o.none = [e.bState, F.stats.ridges].join(); g.weapons.owned.set('guard', own); g.enemies.releaseAll(); return o;
+  });
+  { const o = R.ridge; A(o.one === '4,1,0' && o.at > 90 && o.at <= 126 && o.wait === 5 && o.two === '3,1,true' && o.none === '3,1', `地脊 ${JSON.stringify(o)}`); }
   // ---- 剪翼鳐 ----
   R.skate = await page.evaluate(() => {
     const { T } = window, { g, p } = T, o = {}, F = g.foes; T.learn('wind', 1); T.learn('light', 1); T.still(); T.hurt.length = 0;
@@ -75,6 +83,7 @@ try {
   const look = async (name, f) => { await begin(['foes']); await page.evaluate(f); await S.shot(name, 300); };
   await look('foe-flea', () => { const { T } = window, { g } = T; g.run.time = 60; g.foes.send('flea'); T.go(3); });
   await look('foe-rhino', () => { const { T } = window; T.put('rhino', -240, -170, { bT: 0.1 }); const b = T.put('rhino', 230, 130, { bT: 0.1 }), c = T.put('rhino', -180, 260, { bState: 4, bT: 9, bX: 1, bY: 0 }); T.until(() => b.bState === 1 && b.bT < 0.3); });
+  await begin(['foes'], 'guard'); await page.evaluate(() => { const { T } = window; const e = T.put('rhino', 330, 40, { bT: 0.05 }); T.until(() => e.bState === 4); T.go(0.12); }); await S.shot('foe-ridge', 300);
   await look('foe-skate', () => { const { T } = window; T.put('skate', -200, -220, { bT: 99 }); T.put('skate', 180, -260, { bT: 99 }); T.put('skate', -170, 260, { bT: 99, bState: 3, alt: 0 }); const b = T.put('skate', 240, 60, { bT: 0.1 }); T.until(() => b.bState === 1 && b.bT < 0.25); });
   await look('foe-skate-dive', () => { const { T } = window; const b = T.put('skate', 260, -200, { bT: 0.1 }); T.until(() => b.bState === 2 && b.bT < 0.25); });
   // ---- 关着 ----

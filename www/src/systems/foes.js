@@ -11,7 +11,7 @@
  * @evidence pending
  * @completed pending
  */
-import { FOES, SKY, STUCK_MUL } from '../config/foes.js';
+import { FOES, SKY, RIDGE, STUCK_MUL } from '../config/foes.js';
 import { ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -123,7 +123,8 @@ export class Foes {
     this.t = -1;          // 下一批第几秒来（第一帧按这一局的时间算，续局接着轮）
     this.later = [];      // 晚一点到的那一路 [还差几秒, 做什么]
     this.told = new Set();
-    this.stats = { groups: [], falls: 0 };
+    this.ridgeT = 0;      // 地脊还要几秒
+    this.stats = { groups: [], falls: 0, ridges: 0 };
     this.g = null;
     gs.behaviors.onFoe = () => this.wake(); // 第一只这样的怪出来时才开始听、开始画
   }
@@ -152,6 +153,20 @@ export class Foes {
     e.bT = e.def.behavior.stall;
     this.stats.falls++;
     this.gs.combat.showReaction(e, { name: '失速', css: '#9df5dc' });
+  }
+
+  // 带着土：角锤犀冲到跟前顶起一排地刺，角卡进去。两只一前一后来只拦得住一只，另一只还得躲
+  ridge(e) {
+    const { gs } = this, p = gs.player, dx = p.x - e.x, dy = p.y - e.y;
+    if (!p.alive || dx * dx + dy * dy > RIDGE.r ** 2 || e.bX * dx + e.bY * dy <= 0) return; // 已经冲过去的不管
+    const w = [...gs.weapons.owned.values()].find((x) => x.hasElement && x.hasElement('earth'));
+    if (!w) return;
+    this.ridgeT = RIDGE.cd;
+    this.stats.ridges++;
+    gs.behaviors.endDash(e, 'earth');
+    if (!w.spawnSpike) return; // 别的土融合没有地刺贴图可借，只扬尘
+    const d = Math.hypot(dx, dy) || 1, ux = -dx / d, uy = -dy / d, far = Math.max(20, d - e.radius);
+    for (let i = -2; i <= 2; i++) w.spawnSpike(p.x + ux * far - uy * i * 17, p.y + uy * far + ux * i * 17, Math.abs(i) * 0.03);
   }
 
   // 平常刷一次平均多少血
@@ -218,6 +233,7 @@ export class Foes {
     const { gs } = this;
     if (this.on && !gs.trial && !gs.solo) this.schedule(dt);
     if (!this.g) return;
+    if (this.ridgeT > 0) this.ridgeT -= dt;
     const g = this.g, time = gs.enemies.time;
     g.clear();
     for (const e of gs.enemies.list) {
@@ -227,7 +243,10 @@ export class Foes {
         e.high = e.alt > 0.5;
         if (e.high) { e.harmlessT = Math.max(e.harmlessT, 0.05); e.roomTo = 0; } // 高飞：不撞人、不堵地上的路
       }
-      if (b.horn) e.openUp = e.bState === 4 ? STUCK_MUL : 1;
+      if (b.horn) {
+        if (e.dashing && this.ridgeT <= 0) this.ridge(e);
+        e.openUp = e.bState === 4 ? STUCK_MUL : 1;
+      }
       if (!e.visible || e.airborne > 0) continue; // 被卷起来：画面归 status.js
       const P = POSE[b.pose](e, b, time), m = e.sizeMul * (e.texScale || 1);
       if (held(e)) { // 冻住、震晕：姿势停住，只把抬高的放下来
