@@ -62,6 +62,13 @@ export function streamOf(seed) {
   return () => s.next();
 }
 
+// 这一局里某一种奖励专用的一条：只看开局种子和名字，和打的过程、别的奖励都没关系（种子进快照，续局还是同一条）
+export function rewardStream(seed, name) {
+  let h = (seed ^ 0x51ed270b) | 0;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ (h >>> 15) ^ name.charCodeAt(i), 0x9e3779b1);
+  return streamOf(h ^ (h >>> 13));
+}
+
 // 表现随机 [0, 1)
 export function fxRand() {
   return Math.random();

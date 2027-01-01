@@ -3,14 +3,14 @@
  *   头两次各有 odds 的机会额外掉一枚这种元素的核心，第 sure 次一定给；拿到以后从头数。品质照这一关本来的概率，第 sure 次那枚有保底（HUNT.floor）。
  *   次数按元素记，普通和噩梦分开；换目标、换图、过夜都不清。原来的碎片和核心照发，互不影响。
  *   算数的只有开局时能掉东西的主线实战（免费的也算）；战败、退出、直接领、训练、无尽、每日挑战、没能量的白打都不算，也不清零。
- *   开局就定下这一局刷哪种、运气是多少（run.loot.hunt，进快照）：续局、重进不会重掷。
+ *   开局就定下这一局刷哪种、运气是多少（run.loot.hunt，进快照）：续局、重进不会重掷。品质和词缀也跟着开局种子定死（T-177，Farm.settle 传进来的那条随机）。
  * @module M08
  * @feature ES-HUNT-01
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 试验没打开时不抽随机数、不写存档；一局只结一次（跟着 Farm.settle 的 done）
  * @depends config/farm.js（HUNT、dropsOf）, systems/runes.js（add / hero）, systems/trials.js（hunt）, systems/energy.js（charge）
- * @verify tools/test/check-farm.mjs（hunt）
+ * @verify tools/test/check-hunt.mjs、tools/test/check-loot-fixed.mjs
  * @evidence pending
  * @completed pending
  */
