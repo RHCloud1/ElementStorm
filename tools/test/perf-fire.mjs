@@ -1,6 +1,6 @@
 // 火领域的耗时花在哪（T-181，手动跑，只量不判定；没有显卡的电脑，只能互相比）：每次只拿掉一样，看每帧少多少。120 只怪、同种子、同样预热，每一格重新开浏览器；跑一次 = 一轮，三轮就派三次
 //   none 不开领域　logic 开着但领域什么都不画　blank 画布照传、上面什么都不画　noup 照画、不上传　full 原样　half 长宽减半
-//   cpu 光晕小图放内存里（willReadFrequently），别的照旧；cpuhalf 再加长宽减半；cpu-… 在 cpu 上再拿掉一样；poison / light 换成毒、光领域。第一轮的 blank、noup、noglow、nofill、noadd 也还认得
+//   cpu 光晕小图放内存里（storm-celestial.js 的 HALO.ram），别的照旧；cpuhalf 再加长宽减半；cpu-… 在 cpu 上再拿掉一样；poison / light 换成毒、光领域。第一轮的 blank、noup、noglow、nofill、noadd 也还认得
 //   noglow 不画光晕　nosheet 不画火舌贴图　nostroke 不画线　nofill 不画面　noadd 不用叠亮混合
 // 用法：node perf-fire.mjs [url] [outDir]（check.yml only=perf-fire）
 import { sandbox } from './lib/sandbox.js';
@@ -11,8 +11,7 @@ async function cell(kind) {
     await S.start(['domain'], { stage: 3, main: 'flame', seed: 7 });
     return await page.evaluate(async (name) => {
       const el = /^(poison|light)/.exec(name)?.[0] || 'fire', cpu = /cpu/.test(name), kind = { cpuhalf: 'half', poison: 'full', light: 'full', 'poison-cpu': 'full', 'light-cpu': 'full', cpu: 'full' }[name] || name.replace('cpu-', '');
-      if (cpu) { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, o) { return real.call(this, type, type === '2d' && this.width === 160 && this.height === 160 ? { ...o, willReadFrequently: true } : o); }; }
-      const { CANVAS } = await import('./src/systems/storm-celestial.js'); CANVAS.k = kind === 'half' ? 0.5 : 1;
+      const { CANVAS, HALO } = await import('./src/systems/storm-celestial.js'); HALO.ram = cpu; CANVAS.k = kind === 'half' ? 0.5 : 1;
       const { T } = window, { g, p } = T, D = g.storm, game = window.__ES, r = game.renderer, gl = r.gl, px = new Uint8Array(4), ops = {}; let paints = 0;
       const make = g.textures.createCanvas.bind(g.textures); g.textures.createCanvas = (k, w, h) => {
         const t = make(k, w, h); if (!/^storm-celestial/.test(k)) return t;
