@@ -434,6 +434,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 
 规则 `systems/campaign-domain.js`、`domain-rules.js`、`domain-mods.js`，借旧风暴的 `Storm` 壳子（`gs.storm.domain` = 现在是领域）。试验开关 `domain` 和 `storm` 互斥（`config/trials.js` 的 `not`）。测试 `check-domain.mjs`，性能 `perf-domain.mjs`（不在全套里）。续局数据在快照 `storm` 里，`def.load(a, s, player)` 的参数别写反。
 
+首关第一次提前（T-164，分支 `feat/domain-first`）：`DEBUT` 只在第 1 关没通过、这局还没放过时生效，状态是 `gs.storm.d.debut`，跟着存档走。领域自己打死的怪（来源以「风暴 · 」开头）不给充能。机器人加了 `@debut=0`（关掉提前，用来前后对照）和 `first.domainPick / domainFull / domainOpen / domainHit`。测试 `check-domain-own`；手动量耗时用 `perf-domain-foes`、`perf-domain-canvas`：要走整个场景（`game.scene.update`），只推 `g.step` 时粒子和动画不走，会越量越慢；领域画布每步都重画，量之前先空画一帧清掉积压。
+
 ### 6.19 元素圣器、昵称头像（分支 `feat/regalia`、`feat/profile`）
 
 - 圣器：列表 `config/regalia.js`（键 = 元素），规则 `systems/regalia.js`（ES-REGALIA-01），页面 `scenes/RegaliaScene.js`，测试 `check-regalia.mjs`。一局里只认 `run.regalia`，开局写一次；按钮取自哪个技能问 `Regalia.skill(run, 起手)`，不要再直接用 `gs.mainWeapon`。「主动按钮是哪种元素」问 `Runes.button`，「主角是哪种元素」还是 `Runes.hero`。
