@@ -143,5 +143,6 @@
   "check-mud": 25,
   "check-eclipse": 25,
   "check-regalia": 70,
+  "check-profile": 60,
   "check-vacuum": 25
 }
