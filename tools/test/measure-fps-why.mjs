@@ -16,7 +16,7 @@ const cell = async ([form, arena, fps, seed, sec]) => {
   for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; p.hp = p.stats.maxHp; for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, dt); t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
   const s = g.combat.ledger.summary(); return { rows: s.rows.map((r) => [r.name, r.hits, r.eff, r.direct]), react: s.reactions, gust: w.mainInst?.gustTime, dmg: s.total, far: far / n, left: mobs.filter((e) => !e.dead).length, hits: [...g.combat.ledger.src.values()].reduce((a, r) => a + r.hits, 0), moved: Math.round(Math.hypot(p.x - x0, p.y - y0)) };
 };
-const jobs = [], forms = [['spec', 'wind', 0], ['fuse', 'fire+light'], ['fuse', 'light+void'], ['fuse', 'poison+void'], ['lv5', 'fire']];
+const jobs = [], forms = ['lv5 poison', 'spec poison 0', 'spec poison 1', 'fuse poison+void', 'fuse fire+poison', 'fuse ice+poison', 'fuse poison+water'].map((x) => x.split(' ').map((y) => (/^\d$/.test(y) ? +y : y));
 for (const form of forms) for (const arena of ['still', 'crowd']) for (const fps of FPS) jobs.push([form, arena, fps]);
 const out = {}; await Promise.all([0, 1, 2, 3].map(async () => { const S = await sandbox(process.argv);
   while (jobs.length) { const [form, arena, fps] = jobs.shift(); try { const sum = {}; let gust = 0; const re = {};
