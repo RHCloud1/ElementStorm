@@ -229,7 +229,7 @@ export function dailyPanel(s) {
 
 // 秘境（ES-REALM-01，试验）：打的是什么、怎么应对、想要哪一件
 export function realmPanel(s, id = 'tide') {
-  const d = REALMS[id], aim = Realm.aim(id), h = 960, { layer, cx, top } = dialogFrame(s, h, `秘 境 · ${d.name}`);
+  const d = REALMS[id], aim = Realm.aim(id), h = 984, { layer, cx, top } = dialogFrame(s, h, `秘 境 · ${d.name}`);
   d.rows.forEach(([k, v], i) => {
     const y = top + 134 + i * 62;
     if (i % 2 === 0) layer.add(panel(s, 612, 58, 0x182240, 0.9, 12).setStrokeStyle(1, HEX.uiBorder, 0.4).setPosition(cx, y));
@@ -246,8 +246,8 @@ export function realmPanel(s, id = 'tide') {
     layer.add(row);
     s.realmCards[k] = row;
   });
-  layer.add(text(s, cx, top + 726, Realm.lend ? `第一次打赢之前，「${LEGENDS[aim].name}」借你用，只在秘境里算\n不耗能量 · 不能复活` : '一局只有一件领域传奇起作用，在「元素核心」里换\n不耗能量 · 不能复活', 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
-  s.realmGo = goldButton(s, cx, top + 826, 380, 84, '进入秘境', { size: 36 });
+  layer.add(text(s, cx, top + 744, Realm.lend ? `第一次打赢之前，「${LEGENDS[aim].name}」借你用，只在秘境里算\n不耗能量 · 不能复活` : '一局只有一件领域传奇起作用，在「元素核心」里换\n不耗能量 · 不能复活', 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
+  s.realmGo = goldButton(s, cx, top + 848, 380, 84, '进入秘境', { size: 36 });
   s.realmGo.setInteractive({ useHandCursor: true });
   tapper(s.realmGo, () => { s.closeSettings(); s.startRealm(id); });
   layer.add(s.realmGo);
