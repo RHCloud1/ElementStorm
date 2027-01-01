@@ -1,6 +1,6 @@
 // 试验玩法（V3.1 ROADMAP「试验默认关闭，保留独立测试入口」）：默认全关，测试版在 设置 → 试验玩法 里打开，下一局开局生效。
 // 打开的是哪几样记在这一局里（run.trials，进快照）：续局、改开关都不影响正在打的这一局；每日挑战大家同一局，不带试验。
-//   name / desc 给测试的人看；ready = false 还没做完，不显示
+//   name / desc 给测试的人看；ready = false 还没做完，不显示；inside = 只在那个玩法自己的面板里开关（设置页一页最多 8 个，满了）
 export const TRIALS = {
   pace: { group: 'feel', name: '开场节奏', desc: '第一分钟少弹几次选卡，挪到 3 分钟以后', ready: true },
   // 主线元素领域（Codex ES-DOMAIN-CAMPAIGN，T-156）：和旧的风眼二选一（not），开一个就关另一个。「战场」那页满了，放在「手感」
@@ -34,6 +34,7 @@ export const TRIALS = {
   feats: { group: 'home', name: '角色履历', desc: '「角色」页看每个人的专长；练成有出场动作', ready: true },
   regalia: { group: 'home', name: '元素圣器', desc: '主动按钮改由圣器决定，可以和起始元素不同系；九件跟着起始元素解锁', ready: true },
   realm: { group: 'feel', name: '秘境 · 潮汐神殿', desc: '通第三关后，「每日挑战」里多一个入口：四分钟一局，掉改变领域用法的核心', ready: true },
+  chain: { group: 'build', inside: 'realm', name: '秘境连着选卡', desc: '秘境里升级先攒一小会儿，弹出来一次选完，写着还能选几次', ready: true },
   book: { group: 'build', name: '收藏构筑', desc: '结算页记下这一套，下一局相关的卡标 ★，不改概率', ready: true },
   loot: { group: 'build', name: '核心整理', desc: '去哪刷、战后看最好的一枚、换装前看得失、存两套搭配', ready: true },
   seal: { group: 'build', name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮，发现后能刻到紫色上', ready: true },

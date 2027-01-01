@@ -24,6 +24,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   regalia 开局带哪件圣器（元素；要同时打开试验 regalia）
  *   realm  打哪个秘境（stage 不用）  legend 带哪件领域传奇（hourglass / eternal；不给 = 不带，也不借）
  *   tune   秘境试数值：{ hp 怪血, dmg 怪伤害, xp 经验, boss 首领血另乘, n 每队几只 × }
+ *   mode   领域什么时候开：auto 攒满就开 / hand 看见精英、首领或被围紧才点；不给 = 智能  chain 秘境连着选卡的间隔 { gap, wait }
  *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
@@ -68,6 +69,7 @@ async function start(o) {
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
   if (o.regalia) Save.data.regalia = { own: [o.regalia], by: { [o.character || 'wanderer']: o.regalia } };
   if (o.realm) { Save.data.best[3] = { cleared: true, time: 600, kills: 1, stars: 1 }; Save.data.realm = { aim: null, miss: {}, got: {}, clears: 1, last: 0 }; if (o.legend) Save.data.runes = { list: [{ id: 1, el: 'water', q: 1, l: [['xp', 1]], d: o.legend }], on: [1], next: 2, seen: 1 }; }
+  if (o.chain) Object.assign((await import('./src/config/game.js')).CHAIN, o.chain); // 秘境连着选卡：试不同的间隔
   if (o.realm && o.tune) { const d = (await import('./src/config/realms.js')).REALMS[o.realm], t = o.tune; for (const [k, f] of [['hp', 'hpMul'], ['dmg', 'dmgMul'], ['xp', 'xpMul'], ['boss', 'bossHp']]) if (t[k]) d[f] = t[k]; if (t.n) for (const w of d.packs) w.n = w.n.map((x) => x * t.n); }
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
   sm.getScene('Menu').scene.start('Game', { stage: o.stage, main: o.main, seed: (o.seed * 7919) >>> 0, character: o.character || undefined, endless: o.solo ? 'solo' : undefined, realm: o.realm || undefined });
@@ -104,7 +106,7 @@ async function start(o) {
   };
   let burst = 0;
   gs.openLevelUp = () => {
-    const n = gs.xp.pace ? gs.xp.pending : 1;
+    const n = gs.xp.batch ? gs.xp.pending : 1;
     for (burst = 0; burst < n && gs.xp.pending > 0 && !(burst && gs.potions.collect()); burst++) pickOne();
     gs.xp.since = 0;
   };
@@ -145,6 +147,7 @@ async function start(o) {
   if (gs.storm && gs.storm.domain) gs.storm.choose = () => {
     const S = gs.storm, d = S.d, k = S.phase;
     if (k === 0) d.main = d.known[0]; else if (k === 1) d.sub = (o.pure ? null : d.known.find((el) => el !== d.main)) || d.main; else if (k === 2) d.trait = o.trait || 'echo';
+    if (o.mode) d.mode = o.mode === 'auto' ? 2 : 1;
     S.due = S.settings = false; S.timer = 0; gs.xp.since = 0;
     pop('event', { id: 'domain', pick: [d.main, d.sub, d.trait][k] });
     mark('domainPick');
@@ -157,7 +160,9 @@ async function start(o) {
   if (gs.storm && gs.storm.domain) {
     const S = gs.storm, up = S.update.bind(S), go = S.launch.bind(S);
     R.domain = { opens: [], press: [], up: 0 };
-    S.update = (dt) => { up(dt); if (S.act) R.domain.up += dt; if (S.charge >= 100) mark('domainFull'); if (run.time > 40 && run.time < 70 && R.frames % 15 === 0) R.domain.press.push(+S.pressure.toFixed(2)); };
+    // 手动（o.mode）：hand = 屏上有精英、首领，或者被围紧才点；auto = 攒满就开；不给 = 智能
+    const tap = () => { if (o.mode !== 'hand' || S.act || S.echoWait || S.charge < 100 || S.due) return; if (S.pressure >= 0.62 || gs.enemies.list.some((e) => !e.dead && (e.elite || e.boss) && Math.hypot(e.x - p.x, e.y - p.y) < 420)) S.cast = true; };
+    S.update = (dt) => { tap(); up(dt); R.domain.tally = { ...S.tally }; if (S.act) R.domain.up += dt; if (S.charge >= 100) mark('domainFull'); if (run.time > 40 && run.time < 70 && R.frames % 15 === 0) R.domain.press.push(+S.pressure.toFixed(2)); };
     S.launch = (el, sub, dur, first, restore) => {
       if (first && !restore) { R.domain.opens.push(+run.time.toFixed(1)); mark('domainOpen'); }
       go(el, sub, dur, first, restore);

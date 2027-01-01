@@ -56,6 +56,12 @@ export function rand() {
   return logic.next();
 }
 
+// 单独的一条随机：同一个种子永远抽出同一串，不动战斗那一条（秘境掉落用）
+export function streamOf(seed) {
+  const s = new Stream(seed);
+  return () => s.next();
+}
+
 // 表现随机 [0, 1)
 export function fxRand() {
   return Math.random();

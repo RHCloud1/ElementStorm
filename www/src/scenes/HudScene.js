@@ -719,7 +719,7 @@ export class HudScene extends Phaser.Scene {
 
   // 开场节奏试验（T-104）：攒着几次升级没选，经验槽右下写一句，让人知道没丢
   updateSaved(xp) {
-    const n = xp.pace && !xp.due ? xp.pending : 0;
+    const n = xp.batch && !xp.due ? xp.pending : 0;
     if (n === (this.savedN || 0)) return;
     this.savedN = n;
     if (!this.savedText) this.savedText = this.add.text(GAME_WIDTH - 24, XP_Y + 24 + this.topDy, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(1, 0.5).setStroke(CSS.void, 4);

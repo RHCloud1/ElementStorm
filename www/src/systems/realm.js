@@ -5,10 +5,10 @@
  * @feature ES-REALM-01
  * @owner Claude（设计 Codex 第 12 章）
  * @status REVIEW
- * @contract 试验没打开 = 没有入口、核心上的领域传奇不起作用、不写存档；不耗能量、不写主线成绩、不能复活；这一局掉什么开局就定下（进快照），续局不会重掷；
+ * @contract 试验没打开 = 没有入口、核心上的领域传奇不起作用、不写存档；不耗能量、不写主线成绩、不能复活；这一局掉什么（连品质、词缀、档位）开局就定下（进快照），续局、怎么打都不会变；
  *           一局只发一次（按局号记着）；打输不扣进度；想要的那一件第 sure 次打赢必得；一局只有一条领域传奇起作用
  * @depends config/realms.js, systems/runes.js（add）, systems/campaign-domain.js（legend）, M05/bosses, systems/jelly.js（state rest）, M12/GameScene
- * @verify tools/test/check-realm.mjs
+ * @verify tools/test/check-realm.mjs, tools/test/check-realm-drop.mjs
  * @evidence pending
  * @completed pending
  */
@@ -17,10 +17,13 @@ import { enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
 import { dropsOf } from '../config/farm.js';
 import { rollRune, rollTier } from '../config/runes.js';
 import { stageAt } from '../config/stages.js';
-import { rand } from '../core/rng.js';
+import { rand, streamOf } from '../core/rng.js';
 import { Runes } from './runes.js';
 import { Save } from './save.js';
 import { Trials } from './trials.js';
+
+// 核心的品质、词缀、档位用哪条随机：只由开局存下的 u / v / w 算出来（T-169）。打的过程、续局几次都改不了；旧快照里也有这三个数，一样算得出
+const dropRand = (R) => streamOf([R.u, R.v, R.w].reduce((h, x) => Math.imul(h ^ (h >>> 15) ^ Math.floor(x * 4294967296), 0x9e3779b1), 0x51ed270b));
 
 export const Realm = {
   get on() { return Trials.picked().includes('realm'); },
@@ -45,7 +48,7 @@ export const Realm = {
     return { ...s, realm: id, title: d.name, hpMul: d.hpMul, dmgMul: d.dmgMul, xpMul: d.xpMul, spawnMul: 1, spawn: d.calm, bosses: [{ at: d.duration, id: d.boss, final: true }], duration: d.duration };
   },
   // 这一局开哪些试验：领域、首领新打法一定开；只改构筑的照玩家选的；别的一律不带，大家打的是同一套
-  trials() { return ['realm', 'domain', 'golem', ...Trials.picked().filter((k) => ['regalia', 'seal', 'grow', 'mud', 'clear'].includes(k))]; },
+  trials() { return ['realm', 'domain', 'golem', ...Trials.picked().filter((k) => ['regalia', 'seal', 'grow', 'mud', 'clear', 'chain'].includes(k))]; },
 
   // 开局：目标、运气先定下
   begin(id) { return { id, aim: this.aim(id), u: rand(), v: rand(), w: rand(), lend: this.lend }; },
@@ -53,14 +56,24 @@ export const Realm = {
   legend(run) {
     if (!Trials.on(run, 'realm')) return undefined;
     if (run.realm && run.realm.lend) return run.realm.aim;
-    return Runes.equipped().map(legendOf).find(Boolean) || undefined;
+    return legendOf(this.live() || {}) || undefined;
+  },
+  // 带着的几枚里哪一枚的传奇起作用：按位置第一枚
+  live() { return Runes.equipped().find(legendOf) || null; },
+  // 核心页写在传奇名字后面的话：空 = 正在起作用，或者带上就起作用
+  why(r) {
+    if (!this.on) return '要打开试验「秘境」才起作用';
+    const live = this.live(), rival = Runes.isOn(r.id) ? null : Runes.rival(r);
+    if (!live || live === r) return '';
+    if (live === rival) return `带上会换下「${LEGENDS[live.d].name}」`;
+    return `一局只有一件起作用，现在是「${LEGENDS[live.d].name}」`;
   },
 
   // 打赢了：{ rune, scrap, wait, legend 掉的哪件, aim, left }；发过了返回 null
-  settle(run, rnd = rand) {
+  settle(run) {
     const R = run.realm, d = this.data();
     if (!R || d.last === run.id) return null;
-    const def = REALMS[R.id], sure = this.left(R.aim) <= 1, hit = sure || R.u < REALM.odds;
+    const rnd = dropRand(R), def = REALMS[R.id], sure = this.left(R.aim) <= 1, hit = sure || R.u < REALM.odds;
     const k = !hit ? null : sure ? R.aim : def.pool[Math.floor(R.v * def.pool.length)];
     d.last = run.id;
     d.clears = (d.clears || 0) + 1;

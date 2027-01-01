@@ -435,7 +435,10 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 数值 `config/realms.js`（REALMS 一张图一项，LEGENDS 领域传奇），规则 `systems/realm.js`：`Realm` 管目标、进度、掉落，`RealmRun` 管两边来怪、精英、首领退潮。测试 `check-realm.mjs`；机器人整局 `record-run` 加 `@realm=tide@legend=hourglass`。
 - `gs.realm` = 现在打的是哪张秘境。它和每日挑战一样不耗能量、不写主线成绩、不能复活、没有随机事件，新写「主线才有」的规则时把它一起排除。
 - 传奇刻在核心上（`r.d`），和刻印占同一个位置。开局写进 `run.legend`（进快照），`campaign-domain.js` 只看它。
-- 掉什么开局就定（`run.realm` 的 u / v / w，进快照），按局号只发一次。
+- 掉什么开局就定（`run.realm` 的 u / v / w，进快照），连品质、词缀、档位都由这三个数算出来（`core/rng.js` 的 `streamOf`，T-169），**结算时不准再抽 `rand()`**；按局号只发一次。测试 `check-realm-drop.mjs`。
+- 领域的战绩在 `CampaignDomain.tally`（只记不改，进快照），结算页和战报用 `legendText()`。攒能量一律走 `fill()`，别直接改 `charge`，不然沙漏多攒的数不准。
+- 哪一件传奇起作用只问 `Realm.live()`；核心页要写的原因用 `Realm.why(r)`。
+- 「秘境连着选卡」（试验 `chain`，数在 `config/game.js` 的 `CHAIN`；`inside: 'realm'` = 开关只在秘境面板里，不进设置页，设置页一页最多 8 个）：只在秘境里生效，只攒着选，不改经验。连着选时每选完一次都会存快照（`openLevelUp` 里的 `keepRun`）。
 
 ### 6.21 九系猎场第一批（试验 `foes`，分支 `feat/foe-families`）
 

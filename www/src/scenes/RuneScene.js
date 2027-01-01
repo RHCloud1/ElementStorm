@@ -178,7 +178,7 @@ export class RuneScene extends Phaser.Scene {
   put(o) { this.body.push(o); return o; }
 
   // 这枚现在带着刻印吗（试验没打开 = 没有）
-  legendOn(r) { return Realm.on && !!legendOf(r); } // 领域传奇（ES-REALM-01，试验）
+  legendOn(r) { return !!legendOf(r); } // 领域传奇（ES-REALM-01）：试验关着也认得出来，只是写明不起作用（T-174）
   sealOn(r) { return Seals.open && !!Seals.of(r); }
 
   slotCard(r, x, y) {
@@ -189,7 +189,7 @@ export class RuneScene extends Phaser.Scene {
       c.add([this.add.image(-SW / 2 + 50, -SH / 2 + 50, runeTex(this, r.el, r.q)).setDisplaySize(84, 84),
         fit(text(this, -SW / 2 + 98, -SH / 2 + 36, runeName(r), 21, cssOf(tierOf(r).color), true).setOrigin(0, 0.5), 108),
         text(this, -SW / 2 + 98, -SH / 2 + 66, `${scoreOf(r)} 分`, 21, '#e8eefc', true).setOrigin(0, 0.5)]);
-      if (this.legendOn(r)) c.add(fit(text(this, 0, -44, LEGENDS[r.d].name, 18, '#9fe8ff', true).setOrigin(0.5), SW - 20));
+      if (this.legendOn(r)) { const live = Realm.on && Realm.live() === r; c.add(fit(text(this, 0, -44, LEGENDS[r.d].name + (live ? ' · 起作用' : ' · 没起作用'), 18, live ? '#9fe8ff' : '#8d9ac0', true).setOrigin(0.5), SW - 20)); }
       else if (this.sealOn(r)) c.add(fit(text(this, 0, -44, `刻印 · ${SEALS[r.el].name}`, 18, CSS.gold, true).setOrigin(0.5), SW - 20));
       Runes.lines(r).forEach((ln, i) => c.add([pips(this, -SW / 2 + 18, -18 + i * 30, ln[1], 5), fit(text(this, -SW / 2 + 54, -18 + i * 30, lineText(r.el, ln, true), 18, '#dbe4f8').setOrigin(0, 0.5), SW - 62)]));
     } else {
@@ -229,7 +229,7 @@ export class RuneScene extends Phaser.Scene {
   cell(r, x, y) {
     const c = this.put(this.add.container(x, y)), rival = Runes.rival(r), better = rival && Runes.worth(r) > Runes.worth(rival);
     const bg = panel(this, 124, 114, 0x0f1836, 0.96, 14).setStrokeStyle(2, tierOf(r).color, 0.75);
-    c.add([bg, this.add.image(0, -13, runeTex(this, r.el, r.q)).setDisplaySize(80, 80), text(this, 0, 41, `${scoreOf(r)} 分`, 19, '#e8eefc', true).setOrigin(0.5)]);
+    c.add([bg, this.add.image(0, -13, runeTex(this, r.el, r.q)).setDisplaySize(80, 80), text(this, 0, 41, `${this.legendOn(r) ? '传奇 ' : ''}${scoreOf(r)} 分`, 19, this.legendOn(r) ? '#9fe8ff' : '#e8eefc', true).setOrigin(0.5)]);
     if (better) { const g = this.add.graphics(); g.fillStyle(0x0a1226, 1).fillTriangle(34, -26, 60, -26, 47, -51).fillStyle(0x7df08c, 1).fillTriangle(38, -29, 56, -29, 47, -46); c.add(g); }
     if (r.id > this.newFrom) c.add(redDot(this, -48, -42));
     if (r.lock) c.add(lockMark(this, -44, 38));
@@ -298,7 +298,7 @@ export class RuneScene extends Phaser.Scene {
     layer.add(lock);
     let y = top + 188;
     const sealRow = seal ? this.sealRow(r, layer, cx, y, inBag) : null;
-    if (legend) { const g = LEGENDS[r.d], live = Runes.equipped().find(legendOf), off = on && live !== r; layer.add([panel(this, 624, 60, 0x17344a, 0.97, 12).setStrokeStyle(1.5, 0x6fd0ff, off ? 0.4 : 0.9).setPosition(cx, y), text(this, L + 12, y - 12, `领域传奇 · ${g.name}${off ? '（已经有一件在起作用）' : ''}`, 22, '#9fe8ff', true).setOrigin(0, 0.5), fit(text(this, L + 12, y + 14, g.short, 18, '#dbeefa').setOrigin(0, 0.5), 590)]); }
+    if (legend) { const g = LEGENDS[r.d], why = Realm.why(r), off = !!why; layer.add([panel(this, 624, 60, 0x17344a, 0.97, 12).setStrokeStyle(1.5, 0x6fd0ff, off ? 0.4 : 0.9).setPosition(cx, y), fit(text(this, L + 12, y - 12, `领域传奇 · ${g.name}${off ? `（${why}）` : ''}`, 22, '#9fe8ff', true).setOrigin(0, 0.5), 600), fit(text(this, L + 12, y + 14, g.short, 18, '#dbeefa').setOrigin(0, 0.5), 590)]); }
     if (seal || legend) y += 68;
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {

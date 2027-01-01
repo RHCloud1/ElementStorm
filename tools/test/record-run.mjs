@@ -3,6 +3,7 @@
 // 用法（GitHub Actions balance.yml，groups=record，seconds 不用）：node record-run.mjs [url] [outDir] [seeds=5 或 11-20] [spec]
 //   spec = 起始技能[.1+4+6 关] 后面加 @：@els=ice+earth 只学这些元素（@els=none 纯系） @trial=pace+storm 打开试验 @grow=2 研修级数 @limit=120 只打这么久 @immortal=1 打不死
 //          @shots=60+390 这几秒截图 @solo=1 独立无尽 @char=角色 @norec=1 不记录 @base=1 风暴充能不算本系补偿 @pace=gap7+up1.4+down0.9 改开场节奏的数（config/game.js PACE） @fuse=1 融合出来以前不拿觉醒 @debut=0 首关领域不提前 @side=a|b|m 成品成长偏哪边 @deep=0 不拿觉醒的深化 @calm=0 真空射线照 v0.1.20 那样贴身的怪也吸（对照用）
+//          @realm=tide @legend=hourglass|eternal @mode=auto|hand 领域什么时候开 @trait=long|echo 终阶 @chain=7 秘境连着选卡隔几秒（要 @trial=chain）
 //   → record-<spec>.json（每局全部数据）、record-<spec>.md（汇总）、截图
 /**
  * @module M10
@@ -37,7 +38,7 @@ await Promise.all([0, 1, 2, 3].map(async () => {
   while (jobs.length) {
     const j = jobs.shift();
     const r = await playRun(browser, url, {
-      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, realm: T.realm, legend: T.legend, tune: T.tune ? Object.fromEntries(T.tune.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined, thin: T.thin ? +T.thin : undefined, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, calm: T.calm === '0' ? false : undefined, debut: T.debut === '0' ? false : undefined, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
+      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, realm: T.realm, legend: T.legend, mode: T.mode, trait: T.trait, chain: T.chain ? { gap: +T.chain } : undefined, tune: T.tune ? Object.fromEntries(T.tune.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined, thin: T.thin ? +T.thin : undefined, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, calm: T.calm === '0' ? false : undefined, debut: T.debut === '0' ? false : undefined, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
       record: !T.norec, render: !T.norender, mortal: !T.immortal, shots: T.shots && j.seed === S0 ? T.shots.split('+').map(Number) : [],
     }).catch((e) => ({ ...j, main, result: '出错', errors: [String(e.stack || e)] }));
     for (const [at, data] of r.shots || []) fs.writeFileSync(`${out}/record-${spec}-s${j.stage}-${at}.png`, Buffer.from(data.split(',')[1], 'base64'));

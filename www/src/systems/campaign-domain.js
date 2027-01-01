@@ -27,6 +27,8 @@ export class CampaignDomain extends Storm{
     this.own=0; // 这一小段里领域自己（含收场后残留的持续伤害）打死的：不给下一次充能（T-165）
     this.legend=LEGENDS[gs.run.legend]||null; // 领域传奇（ES-REALM-01）：潮汐沙漏、永恒刻印
     this.longer=0; // 这一次展开已经多撑了几秒（第二段接着算）
+    // 这一局的战绩（T-174，只记不改）：n 展开几次 / sec 一共撑了几秒 / more 沙漏多攒的能量（100 = 多开一次）/ plus 刻印多撑几秒 / hit 几次展开用上了刻印 / cap 到顶以后又打死几只精英
+    this.tally={n:0,sec:0,more:0,plus:0,hit:0,cap:0};
     gs.combat.onKill(e=>{this.hold(e);if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(e.free||String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
     gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
   }
@@ -35,11 +37,22 @@ export class CampaignDomain extends Storm{
     const L=this.legend,a=this.act;
     if(!L?.add||!a||!e.elite||e.extra||e.free)return;
     const k=Math.min(L.add,L.cap-this.longer);
-    if(k<=0)return;
-    this.longer+=k;a.left+=k;a.dur+=k;
+    if(k<=0){this.tally.cap++;return}
+    if(!this.longer)this.tally.hit++;
+    this.tally.plus+=k;this.longer+=k;a.left+=k;a.dur+=k;
     this.gs.onDiscover?.(L.name+'：多撑 '+k+' 秒')
   }
   note(){}
+  // 攒能量；gain = 沙漏的倍数，多出来的那部分记一笔（满了以后白攒的不算）
+  fill(n,gain=1){const was=this.charge;this.charge=Math.min(100,was+n);this.tally.more+=(this.charge-was)*(1-1/gain)}
+  // 领域传奇这一局起了什么作用：结算页和战报用；没带 = null
+  legendText(){
+    const L=this.legend,t=this.tally;if(!L)return null;
+    const open='展开 '+t.n+' 次，共 '+Math.round(t.sec)+' 秒';
+    if(L.gain){const k=Math.floor(t.more/100);return L.name+'：'+open+(k?'，其中约 '+k+' 次是它多攒出来的':'，还没多攒够一次')}
+    const idle=t.n-t.hit;
+    return L.name+'：'+(t.n?(t.plus?'多撑 '+t.plus+' 秒':'没多撑')+(t.cap?'，到顶后又打死 '+t.cap+' 只精英':'')+(idle?'，'+idle+' 次展开没打死精英':''):'领域还没展开过')
+  }
   // 充能自己算（sample / update）；只有「风暴裂隙」（新地图事件）直接充满
   gain(why){if(why==='rift'&&!this.act&&!this.echoWait)this.charge=100}
   // 返回键：选领域时必须选，只吃掉这一下；看释放方式时关掉
@@ -75,7 +88,7 @@ export class CampaignDomain extends Storm{
     const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
     if(!this.act&&!this.echoWait){
       const extra=Math.max(0,g.run.kills-this.oldKills-this.own)*.032+Math.max(0,reacts-this.oldReacts)*.045;
-      this.charge=Math.min(100,this.charge+Math.min(.054,extra)*(this.legend?.gain||1))
+      const k=this.legend?.gain||1;this.fill(Math.min(.054,extra)*k,k)
     }
     this.oldKills=g.run.kills;this.oldReacts=reacts;this.own=0;
     const at=this.times[this.phase];
@@ -85,7 +98,7 @@ export class CampaignDomain extends Storm{
     const g=this.gs,d=this.d;
     if((this.timer-=dt)<=0){this.timer=.2;this.sample()}
     if(this.act){
-      const a=this.act;
+      const a=this.act;this.tally.sec+=Math.min(dt,a.left);
       this.run(dt);this.art.update(this,dt);
       if(!this.act&&g.player.alive&&a.first&&d.trait==='echo'){
         if(d.main===d.sub)this.echoWait=3;
@@ -98,7 +111,8 @@ export class CampaignDomain extends Storm{
       if(!this.echoWait)this.launch(d.main,d.sub,8,false);
       return
     }
-    this.charge=Math.min(100,this.charge+dt*Math.max((1.08+.87*this.pressure)*(this.legend?.gain||1),d.debut&&this.near?DEBUT.rate:0));
+    const k=this.legend?.gain||1,base=(1.08+.87*this.pressure)*k,first=d.debut&&this.near?DEBUT.rate:0;
+    this.fill(dt*Math.max(base,first),base>=first?k:1);
     if(!d.main||this.charge<100||this.due)return;
     if(this.cast||d.mode===2||(d.mode===0&&this.high>=.6)){
       this.cast=false;
@@ -108,7 +122,7 @@ export class CampaignDomain extends Storm{
   launch(el,sub,dur,first,restore){
     const g=this.gs,tier=sub?this.d.trait?8:7:4;
     this.charge=0;
-    if(!restore){this.d.debut=false;if(first)this.longer=0;if(this.legend?.dur)dur=Math.round(dur*this.legend.dur)}
+    if(!restore){this.d.debut=false;if(first){this.longer=0;this.tally.n++}if(this.legend?.dur)dur=Math.round(dur*this.legend.dur)}
     this.begin({el,tier,lv:tier===8?2:tier===7?1:0,dur,lock:restore?.lock??this.strength(tier)},restore?.left);
     const a=this.act;
     a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
@@ -134,12 +148,12 @@ export class CampaignDomain extends Storm{
   }
   saveState(){
     const a=this.act;
-    return {domain:{...this.d,known:[...this.d.known]},charge:this.charge,wait:this.echoWait,log:this.log,longer:this.longer,
+    return {domain:{...this.d,known:[...this.d.known]},charge:this.charge,wait:this.echoWait,log:this.log,longer:this.longer,tally:{...this.tally},
       active:a?{...super.saveState().act,dur:a.dur,first:a.first,sub:a.sub}:null}
   }
   loadState(s){
     if(!s?.domain)return;
-    this.d=s.domain;this.oldKills=this.gs.run.kills;this.charge=s.charge;this.log=s.log;this.echoWait=s.wait;this.longer=s.longer||0;
+    this.d=s.domain;this.oldKills=this.gs.run.kills;this.charge=s.charge;this.log=s.log;this.echoWait=s.wait;this.longer=s.longer||0;Object.assign(this.tally,s.tally);
     const a=s.active;if(a)this.launch(a.el,a.sub,a.dur,a.first,a)
   }
   tap(){
