@@ -48,7 +48,7 @@ try {
     const { T } = window, { p } = T, q = T.g.quiz, w = T.w.owned.get('trail'), e = q.tagged('prey')[0], o = {}; w.update = () => {}; q.fill = () => {};
     for (const x of [0, 60, 130]) { w.drop(p.x + x, p.y); e.x = p.x + x; e.y = p.y; q.pools(); } q.show(); o.say = q.note.text; T.g.combat.kill(e); q.pools(); q.show(); o.left = [q.at.size, q.note.text].join(); return o;
   });
-  A(/2\/3 片/.test(R.poison.say) && /^0,直着走/.test(R.poison.left), `毒 ${JSON.stringify(R.poison)}`);
+  A(/2\/3 片/.test(R.poison.say) && /^4,直着走/.test(R.poison.left), `毒 ${JSON.stringify(R.poison)}`);
   // 重试：每一种计数都从零开始
   for (const id of ['water', 'wind', 'earth', 'poison', 'ice', 'void']) {
     await open(S, id);

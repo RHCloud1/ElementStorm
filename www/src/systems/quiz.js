@@ -319,7 +319,7 @@ export class Quiz {
       case 'water': return miss ? '下次：每道浪推完马上往它那边走两步' : '下次：一开始就靠近它，站着等浪';
       case 'wind': return miss > n ? '下次：先绕到近的那群外侧，让远的那群正好在它后面' : '下次：换地方以后马上走位，别等旋风出手了再动';
       case 'earth': return miss > n ? '下次：看见它低头就别跑远，站在原地等震地' : '下次：三只轮着来，截完一只马上找下一只低头的';
-      case 'poison': return (this.at || new Map()).size ? '下次：直着往前走，走到头再转弯，别绕小圈' : '下次：先让它们跟上来，再带着走';
+      case 'poison': return [...(this.at || new Map()).values()].some((g) => g.length) ? '下次：直着往前走，走到头再转弯，别绕小圈' : '下次：先让它们跟上来，再带着走';
       case 'thunder': return miss > n * 2 ? '下次：离前排远一点，闪电才有余力跳到后面' : '下次：一直正对着射手，别绕到侧面';
       case 'ice': return miss > d.shots ? '下次：看见光圈就转过去面对它，站着让冰锥扫' : '下次：再靠近子弹来的方向一点';
       default: return miss ? '下次：再多跑一段，两边挤到一起了黑洞才张开' : '下次：往上或往下跑，别往左右';
