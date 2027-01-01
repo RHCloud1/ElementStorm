@@ -706,9 +706,10 @@ def flea():
         feel = union(capsule(37 + dx, 20 + dy, 44 + dx, 8 + dy, 1.2), capsule(40 + dx, 22 + dy, 52 + dx, 13 + dy, 1.2))
         return union(drop, hind, fore, feel)
 
-    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.5)
-    c.fill(ellipse(25, 30, 8, 6), rgb('enemyMid'), alpha=0.9, mode='atop')
     tide = rgb('eyeTide')
+    # 轮廓和肚子比别的怪亮：原来在第 1 关的草地上几乎和地面一个颜色（T-163）
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), tide, 0.14), mix(rgb('enemyRim'), tide, 0.6), offset=1.9)
+    c.fill(ellipse(25, 30, 9, 7), mix(rgb('enemyMid'), tide, 0.38), alpha=0.95, mode='atop')
     dots = _glowing(w, h, lambda g: [g.fill(circle(x, y, 1.9), tide, alpha=0.9) for x, y in ((44, 8), (52, 13))] + [g.fill(ellipse(23, 23, 5, 2, -0.3), tide, alpha=0.45)], 2.5, 1.3)
     c.draw(dots, 0, 0)
     _eyes(c, w, h, [(36, 26, 0)], tide, r=(2.3, 2.6))
@@ -729,11 +730,12 @@ def rhino():
         legs = union(*[capsule(x + dx, 46 + dy, x + k + dx, 62 + dy, 5) for x, k in ((20, -1), (34, 1), (56, 1), (70, 2))])
         return union(torso, head, horn, ear, tail, legs)
 
-    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=2.0)
-    rim = rgb('enemyRim')
-    for x0, r in ((60, 17), (44, 16), (28, 14)):  # 三片肩背甲
-        c.fill(subtract(ellipse(x0, 30, r, r + 1), ellipse(x0 - 3, 32, r, r + 1)), rim, alpha=0.75, mode='atop')
     ember = rgb('eyeEmber')
+    # 轮廓和背甲带土黄：原来在第 1 关的草地上几乎和地面一个颜色（T-163）
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), ember, 0.1), mix(rgb('enemyRim'), ember, 0.5), offset=2.4)
+    rim = mix(rgb('enemyRim'), ember, 0.42)
+    for x0, r in ((60, 17), (44, 16), (28, 14)):  # 三片肩背甲
+        c.fill(subtract(ellipse(x0, 30, r, r + 1), ellipse(x0 - 3, 32, r, r + 1)), rim, alpha=0.85, mode='atop')
     edge = _glowing(w, h, lambda g: [g.fill(capsule(92, 15, 86, 36, 1.0), ember, alpha=0.6)], 2.5, 1.2)
     c.draw(edge, 0, 0)
     _eyes(c, w, h, [(75, 33, 0.3)], ember, r=(2.6, 1.9))
