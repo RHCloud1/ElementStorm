@@ -98,6 +98,22 @@ try {
   await S.start(['regalia'], { stage: 1, main: 'laser', character: 'wanderer' }); R.next = await look();
   A(/^wind,tornado,(3|2\.[5-9])$/.test(R.resume) && /^-,laser,(3|2\.[5-9])$/.test(R.old) && R.train === '-,-,0' && R.daily === 'true,-,true' && R.next === 'ice,orbit,0', `续局 ${[R.resume, R.old, R.train, R.daily, R.next].join(' | ')}`);
 
+  // ---- 倒下复活、带着核心、换成云端的存档（T-161） ----
+  await page.evaluate(async () => { const { Regalia } = await import('./src/systems/regalia.js'); Regalia.wear('wanderer', 'wind'); (await import('./src/systems/save.js')).Save.data.gold = 1e6; });
+  await S.start(['regalia'], { stage: 1, main: 'laser', character: 'wanderer' });
+  R.revive = await page.evaluate(() => { const { T } = window, { g, p } = T, a = g.actives; g.weapons.mainInst.level = 5; T.go(0.2); a.cd = 4; p.hp = 0; p.alive = false; g.run.over = true; g.revive(); const o = [g.run.regalia, a.main.skill, a.power(), p.alive].join(), c = a.cd <= 4; a.cd = 0; return [o, c, a.trigger()].join(); });
+  A(R.revive === 'wind,tornado,1,true,true,true', `复活 ${R.revive}`);
+  R.core = await page.evaluate(async () => {
+    const { Save } = await import('./src/systems/save.js'), { Runes } = await import('./src/systems/runes.js'), { Regalia } = await import('./src/systems/regalia.js'), o = {}, before = JSON.stringify(Save.data.regalia);
+    Save.data.lastMain = 'laser'; Save.data.trials = ['regalia']; Regalia.wear('wanderer', 'wind'); o.btn = Runes.button; o.hero = Runes.hero; Save.data.trials = []; o.off = Runes.button; Save.data.trials = ['regalia'];
+    // 云端那份是没有圣器的旧档：换过来以后按它解锁的起手元素补发，不带走这边选的
+    const mine = JSON.parse(JSON.stringify(Save.data)), cloud = JSON.parse(JSON.stringify(Save.data)); delete cloud.regalia; cloud.best = { 1: { cleared: true, stars: 1 } };
+    Save.replace(cloud); o.cloud = [Regalia.sync().length, Regalia.data().own.length, Regalia.worn('wanderer', 'laser')].join(); o.twice = Regalia.sync().length;
+    Save.replace(mine); o.mine = [Regalia.sync().length, Regalia.data().own.length, Regalia.worn('wanderer', 'laser')].join(); o.same = JSON.stringify(Save.data.regalia) === before; return o;
+  });
+  { const o = R.core; A(o.btn === 'wind' && o.hero === 'light' && o.off === 'light' && o.cloud === '3,3,light' && o.twice === 0 && o.mine === '0,9,wind', `核心和云档 ${JSON.stringify(o)}`); }
+  await S.start(['regalia'], { stage: 1, main: 'laser', character: 'wanderer' });
+
   // ---- 战斗里的说明 ----
   await page.evaluate(() => { const { T } = window; for (let i = 0; i < 8; i++) T.mob(Math.cos(i * 0.785) * 130, Math.sin(i * 0.785) * 130); T.g.scene.resume(); });
   await S.shot('regalia-hud', 700);

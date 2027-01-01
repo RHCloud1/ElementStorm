@@ -2,11 +2,13 @@
 // 只带一种元素、站着不动、满级不融合。写数不判对错。用法（CI：check.yml only=measure-foes）：node measure-foes.mjs [url] [outDir]
 import { writeFileSync } from 'node:fs';
 import { sandbox } from './lib/sandbox.js';
-const S = await sandbox(process.argv), { page } = S, ELS = ['thunder', 'fire', 'light', 'water', 'ice', 'earth', 'wind', 'poison', 'void'], R = {};
+const ELS = ['thunder', 'fire', 'light', 'water', 'ice', 'earth', 'wind', 'poison', 'void'], R = {}, errs = [], t0 = Date.now();
 const IDS = { fire: 'flame', wind: 'tornado', light: 'laser', thunder: 'chain', ice: 'orbit', void: 'voidorb', poison: 'trail', water: 'nova', earth: 'guard' };
 const SEEDS = 6, CAP = 25, LV = 3;
-try {
-  for (const el of ELS) {
+// 三个页面同时跑，各管三种元素
+const part = async (els) => {
+  const S = await sandbox(process.argv), { page } = S;
+  try { for (const el of els) {
     await S.start(['foes'], { stage: 1, main: IDS[el] });
     R[el] = await page.evaluate(({ el, SEEDS, CAP, LV, id }) => {
       const { T } = window, { g, p, Rng } = T; g.foes.on = false; if (T.enc) T.enc.update = () => {}; g.weapons.owned.get(id).level = LV; g.combat.elementBias = null; g.xp.add = () => {};
@@ -32,8 +34,9 @@ try {
       }
       return out;
     }, { el, SEEDS, CAP, LV, id: IDS[el] });
-    console.log(el, JSON.stringify(R[el]));
-  }
-  writeFileSync(`${S.out}/measure-foes.json`, JSON.stringify(R, null, 1));
-} catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
-await S.finish(R);
+  } } catch (e) { errs.push('EXCEPTION: ' + (e.stack || e)); }
+  errs.push(...S.errs); await page.context().browser().close();
+};
+await Promise.all([0, 1, 2].map((k) => part(ELS.filter((_, i) => i % 3 === k))));
+writeFileSync(`${process.argv[3] || '.'}/measure-foes.json`, JSON.stringify(R));
+console.log(JSON.stringify({ errors: errs, report: { secs: Math.round((Date.now() - t0) / 1000), R } }, null, 1));

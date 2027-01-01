@@ -3,9 +3,9 @@
 export const FOES = {
   from: 45, every: 32, most: 200,
   order: [['flea'], ['skate'], ['rhino'], ['flea'], ['rhino', 'skate']],
-  flea: { wings: 2, n: [5, 7], gap: 115, late: 1.2, apart: [0.9, 1.5], tip: '跳露虫分两路蹦过来：电一跳接一跳最好用，绕到一边也能拖成一队' },
-  rhino: { n: 2, late: 0.7, apart: [1.5, 2.4], tip: '角锤犀画好线就直冲：横着躲开；土能把它的角卡在地里，卡住时多掉血' },
-  skate: { n: 3, gap: 120, tip: '剪翼鳐飞着时贴地的技能打不到：等它扑下来落地，或者用风吹两下' },
+  flea: { wings: 2, n: [5, 7], gap: 115, late: 1.2, apart: [0.9, 1.5], tip: '跳露虫分两路蹦来：电能一只接一只跳' },
+  rhino: { n: 2, late: 0.7, apart: [1.5, 2.4], tip: '角锤犀画线直冲：横着躲，土能卡住它的角' },
+  skate: { n: 3, gap: 120, tip: '剪翼鳐飞着时贴地的打不到，风能吹下来' },
 };
 // 天上的怪（剪翼鳐）：lift 画多高；风连着打中 hits 次（window 秒内）就掉下来，同一只 again 秒内不重复；push 飞着时被风推多远（倍）
 export const SKY = { lift: 40, hits: 2, window: 1.6, again: 4, push: 1.5 };

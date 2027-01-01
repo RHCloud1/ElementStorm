@@ -34,7 +34,7 @@ export function foeInit(e) {
   e.pose = null;
   const t = e.def.behavior && e.def.behavior.type;
   if (t === 'hopper') e.bT = rand() * 0.3;
-  if (t === 'swooper') { e.alt = 1; e.high = true; e.bT = 1.2 + rand() * 1.2; }
+  if (t === 'swooper') { e.alt = 1; e.high = true; e.harmlessT = 0.1; e.bT = 1.2 + rand() * 1.2; }
 }
 
 export const FOE_MOVES = {
@@ -237,7 +237,9 @@ export class Foes {
       e.setScale(P.x * e.facing * m, P.y * m).setRotation((P.r || 0) * e.facing).setOrigin(0.5, 0.5 + (P.up || 0) / (e.height * (e.texScale || 1)));
       if (P.up > 1) { // 影子留在地上
         const k = 1 - 0.3 * (P.up / SKY.lift);
-        g.fillStyle(0x000000, 0.34 * k).fillEllipse(e.x, e.y + e.radius * 0.75, e.radius * 2 * k, e.radius * 0.7 * k);
+        const y = e.y + e.radius * 0.9, w = e.radius * 2.2 * k, h = e.radius * 0.8 * k;
+        g.fillStyle(0x000000, 0.6 * k).fillEllipse(e.x, y, w, h);
+        if (e.high) g.lineStyle(1.5, e.def.eye, 0.4).strokeEllipse(e.x, y, w, h); // 地面暗，光靠黑影看不出来
       }
     }
   }
