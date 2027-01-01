@@ -5,7 +5,7 @@
  * @owner Claude（主要开发者；规则 Codex ENEMY-FAMILIES.md）
  * @status REVIEW
  * @contract 只在打开试验 foes 的主线里刷，这一批的血量从平常刷怪里扣；没有这三种怪时不听事件、不画；高飞时不撞人、不堵路、贴地的技能打不到，落地前一定画出落点；
- *           控制会让它掉下来；每只怪的状态都在生成时清零（对象池）
+ *           卡角、趴地时碰到不伤人；控制会让它掉下来；每只怪的状态都在生成时清零（对象池）
  * @depends config/foes.js, M05/behaviors（charger、endDash）, M05/enemy-manager（room、kbResist）, M05/spawner, M13/events hit
  * @verify tools/test/check-foes.mjs
  * @evidence pending
@@ -241,11 +241,13 @@ export class Foes {
       if (!b || !b.pose || e.dead) continue;
       if (b.type === 'swooper') {
         e.high = e.alt > 0.5;
+        if (e.bState >= 3) e.harmlessT = Math.max(e.harmlessT, 0.05); // 趴着、掉下来：只有扑下来那一下咬人
         if (e.high) { e.harmlessT = Math.max(e.harmlessT, 0.05); e.roomTo = 0; } // 高飞：不撞人、不堵地上的路
       }
       if (b.horn) {
         if (e.dashing && this.ridgeT <= 0) this.ridge(e);
         e.openUp = e.bState === 4 ? STUCK_MUL : 1;
+        if (e.bState === 4) e.harmlessT = Math.max(e.harmlessT, 0.05); // 角卡着：碰到也不伤人
       }
       if (!e.visible || e.airborne > 0) continue; // 被卷起来：画面归 status.js
       const P = POSE[b.pose](e, b, time), m = e.sizeMul * (e.texScale || 1);
