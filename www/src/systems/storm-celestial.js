@@ -252,23 +252,28 @@ function fire(c,a,v,q,sheet){
   }
 }
 const cache=new WeakMap();
+// T-171 / T-180：满屏画布的清晰度。高、中两档用原来的 760×1320；特效调到「低」用 380×660，显示时放大回来，只影响这一层背景特效。CANVAS.k 写死一个数 = 对照用（测试）
+export const CANVAS={k:null};
+const sharp=()=>CANVAS.k||(Settings.fx==='low'?.5:1);
 export function celestial(P,A,a,k){
   const gs=A.gs,v=gs.cameras.main.worldView;
   let fx=cache.get(gs);
   if(!fx){
-    const key='storm-celestial-'+gs.sys.settings.key;
-    fx={key,tex:gs.textures.createCanvas(key,760,1320)};cache.set(gs,fx);
+    fx={tex:{},k:1,pending:null};cache.set(gs,fx);
     // 一帧可推进多次逻辑，只上传最后一次可见的画面。
     const paint=()=>{if(fx.pending){render(gs,fx,fx.pending);fx.pending=null}};
     gs.events.on('postupdate',paint);
-    gs.events.once('shutdown',()=>{gs.events.off('postupdate',paint);gs.textures.remove(key);cache.delete(gs)});
+    gs.events.once('shutdown',()=>{gs.events.off('postupdate',paint);for(const t of Object.values(fx.tex))gs.textures.remove(t.key);cache.delete(gs)});
   }
+  // 打到一半换画质：两种清晰度各一张，用到才建，来回切都用同一张
+  fx.k=sharp();
+  const t=fx.tex[fx.k]||=gs.textures.createCanvas('storm-celestial-'+gs.sys.settings.key+(fx.k===1?'':'-half'),760*fx.k,1320*fx.k);
   fx.pending=a;
-  P.art.image(fx.key,v.centerX,v.centerY,12).setAlpha(k);
+  P.art.image(t.key,v.centerX,v.centerY,12).setScale(1/fx.k).setAlpha(k);
 }
 function render(gs,fx,a){
-  const v=gs.cameras.main.worldView,c=fx.tex.context;
-  c.clearRect(0,0,760,1320);c.save();c.translate(380-v.centerX,660-v.centerY);
+  const v=gs.cameras.main.worldView,tex=fx.tex[fx.k],c=tex.context;
+  c.setTransform(fx.k,0,0,fx.k,0,0);c.clearRect(0,0,760,1320);c.save();c.translate(380-v.centerX,660-v.centerY);
   c.lineCap=c.lineJoin='round';
   const q=Settings.fxMul>.8?1:.55;
   if(a.el==='fire')fire(c,a,v,q,gs.textures.get('fire-lick').getSourceImage());
@@ -278,7 +283,7 @@ function render(gs,fx,a){
   if(a.el==='wind')wind(c,a,v,q);
   if(a.el==='earth')earth(c,a,v,q);
   if(a.el==='poison')poison(c,a,v,q);
-  c.restore();fx.tex.refresh();
+  c.restore();tex.refresh();
 
 }
 
