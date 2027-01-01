@@ -14,7 +14,7 @@
 import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
 // 真的首领和刷怪都要用：把 sandbox 停掉的接回来
-const wake = () => page.evaluate(() => { const { T } = window, { g } = T; T.still(); delete g.bosses.update; delete g.spawner.update; T.at = (t) => { g.run.time = t; }; T.says = []; g.onDiscover = (s) => T.says.push(s); });
+const wake = () => page.evaluate(() => { const { T } = window, { g } = T; T.still(); delete g.bosses.update; delete g.spawner.update; T.at = (t) => { g.run.time = t; }; T.says = []; g.onDiscover = (s) => T.says.push(s); g.storm.choose = () => { g.storm.due = false; }; }); // 选领域的弹窗没人点，会一步叠一层
 const menu = async (trials, cleared, data) => {
   await page.evaluate(async ({ trials, cleared, data }) => {
     const { Save } = await import('./src/systems/save.js'); Save.data.trials = trials; Save.setRun(null, true); Save.data.unlocked = cleared + 1; Save.data.best = {}; for (let n = 1; n <= cleared; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; if (data !== undefined) Save.data.realm = data;

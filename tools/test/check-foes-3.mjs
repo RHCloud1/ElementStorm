@@ -30,7 +30,7 @@ try {
   await begin('laser', ['foes'], 4); // 第 4 关从石傀轮起
   R.plan = await page.evaluate(() => {
     const { T } = window, { g } = T, o = {};
-    for (const [t, k] of [[44.5, 'stalker'], [300.5, 'carrier'], [332.5, 'priest']]) { g.run.time = t; g.bosses.boss = null; g.bosses.nextBossAt = 1e9; g.foes.t = -1; T.go(1.2); o[k] = T.live(k).length; g.enemies.releaseAll(); } return o;
+    for (const [t, k] of [[44.5, 'stalker'], [300.5, 'carrier'], [332.5, 'priest']]) { g.run.time = t; g.bosses.boss = null; g.bosses.schedule = []; /* 首领时间是算出来的，改不了，只能把表清空 */ g.foes.t = -1; T.go(1.2); o[k] = T.live(k).length; g.enemies.releaseAll(); } return o;
   });
   R.seen = await page.evaluate(async () => { const { FOES } = await import('./src/config/foes.js'), { stageAt } = await import('./src/config/stages.js'), { TIDE } = await import('./src/config/intel.js'), all = new Set(FOES.order.flat()), o = []; for (let a = 1; a <= 5; a++) { const s = new Set(); for (let n = a; n < a + 3; n++) { const end = stageAt(n).duration - TIDE.before; for (let i = 0; FOES.from + i * FOES.every < end; i++) FOES.order[(i + (n - 1) * FOES.shift) % FOES.order.length].forEach((k) => s.add(k)); } o.push(s.size); } return [all.size, ...o]; });
   A(R.seen[0] === 9 && R.seen.slice(1).every((n) => n === 9), `连着三关见不全九种 ${R.seen}`);
@@ -65,16 +65,16 @@ try {
     const { T } = window, { g, p } = T, B = g.behaviors, o = {};
     const set = (r = 330) => { g.enemies.releaseAll(); const team = { st: 0, t: 0, list: [], px: p.x, py: p.y, lost: false }, l = [0, 1, 2].map((i) => { const a = 0.4 + i * 2.094, e = T.put('stalker', Math.cos(a) * r, Math.sin(a) * r, { bX: a, team }); team.list.push([e, e.serial]); return e; }); return [team, l]; };
     let [team, l] = set(); o.warn = T.until(() => team.st === 1) >= 0; const d0 = Math.min(...l.map((e) => Math.hypot(e.x - p.x, e.y - p.y))); o.far = d0 > 180; T.until(() => team.st === 2, 2); T.go(0.6); o.close = d0 - Math.min(...l.map((e) => Math.hypot(e.x - p.x, e.y - p.y))) > 50; T.until(() => team.st === 3, 3); o.rest = T.until(() => team.st === 0, 4) > 2; o.lostNo = l[0].openUp;
-    [team, l] = set(); T.until(() => team.st === 1); l[0].x = l[1].x + 30; l[0].y = l[1].y; T.go(0.05); o.break = [team.st, team.lost, B.stats.scattered].join(); T.go(0.05); o.soft = T.cut(l[2]); // 拉到一堆：散了，多掉血
+    [team, l] = set(); T.until(() => team.st === 1); l[0].x = l[1].x + 30; l[0].y = l[1].y; T.go(0.05); o.break = [team.st, team.lost, B.stats.scattered].join(); T.go(0.05); o.soft = T.cut(l[2]); [team, l] = set(); T.until(() => team.st === 2); T.go(0.2); l[1].pin = true; T.go(1 / 60); o.mid = [team.st, team.lost].join(); // 拉到一堆：散了，多掉血
     [team, l] = set(); g.combat.kill(l[0]); g.combat.kill(l[1]); T.go(3); o.last = team.st; const q = Math.hypot(l[2].x - p.x, l[2].y - p.y); T.go(1); o.chase = Math.hypot(l[2].x - p.x, l[2].y - p.y) < q || q < 60; // 只剩一只：就是追
     [team, l] = set(); T.until(() => team.st === 2, 6); T.hurt.length = 0; for (let i = 0; i < 90; i++) { p.sprite.x += Math.cos(0.4 + 1.047) * 3.3; p.sprite.y += Math.sin(0.4 + 1.047) * 3.3; T.go(1 / 60); } o.out = T.hurt.length; g.enemies.releaseAll(); return o; // 合拢时从空档跑出去
   });
-  { const o = R.stalker; A(o.warn && o.far && o.close && o.rest && o.lostNo === 1 && o.break === '3,true,1' && o.soft === 120 && o.last === 0 && o.chase && o.out === 0, `围猎石傀 ${JSON.stringify(o)}`); }
+  { const o = R.stalker; A(o.warn && o.far && o.close && o.rest && o.lostNo === 1 && o.break === '3,true,1' && o.soft === 120 && o.mid === '3,true' && o.last === 0 && o.chase && o.out === 0, `围猎石傀 ${JSON.stringify(o)}`); }
   // 真的黑洞能拉散
   await begin('voidorb');
   R.pull = await page.evaluate(() => {
-    const { T } = window, { g, p } = T, B = g.behaviors, w = g.weapons.owned.get('voidorb'); delete w.update; w.level = 5; let n = 0;
-    for (let k = 0; k < 6; k++) { g.enemies.releaseAll(); const team = { st: 0, t: 0, list: [], px: p.x, py: p.y, lost: false }; for (let i = 0; i < 3; i++) { const a = k + i * 2.094, e = T.put('stalker', Math.cos(a) * 300, Math.sin(a) * 300, { bX: a, team }); team.list.push([e, e.serial]); } T.go(8); n++; } return [n, B.stats.closes || 0, B.stats.scattered || 0];
+    const { T } = window, { g, p } = T, B = g.behaviors, w = g.weapons.owned.get('voidorb'); delete w.update; w.level = 5; let n = 0, pins = 0;
+    for (let k = 0; k < 6; k++) { g.enemies.releaseAll(); const team = { st: 0, t: 0, list: [], px: p.x, py: p.y, lost: false }; for (let i = 0; i < 3; i++) { const a = k + i * 2.094, e = T.put('stalker', Math.cos(a) * 300, Math.sin(a) * 300, { bX: a, team }); team.list.push([e, e.serial]); } for (let t = 0; t < 480; t++) { T.go(1 / 60); if (team.list.some(([x]) => x.covered || x.roomTo === 0)) pins++; } n++; } return [n, B.stats.closes || 0, B.stats.scattered || 0, pins];
   });
   A(R.pull[2] >= 1, `黑洞拉散 ${R.pull}`);
   // ---- 出生不贴脸、九种同屏 ----
