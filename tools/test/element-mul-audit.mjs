@@ -84,7 +84,7 @@ try {
         if (noted !== null && Math.abs(noted - B(def, el)) > 1e-9) noteAfterEnv.push({ id, env: env.key, el, noted });
       }
     }
-    const counts = { defs: ids.length, normal: ids.filter((i) => !ENEMIES[i].boss).length, boss: ids.filter((i) => ENEMIES[i].boss).length, cells: cells.length };
+    const counts = { defs: ids.length, normal: ids.filter((i) => !ENEMIES[i].boss && !ENEMIES[i].trial).length, trial: ids.filter((i) => ENEMIES[i].trial).length, boss: ids.filter((i) => ENEMIES[i].boss).length, cells: cells.length };
     const extremes = [...cells].sort((a, b) => b.got - a.got);
     const ex = { top: extremes.slice(0, 8), bottom: extremes.slice(-8).reverse() };
     // D22 §2 引用的三格
@@ -184,7 +184,7 @@ try {
 
 // ---- 断言：现行逻辑和配置一致；特例照现行规则 ----
 const near = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-3;
-A(R.counts && R.counts.defs === 24 && R.counts.normal === 17 && R.counts.boss === 7 && R.counts.cells === 1728, `全表 24 定义（17 + 7）× 9 × 8 = 1,728（${JSON.stringify(R.counts)}）`);
+A(R.counts && R.counts.normal === 17 && R.counts.boss === 7 && R.counts.defs === 24 + R.counts.trial && R.counts.cells === R.counts.defs * 72, `全表 24 份正式定义（17 + 7）加试验怪，× 9 × 8（${JSON.stringify(R.counts)}）`);
 A(R.bad && R.bad.length === 0, `全表实测和现行配置逐格一致（不符 ${R.bad && R.bad.length}：${JSON.stringify(R.bad && R.bad.slice(0, 5))}）`);
 A(R.noteAfterEnv === 0, `弱点 / 抗性提示取环境前的固有倍率（${R.noteAfterEnv} 格不是）`);
 const RV = R.rust || {};
@@ -212,7 +212,7 @@ if (R.table) {
   const L = [];
   L.push('# T-073 弱点与环境倍率回归（只读）', '');
   L.push(`工具 tools/test/element-mul-audit.mjs，CI 生成。基础伤害 100，只给 fx，不触发暴击 / 反应 / 状态 / 护盾。`, '');
-  L.push(`- 全表 ${R.counts.defs} 份定义（普通 ${R.counts.normal}、首领 ${R.counts.boss}）× 9 元素 × 8 环境 = **${R.counts.cells} 组**，实测和现行配置**不符 ${R.bad.length} 组**。`);
+  L.push(`- 全表 ${R.counts.defs} 份定义（普通 ${R.counts.normal}、首领 ${R.counts.boss}、试验中 ${R.counts.trial}）× 9 元素 × 8 环境 = **${R.counts.cells} 组**，实测和现行配置**不符 ${R.bad.length} 组**。`);
   L.push(`- 规则（现行）：怪自己的 elementMul → 缺项查材质（metal：毒 1.3、电 0.75）→ 再缺 1；首领抗性下限 0.5；再乘精英元素护盾 0.4（仅护盾元素）；最后乘关卡环境。`);
   L.push(`- 弱点 / 抗性飘字取**环境前**的固有倍率（${R.noteAfterEnv === 0 ? '全部格子如此' : R.noteAfterEnv + ' 格例外'}），所以冰原火打冰狼提示「弱点」，实际 ×${(R.d22.wolfFireTundra.got / 100).toFixed(3)}；裂谷冰打小鬼提示「弱点」，实际 ×${(R.d22.impIceRift.got / 100).toFixed(3)}（D22 §2 指出的误解）。`);
   L.push(`- D22 §2 三格实测：冰原火打冰狼 ${R.d22.wolfFireTundra.got}、裂谷冰打火焰小鬼 ${R.d22.impIceRift.got}、沼泽电打潮渊水母 ${R.d22.jellyThunderSwamp.got}。`);

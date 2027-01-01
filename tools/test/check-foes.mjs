@@ -86,6 +86,37 @@ try {
   await begin(['foes'], 'guard'); await page.evaluate(() => { const { T } = window; const e = T.put('rhino', 330, 40, { bT: 0.05 }); delete T.g.weapons.owned.get('guard').update; T.until(() => e.bState === 4); T.go(0.2); }); await S.shot('foe-ridge', 300);
   await look('foe-skate', () => { const { T } = window; T.put('skate', -200, -220, { bT: 99 }); T.put('skate', 180, -260, { bT: 99 }); T.put('skate', -170, 260, { bT: 99, bState: 3, alt: 0 }); const b = T.put('skate', 240, 60, { bT: 0.1 }); T.until(() => b.bState === 1 && b.bT < 0.25); });
   await look('foe-skate-dive', () => { const { T } = window; const b = T.put('skate', 260, -200, { bT: 0.1 }); T.until(() => b.bState === 2 && b.bT < 0.25); });
+  // ---- 出生不贴脸：每种各来 12 批，主角在跑；离主角多远、在不在画面里（T-163） ----
+  await begin(['foes']);
+  R.birth = await page.evaluate(() => {
+    const { T } = window, { g, p } = T, F = g.foes, o = {}, put = F.put.bind(F); let list = [];
+    F.put = (...a) => { const e = put(...a); if (e) list.push([Math.hypot(e.x - p.x, e.y - p.y), Math.abs(e.x - p.x) < 360 && Math.abs(e.y - p.y) < 640]); // 停住推进时镜头不跟，按主角在正中算
+      return e; };
+    for (const k of ['flea', 'rhino', 'skate']) { list = []; for (let i = 0; i < 12; i++) { g.enemies.releaseAll(); p.sprite.x += 140 * Math.cos(i); p.sprite.y += 140 * Math.sin(i); F.send(k); for (let j = 0; j < 30; j++) { p.sprite.x += 4 * Math.cos(i); p.sprite.y += 4 * Math.sin(i); T.go(0.05); } } o[k] = [list.length, Math.round(Math.min(...list.map((x) => x[0]))), list.filter((x) => x[1]).length]; }
+    g.enemies.releaseAll(); F.put = put; return o;
+  });
+  for (const [k, v] of Object.entries(R.birth)) A(v[0] >= 24 && v[1] >= 330 && v[2] === 0, `出生贴脸 ${k} ${v}`);
+  // ---- 精英同屏：三种各一只精英加几只普通的，再加一只精英甲虫，跑 12 秒 ----
+  R.elite = await page.evaluate(() => {
+    const { T } = window, { g, p } = T, all = [];
+    for (const [i, k] of ['flea', 'rhino', 'skate'].entries()) for (let j = 0; j < 4; j++) { const a = i * 2.1 + j * 0.4; all.push(T.put(k, Math.cos(a) * 320, Math.sin(a) * 320, { elite: j === 0, bT: 0.3 + j * 0.3 })); }
+    all.push(T.put('beetle', 0, 300, { elite: true })); const seen = new Set(); let bad = 0;
+    for (let i = 0; i < 240; i++) { T.go(0.05); for (const e of all) { if (e.def.behavior) seen.add(e.typeId + e.bState); if (![e.x, e.y, e.hp, e.scaleX, e.scaleY].every(Number.isFinite) || Math.hypot(e.x - p.x, e.y - p.y) > 2500) bad++; } }
+    const o = { bad, seen: [...seen].sort().join(), alive: all.filter((e) => !e.dead).length, all: all.length }; g.enemies.releaseAll(); return o;
+  });
+  A(R.elite.bad === 0 && R.elite.alive === R.elite.all && ['rhino1', 'rhino2', 'skate1', 'skate2', 'flea1'].every((k) => R.elite.seen.includes(k)), `精英同屏 ${JSON.stringify(R.elite)}`);
+  // ---- 暂停：冲到一半停住，回来接着冲；续局：接着轮，不重来也不补发 ----
+  await page.evaluate(() => { const { T } = window; window.__r = T.put('rhino', -300, 0, { bT: 0.05 }); T.until(() => window.__r.bState === 2); });
+  const at = () => page.evaluate(() => { const e = window.__r; return [e.bState, e.bT.toFixed(3), Math.round(e.x), Math.round(e.y)].join(); });
+  R.pause = [await at()]; await page.waitForTimeout(600); R.pause.push(await at()); R.pause.push(await page.evaluate(() => { window.T.until(() => window.__r.bState === 3, 4); return window.__r.bState; }));
+  A(R.pause[0] === R.pause[1] && R.pause[2] === 3, `暂停 ${R.pause}`);
+  R.resume = [];
+  for (const t of [45.4, 60, 100]) {
+    await begin(['foes']); await page.evaluate(async (t) => { const { T } = window; T.g.run.time = t; window.__snap = T.snap(); const { Save } = await import('./src/systems/save.js'); Save.data.trials = []; const sc = window.__ES.scene, g = sc.getScene('Game'); g.__old = g.run; sc.stop('Hud'); g.scene.start('Game', { resume: window.__snap }); }, t);
+    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.run && g.run !== g.__old && (g.sys.isActive() || g.sys.isPaused()) && g.foes; }, null, { timeout: 30000, polling: 30 });
+    R.resume.push(await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); if (g.sys.isActive()) g.scene.pause(); g.spawner.update = () => {}; g.bosses.update = () => {}; g.openLevelUp = () => {}; g.player.takeDamage = () => {}; for (let i = 0; i < 30; i++) g.step(0, 1000 / 60); return [g.foes.on, g.foes.stats.groups.length, Math.round(g.foes.t)].join(); }));
+  }
+  A(R.resume.join(' ') === 'true,0,77 true,0,77 true,0,109', `续局 ${R.resume.join(' ')}`);
   // ---- 关着 ----
   await begin([]);
   R.off = await page.evaluate(() => { const { T } = window, { g } = T; for (const t of [44.5, 76.5, 108.5]) { g.run.time = t; T.go(2); } return [g.foes.on, g.foes.stats.groups.length, !g.foes.g].join(); });

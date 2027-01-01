@@ -13,10 +13,12 @@
  */
 import { FOES, SKY, RIDGE, STUCK_MUL } from '../config/foes.js';
 import { ENEMIES, enemyHpMul, enemyDmgMul, SPAWN } from '../config/enemies.js';
-import { DEPTH } from '../config/game.js';
+import { DEPTH, GAME_WIDTH, GAME_HEIGHT } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { rand } from '../core/rng.js';
 import { Trials } from './trials.js';
+
+const HALF_W = GAME_WIDTH / 2 + 16, HALF_H = GAME_HEIGHT / 2 + 16;
 
 const held = (e) => e.frozen > 0 || e.stun > 0 || e.airborne > 0;
 const between = ([a, b]) => a + rand() * (b - a);
@@ -194,7 +196,9 @@ export class Foes {
           const from = spawner.edgePoint(k ? b2 : a, SPAWN.margin + 20), ux = (p.x - from.x), uy = (p.y - from.y), d = Math.hypot(ux, uy) || 1;
           for (let i = 0; i < size; i++) { // 两排错开，相邻约 gap
             const s = (i - (size - 1) / 2) * F.gap * 0.62, back = (i % 2) * F.gap * 0.75;
-            this.put(type, from.x - (uy / d) * s - (ux / d) * back, from.y + (ux / d) * s - (uy / d) * back, { bSide: k ? -side : side, lane: s * 0.8, bT: 0.1 * (i % 3) });
+            let x = from.x - (uy / d) * s - (ux / d) * back, y = from.y + (ux / d) * s - (uy / d) * back;
+            while (Math.abs(x - p.x) < HALF_W && Math.abs(y - p.y) < HALF_H) { x -= (ux / d) * 20; y -= (uy / d) * 20; } // 排在屏幕角上的往外让，不在画面里冒出来
+            this.put(type, x, y, { bSide: k ? -side : side, lane: s * 0.8, bT: 0.1 * (i % 3) });
           }
         };
         n += size;
