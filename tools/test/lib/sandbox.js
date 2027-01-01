@@ -23,7 +23,7 @@ export async function sandbox(argv, opt = {}) {
       for (const k of ['Hud', 'Pause', 'LevelUp', 'ActiveTip', 'Debug', 'GameOver']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k);
       if (sc.isActive('Game') || sc.isPaused('Game')) g.scene.start('Game', data); else sc.getScenes(true)[0].scene.start('Game', data);
     }, { trials, data });
-    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return (g?.sys.isActive() || g?.sys.isPaused()) && g.run && g.run !== g.__old && g.weapons && (g.encounters || g.trial) && g.land; }, null, { timeout: 60000, polling: 30 });
+    await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return (g?.sys.isActive() || g?.sys.isPaused()) && g.run && g.run !== g.__old && g.weapons && (g.encounters || g.trial || g.realm) && g.land; }, null, { timeout: 60000, polling: 30 });
     await page.evaluate(async () => {
       const g = window.__ES.scene.getScene('Game'), p = g.player, save = await import('./src/systems/run-save.js'), { PAIRS } = await import('./src/config/fusions.js'), { SPECS } = await import('./src/config/specs.js'), { Rng } = await import('./src/core/rng.js');
       if (g.sys.isActive()) g.scene.pause();

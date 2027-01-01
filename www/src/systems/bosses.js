@@ -144,7 +144,7 @@ export class BossDirector {
     this.bossFinal = this.nextBossFinal;
     this.bossIndex++;
     const p = spawner.ringPoint(SPAWN.boss);
-    const hpMul = enemyHpMul(run.time) * (this.press ? this.press.bossHpMul(this.bossIndex - 1) : 1);
+    const hpMul = enemyHpMul(run.time) * (this.press ? this.press.bossHpMul(this.bossIndex - 1) : 1) * (this.bossHp || 1); // bossHp：秘境的首领另外乘（ES-REALM-01）
     const e = enemies.spawn(id, p.x, p.y, hpMul, enemyDmgMul(run.time));
     if (!e) return;
     this.boss = e;

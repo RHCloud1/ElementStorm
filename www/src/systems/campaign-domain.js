@@ -7,6 +7,7 @@ import {MODS,modTick} from './domain-mods.js';
 import {celestial} from './storm-celestial.js';
 import {spectrum} from './storm-spectrum.js';
 import {Save} from './save.js';
+import {LEGENDS} from '../config/realms.js';
 const modes=['智能','手动','自动'];
 const names={fire:'火',water:'水',wind:'风',thunder:'电',ice:'冰',poison:'毒',void:'暗',light:'光',earth:'土'};
 const flavor={fire:'连环引爆',water:'潮汐推敌',ice:'冻结围攻',thunder:'雷网清场',poison:'毒潭蔓延',void:'吸聚坍缩',earth:'震地断冲',wind:'气流分敌',light:'集火强敌'};
@@ -24,8 +25,19 @@ export class CampaignDomain extends Storm{
     this.times=[.15,.45,.70].map(k=>Math.round(gs.stage.duration*k));
     this.oldKills=gs.run.kills;this.oldReacts=0;
     this.own=0; // 这一小段里领域自己（含收场后残留的持续伤害）打死的：不给下一次充能（T-165）
-    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(e.free||String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
+    this.legend=LEGENDS[gs.run.legend]||null; // 领域传奇（ES-REALM-01）：潮汐沙漏、永恒刻印
+    this.longer=0; // 这一次展开已经多撑了几秒（第二段接着算）
+    gs.combat.onKill(e=>{this.hold(e);if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(e.free||String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
     gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
+  }
+  // 永恒刻印：展开时打死精英，多撑几秒
+  hold(e){
+    const L=this.legend,a=this.act;
+    if(!L?.add||!a||!e.elite||e.extra||e.free)return;
+    const k=Math.min(L.add,L.cap-this.longer);
+    if(k<=0)return;
+    this.longer+=k;a.left+=k;a.dur+=k;
+    this.gs.onDiscover?.(L.name+'：多撑 '+k+' 秒')
   }
   note(){}
   // 充能自己算（sample / update）；只有「风暴裂隙」（新地图事件）直接充满
@@ -63,7 +75,7 @@ export class CampaignDomain extends Storm{
     const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
     if(!this.act&&!this.echoWait){
       const extra=Math.max(0,g.run.kills-this.oldKills-this.own)*.032+Math.max(0,reacts-this.oldReacts)*.045;
-      this.charge=Math.min(100,this.charge+Math.min(.054,extra))
+      this.charge=Math.min(100,this.charge+Math.min(.054,extra)*(this.legend?.gain||1))
     }
     this.oldKills=g.run.kills;this.oldReacts=reacts;this.own=0;
     const at=this.times[this.phase];
@@ -86,7 +98,7 @@ export class CampaignDomain extends Storm{
       if(!this.echoWait)this.launch(d.main,d.sub,8,false);
       return
     }
-    this.charge=Math.min(100,this.charge+dt*Math.max(1.08+.87*this.pressure,d.debut&&this.near?DEBUT.rate:0));
+    this.charge=Math.min(100,this.charge+dt*Math.max((1.08+.87*this.pressure)*(this.legend?.gain||1),d.debut&&this.near?DEBUT.rate:0));
     if(!d.main||this.charge<100||this.due)return;
     if(this.cast||d.mode===2||(d.mode===0&&this.high>=.6)){
       this.cast=false;
@@ -96,7 +108,7 @@ export class CampaignDomain extends Storm{
   launch(el,sub,dur,first,restore){
     const g=this.gs,tier=sub?this.d.trait?8:7:4;
     this.charge=0;
-    if(!restore)this.d.debut=false;
+    if(!restore){this.d.debut=false;if(first)this.longer=0;if(this.legend?.dur)dur=Math.round(dur*this.legend.dur)}
     this.begin({el,tier,lv:tier===8?2:tier===7?1:0,dur,lock:restore?.lock??this.strength(tier)},restore?.left);
     const a=this.act;
     a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
@@ -122,12 +134,12 @@ export class CampaignDomain extends Storm{
   }
   saveState(){
     const a=this.act;
-    return {domain:{...this.d,known:[...this.d.known]},charge:this.charge,wait:this.echoWait,log:this.log,
+    return {domain:{...this.d,known:[...this.d.known]},charge:this.charge,wait:this.echoWait,log:this.log,longer:this.longer,
       active:a?{...super.saveState().act,dur:a.dur,first:a.first,sub:a.sub}:null}
   }
   loadState(s){
     if(!s?.domain)return;
-    this.d=s.domain;this.oldKills=this.gs.run.kills;this.charge=s.charge;this.log=s.log;this.echoWait=s.wait;
+    this.d=s.domain;this.oldKills=this.gs.run.kills;this.charge=s.charge;this.log=s.log;this.echoWait=s.wait;this.longer=s.longer||0;
     const a=s.active;if(a)this.launch(a.el,a.sub,a.dur,a.first,a)
   }
   tap(){

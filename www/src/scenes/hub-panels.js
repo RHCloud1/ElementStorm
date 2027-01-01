@@ -19,6 +19,8 @@ import { Quizzes } from '../systems/quiz.js';
 import { QUIZ, QUIZ_IDS } from '../config/quiz.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
+import { Realm } from '../systems/realm.js';
+import { REALMS, REALM, LEGENDS } from '../config/realms.js';
 import { Daily } from '../systems/daily.js';
 import { Weekly, rate } from '../systems/weekly.js';
 import { WEEK_TITLES } from '../config/weekly.js';
@@ -119,22 +121,30 @@ function trialSwap(s, key) {
 }
 
 // 训练场入口（T-129 试验打开时）：随便练，或者做三道试炼题
-export function quizPanel(s) {
-  const rowH = 150, h = 372 + QUIZ_IDS.length * rowH, { layer, cx, top } = dialogFrame(s, h, '训 练 场');
-  const free = goldButton(s, cx, top + 150, 420, 80, '自由练习', { size: 32 });
+export function quizPanel(s, pick = s.quizPick || QUIZ_IDS[0]) {
+  const h = 1010, { layer, cx, top } = dialogFrame(s, h, '训 练 场'), info = (id) => MAIN_ELEMENTS[id] || ELEMENTS[id], q = QUIZ[pick];
+  s.quizPick = pick;
+  const free = goldButton(s, cx, top + 146, 420, 76, '自由练习', { size: 32 });
   free.setInteractive({ useHandCursor: true });
   tapper(free, () => { s.closeSettings(); s.startTraining(true); });
-  layer.add([free, text(s, cx, top + 226, '三道试炼：起手和怪都固定，不耗能量，没有奖励', 21, CSS.uiDim).setOrigin(0.5)]);
+  layer.add([free, text(s, cx, top + 212, `九道试炼：过了 ${QUIZ_IDS.filter((id) => Quizzes.best(id)).length} 道。不耗能量，没有奖励`, 21, CSS.uiDim).setOrigin(0.5)]);
   s.quizRows = {}; // 测试脚本读取
   QUIZ_IDS.forEach((id, i) => {
-    const q = QUIZ[id], best = Quizzes.best(id), el = MAIN_ELEMENTS[id] || ELEMENTS[id], row = s.add.container(cx, top + 316 + i * rowH), bg = panel(s, 612, rowH - 16, 0x182240, 1, 16).setStrokeStyle(2, el.color, 0.85);
-    row.add([bg, text(s, -284, -40, `${el.name} · ${q.name}`, 27, el.text || CSS.uiText, true).setOrigin(0, 0.5), text(s, 284, -40, best ? `最快 ${best} 秒` : '还没过', 21, best ? CSS.gold : CSS.uiDim, true).setOrigin(1, 0.5),
-      text(s, -284, 18, q.task, 21, '#dbe4f8').setOrigin(0, 0.5).setWordWrapWidth(560, true)]);
-    row.setSize(612, rowH - 16).setInteractive({ useHandCursor: true });
-    tapper(row, () => { s.closeSettings(); s.startQuiz(id); });
-    layer.add(row);
-    s.quizRows[id] = row;
+    const best = Quizzes.best(id), el = info(id), on = id === pick, c = s.add.container(cx + (i % 3 - 1) * 208, top + 296 + Math.floor(i / 3) * 126);
+    c.add([panel(s, 198, 114, on ? 0x24345e : 0x182240, 1, 16).setStrokeStyle(on ? 4 : 2, el.color, on ? 1 : 0.55), text(s, 0, -32, el.name, 24, el.text || CSS.uiText, true).setOrigin(0.5),
+      fit(text(s, 0, 2, QUIZ[id].name, 24, CSS.uiText, true).setOrigin(0.5), 184), text(s, 0, 35, best ? `✓ 最快 ${best} 秒` : '还没过', 19, best ? CSS.gold : CSS.uiDim, !!best).setOrigin(0.5)]);
+    c.setSize(198, 114).setInteractive({ useHandCursor: true });
+    tapper(c, () => { if (id === s.quizPick) return; Sound.play('pick'); s.redrawPanel((m) => quizPanel(m, id)); });
+    layer.add(c);
+    s.quizRows[id] = c;
   });
+  layer.add([panel(s, 620, 150, 0x131c38, 1, 16).setStrokeStyle(2, info(pick).color, 0.7).setPosition(cx, top + 706),
+    text(s, cx - 290, top + 652, `${info(pick).name} · ${q.name}　限时 ${q.time} 秒`, 24, info(pick).text || CSS.uiText, true).setOrigin(0, 0.5),
+    text(s, cx - 290, top + 678, q.task, 24, '#dbe4f8').setOrigin(0, 0).setLineSpacing(6).setWordWrapWidth(580, true)]);
+  s.quizGo = goldButton(s, cx, top + 850, 380, 80, '开始这一题', { size: 32 });
+  s.quizGo.setInteractive({ useHandCursor: true });
+  tapper(s.quizGo, () => { s.closeSettings(); s.startQuiz(pick); });
+  layer.add(s.quizGo);
   closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
   return layer;
 }
@@ -181,7 +191,7 @@ export function calamityPanel(s) {
 
 // 每日挑战（ES-MODE-01）：今天的关卡 / 起始元素 / 灾变 / 奖励 / 今日最佳 + 开始
 export function dailyPanel(s) {
-  const week = Weekly.on() ? 84 : 0, h = 700 + week; // 多出来的一行：每周风暴入口（试验 week）
+  const week = Weekly.on() ? 84 : 0, realm = Realm.on ? 84 : 0, h = 700 + week + realm; // 多出来的一行：每周风暴入口（试验 week）
   const key = Daily.key(Energy.now());
   const d = Daily.of(key);
   const r = Daily.record(Save, key);
@@ -214,6 +224,41 @@ export function dailyPanel(s) {
     tapper(s.weekBtn, () => { s.closeSettings(); s.openWeekly(); });
     layer.add(s.weekBtn);
   }
+  s.realmBtn = null;
+  if (realm) { // 秘境（ES-REALM-01，试验）
+    s.realmBtn = darkButton(s, cx, top + 664 + week, 380, 62, Realm.open ? '秘境 · 潮汐神殿 ›' : `秘境：通关第 ${REALM.open} 关后开放`, { size: Realm.open ? 27 : 22 }).setInteractive({ useHandCursor: true });
+    if (!Realm.open) s.realmBtn.setAlpha(0.5);
+    tapper(s.realmBtn, () => { if (!Realm.open) return; s.closeSettings(); s.openRealm(); });
+    layer.add(s.realmBtn);
+  }
+  closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
+  return layer;
+}
+
+// 秘境（ES-REALM-01，试验）：打的是什么、怎么应对、想要哪一件
+export function realmPanel(s, id = 'tide') {
+  const d = REALMS[id], aim = Realm.aim(id), h = 984, { layer, cx, top } = dialogFrame(s, h, `秘 境 · ${d.name}`);
+  d.rows.forEach(([k, v], i) => {
+    const y = top + 134 + i * 62;
+    if (i % 2 === 0) layer.add(panel(s, 612, 58, 0x182240, 0.9, 12).setStrokeStyle(1, HEX.uiBorder, 0.4).setPosition(cx, y));
+    layer.add([text(s, cx - 286, y, k, 24, CSS.uiDim).setOrigin(0, 0.5), fit(text(s, cx + 286, y, v, 25, CSS.uiText, true).setOrigin(1, 0.5), 470)]);
+  });
+  layer.add(text(s, cx, top + 394, '打赢必得一枚核心，有机会带下面的领域传奇。点一件当目标：', 21, CSS.uiDim).setOrigin(0.5));
+  s.realmCards = {}; // 测试脚本读取
+  d.pool.forEach((k, i) => {
+    const L = LEGENDS[k], on = k === aim, n = Realm.got(k), row = s.add.container(cx, top + 486 + i * 146), bg = panel(s, 612, 132, on ? 0x1d3350 : 0x182240, 1, 16).setStrokeStyle(on ? 3 : 1.5, on ? GOLD : 0x55618a, on ? 0.95 : 0.6);
+    row.add([bg, text(s, -286, -40, L.name, 28, on ? CSS.gold : CSS.uiText, true).setOrigin(0, 0.5), text(s, 286, -40, `${on ? '目标 ✓　' : ''}${n ? `有过 ${n} 枚` : '还没有'}`, 20, on ? CSS.gold : CSS.uiDim, true).setOrigin(1, 0.5),
+      fit(text(s, -286, -2, L.short, 22, '#dbe4f8').setOrigin(0, 0.5), 572), fit(text(s, -286, 36, on ? `${L.use}　最多再赢 ${Realm.left(k)} 次必得` : L.use, 20, '#9fe8ff').setOrigin(0, 0.5), 572)]);
+    row.setSize(612, 132).setInteractive({ useHandCursor: true });
+    tapper(row, () => { if (k === Realm.aim(id)) return; Realm.setAim(k); Sound.play('pick'); s.redrawPanel((q) => realmPanel(q, id)); });
+    layer.add(row);
+    s.realmCards[k] = row;
+  });
+  layer.add(text(s, cx, top + 744, Realm.lend ? `第一次打赢之前，「${LEGENDS[aim].name}」借你用，只在秘境里算\n不耗能量 · 不能复活` : '一局只有一件领域传奇起作用，在「元素核心」里换\n不耗能量 · 不能复活', 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
+  s.realmGo = goldButton(s, cx, top + 848, 380, 84, '进入秘境', { size: 36 });
+  s.realmGo.setInteractive({ useHandCursor: true });
+  tapper(s.realmGo, () => { s.closeSettings(); s.startRealm(id); });
+  layer.add(s.realmGo);
   closeText(s, layer, cx, top + h - 42, () => s.closeSettings());
   return layer;
 }

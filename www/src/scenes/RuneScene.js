@@ -18,6 +18,8 @@
  * @evidence pending
  * @completed pending
  */
+import { LEGENDS, legendOf } from '../config/realms.js';
+import { Realm } from '../systems/realm.js';
 import { GAME_WIDTH as W, FONT } from '../config/game.js';
 import { CSS } from '../config/palette.js';
 import { INTEL, intelFor } from '../config/intel.js';
@@ -176,6 +178,7 @@ export class RuneScene extends Phaser.Scene {
   put(o) { this.body.push(o); return o; }
 
   // 这枚现在带着刻印吗（试验没打开 = 没有）
+  legendOn(r) { return Realm.on && !!legendOf(r); } // 领域传奇（ES-REALM-01，试验）
   sealOn(r) { return Seals.open && !!Seals.of(r); }
 
   slotCard(r, x, y) {
@@ -186,7 +189,8 @@ export class RuneScene extends Phaser.Scene {
       c.add([this.add.image(-SW / 2 + 50, -SH / 2 + 50, runeTex(this, r.el, r.q)).setDisplaySize(84, 84),
         fit(text(this, -SW / 2 + 98, -SH / 2 + 36, runeName(r), 21, cssOf(tierOf(r).color), true).setOrigin(0, 0.5), 108),
         text(this, -SW / 2 + 98, -SH / 2 + 66, `${scoreOf(r)} 分`, 21, '#e8eefc', true).setOrigin(0, 0.5)]);
-      if (this.sealOn(r)) c.add(fit(text(this, 0, -44, `刻印 · ${SEALS[r.el].name}`, 18, CSS.gold, true).setOrigin(0.5), SW - 20));
+      if (this.legendOn(r)) c.add(fit(text(this, 0, -44, LEGENDS[r.d].name, 18, '#9fe8ff', true).setOrigin(0.5), SW - 20));
+      else if (this.sealOn(r)) c.add(fit(text(this, 0, -44, `刻印 · ${SEALS[r.el].name}`, 18, CSS.gold, true).setOrigin(0.5), SW - 20));
       Runes.lines(r).forEach((ln, i) => c.add([pips(this, -SW / 2 + 18, -18 + i * 30, ln[1], 5), fit(text(this, -SW / 2 + 54, -18 + i * 30, lineText(r.el, ln, true), 18, '#dbe4f8').setOrigin(0, 0.5), SW - 62)]));
     } else {
       c.add([text(this, 0, -24, '空位', 26, '#8d9ac0', true).setOrigin(0.5), text(this, 0, 16, '点下面的核心带上', 18, '#7f8bb0').setOrigin(0.5)]);
@@ -270,9 +274,9 @@ export class RuneScene extends Phaser.Scene {
     const inBag = !!Runes.get(r.id), guard = Runes.guard(r);
     const on = Runes.isOn(r.id), rival = on ? null : Runes.rival(r), full = !on && !rival && Runes.equipped().length >= RUNE.slots, el = elOf(r.el);
     const diff = rival ? Runes.compare(r, rival) : [];
-    const seal = Seals.open && (this.sealOn(r) || (inBag && Seals.can(r) !== 'no')); // 有刻印，或者能刻的紫色核心：多一行
+    const legend = this.legendOn(r), seal = !legend && Seals.open && (this.sealOn(r) || (inBag && Seals.can(r) !== 'no')); // 有刻印，或者能刻的紫色核心：多一行
     const loot = lootOn() && inBag && !on ? planLines(plan(Runes.equipped(), afterEquip(r)), { rows: false, seals: SEALS }) : []; // 会没了什么、什么条件才算
-    const h = 180 + (loot.length ? drawLines(this, null, 0, 0, loot, true) + 10 : 0) + (r.l.length + (seal ? 1 : 0)) * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
+    const h = 180 + (loot.length ? drawLines(this, null, 0, 0, loot, true) + 10 : 0) + (r.l.length + (seal || legend ? 1 : 0)) * 68 + (rival ? 54 + Math.max(1, Math.ceil(diff.length / 2)) * 32 : 0) + 230;
     this.still = still;
     const { layer, cx, top } = dialogFrame(this, h, '', { color: tierOf(r).color });
     this.still = false;
@@ -294,7 +298,8 @@ export class RuneScene extends Phaser.Scene {
     layer.add(lock);
     let y = top + 188;
     const sealRow = seal ? this.sealRow(r, layer, cx, y, inBag) : null;
-    if (seal) y += 68;
+    if (legend) { const g = LEGENDS[r.d], live = Runes.equipped().find(legendOf), off = on && live !== r; layer.add([panel(this, 624, 60, 0x17344a, 0.97, 12).setStrokeStyle(1.5, 0x6fd0ff, off ? 0.4 : 0.9).setPosition(cx, y), text(this, L + 12, y - 12, `领域传奇 · ${g.name}${off ? '（已经有一件在起作用）' : ''}`, 22, '#9fe8ff', true).setOrigin(0, 0.5), fit(text(this, L + 12, y + 14, g.short, 18, '#dbeefa').setOrigin(0, 0.5), 590)]); }
+    if (seal || legend) y += 68;
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {
       const row = panel(this, 624, 60, 0x18213f, 0.95, 12).setStrokeStyle(1, 0x55618a, 0.5).setPosition(cx, y);

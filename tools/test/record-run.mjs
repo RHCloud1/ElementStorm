@@ -37,7 +37,7 @@ await Promise.all([0, 1, 2, 3].map(async () => {
   while (jobs.length) {
     const j = jobs.shift();
     const r = await playRun(browser, url, {
-      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, calm: T.calm === '0' ? false : undefined, debut: T.debut === '0' ? false : undefined, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
+      ...j, main, els, trials: T.trial ? T.trial.split('+') : [], grow: +(T.grow || 0), character: T.char, limit: T.limit ? +T.limit : undefined, solo: !!T.solo, realm: T.realm, legend: T.legend, tune: T.tune ? Object.fromEntries(T.tune.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined, thin: T.thin ? +T.thin : undefined, stormBase: !!T.base, side: T.side, fuse: !!T.fuse, calm: T.calm === '0' ? false : undefined, debut: T.debut === '0' ? false : undefined, deep: T.deep === '0' ? false : undefined, pace: T.pace ? Object.fromEntries(T.pace.split('+').map((x) => { const m = x.match(/^([a-z]+)([\d.]+)$/); return [m[1], +m[2]]; })) : undefined,
       record: !T.norec, render: !T.norender, mortal: !T.immortal, shots: T.shots && j.seed === S0 ? T.shots.split('+').map(Number) : [],
     }).catch((e) => ({ ...j, main, result: '出错', errors: [String(e.stack || e)] }));
     for (const [at, data] of r.shots || []) fs.writeFileSync(`${out}/record-${spec}-s${j.stage}-${at}.png`, Buffer.from(data.split(',')[1], 'base64'));

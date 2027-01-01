@@ -19,5 +19,5 @@ export const SEALS = {
     from: 0.4, base: 60, per: 9, cap: 20, // 张开多久以后能按；坍缩伤害 = base + per × 抓住几只（最多算 cap 只）
   },
 };
-// 这枚核心带着哪个刻印（元素 id）；没有 = null。r.s = 被刻印盖住的是第几条词缀
-export const sealOf = (r) => (SEALS[r.el] && (r.q === 5 || (r.q === 4 && r.s >= 0)) ? r.el : null);
+// 这枚核心带着哪个刻印（元素 id）；没有 = null。带着领域传奇（r.d，config/realms.js）的没有刻印，两样只占一个位置。r.s = 被刻印盖住的是第几条词缀
+export const sealOf = (r) => (SEALS[r.el] && !r.d && (r.q === 5 || (r.q === 4 && r.s >= 0)) ? r.el : null);

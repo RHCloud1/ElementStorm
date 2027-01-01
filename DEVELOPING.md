@@ -382,7 +382,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `events` 三种地图事件、诅咒宝箱的怪潮（`SIEGE`） | `config/map-events.js`、`systems/map-events.js` | check-map-events |
 | `seal` 刻印 | `config/seals.js`、`systems/seals.js`、`main-actives.js`、`chain.js` | check-seals |
 | `study` 研究奖励 | `config/research.js RESEARCH_GIFTS`、`systems/research.js claim` | check-study-gifts |
-| `quiz` 三道试炼 | `config/quiz.js`、`systems/quiz.js` | check-quiz |
+| `quiz` 九道试炼 | `config/quiz.js`、`systems/quiz.js`（补怪在 `fill()`，计数在 `WATCH` 指的方法里，只旁听技能状态，不改技能） | check-quiz、check-quiz-2（带照提示走位的机器人） |
 | `why` 战后一句话 | `systems/explain.js` | check-quiz |
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
 | `night` 噩梦 3：自选两条规则 | `config/nightmare.js`、`systems/nightmare.js`（`Nightmare` 局外、`NightRun` 局内，`run.oaths`）、`hub-panels.js nightPanel` | check-nightmare |
@@ -429,6 +429,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 定向第三场必得那枚的保底档在 `config/farm.js` 的 `HUNT.floor`（[普通, 噩梦]）。
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
+
+### 6.22 秘境和领域传奇（试验 `realm`，分支 `feat/tide-temple`）
+
+- 数值 `config/realms.js`（REALMS 一张图一项，LEGENDS 领域传奇），规则 `systems/realm.js`：`Realm` 管目标、进度、掉落，`RealmRun` 管两边来怪、精英、首领退潮。测试 `check-realm.mjs`；机器人整局 `record-run` 加 `@realm=tide@legend=hourglass`。
+- `gs.realm` = 现在打的是哪张秘境。它和每日挑战一样不耗能量、不写主线成绩、不能复活、没有随机事件，新写「主线才有」的规则时把它一起排除。
+- 传奇刻在核心上（`r.d`），和刻印占同一个位置。开局写进 `run.legend`（进快照），`campaign-domain.js` 只看它。
+- 掉什么开局就定（`run.realm` 的 u / v / w，进快照），按局号只发一次。
 
 ### 6.21 九系猎场第一批（试验 `foes`，分支 `feat/foe-families`）
 

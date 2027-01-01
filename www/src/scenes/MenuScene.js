@@ -15,6 +15,7 @@ import { equippedMain } from '../config/mains.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
 import { Daily } from '../systems/daily.js';
+import { Realm } from '../systems/realm.js';
 import { Weekly } from '../systems/weekly.js';
 import { Nightmare } from '../systems/nightmare.js';
 import { Farm } from '../systems/farm.js';
@@ -31,7 +32,7 @@ import { showStormTitle, panel } from './StormTitle.js';
 import { drawHome, drawStagePanel, drawAction, enterHome } from './HomeView.js';
 import { drawStages, drawStagePage } from './StageView.js';
 import { questPanel } from './quest-panel.js';
-import { settingsPanel, calamityPanel, dailyPanel, weeklyPanel, nightPanel, endlessPanel, farmPanel, confirmPanel, quizPanel } from './hub-panels.js';
+import { settingsPanel, calamityPanel, dailyPanel, weeklyPanel, nightPanel, endlessPanel, farmPanel, confirmPanel, quizPanel, realmPanel } from './hub-panels.js';
 import { cssOf, mmss, takeOpts, tapper, pageBackdrop, dialogFrame, closeOut, redDot, toast } from './hub-kit.js';
 
 const today = () => { const d = new Date(Energy.now()); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -337,10 +338,24 @@ export class MenuScene extends Phaser.Scene {
     return true;
   }
 
+  // 秘境（ES-REALM-01，试验）：不耗能量；有一局没打完的先问
+  startRealm(id, force = false) {
+    if (this.picked || !Realm.on || !Realm.open) return false;
+    if (Save.run && !force) {
+      this.confirm('进入秘境会放弃进行中的一局\n确定吗？', () => { Save.setRun(null, true); this.startRealm(id, true); });
+      return false;
+    }
+    if (force && Save.run) Save.setRun(null, true);
+    this.picked = true;
+    Sound.play('pick');
+    this.scene.start('Game', { main: equippedMain(Save), realm: id });
+    return true;
+  }
+
   // 训练场（ES-TRAIN-01）：不耗能量、不写存档，进行中的一局照样留着，所以不用确认。场地 = 主界面选中的那一关
   startTraining(free = false) {
     if (this.picked) return false;
-    if (!free && Trials.picked().includes('quiz')) { this.openPanel(quizPanel); return false; } // 三道试炼（T-129 试验）：先选练什么
+    if (!free && Trials.picked().includes('quiz')) { this.openPanel((s) => quizPanel(s)); return false; } // 九道试炼（T-129 试验）：先选练什么
     this.picked = true;
     Sound.play('pick');
     this.scene.start('Game', { stage: Math.min(this.sel, Save.unlocked), main: equippedMain(Save), training: true });
@@ -377,6 +392,8 @@ export class MenuScene extends Phaser.Scene {
   openCalamity() { this.openPanel(calamityPanel); }
 
   openDaily() { this.openPanel(dailyPanel); }
+
+  openRealm() { this.openPanel((s) => realmPanel(s)); }
 
   openWeekly() { this.openPanel(weeklyPanel); }
 
