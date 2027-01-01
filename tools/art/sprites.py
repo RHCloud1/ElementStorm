@@ -694,6 +694,79 @@ def gargoyle():
 
 # ---------------- 特效（白色，运行时着色） ----------------
 
+def flea():
+    """跳露虫（九系猎场 · 电，占位图，正式原画等 Codex）：一滴露水样的圆身子，两条折起来的大后腿，两根触须；水蓝眼"""
+    w, h = 56, 50
+    c = Canvas(w, h)
+
+    def body_at(dx, dy):
+        drop = union(ellipse(26 + dx, 28 + dy, 13, 11), polygon([(30 + dx, 18 + dy), (41 + dx, 21 + dy), (38 + dx, 34 + dy), (28 + dx, 36 + dy)]))
+        hind = union(capsule(18 + dx, 30 + dy, 8 + dx, 15 + dy, 2.8), capsule(8 + dx, 15 + dy, 5 + dx, 42 + dy, 2.0), capsule(5 + dx, 42 + dy, 12 + dx, 44 + dy, 1.7))
+        fore = union(capsule(30 + dx, 36 + dy, 33 + dx, 44 + dy, 1.7), capsule(22 + dx, 37 + dy, 20 + dx, 44 + dy, 1.7))
+        feel = union(capsule(37 + dx, 20 + dy, 44 + dx, 8 + dy, 1.2), capsule(40 + dx, 22 + dy, 52 + dx, 13 + dy, 1.2))
+        return union(drop, hind, fore, feel)
+
+    tide = rgb('eyeTide')
+    # 轮廓和肚子比别的怪亮：原来在第 1 关的草地上几乎和地面一个颜色（T-163）
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), tide, 0.14), mix(rgb('enemyRim'), tide, 0.6), offset=1.9)
+    c.fill(ellipse(25, 30, 9, 7), mix(rgb('enemyMid'), tide, 0.38), alpha=0.95, mode='atop')
+    dots = _glowing(w, h, lambda g: [g.fill(circle(x, y, 1.9), tide, alpha=0.9) for x, y in ((44, 8), (52, 13))] + [g.fill(ellipse(23, 23, 5, 2, -0.3), tide, alpha=0.45)], 2.5, 1.3)
+    c.draw(dots, 0, 0)
+    _eyes(c, w, h, [(36, 26, 0)], tide, r=(2.3, 2.6))
+    return c
+
+
+def rhino():
+    """角锤犀（九系猎场 · 土，占位图）：侧面厚重身子，前低后高的肩甲，锤头一样的大角；琥珀色眼"""
+    w, h = 104, 68
+    c = Canvas(w, h)
+
+    def body_at(dx, dy):
+        torso = union(ellipse(38 + dx, 34 + dy, 30, 19), ellipse(60 + dx, 30 + dy, 20, 20))
+        head = polygon([(68 + dx, 24 + dy), (84 + dx, 30 + dy), (88 + dx, 44 + dy), (76 + dx, 49 + dy), (62 + dx, 44 + dy)])
+        horn = union(polygon([(80 + dx, 33 + dy), (91 + dx, 12 + dy), (97 + dx, 16 + dy), (89 + dx, 42 + dy)]), capsule(88 + dx, 12 + dy, 99 + dx, 17 + dy, 4.2))
+        ear = polygon([(68 + dx, 26 + dy), (66 + dx, 12 + dy), (76 + dx, 24 + dy)])
+        tail = capsule(10 + dx, 30 + dy, 3 + dx, 42 + dy, 1.8)
+        legs = union(*[capsule(x + dx, 46 + dy, x + k + dx, 62 + dy, 5) for x, k in ((20, -1), (34, 1), (56, 1), (70, 2))])
+        return union(torso, head, horn, ear, tail, legs)
+
+    ember = rgb('eyeEmber')
+    # 轮廓和背甲带土黄：原来在第 1 关的草地上几乎和地面一个颜色（T-163）
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), ember, 0.1), mix(rgb('enemyRim'), ember, 0.5), offset=2.4)
+    rim = mix(rgb('enemyRim'), ember, 0.42)
+    for x0, r in ((60, 17), (44, 16), (28, 14)):  # 三片肩背甲
+        c.fill(subtract(ellipse(x0, 30, r, r + 1), ellipse(x0 - 3, 32, r, r + 1)), rim, alpha=0.85, mode='atop')
+    edge = _glowing(w, h, lambda g: [g.fill(capsule(92, 15, 86, 36, 1.0), ember, alpha=0.6)], 2.5, 1.2)
+    c.draw(edge, 0, 0)
+    _eyes(c, w, h, [(75, 33, 0.3)], ember, r=(2.6, 1.9))
+    return c
+
+
+def skate():
+    """剪翼鳐（九系猎场 · 风，占位图）：从上往下看，两片后掠的长翼像张开的剪刀，细长尾巴；淡青眼和翼尖"""
+    w, h = 108, 66
+    c = Canvas(w, h)
+    cx = w / 2
+
+    def body_at(dx, dy):
+        body = ellipse(cx + dx, 27 + dy, 11, 15)
+        wings = []
+        for s in (-1, 1):
+            wings.append(polygon(path(quad_bezier((cx + s * 5 + dx, 14 + dy), (cx + s * 30 + dx, 6 + dy), (cx + s * 51 + dx, 34 + dy), 10),
+                                      quad_bezier((cx + s * 51 + dx, 34 + dy), (cx + s * 30 + dx, 26 + dy), (cx + s * 7 + dx, 40 + dy), 10))))
+        fins = union(polygon([(cx - 3 + dx, 12 + dy), (cx - 9 + dx, 3 + dy), (cx - 8 + dx, 16 + dy)]), polygon([(cx + 3 + dx, 12 + dy), (cx + 9 + dx, 3 + dy), (cx + 8 + dx, 16 + dy)]))
+        tail = capsule(cx + dx, 38 + dy, cx + dx, 63 + dy, 1.5)
+        return union(body, fins, tail, *wings)
+
+    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.7)
+    c.fill(ellipse(cx, 28, 6, 10), rgb('enemyMid'), alpha=0.9, mode='atop')
+    sky = rgb('eyeFrost')
+    tips = _glowing(w, h, lambda g: [g.fill(capsule(cx + s * 32, 17, cx + s * 47, 30, 0.9), sky, alpha=0.7) for s in (-1, 1)], 2.5, 1.2)
+    c.draw(tips, 0, 0)
+    _eyes(c, w, h, [(cx - 4, 17, 0), (cx + 4, 17, 0)], sky, r=(1.9, 2.2), hi=False)
+    return c
+
+
 def glow(size=128):
     """柔和光晕：ADD 叠加用"""
     c = Canvas(size, size)

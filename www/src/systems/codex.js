@@ -75,7 +75,7 @@ export const Codex = {
       return out;
     }
     if (cat === 'enemies') {
-      return Object.entries(ENEMIES).map(([id, e]) => ({ id, name: e.name, found: this.has(cat, id), hint: e.boss ? 'Boss' : '', sub: this.has(cat, id) ? tenacityText(e) : null }));
+      return Object.entries(ENEMIES).filter(([id, e]) => !e.trial || this.has(cat, id) || (Save.data.trials || []).includes(e.trial)).map(([id, e]) => ({ id, name: e.name, found: this.has(cat, id), hint: e.boss ? 'Boss' : '', sub: this.has(cat, id) ? tenacityText(e) : null }));
     }
     if (cat === 'relics') {
       return Object.entries(RELICS).filter(([id, r]) => !r.trial || this.has(cat, id) || (Save.data.trials || []).includes(r.trial)).map(([id, r]) => ({ id, name: r.name, found: this.has(cat, id), hint: '遗物', sub: this.has(cat, id) ? r.desc : null }));

@@ -315,7 +315,7 @@ export class Guard extends WeaponBase {
     const reach = this.radiusOf(1) + this.def.reachPad; // 贴身的怪被推开这么远 = 第二环外（满级 117 + 14）
     this.waveHits = (this.waveHits || 0);
     for (const e of grid.queryCircle(player.x, player.y, r, this._near)) {
-      if (e.dead) continue;
+      if (e.dead || e.high) continue; // 高飞的（ES-FOE-01）贴地震不到
       this.waveHits++;
       // 一次震地（多段）每只怪只被击退一次（第一段打到它的那段）；
       // 推开距离 = (reach - 距离) × (1 - t)/(1 + 2t)，t 从"贴身"（主角半径 + 怪的半径）0 → 这段半径 1：
@@ -452,7 +452,7 @@ export class Guard extends WeaponBase {
     const dmg = base * (w.peak ? this.mod('ridgePeak', 4) : this.mod('ridgeMul', 1.6));
     const kb = this.mod('ridgeKnock', 170) * (w.peak ? 1.3 : 1);
     for (const e of grid.queryCircle(x, y, R, this._near)) {
-      if (e.dead) continue;
+      if (e.dead || e.high) continue;
       const prior = this.ridgeHit.get(e.serial) || 0;
       const amount = w.peak ? dmg - prior : (prior ? 0 : dmg);
       if (amount <= 0) continue;

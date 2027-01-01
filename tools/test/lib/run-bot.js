@@ -21,6 +21,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   els    只学这几个技能（id 数组；不给 = 像会玩的人那样随便学、能融合就融合、能觉醒就觉醒），[] = 纯系（只有起始技能）
  *   trials 打开哪些试验（config/trials.js 的 id 数组）  grow 每个元素研修几级（0 = 白板号）  character 角色
  *   limit  最多打多少秒（不给 = 关底时间 + 180）  record 记不记  render 量不量渲染帧  shots 哪几秒截图  mortal false = 打不死（只看节奏）
+ *   regalia 开局带哪件圣器（元素；要同时打开试验 regalia）
  *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
@@ -63,6 +64,7 @@ async function start(o) {
   if (o.pace) Object.assign((await import('./src/config/game.js')).PACE, o.pace); // 试不同的开场节奏
   if (o.stage > 1) { Save.data.unlocked = o.stage; for (let n = 1; n < o.stage; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; }
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
+  if (o.regalia) Save.data.regalia = { own: [o.regalia], by: { [o.character || 'wanderer']: o.regalia } };
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
   sm.getScene('Menu').scene.start('Game', { stage: o.stage, main: o.main, seed: (o.seed * 7919) >>> 0, character: o.character || undefined, endless: o.solo ? 'solo' : undefined });
   const G = sm.getScene('Game');
@@ -268,6 +270,8 @@ async function start(o) {
         if (run.sweep) mark('bossDead');
         if (gs.xp.pool.active.length > (R.stats.gems || 0)) R.stats.gems = gs.xp.pool.active.length;
         if (gs.enemies.count > (R.stats.enemies || 0)) R.stats.enemies = gs.enemies.count;
+        if (run.regalia) R.stats.regalia = run.regalia;
+        if (gs.foes && gs.foes.on) R.stats.foes = gs.foes.stats.groups;
         if (gs.storm && gs.storm.log) R.stats.storm = gs.storm.log;
         if (gs.land && gs.land.cfg) R.stats.land = { n: gs.land.n, moves: gs.land.moves, ...gs.land.sum() };
       }

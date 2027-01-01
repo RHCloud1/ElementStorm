@@ -16,3 +16,6 @@ export const REGALIA_IDS = Object.keys(REGALIA);
 
 // 白色基础件的收益（首测值）：对应元素的伤害 +5%；起手和圣器同系时，按钮冷却再 -5%
 export const REGALIA_BONUS = { dmg: 0.05, cd: 0.05 };
+
+// 普通圣器的图（Codex tools/reliquary/base，T-162）：assets/regalia/<元素>.png，192 见方、透明，四边各留两成空。只在圣器页用到时才加载
+export const regaliaArt = (el) => `regalia-${el}`;

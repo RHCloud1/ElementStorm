@@ -534,7 +534,7 @@ export class Tornado extends WeaponBase {
       if (f.tickT <= 0) {
         f.tickT = TRAIL.tick;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, TRAIL.radius, near)) {
-          if (!e.dead) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
+          if (!e.dead && !e.high) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });
         }
       }
       if (f.life <= 0) this.fires.release(f);

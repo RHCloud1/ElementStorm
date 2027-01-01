@@ -1,5 +1,5 @@
 // 圣器页（ES-REGALIA-01.ui）：九件白色圣器。主界面出战按钮上面的「圣器」和「技能」页右上角进来；点一件先并排看现在的和新的，再换上。
-// 只有试验「圣器」打开时才有入口。图标先借元素图标占位，等 Codex 审定原画。
+// 只有试验「圣器」打开时才有入口。图是 Codex 的九张普通圣器（T-162）；没加载出来就退回元素图标。
 // openCompare(元素) / wear(元素) 给测试脚本直接调用。
 import { GAME_WIDTH as W, FONT } from '../config/game.js';
 import { HEX, CSS } from '../config/palette.js';
@@ -7,7 +7,7 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { MAIN_ACTIVES } from '../config/actives.js';
 import { MAIN_WEAPONS, unlockText, equippedMain, mainDef } from '../config/mains.js';
 import { CHARACTERS, equippedChar } from '../config/characters.js';
-import { REGALIA, REGALIA_BONUS } from '../config/regalia.js';
+import { REGALIA, REGALIA_BONUS, REGALIA_IDS, regaliaArt } from '../config/regalia.js';
 import { Regalia } from '../systems/regalia.js';
 import { Save } from '../systems/save.js';
 import { Sound } from '../systems/sound.js';
@@ -39,6 +39,11 @@ export class RegaliaScene extends Phaser.Scene {
 
   init(data) { this.from = (data && data.from) || 'Menu'; }
 
+  // 进这一页才读图，不占开机时间；读过的不再读
+  preload() {
+    for (const el of REGALIA_IDS) if (!this.textures.exists(regaliaArt(el))) this.load.image(regaliaArt(el), `assets/regalia/${el}.png`);
+  }
+
   create() {
     this.box = null;
     this.char = equippedChar(Save);
@@ -57,11 +62,16 @@ export class RegaliaScene extends Phaser.Scene {
     return this.add.text(x, y, str, { fontFamily: FONT, fontSize: size + 'px', fontStyle: bold ? 'bold' : 'normal', color }).setOrigin(0, 0.5);
   }
 
-  // 占位图标：元素图标外面一个菱形金框，和起始元素那页区分开
+  // 菱形金框里放圣器；深色的几件垫一点本元素的光才看得清。没有图就放元素图标
   icon(x, y, el, size, open = true) {
     const g = this.add.graphics({ x, y }), r = size * 0.62;
     g.fillStyle(0x0a1226, 0.9).lineStyle(2.5, open ? GOLD : HEX.uiBorder, open ? 0.95 : 0.6);
     g.beginPath().moveTo(0, -r).lineTo(r, 0).lineTo(0, r).lineTo(-r, 0).closePath().fillPath().strokePath();
+    const art = regaliaArt(el);
+    if (this.textures.exists(art)) {
+      const glow = this.add.image(x, y, 'glow').setTint(elOf(el).color).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(size * 1.15, size * 1.15).setAlpha(open ? 0.38 : 0.12);
+      return [g, glow, this.add.image(x, y, art).setDisplaySize(size * 1.28, size * 1.28).setAlpha(open ? 1 : 0.5)];
+    }
     return [g, this.add.image(x, y, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(size * 0.72, size * 0.72).setAlpha(open ? 1 : 0.35)];
   }
 
@@ -70,7 +80,7 @@ export class RegaliaScene extends Phaser.Scene {
     const c = this.add.container(W / 2, y), color = using ? GOLD : open ? E.color : HEX.uiBorder;
     const bg = panel(this, ROW_W, ROW_H, using ? 0x18254f : 0x0c1530, open ? 0.97 : 0.7, 18).setStrokeStyle(using ? 4 : 2, color, using ? 1 : 0.7);
     c.add([bg, ...this.icon(left + 56, 0, m.el, 76, open)]);
-    if (!open) c.add(this.add.image(left + 56, 0, hubIcon(this, 'lock')).setDisplaySize(40, 40));
+    if (!open) c.add(this.add.image(left + 88, 30, hubIcon(this, 'lock')).setDisplaySize(30, 30)); // 锁放角上，不挡造型
     c.add(fit(this.say(this, left + 112, -28, it.name, 29, open ? CSS.uiText : CSS.uiDim, true), room));
     c.add(fit(this.say(this, left + 112, 6, `${E.name} · 主动「${a.name}」· 冷却 ${secs(a.act.cd * Regalia.cd(m.el, this.main))} 秒`, 20, open ? readable(E.color) : CSS.uiDim, true), room));
     c.add(fit(this.say(this, left + 112, 35, open ? it.use : unlockText(m), 19, open ? '#aebbd4' : CSS.uiAccent, !open), room));

@@ -58,6 +58,7 @@ import { Weekly } from '../systems/weekly.js';
 import { Nightmare, NightRun } from '../systems/nightmare.js';
 import { Links } from '../systems/links.js';
 import { Kin } from '../systems/kin.js';
+import { Foes } from '../systems/foes.js';
 import { FeatRun } from '../systems/feats.js';
 import { WEEKLY } from '../config/weekly.js';
 import { studyFair } from '../config/study.js';
@@ -250,6 +251,7 @@ export class GameScene extends Phaser.Scene {
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
     this.feats = new FeatRun(this);       // 角色履历（ES-CHAR-03，试验）
+    this.foes = new Foes(this);           // 九系猎场第一批（ES-FOE-01，试验）
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）
     this.links = new Links(this);         // 元素连锁（ES-LINK-01，试验）
     // ES-DOMAIN-CAMPAIGN · Codex · 主线领域
@@ -361,6 +363,7 @@ export class GameScene extends Phaser.Scene {
     this.storm.update(dt);
     this.night.update(dt);
     this.links.update(dt);
+    this.foes.update(dt);
     this.kin.update(dt);
     this.feats.update(dt);
     this.fall.update(dt);
