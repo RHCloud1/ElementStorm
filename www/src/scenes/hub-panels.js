@@ -121,22 +121,30 @@ function trialSwap(s, key) {
 }
 
 // 训练场入口（T-129 试验打开时）：随便练，或者做三道试炼题
-export function quizPanel(s) {
-  const rowH = 150, h = 372 + QUIZ_IDS.length * rowH, { layer, cx, top } = dialogFrame(s, h, '训 练 场');
-  const free = goldButton(s, cx, top + 150, 420, 80, '自由练习', { size: 32 });
+export function quizPanel(s, pick = s.quizPick || QUIZ_IDS[0]) {
+  const h = 1010, { layer, cx, top } = dialogFrame(s, h, '训 练 场'), info = (id) => MAIN_ELEMENTS[id] || ELEMENTS[id], q = QUIZ[pick];
+  s.quizPick = pick;
+  const free = goldButton(s, cx, top + 146, 420, 76, '自由练习', { size: 32 });
   free.setInteractive({ useHandCursor: true });
   tapper(free, () => { s.closeSettings(); s.startTraining(true); });
-  layer.add([free, text(s, cx, top + 226, '三道试炼：起手和怪都固定，不耗能量，没有奖励', 21, CSS.uiDim).setOrigin(0.5)]);
+  layer.add([free, text(s, cx, top + 212, `九道试炼：过了 ${QUIZ_IDS.filter((id) => Quizzes.best(id)).length} 道。不耗能量，没有奖励`, 21, CSS.uiDim).setOrigin(0.5)]);
   s.quizRows = {}; // 测试脚本读取
   QUIZ_IDS.forEach((id, i) => {
-    const q = QUIZ[id], best = Quizzes.best(id), el = MAIN_ELEMENTS[id] || ELEMENTS[id], row = s.add.container(cx, top + 316 + i * rowH), bg = panel(s, 612, rowH - 16, 0x182240, 1, 16).setStrokeStyle(2, el.color, 0.85);
-    row.add([bg, text(s, -284, -40, `${el.name} · ${q.name}`, 27, el.text || CSS.uiText, true).setOrigin(0, 0.5), text(s, 284, -40, best ? `最快 ${best} 秒` : '还没过', 21, best ? CSS.gold : CSS.uiDim, true).setOrigin(1, 0.5),
-      text(s, -284, 18, q.task, 21, '#dbe4f8').setOrigin(0, 0.5).setWordWrapWidth(560, true)]);
-    row.setSize(612, rowH - 16).setInteractive({ useHandCursor: true });
-    tapper(row, () => { s.closeSettings(); s.startQuiz(id); });
-    layer.add(row);
-    s.quizRows[id] = row;
+    const best = Quizzes.best(id), el = info(id), on = id === pick, c = s.add.container(cx + (i % 3 - 1) * 208, top + 296 + Math.floor(i / 3) * 126);
+    c.add([panel(s, 198, 114, on ? 0x24345e : 0x182240, 1, 16).setStrokeStyle(on ? 4 : 2, el.color, on ? 1 : 0.55), text(s, 0, -32, el.name, 24, el.text || CSS.uiText, true).setOrigin(0.5),
+      fit(text(s, 0, 2, QUIZ[id].name, 24, CSS.uiText, true).setOrigin(0.5), 184), text(s, 0, 35, best ? `✓ 最快 ${best} 秒` : '还没过', 19, best ? CSS.gold : CSS.uiDim, !!best).setOrigin(0.5)]);
+    c.setSize(198, 114).setInteractive({ useHandCursor: true });
+    tapper(c, () => { if (id === s.quizPick) return; Sound.play('pick'); s.redrawPanel((m) => quizPanel(m, id)); });
+    layer.add(c);
+    s.quizRows[id] = c;
   });
+  layer.add([panel(s, 620, 150, 0x131c38, 1, 16).setStrokeStyle(2, info(pick).color, 0.7).setPosition(cx, top + 706),
+    text(s, cx - 290, top + 652, `${info(pick).name} · ${q.name}　限时 ${q.time} 秒`, 24, info(pick).text || CSS.uiText, true).setOrigin(0, 0.5),
+    text(s, cx - 290, top + 678, q.task, 24, '#dbe4f8').setOrigin(0, 0).setLineSpacing(6).setWordWrapWidth(580, true)]);
+  s.quizGo = goldButton(s, cx, top + 850, 380, 80, '开始这一题', { size: 32 });
+  s.quizGo.setInteractive({ useHandCursor: true });
+  tapper(s.quizGo, () => { s.closeSettings(); s.startQuiz(pick); });
+  layer.add(s.quizGo);
   closeText(s, layer, cx, top + h - 46, () => s.closeSettings());
   return layer;
 }

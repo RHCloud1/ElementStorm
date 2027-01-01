@@ -355,7 +355,7 @@ export class MenuScene extends Phaser.Scene {
   // 训练场（ES-TRAIN-01）：不耗能量、不写存档，进行中的一局照样留着，所以不用确认。场地 = 主界面选中的那一关
   startTraining(free = false) {
     if (this.picked) return false;
-    if (!free && Trials.picked().includes('quiz')) { this.openPanel(quizPanel); return false; } // 三道试炼（T-129 试验）：先选练什么
+    if (!free && Trials.picked().includes('quiz')) { this.openPanel((s) => quizPanel(s)); return false; } // 九道试炼（T-129 试验）：先选练什么
     this.picked = true;
     Sound.play('pick');
     this.scene.start('Game', { stage: Math.min(this.sel, Save.unlocked), main: equippedMain(Save), training: true });

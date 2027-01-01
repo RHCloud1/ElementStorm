@@ -21,7 +21,7 @@ export const TRIALS = {
   charms: { group: 'build', name: '元素遗物', desc: '精英宝箱多七件遗物，每件改一条习惯', ready: true },
   events: { group: 'fight', name: '新地图事件', desc: '元素试验、流动商人；同时打开元素风暴还有风暴裂隙', ready: true },
   study: { group: 'home', name: '研究奖励', desc: '元素研究 3 / 6 / 9 级各一档奖励', ready: true },
-  quiz: { group: 'home', name: '三道试炼', desc: '点「训练场」选：电越过前排、冰拦齐射、暗聚两路', ready: true },
+  quiz: { group: 'home', name: '九道试炼', desc: '点「训练场」选：九种元素各一道题，练它最拿手的事', ready: true },
   week: { group: 'home', name: '每周风暴', desc: '「每日挑战」里多一局每周固定的题', ready: true },
   fall: { group: 'feel', name: '倒下与复活', desc: '倒下时看清是谁打的；复活后先指哪边空', ready: true },
   why: { group: 'feel', name: '战后一句话', desc: '结算写一件最管用的事，倒下了写被谁打的', ready: true },

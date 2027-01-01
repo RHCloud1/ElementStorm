@@ -1,5 +1,5 @@
-// 三道试炼 + 战后一句话（T-129 试验 quiz / why）：
-//   entry    训练场按钮：没打开试验照旧直接进；打开后先出面板，自由练习和三道题都能进
+// 九道试炼里的电、冰、暗 + 战后一句话（另外六道在 check-quiz-2）（T-129 试验 quiz / why）：
+//   entry    训练场按钮：没打开试验照旧直接进；打开后先出面板，自由练习和九道题都能进
 //   电 / 冰 / 暗：每题各一次过、一次没过、一次暂停后接着做；只数该数的（打前排不算、同一次闪电同一只只算一次；自动冰锥真拦下的才算；只抓一边的黑洞不算、同一个黑洞只算一次）
 //   save     只写最快用时，慢的不覆盖；金币、续局快照、挑战前的一局都不动
 //   explain  正常局：占比最高的融合写合成时间；倒下写主要来源；没有明显的一件事 / 来源就是空的；没打开试验不写；续局写「继续以后」
@@ -35,7 +35,7 @@ try {
   await menu(['quiz']);
   R.entry = await page.evaluate(async () => { const m = window.__ES.scene.getScene('Menu'), { Save } = await import('./src/systems/save.js'); Save.data.quiz = { ice: 31 }; window.__gold = Save.gold; const went = m.startTraining(); return { went, rows: Object.keys(m.quizRows || {}).join(), picked: m.picked }; });
   await S.shot('quiz-menu', 700);
-  A(R.entry.went === false && R.entry.rows === 'thunder,ice,void' && !R.entry.picked, `入口 ${JSON.stringify(R.entry)}`);
+  A(R.entry.went === false && R.entry.rows === 'light,fire,water,wind,earth,poison,thunder,ice,void' && !R.entry.picked, `入口 ${JSON.stringify(R.entry)}`);
   await page.evaluate(() => { const m = window.__ES.scene.getScene('Menu'); m.closeSettings(); m.startQuiz('thunder'); });
   await page.waitForFunction(() => { const g = window.__ES.scene.getScene('Game'); return g.sys.isActive() && g.quiz && g.quiz.id === 'thunder' && g.run.time > 1.2; }, null, { timeout: 60000, polling: 50 });
   await S.shot('quiz-thunder', 100);

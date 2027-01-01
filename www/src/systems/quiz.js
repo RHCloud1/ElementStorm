@@ -7,7 +7,7 @@
  * @contract 只在试炼局里计数；计数都来自真实战斗事件（命中、拦弹、黑洞里的怪），同一次闪电同一只、同一个黑洞只算一次；暂停不走时间；
  *           不改技能的效果和数值；存档只写 quiz = { 题: 最快秒数 }，更慢的不覆盖
  * @depends scenes/GameScene（trial）, M13/events hit, systems/shotblock（shotsBlocked）, weapons/voidorb.pool, systems/main-actives abyss
- * @verify tools/test/check-quiz.mjs
+ * @verify tools/test/check-quiz.mjs, tools/test/check-quiz-2.mjs
  * @evidence pending
  * @completed pending
  */
@@ -27,6 +27,9 @@ export const Quizzes = {
     return true;
   },
 };
+
+// 每种元素数什么
+const WATCH = { light: 'focus', fire: 'blaze', water: 'waves', wind: 'gusts', earth: 'stops', poison: 'pools' };
 
 export class Quiz {
   constructor(gs, id) {
@@ -54,6 +57,7 @@ export class Quiz {
     p.hp = p.stats.maxHp;
     if (id === 'thunder') gs.bus.on('hit', (ev) => this.hop(ev));
     if (id === 'ice') { this.fired = 0; this.shots0 = gs.shotsBlocked || 0; this.next = this.def.first; }
+    this.dir = 0;           // 一排 / 两群从哪边来，轮着换
     this.bar = gs.add.text(GAME_WIDTH / 2, 206, '', { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffe9b8', align: 'center' }).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.joystick - 2).setStroke('#0a0f1d', 5);
     this.fill();
     this.show();
@@ -61,11 +65,14 @@ export class Quiz {
 
   put(type, x, y, tag, hp) {
     const p = this.gs.player, e = this.gs.enemies.spawn(type, p.x + x, p.y + y, 1);
-    if (!e) return;
+    if (!e) return null;
     e.maxHp = e.hp = hp;
     if (ENEMIES[type].behavior && this.id === 'ice') e.bT = 1e9; // 冰那题的射手只按轮次一起开火
     this.side.set(e.serial, tag);
+    return e;
   }
+
+  tagged(tag) { return this.gs.enemies.list.filter((e) => !e.dead && this.side.get(e.serial) === tag); }
 
   count(tag) {
     let n = 0;
@@ -79,6 +86,29 @@ export class Quiz {
     if (this.id === 'thunder') {
       for (let i = this.count('front'); i < d.front; i++) this.put('beetle', (i - (d.front - 1) / 2) * 62, -250 - (i % 2) * 24, 'front', 900);
       for (let i = this.count('back'); i < d.back; i++) this.put('toad', (i - (d.back - 1) / 2) * 90, -400, 'back', 700);
+    } else if (this.id === 'light') {
+      for (let i = this.count('mob'); i < d.minions; i++) this.put('slime', 380 * Math.cos(i * 2.4 + this.dir), 380 * Math.sin(i * 2.4 + this.dir), 'mob', 120);
+      if (!this.count('elite')) {
+        const a = -Math.PI / 2 + this.dir++ * 2.1, { player: p, bosses } = this.gs, e = bosses.makeElite('beetle', { x: p.x + 330 * Math.cos(a), y: p.y + 330 * Math.sin(a) }, []);
+        if (e) { e.maxHp = e.hp = 1e6; this.side.set(e.serial, 'elite'); }
+      }
+    } else if (this.id === 'fire') {
+      if (this.count('row')) return;
+      const a = -Math.PI / 2 + this.dir++ * 2.1, c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i < d.row; i++) { const o = (i - (d.row - 1) / 2) * d.gap; this.put('beetle', c * 400 - s * o, s * 400 + c * o, 'row', d.foeHp); }
+      this.lit = 0;
+    } else if (this.id === 'water') {
+      if (!this.count('big')) this.put('beetle', 0, -260, 'big', 1e6);
+      for (let i = this.count('mob'); i < d.minions; i++) this.put('slime', 400 * Math.cos(i * 2.4), 400 * Math.sin(i * 2.4), 'mob', 60);
+    } else if (this.id === 'wind') {
+      if (this.count('A') >= d.need && this.count('B') >= d.need) return;
+      for (const e of [...this.tagged('A'), ...this.tagged('B')]) this.gs.combat.kill(e);
+      const a = -Math.PI / 2 + this.dir++ * 2.1;
+      for (const [tag, t, r] of [['A', a - d.apart / 2, d.near], ['B', a + d.apart / 2, d.far]]) for (let i = 0; i < d.side; i++) this.put('slime', r * Math.cos(t) + (i % 3 - 1) * 34, r * Math.sin(t) + (Math.floor(i / 3) - 0.5) * 34, tag, 600);
+    } else if (this.id === 'earth') {
+      for (let i = this.count('rhino'); i < d.foes; i++) { const a = this.dir++ * 2.1, e = this.put('rhino', 390 * Math.cos(a), 390 * Math.sin(a), 'rhino', 1e6); if (e) e.bT = 0.8 + (i % 3) * 1.2; }
+    } else if (this.id === 'poison') {
+      for (let i = this.count('prey'); i < d.foes; i++) { const a = this.dir++ * 2.1; this.put('slime', 360 * Math.cos(a), 360 * Math.sin(a), 'prey', 1e6); }
     } else if (this.id === 'void') {
       for (const [tag, k] of [['L', -1], ['R', 1]]) if (this.count(tag) < d.need + 1) for (let i = this.count(tag); i < d.side; i++) this.put('slime', k * (330 + (i % 3) * 34), (Math.floor(i / 3) - 1) * 46, tag, 1500);
     }
@@ -128,6 +158,80 @@ export class Quiz {
     this.last = [...now.keys()];
   }
 
+  // ---- 光：主光束对着精英，专注到顶 ----
+  focus() {
+    const w = this.gs.weapons.owned.get('laser'), b = w && w.beams && w.beams[0], t = b && b.target;
+    if (!t || t.dead || this.side.get(t.serial) !== 'elite') { if (this.hot > 1) this.miss++; this.hot = 0; return; }
+    if (b.focusT < (this.hot || 0) && this.hot > 1) this.miss++; // 断过，从头来
+    this.hot = b.focusT;
+    if (b.focusT >= (w.def.rampMax - 1) / w.def.rampRate) { this.hot = 0; this.score(1); this.gs.combat.kill(t); }
+  }
+
+  // ---- 火：一排怪从烧到第一只起，几秒内全倒 ----
+  blaze() {
+    const live = this.tagged('row');
+    if (!this.lit) { if (live.length && (live.length < this.def.row || live.some((e) => e.hp < e.maxHp))) this.lit = this.t; else return; }
+    if (!live.length) { this.lit = 0; this.score(1); this.fillT = 1e9; } else if (this.t - this.lit > this.def.within) {
+      this.lit = 0;
+      this.miss++;
+      for (const e of live) this.gs.combat.kill(e); // 这一排不算，换下一排
+      this.fillT = 1e9;
+    }
+  }
+
+  // ---- 水：每道浪散掉的时候看有没有打到那只厚的；漏一道从头数 ----
+  waves() {
+    const w = this.gs.weapons.owned.get('nova'), big = this.tagged('big')[0], now = new Map();
+    if (!w || !big) return;
+    for (const [id, [o, hit]] of this.last || []) {
+      // 散掉的那一帧才打到也算：浪收回去以后，打到过谁的名单还在，编号没变就能查
+      const got = hit || (o.id === id && o.seen.has(big.serial));
+      if (o.id === id && o.active) { now.set(id, [o, got]); continue; }
+      if (got) this.score(1); else if (!this.done && this.n) { this.miss++; this.n = 0; }
+    }
+    w.pool.forEachActive((o) => { if (!now.has(o.id)) now.set(o.id, [o, o.seen.has(big.serial)]); });
+    this.last = now;
+  }
+
+  // ---- 风：同一股旋风经过两群，各卷到几只 ----
+  gusts() {
+    const w = this.gs.weapons.owned.get('tornado'), now = new Map();
+    if (!w) return;
+    w.pool.forEachActive((t) => {
+      let s = (this.last || new Map()).get(t);
+      if (!s || t.life > s.life + 0.01) s = { A: new Set(), B: new Set(), done: false }; // 对象池重复用同一个
+      s.life = t.life;
+      for (const k of ['A', 'B']) for (const e of this.tagged(k)) if (Math.hypot(e.x - t.x, e.y - t.y) < t.radius + e.radius) s[k].add(e.serial);
+      now.set(t, s);
+      if (s.done || s.A.size < this.def.need || s.B.size < this.def.need) return;
+      s.done = true;
+      this.score(1);
+      for (const e of [...this.tagged('A'), ...this.tagged('B')]) this.gs.combat.kill(e);
+      this.fillT = 1e9;
+    });
+    for (const [t, s] of this.last || []) if (!now.has(t) && !s.done && s.A.size + s.B.size) this.miss++;
+    this.last = now;
+  }
+
+  // ---- 土：冲锋路上被土截停的次数（震地、按钮都算） ----
+  stops() {
+    const s = this.gs.behaviors.stats, k = (s.cut_earth || 0) + (s.cut_guard || 0), all = s.dashes || 0;
+    if (k > (this.cuts || 0)) { const add = k - (this.cuts || 0); this.cuts = k; this.score(add); }
+    this.miss = Math.max(0, all - k);
+  }
+
+  // ---- 毒：同一只踩进几片隔开的毒 ----
+  pools() {
+    const w = this.gs.weapons.owned.get('trail'), at = this.at || (this.at = new Map());
+    if (!w) return;
+    for (const e of this.tagged('prey')) {
+      const got = at.get(e.serial) || [];
+      w.pool.forEachActive((f) => { if (Math.hypot(e.x - f.x, e.y - f.y) < f.r && got.every(([x, y]) => Math.hypot(x - f.x, y - f.y) >= this.def.apart)) got.push([f.x, f.y]); });
+      at.set(e.serial, got);
+      if (got.length >= this.def.pools) { at.delete(e.serial); this.score(1); this.gs.combat.kill(e); }
+    }
+  }
+
   score(k) {
     if (this.done) return;
     this.n = Math.min(this.def.goal, this.n + k);
@@ -146,6 +250,7 @@ export class Quiz {
       if (got > this.n) this.score(got - this.n);
       if (!this.done && this.n + live + (d.volleys - this.fired) * d.shots < d.goal) { this.end(false, '剩下的全拦住也不够了'); return; }
     } else if (this.id === 'void') this.pit();
+    else if (WATCH[this.id]) this[WATCH[this.id]]();
     if (!this.done && this.t >= d.time) this.end(false, '时间到了');
     if (!this.done) this.show();
   }
@@ -160,6 +265,12 @@ export class Quiz {
     const { n, miss, def } = this, less = def.goal - n;
     if (this.id === 'thunder') return `还差 ${less} 次\n闪电打中前排 ${miss} 次，越过去打中射手 ${n} 次`;
     if (this.id === 'ice') return `还差 ${less} 发\n放过来 ${this.fired * def.shots} 发，拦下 ${n} 发`;
+    if (this.id === 'light') return `还差 ${less} 只\n专注断了 ${miss} 次`;
+    if (this.id === 'fire') return `还差 ${less} 排\n没赶在 ${def.within} 秒内清完的有 ${miss} 排`;
+    if (this.id === 'water') return `还差 ${less} 道\n中间漏浪重新数了 ${miss} 次`;
+    if (this.id === 'wind') return `还差 ${less} 次\n只卷到一群的旋风有 ${miss} 股`;
+    if (this.id === 'earth') return `还差 ${less} 次\n没截住的冲锋有 ${miss} 次`;
+    if (this.id === 'poison') return `还差 ${less} 只\n踩到毒但没凑够三片的有 ${[...(this.at || new Map()).values()].filter((g) => g.length).length} 只`;
     return `还差 ${less} 次\n没聚齐两边的黑洞有 ${miss} 个`;
   }
 
