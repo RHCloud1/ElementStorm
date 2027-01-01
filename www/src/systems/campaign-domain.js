@@ -23,7 +23,8 @@ export class CampaignDomain extends Storm{
     this.d.debut=gs.stageN===1&&!gs.resumeSnap&&!Save.best(1)?.cleared; // 进快照：续局接着算
     this.times=[.15,.45,.70].map(k=>Math.round(gs.stage.duration*k));
     this.oldKills=gs.run.kills;this.oldReacts=0;
-    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time});
+    this.own=0; // 这一小段里领域自己（含收场后残留的持续伤害）打死的：不给下一次充能（T-165）
+    gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time;if(String(e.lastSrc||'').startsWith('风暴 · '))this.own++});
     gs.events.once('shutdown',()=>{primaryEnd(this.act);this.panel?.remove()});
   }
   note(){}
@@ -60,10 +61,10 @@ export class CampaignDomain extends Storm{
     this.high=this.pressure>=(d.debut?DEBUT.press:.62)?this.high+.2:0;
     const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
     if(!this.act&&!this.echoWait){
-      const extra=Math.max(0,g.run.kills-this.oldKills)*.032+Math.max(0,reacts-this.oldReacts)*.045;
+      const extra=Math.max(0,g.run.kills-this.oldKills-this.own)*.032+Math.max(0,reacts-this.oldReacts)*.045;
       this.charge=Math.min(100,this.charge+Math.min(.054,extra))
     }
-    this.oldKills=g.run.kills;this.oldReacts=reacts;
+    this.oldKills=g.run.kills;this.oldReacts=reacts;this.own=0;
     const at=this.times[this.phase];
     this.due=!!(!g.run.sweep&&at&&d.known.length&&(g.run.time>=at||d.lastElite>=at-12))
   }
