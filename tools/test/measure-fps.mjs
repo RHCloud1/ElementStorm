@@ -1,5 +1,5 @@
 // 帧率会不会改变技能强弱：每个技能的满级、两种觉醒和 36 种双融合，在每秒 30 / 60 / 120 步下各打 20 秒，比打出的伤害和把怪挡在多远（大纲第 14 章「稳定 60 帧和低档 30 帧」）。
-//   still 24 只不动的厚血怪，主角绕小圈走；crowd 30 只会走过来的厚血怪，主角站着不动。同样的种子，3 个种子取平均。只量不断言，差得多的列在 odd 里
+//   still 24 只不动的怪，主角绕小圈走；crowd 30 只会走过来的怪，主角站着不动。怪 3000 血，每步补满（第一版用 1 亿血：爆燃、毒爆按最大生命扣，把别的伤害全盖住，作废）。同样的种子，5 个种子取平均；分三份同时跑（measure-fps、-b、-c）。只量不断言，差得多的列在 odd 里
 // 用法：gh workflow run check.yml --ref 分支 -f only="measure-fps" → measure-fps.json（不在常规测试里）
 /**
  * @module M10
@@ -13,7 +13,7 @@
  * @completed pending
  */
 import { sandbox } from './lib/sandbox.js';
-const FPS = [30, 60, 120], SEEDS = [1, 2, 3], SEC = 20, errs = [], rows = {};
+const FPS = [30, 60, 120], SEEDS = [1, 2, 3, 4, 5], SEC = 20, PART = globalThis.PART || 0, errs = [], rows = {};
 const ELS = ['fire', 'wind', 'light', 'thunder', 'ice', 'void', 'poison', 'water', 'earth'];
 const MAIN = { fire: 'flame', wind: 'tornado', light: 'laser', thunder: 'chain', ice: 'orbit', void: 'voidorb', poison: 'trail', water: 'nova', earth: 'guard' };
 
@@ -24,13 +24,13 @@ const cell = async ([form, arena, fps, seed, sec]) => {
   if (form[0] === 'spec') { const list = u.candidates().filter((c) => c.kind === 'spec' && c.id === main.id); if (!list[form[2]]) return { skip: '没有这条觉醒' }; u.apply(list[form[2]]); }
   if (form[0] === 'fuse') { const [a, b] = form[1].split('+'); if (!T.learn(b) || !T.fuse(form[1])) return { skip: '融不出来' }; }
   p.stats.critChance = 0; g.combat.elementBias = null; T.Rng.seed(seed * 7919);
-  const mobs = []; for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399, d = arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160, e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 1e8 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
+  const mobs = []; for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399, d = arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160, e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
   const x0 = p.x, y0 = p.y, dt = 1000 / fps; let t = 0, far = 0, held = 0, n = 0; g.inputCtl.getDirection = () => (arena === 'still' ? { x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) } : { x: 0, y: 0 });
-  for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; p.hp = p.stats.maxHp; g.step(0, dt); t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
+  for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; p.hp = p.stats.maxHp; for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, dt); t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
   const s = g.combat.ledger.summary(); return { dmg: s.total, far: far / n, left: mobs.filter((e) => !e.dead).length, hits: [...g.combat.ledger.src.values()].reduce((a, r) => a + r.hits, 0), moved: Math.round(Math.hypot(p.x - x0, p.y - y0)) };
 };
 const first = await sandbox(process.argv), pairs = await first.page.evaluate(async () => { const { PAIRS } = await import('./src/config/fusions.js'); return PAIRS.map((c) => c.key || c.els.slice().sort().join('+')).filter((k) => k.split('+').length === 2); });
-const forms = [...ELS.flatMap((el) => [['lv5', el], ['spec', el, 0], ['spec', el, 1]]), ...pairs.map((k) => ['fuse', k])], jobs = [];
+const forms = [...ELS.flatMap((el) => [['lv5', el], ['spec', el, 0], ['spec', el, 1]]), ...pairs.map((k) => ['fuse', k])].filter((_, i) => i % 3 === PART), jobs = [];
 for (const form of forms) for (const arena of ['still', 'crowd']) for (const seed of SEEDS) for (const fps of FPS) jobs.push([form, arena, fps, seed]);
 const work = async (S) => {
   while (jobs.length) {
