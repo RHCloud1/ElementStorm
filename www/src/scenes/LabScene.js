@@ -38,8 +38,8 @@ export class LabScene extends Phaser.Scene {
       this.btn(cx, y, 640, 74, d.name, this.sel.scene === id, () => { this.sel.scene = id; }, d.desc);
       y += 86;
     }
-    row.forEach((id, i) => this.btn(cx + (i - (row.length - 1) / 2) * 216, y, 208, 74, LAB_SCENES[id].name, this.sel.scene === id, () => { this.sel.scene = id; }, LAB_SCENES[id].desc)); // 新怪三场并成一排
-    y += 86;
+    row.forEach((id, i) => this.btn(cx + ((i % 3) - 1) * 216, y + Math.floor(i / 3) * 80, 208, 74, LAB_SCENES[id].name, this.sel.scene === id, () => { this.sel.scene = id; }, LAB_SCENES[id].desc)); // 新怪一排三场
+    y += Math.ceil(row.length / 3) * 80 + 6;
     y += 6;
     this.btn(cx - 163, y, 314, 60, `种子 ${this.sel.seed}`, false, () => { this.sel.seed = LAB_SEED; this.msg = '已恢复默认种子'; });
     this.btn(cx + 163, y, 314, 60, '换一个种子', false, () => { this.sel.seed = newSeed(); });

@@ -7,7 +7,7 @@ export const SPRITE_KEYS = [
   'ground', 'fog', 'vignette', 'light', 'shadow', 'logo',
   'ground_marsh', 'ground_lava', 'ground_ice', 'ground_storm', 'ground_blight', 'ground_abyss',
   'player', 'player_core', 'slime', 'bat', 'golem', 'tidejelly', 'magmafiend', 'chest', 'coin',
-  'beetle', 'leech', 'toad', 'imp', 'exploder', 'wolf', 'crystal', 'wisp', 'gargoyle', 'flea', 'rhino', 'skate',
+  'beetle', 'leech', 'toad', 'imp', 'exploder', 'wolf', 'crystal', 'wisp', 'gargoyle', 'flea', 'rhino', 'skate', 'fluff', 'stove', 'needler', 'carrier', 'larva', 'priest', 'stalker',
   'spider', 'shroom', 'shade', 'eyeling', 'frostwitch', 'stormlord', 'broodmother', 'voideye',
   'glow', 'orb', 'spark', 'ember', 'ring', 'gem',
   'wave', 'blade', 'shard', 'beam', 'bloom', 'tornado',

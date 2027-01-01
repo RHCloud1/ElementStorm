@@ -67,6 +67,8 @@
   "check-kin": 12,
   "check-domain-own": 45,
   "check-foes": 30,
+  "check-foes-2": 40,
+  "check-foes-3": 50,
   "check-regalia-art": 20,
   "check-lab": 28,
   "check-land": 60,

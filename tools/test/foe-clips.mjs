@@ -1,4 +1,4 @@
-// 三种新怪的实战录像（T-163，手机比例 360×640）：逐帧推进、逐帧截图再合成，画面速度和真机一样。给美术看动作用。
+// 新怪的实战录像（现在录后两批六种；第一批在 art/claude-foe-clips，手机比例 360×640）：逐帧推进、逐帧截图再合成，画面速度和真机一样。给美术看动作用。
 // 不在常规测试里，要的时候单独跑：gh workflow run check.yml --ref 分支 -f only="foe-clips" → 产物 foe-<怪>.webm
 /**
  * @module M08
@@ -53,6 +53,6 @@ async function clip(kind, main) {
   report[kind] = existsSync(file) ? Math.round(statSync(file).size / 1024) + ' KB' : '没录到';
   errs.push(...S.errs);
 }
-const done = await Promise.allSettled([['flea', 'chain'], ['rhino', 'guard'], ['skate', 'tornado']].map((x) => clip(...x)));
+const done = await Promise.allSettled([['fluff', 'flame'], ['stove', 'nova'], ['needler', 'orbit'], ['carrier', 'trail'], ['priest', 'laser'], ['stalker', 'voidorb']].map((x) => clip(...x)));
 for (const d of done) if (d.status === 'rejected') errs.push('EXCEPTION: ' + (d.reason.stack || d.reason));
 console.log(JSON.stringify({ errors: errs, report }, null, 1));
