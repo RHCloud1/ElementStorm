@@ -4,13 +4,14 @@
  *   - 路上掉的先记在 run.loot.got，通关才一起入账；战败 / 放弃什么都不带走，也不算用掉今天的免费次数
  *   - 三星过的图可以直接领当天免费的那份（只有通关的底数）
  *   - 当天免费的那次、第一次通关某一关，各掉一枚元素核心（ES-RUNE-01，systems/runes.js）；直接领也给
+ *   - 掉的是哪一枚开局就定死（T-177 / T-178）：每种来源用自己的一条随机（rewardStream），不碰战斗随机，互不影响；直接领没有战斗，照旧
  * @module M08
  * @feature ES-FARM-01
  * @owner Claude（主要开发者，直接推 main；数值 Codex）
  * @status REVIEW
  * @contract 只有主线掉（独立无尽 / 通关续战 / 每日挑战 / 训练场不掉）；同一局只入账一次；同一张图一天只有一次免费
  * @depends systems/energy（免费次数 / run.loot）, systems/save（shards）, config/farm.js
- * @verify tools/test/check-farm.mjs
+ * @verify tools/test/check-farm.mjs、tools/test/check-loot-fixed.mjs
  * @evidence pending
  * @completed pending
  */
@@ -19,6 +20,7 @@ import { intelFor } from '../config/intel.js';
 import { stageAt } from '../config/stages.js';
 import { DEPTH } from '../config/game.js';
 import { Pool } from '../core/pool.js';
+import { rewardStream } from '../core/rng.js';
 import { Energy } from './energy.js';
 import { Save } from './save.js';
 import { Settings } from './settings.js';
@@ -54,7 +56,7 @@ export const Farm = {
     if (mul) for (const el of L.els) got[el] = Math.round(((L.got[el] || 0) + FARM.clear * lootMul(gs.stageN) * gs.calamity.goldMul * L.mul) * (mul / L.mul));
     Save.addShards(got);
     const core = L.why === 'first' || (L.why === 'free' && mul === L.mul); // 今天的已经直接领过 → 那边给过核心了
-    return { won: true, why: L.why, mul, got, ...(core ? Runes.drop(gs.stageN, L.els) : { rune: null, scrap: null }), hunt: Hunt.settle(L, gs.stageN) };
+    return { won: true, why: L.why, mul, got, ...(core ? Runes.drop(gs.stageN, L.els, rewardStream(run.seed, 'core')) : { rune: null, scrap: null }), hunt: Hunt.settle(L, gs.stageN, rewardStream(run.seed, 'hunt')) };
   },
 
   // 第 i 张图（0～6）今天的情况。n：去打哪一关（通关过的最高一关，噩梦也算；都没通关就是开放的那一关）；take：能直接领的那一关（没有 = 0）
