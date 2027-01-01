@@ -76,11 +76,12 @@ export class MenuScene extends Phaser.Scene {
         showStormTitle(this, (fast) => { enterHome(this, fast ? 'fast' : 'title'); this.arrive(); });
       } else {
         enterHome(this, calm ? 'fast' : 'back');
-        this.arrive(!!energyShort || !!night);
+        this.arrive(!!energyShort || !!night || !!this.opts.realm);
       }
     }
     // 结算页「再来一局 / 下一关」能量不够时回到这里弹说明（T-013）
     if (energyShort) this.showEnergyShort(energyShort);
+    else if (this.opts.realm && Realm.on && Realm.open) this.openRealm(this.opts.realm); // 核心页「领域传奇」里点了去秘境（ES-REALM-03）
     else if (night) this.startStage(night); // 结算页「下一关」第一次进噩梦 3：先挑规则
   }
 
@@ -393,7 +394,7 @@ export class MenuScene extends Phaser.Scene {
 
   openDaily() { this.openPanel(dailyPanel); }
 
-  openRealm() { this.openPanel((s) => realmPanel(s)); }
+  openRealm(id) { this.openPanel((s) => realmPanel(s, id)); }
 
   openWeekly() { this.openPanel(weeklyPanel); }
 

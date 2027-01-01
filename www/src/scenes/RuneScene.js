@@ -18,7 +18,7 @@
  * @evidence pending
  * @completed pending
  */
-import { LEGENDS, legendOf } from '../config/realms.js';
+import { REALM, REALMS, LEGENDS, legendOf } from '../config/realms.js';
 import { Realm } from '../systems/realm.js';
 import { GAME_WIDTH as W, FONT } from '../config/game.js';
 import { CSS } from '../config/palette.js';
@@ -90,7 +90,12 @@ export class RuneScene extends Phaser.Scene {
       this.sealBtn.setInteractive({ useHandCursor: true });
       tapper(this.sealBtn, () => this.openSeals());
       if (found.length) this.time.delayedCall(300, () => toast(this, `发现刻印：${found.map((el) => SEALS[el].name).join('、')}`));
-    } else text(this, W - 24, 44, '开战前随时能换', 20, '#aebbd4').setOrigin(1, 0.5);
+    } else if (!Realm.on) text(this, W - 24, 44, '开战前随时能换', 20, '#aebbd4').setOrigin(1, 0.5);
+    this.legendBtn = null;
+    if (Realm.on) { // 领域传奇从哪来（ES-REALM-03，试验 realm）
+      this.legendBtn = darkButton(this, this.sealBtn ? W - 252 : W - 92, 44, 148, 52, '领域传奇', { size: 22 }).setInteractive({ useHandCursor: true });
+      tapper(this.legendBtn, () => this.openLegends());
+    }
     this.intelRow(196);
     const at = this.registry.get('rune-at'); // 从「去哪刷」定位出去的，回来还在原来那一页
     this.registry.remove('rune-at');
@@ -451,6 +456,40 @@ export class RuneScene extends Phaser.Scene {
     });
     closeText(this, layer, cx, top + h - 44, () => this.closeSeal());
     this.sealBox = { layer, rows };
+  }
+
+  /**
+   * 领域传奇的图鉴：每件做什么、有没有、在哪掉、最多再赢几次必得；点「去秘境」把它设成目标，回主界面打开秘境面板，不直接开战
+   * @module M08
+   * @feature ES-REALM-03
+   * @owner Claude
+   * @status REVIEW
+   * @contract 只有点「去秘境」才改目标；秘境没开放时只写怎么开放，没有按钮；试验关着没有入口
+   * @depends M12/ES-REALM-01, config/realms.js, MenuScene（opts.realm）
+   * @verify tools/test/check-realm-drop.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  openLegends() {
+    if (this.sealBox || this.layer || this.tidy || this.lootBox) return;
+    Sound.play('pick');
+    const from = (k) => Object.keys(REALMS).find((id) => REALMS[id].pool.includes(k)), list = Object.entries(LEGENDS), open = Realm.open, live = Realm.live();
+    const h = 244 + list.length * 214, { layer, cx, top } = dialogFrame(this, h, '领域传奇'), go = {};
+    layer.add(text(this, cx, top + 106, '刻在核心上，改的是领域怎么用。一局只有一件起作用', 20, '#aebbd4').setOrigin(0.5));
+    const rows = list.map(([k, L], i) => {
+      const y = top + 236 + i * 214, n = Realm.got(k), on = !!live && live.d === k, id = from(k), bg = panel(this, 624, 200, n ? 0x1d3350 : 0x141b34, 1, 16).setStrokeStyle(2, n ? GOLD : 0x55618a, 0.85).setPosition(cx, y);
+      const state = on ? '正在起作用' : n ? `得到过 ${n} 枚` : '还没有', way = open ? `${REALMS[id].name}里掉 · 设成目标后最多赢 ${Realm.left(k)} 次必得` : `${REALMS[id].name}里掉 · 通过第 ${REALM.open} 关后开放`;
+      layer.add([bg, this.add.image(cx - 262, y - 42, runeTex(this, L.el, 5)).setDisplaySize(84, 84).setAlpha(n ? 1 : 0.4), text(this, cx - 210, y - 72, L.name, 27, n ? CSS.gold : '#c9d6ee', true).setOrigin(0, 0.5), text(this, cx + 296, y - 72, state, 20, on ? GOOD : '#9fabc6', true).setOrigin(1, 0.5),
+        fit(text(this, cx - 210, y - 34, L.short, 21, '#dbe4f8').setOrigin(0, 0.5), 506), fit(text(this, cx - 210, y - 2, L.use, 20, '#9fe8ff').setOrigin(0, 0.5), 506), fit(text(this, cx - 290, y + 62, way, 20, '#c9d6ee').setOrigin(0, 0.5), open ? 410 : 580)]);
+      if (open) {
+        go[k] = darkButton(this, cx + 222, y + 60, 150, 62, '去秘境', { size: 24 }).setInteractive({ useHandCursor: true });
+        tapper(go[k], () => { Realm.setAim(k); this.scene.start('Menu', { realm: id }); });
+        layer.add(go[k]);
+      }
+      return { k, n, on, way };
+    });
+    closeText(this, layer, cx, top + h - 44, () => this.closeSeal());
+    this.sealBox = { layer, rows, go };
   }
 
   done(sound) {
