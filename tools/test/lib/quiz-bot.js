@@ -17,6 +17,7 @@ export const open = async (S, id, over = {}) => {
 };
 export const play = (S, id, move) => S.page.evaluate(({ id, move }) => {
   const { T } = window, { g, p } = T, q = g.quiz, O = { x: 0, y: 0 }; delete p.takeDamage; g.upgrades.recalcPlayer(); p.hp = p.stats.maxHp;
+  let ripe = false;
   const dist = (e) => Math.hypot(e.x - p.x, e.y - p.y);
   const at = (l) => ({ x: l.reduce((s, e) => s + e.x, 0) / (l.length || 1), y: l.reduce((s, e) => s + e.y, 0) / (l.length || 1) });
   const go = (x, y, near = 0) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); return d <= near || d < 6 ? O : { x: dx / d, y: dy / d }; };
@@ -25,12 +26,12 @@ export const play = (S, id, move) => S.page.evaluate(({ id, move }) => {
   const way = {
     // 离精英不近不远，小怪贴上来就让开
     light: () => { const e = q.tagged('elite')[0], m = first(q.tagged('mob')); if (m && dist(m) < 90) { const a = away(m, 90); return e && dist(e) > 270 ? go(e.x, e.y) : a; } return !e ? O : dist(e) > 260 ? go(e.x, e.y) : away(e, 170); },
-    // 一直往后退，等整排走近、挤到一起
-    fire: () => { const r = q.tagged('row'); return r.length ? away(first(r), q.lit ? 110 : 190) : O; },
+    // 先退着不烧到，等整排挤紧，再迎上去
+    fire: () => { const r = q.tagged('row'); if (!r.length) return O; const ds = r.map(dist), c = at(r), wide = Math.max(...r.map((e) => Math.hypot(e.x - c.x, e.y - c.y))); ripe = ripe && q.fireN === q.dir || wide < 95; q.fireN = q.dir; return ripe || q.lit ? (Math.min(...ds) > 110 ? go(c.x, c.y) : away(first(r), 80)) : Math.min(...ds) < 300 ? away(first(r), 300) : O; },
     water: () => { const e = q.tagged('big')[0]; return !e ? O : dist(e) > 130 ? go(e.x, e.y) : away(e, 70); },
     wind: () => { const a = at(q.tagged('A')), b = at(q.tagged('B')), d = Math.hypot(a.x - b.x, a.y - b.y) || 1; return go(a.x + ((a.x - b.x) / d) * 150, a.y + ((a.y - b.y) / d) * 150, 20); },
     // 有犀牛冲过来、震地又没好，就横着让开
-    earth: () => { const d = q.tagged('rhino').find((e) => e.dashing && dist(e) < 330 && e.bX * (p.x - e.x) + e.bY * (p.y - e.y) > 0), w = T.w.owned.get('guard'); return d && w.pulseT > dist(d) / 620 + 0.15 ? { x: -d.bY, y: d.bX } : O; },
+    earth: () => { const d = q.tagged('rhino').find((e) => e.dashing && dist(e) < 330 && e.bX * (p.x - e.x) + e.bY * (p.y - e.y) > 0), w = T.w.owned.get('guard'); return d ? (w.pulseT > dist(d) / 620 + 0.15 ? { x: -d.bY, y: d.bX } : O) : away(first(q.tagged('rhino')), 190); },
     // 直着走，快贴上了再走，隔一阵掉头
     poison: () => { const e = first(q.tagged('prey')); return !e || dist(e) > 170 ? O : Math.floor(q.t / 6) % 2 ? { x: 1, y: 0 } : { x: -1, y: 0 }; },
   }[id];

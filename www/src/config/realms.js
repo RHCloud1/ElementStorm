@@ -21,7 +21,8 @@ export const legendOf = (r) => (r && r.d && LEGENDS[r.d] ? r.d : null);
 // calm：队伍之间四周零星来的。ebb：首领退潮（出完一套停下）时多停几秒、受伤 × 几
 export const REALMS = {
   tide: {
-    name: '潮汐神殿', stage: 2, el: 'water', pool: ['hourglass', 'eternal'], duration: 165, hpMul: 1.5, dmgMul: 1.25, xpMul: 2.6, bossHp: 1,
+    name: '潮汐神殿', stage: 2, el: 'water', pool: ['hourglass', 'eternal'], duration: 165, hpMul: 2.6, dmgMul: 1.8, xpMul: 0.9, bossHp: 4, // 机器人两轮对照后定（2027-01-01，docs 见 PROJECT_REPORT §4）
+   
     rows: [
       ['地形', '潮湿的沼泽，电更强、火更弱'],
       ['怪潮', '两波，左右两边轮着来'],
@@ -30,8 +31,8 @@ export const REALMS = {
     ],
     calm: [{ time: 0, rate: 1.1, rateEnd: 1.9, types: [['slime', 3], ['leech', 1]] }, { time: 90, rate: 1.9, rateEnd: 2.6, types: [['slime', 1], ['leech', 2]] }],
     packs: [
-      { from: 12, to: 72, every: 6, n: [7, 11], types: ['slime', 'leech', 'slime'], say: '第一波：左右两边轮着来' },
-      { from: 90, to: 156, every: 5, n: [9, 14], types: ['leech', 'slime', 'toad'], say: '第二波：来得更快，带射手' },
+      { from: 12, to: 72, every: 6, n: [13, 20], types: ['slime', 'leech', 'slime'], say: '第一波：左右两边轮着来' },
+      { from: 90, to: 156, every: 5, n: [16, 25], types: ['leech', 'slime', 'toad'], say: '第二波：来得更快，带射手' },
     ],
     elites: [[40, 1, 'slime'], [62, -1, 'leech'], [98, 1, 'leech'], [118, -1, 'slime'], [138, 1, 'leech']],
     boss: 'tidejelly', ebb: { more: 1.4, mul: 1.5 },

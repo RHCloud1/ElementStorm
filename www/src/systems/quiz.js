@@ -97,7 +97,7 @@ export class Quiz {
     } else if (this.id === 'fire') {
       if (this.count('row')) return;
       const a = -Math.PI / 2 + this.dir++ * 2.1, c = Math.cos(a), s = Math.sin(a);
-      for (let i = 0; i < d.row; i++) { const o = (i - (d.row - 1) / 2) * d.gap; this.put('beetle', c * 400 - s * o, s * 400 + c * o, 'row', d.foeHp); }
+      for (let i = 0; i < d.row; i++) { const o = (i - (d.row - 1) / 2) * d.gap; r = 400 + (i % 2) * d.lag; this.put('beetle', c * r - s * o, s * r + c * o, 'row', d.foeHp); }
       this.lit = 0;
     } else if (this.id === 'water') {
       if (!this.count('big')) { const e = this.put('beetle', 0, -260, 'big', 1e6); if (e) { e.kbResist = d.kb; e.pushN = 0; } }
