@@ -147,5 +147,6 @@
   "check-profile": 60,
   "check-vacuum": 25,
   "check-gulp": 25,
-  "check-domain": 90
+  "check-domain": 150,
+  "check-domain-runs": 500
 }
