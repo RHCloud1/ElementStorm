@@ -189,6 +189,7 @@ export const FOE_MOVES = {
     const team = e.team;
     if (!team) return; // 单独放出来的：就是追
     const live = team.list.filter(([x, no]) => !x.dead && x.serial === no).map(([x]) => x);
+    if (e.pin) team.held = true; // 被黑洞抓着：pin 每只走完就清，所以各自记到队伍上
     if (live[0] === e) hunt(B, team, live, b, dt);
     if (live.length < 2) return;
     const st = team.st;
@@ -260,7 +261,7 @@ function spread(B, live, b) {
   const p = B.player;
   for (let i = 0; i < live.length; i++) {
     const x = live[i];
-    if (x.pin || (x.x - p.x) ** 2 + (x.y - p.y) ** 2 > b.near ** 2) return false;
+    if ((x.x - p.x) ** 2 + (x.y - p.y) ** 2 > b.near ** 2) return false;
     for (let j = 0; j < i; j++) {
       const y = live[j], a = Math.atan2(x.y - p.y, x.x - p.x) - Math.atan2(y.y - p.y, y.x - p.x);
       if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < (b.apart * Math.PI) / 180 || (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2) return false;
@@ -273,7 +274,8 @@ function hunt(B, team, live, b, dt) {
   const p = B.player;
   if (live.length < 2) { team.st = 0; return; }
   team.t -= dt;
-  const held = live.some((x) => x.pin), heap = live.some((x, i) => live.some((y, j) => j < i && (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2));
+  const { held } = team, heap = live.some((x, i) => live.some((y, j) => j < i && (x.x - y.x) ** 2 + (x.y - y.y) ** 2 < b.clump ** 2));
+  team.held = false;
   // 示意时被抓住、被拉到一堆，合拢的路上被抓住：都散了（合拢到主角身边本来就会挨着，那时挨着不算）
   if ((team.st === 1 && (held || heap)) || (team.st === 2 && held)) {
     team.st = 3; team.t = b.rest; team.lost = true;
@@ -291,7 +293,7 @@ function hunt(B, team, live, b, dt) {
       const a = Math.atan2(live[0].y - p.y, live[0].x - p.x), order = live.slice(1).sort((x, y) => turn(x, p, a) - turn(y, p, a));
       [live[0], ...order].forEach((x, i) => { x.bX = a + (i * Math.PI * 2) / live.length; });
     }
-  } else if (!(B.hush > 0) && spread(B, live, b)) { team.st = 1; team.t = b.ready; }
+  } else if (!(B.hush > 0) && !held && spread(B, live, b)) { team.st = 1; team.t = b.ready; }
 }
 const turn = (x, p, a) => { const k = Math.atan2(x.y - p.y, x.x - p.x) - a; return (k + Math.PI * 4) % (Math.PI * 2); };
 

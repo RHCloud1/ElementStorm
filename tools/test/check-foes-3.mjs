@@ -65,11 +65,11 @@ try {
     const { T } = window, { g, p } = T, B = g.behaviors, o = {};
     const set = (r = 330) => { g.enemies.releaseAll(); const team = { st: 0, t: 0, list: [], px: p.x, py: p.y, lost: false }, l = [0, 1, 2].map((i) => { const a = 0.4 + i * 2.094, e = T.put('stalker', Math.cos(a) * r, Math.sin(a) * r, { bX: a, team }); team.list.push([e, e.serial]); return e; }); return [team, l]; };
     let [team, l] = set(); o.warn = T.until(() => team.st === 1) >= 0; const d0 = Math.min(...l.map((e) => Math.hypot(e.x - p.x, e.y - p.y))); o.far = d0 > 180; T.until(() => team.st === 2, 2); T.go(0.6); o.close = d0 - Math.min(...l.map((e) => Math.hypot(e.x - p.x, e.y - p.y))) > 50; T.until(() => team.st === 3, 3); o.rest = T.until(() => team.st === 0, 4) > 2; o.lostNo = l[0].openUp;
-    [team, l] = set(); T.until(() => team.st === 1); l[0].x = l[1].x + 30; l[0].y = l[1].y; T.go(0.05); o.break = [team.st, team.lost, B.stats.scattered].join(); T.go(0.05); o.soft = T.cut(l[2]); [team, l] = set(); T.until(() => team.st === 2); T.go(0.2); l[1].pin = true; T.go(1 / 60); o.mid = [team.st, team.lost].join(); // 拉到一堆：散了，多掉血
+    [team, l] = set(); T.until(() => team.st === 1); l[0].x = l[1].x + 30; l[0].y = l[1].y; T.go(0.05); o.break = [team.st, team.lost, B.stats.scattered].join(); T.go(0.05); o.soft = T.cut(l[2]); [team, l] = set(); T.until(() => team.st === 2); T.go(0.2); o.mid = []; for (const i of [0, 1, 2]) { [team, l] = set(); T.until(() => team.st === 2); T.go(0.2); l[i].pin = true; T.go(2 / 60); o.mid.push([team.st, team.lost].join()); } o.mid = o.mid.join(' '); // 拉到一堆：散了，多掉血
     [team, l] = set(); g.combat.kill(l[0]); g.combat.kill(l[1]); T.go(3); o.last = team.st; const q = Math.hypot(l[2].x - p.x, l[2].y - p.y); T.go(1); o.chase = Math.hypot(l[2].x - p.x, l[2].y - p.y) < q || q < 60; // 只剩一只：就是追
     [team, l] = set(); T.until(() => team.st === 2, 6); T.hurt.length = 0; for (let i = 0; i < 90; i++) { p.sprite.x += Math.cos(0.4 + 1.047) * 3.3; p.sprite.y += Math.sin(0.4 + 1.047) * 3.3; T.go(1 / 60); } o.out = T.hurt.length; g.enemies.releaseAll(); return o; // 合拢时从空档跑出去
   });
-  { const o = R.stalker; A(o.warn && o.far && o.close && o.rest && o.lostNo === 1 && o.break === '3,true,1' && o.soft === 120 && o.mid === '3,true' && o.last === 0 && o.chase && o.out === 0, `围猎石傀 ${JSON.stringify(o)}`); }
+  { const o = R.stalker; A(o.warn && o.far && o.close && o.rest && o.lostNo === 1 && o.break === '3,true,1' && o.soft === 120 && o.mid === '3,true 3,true 3,true' && o.last === 0 && o.chase && o.out === 0, `围猎石傀 ${JSON.stringify(o)}`); }
   // 真的黑洞能拉散
   await begin('voidorb');
   R.pull = await page.evaluate(() => {

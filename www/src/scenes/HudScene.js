@@ -351,7 +351,7 @@ export class HudScene extends Phaser.Scene {
       ? [[`敌情 · ${it.name}：${it.desc}`, it.css, 26], [`怕 ${it.fit.map((el) => names[el]).join('、')}：受到的伤害 +${Math.round((it.weak - 1) * 100)}%`, CSS.uiText, 23], [tips.join('　'), '#ffd166', 21]]
       : [[`出没：${foes}`, CSS.uiDim, 23], [tips.join('　'), '#ffd166', 23]];
     const lg = st.realm && LEGENDS[this.gs.run.legend];
-    if (st.realm) lines.splice(0, 2, [REALMS[st.realm].rows[3][1], CSS.gold, 25], lg ? [`${this.gs.run.realm.lend ? '借你用一局' : '带着'}「${lg.name}」：${lg.short}`, '#9fe8ff', 22] : ['这一局没带领域传奇', CSS.uiDim, 22]);
+    if (st.realm) lines.splice(0, 2, [REALMS[st.realm].rows[3][1], CSS.gold, 25], ...(lg ? [[`${this.gs.run.realm.lend ? '借你用一局' : '带着'}「${lg.name}」`, '#9fe8ff', 24], [lg.short, '#9fe8ff', 22]] : [['这一局没带领域传奇', CSS.uiDim, 22]]));
     if (this.gs.run.oaths) lines.splice(-1, 1, [`规则：${Nightmare.names(this.gs.run.oaths)}`, '#ffb08a', 25]); // 噩梦 3 自选的两条
     this.stageLines = lines.map(([str]) => str); // 测试脚本读取
     const more = lines.map(([str, color, size], i) => this.add.text(GAME_WIDTH / 2, y + 118 + i * 38, str, {
