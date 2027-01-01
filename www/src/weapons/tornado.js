@@ -81,15 +81,21 @@ export class Tornado extends WeaponBase {
     this.time += dt;
     this.timer -= dt;
     if (this.timer <= 0 && player.alive) {
-      this.timer = this.stats.cooldown * player.stats.cooldownMul;
       // 数量有上限：每次最多 maxPerCast 个，场上最多 maxAlive 个（多重施法最多 +bonusCap）
       const d = this.def;
       const want = this.stats.count + Math.min(d.bonusCap, player.stats.projectileBonus) + this.mod('countAdd', 0);
       const alive = this.avoidOf ? d.galeAlive : d.maxAlive; // avoidOf：融合后保留的那份普通旋风
       const count = Math.min(d.maxPerCast, want, alive - this.pool.size);
+      // 场上满了：等空出一个马上放，不把这一次丢掉（不然冷却缩短反而放得更少，30 帧的手机也比 60 帧少）。融合后留下的那份照旧（它的节奏一直是这样量的）
+      if (count <= 0 && d.wait && !this.avoidOf) return this.updateAll(dt);
+      this.timer = this.stats.cooldown * player.stats.cooldownMul;
       for (let i = 0; i < count; i++) this.spawn(i, count);
       if (count > 0) Sound.play('whoosh'); // 12-14 用户：风用呼啸声
     }
+    this.updateAll(dt);
+  }
+
+  updateAll(dt) {
     this.updateTornados(dt);
     if (this.mod('sideEvery', 0) > 0) this.updateSideWind(dt);
   }
