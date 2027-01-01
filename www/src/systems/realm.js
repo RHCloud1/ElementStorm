@@ -92,6 +92,7 @@ export class RealmRun {
     this.k = this.list.filter((p) => p.t < gs.run.time).length;              // 续局：已经来过的不再来
     this.e = this.def.elites.filter(([t]) => t < gs.run.time).length;
     this.stats = { packs: 0, elites: 0, ebbs: 0 };
+    gs.bosses.bossHp = this.def.bossHp || 1;
     gs.bosses.eliteFrom = Infinity; // 精英按表来，不随机刷
   }
 

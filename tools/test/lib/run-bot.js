@@ -23,6 +23,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   limit  最多打多少秒（不给 = 关底时间 + 180）  record 记不记  render 量不量渲染帧  shots 哪几秒截图  mortal false = 打不死（只看节奏）
  *   regalia 开局带哪件圣器（元素；要同时打开试验 regalia）
  *   realm  打哪个秘境（stage 不用）  legend 带哪件领域传奇（hourglass / eternal；不给 = 不带，也不借）
+ *   tune   秘境试数值：{ hp 怪血, dmg 怪伤害, xp 经验, boss 首领血另乘, n 每队几只 × }
  *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
@@ -67,6 +68,7 @@ async function start(o) {
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
   if (o.regalia) Save.data.regalia = { own: [o.regalia], by: { [o.character || 'wanderer']: o.regalia } };
   if (o.realm) { Save.data.best[3] = { cleared: true, time: 600, kills: 1, stars: 1 }; Save.data.realm = { aim: null, miss: {}, got: {}, clears: 1, last: 0 }; if (o.legend) Save.data.runes = { list: [{ id: 1, el: 'water', q: 1, l: [['xp', 1]], d: o.legend }], on: [1], next: 2, seen: 1 }; }
+  if (o.realm && o.tune) { const d = (await import('./src/config/realms.js')).REALMS[o.realm], t = o.tune; for (const [k, f] of [['hp', 'hpMul'], ['dmg', 'dmgMul'], ['xp', 'xpMul'], ['boss', 'bossHp']]) if (t[k]) d[f] = t[k]; if (t.n) for (const w of d.packs) w.n = w.n.map((x) => x * t.n); }
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
   sm.getScene('Menu').scene.start('Game', { stage: o.stage, main: o.main, seed: (o.seed * 7919) >>> 0, character: o.character || undefined, endless: o.solo ? 'solo' : undefined, realm: o.realm || undefined });
   const G = sm.getScene('Game');

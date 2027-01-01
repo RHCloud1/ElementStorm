@@ -21,7 +21,7 @@ export const legendOf = (r) => (r && r.d && LEGENDS[r.d] ? r.d : null);
 // calm：队伍之间四周零星来的。ebb：首领退潮（出完一套停下）时多停几秒、受伤 × 几
 export const REALMS = {
   tide: {
-    name: '潮汐神殿', stage: 2, el: 'water', pool: ['hourglass', 'eternal'], duration: 165, hpMul: 1.5, dmgMul: 1.25, xpMul: 2.6,
+    name: '潮汐神殿', stage: 2, el: 'water', pool: ['hourglass', 'eternal'], duration: 165, hpMul: 1.5, dmgMul: 1.25, xpMul: 2.6, bossHp: 1,
     rows: [
       ['地形', '潮湿的沼泽，电更强、火更弱'],
       ['怪潮', '两波，左右两边轮着来'],
