@@ -106,6 +106,7 @@ try {
   // 旧的一局：试验全打开再续
   await page.evaluate(async () => { const { TRIALS } = await import('./src/config/trials.js'); window.__S.data.trials = Object.keys(TRIALS); window.__S.flush(); });
   await title(); await page.screenshot({ path: `${out}/upgrade-home.png` });
+  await page.evaluate(() => { window.__ES.scene.getScene('Game').openLevelUp = () => {}; }); // 旧的一局可能还欠一次选卡，一进去就弹出来，下面就等不到开打
   await press('Menu', 's.contBtn'); await inGame();
   await page.evaluate(() => { const g = window.__ES.scene.getScene('Game'); g.player.immortal = true; g.openLevelUp = () => {}; });
   R.newRun = await live();
