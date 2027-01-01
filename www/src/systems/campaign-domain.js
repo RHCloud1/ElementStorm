@@ -10,9 +10,9 @@ import {Save} from './save.js';
 const modes=['智能','手动','自动'];
 const names={fire:'火',water:'水',wind:'风',thunder:'电',ice:'冰',poison:'毒',void:'暗',light:'光',earth:'土'};
 const flavor={fire:'连环引爆',water:'潮汐推敌',ice:'冻结围攻',thunder:'雷网清场',poison:'毒潭蔓延',void:'吸聚坍缩',earth:'震地断冲',wind:'气流分敌',light:'集火强敌'};
-// 首关第一次（T-164）：第一关还没通过时，这一局第一次展开来得早一点，让新玩家见得到。附近有怪时每秒充 rate（约 45 秒满），
-// 智能释放时 press 就算受压（平时 .62 = 被围紧），身边没怪照样等。手动、自动两档不变；展开过一次就回到平常的规则。数值 REVIEW
-export const DEBUT={rate:2.1,press:.3};
+// 首关第一次（T-164）：第一关还没通过时，这一局第一次展开来得早一点，让新玩家见得到。see 以内（差不多整个画面）有怪时每秒充 rate（约 45 秒满），
+// 智能释放时 press 就算受压（平时 .62 = 被围紧）；满了 late 秒还没等到，降到 low（身边一只贴近的怪）。身边没怪照样等。手动、自动两档不变；展开过一次就回到平常的规则。数值 REVIEW
+export const DEBUT={rate:2.1,see:620,press:.3,late:8,low:.1};
 const clamp=v=>Math.max(0,Math.min(1,v));
 export class CampaignDomain extends Storm{
   constructor(gs){
@@ -42,10 +42,11 @@ export class CampaignDomain extends Storm{
     const g=this.gs,p=g.player,d=this.d;
     for(const w of g.weapons.owned.values())for(const el of ResonanceSystem.elementsOf(w))
       if(PRIMARY[el]&&!d.known.includes(el))d.known.push(el);
-    let threat=0,mask=0,boss=false,elite=false;
+    let threat=0,mask=0,boss=false,elite=false;this.near=false;
     for(const e of g.enemies.list){
       if(e.dead||e.hp<=0)continue;
       const x=e.x-p.x,y=e.y-p.y,r=x*x+y*y;
+      if(r<DEBUT.see**2)this.near=true;
       if(e.boss&&r<800*800)boss=true;
       if(e.elite&&r<390*390)elite=true;
       if(r>310*310)continue;
@@ -57,8 +58,8 @@ export class CampaignDomain extends Storm{
       if(s.life>0&&(s.x-p.x)**2+(s.y-p.y)**2<210**2)shots++;
     const hurt=clamp((.45-p.hp/p.stats.maxHp)/.3);
     this.pressure=clamp((threat+Math.min(6,shots)*1.2)/16+(mask===15?.2:0)+(elite?.34:0)+(boss?.72:0)+(threat||shots?hurt*.28:0));
-    this.near=threat>0;
-    this.high=this.pressure>=(d.debut?DEBUT.press:.62)?this.high+.2:0;
+    this.fullT=this.charge>=100&&!this.act?(this.fullT||0)+.2:0;
+    this.high=this.pressure>=(!d.debut?.62:this.fullT>DEBUT.late?DEBUT.low:DEBUT.press)?this.high+.2:0;
     const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
     if(!this.act&&!this.echoWait){
       const extra=Math.max(0,g.run.kills-this.oldKills-this.own)*.032+Math.max(0,reacts-this.oldReacts)*.045;

@@ -41,11 +41,12 @@ const debut = async () => {
   const fire = (n, r, mode = 0) => page.evaluate(({ n, r, mode }) => { const { T } = window, on = T.S.d.debut; T.set('light', null, null, mode); T.S.d.debut = on; if (n) T.ring(n, r); else T.g.enemies.releaseAll(); T.S.high = 0; T.S.charge = 100; let t = 0; while (!T.S.act && t < 5) { T.go(0.1); t += 0.1; } const open = !!T.S.act, left = T.S.d.debut; if (T.S.act) T.S.finish(); T.S.d.debut = on; return { open, t: +t.toFixed(1), left, p: +T.S.pressure.toFixed(2) }; }, { n, r, mode });
   try {
     await open(1, false);
-    o.on = await page.evaluate(() => window.T.S.d.debut); o.near = await rate(250); o.empty = await rate(0); o.few = await fire(6, 190); o.none = await fire(0, 0); o.manual = await fire(6, 190, 1);
+    o.on = await page.evaluate(() => window.T.S.d.debut); o.near = await rate(250); o.empty = await rate(0); o.seen = await rate(560); o.far = await rate(900); o.few = await fire(6, 190); o.none = await fire(0, 0); o.manual = await fire(6, 190, 1);
+    o.late = await page.evaluate(() => { const { T } = window; T.set('light', null, null, 0); T.S.d.debut = true; T.ring(1, 180); T.S.high = 0; T.S.charge = 100; let t = 0; while (!T.S.act && t < 15) { T.go(0.1); t += 0.1; } const r = T.S.act ? +t.toFixed(1) : -1; if (T.S.act) T.S.finish(); return r; }); // 身边只有一两只：满了 8 秒以后才放
     o.saved = await page.evaluate(() => window.T.snap().storm.domain.debut);
     await open(1, true); o.again = await page.evaluate(() => window.T.S.d.debut); o.againFew = await fire(6, 190); o.againNear = await rate(250);
     await open(4, false); o.four = await page.evaluate(() => window.T.S.d.debut);
-    A(o.on === true && o.saved === true && o.near >= 2.05 && o.near <= 2.3 && o.empty < 1.2 && o.few.open && o.few.t < 1.5 && o.few.left === false && !o.none.open && !o.manual.open, `首关第一次 ${JSON.stringify(o)}`);
+    A(o.on === true && o.saved === true && o.near >= 2.05 && o.near <= 2.3 && o.empty < 1.2 && o.seen >= 2.05 && o.far < 1.2 && o.late > 8 && o.late < 10.5 && o.few.open && o.few.t < 1.5 && o.few.left === false && !o.none.open && !o.manual.open, `首关第一次 ${JSON.stringify(o)}`);
     A(o.again === false && o.four === false && !o.againFew.open && o.againNear < 1.6, `不是第一次就照旧 ${JSON.stringify(o)}`);
   } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
   errs.push(...S.errs); await page.context().browser().close();
