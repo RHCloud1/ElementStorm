@@ -11,6 +11,7 @@ import { MAIN_ACTIVES } from '../config/actives.js';
 import { RUN_CAPS } from '../config/upgrades.js';
 import { Save } from '../systems/save.js';
 import { Regalia } from '../systems/regalia.js';
+import { REGALIA } from '../config/regalia.js';
 import { Sound } from '../systems/sound.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
@@ -74,7 +75,7 @@ export class WeaponSelectScene extends Phaser.Scene {
     parts.push(this.add.text(left + 110, 8, m.tag, {
       fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: open ? readable(el.color) : CSS.uiDim,
     }).setOrigin(0, 0.5));
-    const sub = open ? `${Regalia.on ? '同系圣器 · ' : ''}主动「${MAIN_ACTIVES[m.id].name}」：${MAIN_ACTIVES[m.id].line}` : unlockText(m);
+    const sub = open ? (Regalia.on ? `同系圣器「${REGALIA[m.el].name}」：${MAIN_ACTIVES[m.id].name}` : `主动「${MAIN_ACTIVES[m.id].name}」：${MAIN_ACTIVES[m.id].line}`) : unlockText(m);
     parts.push(this.add.text(left + 110, 36, sub, {
       fontFamily: FONT, fontSize: '19px', fontStyle: open ? 'normal' : 'bold', color: open ? '#aebbd4' : CSS.uiAccent,
     }).setOrigin(0, 0.5));

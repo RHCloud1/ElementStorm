@@ -337,11 +337,11 @@ function drawRegalia(s) {
   if (!Regalia.on) return;
   s.newRegalia = [...(s.newRegalia || []), ...Regalia.sync()]; // 到了主界面再说（MenuScene.arrive）
   const main = equippedMain(Save), el = Regalia.worn(equippedChar(Save), main), it = REGALIA[el], a = MAIN_ACTIVES[it.skill], E = ELEMENTS[el] || MAIN_ELEMENTS[el];
-  const cd = a.act.cd * Regalia.cd(el, main), c = s.add.container(142, s.homeY.stage - 102);
-  const bg = panel(s, 236, 60, NIGHT, 0.92, 16).setStrokeStyle(2, GOLD, 0.9);
-  c.add([bg, s.add.image(-90, 0, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(44, 44), fit(text(s, -60, -13, it.name, 21, CSS.gold).setOrigin(0, 0.5), 168),
-    fit(text(s, -60, 13, `${a.name} · ${cd < 10 ? +cd.toFixed(1) : Math.round(cd)} 秒 ›`, 19, readable(E.color)).setOrigin(0, 0.5), 168)]);
-  c.setSize(236, 72).setInteractive({ useHandCursor: true });
+  const cd = a.act.cd * Regalia.cd(el, main), c = s.add.container(124, s.homeY.stage - 102);
+  const bg = panel(s, 216, 60, NIGHT, 0.92, 16).setStrokeStyle(2, GOLD, 0.9);
+  c.add([bg, s.add.image(-80, 0, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(44, 44), fit(text(s, -52, -13, it.name, 21, CSS.gold).setOrigin(0, 0.5), 150),
+    fit(text(s, -52, 13, `${a.name} · ${cd < 10 ? +cd.toFixed(1) : Math.round(cd)} 秒 ›`, 19, readable(E.color)).setOrigin(0, 0.5), 150)]);
+  c.setSize(216, 72).setInteractive({ useHandCursor: true });
   tapper(c, () => s.go('Regalia'));
   c.el = el;
   s.regaliaBtn = c;

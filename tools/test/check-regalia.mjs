@@ -51,13 +51,13 @@ try {
       const inst = g.weapons.mainInst, a = g.actives; T.still();
       for (const el of Object.keys(SKILL)) {
         g.run.regalia = Regalia.live = el; g.setRules(2); inst.level = 5; a.cd = 0; g.enemies.releaseAll();
-        const def = MAIN_ACTIVES[SKILL[el]], mobs = Array.from({ length: 10 }, (_, i) => T.mob(Math.cos(i * 0.628) * 90, Math.sin(i * 0.628) * 90));
+        const def = MAIN_ACTIVES[SKILL[el]], mobs = Array.from({ length: 10 }, (_, i) => T.mob(Math.cos(i * 0.628) * (i < 2 ? 24 : 90), Math.sin(i * 0.628) * (i < 2 ? 24 : 90))), pushed = a.stats.pushed; // 两只贴身：火甲要碰到才炸
         if (a.main !== def) bad.push(`${el} 按钮不对`);
         if (Math.abs(a.cdMax - def.act.cd * (el === main ? 0.95 : 1)) > 1e-6) bad.push(`${el} 冷却 ${a.cdMax}`);
         const p5 = a.power(); inst.level = 1; if (Math.abs(p5 - 1) > 1e-6 || Math.abs(a.power() - 0.3) > 1e-6) bad.push(`${el} 强度 ${p5} ${a.power()}`); inst.level = 5;
         if (!a.trigger() || a.trigger()) bad.push(`${el} 放不出来或者能连放`);
         g.player.hp -= 5; T.go(6);
-        if (!mobs.some((e) => e.hp < e.maxHp)) bad.push(`${el} 没碰到怪`);
+        if (el === 'wind' ? a.stats.pushed === pushed : !mobs.some((e) => e.hp < e.maxHp)) bad.push(`${el} 没碰到怪`);
       }
       if (g.weapons.owned.size !== 1 || g.weapons.consumed.size) bad.push('多了技能或吸收了元素');
       return bad;

@@ -13,11 +13,13 @@ import { Save } from '../systems/save.js';
 import { Sound } from '../systems/sound.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
+import { wrapChars } from './CharacterSelectScene.js';
 import { hubIcon } from './hub-icons.js';
 import { GOLD, readable, fit, tapper, pageBackdrop, pageHeader, backButton, goldTitle, goldButton, stateTag, dialogFrame, closeText, closeOut } from './hub-kit.js';
 
 const ROW_W = 660, ROW_H = 104, GAP = 8, TOP = 252;
 const elOf = (el) => ELEMENTS[el] || MAIN_ELEMENTS[el];
+const secs = (n) => (n < 10 ? +n.toFixed(1) : Math.round(n));
 const pct = (n) => `${Math.round(n * 100)}%`;
 
 /**
@@ -70,7 +72,7 @@ export class RegaliaScene extends Phaser.Scene {
     c.add([bg, ...this.icon(left + 56, 0, m.el, 76, open)]);
     if (!open) c.add(this.add.image(left + 56, 0, hubIcon(this, 'lock')).setDisplaySize(40, 40));
     c.add(fit(this.say(this, left + 112, -28, it.name, 29, open ? CSS.uiText : CSS.uiDim, true), room));
-    c.add(fit(this.say(this, left + 112, 6, `${E.name} · 主动「${a.name}」· 冷却 ${a.act.cd} 秒`, 20, open ? readable(E.color) : CSS.uiDim, true), room));
+    c.add(fit(this.say(this, left + 112, 6, `${E.name} · 主动「${a.name}」· 冷却 ${secs(a.act.cd * Regalia.cd(m.el, this.main))} 秒`, 20, open ? readable(E.color) : CSS.uiDim, true), room));
     c.add(fit(this.say(this, left + 112, 35, open ? it.use : unlockText(m), 19, open ? '#aebbd4' : CSS.uiAccent, !open), room));
     if (open) c.add(stateTag(this, ROW_W / 2 - 78, 0, 120, using ? 'using' : 'own'));
     c.setSize(ROW_W, ROW_H).setAlpha(open ? 1 : 0.75);
@@ -92,11 +94,10 @@ export class RegaliaScene extends Phaser.Scene {
       this.icon(x, y + 92, k, 76).forEach(add);
       line(162, it.name, 28, CSS.uiText, true);
       line(198, `主动「${a.name}」`, 23, readable(E.color), true);
-      const cd = a.act.cd * Regalia.cd(k, this.main);
-      line(230, `冷却 ${cd < 10 ? +cd.toFixed(1) : Math.round(cd)} 秒${k === own ? '（同系 -' + pct(REGALIA_BONUS.cd) + '）' : ''}`, 21, '#dbe4f8');
+      line(230, `冷却 ${secs(a.act.cd * Regalia.cd(k, this.main))} 秒${k === own ? '（同系 -' + pct(REGALIA_BONUS.cd) + '）' : ''}`, 21, '#dbe4f8');
       line(260, `${E.name}伤害 +${pct(REGALIA_BONUS.dmg)}`, 21, '#dbe4f8');
-      const t = add(this.add.text(x, y + 284, '', { fontFamily: FONT, fontSize: '20px', color: '#aebbd4', lineSpacing: 5, align: 'center', wordWrap: { width: cw - 36, useAdvancedWrap: true } }).setOrigin(0.5, 0));
-      t.setText(a.desc);
+      const t = add(this.add.text(x, y + 284, '', { fontFamily: FONT, fontSize: '20px', color: '#aebbd4', lineSpacing: 5, align: 'center'}).setOrigin(0.5, 0));
+      t.setText(wrapChars(t, a.desc, cw - 32));
       if (t.height > ch - 296) t.setScale((ch - 296) / t.height);
     };
     if (same) put(el, cx, '使用中', '#9fe8b8');
