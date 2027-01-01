@@ -252,23 +252,25 @@ function fire(c,a,v,q,sheet){
   }
 }
 const cache=new WeakMap();
+// T-171：满屏画布的清晰度。1 = 原来的 760×1320（默认）；.5 = 380×660，显示时放大回来，只影响这一层背景特效。网址加 ?half=1 用来对照
+export const CANVAS={k:new URLSearchParams(globalThis.location?.search).get('half')==='1'?.5:1};
 export function celestial(P,A,a,k){
   const gs=A.gs,v=gs.cameras.main.worldView;
   let fx=cache.get(gs);
   if(!fx){
     const key='storm-celestial-'+gs.sys.settings.key;
-    fx={key,tex:gs.textures.createCanvas(key,760,1320)};cache.set(gs,fx);
+    fx={key,k:CANVAS.k,tex:gs.textures.createCanvas(key,760*CANVAS.k,1320*CANVAS.k)};cache.set(gs,fx);
     // 一帧可推进多次逻辑，只上传最后一次可见的画面。
     const paint=()=>{if(fx.pending){render(gs,fx,fx.pending);fx.pending=null}};
     gs.events.on('postupdate',paint);
     gs.events.once('shutdown',()=>{gs.events.off('postupdate',paint);gs.textures.remove(key);cache.delete(gs)});
   }
   fx.pending=a;
-  P.art.image(fx.key,v.centerX,v.centerY,12).setAlpha(k);
+  P.art.image(fx.key,v.centerX,v.centerY,12).setScale(1/fx.k).setAlpha(k);
 }
 function render(gs,fx,a){
   const v=gs.cameras.main.worldView,c=fx.tex.context;
-  c.clearRect(0,0,760,1320);c.save();c.translate(380-v.centerX,660-v.centerY);
+  c.setTransform(fx.k,0,0,fx.k,0,0);c.clearRect(0,0,760,1320);c.save();c.translate(380-v.centerX,660-v.centerY);
   c.lineCap=c.lineJoin='round';
   const q=Settings.fxMul>.8?1:.55;
   if(a.el==='fire')fire(c,a,v,q,gs.textures.get('fire-lick').getSourceImage());
