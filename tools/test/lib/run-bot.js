@@ -25,6 +25,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   realm  打哪个秘境（stage 不用）  legend 带哪件领域传奇（hourglass / eternal；不给 = 不带，也不借）
  *   tune   秘境试数值：{ hp 怪血, dmg 怪伤害, xp 经验, boss 首领血另乘, n 每队几只 × }
  *   mode   领域什么时候开：auto 攒满就开 / hand 看见精英、首领或被围紧才点；不给 = 智能  chain 秘境连着选卡的间隔 { gap, wait }
+ *   settings 画质、震动、飘字 { fx: high / mid / low, shake, numbers }
  *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
@@ -64,6 +65,7 @@ async function start(o) {
   let a = (o.seed * 0x9e3779b9) | 0;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   Save.data.trials = o.trials || [];
+  if (o.settings) Save.data.settings = { ...Save.data.settings, ...o.settings }; // 画质、震动、飘字（check-quality）
   if (o.pace) Object.assign((await import('./src/config/game.js')).PACE, o.pace); // 试不同的开场节奏
   if (o.stage > 1) { Save.data.unlocked = o.stage; for (let n = 1; n < o.stage; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; }
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
@@ -306,7 +308,7 @@ async function start(o) {
     const L = gs.combat.ledger.summary(), rw = gs.reward || {};
     const base = {
       stage: o.stage, main: o.main, seed: o.seed, els: o.els || null, trials: run.trials || [], solo: !!o.solo, record: o.record !== false,
-      time: +run.time.toFixed(1), result: R.end ? (R.end.victory ? '通关' : '死亡') : '到点', level: run.level, kills: run.kills, build: build(), digest: R.digest, shots: R.shots,
+      time: +run.time.toFixed(1), result: R.end ? (R.end.victory ? '通关' : '死亡') : '到点', level: run.level, kills: run.kills, build: build(), fx: (Save.data.settings || {}).fx || 'high', digest: R.digest, shots: R.shots,
       reward: { gold: run.gold, total: rw.total || 0, stars: rw.stars || 0, cores: rw.cores || 0, shards: (run.loot && run.loot.got) || {}, relics: [...gs.relics.owned] },
     };
     if (o.record === false) return base;
