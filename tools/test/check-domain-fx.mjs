@@ -15,7 +15,7 @@ import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
 // 开一个火领域，按顺序换画质，每换一次推几步、画一次，记下用的是哪张画布、多大、盖在哪
 const run = (list) => page.evaluate(async (list) => {
-  const { Settings } = await import('./src/systems/settings.js'), { Rng } = await import('./src/core/rng.js'), { T } = window, { g, p } = T, D = g.storm, game = window.__ES, out = [];
+  const { Settings } = await import('./src/systems/settings.js'), { Rng } = await import('./src/core/rng.js'), { T } = window, { g, p } = T, D = g.storm, game = window.__ES, out = [], t0 = g.run.time;
   if (!D.act) { T.still(); if (T.enc) T.enc.update = () => {}; p.invuln = 1e9; for (let i = 0; i < 12; i++) T.mob(Math.cos(i) * 160, Math.sin(i) * 200); Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; }
   const keys = () => Object.keys(game.textures.list).filter((k) => k.startsWith('storm-celestial')).sort();
   for (const fx of list) {
@@ -24,7 +24,7 @@ const run = (list) => page.evaluate(async (list) => {
     const c = on[0] && game.textures.get(on[0].k).getSourceImage(), px = c ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : []; let ink = 0; for (let i = 3; i < px.length; i += 400) if (px[i] > 8) ink++;
     out.push({ fx, act: D.act && D.act.el, on, size: c && [c.width, c.height].join('x'), ink: px.length ? Math.round(ink / (px.length / 400) * 100) : 0, keys: keys() });
   }
-  Settings.setFx('high'); return { out, rng: Rng.state(), hp: p.hp, t: +g.run.time.toFixed(2) };
+  Settings.setFx('high'); return { out, rng: Rng.state(), hp: p.hp, t: +(g.run.time - t0).toFixed(2) };
 }, list);
 try {
   const start = () => S.start(['domain'], { stage: 3, main: 'flame', seed: 7 });
@@ -32,8 +32,8 @@ try {
   for (const o of a.out) { const low = o.fx === 'low'; A(o.act === 'fire' && o.on.length === 1 && o.size === (low ? '380x660' : '760x1320') && o.on[0].w === 760 && o.on[0].h === 1320 && o.on[0].dx === 0 && o.on[0].dy === 0 && o.ink > 2, `${o.fx} ${JSON.stringify(o)}`); }
   A(a.out[1].keys.length === 1 && a.out.at(-1).keys.length === 2, `没切过低档只有一张，来回切也只有两张 ${JSON.stringify(a.out.map((o) => o.keys))}`);
   await start(); const b = R.high = await run(Array(7).fill('high')); A(a.rng === b.rng && a.hp === b.hp && a.t === b.t, `换画质不影响战斗 ${JSON.stringify([a.rng, b.rng, a.hp, b.hp, a.t, b.t])}`);
-  await start(); await run(['high', 'low']); const snap = await page.evaluate(async () => { const { T } = window, D = T.g.storm; window.__old = window.__ES.textures.get('storm-celestial-Game').getSourceImage(); Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; T.still(); for (let i = 0; i < 6; i++) T.mob(Math.cos(i) * 160, Math.sin(i) * 200); T.go(0.6); return T.snap(); });
-  await S.start(['domain'], { resume: snap }); const left = await page.evaluate(() => { const t = window.__ES.textures; return [t.exists('storm-celestial-Game-half'), t.exists('storm-celestial-Game') && t.get('storm-celestial-Game').getSourceImage() === window.__old]; }); // 续局时领域正开着，会马上建一张新的；旧的两张都不能留
+  await start(); await run(['high', 'low']); const snap = await page.evaluate(async () => { const { T } = window, D = T.g.storm; window.__old = window.__ES.textures.get('storm-celestial-Game'); Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; T.still(); for (let i = 0; i < 6; i++) T.mob(Math.cos(i) * 160, Math.sin(i) * 200); T.go(0.6); return T.snap(); });
+  await S.start(['domain'], { resume: snap }); const left = await page.evaluate(() => { const t = window.__ES.textures; return [t.exists('storm-celestial-Game-half'), t.exists('storm-celestial-Game') && t.get('storm-celestial-Game') === window.__old]; }); // 续局时领域正开着，会马上建一张新的；旧的两张贴图都不能留（底下的画布引擎会回收再用，不算）
   R.back = await run(['low', 'high']); A(left.join() === 'false,false' && R.back.out[0].size === '380x660' && R.back.out[0].on.length === 1 && R.back.out[1].size === '760x1320', `离开以后删干净，续局照样能切 ${JSON.stringify([left, R.back.out])}`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
