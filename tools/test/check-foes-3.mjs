@@ -13,8 +13,8 @@
  */
 import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
-const begin = async (main = 'laser', trials = ['foes']) => {
-  await S.start(trials, { stage: 1, main });
+const begin = async (main = 'laser', trials = ['foes'], stage = 1) => {
+  await S.start(trials, { stage, main });
   await page.evaluate(() => {
     const { T } = window, { g, p } = T; T.still(); p.stats.critChance = 0; if (T.enc) T.enc.update = () => {}; g.enemies.releaseAll(); T.hurt = []; p.takeDamage = (n, kind, name) => { T.hurt.push([+g.run.time.toFixed(2), name]); };
     T.put = (type, x, y, o = {}) => { const e = g.enemies.spawn(type, p.x + x, p.y + y, 1); e.hp = e.maxHp = 1e6; return Object.assign(e, o); };
@@ -27,11 +27,13 @@ const begin = async (main = 'laser', trials = ['foes']) => {
 };
 try {
   // ---- 轮到的时候真的来 ----
-  await begin();
+  await begin('laser', ['foes'], 4); // 第 4 关从石傀轮起
   R.plan = await page.evaluate(() => {
     const { T } = window, { g } = T, o = {};
-    for (const [t, k] of [[268.5, 'carrier'], [300.5, 'priest'], [332.5, 'stalker']]) { g.run.time = t; g.bosses.boss = null; g.bosses.nextBossAt = 1e9; g.foes.t = -1; T.go(1.2); o[k] = T.live(k).length; g.enemies.releaseAll(); } return o;
+    for (const [t, k] of [[44.5, 'stalker'], [300.5, 'carrier'], [332.5, 'priest']]) { g.run.time = t; g.bosses.boss = null; g.bosses.nextBossAt = 1e9; g.foes.t = -1; T.go(1.2); o[k] = T.live(k).length; g.enemies.releaseAll(); } return o;
   });
+  R.seen = await page.evaluate(async () => { const { FOES } = await import('./src/config/foes.js'), { stageAt } = await import('./src/config/stages.js'), { TIDE } = await import('./src/config/intel.js'), all = new Set(FOES.order.flat()), o = []; for (let a = 1; a <= 5; a++) { const s = new Set(); for (let n = a; n < a + 3; n++) { const end = stageAt(n).duration - TIDE.before; for (let i = 0; FOES.from + i * FOES.every < end; i++) FOES.order[(i + (n - 1) * FOES.shift) % FOES.order.length].forEach((k) => s.add(k)); } o.push(s.size); } return [all.size, ...o]; });
+  A(R.seen[0] === 9 && R.seen.slice(1).every((n) => n === 9), `连着三关见不全九种 ${R.seen}`);
   A(R.plan.carrier === 2 && R.plan.priest === 1 && R.plan.stalker === 3, `来的时间 ${JSON.stringify(R.plan)}`);
   // ---- 运兵虫 ----
   await begin('trail');
@@ -54,7 +56,7 @@ try {
     const gem = g.xp.pool.active.length; g.combat.kill(r); o.gem = g.xp.pool.active.length - gem; o.twice = F.bodies.length; // 拉起来的再倒下：不给经验，也不再拉
     e = set(); T.until(() => e.bState === 1, 2); for (let i = 0; i < 3; i++) T.hit('light', e, 1); T.go(0.05); o.light = [e.bState, F.stats.cut, T.live('slime').length].join();
     e = set(); T.until(() => e.bState === 1, 2); for (let i = 0; i < 3; i++) T.hit('fire', e, 1); T.go(0.05); o.tap = e.bState; g.combat.damage(e, e.maxHp * 0.15, {}); T.go(0.05); o.burst = [e.bState, F.stats.cut].join(); // 别的技能：光碰几下不算，打疼了才断
-    e = set(60); T.go(1); o.face = e.bState; g.enemies.releaseAll(); return o; // 倒在主角脚边的不拉
+    e = set(20); T.go(1); o.face = e.bState; g.enemies.releaseAll(); return o; // 倒在主角脚边的不拉
   });
   { const o = R.priest; A(o.idle === 0 && o.at === '300,120' && o.spot && o.up === 'true,0,50,1' && o.gem === 0 && o.twice === 0 && o.light === '3,1,0' && o.tap === 1 && o.burst === '3,2' && o.face === 0, `缝魂祭司 ${JSON.stringify(o)}`); }
   // ---- 围猎石傀 ----

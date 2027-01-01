@@ -1,7 +1,7 @@
 // 九系猎场第一批（Codex 大纲第 11 章、docs/design-v3/ENEMY-FAMILIES.md「先对比跳露虫、角锤犀、剪翼鳐」；试验玩法 foes）。怪的数在 config/enemies.js，动作在 systems/foes.js。数值 REVIEW。
 // 只来主线：从 from 秒起每 every 秒换一批，按 order 轮；这一批有多少血，就从平常刷的怪里扣掉多少，总量不变。首领在场、怪潮、清场、无尽里不来
 export const FOES = {
-  from: 45, every: 32, most: 200,
+  from: 45, every: 32, most: 200, shift: 3, // shift 后一关比前一关往后错几批开始轮：不然后面几种永远轮不到
   order: [['flea'], ['skate'], ['rhino'], ['fluff'], ['rhino', 'skate'], ['stove'], ['needler'], ['carrier'], ['priest'], ['stalker']],
   flea: { wings: 2, n: [5, 7], gap: 115, late: 1.2, apart: [0.9, 1.5], tip: '跳露虫分两路蹦来：电能一只接一只跳' },
   rhino: { n: 2, late: 0.7, apart: [1.5, 2.4], tip: '角锤犀画线直冲：横着躲，土能卡住它的角' },
