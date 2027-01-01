@@ -2,7 +2,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-quiz-hint.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），截图 hint-*.png（360 宽）
 /**
  * @module M12
- * @feature ES-QUIZ-04.t
+ * @feature ES-QUIZ-05.t
  * @owner Claude
  * @status REVIEW
  * @contract 见文件头
