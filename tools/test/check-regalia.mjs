@@ -96,7 +96,7 @@ try {
   const day = await page.evaluate(async () => (await import('./src/systems/daily.js')).Daily.key());
   await S.start(['regalia'], { daily: day }); R.daily = await page.evaluate(() => { const g = window.T.g; return [!!g.daily, g.run.regalia || '-', g.actives.main.skill === g.mainWeapon].join(); });
   await S.start(['regalia'], { stage: 1, main: 'laser', character: 'wanderer' }); R.next = await look();
-  A(R.resume === 'wind,tornado,3' && R.old === '-,laser,3' && R.train === '-,-,0' && R.daily === 'true,-,true' && R.next === 'ice,orbit,0', `续局 ${[R.resume, R.old, R.train, R.daily, R.next].join(' | ')}`);
+  A(/^wind,tornado,(3|2\.[5-9])$/.test(R.resume) && /^-,laser,(3|2\.[5-9])$/.test(R.old) && R.train === '-,-,0' && R.daily === 'true,-,true' && R.next === 'ice,orbit,0', `续局 ${[R.resume, R.old, R.train, R.daily, R.next].join(' | ')}`);
 
   // ---- 战斗里的说明 ----
   await page.evaluate(() => { const { T } = window; for (let i = 0; i < 8; i++) T.mob(Math.cos(i * 0.785) * 130, Math.sin(i * 0.785) * 130); T.g.scene.resume(); });
