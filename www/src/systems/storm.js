@@ -277,7 +277,7 @@ export class Storm {
   }
 
   begin(o, left) {
-    const cfg = this.cfg(o.el), dur = STORM.dur[o.tier >= STORM.long ? 1 : 0];
+    const cfg = this.cfg(o.el), dur = o.dur || STORM.dur[o.tier >= STORM.long ? 1 : 0]; // dur：主线领域自己定的时长
     this.state = 'active';
     this.act = { el: o.el, tier: o.tier, lv: o.lv, lock: o.lock, dur, left: left ?? dur, fresh: left === undefined, cfg, def: FIELDS[o.el], s: { t: 0 }, src: new StormSource(this.gs.weapons.ctx, cfg, o.lock) };
     if (left === undefined) {

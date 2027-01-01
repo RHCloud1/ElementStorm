@@ -16,6 +16,8 @@
  * @completed pending
  */
 import { RUNE, TIERS, rollRune, rollLine, rollTier, valueOf, lineMod, tierOf, LINE_KEYS, lineSteps, elOf } from '../config/runes.js';
+import { equippedChar } from '../config/characters.js';
+import { Regalia } from './regalia.js';
 import { equippedMain } from '../config/mains.js';
 import { WEAPONS } from '../config/weapons.js';
 import { elementOfSkill } from '../config/fusions.js';
@@ -151,6 +153,8 @@ export const Runes = {
   // ---- 真正有多少用（T-124）----
   // 现在选的主角是哪种元素
   get hero() { return elementOfSkill(WEAPONS[equippedMain(Save)]); },
+  // 主动按钮是哪种元素：打开了圣器（ES-REGALIA-01 试验）就看圣器，否则就是主角那种
+  get button() { return Regalia.on ? Regalia.worn(equippedChar(Save), equippedMain(Save)) : this.hero; },
   // 一条词缀写着多少、现在实际多少、为什么少了（why 空 = 全都有用）
   real(el, line) {
     const want = valueOf(el, line);
@@ -158,7 +162,7 @@ export const Runes = {
       const n = Math.round(Math.min(want / 100, this.room(el)) * 100);
       return { want, n, why: n < want ? `伤害到顶了，实际 +${n}%` : '' };
     }
-    if (line[0] === 'main' && el !== this.hero) return { want, n: 0, why: `现在的主角是${elOf(this.hero).name}，用不上` };
+    if (line[0] === 'main' && el !== this.button) return { want, n: 0, why: `现在的${Regalia.on ? '圣器' : '主角'}是${elOf(this.button).name}，用不上` };
     return { want, n: want, why: '' };
   },
   // 现在算数的词缀：被刻印盖住的那条不算（试验没打开时没有刻印，全都算）
@@ -175,7 +179,7 @@ export const Runes = {
     const have = r.l.filter((_, k) => k !== i).map(([k]) => k);
     return LINE_KEYS.filter((k) => !have.includes(k)).map((key) => {
       const last = lineSteps(r.el, key, r.q), x = this.real(r.el, [key, 1]);
-      return { key, steps: last, why: x.n ? '' : key === 'dmg' ? '到顶了' : '主角不是它' };
+      return { key, steps: last, why: x.n ? '' : key === 'dmg' ? '到顶了' : Regalia.on ? '圣器不是它' : '主角不是它' };
     });
   },
 

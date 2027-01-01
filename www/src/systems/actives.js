@@ -18,6 +18,7 @@ import { Settings } from './settings.js';
 import { WEAPONS } from '../config/weapons.js';
 import { elementOfSkill } from '../config/fusions.js';
 import { Runes } from './runes.js';
+import { Regalia } from './regalia.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const HURT_WINDOW = 3; // 统计「施放后 3 秒内受伤」
@@ -157,7 +158,9 @@ export class ActiveSkills {
   // 按一次要转多久：主角按钮吃元素核心的「按钮冷却」（ES-RUNE-01）
   get cdMax() {
     const c = this.cfg;
-    return c ? c.act.cd * (this.main ? Runes.main(elementOfSkill(WEAPONS[this.gs.mainWeapon])) : 1) : 0;
+    if (!c || !this.main) return c ? c.act.cd : 0;
+    const el = this.gs.run.regalia; // 带着圣器（ES-REGALIA-01）：核心的「按钮冷却」跟着圣器那一系；起手和圣器同系再短一点
+    return c.act.cd * Runes.main(el || elementOfSkill(WEAPONS[this.gs.mainWeapon])) * Regalia.cd(el, this.gs.mainWeapon);
   }
 
   get ready() {

@@ -24,7 +24,7 @@ const GAP = 10;
 const TOP = 208;
 
 // 一句一行、按字换行（Phaser 自带换行按空格断，中文会断在数字和单位之间）；数字 / 英文串不拆开，标点不落在行首
-function wrapChars(t, text, width) {
+export function wrapChars(t, text, width) {
   const ctx = t.context;
   const lines = [];
   for (const sentence of text.split('。')) {

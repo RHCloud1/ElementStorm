@@ -19,7 +19,9 @@ export const Trials = {
   // 设置里打开的（下一局用）
   picked() {
     const list = Save.data.trials;
-    return DEBUG_PANEL && Array.isArray(list) ? list.filter((id) => TRIALS[id] && TRIALS[id].ready) : [];
+    if (!DEBUG_PANEL || !Array.isArray(list)) return [];
+    const on = list.filter((id) => TRIALS[id] && TRIALS[id].ready);
+    return on.filter((id, i) => !on.some((k, j) => j > i && (TRIALS[id].not || []).includes(k))); // 不能一起开的（一页全开会撞上）：留后开的那个
   },
 
   // 这一局带哪几样：续局用开局时的；fixed = 每周风暴大家都带的那几样
@@ -40,7 +42,7 @@ export const Trials = {
 
   toggle(id) {
     const on = new Set(this.picked());
-    if (on.has(id)) on.delete(id); else on.add(id);
+    if (on.has(id)) on.delete(id); else { on.add(id); for (const k of TRIALS[id].not || []) on.delete(k); } // not：不能一起开的
     Save.data.trials = [...on];
     Save.markDirty();
     return on.has(id);

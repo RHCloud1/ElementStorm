@@ -55,6 +55,7 @@ export function snapshot(gs) {
       loot: run.loot && { ...run.loot, got: { ...run.loot.got } }, // 碎片（ES-FARM-01）：这一局掉不掉、翻几倍、已经掉了多少；旧快照没有 = 不掉
       runes: run.runes && run.runes.length ? run.runes : undefined, // 元素核心（ES-RUNE-01）：开局时带的那三枚；旧快照没有 = 没带
       oaths: run.oaths,   // 噩梦 3 开局挑的两条规则（ES-NIGHT-03）
+      regalia: run.regalia, // 圣器（ES-REGALIA-01）：开局时带的那件；旧快照没有 = 按钮跟着起始元素
       trials: run.trials, // 试验玩法（ES-TRIAL-01）：开局时打开的那几样；旧快照没有 = 没有
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）

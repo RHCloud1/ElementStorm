@@ -142,5 +142,9 @@
   "check-bag": 60,
   "check-mud": 25,
   "check-eclipse": 25,
-  "check-vacuum": 25
+  "check-regalia": 70,
+  "check-profile": 60,
+  "check-vacuum": 25,
+  "check-gulp": 25,
+  "check-domain": 90
 }

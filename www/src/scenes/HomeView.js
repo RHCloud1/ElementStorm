@@ -23,6 +23,9 @@ import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { CHARACTERS, CHARACTER_IDS, equippedChar, isCharUnlocked } from '../config/characters.js';
 import { CORES } from '../config/economy.js';
 import { WEAPONS } from '../config/weapons.js';
+import { REGALIA } from '../config/regalia.js';
+import { MAIN_ACTIVES } from '../config/actives.js';
+import { Regalia } from '../systems/regalia.js';
 import { equippedMain, mainDef } from '../config/mains.js';
 import { calamityOpen } from '../config/calamity.js';
 import { INTEL, intelFor } from '../config/intel.js';
@@ -316,6 +319,35 @@ function drawNudge(s) {
   s.homeGroups.action.add(c);
 }
 
+/**
+ * 出战按钮左上方的「圣器」：现在带哪件、按钮是什么、多久一次；点了进圣器页（T-159）
+ * @module M12
+ * @feature ES-REGALIA-02
+ * @owner Claude（设计 Codex 大纲第 9 章）
+ * @status REVIEW
+ * @contract 只在试验「圣器」打开时出现；画之前先补发，不会显示一件没有的
+ * @depends systems/regalia.js, scenes/RegaliaScene
+ * @verify tools/test/check-regalia.mjs
+ * @evidence pending
+ * @completed pending
+ */
+function drawRegalia(s) {
+  if (s.regaliaBtn) s.regaliaBtn.destroy();
+  s.regaliaBtn = null;
+  if (!Regalia.on) return;
+  s.newRegalia = [...(s.newRegalia || []), ...Regalia.sync()]; // 到了主界面再说（MenuScene.arrive）
+  const main = equippedMain(Save), el = Regalia.worn(equippedChar(Save), main), it = REGALIA[el], a = MAIN_ACTIVES[it.skill], E = ELEMENTS[el] || MAIN_ELEMENTS[el];
+  const cd = a.act.cd * Regalia.cd(el, main), c = s.add.container(124, s.homeY.stage - 102);
+  const bg = panel(s, 216, 60, NIGHT, 0.92, 16).setStrokeStyle(2, GOLD, 0.9);
+  c.add([bg, s.add.image(-80, 0, 'hud-elements', HUD_ELEMENT_FRAME[el]).setDisplaySize(44, 44), fit(text(s, -52, -13, it.name, 21, CSS.gold).setOrigin(0, 0.5), 150),
+    fit(text(s, -52, 13, `${a.name} · ${cd < 10 ? +cd.toFixed(1) : Math.round(cd)} 秒 ›`, 19, readable(E.color)).setOrigin(0, 0.5), 150)]);
+  c.setSize(216, 72).setInteractive({ useHandCursor: true });
+  tapper(c, () => s.go('Regalia'));
+  c.el = el;
+  s.regaliaBtn = c;
+  s.homeGroups.action.add(c);
+}
+
 export function drawAction(s) {
   if (s.actionBox) s.actionBox.destroy();
   const box = (s.actionBox = s.add.container(0, s.homeY.action));
@@ -328,6 +360,7 @@ export function drawAction(s) {
   }
   s.contBtn = s.fightBtn = null;
   drawNudge(s);
+  drawRegalia(s);
   if (snap) {
     const where = snap.run.endlessMode === 'solo' ? '无尽挑战' : snap.run.daily ? Weekly.label(snap.run.daily) : `第 ${snap.stage} 关${snap.run.endless ? ' · 无尽' : ''}`;
     s.contBtn = goldButton(s, 254, 0, 440, 100, '继续上一局', { size: 40, sub: `${where} · ${formatTime(snap.run.time)} · Lv${snap.run.level}` });

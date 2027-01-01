@@ -16,6 +16,7 @@
  * @evidence pending
  * @completed pending
  */
+import { REGALIA } from '../config/regalia.js';
 import { GAME_WIDTH, GAME_HEIGHT, FONT, DEBUG_PANEL } from '../config/game.js';
 import { Weekly } from '../systems/weekly.js';
 import { Save } from '../systems/save.js';
@@ -365,7 +366,7 @@ export class PauseScene extends Phaser.Scene {
       desc = inst.fusion ? Trials.desc(gs.run, inst.fusion) : def.desc + (s ? `\n觉醒「${s.name}」：${s.desc}` : '');
       if (inst === w.kept) desc += `\n已经融合进别的技能，自己还留在场上${inst.keptMul < 1 ? '，伤害减半' : ''}`;
       const act = gs.actives && gs.actives.main;
-      if (act) desc += `\n主动「${act.name}」：${act.line}（冷却 ${gs.actives.cdMax < 10 ? +gs.actives.cdMax.toFixed(1) : Math.round(gs.actives.cdMax)} 秒）`;
+      if (act) desc += `\n${gs.run.regalia ? `圣器「${REGALIA[gs.run.regalia].name}」：` : ''}主动「${act.name}」：${act.line}（冷却 ${gs.actives.cdMax < 10 ? +gs.actives.cdMax.toFixed(1) : Math.round(gs.actives.cdMax)} 秒）`;
     } else if (inst.fusion) {
       title = inst.fusion.name;
       tag = `融合 · ${inst.fusion.els.map(elName).join(' + ')}`;

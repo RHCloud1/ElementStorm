@@ -430,6 +430,15 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
+### 6.20 主线元素领域（Codex 写，T-156 审核；分支 `feat/domain-review`）
+
+规则 `systems/campaign-domain.js`、`domain-rules.js`、`domain-mods.js`，借旧风暴的 `Storm` 壳子（`gs.storm.domain` = 现在是领域）。试验开关 `domain` 和 `storm` 互斥（`config/trials.js` 的 `not`）。测试 `check-domain.mjs`，性能 `perf-domain.mjs`（不在全套里）。续局数据在快照 `storm` 里，`def.load(a, s, player)` 的参数别写反。
+
+### 6.19 元素圣器、昵称头像（分支 `feat/regalia`、`feat/profile`）
+
+- 圣器：列表 `config/regalia.js`（键 = 元素），规则 `systems/regalia.js`（ES-REGALIA-01），页面 `scenes/RegaliaScene.js`，测试 `check-regalia.mjs`。一局里只认 `run.regalia`，开局写一次；按钮取自哪个技能问 `Regalia.skill(run, 起手)`，不要再直接用 `gs.mainWeapon`。「主动按钮是哪种元素」问 `Runes.button`，「主角是哪种元素」还是 `Runes.hero`。
+- 昵称：`systems/profile.js`（ES-PROFILE-01），界面在 `scenes/account-panel.js`，和服务端的约定 `docs/account-profile.md`，测试 `check-profile.mjs`。资料不进存档；服务器回 404 就当没有这个功能。
+
 ### 6.18 日蚀、疾风射线（分支 `feat/solar-eclipse`）
 
 - 日蚀：`weapons/eclipse.js`（ES-SOL-01）、`systems/eclipse-art.js`；测试 `check-eclipse.mjs`，看样子跑 `eclipse-shots.mjs`，比参数用 `fusion-weak.mjs` 的 `SUNS`。

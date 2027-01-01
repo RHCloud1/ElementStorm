@@ -134,6 +134,13 @@ async function start(o) {
     pop('event', { id: 'storm', pick: c.id });
     ev.pick(c);
   };
+  // 主线元素领域（T-156）：主领域选第一种学过的，共鸣优先别的元素，终阶 o.trait（默认逆转 / 再临）；释放方式不动（智能）
+  if (gs.storm && gs.storm.domain) gs.storm.choose = () => {
+    const S = gs.storm, d = S.d, k = S.phase;
+    if (k === 0) d.main = d.known[0]; else if (k === 1) d.sub = (o.pure ? null : d.known.find((el) => el !== d.main)) || d.main; else if (k === 2) d.trait = o.trait || 'echo';
+    S.due = S.settings = false; S.timer = 0; gs.xp.since = 0;
+    pop('event', { id: 'domain', pick: [d.main, d.sub, d.trait][k] });
+  };
   // 风把状态带给原来没有的怪几次（T-128：研究经验按伤害算，风的功劳看不见，这里单独数）
   let carried = 0;
   { const st = gs.combat.status, real = st.carryTo.bind(st); st.carryTo = (e, c) => { const had = st.isCarried(e, c.kind); real(e, c); if (!had && st.isCarried(e, c.kind)) carried++; }; }

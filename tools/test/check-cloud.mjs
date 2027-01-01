@@ -47,6 +47,7 @@ const addBought = (id, data) => {
 };
 function answer(method, path, body, token) {
   const bad = (status, error, message, extra = {}) => [status, { ok: false, error, message, ...extra }];
+  if (path === '/v1/profile') return bad(404, 'http_404', '请求失败，请稍后再试'); // 现在的服务器还没有昵称接口：整套流程要和以前一样（有的那种在 check-profile）
   if (path === '/v1/code') return [200, { ok: true, cooldown: 60, expires_in: 600 }];
   if (path === '/v1/register') {
     if (body.code !== '123456') return bad(400, 'bad_code', '验证码不对或已过期');
