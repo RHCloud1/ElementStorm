@@ -59,7 +59,7 @@ export function settingsPanel(s) {
 
 // 试验玩法（ES-TRIAL-01，只在测试版）：点一行打开 / 关掉，下一局开局生效
 export function trialsPanel(s) {
-  const all = Object.entries(TRIALS).filter(([, t]) => t.ready), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 86, h = 1144;
+  const all = Object.entries(TRIALS).filter(([, t]) => t.ready && !t.inside), tab = s.trialTab || TRIAL_GROUPS[0][0], list = all.filter(([, t]) => t.group === tab), rowH = 86, h = 1144;
   const { layer, cx, top } = dialogFrame(s, h, '试验玩法'), on = Trials.picked();
   layer.add(text(s, cx, top + 100, '还没定下来的新玩法，默认关着。打开后从下一局开始', 21, CSS.uiDim).setOrigin(0.5));
   s.trialRows = {}; // 测试脚本读取
@@ -237,7 +237,7 @@ export function dailyPanel(s) {
 
 // 秘境（ES-REALM-01，试验）：打的是什么、怎么应对、想要哪一件
 export function realmPanel(s, id = 'tide') {
-  const d = REALMS[id], aim = Realm.aim(id), h = 984, { layer, cx, top } = dialogFrame(s, h, `秘 境 · ${d.name}`);
+  const d = REALMS[id], aim = Realm.aim(id), h = 1062, { layer, cx, top } = dialogFrame(s, h, `秘 境 · ${d.name}`);
   d.rows.forEach(([k, v], i) => {
     const y = top + 134 + i * 62;
     if (i % 2 === 0) layer.add(panel(s, 612, 58, 0x182240, 0.9, 12).setStrokeStyle(1, HEX.uiBorder, 0.4).setPosition(cx, y));
@@ -255,7 +255,12 @@ export function realmPanel(s, id = 'tide') {
     s.realmCards[k] = row;
   });
   layer.add(text(s, cx, top + 744, Realm.lend ? `第一次打赢之前，「${LEGENDS[aim].name}」借你用，只在秘境里算\n不耗能量 · 不能复活` : '一局只有一件领域传奇起作用，在「元素核心」里换\n不耗能量 · 不能复活', 21, CSS.uiDim).setAlign('center').setLineSpacing(6).setOrigin(0.5));
-  s.realmGo = goldButton(s, cx, top + 848, 380, 84, '进入秘境', { size: 36 });
+  const chain = Trials.picked().includes('chain'); // 连着选卡（T-173，试验 chain）：只在这里开关
+  s.realmChain = s.add.container(cx, top + 824, [panel(s, 612, 64, 0x182240, 1, 14).setStrokeStyle(2, chain ? 0x8fe6ff : HEX.uiBorder, 1), text(s, -286, 0, `${chain ? '☑' : '☐'} 升级攒几次再一起选`, 25, chain ? '#8fe6ff' : CSS.uiText, true).setOrigin(0, 0.5), text(s, 286, 0, '少停几次，试试顺不顺手', 20, CSS.uiDim).setOrigin(1, 0.5)]);
+  s.realmChain.setSize(612, 64).setInteractive({ useHandCursor: true });
+  tapper(s.realmChain, () => { Trials.toggle('chain'); Sound.play('pick'); s.redrawPanel((q) => realmPanel(q, id)); });
+  layer.add(s.realmChain);
+  s.realmGo = goldButton(s, cx, top + 926, 380, 84, '进入秘境', { size: 36 });
   s.realmGo.setInteractive({ useHandCursor: true });
   tapper(s.realmGo, () => { s.closeSettings(); s.startRealm(id); });
   layer.add(s.realmGo);

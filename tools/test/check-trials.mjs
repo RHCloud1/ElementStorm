@@ -64,7 +64,7 @@ try {
     const { TRIALS, TRIAL_GROUPS } = await import('./src/config/trials.js'), s = window.__ES.scene.getScene('Menu'), tap = (b) => { b.emit('pointerdown'); b.emit('pointerup'); }, seen = [], most = [];
     for (const [id] of TRIAL_GROUPS) { tap(s.trialTabs[id]); seen.push(...Object.keys(s.trialRows)); most.push(Object.keys(s.trialRows).length); }
     const n = Object.keys(s.trialRows).length; tap(s.trialFlip); const on = window.__S.data.trials.length; tap(s.trialFlip); const off = window.__S.data.trials.length; tap(s.trialTabs.feel);
-    return { all: seen.length === new Set(seen).size && seen.length === Object.values(TRIALS).filter((t) => t.ready).length, max: Math.max(...most), flip: [n === on, off].join() };
+    return { all: seen.length === new Set(seen).size && seen.length === Object.values(TRIALS).filter((t) => t.ready && !t.inside).length, max: Math.max(...most), flip: [n === on, off].join() };
   });
   A(R.pages.all && R.pages.max <= 8 && R.pages.flip === 'true,0', `四页 ${JSON.stringify(R.pages)}`);
   // 刚重画过好几次：新建的按钮要到下一帧才接得住点击，机器慢的时候 150 毫秒里可能一帧都没走
