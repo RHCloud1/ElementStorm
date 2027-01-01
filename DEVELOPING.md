@@ -382,7 +382,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `events` 三种地图事件、诅咒宝箱的怪潮（`SIEGE`） | `config/map-events.js`、`systems/map-events.js` | check-map-events |
 | `seal` 刻印 | `config/seals.js`、`systems/seals.js`、`main-actives.js`、`chain.js` | check-seals |
 | `study` 研究奖励 | `config/research.js RESEARCH_GIFTS`、`systems/research.js claim` | check-study-gifts |
-| `quiz` 三道试炼 | `config/quiz.js`、`systems/quiz.js` | check-quiz |
+| `quiz` 九道试炼 | `config/quiz.js`、`systems/quiz.js`（补怪在 `fill()`，计数在 `WATCH` 指的方法里，只旁听技能状态，不改技能） | check-quiz、check-quiz-2（带照提示走位的机器人） |
 | `why` 战后一句话 | `systems/explain.js` | check-quiz |
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
 | `night` 噩梦 3：自选两条规则 | `config/nightmare.js`、`systems/nightmare.js`（`Nightmare` 局外、`NightRun` 局内，`run.oaths`）、`hub-panels.js nightPanel` | check-nightmare |

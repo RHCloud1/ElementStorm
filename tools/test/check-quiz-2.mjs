@@ -9,38 +9,16 @@
  * @owner Claude（主要开发者，直接推 main）
  * @status REVIEW
  * @contract 见文件头
- * @depends systems/quiz.js, config/quiz.js, scenes/hub-panels.quizPanel, tools/test/lib/sandbox.js
+ * @depends systems/quiz.js, config/quiz.js, scenes/hub-panels.quizPanel, tools/test/lib/sandbox.js, tools/test/lib/quiz-bot.js
  * @verify 本文件
  * @evidence pending
  * @completed pending
  */
 import { sandbox } from './lib/sandbox.js';
+import { open, play as walk } from './lib/quiz-bot.js';
 const S = await sandbox(process.argv), { page, A } = S, R = { rule: {}, play: {} };
 const IDS = ['light', 'fire', 'water', 'wind', 'earth', 'poison'];
-const quiz = async (id) => {
-  await S.start([], { quiz: id });
-  await page.waitForFunction((id) => window.T.g.quiz && window.T.g.quiz.id === id, id, { timeout: 8000 });
-};
-// 照提示走位：返回往哪边走
-const play = (id, move) => page.evaluate(({ id, move }) => {
-  const { T } = window, { g, p } = T, q = g.quiz; delete p.takeDamage; g.upgrades.recalcPlayer(); p.hp = p.stats.maxHp;
-  const at = (l) => ({ x: l.reduce((s, e) => s + e.x, 0) / (l.length || 1), y: l.reduce((s, e) => s + e.y, 0) / (l.length || 1) });
-  const go = (x, y, near = 0) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); return d <= near || d < 6 ? { x: 0, y: 0 } : { x: dx / d, y: dy / d }; };
-  const first = (l) => l.reduce((m, e) => (!m || Math.hypot(e.x - p.x, e.y - p.y) < Math.hypot(m.x - p.x, m.y - p.y) ? e : m), null);
-  const away = (e, k) => { const d = e ? Math.hypot(e.x - p.x, e.y - p.y) : 1e9; return d < k ? { x: (p.x - e.x) / (d || 1), y: (p.y - e.y) / (d || 1) } : { x: 0, y: 0 }; };
-  const way = {
-    light: () => { const e = q.tagged('elite')[0]; return !e ? { x: 0, y: 0 } : Math.hypot(e.x - p.x, e.y - p.y) > 240 ? go(e.x, e.y) : away(e, 170); },
-    fire: () => away(first(q.tagged('row')), 130),
-    water: () => { const e = q.tagged('big')[0]; return e ? go(e.x, e.y, 110) : { x: 0, y: 0 }; },
-    wind: () => { const a = at(q.tagged('A')), b = at(q.tagged('B')), d = Math.hypot(a.x - b.x, a.y - b.y) || 1; return go(a.x + ((a.x - b.x) / d) * 170, a.y + ((a.y - b.y) / d) * 170); },
-    earth: () => ({ x: 0, y: 0 }),
-    poison: () => ({ x: Math.cos(q.t * 1.1), y: Math.sin(q.t * 1.1) }),
-  }[id];
-  g.inputCtl.getDirection = () => (move ? way() : { x: 0, y: 0 });
-  for (let i = 0; i < 60 * 62 && !q.done && !g.run.over; i++) T.go(1 / 60);
-  const r = q.done || q.result();
-  return { won: r.won, n: q.n, sec: Math.round(q.t), miss: q.miss, hp: Math.round(p.hp), line: r.line };
-}, { id, move });
+const quiz = (id) => open(S, id), play = (id, move) => walk(S, id, move);
 try {
   // ---- 面板 ----
   await S.start([], { stage: 1, main: 'flame' });

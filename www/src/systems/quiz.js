@@ -67,6 +67,8 @@ export class Quiz {
     const p = this.gs.player, e = this.gs.enemies.spawn(type, p.x + x, p.y + y, 1);
     if (!e) return null;
     e.maxHp = e.hp = hp;
+    e.damage *= this.def.harm || 1; // 这一题的怪打人多疼
+    e.speed *= this.def.pace || 1;  // 走多快
     if (ENEMIES[type].behavior && this.id === 'ice') e.bT = 1e9; // 冰那题的射手只按轮次一起开火
     this.side.set(e.serial, tag);
     return e;
@@ -90,7 +92,7 @@ export class Quiz {
       for (let i = this.count('mob'); i < d.minions; i++) this.put('slime', 380 * Math.cos(i * 2.4 + this.dir), 380 * Math.sin(i * 2.4 + this.dir), 'mob', 120);
       if (!this.count('elite')) {
         const a = -Math.PI / 2 + this.dir++ * 2.1, { player: p, bosses } = this.gs, e = bosses.makeElite('beetle', { x: p.x + 330 * Math.cos(a), y: p.y + 330 * Math.sin(a) }, []);
-        if (e) { e.maxHp = e.hp = 1e6; this.side.set(e.serial, 'elite'); }
+        if (e) { e.maxHp = e.hp = 1e6; e.damage *= d.harm || 1; this.side.set(e.serial, 'elite'); }
       }
     } else if (this.id === 'fire') {
       if (this.count('row')) return;
@@ -98,13 +100,14 @@ export class Quiz {
       for (let i = 0; i < d.row; i++) { const o = (i - (d.row - 1) / 2) * d.gap; this.put('beetle', c * 400 - s * o, s * 400 + c * o, 'row', d.foeHp); }
       this.lit = 0;
     } else if (this.id === 'water') {
-      if (!this.count('big')) this.put('beetle', 0, -260, 'big', 1e6);
+      if (!this.count('big')) { const e = this.put('beetle', 0, -260, 'big', 1e6); if (e) { e.kbResist = d.kb; e.pushN = 0; } }
       for (let i = this.count('mob'); i < d.minions; i++) this.put('slime', 400 * Math.cos(i * 2.4), 400 * Math.sin(i * 2.4), 'mob', 60);
     } else if (this.id === 'wind') {
-      if (this.count('A') >= d.need && this.count('B') >= d.need) return;
+      if (this.count('A') && this.t - this.setAt < d.hold) return; // 两群站着不动，隔一阵换个地方
+      this.setAt = this.t;
       for (const e of [...this.tagged('A'), ...this.tagged('B')]) this.gs.combat.kill(e);
       const a = -Math.PI / 2 + this.dir++ * 2.1;
-      for (const [tag, t, r] of [['A', a - d.apart / 2, d.near], ['B', a + d.apart / 2, d.far]]) for (let i = 0; i < d.side; i++) this.put('slime', r * Math.cos(t) + (i % 3 - 1) * 34, r * Math.sin(t) + (Math.floor(i / 3) - 0.5) * 34, tag, 600);
+      for (const [tag, t, r] of [['A', a - d.apart / 2, d.near], ['B', a + d.apart / 2, d.far]]) for (let i = 0; i < d.side; i++) this.put('slime', r * Math.cos(t) + (i % 3 - 1) * 34, r * Math.sin(t) + (Math.floor(i / 3) - 0.5) * 34, tag, 1e6);
     } else if (this.id === 'earth') {
       for (let i = this.count('rhino'); i < d.foes; i++) { const a = this.dir++ * 2.1, e = this.put('rhino', 390 * Math.cos(a), 390 * Math.sin(a), 'rhino', 1e6); if (e) e.bT = 0.8 + (i % 3) * 1.2; }
     } else if (this.id === 'poison') {
