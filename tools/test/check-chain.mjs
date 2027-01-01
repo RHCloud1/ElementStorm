@@ -16,7 +16,7 @@ const S = await sandbox(process.argv), { page, A } = S, R = {};
 const begin = async (on) => { await S.start(on ? ['realm', 'chain'] : ['realm'], { main: 'laser', realm: 'tide', seed: 9 }); await page.evaluate(() => { window.T.still(); window.T.g.storm.choose = () => { window.T.g.storm.due = false; }; }); };
 // 照同一条经验打 sec 秒：每 0.5 秒给一份，第 90 秒一下子给够好几级。popup：每隔几秒冒一次别的弹窗（遗物、事件、领域、暂停都会走到 resume 这一步）
 const feed = (o) => page.evaluate(({ sec, popup = 0, near = false }) => {
-  const { T } = window, { g, p, u } = T, X = g.xp, out = { lv: [], picked: 0, pops: 0, worst: 0, max: 0, bad: 0, boss: null }; let from = null, t = 0;
+  const { T } = window, { g, p, u } = T, X = g.xp, out = { lv: [], picked: 0, pops: 0, worst: 0, max: 0, bad: 0, boss: null }; let from = null, t = 0; g.xp.drop = () => {}; // 新学的技能会打死怪，掉的经验不算，只看喂进去的这一条
   g.openLevelUp = () => {
     const n = X.batch ? X.pending : 1; out.pops++;
     for (let i = 0; i < n && X.pending > 0; i++) { const c = u.choices(3).find((x) => x.kind === 'weapon' || x.kind === 'passive') || { kind: 'heal', id: 'heal' }; if (c.kind !== 'heal') u.apply(c); X.pending--; out.picked++; p.stats.xpMul = 1; }
@@ -50,7 +50,7 @@ try {
     g.enemies.releaseAll(); g.run.level = 9; X.pending = 0; X.since = 6.95; X.add(g.run.xpNext - g.run.xp); o.up = X.pending; step(); o.before = opened; for (let i = 0; i < 5; i++) step(); o.after = opened; // 差一点到 7 秒时升级：不抢先，也不从头等
     const lv = g.run.level; X.since = 3; X.add(2000); o.burst = [X.pending, g.run.level - lv].join(); step(); o.hold = opened; for (let i = 0; i < 4.2 * 60; i++) step(); o.burstOpen = [opened, X.pending].join(); return o;
   });
-  A(R.edge.up === 1 && R.edge.before === 0 && R.edge.after === 1 && R.edge.hold === 1 && R.edge.burstOpen === '2,0' && R.edge.burst.split(',')[0] === R.edge.burst.split(',')[1] && +R.edge.burst[0] >= 2, `临界和同帧多级 ${JSON.stringify(R.edge)}`);
+  A(R.edge.up === 1 && R.edge.before === 0 && R.edge.after === 1 && R.edge.hold === 1 && R.edge.burstOpen === '2,0' && R.edge.burst.split(',')[0] === R.edge.burst.split(',')[1] && parseInt(R.edge.burst) >= 2, `临界和同帧多级 ${JSON.stringify(R.edge)}`);
   // ---- 一层里选：选出满级以后下一张就有融合；放逐不花次数、不再出现 ----
   await begin(true);
   R.fuse = await page.evaluate(() => {
