@@ -135,12 +135,26 @@ async function start(o) {
     ev.pick(c);
   };
   // 主线元素领域（T-156）：主领域选第一种学过的，共鸣优先别的元素，终阶 o.trait（默认逆转 / 再临）；释放方式不动（智能）
+  if (gs.storm && gs.storm.domain && o.debut === false) gs.storm.d.debut = false; // 首关提前（T-164）关掉，用来前后对照
   if (gs.storm && gs.storm.domain) gs.storm.choose = () => {
     const S = gs.storm, d = S.d, k = S.phase;
     if (k === 0) d.main = d.known[0]; else if (k === 1) d.sub = (o.pure ? null : d.known.find((el) => el !== d.main)) || d.main; else if (k === 2) d.trait = o.trait || 'echo';
     S.due = S.settings = false; S.timer = 0; gs.xp.since = 0;
     pop('event', { id: 'domain', pick: [d.main, d.sub, d.trait][k] });
+    mark('domainPick');
   };
+  // 第一次：选到主领域、能量充满、真的展开、展开以后真的打到怪；之后只数次数
+  if (gs.storm && gs.storm.domain) {
+    const S = gs.storm, up = S.update.bind(S), go = S.launch.bind(S);
+    R.domain = { opens: [], press: [] };
+    S.update = (dt) => { up(dt); if (S.charge >= 100) mark('domainFull'); if (run.time > 40 && run.time < 70 && R.frames % 15 === 0) R.domain.press.push(+S.pressure.toFixed(2)); };
+    S.launch = (el, sub, dur, first, restore) => {
+      if (first && !restore) { R.domain.opens.push(+run.time.toFixed(1)); mark('domainOpen'); }
+      go(el, sub, dur, first, restore);
+      const src = S.act && S.act.src, hit = src && src.hit;
+      if (hit) src.hit = (...a) => { mark('domainHit'); return hit(...a); };
+    };
+  }
   // 风把状态带给原来没有的怪几次（T-128：研究经验按伤害算，风的功劳看不见，这里单独数）
   let carried = 0;
   { const st = gs.combat.status, real = st.carryTo.bind(st); st.carryTo = (e, c) => { const had = st.isCarried(e, c.kind); real(e, c); if (!had && st.isCarried(e, c.kind)) carried++; }; }
@@ -279,7 +293,7 @@ async function start(o) {
     };
     if (o.record === false) return base;
     return {
-      ...base, first: R.first, last: R.last, pops: R.pops, marks: R.marks, resonance: { ...gs.resonance.points },
+      ...base, domain: R.domain, first: R.first, last: R.last, pops: R.pops, marks: R.marks, resonance: { ...gs.resonance.points },
       hurt: Object.entries(R.hurtBy).map(([who, h]) => ({ who, n: h.n, hp: Math.round(h.hp), first: h.first })).sort((x, y) => y.hp - x.hp),
       damage: L.rows.slice(0, 14).map((r) => ({ name: r.name, eff: r.eff, share: +r.share.toFixed(3), kills: r.kills })), perMin: L.perMin,
       reactions: R.reactAt, stats: { ...R.stats, work: { byEl: Object.fromEntries(Object.entries(gs.combat.ledger.byEl).map(([k, v]) => [k, Math.round(v)])), blocked: gs.shotsBlocked || 0, cuts: (gs.behaviors.stats && gs.behaviors.stats.dashCut) || 0, carried }, points: gs.potions.n, drunk: gs.potions.used, bosses: run.bossKills },

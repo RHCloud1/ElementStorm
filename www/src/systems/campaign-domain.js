@@ -6,9 +6,13 @@ import {PRIMARY,primaryTick,primaryEnd} from './domain-rules.js';
 import {MODS,modTick} from './domain-mods.js';
 import {celestial} from './storm-celestial.js';
 import {spectrum} from './storm-spectrum.js';
+import {Save} from './save.js';
 const modes=['智能','手动','自动'];
 const names={fire:'火',water:'水',wind:'风',thunder:'电',ice:'冰',poison:'毒',void:'暗',light:'光',earth:'土'};
 const flavor={fire:'连环引爆',water:'潮汐推敌',ice:'冻结围攻',thunder:'雷网清场',poison:'毒潭蔓延',void:'吸聚坍缩',earth:'震地断冲',wind:'气流分敌',light:'集火强敌'};
+// 首关第一次（T-164）：第一关还没通过时，这一局第一次展开来得早一点，让新玩家见得到。附近有怪时每秒充 rate（约 45 秒满），
+// 智能释放时 press 就算受压（平时 .62 = 被围紧），身边没怪照样等。手动、自动两档不变；展开过一次就回到平常的规则。数值 REVIEW
+export const DEBUT={rate:2.1,press:.3};
 const clamp=v=>Math.max(0,Math.min(1,v));
 export class CampaignDomain extends Storm{
   constructor(gs){
@@ -16,6 +20,7 @@ export class CampaignDomain extends Storm{
     if(!this.on){this.on=true;this.art=new StormArt(gs);this.listen()}
     this.state='charge';this.domain=true;this.pressure=0;this.timer=0;this.high=0;
     this.d={main:null,sub:null,trait:null,mode:0,known:[],lastElite:0,seen:0};
+    this.d.debut=gs.stageN===1&&!gs.resumeSnap&&!Save.best(1)?.cleared; // 进快照：续局接着算
     this.times=[.15,.45,.70].map(k=>Math.round(gs.stage.duration*k));
     this.oldKills=gs.run.kills;this.oldReacts=0;
     gs.combat.onKill(e=>{if(e.elite&&!e.extra)this.d.lastElite=gs.run.time});
@@ -51,7 +56,8 @@ export class CampaignDomain extends Storm{
       if(s.life>0&&(s.x-p.x)**2+(s.y-p.y)**2<210**2)shots++;
     const hurt=clamp((.45-p.hp/p.stats.maxHp)/.3);
     this.pressure=clamp((threat+Math.min(6,shots)*1.2)/16+(mask===15?.2:0)+(elite?.34:0)+(boss?.72:0)+(threat||shots?hurt*.28:0));
-    this.high=this.pressure>=.62?this.high+.2:0;
+    this.near=threat>0;
+    this.high=this.pressure>=(d.debut?DEBUT.press:.62)?this.high+.2:0;
     const reacts=Object.values(g.combat.ledger.reactions).reduce((n,v)=>n+(Number(v)||0),0);
     if(!this.act&&!this.echoWait){
       const extra=Math.max(0,g.run.kills-this.oldKills)*.032+Math.max(0,reacts-this.oldReacts)*.045;
@@ -78,7 +84,7 @@ export class CampaignDomain extends Storm{
       if(!this.echoWait)this.launch(d.main,d.sub,8,false);
       return
     }
-    this.charge=Math.min(100,this.charge+dt*(1.08+.87*this.pressure));
+    this.charge=Math.min(100,this.charge+dt*Math.max(1.08+.87*this.pressure,d.debut&&this.near?DEBUT.rate:0));
     if(!d.main||this.charge<100||this.due)return;
     if(this.cast||d.mode===2||(d.mode===0&&this.high>=.6)){
       this.cast=false;
@@ -88,6 +94,7 @@ export class CampaignDomain extends Storm{
   launch(el,sub,dur,first,restore){
     const g=this.gs,tier=sub?this.d.trait?8:7:4;
     this.charge=0;
+    if(!restore)this.d.debut=false;
     this.begin({el,tier,lv:tier===8?2:tier===7?1:0,dur,lock:restore?.lock??this.strength(tier)},restore?.left);
     const a=this.act;
     a.sub=sub;a.first=first;a.dur=dur;a.left=restore?.left??dur;
