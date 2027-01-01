@@ -430,6 +430,13 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 结算里的核心早就入账了，弹窗只是拿出来看；`won.shown` 保证同一次结算只弹一次（通关后接着打无尽会再开一次结算页）。
 - 要拿数字和真实一局对：`check-loot` 先记下 `plan().rows`，换上，再开一局比 `Runes.live / dmgOf`。
 
+### 6.22 秘境和领域传奇（试验 `realm`，分支 `feat/tide-temple`）
+
+- 数值 `config/realms.js`（REALMS 一张图一项，LEGENDS 领域传奇），规则 `systems/realm.js`：`Realm` 管目标、进度、掉落，`RealmRun` 管两边来怪、精英、首领退潮。测试 `check-realm.mjs`；机器人整局 `record-run` 加 `@realm=tide@legend=hourglass`。
+- `gs.realm` = 现在打的是哪张秘境。它和每日挑战一样不耗能量、不写主线成绩、不能复活、没有随机事件，新写「主线才有」的规则时把它一起排除。
+- 传奇刻在核心上（`r.d`），和刻印占同一个位置。开局写进 `run.legend`（进快照），`campaign-domain.js` 只看它。
+- 掉什么开局就定（`run.realm` 的 u / v / w，进快照），按局号只发一次。
+
 ### 6.21 九系猎场第一批（试验 `foes`，分支 `feat/foe-families`）
 
 - 怪在 `config/enemies.js`（flea / rhino / skate，带 `trial: 'foes'`，没打开时图鉴里不列），什么时候来、来几只在 `config/foes.js`，动作、排队、姿势在 `systems/foes.js`（ES-FOE-01），测试 `check-foes.mjs`，九种元素对照 `measure-foes.mjs`（不在全套里）。
