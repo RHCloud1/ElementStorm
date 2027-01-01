@@ -34,7 +34,7 @@ try {
     R.grid[main] = await page.evaluate(async ({ main, SKILL }) => {
       const { T } = window, { g } = T, a = g.actives, { Regalia } = await import('./src/systems/regalia.js'), bad = [];
       if (!g.run.regalia || !g.storm.domain || !g.foes.on) bad.push('三个试验没有都打开');
-      g.foes.t = 1e9; g.weapons.mainInst.level = 5;
+      g.weapons.mainInst.level = 5;
       for (const el of Object.keys(SKILL)) {
         g.run.regalia = Regalia.live = el; g.setRules(2); a.cd = 0;
         const mobs = T.pack(), act = T.cast(main, el), fired = a.trigger(), pushed = a.stats.pushed;
@@ -59,7 +59,7 @@ try {
     await page.evaluate(async (el) => { const { Save } = await import('./src/systems/save.js'), { Regalia } = await import('./src/systems/regalia.js'); Save.data.gold = 1e6; Save.data.regalia = { own: ['light', 'void', 'wind', 'ice', 'thunder'], by: {} }; Regalia.wear('wanderer', el); }, worn);
     await begin(ALL, { stage: 1, main: SKILL[main], character: 'wanderer' });
     Object.assign(o, await page.evaluate(({ main, sub, fuse }) => {
-      const { T } = window, { g, p } = T, r = { worn: g.run.regalia }; g.foes.t = 1e9; g.weapons.mainInst.level = 5;
+      const { T } = window, { g, p } = T, r = { worn: g.run.regalia }; g.weapons.mainInst.level = 5;
       if (fuse) { T.learn(fuse, 5); r.fuse = T.fuse(`${main}+${fuse}`) || T.fuse(`${fuse}+${main}`); T.still(); }
       const mobs = T.pack(); r.open = !!T.cast(main, sub, sub === main ? 'echo' : 'long'); g.actives.cd = 0; r.press = g.actives.trigger(); T.go(3); r.hit = mobs.some((e) => e.hp < 1e6); r.bad = T.bad(mobs); return r;
     }, { main, sub, fuse }));
@@ -70,7 +70,7 @@ try {
     await page.waitForFunction(() => window.T.g.sys.isActive(), null, { timeout: 15000, polling: 50 });
     Object.assign(o, await page.evaluate(() => {
       const { T } = window, { g, p } = T, r = {}; g.scene.pause(); p.invuln = 1e9; r.keep = g.run.regalia; g.actives.cd = 0; const mobs = T.pack(); r.again = g.actives.trigger(); T.go(1); r.badUp = T.bad(mobs);
-      g.enemies.releaseAll(); const n = g.foes.stats.groups.length; g.foes.t = g.run.time + 0.1; T.go(3); r.come = g.foes.stats.groups.length === n + 1; g.foes.t = 1e9; return r;
+      g.enemies.releaseAll(); const n = g.foes.stats.groups.length; g.run.time = g.foes.t; T.go(3); r.come = g.foes.stats.groups.length === n + 1; return r; // 下一批按局内时间来，拨到那一刻
     }));
     if (name === '光配风' || name === '日蚀') { await page.evaluate(({ main, sub }) => { const { T } = window; T.pack(); T.cast(main, sub, 'long'); T.g.actives.cd = 0; T.g.actives.trigger(); T.go(2.2); }, { main, sub }); await S.shot(name === '日蚀' ? 'mix-eclipse' : 'mix-light-wind', 300); }
     // 领域开到一半退出再续：三样都接得上，这时候把开关全关掉也不影响
