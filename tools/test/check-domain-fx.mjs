@@ -1,0 +1,39 @@
+// 低特效档的领域背景画布长宽各减半（T-180，ES-STORM-ART-02.l）：高、中两档照旧；打到一半换画质、来回切、退出续局、离开这一局，纹理不多建、不漏删，画面大小和位置不变，战斗和界面不受影响
+// 用法（CI：tools/test/ci.sh）：node check-domain-fx.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
+/**
+ * @module M07
+ * @feature ES-STORM-ART-02.l
+ * @owner Claude
+ * @status REVIEW
+ * @contract 只读游戏，不改代码
+ * @depends systems/storm-celestial.js, systems/settings.js, systems/campaign-domain.js
+ * @verify 本文件
+ * @evidence pending
+ * @completed pending
+ */
+import { sandbox } from './lib/sandbox.js';
+const S = await sandbox(process.argv), { page, A } = S, R = {};
+// 开一个火领域，按顺序换画质，每换一次推几步、画一次，记下用的是哪张画布、多大、盖在哪
+const run = (list) => page.evaluate(async (list) => {
+  const { Settings } = await import('./src/systems/settings.js'), { Rng } = await import('./src/core/rng.js'), { T } = window, { g, p } = T, D = g.storm, game = window.__ES, out = [];
+  if (!D.act) { T.still(); if (T.enc) T.enc.update = () => {}; p.invuln = 1e9; for (let i = 0; i < 12; i++) T.mob(Math.cos(i) * 160, Math.sin(i) * 200); Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; }
+  const keys = () => Object.keys(game.textures.list).filter((k) => k.startsWith('storm-celestial')).sort();
+  for (const fx of list) {
+    Settings.setFx(fx); T.go(0.5); g.sys.events.emit('postupdate');
+    const on = []; for (const [k, l] of D.art?.layers || g.elementArt.layers) if (k.startsWith('storm-celestial')) l.sprites.slice(0, l.used).forEach((s) => on.push({ k, w: Math.round(s.displayWidth), h: Math.round(s.displayHeight), dx: Math.round(s.x - g.cameras.main.worldView.centerX), dy: Math.round(s.y - g.cameras.main.worldView.centerY) }));
+    const c = on[0] && game.textures.get(on[0].k).getSourceImage(), px = c ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : []; let ink = 0; for (let i = 3; i < px.length; i += 400) if (px[i] > 8) ink++;
+    out.push({ fx, act: D.act && D.act.el, on, size: c && [c.width, c.height].join('x'), ink: px.length ? Math.round(ink / (px.length / 400) * 100) : 0, keys: keys() });
+  }
+  Settings.setFx('high'); return { out, rng: Rng.state(), hp: p.hp, t: +g.run.time.toFixed(2) };
+}, list);
+try {
+  const start = () => S.start(['domain'], { stage: 3, main: 'flame', seed: 7 });
+  await start(); const a = R.swap = await run(['high', 'mid', 'low', 'high', 'low', 'low', 'high']);
+  for (const o of a.out) { const low = o.fx === 'low'; A(o.act === 'fire' && o.on.length === 1 && o.size === (low ? '380x660' : '760x1320') && o.on[0].w === 760 && o.on[0].h === 1320 && o.on[0].dx === 0 && o.on[0].dy === 0 && o.ink > 2, `${o.fx} ${JSON.stringify(o)}`); }
+  A(a.out[1].keys.length === 1 && a.out.at(-1).keys.length === 2, `没切过低档只有一张，来回切也只有两张 ${JSON.stringify(a.out.map((o) => o.keys))}`);
+  await start(); const b = R.high = await run(Array(7).fill('high')); A(a.rng === b.rng && a.hp === b.hp && a.t === b.t, `换画质不影响战斗 ${JSON.stringify([a.rng, b.rng, a.hp, b.hp, a.t, b.t])}`);
+  await start(); const snap = await page.evaluate(async () => { const { T } = window, D = T.g.storm; Object.assign(D.d, { main: 'fire', sub: 'fire', trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100; T.still(); for (let i = 0; i < 6; i++) T.mob(Math.cos(i) * 160, Math.sin(i) * 200); T.go(0.6); return T.snap(); });
+  await S.start(['domain'], { resume: snap }); const left = await page.evaluate(() => Object.keys(window.__ES.textures.list).filter((k) => k.startsWith('storm-celestial')));
+  R.back = await run(['low', 'high']); A(!left.length && R.back.out[0].size === '380x660' && R.back.out[0].on.length === 1 && R.back.out[1].size === '760x1320', `离开以后删干净，续局照样能切 ${JSON.stringify([left, R.back.out])}`);
+} catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
+await S.finish(R);
