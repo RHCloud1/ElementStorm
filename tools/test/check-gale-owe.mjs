@@ -15,14 +15,14 @@ import { sandbox } from './lib/sandbox.js';
 const S = await sandbox(process.argv), { page, A } = S, R = {};
 // 60 秒放出几个、场上最多几个。form：null 满级 / 'long' 长风 / 'thunder+wind' 融合（数保留的那份）
 const count = async (form, owe, cd, fps = 60) => {
-  await S.start([], { stage: 1, main: 'tornado', seed: 3 });
+  await S.start([], { stage: 1, main: form && form !== 'long' ? 'chain' : 'tornado', seed: 3 });
   return page.evaluate(([form, owe, cd, fps]) => {
     const { T } = window, { g, p, w, u } = T, m = w.mainInst; if (T.enc) T.enc.update = () => {}; g.xp.drop = () => {}; g.coins.drop = () => {}; g.onDiscover = () => {}; g.firstTips.enabled = false; g.combat.showNumber = () => {};
-    m.level = 5; if (form === 'long') u.apply(u.candidates().find((c) => c.kind === 'spec' && c.id === 'tornado')); else if (form) { T.learn(form.split('+')[0]); T.fuse(form); }
-    p.stats.critChance = 0; p.stats.cooldownMul = cd; p.invuln = 1e9; T.Rng.seed(77); const x = form && form !== 'long' ? m.gale : m; if (!x || !x.pool) return { n: -1 };
+    m.level = 5; if (form === 'long') u.apply(u.candidates().find((c) => c.kind === 'spec' && c.id === 'tornado')); else if (form) { T.learn('wind'); T.fuse(form); g.step(0, 1000 / fps); } // 主角是别的元素时，融合后才另外保留一份普通旋风
+    p.stats.critChance = 0; p.stats.cooldownMul = cd; p.invuln = 1e9; T.Rng.seed(77); const x = form && form !== 'long' ? [...w.owned.values()].map((i) => i.gale).find(Boolean) : m; if (!x || !x.pool) return { n: -1 };
     x.def = { ...x.def, owe }; let n = 0, top = 0; const f = x.spawn.bind(x); x.spawn = (...a) => { n++; return f(...a); };
     const mobs = []; for (let i = 0; i < 24; i++) { const a = i * 2.399, d = 80 + (i * 53) % 300; mobs.push(T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 })); }
-    for (let i = 0; i < 60 * fps; i++) { g.snapT = 1e9; p.hp = p.stats.maxHp; for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, 1000 / fps); top = Math.max(top, x.pool.size); }
+    for (let i = 0; i < 60 * fps; i++) { g.snapT = 1e9; p.stats.cooldownMul = cd; p.hp = p.stats.maxHp; for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, 1000 / fps); top = Math.max(top, x.pool.size); }
     return { n, top, long: m.mod('gustExtend', 0) };
   }, [form, owe, cd, fps]);
 };
