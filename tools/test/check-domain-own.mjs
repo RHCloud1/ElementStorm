@@ -2,11 +2,11 @@
 // 用法（CI：tools/test/ci.sh）：node check-domain-own.mjs [url] [outDir]
 /**
  * @module M06
- * @feature ES-DOMAIN-CAMPAIGN.t2
+ * @feature ES-DOMAIN-02.t2
  * @owner Claude
  * @status REVIEW
  * @contract 只读游戏，不改代码
- * @depends M06/ES-DOMAIN-CAMPAIGN, tools/test/lib/sandbox.js
+ * @depends M06/ES-DOMAIN-02, tools/test/lib/sandbox.js
  * @verify tools/test/check-domain-own.mjs
  * @evidence pending
  * @completed pending
