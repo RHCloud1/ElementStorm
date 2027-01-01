@@ -24,6 +24,7 @@ import { stageAt } from '../config/stages.js';
 import { Energy } from './energy.js';
 import { Hunt, hardOf } from './hunt.js';
 import { Runes } from './runes.js';
+import { Regalia } from './regalia.js';
 import { Save } from './save.js';
 import { Seals } from './seals.js';
 import { Trials } from './trials.js';
@@ -99,7 +100,7 @@ export function planLines(p, { rows = true, seals = {} } = {}) {
   else if (p.gone.length) list.push({ text: `换完就没有了：${p.gone.map(k).join('、')}`, tone: 'bad' });
   for (const x of p.idle) list.push({ text: `${k(x)}写着 ${lineNum(x.key, x.want)}，${x.why}`, tone: 'dim' });
   for (const el of p.sealOut) list.push({ text: `刻印「${seals[el] ? seals[el].name : name(el)}」会一起换下`, tone: 'bad' });
-  for (const el of p.sealIn) list.push({ text: `带上刻印「${seals[el] ? seals[el].name : name(el)}」${Runes.hero === el ? '' : `，要${name(el)}当主角才起作用`}`, tone: Runes.hero === el ? 'gold' : 'dim' });
+  for (const el of p.sealIn) list.push({ text: `带上刻印「${seals[el] ? seals[el].name : name(el)}」${Runes.button === el ? '' : `，要${name(el)}${Regalia.on ? '圣器' : '当主角'}才起作用`}`, tone: Runes.button === el ? 'gold' : 'dim' });
   for (const x of p.later) list.push({ text: `${x.keys.map((key) => lineKind(x.el, key)).join('、')}：这一局学会${name(x.el)}以后才算`, tone: 'dim' });
   return list;
 }

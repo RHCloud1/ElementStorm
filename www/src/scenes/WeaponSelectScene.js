@@ -10,6 +10,7 @@ import { MAIN_WEAPONS, isMainUnlocked, unlockText, equippedMain } from '../confi
 import { MAIN_ACTIVES } from '../config/actives.js';
 import { RUN_CAPS } from '../config/upgrades.js';
 import { Save } from '../systems/save.js';
+import { Regalia } from '../systems/regalia.js';
 import { Sound } from '../systems/sound.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 import { panel } from './StormTitle.js';
@@ -33,7 +34,7 @@ export class WeaponSelectScene extends Phaser.Scene {
     pageHeader(this);
     backButton(this, () => { if (!this.picked) this.scene.start('Menu'); });
     goldTitle(this, cx, 138, '起 始 元 素', 46);
-    this.add.text(cx, 206, `主角元素开局就有，还自带一个主动按钮，越升级越强\n满级后可以融合，也可以觉醒；一局再学 ${RUN_CAPS.stage.elements} 个别的元素`, {
+    this.add.text(cx, 206, `${Regalia.on ? '起始元素开局就有；主动按钮由圣器决定，这里升级它也变强' : '主角元素开局就有，还自带一个主动按钮，越升级越强'}\n满级后可以融合，也可以觉醒；一局再学 ${RUN_CAPS.stage.elements} 个别的元素`, {
       fontFamily: FONT, fontSize: '20px', color: '#aebbd4', align: 'center', lineSpacing: 6,
     }).setOrigin(0.5);
     // 和技能有关的另外两页也从这里进，返回回到这一页
@@ -44,6 +45,8 @@ export class WeaponSelectScene extends Phaser.Scene {
     };
     this.studyLink = link(GAME_WIDTH - 18, '元素研修', 'Study');
     this.specLink = link(this.studyLink.x - this.studyLink.width - 14, '觉醒预选', 'SpecPref');
+
+    if (Regalia.on) this.regaliaLink = link(this.specLink.x - this.specLink.width - 14, '圣器', 'Regalia');
 
     const equipped = equippedMain(Save);
     const top = 252;
@@ -71,7 +74,7 @@ export class WeaponSelectScene extends Phaser.Scene {
     parts.push(this.add.text(left + 110, 8, m.tag, {
       fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: open ? readable(el.color) : CSS.uiDim,
     }).setOrigin(0, 0.5));
-    const sub = open ? `主动「${MAIN_ACTIVES[m.id].name}」：${MAIN_ACTIVES[m.id].line}` : unlockText(m);
+    const sub = open ? `${Regalia.on ? '同系圣器 · ' : ''}主动「${MAIN_ACTIVES[m.id].name}」：${MAIN_ACTIVES[m.id].line}` : unlockText(m);
     parts.push(this.add.text(left + 110, 36, sub, {
       fontFamily: FONT, fontSize: '19px', fontStyle: open ? 'normal' : 'bold', color: open ? '#aebbd4' : CSS.uiAccent,
     }).setOrigin(0, 0.5));

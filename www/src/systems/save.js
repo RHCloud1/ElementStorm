@@ -44,6 +44,7 @@ function fresh() {
     feats: {},            // 角色履历（ES-CHAR-03，systems/feats.js）：{ 角色: { n, runs, wins, maps, deep, solo, entry, side } }；旧档没有 = 都没练过
     quiz: {},             // 试炼题最快用时（ES-QUIZ-01）
     builds: [],           // 收藏的构筑（ES-BOOK-01，systems/book.js）；旧档没有 = 一套都没有
+    regalia: { own: [], by: {} }, // 圣器（ES-REGALIA-01，systems/regalia.js）：own 收藏（元素），by { 角色: 选的那件 }；旧档没有 = 按已解锁的起始元素补发
     trials: [],           // 设置里打开的试验玩法（ES-TRIAL-01，config/trials.js）；旧档没有 = 全关
     trialsBefore: null,   // 换成快捷配置以前自己调的那套（T-132）；没有 = null
     // characters：已拥有的出售角色 id（漫游者免费不记）

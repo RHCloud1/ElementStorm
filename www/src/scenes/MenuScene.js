@@ -9,6 +9,8 @@ import { ENERGY } from '../config/energy.js';
 import { calamityOf } from '../config/calamity.js';
 import { dropsOf } from '../config/farm.js';
 import { stageAt } from '../config/stages.js';
+import { REGALIA } from '../config/regalia.js';
+import { Regalia } from '../systems/regalia.js';
 import { equippedMain } from '../config/mains.js';
 import { Save } from '../systems/save.js';
 import { Energy } from '../systems/energy.js';
@@ -48,7 +50,7 @@ export class MenuScene extends Phaser.Scene {
     this.view = view === 'stages' ? 'stages' : 'home';
     // 场景重开会复用实例：上一次的弹窗 / 按钮引用全部清掉
     this.settingsLayer = this.energyDialog = this.confirmLayer = this.settingsRow = null;
-    this.calBtn = this.dailyBtn = this.homeGroups = this.stageBox = this.actionBox = this.toastT = null;
+    this.calBtn = this.dailyBtn = this.homeGroups = this.stageBox = this.actionBox = this.toastT = this.newRegalia = null;
     this.picked = this.still = this.nightOk = false;
     this.cards = [];
     this.pageDir = 0;
@@ -86,6 +88,9 @@ export class MenuScene extends Phaser.Scene {
     this.showNote();
     const gifts = Research.claim(); // 研究奖励（T-128，试验）：等级早就到了的补发一次
     if (gifts.length) toast(this, `研究奖励：${gifts.slice(0, 2).map((g) => g.text).join('、')}${gifts.length > 2 ? ` 等 ${gifts.length} 项` : ''}（图鉴 · 研究）`);
+    const relics = this.newRegalia || []; // 圣器（ES-REGALIA-01 试验）：画主界面时刚补发的
+    this.newRegalia = null;
+    if (relics.length && !gifts.length) toast(this, relics.length > 2 ? `圣器到了 ${relics.length} 件，出战按钮上面可以换` : `得到圣器：${relics.map((el) => REGALIA[el].name).join('、')}`);
     if (!quiet) AccountPanel.arrive();
     Cloud.arrive();
   }

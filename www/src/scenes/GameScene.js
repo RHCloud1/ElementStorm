@@ -63,6 +63,7 @@ import { WEEKLY } from '../config/weekly.js';
 import { studyFair } from '../config/study.js';
 import { INTEL, TIDE, applyIntel, applyTide, intelFor } from '../config/intel.js';
 import { MAIN_RULES } from '../config/actives.js';
+import { Regalia } from '../systems/regalia.js';
 import { Book } from '../systems/book.js';
 import { Trials } from '../systems/trials.js';
 import { Clarity } from '../systems/clarity.js';
@@ -182,6 +183,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = new EnemyManager(this, this.player, this.grid);
     this.spawner = new Spawner(this, this.enemies, this.player);
     this.run.runes = Runes.begin(this.resumeSnap ? this.resumeSnap.run.runes : this.quizArg || (this.daily && this.daily.week) ? [] : Runes.equipped(), Trials.on(this.run, 'seal')); // 元素核心（ES-RUNE-01）：战斗里的特性倍数开局读一次，要在 Combat 之前
+    this.run.regalia = Regalia.begin(this.resumeSnap, Trials.on(this.run, 'regalia'), this.charArg || equippedChar(Save), this.mainWeapon); // 圣器（ES-REGALIA-01 试验）：开局时带的那件，决定主动按钮
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
@@ -315,7 +317,7 @@ export class GameScene extends Phaser.Scene {
   // 1 = 12-24 以前开的局（起始两档觉醒、专精另算、没有主角按钮），2 = 主角按钮 + 觉醒合并（ES-MAIN-01）。续局按开局时的规则打完
   setRules(n) {
     this.run.rules = n;
-    this.actives.setMain(n >= 2 && !this.trainArg ? this.mainWeapon : null); // 训练场在技能面板里挑按钮
+    this.actives.setMain(n >= 2 && !this.trainArg ? Regalia.skill(this.run, this.mainWeapon) : null); // 训练场在技能面板里挑按钮
   }
 
   // 每帧：逻辑（step）+ 性能记录（ES-PERF-03）

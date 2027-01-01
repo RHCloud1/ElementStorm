@@ -21,6 +21,7 @@
  * @evidence pending
  * @completed pending
  */
+import { REGALIA } from '../config/regalia.js';
 import { Save } from './save.js';
 import { TIER_EVERY } from '../config/endless.js';
 
@@ -28,7 +29,7 @@ const MAIN_DELAY = 6;      // 开局几秒后提示主角按钮：等第一批�
 const ENDLESS_DELAY = 4.5; // 开场横幅约 4 秒，之后再提示
 
 export const FIRST_TIPS = {
-  main: (gs) => `主角技能自带主动按钮「${gs.actives.main.name}」\n右下角亮着就能按，越升级越强`,
+  main: (gs) => (gs.run.regalia ? `圣器「${REGALIA[gs.run.regalia].name}」给的主动按钮「${gs.actives.main.name}」\n右下角亮着就能按，起始技能越升级它越强` : `主角技能自带主动按钮「${gs.actives.main.name}」\n右下角亮着就能按，越升级越强`),
   slots: () => '技能栏已满\n按配方融合满级技能，腾出一格',
   elements: (gs) => `这一局的新元素学满了\n${gs.upgrades.capMore().todo}`,
   spec: (gs) => `满级技能可以融合，也可以觉醒\n本局最多觉醒 ${gs.upgrades.capStatus().specs[1]} 个，选定后不可换`,

@@ -3,6 +3,7 @@ import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/game.js';
 import { BootScene } from './scenes/BootScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { WeaponSelectScene } from './scenes/WeaponSelectScene.js';
+import { RegaliaScene } from './scenes/RegaliaScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { DebugScene } from './scenes/DebugScene.js';
@@ -40,7 +41,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
   // 数组顺序 = 绘制顺序（后面的盖在前面上）
-  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene, ShopScene, RuneScene, HallScene],
+  scene: [BootScene, MenuScene, WeaponSelectScene, GameScene, HudScene, LevelUpScene, GameOverScene, PauseScene, DebugScene, LabScene, CodexScene, TalentScene, CharacterSelectScene, ActiveTipScene, SpecPrefScene, StudyScene, ShopScene, RuneScene, HallScene, RegaliaScene],
 });
 
 // 调试/自动化测试用：浏览器控制台可通过 window.__ES 访问游戏实例
@@ -81,7 +82,7 @@ Cloud.onGranted = (n) => {
 Cloud.start();
 
 // 局外各页之间换页：从夜色淡进来，不是硬切。同一页重画（换角色、招募）不淡；低特效不做。
-const HUB = ['Menu', 'WeaponSelect', 'CharacterSelect', 'Talent', 'Codex', 'SpecPref', 'Study', 'Shop', 'Rune'];
+const HUB = ['Menu', 'WeaponSelect', 'CharacterSelect', 'Talent', 'Codex', 'SpecPref', 'Study', 'Shop', 'Rune', 'Regalia'];
 game.events.once(Phaser.Core.Events.READY, () => {
   let last = '';
   for (const k of [...HUB, 'Game']) {
@@ -120,7 +121,7 @@ window.__esBack = () => {
     if (s.panel) s.closeBuy(); else s.scene.start('Menu');
     return true;
   }
-  for (const k of ['Study', 'Rune']) if (on(k)) { sm.getScene(k).back(); return true; }
+  for (const k of ['Study', 'Rune', 'Regalia']) if (on(k)) { sm.getScene(k).back(); return true; }
   if (on('SpecPref')) { const s = sm.getScene('SpecPref'); s.scene.start(s.from); return true; }
   if (on('Codex') && sm.getScene('Codex').whereBox) { sm.getScene('Codex').whereBox.close(); return true; } // 去哪刷（ES-LOOT-01）
   for (const k of ['Codex', 'Talent', 'WeaponSelect']) if (on(k)) { sm.getScene(k).scene.start('Menu'); return true; }
