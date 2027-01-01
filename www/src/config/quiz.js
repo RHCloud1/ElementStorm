@@ -21,10 +21,10 @@ export const QUIZ = {
     minions: 0, kb: 0, harm: 0.5, // 捣乱的小怪几只、厚怪多抗推、打人多疼
   },
   wind: {
-    name: '一股穿两群', main: 'tornado', lv: 2, stage: 1, time: 40, goal: 6, hp: 160, unit: '次',
-    task: '让一股旋风先后卷到两群怪，每群至少 5 只，做到六次',
+    name: '一股穿两群', main: 'tornado', lv: 2, stage: 1, time: 28, goal: 6, hp: 160, unit: '次',
+    task: '让一股旋风先后卷到两群怪，每群至少 4 只，做到六次',
     how: '旋风朝最近的怪直着走。绕到能把两群连成一条线的位置，再等它出手',
-    side: 6, need: 5, harm: 0.5, apart: 1.3, near: 260, far: 360, pace: 0, hold: 8, // 一群几只、每群至少卷到几只、打人多疼、两群隔开多少弧度、各离多远、不走动、几秒换一次地方
+    side: 6, need: 4, harm: 0.5, apart: 1.3, near: 260, far: 360, pace: 0, hold: 8, // 一群几只、每群至少卷到几只、打人多疼、两群隔开多少弧度、各离多远、不走动、几秒换一次地方
   },
   earth: {
     name: '截停冲锋', main: 'guard', lv: 4, stage: 3, time: 60, goal: 6, hp: 200, unit: '次',

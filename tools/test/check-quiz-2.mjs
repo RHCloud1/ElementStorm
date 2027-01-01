@@ -1,7 +1,7 @@
 // 九道试炼里后补的六道：光、火、水、风、土、毒（试验 quiz）：
 //   menu   三乘三的格子，点一格换题目，按「开始这一题」进的就是那一题
 //   rule   每题只数该数的：专注断了从头来；超过时间的一排不算；漏一道浪从头数；只卷到一群的旋风不算；没截住的冲锋不算；挨得近的毒潭只算一片
-//   play   照提示走位的机器人真打，每题打三局（真掉血），至少过两局；站着不动各打两局，只报数
+//   play   照提示走位的机器人真打，每题打三局（真掉血），至少过两局；站着不动各打两局，不能两局都过
 // 用法（CI：tools/test/ci.sh）：node check-quiz-2.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），截图 quiz2-*.png。
 /**
  * @module M12
@@ -62,7 +62,7 @@ try {
   R.rule.wind = await page.evaluate(() => {
     const { T } = window, { p } = T, q = T.g.quiz, w = T.w.owned.get('tornado'), o = {}; w.update = () => {}; q.fill = () => {}; w.spawn(0, 1); const t = w.pool.active[0]; o.n = [q.tagged('A').length, q.tagged('B').length].join();
     const put = (tag, k) => q.tagged(tag).forEach((e, i) => { e.x = i < k ? t.x : p.x + 2000; e.y = t.y; });
-    put('A', 6); put('B', 0); q.gusts(); o.one = q.n; put('B', 2); q.gusts(); o.few = q.n; put('A', 0); put('B', 3); q.gusts(); o.both = q.n; q.gusts(); o.again = q.n;
+    put('A', 6); put('B', 0); q.gusts(); o.one = q.n; put('B', 3); q.gusts(); o.few = q.n; put('A', 0); put('B', 4); q.gusts(); o.both = q.n; q.gusts(); o.again = q.n;
     delete q.fill; w.release(t); q.gusts(); q.fill(); w.spawn(0, 1); const u = w.pool.active[0]; q.tagged('A').forEach((e) => { e.x = u.x; e.y = u.y; }); q.tagged('B').forEach((e) => { e.x = p.x + 2000; }); q.gusts(); w.release(u); q.gusts(); o.miss = q.miss; return o;
   });
   { const o = R.rule.wind; A(o.n === '6,6' && o.one === 0 && o.few === 0 && o.both === 1 && o.again === 1 && o.miss === 1, `风 ${JSON.stringify(o)}`); }
@@ -87,6 +87,7 @@ try {
     for (let k = 0; k < 3; k++) { await quiz(id); if (!k) { await page.evaluate(() => { window.T.go(3.5); }); await S.shot(`quiz2-${id}`, 200); } o.move.push(await play(id, true)); }
     for (let k = 0; k < 2; k++) { await quiz(id); o.still.push(await play(id, false)); }
     A(o.move.filter((x) => x.won).length >= 2, `${id} 照提示走位过不了 ${JSON.stringify(o.move)}`);
+    A(!o.still.every((x) => x.won), `${id} 站着不动也能过 ${JSON.stringify(o.still)}`);
   }
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
