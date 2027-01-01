@@ -22,6 +22,7 @@ import { Trials } from './trials.js';
 
 const HALF_W = GAME_WIDTH / 2 + 16, HALF_H = GAME_HEIGHT / 2 + 16;
 
+const NEEDLE = 0xffb3a6; // 棘针射手瞄准线的芯
 const held = (e) => e.frozen > 0 || e.stun > 0 || e.airborne > 0;
 const between = ([a, b]) => a + rand() * (b - a);
 
@@ -302,13 +303,17 @@ export function drawAim(g, e, b) {
   const a = Math.atan2(e.bY, e.bX);
   if (b.type === 'stove') {
     const k = 1 - Math.max(0, e.bT) / b.windup, half = b.spread / 2 + 0.06, r = 300;
-    g.fillStyle(HEX.fire, 0.06 + 0.14 * k).slice(e.x, e.y, r, a - half, a + half).fillPath();
-    g.lineStyle(2, HEX.fireCore, 0.35 + 0.45 * k).slice(e.x, e.y, r * k, a - half, a + half).strokePath();
+    g.fillStyle(HEX.fire, 0.03 + 0.06 * k).slice(e.x, e.y, r, a - half, a + half).fillPath(); // 里面很淡，不挡怪和子弹；靠外面一圈亮边认范围（T-172）
+    g.lineStyle(3, HEX.fireCore, 0.45 + 0.45 * k).slice(e.x, e.y, r, a - half, a + half).strokePath();
+    g.lineStyle(2, HEX.fireCore, 0.3 + 0.4 * k).beginPath().arc(e.x, e.y, r * k, a - half, a + half).strokePath();
     return;
   }
   if (b.type === 'priest') { // 牵线，和要站起来的地方
     const k = 1 - Math.max(0, e.bT) / b.cast, mx = (e.x + e.bX) / 2, my = (e.y + e.bY) / 2 - 24;
-    g.lineStyle(3, HEX.voidEl, 0.4 + 0.5 * k).beginPath().moveTo(e.x, e.y - e.radius).lineTo(mx, my).lineTo(e.bX, e.bY).strokePath();
+    const m = e.sizeMul * (e.texScale || 1), lx = e.x + 20 * e.facing * m, ly = e.y - 46 * m, beat = 1 + 0.2 * Math.sin(k * 30); // 杖头的灯：举杖时一直亮着，越近完成越亮（T-172）
+    g.fillStyle(HEX.voidRim, 0.16 + 0.2 * k).fillCircle(lx, ly, (15 + 9 * k) * beat).fillStyle(HEX.voidRim, 0.55 + 0.35 * k).fillCircle(lx, ly, 8).fillStyle(0xffffff, 0.95).fillCircle(lx, ly, 3.6);
+    for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + 0.785, c = Math.cos(t), s = Math.sin(t); g.lineStyle(2, 0xffffff, 0.4 + 0.4 * k).lineBetween(lx + c * 10, ly + s * 10, lx + c * (14 + 10 * k), ly + s * (14 + 10 * k)); }
+    g.lineStyle(3, HEX.voidEl, 0.4 + 0.5 * k).beginPath().moveTo(lx, ly).lineTo(mx, my).lineTo(e.bX, e.bY).strokePath();
     g.fillStyle(HEX.voidEl, 0.15 + 0.25 * k).fillCircle(e.bX, e.bY, 20).lineStyle(2, HEX.voidRim, 0.5 + 0.4 * k).strokeCircle(e.bX, e.bY, 20 + 22 * (1 - k));
     return;
   }
@@ -321,8 +326,11 @@ export function drawAim(g, e, b) {
   const k = e.bState === 1 ? 1 - Math.max(0, e.bT) / b.windup : 1;
   for (let i = e.shotN; i < b.needles.length; i++) {
     const t = a + b.needles[i], x = Math.cos(t), y = Math.sin(t);
-    g.lineStyle(2, HEX.hp, 0.25 + 0.5 * k).lineBetween(e.x + x * e.radius, e.y + y * e.radius, e.x + x * (90 + 330 * k), e.y + y * (90 + 330 * k));
+    const x0 = e.x + x * e.radius, y0 = e.y + y * e.radius, x1 = e.x + x * (90 + 330 * k), y1 = e.y + y * (90 + 330 * k);
+    g.lineStyle(5, HEX.hp, 0.14 + 0.2 * k).lineBetween(x0, y0, x1, y1).lineStyle(2, NEEDLE, 0.5 + 0.45 * k).lineBetween(x0, y0, x1, y1); // 红的宽边加一条浅色的芯，暗地面上也看得见（T-172）
   }
+  const f = e.bState === 1 ? 1 - Math.min(1, (b.windup - e.bT) / 0.22) : Math.max(0, e.bT / b.gap) * 0.7; // 起手闪一下，每射一根再小闪一下
+  if (f > 0) { const x = e.x + e.bX * e.radius, y = e.y + e.bY * e.radius; g.fillStyle(HEX.hp, 0.35 * f).fillCircle(x, y, 10 + 12 * (1 - f)).fillStyle(0xffffff, 0.95 * f).fillCircle(x, y, 5 * f + 1); }
 }
 
 export class Foes {

@@ -117,7 +117,7 @@ export function xpToNext(level, pace = false) {
  * @completed pending
  */
 export const PACE = { keep: 4, gap: 7, wait: 2.5, near: 130, mid: 14, end: 36, up: 1.4, down: 0.92 };
-// 秘境连着选卡（T-173，试验 chain，只在秘境里生效）：上一次选完至少隔 gap 秒再弹，这段时间升的级攒到一起选；满了还挨着怪再等最多 wait 秒。升级要的经验不变。数值 REVIEW
+// 秘境连着选卡（T-173，试验 chain，只在秘境里生效）：上一次选完至少隔 gap 秒再弹，这段时间升的级攒到一起选；满了还挨着怪再等最多 wait 秒；别的弹窗会让 gap 从头数，但一次升级最多等 gap + wait 秒。升级要的经验不变。数值 REVIEW
 export const CHAIN = { keep: 4, gap: 7, wait: 2.5, near: 130 };
 function paceMul(level) {
   const { keep, mid, end, up, down } = PACE;

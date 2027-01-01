@@ -13,7 +13,7 @@ export const REALM = {
 // gain 攒能量快几倍 / dur 展开时间 × 几；add 打死一只精英多撑几秒 / cap 一次展开最多多撑几秒（逆转、再临的第二段和第一段共用）
 export const LEGENDS = {
   hourglass: { name: '潮汐沙漏', el: 'water', short: '领域攒得快 40%，每次展开短 30%', use: '勤开：小怪一围上来就有得用', gain: 1.4, dur: 0.7 },
-  eternal: { name: '永恒刻印', el: 'water', short: '领域展开时打死精英，多撑 3 秒，一次最多 9 秒', use: '留着：等精英到齐了再开', add: 3, cap: 9 },
+  eternal: { name: '永恒刻印', el: 'water', short: '领域展开时打死精英，多撑 3 秒', more: '一次展开最多多撑 9 秒', use: '留着：等精英到齐了再开', add: 3, cap: 9 },
 };
 export const legendOf = (r) => (r && r.d && LEGENDS[r.d] ? r.d : null);
 

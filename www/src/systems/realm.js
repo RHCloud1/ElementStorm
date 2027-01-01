@@ -30,8 +30,11 @@ export const Realm = {
   get open() { return !!Save.best(REALM.open)?.cleared; },
   data() {
     const d = Save.data;
-    if (!d.realm || typeof d.realm !== 'object') d.realm = { aim: null, miss: {}, got: {}, clears: 0, last: 0 };
-    return d.realm;
+    if (!d.realm || typeof d.realm !== 'object') d.realm = {};
+    const r = d.realm; // 旧档、别的设备同步来的档可能缺几项：缺什么补什么，有的不动（T-183）
+    for (const k of ['miss', 'got']) if (!r[k] || typeof r[k] !== 'object') r[k] = {};
+    r.aim ??= null; r.clears ||= 0; r.last ||= 0;
+    return r;
   },
   // 想要哪一件；没选过 = 这张图的第一件
   aim(id) { const a = Save.data.realm && Save.data.realm.aim; return REALMS[id].pool.includes(a) ? a : REALMS[id].pool[0]; },
