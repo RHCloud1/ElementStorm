@@ -32,6 +32,7 @@ async function clip(kind, main) {
     game.loop.stop(); g.scene.resume(); window.__t = performance.now(); let n = -240; // 先走 8 秒，等开场的关卡标题消失
     window.__frame = (k, quick) => { for (let i = 0; i < k; i++) { if (n >= 0 && n % 210 === 0) g.foes.send(kind); n++; window.__t += 1000 / 30; const a = n / 30 * 0.7; p.sprite.setPosition(p.x + Math.cos(a) * 3, p.y + Math.sin(a) * 3); p.hp = p.stats.maxHp; if (quick) game.scene.update(window.__t, 1000 / 30); else game.step(window.__t, 1000 / 30); } }; // quick：只推进不画，画面积压多了截图会等超时
     window.__frame(240, true);
+    const hud = game.scene.getScene('Hud'); if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; } // 开场标题按真实时间淡出，快进没用，直接拿掉
   }, kind);
   // 参数照 playwright 自己录像用的写（它带的 ffmpeg 是精简版，只认这几样）
   const ff = spawn(ffmpeg, ['-loglevel', 'error', '-f', 'image2pipe', '-avioflags', 'direct', '-fpsprobesize', '0', '-probesize', '32', '-analyzeduration', '0', '-c:v', 'mjpeg', '-r', String(FPS), '-i', 'pipe:0', '-y', '-an', '-r', String(FPS), '-c:v', 'vp8', '-qmin', '0', '-qmax', '40', '-crf', '10', '-deadline', 'realtime', '-speed', '8', '-b:v', '1500k', '-threads', '1', file]);
