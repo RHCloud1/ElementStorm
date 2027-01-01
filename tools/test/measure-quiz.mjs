@@ -13,11 +13,8 @@
 import { sandbox } from './lib/sandbox.js';
 import { open, play } from './lib/quiz-bot.js';
 const SETS = {
-  light: [{}], water: [{}],
-  fire: [{}, { foeHp: 160 }, { foeHp: 240, within: 4 }, { lag: 160, foeHp: 160 }, { lag: 160, foeHp: 200, within: 4 }],
-  wind: [{}, { need: 4, goal: 6 }, { need: 5, goal: 6 }, { apart: 1.8 }, { apart: 1.8, need: 4 }],
-  earth: [{}, { goal: 6 }, { goal: 6, harm: 0.7 }, { goal: 8 }],
-  poison: [{}, { apart: 100 }, { apart: 140 }, { pace: 2 }],
+  fire: [{ foeHp: 160 }, {}, { foeHp: 240 }, { foeHp: 200, within: 4 }, { foeHp: 260, within: 4 }, { foeHp: 160, within: 4 }],
+  wind: [{}, { need: 4 }, { hold: 6 }, { need: 4, time: 28 }],
 };
 const S = await sandbox(process.argv), R = [];
 try {

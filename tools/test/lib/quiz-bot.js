@@ -27,7 +27,7 @@ export const play = (S, id, move) => S.page.evaluate(({ id, move }) => {
     // 离精英不近不远，小怪贴上来就让开
     light: () => { const e = q.tagged('elite')[0], m = first(q.tagged('mob')); if (m && dist(m) < 90) { const a = away(m, 90); return e && dist(e) > 270 ? go(e.x, e.y) : a; } return !e ? O : dist(e) > 260 ? go(e.x, e.y) : away(e, 170); },
     // 先退着不烧到，等整排挤紧，再迎上去
-    fire: () => { const r = q.tagged('row'); if (!r.length) return O; const ds = r.map(dist), c = at(r), wide = Math.max(...r.map((e) => Math.hypot(e.x - c.x, e.y - c.y))); ripe = ripe && q.fireN === q.dir || wide < 95; q.fireN = q.dir; return ripe || q.lit ? (Math.min(...ds) > 110 ? go(c.x, c.y) : away(first(r), 80)) : Math.min(...ds) < 300 ? away(first(r), 300) : O; },
+    fire: () => { const r = q.tagged('row'); if (!r.length) return O; const ds = r.map(dist), c = at(r), wide = Math.max(...r.map((e) => Math.hypot(e.x - c.x, e.y - c.y))); ripe = ripe && q.fireN === q.dir || wide < 130; q.fireN = q.dir; return ripe || q.lit ? (Math.min(...ds) > 110 ? go(c.x, c.y) : away(first(r), 80)) : Math.min(...ds) < 300 ? away(first(r), 300) : O; },
     water: () => { const e = q.tagged('big')[0]; return !e ? O : dist(e) > 130 ? go(e.x, e.y) : away(e, 70); },
     wind: () => { const a = at(q.tagged('A')), b = at(q.tagged('B')), d = Math.hypot(a.x - b.x, a.y - b.y) || 1; return go(a.x + ((a.x - b.x) / d) * 150, a.y + ((a.y - b.y) / d) * 150, 20); },
     // 有犀牛冲过来、震地又没好，就横着让开
