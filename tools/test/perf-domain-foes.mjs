@@ -24,7 +24,8 @@ const run = (kind, el) => page.evaluate(([kind, el]) => {
     let t = performance.now(); step(); L.push(performance.now() - t);
     if (i % 10) continue;
     most = Math.max(most, objs()[0]);
-    t = performance.now(); r.preRender(); game.scene.render(r); r.postRender(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); W.push(performance.now() - t); if (W[W.length - 1] > worst) { worst = W[W.length - 1]; top = who(); }
+    r.preRender(); game.scene.render(r); r.postRender(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // 领域的画布每步都重画：先把前几步积压的清掉，不然一帧里算进十次
+    t = performance.now(); step(); r.preRender(); game.scene.render(r); r.postRender(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); W.push(performance.now() - t); if (W[W.length - 1] > worst) { worst = W[W.length - 1]; top = who(); }
   }
   const on = !!D.act; if (D.act) D.finish(); D.d.mode = 1; g.enemies.releaseAll(); walk(4);
   const q = (v, k) => +v.sort((a, b) => a - b)[Math.floor(v.length * k)].toFixed(1);
