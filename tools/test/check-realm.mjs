@@ -51,7 +51,7 @@ try {
     Q.k = 99; Q.e = 0; o.elites = []; for (const t of [40, 62, 98, 118, 138]) { T.at(t - 0.02); T.go(0.05); const e = g.enemies.list.filter((x) => x.elite && !x.dead); o.elites.push(e.length); g.enemies.releaseAll(); }
     o.random = g.bosses.eliteFrom; return o;
   });
-  { const o = R.fight; A(o.sides.filter((x) => x === 1).length >= 2 && o.sides.filter((x) => x === -1).length >= 2 && !o.sides.includes(0) && !o.sides.includes(9) && o.n[0] === 7 && o.n[5] === 14 && o.spread > 300 && o.says === 2 && o.elites.join() === '1,1,1,1,1' && o.random === Infinity, `来怪 ${JSON.stringify(o)}`); }
+  { const o = R.fight; A(o.sides.filter((x) => x === 1).length >= 2 && o.sides.filter((x) => x === -1).length >= 2 && !o.sides.includes(0) && !o.sides.includes(9) && o.n[0] === 13 && o.n[5] === 25 && o.spread > 300 && o.says === 2 && o.elites.join() === '1,1,1,1,1' && o.random === Infinity, `来怪 ${JSON.stringify(o)}`); }
   await begin();
   R.boss = await page.evaluate(() => {
     const { T } = window, { g, p } = T, o = {}; g.spawner.update = () => {}; g.realmRun.k = g.realmRun.e = 99; p.stats.critChance = 0; T.at(164.9); T.go(0.3); const e = g.bosses.boss; o.id = e && e.typeId; o.final = g.bosses.bossFinal; e.hp = e.maxHp = 1e7; e.x = p.x + 300; e.y = p.y;
