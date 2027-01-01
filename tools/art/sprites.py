@@ -758,10 +758,12 @@ def skate():
         tail = capsule(cx + dx, 38 + dy, cx + dx, 63 + dy, 1.5)
         return union(body, fins, tail, *wings)
 
-    _rim_silhouette(c, body_at, rgb('enemyBody'), rgb('enemyRim'), offset=1.7)
-    c.fill(ellipse(cx, 28, 6, 10), rgb('enemyMid'), alpha=0.9, mode='atop')
     sky = rgb('eyeFrost')
-    tips = _glowing(w, h, lambda g: [g.fill(capsule(cx + s * 32, 17, cx + s * 47, 30, 0.9), sky, alpha=0.7) for s in (-1, 1)], 2.5, 1.2)
+    # 轮廓带一点青、翼尖加一道白光：原来在暗地面上几乎看不见（T-172）
+    _rim_silhouette(c, body_at, rgb('enemyBody'), mix(rgb('enemyRim'), sky, 0.38), offset=1.9)
+    c.fill(ellipse(cx, 28, 6, 10), rgb('enemyMid'), alpha=0.9, mode='atop')
+    tips = _glowing(w, h, lambda g: [g.fill(capsule(cx + s * 31, 16.5, cx + s * 47, 30, 1.5), sky, alpha=0.95) for s in (-1, 1)]
+                    + [g.fill(capsule(cx + s * 38, 20.5, cx + s * 47, 29.5, 0.9), WHITE) for s in (-1, 1)], 3.2, 1.5)
     c.draw(tips, 0, 0)
     _eyes(c, w, h, [(cx - 4, 17, 0), (cx + 4, 17, 0)], sky, r=(1.9, 2.2), hi=False)
     return c
@@ -882,7 +884,7 @@ def priest():
         staff = union(capsule(54 + dx, 14 + dy, 54 + dx, 80 + dy, 1.8), capsule(54 + dx, 14 + dy, 46 + dx, 8 + dy, 1.6), capsule(54 + dx, 14 + dy, 62 + dx, 8 + dy, 1.6))
         return union(robe, hood, arm, staff)
 
-    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), soul, 0.14), mix(rgb('enemyRim'), soul, 0.55), offset=2.0)
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), soul, 0.26), mix(rgb('enemyRim'), rim2, 0.62), offset=2.3)  # 轮廓提亮（T-172）
     lamp = _glowing(w, h, lambda g: (g.fill(circle(54, 8, 4.4), rim2, alpha=0.9), g.fill(circle(54, 8, 1.8), WHITE),
                                      g.fill(capsule(30, 46, 30, 70, 0.9), soul, alpha=0.6)), 4.5, 1.5)
     c.draw(lamp, 0, 0)
