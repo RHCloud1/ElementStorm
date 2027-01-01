@@ -303,7 +303,7 @@ export class RuneScene extends Phaser.Scene {
     layer.add(lock);
     let y = top + 188;
     const sealRow = seal ? this.sealRow(r, layer, cx, y, inBag) : null;
-    if (legend) { const g = LEGENDS[r.d], why = Realm.why(r), off = !!why; layer.add([panel(this, 624, 60, 0x17344a, 0.97, 12).setStrokeStyle(1.5, 0x6fd0ff, off ? 0.4 : 0.9).setPosition(cx, y), fit(text(this, L + 12, y - 12, `领域传奇 · ${g.name}${off ? `（${why}）` : ''}`, 22, '#9fe8ff', true).setOrigin(0, 0.5), 600), fit(text(this, L + 12, y + 14, g.short, 18, '#dbeefa').setOrigin(0, 0.5), 590)]); }
+    if (legend) { const g = LEGENDS[r.d], why = Realm.why(r), off = !!why; layer.add([panel(this, 624, 60, 0x17344a, 0.97, 12).setStrokeStyle(1.5, 0x6fd0ff, off ? 0.4 : 0.9).setPosition(cx, y), fit(text(this, L + 12, y - 12, `领域传奇 · ${g.name}${off ? `（${why}）` : ''}`, 22, '#9fe8ff', true).setOrigin(0, 0.5), 600), fit(text(this, L + 12, y + 14, g.more ? `${g.short}，${g.more}` : g.short, 18, '#dbeefa').setOrigin(0, 0.5), 590)]); }
     if (seal || legend) y += 68;
     const cost = Runes.costOf(r), can = Save.shards(r.el) >= cost;
     const lines = r.l.map((ln, i) => {
@@ -480,7 +480,7 @@ export class RuneScene extends Phaser.Scene {
       const y = top + 236 + i * 214, n = Realm.got(k), on = !!live && live.d === k, id = from(k), bg = panel(this, 624, 200, n ? 0x1d3350 : 0x141b34, 1, 16).setStrokeStyle(2, n ? GOLD : 0x55618a, 0.85).setPosition(cx, y);
       const state = on ? '正在起作用' : n ? `得到过 ${n} 枚` : '还没有', way = open ? `${REALMS[id].name}里掉 · 设成目标后最多赢 ${Realm.left(k)} 次必得` : `${REALMS[id].name}里掉 · 通过第 ${REALM.open} 关后开放`;
       layer.add([bg, this.add.image(cx - 262, y - 42, runeTex(this, L.el, 5)).setDisplaySize(84, 84).setAlpha(n ? 1 : 0.4), text(this, cx - 210, y - 72, L.name, 27, n ? CSS.gold : '#c9d6ee', true).setOrigin(0, 0.5), text(this, cx + 296, y - 72, state, 20, on ? GOOD : '#9fabc6', true).setOrigin(1, 0.5),
-        fit(text(this, cx - 210, y - 34, L.short, 21, '#dbe4f8').setOrigin(0, 0.5), 506), fit(text(this, cx - 210, y - 2, L.use, 20, '#9fe8ff').setOrigin(0, 0.5), 506), fit(text(this, cx - 290, y + 62, way, 20, '#c9d6ee').setOrigin(0, 0.5), open ? 410 : 580)]);
+        fit(text(this, cx - 210, y - 34, L.short, 21, '#dbe4f8').setOrigin(0, 0.5), 506), fit(text(this, cx - 210, y - 2, L.more ? `${L.use}（${L.more}）` : L.use, 20, '#9fe8ff').setOrigin(0, 0.5), 506), fit(text(this, cx - 290, y + 62, way, 20, '#c9d6ee').setOrigin(0, 0.5), open ? 410 : 580)]);
       if (open) {
         go[k] = darkButton(this, cx + 222, y + 60, 150, 62, '去秘境', { size: 24 }).setInteractive({ useHandCursor: true });
         tapper(go[k], () => { Realm.setAim(k); this.scene.start('Menu', { realm: id }); });
