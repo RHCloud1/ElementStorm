@@ -182,7 +182,7 @@ export const Energy = {
     const run = gs.run;
     if (run.energyDone) return null;
     run.energyDone = true;
-    if (gs.trial || gs.solo || gs.daily || gs.resumeSnap) return null;
+    if (gs.trial || gs.solo || gs.daily || gs.realm || gs.resumeSnap) return null;
     const n = gs.stageN;
     const e = this.data();
     this.sync();
@@ -204,7 +204,7 @@ export const Energy = {
   refundable(gs) {
     const run = gs.run;
     const c = this.data().charge;
-    return !!(c && c.runId === run.id && !c.refunded && run.over && !run.victory && !run.endless && !gs.trial && !gs.solo && !gs.daily);
+    return !!(c && c.runId === run.id && !c.refunded && run.over && !run.victory && !run.endless && !gs.trial && !gs.solo && !gs.daily && !gs.realm);
   },
 
   // 结算页提示：现在离开能返多少（到上限为止；不能返 = null）

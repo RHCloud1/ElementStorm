@@ -72,6 +72,8 @@ import { Land } from '../systems/land.js';
 import { CampaignDomain } from '../systems/campaign-domain.js';
 import { Storm } from '../systems/storm.js';
 import { Quiz } from '../systems/quiz.js';
+import { Realm, RealmRun } from '../systems/realm.js';
+import { REALMS } from '../config/realms.js';
 import { Replay } from '../systems/replay.js';
 import { Fall } from '../systems/fall.js';
 import { QUIZ } from '../config/quiz.js';
@@ -99,6 +101,9 @@ export class GameScene extends Phaser.Scene {
     this.kitArg = this.trainArg && data.kit ? data.kit : null; // 训练场里一进来就带着的技能（图鉴借构筑，ES-CODEX-02）
     this.quizArg = !this.resumeSnap && data && QUIZ[data.quiz] ? data.quiz : null; // 试炼题（ES-QUIZ-01）：固定起手和场地，按试用局处理
     if (this.quizArg) { this.mainWeapon = QUIZ[this.quizArg].main; this.stageN = QUIZ[this.quizArg].stage; this.charArg = 'wanderer'; }
+    const rk = this.resumeSnap ? this.resumeSnap.run?.realm?.id : data && data.realm; // 秘境（ES-REALM-01，试验）：固定的怪和首领，不耗能量、不写主线成绩
+    this.realm = !this.quizArg && !this.trainArg && REALMS[rk] ? rk : null;
+    if (this.realm) this.stageN = REALMS[rk].stage;
     this.trial = this.trainArg || !!this.quizArg || (!this.resumeSnap && !!(data && data.trial)); // 训练场试用（D17）：不消耗、不产资源、不推进进度、不存快照
     this.labCfg = DEBUG_PANEL && this.trial && data && data.lab ? data.lab : null; // 实验场（T-089，只在测试版）：场景预设 + 种子 + 配装，systems/lab.js
     // 独立无尽（D18 / T-012）：第 1 关首通后在主菜单直接开，第一关基础倍率和刷怪表，起始 Lv1，从 0 计时；不计主线首通 / 星级 / 解锁
@@ -129,20 +134,21 @@ export class GameScene extends Phaser.Scene {
     if (this.solo) this.stage = { ...this.stage, solo: true }; // 横幅 / 暂停 / 结算页显示「无尽挑战」
     if (this.trainArg) this.stage = { ...this.stage, training: true };
     if (this.quizArg) this.stage = { ...this.stage, quiz: QUIZ[this.quizArg].name };
+    if (this.realm) this.stage = Realm.stage(this.realm);
     // 噩梦 3 起自选两条规则（ES-NIGHT-03，试验 night）：续局用开局时的
-    const plainRun = this.trial || this.solo || this.daily, noHeal = !this.resumeSnap && !plainRun && calamityOf(Save.data.calamity).noHeal;
+    const plainRun = this.trial || this.solo || this.daily || this.realm, noHeal = !this.resumeSnap && !plainRun && calamityOf(Save.data.calamity).noHeal;
     const oaths = plainRun ? null : Nightmare.begin(this.stageN, this.resumeSnap, noHeal);
     this.stage = Nightmare.stage(this.stage, oaths);
     if (this.daily) this.stage = { ...this.stage, daily: this.daily.key }; // 横幅 / 结算页显示「每日挑战」
     // 敌情（ES-INTEL-01）：主线才有，开局 90 秒和中段一波换怪；续局用开局时定下的
-    const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
+    const intel = this.resumeSnap ? this.resumeSnap.run?.intel : this.trial || this.solo || this.daily || this.realm ? null : intelFor(this.stageN, !!Save.best(this.stageN)?.cleared, Energy.today());
     this.stage = applyIntel(this.stage, intel);
     if (intel) this.stage = applyTide(this.stage); // 怪潮（ES-WAVE-01）：和敌情一样只有主线有，第 1 关第一次通关前没有
     studyFair(!!(this.daily && this.daily.week)); // 每周风暴不带研修
     stageMods.hp = this.stage.hpMul;
     stageMods.dmg = this.stage.dmgMul;
     // 灾变（ES-DIFF-01）：只给主线关卡；继续游戏用快照里开局时定下的，中途改主菜单勾选不影响这一局
-    this.calamity = calamityOf(this.resumeSnap ? this.resumeSnap.run?.calamity : (this.trial || this.solo ? [] : this.daily ? this.daily.calamity : Save.data.calamity));
+    this.calamity = calamityOf(this.resumeSnap ? this.resumeSnap.run?.calamity : (this.trial || this.solo || this.realm ? [] : this.daily ? this.daily.calamity : Save.data.calamity));
     stageMods.speed = this.calamity.speedMul;
     this.snapT = SNAP_EVERY;
     // 局内状态（HUD、结算界面读取这里）
@@ -167,10 +173,13 @@ export class GameScene extends Phaser.Scene {
       calamity: this.calamity.ids.length ? this.calamity.ids : undefined, // 灾变条目（ES-DIFF-01）
       daily: this.daily ? this.daily.key : undefined, // 每日挑战的日期键（ES-MODE-01）
       intel: intel || undefined, // 敌情（ES-INTEL-01）
-      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg, this.daily && this.daily.week ? WEEKLY.trials.slice() : null), // 试验玩法（ES-TRIAL-01）：开局时定下
+      trials: Trials.begin(this.resumeSnap, !!this.daily || this.trainArg || !!this.quizArg, this.daily && this.daily.week ? WEEKLY.trials.slice() : this.realm ? Realm.trials() : null), // 试验玩法（ES-TRIAL-01）：开局时定下
       oaths: oaths || undefined, // 噩梦 3 自选的两条规则（ES-NIGHT-03）
       // loot：碎片（ES-FARM-01），开局第一帧 Energy.charge 写入
     };
+
+    if (this.realm) this.run.realm = this.resumeSnap ? this.resumeSnap.run.realm : Realm.begin(this.realm); // 掉什么开局就定下（进快照）
+    this.run.legend = this.resumeSnap ? this.resumeSnap.run?.legend : this.trial || this.solo || this.daily ? undefined : Realm.legend(this.run); // 领域传奇（ES-REALM-01）
 
     // 无限地面：固定在屏幕上，纹理偏移跟随玩家（第一关用 T-035 新草地，见 config/world-art.js groundFor）
     this.ground = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, groundFor(this, this.stage))
@@ -243,10 +252,10 @@ export class GameScene extends Phaser.Scene {
     this.bosses.affixes = new EliteAffixes({ scene: this, enemies: this.enemies, combat: this.combat, run: this.run, stageN: this.stageN }); // 精英词缀（ES-ELITE-01）
     this.shift = new EndlessShift(this);       // 无尽轮换（ES-SHIFT-01，试验）
     this.pressure = new EndlessPressure(this); // 无尽压力分段（D18 §3）：只在 run.endless 时起作用
-    this.encounters = this.trial ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
+    this.encounters = this.trial || this.realm ? null : new Encounters(this); // 随机事件（ES-EVENT-01）：训练场不刷
     this.firstTips = new FirstTips(this); // 首局条件教学（T-055）
     // 主线元素领域（T-156）：设置里的开关，或者测试版网址加 ?domain=1；和旧风眼二选一。续局看这一局带的开关
-    if (!this.resumeSnap && DEBUG_PANEL && !this.trial && !this.solo && !this.daily && new URLSearchParams(globalThis.location?.search).get('domain') === '1') this.run.trials = [...(this.run.trials || []).filter((id) => id !== 'storm'), 'domain'];
+    if (!this.resumeSnap && DEBUG_PANEL && !this.trial && !this.solo && !this.daily && !this.realm && new URLSearchParams(globalThis.location?.search).get('domain') === '1') this.run.trials = [...(this.run.trials || []).filter((id) => id !== 'storm'), 'domain'];
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
@@ -295,8 +304,9 @@ export class GameScene extends Phaser.Scene {
     // T-014：别的局留下、已经没法继续的无尽待领（死在结算页时关了应用、放弃了快照）先入账；本局的记录不动
     if (!this.trial) EndlessRewards.settleOrphan(this.run.id);
     if (this.run.endless && !this.trial) EndlessRewards.recordFor(this.run); // 进入无尽就建结算记录（独立无尽开局 / 读档）
-    if (!this.labCfg && !this.training) Save.setLast(this.stageN, this.mainWeapon);
+    if (!this.labCfg && !this.training && !this.realm) Save.setLast(this.stageN, this.mainWeapon);
     this.quiz = this.quizArg ? new Quiz(this, this.quizArg) : null;
+    this.realmRun = this.realm ? new RealmRun(this, this.realm) : null;
     this.lab = this.labCfg ? new Lab(this, this.labCfg) : null;
 
     this.cameras.main.startFollow(this.player.sprite, false, 1, 1);
@@ -387,6 +397,7 @@ export class GameScene extends Phaser.Scene {
     this.sweep.update();
     this.replay.update();
     if (this.training) this.training.update(dt);
+    if (this.realmRun) this.realmRun.update();
     if (this.quiz) { this.quiz.update(dt); if (run.over) return; } // 这一步过了 / 没过：已经进结算
     this.enemies.drawBars(); // 血条放在所有伤害结算之后画
 
@@ -758,7 +769,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   get reviveCost() {
-    if (this.trial || this.daily) return null; // 训练场不提供复活（不消耗）；每日挑战不能复活
+    if (this.trial || this.daily || this.realm) return null; // 秘境、训练场不提供复活（不消耗）；每日挑战不能复活
     return REVIVE.costs[this.run.revives] ?? null; // null = 本局复活次数用完
   }
 
@@ -789,7 +800,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.trial) {
       this.grantResearch();
       this.noteEndlessBest();
-      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : this.daily ? 'daily' : undefined });
+      Save.recordRunStats({ id: run.id, main: this.mainWeapon, stage: this.stageN, victory, time: Math.round(run.time), awakenAt: run.awakenAt ?? null, mode: this.solo ? 'solo' : this.daily ? 'daily' : this.realm ? 'realm' : undefined });
       if (victory) this.quests.up('clears');
       this.quests.flush();
       if (!victory) Atlas.note(this); // 图鉴：倒在谁手里（ES-CODEX-02 试验）
@@ -815,7 +826,7 @@ export class GameScene extends Phaser.Scene {
         why: !victory && (this.quiz || (!this.trial && (Trials.on(run, 'why') || this.fall.on))) ? whyDown(this) || (this.fall.on ? this.fall.line() : null) : null,
         book: !this.trial && !this.quiz && Trials.on(run, 'book') ? Book.from(this) : null, // 收藏构筑（ES-BOOK-01 试验）
         replay: !this.trial && !this.quiz ? this.replay.build() : null, // 复盘（ES-REPLAY-01 试验）
-        hasNext: victory && !this.daily && !this.quiz, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
+        hasNext: victory && !this.daily && !this.quiz && !this.realm, // 每日挑战没有下一关（「再打一次」= 同一天的挑战）
         reviveCost: victory ? null : this.reviveCost,
         wallet: Save.gold,
         report: this.battleReport(),
@@ -823,7 +834,7 @@ export class GameScene extends Phaser.Scene {
         onRestart: () => this.restartRun(),
         onNext: () => this.restartRun(this.stageN + 1),
         onMenu: () => this.toMenu(),
-        onEndless: victory && !this.trial && !this.daily ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
+        onEndless: victory && !this.trial && !this.daily && !this.realm ? () => this.startEndless() : null, // 无尽模式（ES-MODE-01）；训练场不开
         trial: this.trial,
         energyRefund: victory ? null : Energy.refundAmount(this), // T-013：离开结算页（不再复活）时返还；T-041 按实际可返量
         soloBest: this.solo ? Save.data.soloBest || 0 : undefined, // 独立无尽：结算页显示最佳
@@ -855,6 +866,13 @@ export class GameScene extends Phaser.Scene {
     if (this.daily) { // 每日挑战：不写主线成绩 / 星级 / 解锁，当天第一次通关给固定金币，记当天最好成绩
       const d = this.daily.week ? Weekly.settle(this.daily.key, this.run, Weekly.key(Energy.now())) : Daily.settle(Save, this.daily.key, this.run, Daily.key(Energy.now()));
       this.reward = { survive: 0, clear: d.gold, first: false, total: d.gold, unlocks: [], stars: 0, cores: 0, daily: d };
+      Save.setRun(null);
+      Save.flush();
+      return;
+    }
+    if (this.realm) { // 秘境：打赢掉一枚核心；局里捡的金币照常
+      const got = this.run.victory ? Realm.settle(this.run) : null;
+      this.reward = { survive: 0, clear: 0, first: false, total: 0, unlocks: [], stars: 0, cores: 0, realm: got, loot: got && { won: true, got: {}, why: 'realm', mul: 1, rune: got.rune, wait: got.wait, scrap: got.scrap } };
       Save.setRun(null);
       Save.flush();
       return;
@@ -902,15 +920,15 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('GameOver');
     this.scene.stop('Hud');
     // T-013：主线重试 / 下一关能量不够 → 回主菜单说明这一局不掉碎片（今天选过「照样开战」就不再问；独立无尽、训练场不耗）
-    if (!this.trial && !this.solo && !this.daily && !Energy.canStart(stageN) && !Energy.noAsk) {
+    if (!this.trial && !this.solo && !this.daily && !this.realm && !Energy.canStart(stageN) && !Energy.noAsk) {
       this.scene.start('Menu', { energyShort: stageN });
       return;
     }
-    if (!this.trial && !this.solo && !this.daily && Nightmare.asks(stageN) && !Nightmare.data().picks.length) { // 第一次进噩梦 3：回主界面挑规则
+    if (!this.trial && !this.solo && !this.daily && !this.realm && Nightmare.asks(stageN) && !Nightmare.data().picks.length) { // 第一次进噩梦 3：回主界面挑规则
       this.scene.start('Menu', { night: stageN });
       return;
     }
-    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, kit: this.kitArg || undefined, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined });
+    this.scene.restart({ main: this.mainWeapon, stage: stageN, trial: this.trial, training: this.trainArg, kit: this.kitArg || undefined, quiz: this.quizArg || undefined, lab: this.labCfg || undefined, character: this.trial ? this.charArg : undefined, endless: this.solo ? 'solo' : undefined, daily: this.daily ? this.daily.key : undefined, realm: this.realm || undefined });
   }
 
   // T-056：结算页开 / 关时切换 HUD（HudScene.setResultMode）

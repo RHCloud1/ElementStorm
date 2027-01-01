@@ -57,6 +57,7 @@ export function snapshot(gs) {
       oaths: run.oaths,   // 噩梦 3 开局挑的两条规则（ES-NIGHT-03）
       regalia: run.regalia, // 圣器（ES-REGALIA-01）：开局时带的那件；旧快照没有 = 按钮跟着起始元素
       trials: run.trials, // 试验玩法（ES-TRIAL-01）：开局时打开的那几样；旧快照没有 = 没有
+      realm: run.realm, legend: run.legend, // 秘境、领域传奇（ES-REALM-01）：开局定下的；旧快照没有 = 没有
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
       sweep: run.sweep || undefined, // 关底首领已击败、正在清场

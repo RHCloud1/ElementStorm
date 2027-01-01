@@ -1,6 +1,7 @@
 // 结算界面：死亡或通关后显示本局数据。通关：下一关 / 再打一次 / 主菜单；失败：复活 / 再来一局 / 主菜单。
 // 复活：花金币（每局最多 2 次，价格见 config/economy.js REVIVE），满血 + 清屏冲击波 + 无敌继续这一局。
 // 启动参数：{ victory, time, kills, level, gold, stage, reward, hasNext, reviveCost, wallet, onRevive(), onRestart(), onNext(), onMenu() }
+import { LEGENDS } from '../config/realms.js';
 import { GAME_WIDTH, GAME_HEIGHT, FONT } from '../config/game.js';
 import { Weekly } from '../systems/weekly.js';
 import { openReplay } from './replay-view.js';
@@ -43,13 +44,14 @@ export class GameOverScene extends Phaser.Scene {
     this.tweens.add({ targets: backdrop, alpha: 1, duration: 300 });
 
     const wt = data.reward && data.reward.daily && data.reward.daily.title;
-    const notes = [data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`, data.reward && data.reward.night && `拿到称号「${data.reward.night}」：开噩梦 3 时能戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
+    const rl = data.reward && data.reward.realm; // 秘境（ES-REALM-01）：掉了哪件、目标还差几次
+    const notes = [rl && (rl.legend ? `「${LEGENDS[rl.legend].name}」：${LEGENDS[rl.legend].short}` : `想要的「${LEGENDS[rl.aim].name}」没掉，再打赢 ${rl.left} 次${rl.left > 1 ? '内' : ''}必得`), data.why, data.best, wt && `拿到称号「${wt}」：在「每周风暴」里戴上`, data.reward && data.reward.night && `拿到称号「${data.reward.night}」：开噩梦 3 时能戴上`].filter(Boolean), up = notes.length > 1 ? 30 : 0; // 战后一句话（T-129 试验）：两行时标题往上让一让
     this.add.image(cx, 380 - up, 'glow').setTint(accent).setBlendMode(ADD).setScale(4, 1.6).setAlpha(0.16);
     this.add.text(cx, 380 - up, data.victory ? '通 关 ！' : '你 倒 下 了', {
       fontFamily: FONT, fontSize: '66px', fontStyle: 'bold', color: accentCss,
     }).setOrigin(0.5).setPadding(30).setShadow(0, 0, accentCss, 24, false, true);
     if (data.stage) {
-      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300 - up, data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.weekBest ? `每周风暴 · 本周最佳 ${Weekly.text(data.weekBest)}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
+      this.add.text(cx, data.victory && data.reward && data.reward.stars ? 310 : 300 - up, data.stage.realm ? `秘境 · ${data.stage.title}` : data.stage.solo ? `无尽挑战 · 最佳 ${formatTime(data.soloBest ?? ((data.reward && data.reward.best) || 0))}` : data.weekBest ? `每周风暴 · 本周最佳 ${Weekly.text(data.weekBest)}` : data.stage.daily ? `每日挑战 · 第 ${data.stage.n} 关 · 今日最佳 ${formatTime(data.dailyBest || 0)}` : `第 ${data.stage.n} 关 · ${data.stage.title}`, {
         fontFamily: FONT, fontSize: '28px', color: CSS.uiDim,
       }).setOrigin(0.5);
     }
@@ -322,7 +324,7 @@ export class GameOverScene extends Phaser.Scene {
     const won = data.reward && data.reward.loot, L = data.loot;
     if (won && won.won) {
       const got = Object.entries(won.got).filter(([, n]) => n > 0);
-      return { got, note: won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null, wait: !!won.wait, cut: won.scrap, hunt: won.hunt || null };
+      return { got, note: won.why === 'realm' ? '秘境只掉核心' : won.why === 'none' ? '能量不够，这一局不掉' : won.mul > 1 ? `今日免费 ×${won.mul}` : '', rune: won.rune || null, wait: !!won.wait, cut: won.scrap, hunt: won.hunt || null };
     }
     if (data.victory || !L || L.done || !L.mul) return null;
     return { got: [], note: L.why === 'free' ? '通关才能带走，今天的免费还在' : '通关才能带走' };

@@ -22,6 +22,7 @@ export const POPUPS = { level: '升级', relic: '遗物', event: '事件', tip: 
  *   trials 打开哪些试验（config/trials.js 的 id 数组）  grow 每个元素研修几级（0 = 白板号）  character 角色
  *   limit  最多打多少秒（不给 = 关底时间 + 180）  record 记不记  render 量不量渲染帧  shots 哪几秒截图  mortal false = 打不死（只看节奏）
  *   regalia 开局带哪件圣器（元素；要同时打开试验 regalia）
+ *   realm  打哪个秘境（stage 不用）  legend 带哪件领域传奇（hourglass / eternal；不给 = 不带，也不借）
  *   solo   独立无尽  thin 领域的满屏画隔几步才画一次（只省时间：画不影响打，要量画面的那几步照画；不给 = 每步都画）
  */
 export async function playRun(browser, url, opts) {
@@ -65,8 +66,9 @@ async function start(o) {
   if (o.stage > 1) { Save.data.unlocked = o.stage; for (let n = 1; n < o.stage; n++) Save.data.best[n] = { cleared: true, time: 600, kills: 1, stars: 1 }; }
   if (o.grow) Save.data.study = Object.fromEntries(STUDY_ELEMENTS.map((el) => [el, o.grow]));
   if (o.regalia) Save.data.regalia = { own: [o.regalia], by: { [o.character || 'wanderer']: o.regalia } };
+  if (o.realm) { Save.data.best[3] = { cleared: true, time: 600, kills: 1, stars: 1 }; Save.data.realm = { aim: null, miss: {}, got: {}, clears: 1, last: 0 }; if (o.legend) Save.data.runes = { list: [{ id: 1, el: 'water', q: 1, l: [['xp', 1]], d: o.legend }], on: [1], next: 2, seen: 1 }; }
   const step = (n = 1) => { for (let k = 0; k < n; k++) { window.__clock.add(1000 / 30); sm.update(Date.now(), 1000 / 30); } };
-  sm.getScene('Menu').scene.start('Game', { stage: o.stage, main: o.main, seed: (o.seed * 7919) >>> 0, character: o.character || undefined, endless: o.solo ? 'solo' : undefined });
+  sm.getScene('Menu').scene.start('Game', { stage: o.stage, main: o.main, seed: (o.seed * 7919) >>> 0, character: o.character || undefined, endless: o.solo ? 'solo' : undefined, realm: o.realm || undefined });
   const G = sm.getScene('Game');
   // Game 一准备好就停 HUD，开局第 0 步起由机器人推进
   for (let k = 0; k < 600 && !(G.sys.isActive() && G.run && G.run.time < 1); k++) { sm.processQueue ? sm.processQueue() : step(); if (!(G.sys.isActive() && G.run)) await new Promise((ok) => setTimeout(ok, 5)); }
@@ -152,8 +154,8 @@ async function start(o) {
   // 第一次：选到主领域、能量充满、真的展开、展开以后真的打到怪；之后只数次数
   if (gs.storm && gs.storm.domain) {
     const S = gs.storm, up = S.update.bind(S), go = S.launch.bind(S);
-    R.domain = { opens: [], press: [] };
-    S.update = (dt) => { up(dt); if (S.charge >= 100) mark('domainFull'); if (run.time > 40 && run.time < 70 && R.frames % 15 === 0) R.domain.press.push(+S.pressure.toFixed(2)); };
+    R.domain = { opens: [], press: [], up: 0 };
+    S.update = (dt) => { up(dt); if (S.act) R.domain.up += dt; if (S.charge >= 100) mark('domainFull'); if (run.time > 40 && run.time < 70 && R.frames % 15 === 0) R.domain.press.push(+S.pressure.toFixed(2)); };
     S.launch = (el, sub, dur, first, restore) => {
       if (first && !restore) { R.domain.opens.push(+run.time.toFixed(1)); mark('domainOpen'); }
       go(el, sub, dur, first, restore);
@@ -270,6 +272,7 @@ async function start(o) {
         if (run.sweep) mark('bossDead');
         if (gs.xp.pool.active.length > (R.stats.gems || 0)) R.stats.gems = gs.xp.pool.active.length;
         if (gs.enemies.count > (R.stats.enemies || 0)) R.stats.enemies = gs.enemies.count;
+        if (gs.realmRun) R.stats.realm = gs.realmRun.stats;
         if (run.regalia) R.stats.regalia = run.regalia;
         if (gs.foes && gs.foes.on) R.stats.foes = gs.foes.stats.groups;
         if (gs.storm && gs.storm.log) R.stats.storm = gs.storm.log;

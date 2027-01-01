@@ -33,6 +33,7 @@ export const TRIALS = {
   atlas: { group: 'home', name: '图鉴详情', desc: '图鉴能点开怪和元素；收藏的构筑能借去训练场', ready: true },
   feats: { group: 'home', name: '角色履历', desc: '「角色」页看每个人的专长；练成有出场动作', ready: true },
   regalia: { group: 'home', name: '元素圣器', desc: '主动按钮改由圣器决定，可以和起始元素不同系；九件跟着起始元素解锁', ready: true },
+  realm: { group: 'feel', name: '秘境 · 潮汐神殿', desc: '通第三关后，「每日挑战」里多一个入口：四分钟一局，掉改变领域用法的核心', ready: true },
   book: { group: 'build', name: '收藏构筑', desc: '结算页记下这一套，下一局相关的卡标 ★，不改概率', ready: true },
   loot: { group: 'build', name: '核心整理', desc: '去哪刷、战后看最好的一枚、换装前看得失、存两套搭配', ready: true },
   seal: { group: 'build', name: '刻印', desc: '电、冰、暗的橙色核心改变主角按钮，发现后能刻到紫色上', ready: true },
