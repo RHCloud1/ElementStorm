@@ -2,7 +2,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-realm-drop.mjs [url] [outDir] → 打印 JSON（errors 为空即通过），截图 realm-drop-*.png
 /**
  * @module M12
- * @feature ES-REALM-01.t2
+ * @feature ES-REALM-02.t
  * @owner Claude
  * @status REVIEW
  * @contract 只读游戏，不改代码

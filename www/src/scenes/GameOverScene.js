@@ -313,7 +313,7 @@ export class GameOverScene extends Phaser.Scene {
     one(410, q.won ? '过 了 ！' : '没 过', 66, q.won ? CSS.uiAccent : CSS.hp, true).setPadding(24);
     one(520, q.line, 27, CSS.uiText, true);
     if (data.why) this.whyLine = one(600, data.why, 23, '#ffb7a8', true);
-    one(690, q.won ? (q.record ? '新纪录' : `最快 ${q.best} 秒`) : q.how, 23, q.won ? CSS.gold : '#cfe0ff');
+    one(690, q.won ? (q.record ? '新纪录' : `最快 ${q.best} 秒`) : q.tip || q.how, 24, q.won ? CSS.gold : '#cfe0ff');
     this.smallButton(cx, 850, '再来一次', () => data.onRestart(), openedAt);
     this.smallButton(cx, 950, '返回主界面', () => data.onMenu(), openedAt);
   }
