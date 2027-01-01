@@ -46,7 +46,7 @@ export class Rodpillar extends WeaponBase {
   // 附近敌人最密集的位置：随机抽 12 只，看谁周围 120 内的敌人最多
   bestSpot() {
     const { player, grid } = this.ctx;
-    const cand = grid.queryCircle(player.x, player.y, this.def.range * this.reach, this._near).filter((e) => !e.dead && inView(player, e));
+    const cand = grid.queryCircle(player.x, player.y, this.def.range * this.reach, this._near).filter((e) => !e.dead && !e.high && inView(player, e));
     if (cand.length === 0) return null;
     let best = cand[0];
     let bestN = -1;
@@ -79,7 +79,7 @@ export class Rodpillar extends WeaponBase {
     const R = d.raiseRadius * player.stats.areaMul;
     const dmg = this.stats.raiseDamage * player.stats.damageMul;
     for (const e of grid.queryCircle(p.x, p.y, R, this._near)) {
-      if (e.dead) continue;
+      if (e.dead || e.high) continue;
       this.hit(e, dmg, p.x, p.y, 0, { noTrait: true });
       if (!e.dead) combat.status.stun(e, d.stun);
     }
