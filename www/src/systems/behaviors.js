@@ -14,7 +14,7 @@ import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { LIGHT_HOLD } from '../config/enemies.js';
 import { rand, fxRand } from '../core/rng.js';
-import { FOE_MOVES, foeInit, drawLanding } from './foes.js';
+import { FOE_MOVES, foeInit, drawLanding, drawAim } from './foes.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHOTS = 64;
@@ -243,7 +243,7 @@ export class Behaviors {
       s.from = e.def.name;
       s.radius = b.radius;
       s.glow.setVisible(true).setTint(b.color).setScale((b.radius * 4) / 128).setAlpha(0.85);
-      s.core.setVisible(true).setTint(b.core).setScale((b.radius * 1.6) / 128).setAlpha(1);
+      s.core.setVisible(true).setTint(b.core).setScale(((b.radius * 1.6) / 128) * (b.needle ? 3.4 : 1), (b.radius * 1.6) / 128).setRotation(b.needle ? a : 0).setAlpha(1);
       this.stats.shots++;
     }
   }
@@ -337,6 +337,7 @@ export class Behaviors {
         g.lineStyle(2, HEX.hp, 0.5 + 0.4 * k);
         g.strokeCircle(e.x, e.y, b.radius * k);
       } else if (b.type === 'swooper') drawLanding(g, e, b);
+      else if (b.type === 'stove' || b.type === 'needler') drawAim(g, e, b);
       else if (b.type === 'blink') {
         if (e.bState === 1) { // 要落在哪：一圈光，外圈越收越紧，合上的时候怪就到了
           const k = 1 - Math.max(0, e.bT) / LIGHT_HOLD.warn;

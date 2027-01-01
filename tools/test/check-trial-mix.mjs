@@ -1,4 +1,4 @@
-// 三个试验一起开（T-168）：元素圣器 + 元素领域 + 三种新怪。单项各有自己的检查，这里只看放在一起以后互不干扰。
+// 三个试验一起开（T-168）：元素圣器 + 元素领域 + 六种新怪。单项各有自己的检查，这里只看放在一起以后互不干扰。
 //   grid   九种起手 × 九件圣器：领域（主 = 起手，共鸣 = 圣器那一系）开着，三种新怪在场，按钮照样放得出来、打得到；不多学技能；没有怪跑出坏坐标
 //   focus  大纲点名的四组：光配风、电配冰、暗配暗、日蚀融合；各带一次倒下复活和领域开到一半续局
 //   off    三个都关：和平常一局一样，什么都不带、什么都不刷
@@ -24,7 +24,7 @@ const begin = async (trials, data) => {
     const { T } = window, { g, p } = T; T.still(); p.stats.critChance = 0; if (T.enc) T.enc.update = () => {};
     if (g.storm && g.storm.domain) { g.storm.choose = () => { g.storm.settings = false; g.storm.due = false; }; g.storm.times = [1e9, 1e9, 1e9]; }
     T.cast = (main, sub, trait = null) => { const D = g.storm; if (D.act) D.finish(); D.echoWait = 0; Object.assign(D.d, { main, sub, trait, mode: 2 }); D.charge = 100; T.go(0.05); return D.act; };
-    T.pack = () => { g.enemies.releaseAll(); const list = []; for (const [k, n] of [['flea', 6], ['rhino', 2], ['skate', 3]]) for (let i = 0; i < n; i++) { const a = list.length * 0.571, e = g.enemies.spawn(k, p.x + Math.cos(a) * (i ? 190 : 70), p.y + Math.sin(a) * (i ? 190 : 70), 1); e.hp = e.maxHp = 1e6; list.push(e); } return list; };
+    T.pack = () => { g.enemies.releaseAll(); const list = []; for (const [k, n] of [['flea', 6], ['rhino', 2], ['skate', 3], ['fluff', 4], ['stove', 1], ['needler', 2]]) for (let i = 0; i < n; i++) { const a = list.length * 0.349, e = g.enemies.spawn(k, p.x + Math.cos(a) * (i ? 190 : 70), p.y + Math.sin(a) * (i ? 190 : 70), 1); e.hp = e.maxHp = 1e6; list.push(e); } return list; };
     T.bad = (list) => list.filter((e) => ![e.x, e.y, e.hp, e.alt, e.scaleX].every(Number.isFinite) || Math.hypot(e.x - p.x, e.y - p.y) > 3000).length;
   });
 };

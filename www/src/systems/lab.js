@@ -56,10 +56,13 @@ export class Lab {
     Rng.seed(cfg.seed); // 重建配装可能用过随机数：布阵前重新置种子
     if (cfg.terrain !== false && this.def.tiles) gs.terrain = new Terrain(gs, this.def.tiles.map((t) => ({ ...t, x: p.x + t.x, y: p.y + t.y })));
     this.wave = [];
+    const file = {}; // 霜绒：同一列里谁替谁挡
     for (const u of this.def.wave()) {
       const e = gs.enemies.spawn(u.type, p.x + u.x, p.y + u.y, 1);
       if (!e) continue;
       e.maxHp = e.hp = u.hp || Math.round(e.def.hp * (u.hpMul || 1)); // 不乘关卡 / 时间倍率，数字好核对
+      if (u.file !== undefined) gs.foes.line(e, file[u.file]);
+      file[u.file] = e;
       this.wave.push({ type: u.type, x: Math.round(e.x), y: Math.round(e.y), hp: e.hp });
     }
 

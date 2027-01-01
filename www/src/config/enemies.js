@@ -168,6 +168,28 @@ export const ENEMIES = {
     tenacity: 20, knockbackResist: 0, eye: HEX.eyeFrost, flying: true,
     behavior: { type: 'swooper', pose: 'skate', keep: 250, range: 400, every: 3.4, windup: 0.7, glide: 0.5, fastest: 900, down: 0.9, stall: 1.2, rise: 0.6 },
   },
+  // ---- 九系猎场第二批（火、水、冰）----
+  // 火：霜绒群——三列贴身压过来，转弯慢，前排的霜壳替后面挡；火能很快烤化
+  fluff: {
+    name: '霜绒', texture: 'fluff', trial: 'foes',
+    hp: 62, speed: 92, damage: 7, radius: 17, xp: 5,
+    knockbackResist: 0, eye: HEX.eyeFrost,
+    behavior: { type: 'column', pose: 'fluff', turn: 1.3 },
+  },
+  // 水：炭炉兽——边走边烧热，烧满停一下，朝定好的方向喷一扇火星，喷完要歇；水能浇灭
+  stove: {
+    name: '炭炉兽', texture: 'stove', trial: 'foes',
+    hp: 420, speed: 50, damage: 12, radius: 28, xp: 30,
+    tenacity: 40, knockbackResist: 0.6, eye: HEX.eyeMagma,
+    behavior: { type: 'stove', pose: 'stove', range: 430, heat: 3.2, windup: 0.6, rest: 1.3, count: 5, spread: 0.9, speed: 240, damage: 9, radius: 11, color: HEX.fire, core: HEX.fireCore },
+  },
+  // 冰：棘针射手——停在中距离，先画线，再错开射三根针；冰晶碰到就挡掉
+  needler: {
+    name: '棘针射手', texture: 'needler', trial: 'foes',
+    hp: 170, speed: 84, damage: 8, radius: 21, xp: 15,
+    tenacity: 20, knockbackResist: 0.1, eye: HEX.eyeBlood,
+    behavior: { type: 'needler', pose: 'needler', keep: 310, range: 480, every: 3.6, windup: 0.75, needles: [-0.17, 0.17, 0], gap: 0.24, needle: true, speed: 330, damage: 8, radius: 8, color: HEX.hp, core: 0xffffff },
+  },
   // Boss（不在刷怪表里，由 systems/bosses.js 按时间生成）。
   // 元素 Boss（用户：土 Boss 抗电、水 Boss 抗火怕电…）：element = 属性，elementMul = 各元素伤害倍数（<1 抗性，>1 弱点），
   // 12-14（设计指导 v2 D10，用户同意）：Boss 不能接近免疫任何元素，抗性下限 BOSS_RESIST_FLOOR = 0.5（combat.damage 里也兜底），

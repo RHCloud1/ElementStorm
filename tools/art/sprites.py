@@ -767,6 +767,71 @@ def skate():
     return c
 
 
+def fluff():
+    """霜绒（九系猎场 · 火，占位图）：矮胖的绒球，顶上一撮冰棱，短腿；淡蓝轮廓、霜白脸"""
+    w, h = 48, 46
+    c = Canvas(w, h)
+    frost = rgb('eyeFrost')
+
+    def body_at(dx, dy):
+        ball = ellipse(24 + dx, 27 + dy, 16, 14)
+        tufts = [polygon([(24 + math.cos(a) * 12 + math.cos(a + 1.57) * 5 + dx, 27 + math.sin(a) * 11 + math.sin(a + 1.57) * 5 + dy),
+                          (24 + math.cos(a) * 21 + dx, 27 + math.sin(a) * 18 + dy),
+                          (24 + math.cos(a) * 12 - math.cos(a + 1.57) * 5 + dx, 27 + math.sin(a) * 11 - math.sin(a + 1.57) * 5 + dy)])
+                 for a in [i * 2 * math.pi / 11 + 0.2 for i in range(11)]]
+        ice = union(polygon([(18 + dx, 16 + dy), (16 + dx, 4 + dy), (23 + dx, 14 + dy)]), polygon([(22 + dx, 15 + dy), (25 + dx, 1 + dy), (29 + dx, 15 + dy)]))
+        legs = union(capsule(17 + dx, 39 + dy, 16 + dx, 43 + dy, 2.4), capsule(31 + dx, 39 + dy, 32 + dx, 43 + dy, 2.4))
+        return union(ball, ice, legs, *tufts)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), frost, 0.18), mix(rgb('enemyRim'), frost, 0.62), offset=1.9)
+    c.fill(ellipse(27, 29, 9, 7), mix(rgb('enemyMid'), frost, 0.34), alpha=0.95, mode='atop')
+    _eyes(c, w, h, [(25, 27, 0), (33, 27, 0)], frost, r=(2.0, 2.4))
+    return c
+
+
+def stove():
+    """炭炉兽（九系猎场 · 水，占位图）：圆鼓鼓的炉子身子，背上一截烟囱，肚子上三道炉口；橙红火光"""
+    w, h = 92, 74
+    c = Canvas(w, h)
+    lava, fire = rgb('eyeMagma'), rgb('fireCore')
+
+    def body_at(dx, dy):
+        belly = union(ellipse(42 + dx, 41 + dy, 31, 23), ellipse(46 + dx, 34 + dy, 24, 20))
+        pipe = union(capsule(28 + dx, 24 + dy, 24 + dx, 8 + dy, 5), capsule(18 + dx, 7 + dy, 30 + dx, 5 + dy, 3.4))
+        head = union(ellipse(74 + dx, 36 + dy, 13, 11), polygon([(78 + dx, 28 + dy), (90 + dx, 36 + dy), (80 + dx, 46 + dy)]))
+        legs = union(*[capsule(x + dx, 56 + dy, x + k + dx, 68 + dy, 5.5) for x, k in ((22, -2), (38, 0), (52, 0), (64, 2))])
+        return union(belly, pipe, head, legs)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), lava, 0.1), mix(rgb('enemyRim'), lava, 0.5), offset=2.4)
+    grate = _glowing(w, h, lambda g: [g.fill(capsule(x, 34 + abs(x - 40) * 0.12, x - 1, 52 - abs(x - 40) * 0.12, 2.3), lava, alpha=0.95) for x in (30, 40, 50)]
+                     + [g.fill(capsule(x, 38, x - 0.5, 48, 1.0), fire, alpha=0.9) for x in (30, 40, 50)], 4, 1.4)
+    c.draw(grate, 0, 0)
+    _eyes(c, w, h, [(77, 34, 0.2)], lava, r=(2.6, 2.2))
+    return c
+
+
+def needler():
+    """棘针射手（九系猎场 · 冰，占位图）：弓着背站着，背上一排向后张的长刺，尖嘴朝前；暗红眼、刺尖发亮"""
+    w, h = 70, 66
+    c = Canvas(w, h)
+    blood = rgb('eyeBlood')
+    quills = [(30 + i * 1.5, 26 + i * 3.4, 24 - i * 7.0 + 6 - 2 * i, 2 + i * 8.5) for i in range(5)]
+
+    def body_at(dx, dy):
+        back = union(ellipse(36 + dx, 36 + dy, 15, 17), ellipse(46 + dx, 28 + dy, 11, 10))
+        snout = polygon([(52 + dx, 21 + dy), (68 + dx, 30 + dy), (52 + dx, 35 + dy)])
+        spikes = [polygon([(x0 + 4 + dx, y0 - 3 + dy), (x1 + dx, y1 + dy), (x0 - 1 + dx, y0 + 4 + dy)]) for x0, y0, x1, y1 in quills]
+        legs = union(capsule(31 + dx, 50 + dy, 28 + dx, 62 + dy, 3.4), capsule(42 + dx, 50 + dy, 45 + dx, 62 + dy, 3.4))
+        return union(back, snout, legs, *spikes)
+
+    _rim_silhouette(c, body_at, mix(rgb('enemyBody'), blood, 0.12), mix(rgb('enemyRim'), blood, 0.5), offset=2.0)
+    c.fill(ellipse(40, 38, 8, 10), mix(rgb('enemyMid'), blood, 0.25), alpha=0.9, mode='atop')
+    tips = _glowing(w, h, lambda g: [g.fill(capsule(x1 + (x0 - x1) * 0.08, y1 + (y0 - y1) * 0.08, x1 + (x0 - x1) * 0.4, y1 + (y0 - y1) * 0.4, 0.9), blood, alpha=0.8) for x0, y0, x1, y1 in quills], 2.5, 1.2)
+    c.draw(tips, 0, 0)
+    _eyes(c, w, h, [(51, 27, 0.2)], blood, r=(2.4, 2.0))
+    return c
+
+
 def glow(size=128):
     """柔和光晕：ADD 叠加用"""
     c = Canvas(size, size)
