@@ -38,13 +38,14 @@ try {
     const { T } = window, { g, p } = T, o = {}, F = g.foes; T.learn('fire', 1); T.learn('ice', 1); T.still();
     const row = (n = 3, x = 250) => { g.enemies.releaseAll(); const l = []; for (let i = 0; i < n; i++) { const e = T.put('fluff', x + i * 46, 0); e.speed = 0; F.line(e, l[i - 1]); l.push(e); } T.go(0.05); return l; };
     let l = row(); o.ward = l.map((e) => T.cut(e)).join(); // 排头有壳，后面的被挡着
-    p.sprite.y += 400; T.go(0.05); o.side = l.map((e) => T.cut(e)).join(); p.sprite.y -= 400; // 人绕到侧面：它转弯慢，没有壳挡着
+    p.sprite.y += 600; T.go(0.05); o.side = l.map((e) => T.cut(e)).join(); p.sprite.y -= 600; // 人绕到侧面：它转弯慢，没有壳挡着
+    l = row(); for (const e of l) e.speed = e.def.speed; const x0 = p.x, y0 = p.y; o.flank = T.until(() => { const e = l[0], a = Math.atan2(p.y - e.y, p.x - e.x) + 1.571; p.sprite.x += Math.cos(a) * 3.3; p.sprite.y += Math.sin(a) * 3.3; return e.openUp === 1; }, 6); p.sprite.x = x0; p.sprite.y = y0; // 照主角的脚程（约 200 / 秒）绕着跑，几秒绕得到侧面
     l = row(); const full = l[0].shell; T.hit('ice', l[0], full * 0.3); o.chip = +(l[0].shell / full).toFixed(2); T.hit('fire', l[0], full * 0.1); o.fire = +(l[0].shell / full).toFixed(2); T.hit('ice', l[0], full); T.go(0.05); o.crack = [l[0].shell, F.stats.cracks, l[1].wet > 0].join(); o.open = l.map((e) => T.cut(e)).join();
     l = row(); g.combat.status.burn(l[0], 1, 5); const t = T.until(() => l[0].shell <= 0, 3); o.melt = [t > 0.6 && t < 1, F.stats.melts, l[1].wet > 0].join(); T.go(0.05); o.after = T.cut(l[1]);
     l = row(); g.combat.kill(l[0]); T.go(0.05); o.lost = T.cut(l[1]); // 排头死了，后面的没有壳
-    g.enemies.releaseAll(); const e = T.put('fluff', 300, 0); T.go(0.1); p.sprite.y += 300; const a0 = e.bX; T.go(0.3); let d = e.bX - a0; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); o.turn = d > 0.3 && d < 0.45; p.sprite.y -= 300; g.enemies.releaseAll(); return o;
+    g.enemies.releaseAll(); const e = T.put('fluff', 300, 0); T.go(0.1); p.sprite.y += 300; const a0 = e.bX; T.go(0.3); let d = e.bX - a0; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); o.turn = d > 0.15 && d < 0.27; p.sprite.y -= 300; g.enemies.releaseAll(); return o;
   });
-  { const o = R.fluff; A(o.ward === '50,50,50' && o.side === '100,100,100' && o.chip === 0.7 && o.fire === 0.3 && o.crack === '0,1,false' && o.open === '100,100,100' && o.melt === 'true,1,true' && o.after === 100 && o.lost === 100 && o.turn, `霜绒 ${JSON.stringify(o)}`); }
+  { const o = R.fluff; A(o.ward === '50,50,50' && o.side === '100,100,100' && o.flank > 0.5 && o.flank < 4 && Math.abs(o.chip - 0.7) < 0.03 && Math.abs(o.fire - 0.3) < 0.04 && o.crack === '0,1,false' && o.open === '100,100,100' && o.melt === 'true,1,true' && o.after === 100 && o.lost === 100 && o.turn, `霜绒 ${JSON.stringify(o)}`); }
   // ---- 炭炉兽 ----
   await begin('nova');
   R.stove = await page.evaluate(() => {

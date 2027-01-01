@@ -11,8 +11,8 @@ export const FOES = {
   stove: { n: 2, apart: [1.2, 2], tip: '炭炉兽烧满了会喷火星：水能浇灭，往旁边走也躲得开' },
   needler: { n: 3, gap: 0.55, tip: '棘针射手先画线再射针：冰晶能挡掉，往旁边走也躲得开' },
 };
-// 霜壳：前排多少壳（× 自己的血）；guard 从正面打有壳的、或者被它挡着的后排，伤害乘几；cover 离前面那只多远还算被挡着；fire 火打壳快几倍；burn 身上烧着时几秒烤化；wet 烤化时把 near 以内的霜绒打湿几秒
-export const SHELL = { hp: 0.6, guard: 0.5, cover: 120, front: 0.35, fire: 4, burn: 0.8, near: 80, wet: 2 };
+// 霜壳：前排多少壳（× 自己的血）；guard 从正面打有壳的、或者被它挡着的后排，伤害乘几；cover 离前面那只多远还算被挡着；front 正面有多宽（朝向和主角方向的夹角余弦，0.55 ≈ 左右各 57 度）；fire 火打壳快几倍；burn 身上烧着时几秒烤化；wet 烤化时把 near 以内的霜绒打湿几秒
+export const SHELL = { hp: 0.6, guard: 0.5, cover: 120, front: 0.55, fire: 4, burn: 0.8, near: 80, wet: 2 };
 // 炭炉兽被水打中：cold 秒里不烧、变轻（被推得更远，倍），again 秒内不重复提示；openUp 喷完歇着时多受多少伤
 export const DOUSE = { cold: 3, push: 1.6, openUp: 1.25 };
 // 天上的怪（剪翼鳐）：lift 画多高；风连着打中 hits 次（window 秒内）就掉下来，同一只 again 秒内不重复；push 飞着时被风推多远（倍）

@@ -174,7 +174,7 @@ export const ENEMIES = {
     name: '霜绒', texture: 'fluff', trial: 'foes',
     hp: 62, speed: 92, damage: 7, radius: 17, xp: 5,
     knockbackResist: 0, eye: HEX.eyeFrost,
-    behavior: { type: 'column', pose: 'fluff', turn: 1.3 },
+    behavior: { type: 'column', pose: 'fluff', turn: 0.7 },
   },
   // 水：炭炉兽——边走边烧热，烧满停一下，朝定好的方向喷一扇火星，喷完要歇；水能浇灭
   stove: {
