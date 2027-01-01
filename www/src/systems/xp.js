@@ -21,6 +21,7 @@ export class XpSystem {
     this.pace = Trials.on(run, 'pace'); // T-104 开场节奏试验
     this.chain = !!(scene.realm && Trials.on(run, 'chain')); // T-173 秘境连着选卡试验：只攒着选，不改经验
     this.since = 0;                     // 上一次停下来选（升级 / 遗物 / 事件）到现在多久
+    this.held = 0;                      // 最早一次没选的升级等了多久（T-182）
     run.xpNext = xpToNext(run.level, this.pace);
   }
 
@@ -75,6 +76,7 @@ export class XpSystem {
   get due() {
     const C = this.pace ? PACE : CHAIN;
     if (!this.batch || this.run.level - this.pending < C.keep) return true;
+    if (this.chain && this.held >= C.gap + C.wait) return true; // 遗物、领域、事件、暂停都会让 since 从头数：一个接一个时升级会一直等不到（T-182）
     if (this.since < C.gap) return false;
     if (this.since >= C.gap + C.wait) return true;
     const p = this.player, R = C.near;
@@ -83,6 +85,7 @@ export class XpSystem {
 
   update(dt) {
     this.since += dt;
+    this.held = this.pending > 0 ? this.held + dt : 0;
     const p = this.player;
     const pickR = p.stats.pickupRadius;
     const pickR2 = pickR * pickR;
