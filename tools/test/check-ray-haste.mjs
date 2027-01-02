@@ -28,10 +28,11 @@ const cell = async (key, cd) => {
   }, [key, cd]);
 };
 try {
-  for (const [key, mul] of [['light+poison', 'toxMul'], ['earth+light', 'rockMul']]) {
+  // least：20 秒至少几次（毒液每 0.6 秒、岩刺每 1 秒，说明里写的）
+  for (const [key, mul, least] of [['light+poison', 'toxMul', 32], ['earth+light', 'rockMul', 19]]) {
     const a = await cell(key, 1), b = await cell(key, 0.7); if (a.skip) { A(false, `${key} 融不出来`); continue; }
     R[key] = { 次数: [a.n, b.n], 每次: [+a.one.toFixed(2), +b.one.toFixed(2)], 总伤害: [Math.round(a.dmg), Math.round(b.dmg)] };
-    A(a.n > 3, `${key} 只触发 ${a.n} 次`); A(a.one > 0 && Math.abs(b.one / a.one - 1) < 0.01, `${key} 冷却七折，每次的伤害变了：${a.one.toFixed(2)} → ${b.one.toFixed(2)}（${mul}）`);
+    A(a.n >= least, `${key} 20 秒只触发 ${a.n} 次，比说明写的少`); A(a.one > 0 && Math.abs(b.one / a.one - 1) < 0.01, `${key} 冷却七折，每次的伤害变了：${a.one.toFixed(2)} → ${b.one.toFixed(2)}（${mul}）`);
     A(b.n >= a.n * 0.95, `${key} 冷却七折，触发得少了：${a.n} → ${b.n}`);
   }
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }

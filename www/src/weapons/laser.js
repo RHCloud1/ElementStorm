@@ -874,8 +874,8 @@ export class Laser extends WeaponBase {
     const every = this.mod('rockEvery', 0);
     if (every <= 0 || !t || t.dead) return;
     b.rockT = (b.rockT ?? every * 0.5) - tick;
-    if (b.rockT > 0) return;
-    b.rockT = every;
+    if (b.rockT > 1e-6) return;
+    b.rockT += every; // 零头留到下一次（同 toxDrop）
     const { scene, grid, combat, player } = this.ctx;
     if (!this.spikes) {
       this.spikes = new Pool(() => scene.add.image(0, 0, 'spike').setOrigin(0.5, 0.95).setDepth(DEPTH.enemy + 1), 60);
@@ -928,9 +928,9 @@ export class Laser extends WeaponBase {
   toxDrop(b, t, dmg, tick) {
     const every = this.mod('toxEvery', 0);
     if (every <= 0 || !t) return;
-    b.toxT = (b.toxT ?? 0) - tick;
-    if (b.toxT > 0) return;
-    b.toxT = every;
+    b.toxT = (b.toxT ?? tick) - tick;
+    if (b.toxT > 1e-6) return;
+    b.toxT += every; // 零头留到下一滩：光束一下一下结算，冷却缩短后除不尽，每滩都要多等一下，反而滴得少
     const { scene, combat } = this.ctx;
     if (!this.pools) {
       this.pools = new Pool(() => {
