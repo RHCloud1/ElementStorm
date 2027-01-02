@@ -33,12 +33,12 @@ const run = async (name, viewport, endless) => {
     await send('touchStart', [P]); await until(true); await send('touchMove', [[P[0] + 90, P[1] - 60]]); await until(false); await page.waitForTimeout(200); r.拖 = await see(); await send('touchEnd'); await page.waitForTimeout(200); const aft = await see();
     A(r.拖.stick > 50 && aft.finger === null && aft.uses === first.uses, `拖动不对 ${JSON.stringify([r.拖, aft])}`); same(aft, '拖动');
     // 一根手指走着，另一根按住技能格：不出说明（走路优先），格子不吃摇杆；再按主动按钮，照常放一次
-    await send('touchStart', [[300, 800, 1]]); await send('touchMove', [[380, 800, 1]]); await send('touchStart', [[380, 800, 1], [...P, 2]]); await page.waitForTimeout(700); r.两指 = await see(); await send('touchMove', [[380, 800, 1], [...P, 2]]); await send('touchEnd', [[380, 800, 1]]);
+    await send('touchStart', [[300, 800, 1]]); await send('touchMove', [[380, 800, 1]]); await send('touchStart', [[380, 800, 1], [...P, 2]]); await page.waitForTimeout(700); r.两指 = await see(); await send('touchMove', [[380, 800, 1]]); /* 少给一根 = 抬起那一根 */ await page.waitForTimeout(100); await page.evaluate(() => { T.g.actives.cd = 0; });
     A(!r.两指.on && r.两指.stick > 50 && r.两指.uses === first.uses, `走路时第二根手指按格子不对 ${JSON.stringify(r.两指)}`);
-    await send('touchStart', [[380, 800, 1], [...r.格.act, 2]]); await send('touchEnd', [[380, 800, 1]]); await page.waitForTimeout(300); r.走着放 = await see(); await send('touchEnd');
+    await send('touchStart', [[380, 800, 1], [...r.格.act, 2]]); await send('touchMove', [[380, 800, 1]]); await page.waitForTimeout(300); r.走着放 = await see(); await send('touchEnd');
     A(r.走着放.uses === first.uses + 1 && r.走着放.stick > 50, `边走边按主动不对 ${JSON.stringify(r.走着放)}`);
     // 按住格子时第二根手指按主动：只放一次；不按就一次都不放
-    await page.evaluate(() => { T.g.actives.cd = 0; }); const u0 = (await see()).uses; await send('touchStart', [P]); await until(true); await page.waitForTimeout(600); A((await see()).uses === u0, '按住格子自己放出了主动'); await send('touchStart', [[...P, 1], [...r.格.act, 2]]); await send('touchEnd', [[...P, 1]]); await page.waitForTimeout(300); A((await see()).uses === u0 + 1, '按住格子时按主动没放出来'); await send('touchEnd'); await until(false);
+    await page.evaluate(() => { T.g.actives.cd = 0; }); const u0 = (await see()).uses; await send('touchStart', [P]); await until(true); await page.waitForTimeout(600); A((await see()).uses === u0, '按住格子自己放出了主动'); await send('touchStart', [[...P, 1], [...r.格.act, 2]]); await send('touchMove', [[...P, 1]]); await page.waitForTimeout(300); A((await see()).uses === u0 + 1, '按住格子时按主动没放出来'); await send('touchEnd'); await until(false);
     // 系统取消触摸（来电、手势返回）
     await send('touchStart', [P]); await until(true); await send('touchCancel'); await until(false); await page.waitForTimeout(300); r.取消 = await see(); A(r.取消.finger === null && r.取消.stick === 0, `触摸取消后还按着 ${JSON.stringify(r.取消)}`);
     // 弹暂停、弹升级：马上收；手指一直没松，关掉以后主角不自己走，也不再冒出来挡着选卡
@@ -56,7 +56,7 @@ const run = async (name, viewport, endless) => {
     r.漏名字 = await page.evaluate(async () => { const { slotTip } = await import('./src/systems/slot-tip.js'), { Codex } = await import('./src/systems/codex.js'); T.g.scene.pause(); Codex.data().fusions = {}; const bad = [], names = T.PAIRS.filter((q) => !q.reserved).map((q) => q.name); const w = T.w; for (const p of T.PAIRS) for (const lv of [2, 5]) { for (const el of p.els) { const id = T.ids[el]; if (!w.owned.has(id)) T.learn(el, lv); const it = w.owned.get(id); if (it) it.level = lv; } for (let i = -1; i < 9; i++) { const t = slotTip(T.g, i); if (!t) continue; const s = [t.title, ...t.lines].join(' '); for (const n of names) if (s.includes(n)) bad.push(`${p.key} ${n}`); } } return [...new Set(bad)]; });
     A(r.漏名字.length === 0, `漏了没做出过的融合名字 ${r.漏名字}`);
   } catch (e) { S.errs.push(`EXCEPTION ${name}: ` + (e.stack || e)); }
-  errs.push(...S.errs); await page.context().browser().close();
+  errs.push(...S.errs.filter((e) => !/cancel a touchcancel event/.test(e))); await page.context().browser().close(); // 系统取消触摸时浏览器自己的提示，不算错
 };
 await run('360主线', { width: 360, height: 780 }, false); await run('390主线', { width: 390, height: 844 }, false);
 await run('360无尽', { width: 360, height: 640 }, true); await run('390无尽', { width: 390, height: 844 }, true);
