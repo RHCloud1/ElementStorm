@@ -39,6 +39,8 @@ import { Runes } from '../systems/runes.js';
 import { Trials } from '../systems/trials.js';
 import { RUNE, elOf, tierOf, lineText, valueOf } from '../config/runes.js';
 import { touchPad } from './touch-pad.js';
+import { wrapChars } from './CharacterSelectScene.js';
+import { relicReport } from '../systems/relic-report.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const X0 = 36;
@@ -314,8 +316,9 @@ export class PauseScene extends Phaser.Scene {
       this.tap(touchPad(nav, 12, 14), () => { this.passivePage = (this.passivePage + 1) % pages.length; this.select(this.selected); });
     }
     if (relics.length) {
-      const rt = keep(this.add.text(X0 + 30, y + 86, `遗物  ${relics.join(' · ')}`, { fontFamily: FONT, fontSize: '21px', color: '#d4b8ff' }).setOrigin(0, 0.5));
+      const rt = keep(this.add.text(X0 + 30, y + 86, `遗物  ${relics.join(' · ')}  ›`, { fontFamily: FONT, fontSize: '21px', color: '#d4b8ff' }).setOrigin(0, 0.5));
       if (rt.width > W - 60) rt.setScale((W - 60) / rt.width);
+      this.relicBtn = this.tap(touchPad(rt, 20, 12, 46), () => this.openRelics()); // 这一局真起了多大作用（ES-RELIC-03）
     }
     let bottom = y + h;
     const act = gs.actives && gs.actives.cfg;
@@ -494,6 +497,29 @@ export class PauseScene extends Phaser.Scene {
     T(cx, y, `会心另算：${Math.round(s.critChance * 100)}% 的机会打出 ${Math.round(s.critMul * 100)}% 的伤害`, 21, '#a8b8d6', 0.5, GAME_WIDTH - 130);
     T(cx, y + 36, '怪怕不怕这个元素、触发反应，打中时再算', 21, '#a8b8d6', 0.5, GAME_WIDTH - 130);
     const c = T(cx, top + H - 52, '关闭', 30, '#f2f5ff', 0.5).setPadding(40, 16, 40, 16);
+    this.howClose = this.tap(c, () => this.closeHow());
+  }
+
+  // 遗物这一局真起了多大作用（ES-RELIC-03）：和「伤害怎么来的」用同一层，关法一样
+  openRelics() {
+    const list = (this.relicInfo = relicReport(this.gs));
+    if (!list.length || this.howLayer) return;
+    Sound.play('pick');
+    const cx = GAME_WIDTH / 2, rowH = 176, H = 230 + list.length * rowH, top = (GAME_HEIGHT - H) / 2;
+    const layer = (this.howLayer = this.add.container(0, 0).setDepth(100)), box = this.add.graphics();
+    const T = (x, y, str, size, color, ox = 0) => { const t = this.add.text(x, y, str, { fontFamily: FONT, fontSize: `${size}px`, color }).setOrigin(ox, 0.5); layer.add(t); return t; };
+    layer.add([this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02050c, 0.84).setOrigin(0, 0).setInteractive(), box]);
+    this.panel(box, 34, top, GAME_WIDTH - 68, H, 0x101a30, 0x8a6bc0, 1);
+    T(cx, top + 50, '遗物这一局起了多大作用', 32, '#fff4dc', 0.5).setFontStyle('bold');
+    list.forEach((r, i) => {
+      const y = top + 100 + i * rowH;
+      box.fillStyle(0xffffff, 0.04).fillRoundedRect(50, y, GAME_WIDTH - 100, rowH - 14, 12);
+      box.fillStyle(r.color, 1).fillRoundedRect(50, y, 6, rowH - 14, 3);
+      T(74, y + 30, r.name, 27, '#f2e9ff').setFontStyle('bold');
+      const d = T(74, y + 78, '', 21, '#a8b8d6').setLineSpacing(4); d.setText(wrapChars(d, r.desc, GAME_WIDTH - 158)); if (d.height > 62) d.setScale(62 / d.height);
+      const t = T(74, y + 134, r.did, 24, '#8fe6ff'); if (t.width > GAME_WIDTH - 158) t.setScale((GAME_WIDTH - 158) / t.width);
+    });
+    const c = T(cx, top + H - 56, '关闭', 30, '#f2f5ff', 0.5).setPadding(40, 16, 40, 16);
     this.howClose = this.tap(c, () => this.closeHow());
   }
 

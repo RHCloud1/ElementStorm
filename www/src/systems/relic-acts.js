@@ -53,7 +53,7 @@ export class RelicActs {
   take(id, d) {
     const { gs, r } = this;
     if (id === 'hunter') { r.combat.eliteUp = 1 + d.dmg; gs.bosses.moreElites = d.every; }
-    else if (id === 'nomad' && gs.encounters) gs.encounters.nomad(d);
+    else if (id === 'nomad' && gs.encounters) { gs.encounters.nomad(d); r.stats.nomad.from = gs.encounters.count; }
     else if (id === 'hourglass') r.upgrades.choiceCount = Math.min(r.upgrades.choiceCount, d.cards);
     else if (id === 'parasite') {
       r.weapons.fullKept = true;
@@ -76,6 +76,7 @@ export class RelicActs {
     if (near.length < d.least && !near.some((e) => e.elite)) return; // 身边没几只：先留着
     this.charged = 0;
     r.stats.coat.triggers++;
+    r.stats.coat.mobs = (r.stats.coat.mobs || 0) + near.filter((e) => !e.boss).length;
     near.forEach((e, i) => {
       if (!e.boss) cb.status.stun(e, d.stun);
       if (i < 8) cb.bolt(p.x, p.y, e.x, e.y, HEX.thunder, HEX.thunderCore, 0.6, i ? undefined : 'zap');

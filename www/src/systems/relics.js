@@ -117,7 +117,7 @@ export class RelicSystem {
         const list = [...this.weapons.owned.values()].filter((w) => w.haste && w.canHaste());
         if (!list.length) return;
         this.perpetualAt = this.time;
-        list[Math.floor(rand() * list.length)].haste(d.haste);
+        this.stats.perpetual.sec = (this.stats.perpetual.sec || 0) + list[Math.floor(rand() * list.length)].haste(d.haste);
         this.stats.perpetual.triggers++;
       }));
     } else if (id === 'prism') {
@@ -165,10 +165,11 @@ export class RelicSystem {
       this.stillT = moved ? 0 : this.stillT + dt;
       // 按 step 分档，档位变了才重算属性
       const bonus = Math.floor(Math.min(d.max, (d.max * this.stillT) / d.ramp) / d.step + 1e-6) * d.step;
+      if (bonus > 0) this.stats.still.sec = (this.stats.still.sec || 0) + dt;
       if (Math.abs(bonus - this.stillBonus) > 1e-6) {
+        if (!this.stillBonus) this.stats.still.triggers++; // 站定一次算一次，不按档位算
         this.stillBonus = bonus;
         this.upgrades.recalcPlayer();
-        if (bonus > 0) this.stats.still.triggers++;
       }
       this.stats.still.bonus = +bonus.toFixed(2);
     }
