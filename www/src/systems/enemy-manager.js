@@ -145,7 +145,7 @@ export class EnemyManager {
     e.blindA = 0;
     // 技能的命中记录（同一敌人的命中间隔），复用对象时清零
     e.novaHit = 0;
-    e.orbitNext = e.orbitFull = 0;
+    e.orbitNext = e.orbitLast = e.orbitOwe = 0;
     e._laserLock = false;
     e.lastElement = null;   // 击杀特效用
     e.lastElement2 = null;  // 融合技能的第二元素

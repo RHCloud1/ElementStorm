@@ -46,6 +46,16 @@ try {
   const i0 = await ring(1), i1 = await ring(0.6); R.冰站着 = { 平常: i0, 冷却六折: i1 };
   A(i0.full === i0.n, `不减冷却时冰有几下缺了寒冷 ${JSON.stringify(i0)}`); A(i1.total / i0.total > 1.4 && i1.total / i0.total < 2, `冰站着打，冷却六折伤害 ${i0.total} → ${i1.total}，该多五六成`);
   A(i1.full >= i0.full && i1.full <= i1.most && i1.full < i1.n, `冰的控制次数不对 ${JSON.stringify(R.冰站着)}`);
+  // 普通小怪自己走过来、会被冻会被推：站着打，冷却六折要明显死得更快，冻结次数不能更密
+  const walk = async (cd) => { await S.start([], { stage: 1, main: 'orbit', seed: 3 }); return page.evaluate((cd) => {
+    const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; g.onDiscover = () => {}; g.combat.showNumber = () => {}; g.xp.drop = () => {}; g.coins.drop = () => {}; it.level = 5; p.stats.critChance = 0; g.combat.elementBias = null; g.inputCtl.getDirection = () => ({ x: 0, y: 0 });
+    const base = p.stats.cooldownMul, mobs = []; for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 0.2, e = T.mob(Math.cos(a) * 260, Math.sin(a) * 260, { hp: 560 }); e.speed = e.def.speed; e.kbResist = 0; mobs.push(e); }
+    const f0 = g.combat.status.freezes || 0, died = []; let t = 0; while (t < 40 && died.length < 6) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; p.hp = p.stats.maxHp; g.step(0, 1000 / 60); t += 1 / 60; for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].dead) { mobs.splice(i, 1); died.push(t); } }
+    return { died: died.length, avg: +(died.reduce((a, b) => a + b, 0) / died.length).toFixed(1), freezePerSec: +(((g.combat.status.freezes || 0) - f0) / t).toFixed(2) };
+  }, cd); };
+  const w0 = await walk(1), w1 = await walk(0.6); R.冰站着小怪 = { 平常: w0, 冷却六折: w1 };
+  A(w0.died === 6 && w1.died === 6 && w1.avg < w0.avg * 0.8, `冰站着打小怪，冷却六折没有明显更快 ${JSON.stringify(R.冰站着小怪)}`);
+  A(w1.freezePerSec <= w0.freezePerSec * 1.15, `冰冻得更密了 ${JSON.stringify(R.冰站着小怪)}`);
   A(Math.abs(R.poison.冷却七折.one / R.poison.平常.one - 1) < 0.02, `毒每一下变了 ${JSON.stringify(R.poison)}`);
   // 融合以后也不能反而吃不到
   for (const [id, key] of [['laser', 'light+thunder'], ['laser', 'light+void'], ['laser', 'light+wind'], ['trail', 'poison+void']]) {
