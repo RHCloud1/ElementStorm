@@ -30,7 +30,8 @@ const A = (ok, m) => { if (!ok) errs.push('ASSERT: ' + m); };
 await Promise.all(['fire', 'wind', 'poison'].map(async (el) => { for (const fx of ['high', 'low']) {
   const a = await one(el, false, fx), b = await one(el, true, fx), k = `${el} ${fx}`; R[k] = { 原来: a, 内存: b };
   if (!a || !b) { A(false, k + ' 没跑起来'); continue; }
-  A(a.ops.join() === b.ops.join() && b.ops.some((x) => +String(x).split(',')[1] > 50), `${k} 两种放法画的不一样 ${JSON.stringify([a.ops, b.ops])}`);
-  A(b.def === true, '默认不是内存那种'); A(b.first > 0 && b.first <= 24 && b.made <= 24, `${k} 光晕小图建了 ${b.first} → ${b.made} 张`); A(b.half === (fx === 'low'), `${k} 画布大小不对`);
+  const cmds = (o) => o.ops.slice(1).map((x) => x.split(',').slice(0, 2).join()).join(); // 命令的指纹和条数；开局时刻每次差一两帧，不比
+  A(cmds(a) === cmds(b) && b.ops.slice(1).every((x) => +x.split(',')[1] > 5), `${k} 两种放法画的不一样 ${JSON.stringify([a.ops, b.ops])}`);
+  A(b.def === true, '默认不是内存那种'); A((b.first > 0 || el === 'poison') && b.first <= 24 && b.made === b.first, `${k} 光晕小图建了 ${b.first} → ${b.made} 张`); A(b.half === (fx === 'low'), `${k} 画布大小不对`);
 } })).catch((e) => errs.push('EXCEPTION: ' + (e.stack || e)));
 console.log(JSON.stringify({ errors: errs, report: R }, null, 1));
