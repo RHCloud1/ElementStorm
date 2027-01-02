@@ -390,7 +390,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
 | `night` 噩梦 3：自选两条规则 | `config/nightmare.js`、`systems/nightmare.js`（`Nightmare` 局外、`NightRun` 局内，`run.oaths`）、`hub-panels.js nightPanel` | check-nightmare |
 | `links` 元素连锁 | `config/links.js`、`systems/links.js`（听 `reaction` 和 `spread`） | check-links |
-| `kin` 元素生态 | `config/kin.js`、`systems/kin.js`（精英护盾打碎：`WARD_BREAK`、`wear()`）、`behaviors.js` 的 `e.coolT` | check-kin、check-ward-break |
+| `kin` 元素生态 | `config/kin.js`、`systems/kin.js`（精英护盾打碎：`WARD_BREAK`、`wear()`）、`behaviors.js` 的 `e.coolT`；精英词缀怎么凑：`config/affixes.js` 的 `AFFIX_CLASH`、`systems/affixes.js` 的 `roll()` | check-kin、check-ward-break、check-elite-pairs |
 | `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
 | `golem` 首领新打法（七个） | `config/bosses.js GOLEM / JELLY / MOVES`、`systems/golem.js`、`systems/jelly.js`、`systems/boss-moves.js`（另外五个共用一套骨架 `Moves`） | check-golem、check-jelly、check-moves |
 | `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas |
