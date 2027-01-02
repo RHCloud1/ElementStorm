@@ -14,7 +14,8 @@
  */
 import { ENEMIES } from '../config/enemies.js';
 import { ELEMENTS, MAIN_ELEMENTS, REACTIONS, MATERIALS } from '../config/elements.js';
-import { PAIRS, elementOfSkill } from '../config/fusions.js';
+import { PAIRS, elementOfSkill, pairByKey } from '../config/fusions.js';
+import { skillOf } from './skill-numbers.js';
 import { SPECS, AWAKEN_B } from '../config/specs.js';
 import { THEMES } from '../config/stages.js';
 import { TENACITY } from '../config/bosses.js';
@@ -114,6 +115,24 @@ export const Atlas = {
       intel: Object.values(INTEL).filter((i) => i.fit.includes(el)).map((i) => i.name),
       quiz: Object.keys(QUIZ).find((id) => QUIZ[id].main === skill) || null,
     };
+  },
+
+  /**
+   * 一种融合：合成过的写说明，还能借去训练场（大纲第 12 章「首次完成一组融合……允许在训练场借用完整配置」）。没合成过 = null
+   * @module M11
+   * @feature ES-CODEX-03
+   * @owner Claude（设计 Codex 第 12 章）
+   * @status REVIEW
+   * @contract 只读；没合成过的点不开；借去训练场不给奖励、不记图鉴
+   * @depends config/fusions.js, M12/training.wear
+   * @verify tools/test/check-try-fusion.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  fusion(key) {
+    const p = pairByKey(key);
+    if (!p || p.reserved || !Codex.has('fusions', key)) return null;
+    return { key, name: p.name, els: p.els.slice(), desc: Trials.desc({ trials: Trials.picked() }, p), main: skillOf(p.els[0]) };
   },
 
   // 一种反应：没发现只给线索；发现了写倍率和用掉什么

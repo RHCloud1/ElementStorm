@@ -20,7 +20,7 @@ import { Trials } from '../systems/trials.js';
 import { Save } from '../systems/save.js';
 import { Atlas, elInfo } from '../systems/atlas.js';
 import { dialogFrame, closeOut, closeText, darkButton, goldButton, tapper, fit } from './hub-kit.js';
-import { HUD_ELEMENT_FRAME } from './SkillBar.js';
+import { HUD_ELEMENT_FRAME, fusionIcon } from './SkillBar.js';
 import { lootOn } from '../systems/loot-plan.js';
 import { whereBox } from './loot-view.js';
 
@@ -71,6 +71,25 @@ export function openReaction(s, id) {
   s.atlasInfo = d;
   const f = open(s, 250 + d.lines.length * 46, d.name, 0x7f8aa8, d.found ? d.css : CSS.uiDim);
   d.lines.forEach((line, i) => f.say(f.cx, f.top + 122 + i * 46, line, 24, i === d.lines.length - 1 && d.found ? DIM : LINE, { ox: 0.5, max: f.w - 60 }));
+  f.close();
+}
+
+// 合成过的融合（ES-CODEX-03）：说明 + 两种借法，成品一局、没融合的两项一局，自己比
+export function openFusion(s, key) {
+  const d = Atlas.fusion(key);
+  if (!d) return;
+  s.atlasInfo = d;
+  const f = open(s, 640, d.name, 0xf0cd8a, CSS.gold), { cx, top, w } = f, [a, b] = d.els.map((el) => elInfo(el).name);
+  f.layer.add(fusionIcon(s, key, d.els, 108).map((im) => im.setPosition(cx, top + 150)));
+  f.say(cx, top + 232, `${a} + ${b}`, 24, LINE, { ox: 0.5, bold: true });
+  f.layer.add(s.add.text(cx, top + 318, d.desc, { fontFamily: FONT, fontSize: '23px', color: LINE, align: 'center', lineSpacing: 8, wordWrap: { width: w - 80, useAdvancedWrap: true } }).setOrigin(0.5));
+  const go = goldButton(s, cx, top + 436, w - 160, 76, '带成品去训练场', { size: 28 });
+  tapper(go.setInteractive({ useHandCursor: true }), () => train(s, { main: d.main, els: d.els, goals: [{ k: 'fusion', id: key }] }));
+  const two = darkButton(s, cx, top + 522, w - 160, 62, `带没融合的${a}和${b}去比`, { size: 24 });
+  tapper(two.setInteractive({ useHandCursor: true }), () => train(s, { main: d.main, els: d.els, goals: [] }));
+  f.layer.add([go, two]);
+  s.atlasHits.train = go;
+  s.atlasHits.apart = two;
   f.close();
 }
 

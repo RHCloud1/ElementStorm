@@ -16,7 +16,7 @@ import { Book, BOOK_MAX } from '../systems/book.js';
 import { CHARACTERS } from '../config/characters.js';
 import { HUD_ELEMENT_FRAME } from './SkillBar.js';
 import { Atlas } from '../systems/atlas.js';
-import { openEnemy, openElement, openReaction, borrow } from './codex-atlas.js';
+import { openEnemy, openElement, openReaction, openFusion, borrow } from './codex-atlas.js';
 
 const PER_PAGE = 10;
 const ROW_H = 92;
@@ -72,7 +72,7 @@ export class CodexScene extends Phaser.Scene {
       return [...Object.keys(ELEMENTS), ...Object.keys(MAIN_ELEMENTS)].filter((el, i, a) => a.indexOf(el) === i && HUD_ELEMENT_FRAME[el] !== undefined).map((el) => { const d = Atlas.element(el), n = d.recipes.filter((r) => r.found).length; return { title: d.name, found: true, hint: `合成过 ${n} / ${d.recipes.length}`, sub: d.intel.length ? `适合：${d.intel.join('、')}` : '看配方、反应和觉醒', fn: () => openElement(this, el) }; });
     }
     if (tab !== 'research') {
-      const ask = Atlas.on() ? { enemies: openEnemy, reactions: openReaction }[tab] : null;
+      const ask = Atlas.on() ? { enemies: openEnemy, reactions: openReaction, fusions: openFusion }[tab] : null;
       return Codex.entries(tab).map((e) => ({
         fn: ask && (e.found || tab === 'reactions') ? () => ask(this, e.id) : null,
         title: e.found ? e.name : '？？？', hint: e.hint || (ask && e.found ? '点开 ›' : ''), sub: e.found ? e.sub : null, found: e.found,
