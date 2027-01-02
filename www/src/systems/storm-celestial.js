@@ -13,11 +13,13 @@ function arc(c,x,y,r,col,w,a,start=0,len=tau){
 function grad(g,...stops){for(let i=0;i<stops.length;i+=2)g.addColorStop(stops[i],stops[i+1]);return g}
 function rect(c,x,y,w,h,col,a){c.globalAlpha=sat(a);c.fillStyle=col;c.fillRect(x,y,w,h)}
 const halos=new Map();
+// T-181 对照用：网址加 ?halo=0 = 原来的放法
+export const HALO={ram:new URLSearchParams(globalThis.location?.search).get('halo')!=='0'};
 function glow(c,x,y,r,col,f,ry=r){
   if(f<.005||r<.1||ry<.1)return;
   if(!halos.has(col)){
     const z=document.createElement('canvas');z.width=z.height=160;
-    const d=z.getContext('2d');
+    const d=z.getContext('2d',{willReadFrequently:HALO.ram}); // 大画布在内存里画，小图也放内存：不然每画一次光晕都要从显存取回来（T-181）
     rect(d,0,0,160,160,grad(d.createRadialGradient(80,80,0,80,80,80),0,col,.18,col+'bb',.48,col+'48',1,col+'00'),1);
     halos.set(col,z)
   }
