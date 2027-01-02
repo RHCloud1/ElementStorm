@@ -245,6 +245,8 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - **旋风场上满了**：放不下的记在 `Tornado.owed`，空出位置就补，最多 `owe` 个（`config/weapons.js` tornado，REVIEW），不往下一次攒；融合后另放的普通旋风（`avoidOf`）不欠。测试 `check-gale-owe`，量的脚本 `measure-gale`。
 - **冷却对每个技能都要有用**（ES-HASTE-01）：一直在打的技能（光、毒沼、火、冰甲）缩的是两下之间的间隔，每一下的伤害不许跟着变少。以后真做了不吃冷却的技能，把基类的 `usesCooldown` 覆盖成 false，就不会因为它发「咏唱加速」。测试 `check-haste-card` 九个元素都真打一遍，光和毒要求真的变多，别的只报数。冰棱完整的一下还是 0.45 秒一次，冷却缩短的部分按比例补成「只有伤害」的下数、不多冻（ES-HASTE-02）。
 - 纯毒只吃一半（ES-HASTE-03）：`trail.pure.hasteGain`，算法 `config/weapons.js partCd`，卡上的数字 `skill-numbers.js` 用同一个。一地东西各自定时结算时要错开时刻（`trail.js`）：按「铺下的时刻 + 间隔」走，会和走路铺的节拍撞上，几十滩挤在几个时刻一起结算。
+- 按路程触发的东西（ES-TRAIL-01，`trail.js walk`）：零头留到下一次、长帧补齐，不要跨过就清零，不然低帧率会少。测试换帧率比命中时，把怪钉在原地：离主角太远的怪会被挪回屏幕边，时刻随帧率变。
+- 领域的光晕小图放内存（ES-PERF-03.i，`storm-celestial.js glow`）：大画布也在内存里，放显存每画一次要取回一次。`?halo=0` 切回。测试 `check-halo`。
 - **按固定时间触发的效果**（光束的毒液、岩刺、裂地、吹飞落地）：间隔把零头留到下一次（`t += every`，不是 `t = every`）。测试 `check-ray-haste`；扫「加成反而变弱」用 `measure-gain`（`still` / `crowd` 的怪打不死，被围那一场只能当线索；下结论用 `ARENAS = ['kill']`，比打死多少）。
 - **主角被融合用掉**：`WeaponManager.retire / keep`，留在 `weapons.kept`，伤害 × `KEPT_MUL`（旋风不减，并且不再另放一份 ES-FUSE-12 的旋风），不占格。要找主角技能用 `weapons.mainInst`，要遍历场上在放的全部技能用 `weapons.live()`，别直接读 `owned`。
 - **水越推越近**：`config/weapons.js` nova `tire`，同一只怪接连被推时每次 × 0.6（只管纯水）。
