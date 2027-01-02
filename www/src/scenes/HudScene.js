@@ -11,6 +11,7 @@ import { formatTime } from '../core/math.js';
 import { num, NUM_SCALE } from '../core/num.js';
 import { ENEMIES } from '../config/enemies.js';
 import { StormGauge } from './hud-storm.js';
+import { SlotHold } from './slot-hold.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { INTEL } from '../config/intel.js';
 import { Weekly } from '../systems/weekly.js';
@@ -244,6 +245,7 @@ export class HudScene extends Phaser.Scene {
     // 战斗底栏（T-024A）：主线四格 / 无尽八格，模式变化时清场 / 主动按钮一起挪位
     this.skillBar = new SkillBar(this);
     this.skillBar.shiftFor = (mode) => this.bottomShift(mode);
+    this.slotHold = new SlotHold(this);
     this.barMode = null;
     this.barDy = 0;
     this.shownGold = -1;
@@ -663,6 +665,7 @@ export class HudScene extends Phaser.Scene {
 
     this.updateSkills(gs.weapons);
     this.skillBar.update(gs);
+    this.slotHold.update(deltaMs / 1000);
     if (this.skillBar.mode !== this.barMode) this.placeControls(this.skillBar.mode);
     this.updateEconomy(run);
     this.updateActive();
