@@ -3,8 +3,8 @@
 //   覆盖 = 怪活着的时间里有几成正中着毒或烧着；白打 = 打死以后多出来的伤害占几成
 // 用法：gh workflow run check.yml --ref 分支 -f only="measure-poison-fire"；PRE=1 的那份（-pre）把毒的减半关掉，和减半以前比
 import { sandbox } from './lib/sandbox.js';
-const PRE = !!globalThis.PRE, SEEDS = [1, 2, 3, 4, 5, 6, 7, 8], SEC = 24, errs = [], rows = {};
-const FORMS = PRE ? [['lv5', 'poison'], ['spec', 'poison', 0], ['spec', 'poison', 1], ['fuse', 'poison+void']] : [['lv5', 'poison'], ['spec', 'poison', 0], ['spec', 'poison', 1], ['fuse', 'poison+void'], ['lv5', 'fire'], ['spec', 'fire', 0], ['spec', 'fire', 1]], MAIN = { poison: 'trail', fire: 'flame' };
+const PRE = !!globalThis.PRE, SEEDS = globalThis.SEEDS || [1, 2, 3, 4, 5, 6, 7, 8], SEC = 24, errs = [], rows = {};
+const FORMS = globalThis.FORMS || (PRE ? [['lv5', 'poison'], ['spec', 'poison', 0], ['spec', 'poison', 1], ['fuse', 'poison+void']] : [['lv5', 'poison'], ['spec', 'poison', 0], ['spec', 'poison', 1], ['fuse', 'poison+void'], ['lv5', 'fire'], ['spec', 'fire', 0], ['spec', 'fire', 1]]), MAIN = { fire: 'flame', wind: 'tornado', light: 'laser', thunder: 'chain', ice: 'orbit', void: 'voidorb', poison: 'trail', water: 'nova', earth: 'guard' };
 const cell = async ([form, arena, cd, seed, sec, pre]) => {
   const { WEAPONS } = await import('./src/config/weapons.js'); WEAPONS.trail.pure.hasteGain = pre ? 1 : 0.5;
   const { T } = window, { g, p, w, u } = T; if (T.enc) T.enc.update = () => {}; g.xp.drop = () => {}; g.coins.drop = () => {}; g.onDiscover = () => {}; g.firstTips.enabled = false; g.combat.showNumber = () => {}; g.combat.showReaction = () => {};
@@ -17,7 +17,7 @@ const cell = async ([form, arena, cd, seed, sec, pre]) => {
   for (let i = 0; i < sec * 60; i++) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; p.hp = p.stats.maxHp; g.step(0, 1000 / 60); t += 1 / 60; for (let k = 0; k < mobs.length; k++) { const e = mobs[k]; if (e.dead) { kills++; took.push(t - e.t0); mobs[k] = add(); } else { alive++; if (e.poison > 0 || e.burnTime > 0) on++; } } }
   const s = g.combat.ledger.summary(); WEAPONS.trail.pure.hasteGain = 0.5; return { kills, over: s.overkill, eff: s.total, on: on / alive, took: took.length ? took.reduce((a, b) => a + b, 0) / took.length : null };
 };
-const jobs = []; for (const form of FORMS) for (const arena of globalThis.WHERE || ['追逐', '小圈', '精英']) for (const cd of [1, 0.84, 0.6]) for (const seed of SEEDS) jobs.push([form, arena, cd, seed]);
+const jobs = []; for (const form of FORMS) for (const arena of globalThis.WHERE || ['追逐', '小圈', '精英']) for (const cd of globalThis.CDS || [1, 0.84, 0.6]) for (const seed of SEEDS) jobs.push([form, arena, cd, seed]);
 await Promise.all((await Promise.all([1, 2, 3, 4].map(() => sandbox(process.argv)))).map(async (S) => { while (jobs.length) { const [form, arena, cd, seed] = jobs.shift(); try { await S.start([], { stage: 1, main: MAIN[form[1].split('+')[0]], seed }); const r = await S.page.evaluate(cell, [form, arena, cd, seed, SEC, PRE]); if (r.skip) errs.push(`ASSERT: ${form} ${r.skip}`); else (((rows[arena] ||= {})[form.join(' ')] ||= {})[cd] ||= []).push(r); } catch (e) { errs.push('EXCEPTION: ' + String(e.message || e).slice(0, 300)); } } errs.push(...S.errs); await S.page.context().browser().close(); }));
 const avg = (L, f) => L.reduce((a, r) => a + f(r), 0) / L.length, table = {};
 for (const [arena, by] of Object.entries(rows)) for (const [form, cds] of Object.entries(by)) table[`${arena} ${form}`] = Object.entries(cds).sort((a, b) => b[0] - a[0]).map(([cd, L]) => { return `×${cd} 每秒 ${(avg(L, (r) => r.kills) / SEC).toFixed(2)}${arena === '精英' ? ` 每秒掉血 ${Math.round(avg(L, (r) => r.eff) / SEC)}（一只约 ${Math.round(6000 / (avg(L, (r) => r.eff) / SEC))} 秒）` : ''} 覆盖 ${Math.round(avg(L, (r) => r.on) * 100)}% 白打 ${Math.round((avg(L, (r) => r.over) / (avg(L, (r) => r.eff) + avg(L, (r) => r.over))) * 100)}%`; }).join('　');
