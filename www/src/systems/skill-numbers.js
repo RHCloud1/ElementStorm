@@ -31,7 +31,7 @@ const PER_SEC = {
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   miasma: (L) => L.damage / L.tick,
-  orbit: (L, o) => L.damage * Math.min(1 / o.hitInterval, ((L.count + o.extra) * L.spin) / o.cd / (Math.PI * 2)), // 几枚冰锥轮流扫过同一只怪
+  orbit: (L, o) => L.damage * Math.min(1 / (o.hitInterval * o.cd), ((L.count + o.extra) * L.spin) / o.cd / (Math.PI * 2)), // 几枚冰锥轮流扫过同一只怪
 };
 
 // inst 不写 = 还没学的技能（只有等级表）；cd = 再乘的冷却倍数（蓄能词缀预告用）

@@ -12,6 +12,20 @@ import { fxRand } from '../core/rng.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
+/**
+ * 冷却缩短时同一只怪也挨得更勤（负责人 2027-01-02 同意；以前转得再快，同一只怪 0.45 秒也最多挨一下，满级站着打没有用）。
+ * 超出「0.45 秒一下」的那几下只有伤害：不推、不叠寒冷、不冻，冰的控制还是原来的上限。
+ * @module M03
+ * @feature ES-HASTE-02
+ * @owner Claude
+ * @status REVIEW
+ * @contract 没有冷却加成时和原来一样；推、寒冷、冻结每只怪平均不超过 0.45 秒一次；霜棱环的融合一起吃到
+ * @depends M02（咏唱加速）, systems/skill-numbers.js
+ * @verify tools/test/check-haste-card.mjs
+ * @evidence pending
+ * @completed pending
+ */
+const ONLY_DMG = { noTrait: true };
 
 export class Orbit extends WeaponBase {
   // 技能词缀「复制」（ES-AFFIX-01）：冰棱还没到上限，数量 +1 才有用
@@ -119,9 +133,12 @@ export class Orbit extends WeaponBase {
       grid.queryCircle(x, y, hitR, near);
       for (const e of near) {
         if (e.dead || this.time < e.orbitNext) continue;
-        e.orbitNext = this.time + this.def.hitInterval;
+        const full = !(this.time < e.orbitFull); // 见 ONLY_DMG
+        e.orbitNext = this.time + this.def.hitInterval * ps.cooldownMul;
+        if (full) e.orbitFull = Math.max(e.orbitFull || 0, this.time - this.def.hitInterval) + this.def.hitInterval; // 零头留到下一次
         if (this.time - (this.lastImpact ?? -9) > 1.6) this.lastImpact = this.time; // 冰阵命中短亮（第六轮：每 1.6 秒最多亮一次）
-        this.hit(e, dmg, player.x, player.y, this.mod('knockback', 60));
+        this.hit(e, dmg, player.x, player.y, full ? this.mod('knockback', 60) : 0, full ? undefined : ONLY_DMG);
+        if (!full) continue;
         // 满级：被冰锥打中短暂冻结（带冻结特效）
         if (!e.dead && this.level >= this.def.levels.length) this.ctx.combat.status.freeze(e, this.def.maxFreeze);
         if (!e.dead && this.mod('frostEvery', 0) > 0) this.frostBranch(e);

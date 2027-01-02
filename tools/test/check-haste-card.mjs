@@ -35,6 +35,17 @@ try {
     A(b.total / a.total > 1.25 && b.total / a.total < 1.6, `${el} 冷却七折，伤害 ${a.total} → ${b.total}，该多四成左右`);
     A(b.n > a.n * 1.25, `${el} 没有打得更勤 ${a.n} → ${b.n}`); A(Math.abs(b.card / a.card - 1 / 0.7) < 0.03, `${el} 卡上的每秒伤害没跟着变 ${a.card} → ${b.card}`);
   }
+  // 冰：站着不动，一圈怪钉在冰棱的圈上。冷却六折要真的多打；推、寒冷、冻结的次数不超过 0.45 秒一次；不减冷却时每一下都是完整的
+  const ring = async (cd) => { await S.start([], { stage: 1, main: 'orbit', seed: 3 }); return page.evaluate((cd) => {
+    const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; g.onDiscover = () => {}; g.combat.showNumber = () => {}; it.level = 5; p.invuln = 1e9; p.stats.critChance = 0; g.combat.elementBias = null; T.still();
+    const base = p.stats.cooldownMul, r = it.stats.orbit * it.area, mobs = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, e = T.mob(Math.cos(a) * r, Math.sin(a) * r, { hp: 3000 }); e.kbResist = 1; mobs.push(e); }
+    const hit = it.hit; let n = 0, full = 0; it.hit = (e, d, x, y, k, o) => { n++; if (!(o && o.noTrait)) full++; return hit.call(it, e, d, x, y, k, o); };
+    for (let i = 0; i < 1200; i++) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; for (const e of mobs) e.hp = e.maxHp; g.step(0, 1000 / 60); }
+    return { n, full, total: Math.round(g.combat.ledger.summary().total), most: Math.ceil(20 / 0.45 + 1) * 8 };
+  }, cd); };
+  const i0 = await ring(1), i1 = await ring(0.6); R.冰站着 = { 平常: i0, 冷却六折: i1 };
+  A(i0.full === i0.n, `不减冷却时冰有几下缺了寒冷 ${JSON.stringify(i0)}`); A(i1.total / i0.total > 1.4 && i1.total / i0.total < 2, `冰站着打，冷却六折伤害 ${i0.total} → ${i1.total}，该多五六成`);
+  A(i1.full >= i0.full && i1.full <= i1.most && i1.full < i1.n, `冰的控制次数不对 ${JSON.stringify(R.冰站着)}`);
   A(Math.abs(R.poison.冷却七折.one / R.poison.平常.one - 1) < 0.02, `毒每一下变了 ${JSON.stringify(R.poison)}`);
   // 融合以后也不能反而吃不到
   for (const [id, key] of [['laser', 'light+thunder'], ['laser', 'light+void'], ['laser', 'light+wind'], ['trail', 'poison+void']]) {

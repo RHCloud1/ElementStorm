@@ -542,7 +542,7 @@ Claude 可自主选择实现、曲线和试调方案。每项完成后在 PROJEC
 
 #### 7.2 属性
 
-**Demo**：8 个属性被动（力量、生命、移速、冷却、范围、多重施法、幸运、磁石），玩家属性有 `damageMul / areaMul / cooldownMul / critChance / projectileBonus / maxHp`。冷却缩短对九种元素都有用：光照得更勤、毒沼毒得更勤，每一下不变（ES-HASTE-01）；没有能多放的技能时不发「多重施法」。
+**Demo**：8 个属性被动（力量、生命、移速、冷却、范围、多重施法、幸运、磁石），玩家属性有 `damageMul / areaMul / cooldownMul / critChance / projectileBonus / maxHp`。冷却缩短对九种元素都有用：光照得更勤、毒沼毒得更勤，每一下不变（ES-HASTE-01）；冰棱对同一只怪也打得更勤，多出来的只有伤害、不多冻（ES-HASTE-02）；没有能多放的技能时不发「多重施法」。
 
 **蓝图**：分 7 类，前期隐藏高级属性。
 
