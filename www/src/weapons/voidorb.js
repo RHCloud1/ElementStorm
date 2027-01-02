@@ -345,8 +345,8 @@ export class VoidOrb extends WeaponBase {
       for (const e of grid.queryCircle(b.x, b.y, h, near)) {
         if (e.dead) continue;
         const next = b.hits.get(e);
-        if (next !== undefined && b.age < next) continue;
-        b.hits.set(e, b.age + this.dv('tick'));
+        if (next !== undefined && b.age < next - 1e-6) continue;
+        b.hits.set(e, (next !== undefined && b.age - next < dt ? next : b.age) + this.dv('tick')); // 一直在里面的接着上一下数，不丢零头（T-187）
         this.bite(b, e, h, H.hurtK(e), true);
         this.ticks = (this.ticks || 0) + 1; // 测试读取
       }
