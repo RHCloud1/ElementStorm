@@ -22,6 +22,7 @@ import { Codex } from './codex.js';
 import { Seals } from './seals.js';
 import { Research } from './research.js';
 import { Feats } from './feats.js';
+import { MapNotes } from './map-notes.js';
 import { Trials } from './trials.js';
 
 export const HALL_STATES = ['荒着', '点起一盏灯', '有人回来了', '热闹起来', '修好了'];
@@ -42,7 +43,7 @@ export const Hall = {
       { name: '噩梦里通关', done: deep > 0, more: deep ? `最深噩梦 ${deep}` : '' },
     ];
     const n = steps.filter((s) => s.done).length;
-    return { i, stage: i + 1, name: m.name, accent: m.accent, open: i + 1 <= Save.unlocked, steps, n, state: HALL_STATES[n] };
+    return { i, stage: i + 1, name: m.name, accent: m.accent, open: i + 1 <= Save.unlocked, steps, n, state: HALL_STATES[n], law: MapNotes.law(m), after: steps[0].done ? MapNotes.after(m) : '' };
   },
   regions() { return THEMES.map((_, i) => this.region(i)); },
 

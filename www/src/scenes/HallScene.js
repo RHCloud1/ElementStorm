@@ -58,20 +58,22 @@ export class HallScene extends Phaser.Scene {
 
   open(r) {
     if (this.box) this.box.destroy();
-    const { layer, cx, top, w } = dialogFrame(this, 560, r.name, { color: r.accent }), put = (o) => { layer.add(o); return o; };
+    const { layer, cx, top, w } = dialogFrame(this, 640, r.name, { color: r.accent }), put = (o) => { layer.add(o); return o; };
     this.box = layer;
     put(this.say(cx, top + 102, r.open ? r.state : '还没解锁', 24, '#ffd9a0'));
+    // 这张图的规律；打赢过首领再多一句这里变成什么样了（ES-HALL-02）
+    if (r.open) [[r.law, '#aebbd4'], [r.after, '#bfe6c4']].forEach(([t, css], k) => { if (t) put(fit(this.say(cx, top + 144 + k * 34, t, 21, css), w - 60)); });
     r.steps.forEach((s, k) => {
-      const y = top + 164 + k * 58;
+      const y = top + 236 + k * 58;
       put(this.say(cx - w / 2 + 60, y, `${s.done ? '✓' : '○'}　${s.name}`, 26, s.done ? CSS.gold : '#dbe4f8', s.done, 0));
       if (s.more) put(this.say(cx + w / 2 - 60, y, s.more, 21, '#aebbd4', false, 1));
     });
     if (r.open) {
-      const go = goldButton(this, cx, top + 432, 380, 76, r.n < 4 ? '去这张图' : '再去看看', { size: 30 });
+      const go = goldButton(this, cx, top + 504, 380, 76, r.n < 4 ? '去这张图' : '再去看看', { size: 30 });
       tapper(go.setInteractive({ useHandCursor: true }), () => { Sound.play('pick'); this.scene.start('Menu', { stage: r.stage }); });
       this.go = put(go);
-    } else { this.go = null; put(this.say(cx, top + 432, `先打过第 ${r.stage - 1} 关`, 23, '#aebbd4')); }
-    closeText(this, layer, cx, top + 516, () => { closeOut(this, layer); this.box = null; });
+    } else { this.go = null; put(this.say(cx, top + 504, `先打过第 ${r.stage - 1} 关`, 23, '#aebbd4')); }
+    closeText(this, layer, cx, top + 592, () => { closeOut(this, layer); this.box = null; });
   }
 
   shelf() {

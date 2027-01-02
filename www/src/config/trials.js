@@ -27,7 +27,7 @@ export const TRIALS = {
   why: { group: 'feel', name: '战后一句话', desc: '结算写一件最管用的事，倒下了写被谁打的', ready: true },
   replay: { group: 'feel', name: '点开复盘', desc: '结算页拖时间线，看每半分钟谁打了多少', ready: true },
   sets: { group: 'home', name: '天赋预设', desc: '三套现成的加点，自己再存两套，随时免费换', ready: true },
-  hall: { group: 'home', name: '圣所展陈', desc: '主界面右上多一个入口：七张图的修复和收集架', ready: true },
+  hall: { group: 'home', name: '圣所展陈', desc: '主界面右上多一个入口：七张图的修复和收集架；头两次进图说一句规律', ready: true },
   foes: { group: 'feel', name: '九系怪群', desc: '主线里轮着来九种新怪，每种都有一种元素特别好对付', ready: true }, // 「战场」那页满了
   shift: { group: 'fight', name: '无尽轮换', desc: '无尽里两次首领之间多一分钟考题，提前预告', ready: true },
   atlas: { group: 'home', name: '图鉴详情', desc: '图鉴能点开怪和元素；收藏的构筑能借去训练场', ready: true },

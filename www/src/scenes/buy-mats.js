@@ -13,7 +13,7 @@
  */
 import { FONT } from '../config/game.js';
 import { CSS } from '../config/palette.js';
-import { matOffer } from '../config/economy.js';
+import { CORES, matOffer } from '../config/economy.js';
 import { MATERIALS } from '../config/endless.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { Save } from '../systems/save.js';
@@ -40,7 +40,10 @@ export function buyMats(s, el, gaps, after) {
       s.add.image(cx + 178, y, 'hud-resources', RES_FRAME.cores).setDisplaySize(36, 36), text(s, cx + 202, y, String(it.cores), 25, '#c9b8ff', true).setOrigin(0, 0.5)]);
   });
   const y = top + 118 + n * 84;
-  layer.add(text(s, cx, y + 6, short ? `现有 ${Save.cores} 晶核，还差 ${short}` : `现有 ${Save.cores} 晶核，买完剩 ${Save.cores - offer.cores}`, 22, short ? '#ffb38a' : '#c9d6ee').setOrigin(0.5));
+  // 晶核不够、手上的金币够换：写出来，不然只看得到「去商城」（推算里最常卡的就是结晶，那时金币往往有一大堆）
+  const gold = short * CORES.perCore, swap = short > 0 && Save.gold >= gold;
+  if (swap) layer.add(text(s, cx, y + 26, `金币也能换：商城里 ${gold} 金币换 ${short} 枚`, 21, CSS.gold).setOrigin(0.5));
+  layer.add(text(s, cx, y + (swap ? -4 : 6), short ? `现有 ${Save.cores} 晶核，还差 ${short}` : `现有 ${Save.cores} 晶核，买完剩 ${Save.cores - offer.cores}`, 22, short ? '#ffb38a' : '#c9d6ee').setOrigin(0.5));
   const close = () => { if (!s.matDialog) return; s.matDialog = null; closeOut(s, layer); };
   const buy = () => {
     if (!s.matDialog) return false;
@@ -58,5 +61,5 @@ export function buyMats(s, el, gaps, after) {
   tapper(go, buy);
   layer.add(go);
   closeText(s, layer, cx, top + h - 46, close);
-  s.matDialog = { layer, offer, ok: !short, buy, close };
+  s.matDialog = { layer, offer, swap, ok: !short, buy, close };
 }

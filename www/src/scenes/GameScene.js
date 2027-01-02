@@ -57,6 +57,7 @@ import { Daily } from '../systems/daily.js';
 import { Weekly } from '../systems/weekly.js';
 import { Nightmare, NightRun } from '../systems/nightmare.js';
 import { Links } from '../systems/links.js';
+import { MapNotes } from '../systems/map-notes.js';
 import { Kin } from '../systems/kin.js';
 import { Foes } from '../systems/foes.js';
 import { FeatRun } from '../systems/feats.js';
@@ -260,6 +261,7 @@ export class GameScene extends Phaser.Scene {
     this.resonance.storm = Trials.on(this.run, 'storm');
     if (Trials.on(this.run, 'clear')) this.combat.clear = new Clarity(this, this.player); // 画面清爽（T-105 试验）
     this.night = new NightRun(this);      // 噩梦 3 自选规则（ES-NIGHT-03，没有规则时什么都不做）
+    MapNotes.greet(this);                 // 头两次进一张图说一句这里的规律（ES-HALL-02，试验）
     this.feats = new FeatRun(this);       // 角色履历（ES-CHAR-03，试验）
     this.foes = new Foes(this);           // 九系猎场第一批（ES-FOE-01，试验）
     this.kin = new Kin(this);             // 元素生态（ES-KIN-01，试验）

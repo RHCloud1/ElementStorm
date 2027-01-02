@@ -142,8 +142,16 @@ try {
     const s = window.__ES.scene.getScene('Study'), S = window.__S;
     s.confirm(); S.data.cores = 3; s.render(); s.select('fire');
     const b = s.detailLayer.find((o) => o.text === '补齐材料'); b.emit('pointerdown', { downTime: 1 }); b.emit('pointerup', { downTime: 1 });
-    const o = { offer: s.matDialog.offer.cores, ok: s.matDialog.ok }; s.matDialog.buy(); return { ...o, cores: S.cores, shards: S.shards('fire') };
+    return { offer: s.matDialog.offer.cores, ok: s.matDialog.ok, swap: s.matDialog.swap, text: s.matDialog.layer.list.map((x) => x.text).filter(Boolean).join('|') };
   });
+  await page.waitForTimeout(350);
+  await shot('mats-swap'); // 晶核不够、金币够换：写出来
+  Object.assign(R.poor, await P(() => {
+    const s = window.__ES.scene.getScene('Study'), S = window.__S, was = S.data.gold, press = () => { const b = s.detailLayer.find((o) => o.text === '补齐材料'); b.emit('pointerdown', { downTime: 1 }); b.emit('pointerup', { downTime: 1 }); };
+    s.matDialog.close(); S.data.gold = 449; s.select('fire'); press(); const few = s.matDialog.swap; s.matDialog.close(); S.data.gold = was; s.select('fire'); press();
+    s.matDialog.buy(); return { few, gold: S.data.gold === was, cores: S.cores, shards: S.shards('fire') };
+  }));
+  A(R.poor.swap && /450 金币换 9 枚/.test(R.poor.text) && !R.poor.few && R.poor.gold, `金币够换才写出来，不自动扣金币 ${JSON.stringify(R.poor)}`);
   A(R.poor.offer === 12 && !R.poor.ok && R.poor.cores === 3 && R.poor.shards === 0, `晶核不够不扣 ${JSON.stringify(R.poor)}`);
   await until(() => window.__ES.scene.isActive('Shop'));
   R.topup = await P(() => { const S = window.__S, c = S.cores; return [S.grantTopup('X1', 100), S.grantTopup('X1', 100), S.grantTopup('X2', 0), S.cores - c]; });
