@@ -40,6 +40,7 @@ export class Ledger {
     this.src = new Map();      // 来源名 -> { eff, over, hits, kills, direct, secondary }
     this.reactions = {};       // 反应名 -> 次数
     this.reactionFirst = {};   // 反应名 -> 第一次触发的时间
+    this.spread = {};          // 反应 id -> { n 一共多打中几只, times 往外传了几次 }（ES-REPORT-04）
     this.log = false;
     this.events = [];
     this.kills = 0;
@@ -87,6 +88,13 @@ export class Ledger {
     this.kills++;
     const s = this.src.get(e.lastSrc);
     if (s) s.kills++;
+  }
+
+  // 一次反应往外多打中 n 只（一只都没多打中也算一次，平均数才不会虚高）
+  spreadHit(id, n) {
+    const s = this.spread[id] || (this.spread[id] = { n: 0, times: 0 });
+    s.n += n;
+    s.times++;
   }
 
   reaction(name) {

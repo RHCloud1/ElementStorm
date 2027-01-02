@@ -178,10 +178,13 @@ export class Reactions {
     c.shockwave(e.x, e.y, r.radius, 0xffa040);
     c.burst(e.x, e.y, ELEMENTS.thunder.core, 8, 'spark', { speed: 340, life: 280, scale: 0.9 });
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
+    let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#ffb36b', fx: 'fire' });
+      n++;
     }
+    c.ledger.spreadHit('overload', n);
     this.tell(near.length - 1);
   }
 
@@ -198,10 +201,13 @@ export class Reactions {
     c.burst(e.x, e.y, HEX.poisonCore, 12, 'ember', { speed: 220, life: 560, scale: 1 });
     const dmg = amount * (r.mul + r.perStack * stacks);
     const near = this.grid.queryCircle(e.x, e.y, r.radius, this._near);
+    let n = 0;
     for (const o of near) {
       if (o === e || o.dead) continue;
       c.damage(o, dmg, { fromX: e.x, fromY: e.y, knockback: r.knockback, blast: true, color: '#c8ec78', fx: 'poison' });
+      n++;
     }
+    c.ledger.spreadHit('toxic', n);
     this.tell(near.length - 1);
   }
 
@@ -226,6 +232,7 @@ export class Reactions {
       c.damage(o, amount * spread * r.mul, { fromX: e.x, fromY: e.y, color: '#d6d0ff', small: true, fx: 'thunder' });
       if (++n >= max) break;
     }
+    c.ledger.spreadHit('conduct', n);
     return n;
   }
 
@@ -259,6 +266,7 @@ export class Reactions {
       c.damage(o, amount * r.mul, { fromX: e.x, fromY: e.y, knockback: opts.knockback || 0, color: '#c8ffe8', small: true, fx: 'wind' });
       if (++n >= r.max) break;
     }
+    c.ledger.spreadHit('swirl', n);
     this.tell(n);
   }
 }
