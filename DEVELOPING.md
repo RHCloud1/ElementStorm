@@ -243,6 +243,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - **按钮**：配置 `config/actives.js`（九个，`act` 里是数值；`ACTIVE_POWER` 按主角技能等级和是否觉醒 / 融合乘伤害），效果 `systems/main-actives.js`（每个一组 `start / run / draw / guard`），调度在 `systems/actives.js`（`setMain / trigger / hit / power`）。伤害记账单独一行「主动 · 名字」。
 - **按钮的边界**：只补这个元素最差的一项，不比本行的元素强；推怪一律往主角外面推；暗的按钮不碰子弹（负责人 12-24）；水的按钮不再加保命。
 - **旋风场上满了**：放不下的记在 `Tornado.owed`，空出位置就补，最多 `owe` 个（`config/weapons.js` tornado，REVIEW），不往下一次攒；融合后另放的普通旋风（`avoidOf`）不欠。测试 `check-gale-owe`，量的脚本 `measure-gale`。
+- **新武器吃不吃冷却**：基类 `usesCooldown` 默认 true；每秒伤害不随 `cooldownMul` 变的武器要覆盖成 false（现在是毒沼、没融合又没觉醒「截光」的光），不然手上只有它时照样会发「咏唱加速」。测试 `check-haste-card` 会真打一遍核对。
 - **按固定时间触发的效果**（光束的毒液、岩刺、裂地、吹飞落地）：伤害用不随冷却缩小的那一份（`laser.js` update 里的 `full`），间隔把零头留到下一次（`t += every`，不是 `t = every`）。测试 `check-ray-haste`；扫「加成反而变弱」用 `measure-gain`（`still` / `crowd` 的怪打不死，被围那一场只能当线索；下结论用 `ARENAS = ['kill']`，比打死多少）。
 - **主角被融合用掉**：`WeaponManager.retire / keep`，留在 `weapons.kept`，伤害 × `KEPT_MUL`（旋风不减，并且不再另放一份 ES-FUSE-12 的旋风），不占格。要找主角技能用 `weapons.mainInst`，要遍历场上在放的全部技能用 `weapons.live()`，别直接读 `owned`。
 - **水越推越近**：`config/weapons.js` nova `tire`，同一只怪接连被推时每次 × 0.6（只管纯水）。
@@ -389,12 +390,12 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `night` 噩梦：混地形；噩梦 2 起首领抢风眼 | `config/land.js LAND_NIGHT`、`systems/land.js`、`terrain.js melt`；`config/storm.js RIVAL`、`systems/storm-rival.js`、`enemy-manager.js` 的 `e.lure` | check-land、check-rival |
 | `night` 噩梦 3：自选两条规则 | `config/nightmare.js`、`systems/nightmare.js`（`Nightmare` 局外、`NightRun` 局内，`run.oaths`）、`hub-panels.js nightPanel` | check-nightmare |
 | `links` 元素连锁 | `config/links.js`、`systems/links.js`（听 `reaction` 和 `spread`） | check-links |
-| `kin` 元素生态 | `config/kin.js`、`systems/kin.js`、`behaviors.js` 的 `e.coolT` | check-kin |
+| `kin` 元素生态 | `config/kin.js`、`systems/kin.js`（精英护盾打碎：`WARD_BREAK`、`wear()`）、`behaviors.js` 的 `e.coolT` | check-kin、check-ward-break |
 | `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
 | `golem` 首领新打法（七个） | `config/bosses.js GOLEM / JELLY / MOVES`、`systems/golem.js`、`systems/jelly.js`、`systems/boss-moves.js`（另外五个共用一套骨架 `Moves`） | check-golem、check-jelly、check-moves |
 | `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas |
 | `shift` 无尽轮换 | `config/endless.js SHIFT`、`systems/endless-shift.js`、`config/intel.js shiftSeg`、`spawner.force` | check-shift |
-| `hall` 圣所展陈 | `systems/hall.js`、`scenes/HallScene.js` | check-hall |
+| `hall` 圣所展陈 | `systems/hall.js`、`scenes/HallScene.js`、`config/map-notes.js`（每张图两句话） | check-hall、check-map-notes |
 | `fall` 倒下与复活 | `systems/fall.js`、`entities/player.js fatal`（最后一下是谁、从哪儿来） | check-fall |
 | `sets` 天赋预设 | `systems/talents.js Presets`、`config/talents.js TALENT_SETS` | check-talent-sets |
 | `book` 收藏构筑 | `systems/book.js`、`LevelUpScene starred`、图鉴「收藏」 | check-book |

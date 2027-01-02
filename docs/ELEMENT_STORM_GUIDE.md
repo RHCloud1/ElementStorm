@@ -542,7 +542,7 @@ Claude 可自主选择实现、曲线和试调方案。每项完成后在 PROJEC
 
 #### 7.2 属性
 
-**Demo**：8 个属性被动（力量、生命、移速、冷却、范围、多重施法、幸运、磁石），玩家属性有 `damageMul / areaMul / cooldownMul / critChance / projectileBonus / maxHp`。
+**Demo**：8 个属性被动（力量、生命、移速、冷却、范围、多重施法、幸运、磁石），玩家属性有 `damageMul / areaMul / cooldownMul / critChance / projectileBonus / maxHp`。手上没有技能吃冷却时不发「咏唱加速」（ES-DRAFT-06，单光、单毒）；没有能多放的技能时不发「多重施法」。
 
 **蓝图**：分 7 类，前期隐藏高级属性。
 
