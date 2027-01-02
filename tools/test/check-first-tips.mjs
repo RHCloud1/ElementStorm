@@ -141,15 +141,18 @@ try {
   await step(1);
   report.specWhileActiveTip = await tip();
   await page.evaluate(() => { window.__ES.scene.getScene('Game').activeTip = null; });
+  await bannerGone(); // 「新发现」的字还在播时教学让位，测试机快慢不一样
   await step(0.5);
   report.spec = await tip();
 
   // ---------- 一次一条：累计元素满 + 无尽同时 ----------
   await close();
   await page.evaluate(() => { const gs = window.__ES.scene.getScene('Game'); delete window.__S.data.seenTips.elements; delete window.__S.data.seenTips.endless; gs.firstTips.want('elements'); gs.firstTips.want('endless'); });
+  await bannerGone();
   await step(0.5);
   report.oneA = await tip();
   await close();
+  await bannerGone();
   await step(0.5);
   report.oneB = await tip();
   await close();
