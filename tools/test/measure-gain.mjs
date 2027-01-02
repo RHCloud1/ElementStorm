@@ -24,15 +24,18 @@ const cell = async ([form, arena, gain, seed, sec]) => {
   if (form[0] === 'spec') { const list = u.candidates().filter((c) => c.kind === 'spec' && c.id === main.id); if (!list[form[2]]) return { skip: '没有这条觉醒' }; u.apply(list[form[2]]); }
   if (form[0] === 'fuse') { const [a, b] = form[1].split('+'); if (!T.learn(b) || !T.fuse(form[1])) return { skip: '融不出来' }; }
   p.stats.critChance = 0; g.combat.elementBias = null; T.Rng.seed(seed * 7919);
-  const mobs = []; for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399 + seed * 0.71, d = ((seed * 17) % 50) + (arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
+  // kill：怪会死（1500 血），死一只就从外圈补一只，30 秒内场上一直 30 只，比打死多少（数 ×1000）
+  const die = arena === 'kill'; let kills = 0, born = 0;
+  const add = () => { const a = born++ * 2.399 + seed * 0.71, d = 380 + ((born * 37) % 80), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 1500 }); e.speed = e.def.speed; e.kbResist = 0; return e; };
+  const mobs = []; if (die) for (let i = 0; i < 30; i++) mobs.push(add()); else for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399 + seed * 0.71, d = ((seed * 17) % 50) + (arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
   const base = { cooldownMul: p.stats.cooldownMul, areaMul: p.stats.areaMul, projectileBonus: p.stats.projectileBonus }, [what, v] = gain, fps = 60;
   const x0 = p.x, y0 = p.y, dt = 1000 / fps; let t = 0, far = 0, held = 0, n = 0; g.inputCtl.getDirection = () => (arena === 'still' ? { x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) } : { x: 0, y: 0 });
-  for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; if (what) p.stats[what] = what === 'projectileBonus' ? base[what] + v : base[what] * v; p.hp = p.stats.maxHp; for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, dt); t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
-  const s = g.combat.ledger.summary(); return { dmg: s.total, far: far / n, left: mobs.filter((e) => !e.dead).length, hits: [...g.combat.ledger.src.values()].reduce((a, r) => a + r.hits, 0), moved: Math.round(Math.hypot(p.x - x0, p.y - y0)) };
+  for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; if (what) p.stats[what] = what === 'projectileBonus' ? base[what] + v : base[what] * v; p.hp = p.stats.maxHp; if (!die) for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, dt); if (die) for (let k = 0; k < mobs.length; k++) if (mobs[k].dead) { kills++; mobs[k] = add(); } t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
+  const s = g.combat.ledger.summary(); return { dmg: die ? kills * 1000 : s.total, far: far / n, left: mobs.filter((e) => !e.dead).length, hits: [...g.combat.ledger.src.values()].reduce((a, r) => a + r.hits, 0), moved: Math.round(Math.hypot(p.x - x0, p.y - y0)) };
 };
 const first = await sandbox(process.argv), pairs = await first.page.evaluate(async () => { const { PAIRS } = await import('./src/config/fusions.js'); return PAIRS.map((c) => c.key || c.els.slice().sort().join('+')).filter((k) => k.split('+').length === 2); });
 const forms = globalThis.ONLY || [...ELS.flatMap((el) => [['lv5', el], ['spec', el, 0], ['spec', el, 1]]), ...pairs.map((k) => ['fuse', k])].filter((_, i) => globalThis.ONLY || i % 4 === part), jobs = [];
-for (const form of forms) for (const arena of ['still', 'crowd']) for (const seed of SEEDS) for (const gain of GAINS) jobs.push([form, arena, gain, seed]);
+for (const form of forms) for (const arena of globalThis.ARENAS || ['still', 'crowd']) for (const seed of SEEDS) for (const gain of GAINS) jobs.push([form, arena, gain, seed]);
 const work = async (S) => {
   while (jobs.length) {
     const [form, arena, gain, seed] = jobs.shift(), name = `${form.join(' ')} ${arena}`;

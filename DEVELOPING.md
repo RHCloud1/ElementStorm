@@ -243,6 +243,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - **按钮**：配置 `config/actives.js`（九个，`act` 里是数值；`ACTIVE_POWER` 按主角技能等级和是否觉醒 / 融合乘伤害），效果 `systems/main-actives.js`（每个一组 `start / run / draw / guard`），调度在 `systems/actives.js`（`setMain / trigger / hit / power`）。伤害记账单独一行「主动 · 名字」。
 - **按钮的边界**：只补这个元素最差的一项，不比本行的元素强；推怪一律往主角外面推；暗的按钮不碰子弹（负责人 12-24）；水的按钮不再加保命。
 - **旋风场上满了**：放不下的记在 `Tornado.owed`，空出位置就补，最多 `owe` 个（`config/weapons.js` tornado，REVIEW），不往下一次攒；融合后另放的普通旋风（`avoidOf`）不欠。测试 `check-gale-owe`，量的脚本 `measure-gale`。
+- **按固定时间触发的效果**（光束的毒液、岩刺、裂地、吹飞落地）：伤害用不随冷却缩小的那一份（`laser.js` update 里的 `full`），间隔把零头留到下一次（`t += every`，不是 `t = every`）。测试 `check-ray-haste`；扫「加成反而变弱」用 `measure-gain`（怪打不死，被围那一场的数只能当线索）。
 - **主角被融合用掉**：`WeaponManager.retire / keep`，留在 `weapons.kept`，伤害 × `KEPT_MUL`（旋风不减，并且不再另放一份 ES-FUSE-12 的旋风），不占格。要找主角技能用 `weapons.mainInst`，要遍历场上在放的全部技能用 `weapons.live()`，别直接读 `owned`。
 - **水越推越近**：`config/weapons.js` nova `tire`，同一只怪接连被推时每次 × 0.6（只管纯水）。
 
