@@ -10,6 +10,9 @@ export const ELITE_AFFIXES = {
 };
 
 export const AFFIX_IDS = Object.keys(ELITE_AFFIXES);
+// 不该凑在同一只身上的（噩梦「传承」、元素生态都用）：追得太快；伤害低的磨不死
+export const AFFIX_CLASH = [['swift', 'frenzy'], ['armored', 'regen']];
+export const affixClash = (id, own) => AFFIX_CLASH.some(([a, b]) => (id === a && own.includes(b)) || (id === b && own.includes(a)));
 
 // 第 n 关的精英带几个词缀
 export function affixCount(stageN) {

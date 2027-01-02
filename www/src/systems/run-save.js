@@ -60,6 +60,7 @@ export function snapshot(gs) {
       realm: run.realm, legend: run.legend, // 秘境、领域传奇（ES-REALM-01）：开局定下的；旧快照没有 = 没有
       daily: run.daily, // 每日挑战日期键（ES-MODE-01），旧快照没有 = 不是
       skipPaid: run.skipPaid || undefined, // 本局已经发过金币的跳过次数（D17）
+      eliteMet: run.eliteMet || undefined, // 这一局来过精英了（ES-KIN-03）
       sweep: run.sweep || undefined, // 关底首领已击败、正在清场
       energyDone: run.energyDone || undefined, energyCost: run.energyCost || undefined, // T-013：本局已扣 / 已登记过能量（续局不再扣）
     },

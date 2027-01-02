@@ -11,7 +11,8 @@
  * @evidence pending
  * @completed pending
  */
-import { ELITE_AFFIXES, AFFIX_IDS, affixCount } from '../config/affixes.js';
+import { Trials } from './trials.js';
+import { ELITE_AFFIXES, AFFIX_IDS, affixCount, affixClash } from '../config/affixes.js';
 import { ELEMENTS } from '../config/elements.js';
 import { ENEMIES, enemyHpMul, enemyDmgMul } from '../config/enemies.js';
 import { FONT, DEPTH } from '../config/game.js';
@@ -31,10 +32,26 @@ export class EliteAffixes {
     this.stats = { rolled: {}, splits: 0, regen: 0, frenzy: 0 };
   }
 
+  /**
+   * 抽 n 条不重复的。打开「元素生态」时（大纲第 11 章「第一只精英只教一个词缀」）：这一局第一只只带一条；HEIR_CLASH 里的两对不同时出
+   * （迅捷 + 狂乱：半血后快到 1.89 倍，蝙蝠比主角还快；坚甲 + 再生：伤害低的路线磨不死）。
+   * @module M05
+   * @feature ES-KIN-03
+   * @owner Claude（规则 Codex 第 11 章）
+   * @status REVIEW
+   * @contract 没打开时抽法和随机次数跟原来一样；无尽成对精英按顺序轮换，本来就不会凑成这两对；指定了词缀的不管
+   * @depends config/affixes.js, systems/trials.js（kin）
+   * @verify tools/test/check-elite-pairs.mjs
+   * @evidence pending
+   * @completed pending
+   */
   roll(n) {
-    const pool = AFFIX_IDS.slice();
-    const out = [];
-    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+    const pool = AFFIX_IDS.slice(), out = [], run = this.ctx.run, kin = !!run && Trials.on(run, 'kin');
+    if (kin && !run.eliteMet) { run.eliteMet = true; n = Math.min(n, 1); }
+    while (out.length < n && pool.length) {
+      const id = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+      if (!kin || !affixClash(id, out)) out.push(id);
+    }
     return out;
   }
 

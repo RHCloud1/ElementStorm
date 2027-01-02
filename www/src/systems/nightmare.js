@@ -11,8 +11,8 @@
  * @evidence pending
  * @completed pending
  */
-import { NIGHT, NIGHT_RULES, NIGHT_TITLES, DRIFT, DRY, BURST, RUSH, HEIR_CLASH } from '../config/nightmare.js';
-import { affixCount } from '../config/affixes.js';
+import { NIGHT, NIGHT_RULES, NIGHT_TITLES, DRIFT, DRY, BURST, RUSH } from '../config/nightmare.js';
+import { affixCount, affixClash } from '../config/affixes.js';
 import { THEMES } from '../config/stages.js';
 import { DEPTH } from '../config/game.js';
 import { randRange } from '../core/math.js';
@@ -96,7 +96,7 @@ export class NightRun {
 
   heir(ids) {
     const A = this.gs.bosses.affixes, own = ids || A.roll(affixCount(this.gs.stageN));
-    const more = (this.last || []).find((id) => !own.includes(id) && !HEIR_CLASH.some(([a, b]) => (id === a && own.includes(b)) || (id === b && own.includes(a))));
+    const more = (this.last || []).find((id) => !own.includes(id) && !affixClash(id, own));
     this.last = own.slice();   // 只传它自己的，不把捡来的也往下传（不会越滚越多）
     if (!more) return own;
     this.stats.heirs++;
