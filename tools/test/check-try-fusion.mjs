@@ -35,7 +35,7 @@ try {
   A(!R.两项.fused && R.两项.plain === 'chain5,nova5' && R.两项.trial && R.两项.same, `带没融合的两项 ${JSON.stringify(R.两项)}`);
   // 每个配方：说明放得进图和按钮之间，起手元素认得出
   await S.start(['atlas'], { stage: 1, main: 'flame' }); await codex(['atlas'], null);
-  R.全部 = await page.evaluate(async () => { const s = window.__ES.scene.getScene('Codex'), { openFusion } = await import('./src/scenes/codex-atlas.js'), bad = []; let n = 0; for (const r of window.__C.entries('fusions')) { openFusion(s, r.id); n++; const d = s.atlasInfo, t = s.bookBox.list.find((o) => o.text === d.desc), b = t.getBounds(), go = s.atlasHits.train.getBounds(); const els = s.bookBox.list.find((o) => o.text && o !== t && / \+ /.test(o.text)).getBounds(); if (!d.main || b.bottom > go.top || b.top < els.bottom) bad.push([r.name, Math.round(b.height), d.main]); } return { n, bad }; });
+  R.全部 = await page.evaluate(async () => { const s = window.__ES.scene.getScene('Codex'), { openFusion } = await import('./src/scenes/codex-atlas.js'), bad = []; let n = 0; for (const r of window.__C.entries('fusions')) { openFusion(s, r.id); n++; const d = s.atlasInfo, t = s.atlasHits.desc, b = t.getBounds(), go = s.atlasHits.train.getBounds(); const els = s.bookBox.list.find((o) => o.text && o !== t && / \+ /.test(o.text)).getBounds(); if (!d.main || b.bottom > go.top || b.top < els.bottom || b.width > 640 || t.text.split('\n').some((l) => /^[，。；：、）]/.test(l))) bad.push([r.name, Math.round(b.height), d.main]); } return { n, bad }; });
   A(R.全部.n >= 30 && !R.全部.bad.length, `有的放不下 ${JSON.stringify(R.全部)}`);
   await codex([], null); R.没打开 = await page.evaluate(() => window.__ES.scene.getScene('Codex').all.some((r) => r.fn)); A(!R.没打开, '没打开开关也点得开');
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
