@@ -16,8 +16,6 @@ export const DRIFT = { from: 30, R: 440, speed: 42, leg: [420, 760], rest: 6, gr
 export const DRY = 0.4;                                       // 回血剩几成
 export const BURST = { warn: 1.3, radius: 130, damage: 24 };  // 精英倒下后的爆炸
 export const RUSH = 0.8;                                      // 首领到场时间乘几
-// 传来的词缀不和这些凑一起（V3.1 第 11 章：快上加快躲不开，硬上加回血打不死）
-export { AFFIX_CLASH as HEIR_CLASH } from './affixes.js';
 
 // 称号：通关噩梦 3 以上一次 / 五条规则都带着通关过
 export const NIGHT_TITLES = ['守夜人', '破晓者'];
