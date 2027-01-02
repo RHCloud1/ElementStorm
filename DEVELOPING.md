@@ -393,7 +393,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 | `kin` 元素生态 | `config/kin.js`、`systems/kin.js`（精英护盾打碎：`WARD_BREAK`、`wear()`）、`behaviors.js` 的 `e.coolT`；精英词缀怎么凑：`config/affixes.js` 的 `AFFIX_CLASH`、`systems/affixes.js` 的 `roll()` | check-kin、check-ward-break、check-elite-pairs |
 | `feats` 角色履历 | `config/feats.js`、`systems/feats.js`（`Feats` 局外、`FeatRun` 局内）、`character.js hold / release`、`CharacterSelectScene openFeat` | check-feats |
 | `golem` 首领新打法（七个） | `config/bosses.js GOLEM / JELLY / MOVES`、`systems/golem.js`、`systems/jelly.js`、`systems/boss-moves.js`（另外五个共用一套骨架 `Moves`） | check-golem、check-jelly、check-moves |
-| `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas |
+| `atlas` 图鉴详情、借构筑去训练场 | `systems/atlas.js`、`scenes/codex-atlas.js`、`training.js Training(gs, kit)` | check-atlas、check-try-fusion |
 | `shift` 无尽轮换 | `config/endless.js SHIFT`、`systems/endless-shift.js`、`config/intel.js shiftSeg`、`spawner.force` | check-shift |
 | `hall` 圣所展陈 | `systems/hall.js`、`scenes/HallScene.js`、`config/map-notes.js`（每张图两句话） | check-hall、check-map-notes |
 | `fall` 倒下与复活 | `systems/fall.js`、`entities/player.js fatal`（最后一下是谁、从哪儿来） | check-fall |
