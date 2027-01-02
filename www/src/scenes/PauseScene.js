@@ -226,9 +226,10 @@ export class PauseScene extends Phaser.Scene {
     y = body.y + body.height + 18;
     g.fillStyle(0x33405e, 1).fillRect(X0 + 30, y, W - 60, 1);
     y += 34;
-    if (d.how) { // 伤害怎么来的（ES-NUM-03）：和这一行并排，不多占高度
-      const b = keep(this.add.text(X0 + W / 2 + 40, y, '伤害怎么来的 ›', { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff', padding: { x: 14, y: 14 } }).setOrigin(0.5));
-      this.howBtn = this.tap(b, () => this.openHow(d.how));
+    const inst = key === 'starter' ? gs.weapons.mainInst : gs.weapons.owned.get(key);
+    if (d.how && inst) { // 伤害怎么来的（ES-NUM-03）：和这一行并排，不多占高度
+      const b = keep(this.add.text(X0 + W / 2 + 84, y, '伤害怎么来的 ›', { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff', padding: { x: 14, y: 14 } }).setOrigin(0.5));
+      this.howBtn = this.tap(b, () => this.openHow(inst));
     }
     if (d.none) {
       keep(this.add.text(X0 + 30, y, d.none, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5));
@@ -399,13 +400,12 @@ export class PauseScene extends Phaser.Scene {
     }
     // 现在打多少（和战斗里飘的数字同一套，ES-NUM-02）
     const now = nowNumber(gs, inst);
-    const how = now ? inst : null;
     if (now) desc += `\n${now.text}　打死一只小怪约 ${now.kill}`;
     // 本局贡献：记账里这个技能来源（融合后用融合名，融合前的贡献留在原来源）
     const sum = gs.combat && gs.combat.ledger ? gs.combat.ledger.summary() : { rows: [] };
     const row = sum.rows.find((r) => r.name === skillLabel(inst));
-    if (!row || !(row.eff > 0)) return { title, tag, desc, note, how, none: '尚未造成伤害', share: 0, kills: row ? row.kills || 0 : 0 };
-    return { title, tag, desc, note, how, share: row.share, kills: row.kills || 0, eff: row.eff };
+    if (!row || !(row.eff > 0)) return { title, tag, desc, note, how: !!now, none: '尚未造成伤害', share: 0, kills: row ? row.kills || 0 : 0 };
+    return { title, tag, desc, note, how: !!now, share: row.share, kills: row.kills || 0, eff: row.eff };
   }
 
   // ---------------- 战斗设置 ----------------

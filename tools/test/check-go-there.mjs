@@ -24,7 +24,7 @@ try {
   A(R.融合一次.used.length === 1 && R.融合一次.live.length === 2, `融合一次后该有一种被用掉 ${JSON.stringify(R.融合一次)}`);
   // 研修页：水在沼泽（加成 1.2）比冰原多；只开了前几关时只在里面挑；光只有深渊掉，没打到就不给按钮
   const study = async (el, unlocked) => {
-    await page.evaluate(async (n) => { const { Save } = await import('./src/systems/save.js'), sc = window.__ES.scene; window.__S = Save; Save.data.unlocked = n; Save.data.gold = 5000; Save.data.study = { water: 6, light: 6, ice: 6 }; Save.data.studyBreak = { water: 1, light: 1, ice: 1 }; Save.data.shards = {}; for (const k of ['Hud', 'Pause', 'LevelUp', 'GameOver']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k); sc.getScenes(true)[0].scene.start('Study'); }, unlocked);
+    await page.evaluate(async (n) => { const { Save } = await import('./src/systems/save.js'), sc = window.__ES.scene; window.__S = Save; Save.data.unlocked = n; Save.data.gold = 5000; Save.data.study = { water: 6, light: 6, ice: 6 }; Save.data.studyBreak = { water: 1, light: 1, ice: 1 }; Save.data.shards = {}; for (const k of ['Hud', 'Pause', 'LevelUp', 'GameOver']) if (sc.isActive(k) || sc.isPaused(k)) sc.stop(k); (sc.getScenes(true)[0] || sc.getScene('Game')).scene.start('Study'); /* 战斗暂停着就没有开着的页面，从战斗页跳 */ }, unlocked);
     await up('Study'); await page.waitForTimeout(400);
     return page.evaluate((el) => { const s = window.__ES.scene.getScene('Study'), d = s.select(el), b = d.go?.button.getBounds(), over = b && s.detailLayer.filter((o) => o.text && o !== d.go.button && o.visible).filter((o) => { const q = o.getBounds(); return q.x < b.right && q.right > b.x && q.y < b.bottom && q.bottom > b.y; }).map((o) => o.text); return { stage: d.go?.stage || 0, over, right: b && b.right }; }, el);
   };
