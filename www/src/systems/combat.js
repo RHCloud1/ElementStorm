@@ -96,7 +96,7 @@ export class Combat {
 
   focus = null; // { el, mul }：元素试验进行中（systems/map-events.js）
 
-  // 技能命中。opts: { weapon, fromX, fromY, knockback, color, small, noTrait }
+  // 技能命中。opts: { weapon, fromX, fromY, knockback, color, small, noTrait, bare }；bare：不加元素累积、不挂状态，只有伤害（冰棱多打的那几下，ES-HASTE-02）
   // 附带的元素 = 融合元素 ?? 技能自身元素（激光未融合时没有元素）；noTrait：不施加元素特性（连锁闪电自己处理）
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
@@ -154,7 +154,7 @@ export class Combat {
     const pct = opts.pctHp ?? (w.mod ? w.mod('pctHp', 0) : 0);
     if (pct > 0 && !e.dead) this.damage(e, e.maxHp * pct * (e.boss ? 0.25 : e.elite ? 0.5 : 1), { small: true, fx: 'void', color: MAIN_ELEMENTS.void.text, weapon: w });
     if (element && !opts.noTrait) this.traits.apply(e, element, amount, lv, x, y);
-    if (!e.dead) {
+    if (!e.dead && !opts.bare) {
       // 元素累积：技能带的所有元素都累积（融合 / 合成技能两个元素都算；用户：所有属性的额外效果在融合后的新技能都具备）
       if (element) this.buildup.add(e, element, amount);
       const host = w.fused ? (w.def.element || w.def.mainElement) : null;
@@ -171,7 +171,7 @@ export class Combat {
       if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('light') && this.scene.behaviors) this.scene.behaviors.expose(e);
     }
     // 融合后保留主体自己的元素状态：dual 组合都保留；水 / 火 / 毒（潮湿、灼烧、中毒这类 debuff）任何组合都保留（用户）
-    if (w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
+    if (!opts.bare && w.fusion && w.def.element && (w.fusion.dual || KEEP_DEBUFF.has(w.def.element))) this.traits.applyStatus(e, w.def.element, amount, 5);
     this.traits.stunMul = 1;
     if (this.scene.terrain && !opts.echo) this.scene.terrain.onHit(x, y, e, element, second); // 元素地块（T-090）：只有技能直接命中会触发
     this.hitSrc = prevSrc;

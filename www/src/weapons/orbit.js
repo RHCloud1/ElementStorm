@@ -14,7 +14,7 @@ const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
 /**
  * 冷却缩短时同一只怪也挨得更勤（负责人 2027-01-02 同意；以前转得再快，同一只怪 0.45 秒也最多挨一下，满级站着打没有用）。
- * 超出「0.45 秒一下」的那几下只有伤害：不推、不叠寒冷、不冻，冰的控制还是原来的上限。
+ * 超出「0.45 秒一下」的那几下只有伤害：不推、不叠寒冷、不冻、不触发反应、不加元素累积，冰的控制还是原来的上限。
  * @module M03
  * @feature ES-HASTE-02
  * @owner Claude
@@ -25,7 +25,7 @@ const MAX_SHARDS = 10;
  * @evidence pending
  * @completed pending
  */
-const ONLY_DMG = { noTrait: true };
+const ONLY_DMG = { noTrait: true, noReact: true, bare: true };
 
 export class Orbit extends WeaponBase {
   // 技能词缀「复制」（ES-AFFIX-01）：冰棱还没到上限，数量 +1 才有用
