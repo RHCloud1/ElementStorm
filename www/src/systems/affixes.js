@@ -20,6 +20,7 @@ import { Pool } from '../core/pool.js';
 import { rand } from '../core/rng.js';
 
 const WARD_ELEMENTS = Object.keys(ELEMENTS);
+const HEAL = 0x7dff9a, HEAL_SHOW = 0.4, BREAK_T = 0.4; // 再生的提示：颜色、停手多久才开始画（连着挨打时不闪）、打断的碎环画多久
 
 export class EliteAffixes {
   constructor(ctx) {
@@ -30,6 +31,9 @@ export class EliteAffixes {
     }).setOrigin(0.5, 1).setDepth(DEPTH.damageText - 1), 16);
     this.labels.name = 'eliteLabels';
     this.stats = { rolled: {}, splits: 0, regen: 0, frenzy: 0 };
+    this.healFx = ctx.scene.add.graphics().setDepth(DEPTH.enemy + 2);
+    this.breaks = []; // 刚打断的：{ x, y, r, t }
+    this.healT = 0;
   }
 
   /**
@@ -71,6 +75,7 @@ export class EliteAffixes {
   apply(e, ids = this.roll(affixCount(this.ctx.stageN || 1))) {
     e.affixes = ids;
     e.affixHurtT = 0;
+    e.healing = false;
     e.affixPrevHp = e.hp;
     e.frenzied = false;
     e.wardEl = null;
@@ -99,12 +104,17 @@ export class EliteAffixes {
       const e = list[i];
       if (e.dead || !e.active || !e.affixes) { list.splice(i, 1); continue; }
       // 再生：上次掉血后 delay 秒开始回
-      if (e.hp < e.affixPrevHp - 1e-6) e.affixHurtT = 0; else e.affixHurtT += dt;
+      if (e.hp < e.affixPrevHp - 1e-6) {
+        e.affixHurtT = 0;
+        if (e.healing) this.breaks.push({ x: e.x, y: e.y, r: e.radius + 12, t: 0 });
+      } else e.affixHurtT += dt;
+      e.healing = false;
       if (e.affixes.includes('regen')) {
         const d = ELITE_AFFIXES.regen;
         if (e.affixHurtT >= d.delay && e.hp < e.maxHp) {
           e.hp = Math.min(e.maxHp, e.hp + e.maxHp * d.pct * dt);
           this.stats.regen += dt;
+          e.healing = true;
         }
       }
       e.affixPrevHp = e.hp;
@@ -118,6 +128,7 @@ export class EliteAffixes {
         this.ctx.combat.showReaction(e, { name: '狂乱', css: d.css });
       }
     }
+    this.drawHeal(dt);
     // 头顶名字跟着走
     this.labels.forEachActive((t) => {
       const e = t.owner;
@@ -125,6 +136,51 @@ export class EliteAffixes {
       if (!e || e.dead || !e.active || e.serial !== t.serial) { t.owner = null; this.labels.release(t); return; }
       t.setPosition(e.x, e.y - e.radius - 18).setVisible(e.visible !== false);
     });
+  }
+
+  /**
+   * 再生精英的三个样子：准备（脚下一圈绿环慢慢画满）、正在回（整圈发亮，小十字往上冒）、被打断（环碎开）。
+   * @module M05
+   * @feature ES-REGEN-01
+   * @owner Claude（设计 Codex 第 11 章「回复准备和打断有不同标志」；外观 Codex）
+   * @status REVIEW
+   * @contract 只画，不改回多少血、多久开始回；满血和一直挨打时不画；healing 只表示这一帧在回
+   * @depends config/affixes.js regen
+   * @verify tools/test/check-regen-sign.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  drawHeal(dt) {
+    const g = this.healFx.clear(), d = ELITE_AFFIXES.regen, top = -Math.PI / 2;
+    this.healT += dt;
+    this.sign = { ready: 0, heal: 0, broken: 0 }; // 测试读
+    for (const e of this.list) {
+      if (!e.affixes.includes('regen') || e.visible === false || e.hp >= e.maxHp || e.affixHurtT < HEAL_SHOW) continue;
+      const r = e.radius + 12;
+      if (!e.healing) {
+        const k = Math.min(1, (e.affixHurtT - HEAL_SHOW) / (d.delay - HEAL_SHOW));
+        g.lineStyle(3, HEAL, 0.2).strokeCircle(e.x, e.y, r);
+        g.lineStyle(4, HEAL, 0.75).beginPath().arc(e.x, e.y, r, top, top + Math.PI * 2 * k).strokePath();
+        this.sign.ready++;
+        continue;
+      }
+      g.lineStyle(9, HEAL, 0.18).strokeCircle(e.x, e.y, r);
+      g.lineStyle(4, HEAL, 0.8 + 0.2 * Math.sin(this.healT * 7)).strokeCircle(e.x, e.y, r);
+      for (let i = 0; i < 3; i++) { // 往上冒的小十字
+        const u = (this.healT * 0.9 + i / 3) % 1, x = e.x + (i - 1) * e.radius * 0.7, y = e.y - e.radius * 0.2 - u * 46, a = Math.sin(u * Math.PI);
+        g.fillStyle(0xe8ffee, a).fillRect(x - 7, y - 2, 14, 4).fillRect(x - 2, y - 7, 4, 14);
+      }
+      this.sign.heal++;
+    }
+    for (let i = this.breaks.length - 1; i >= 0; i--) {
+      const b = this.breaks[i], k = (b.t += dt) / BREAK_T;
+      if (k >= 1) { this.breaks.splice(i, 1); continue; }
+      for (let j = 0; j < 5; j++) { // 五段碎环往外散
+        const a = top + (j * Math.PI * 2) / 5 + 0.3, out = 26 * k;
+        g.lineStyle(5 * (1 - k) + 1, k < 0.3 ? 0xffffff : HEAL, 1 - k).beginPath().arc(b.x + Math.cos(a) * out, b.y + Math.sin(a) * out, b.r, a - 0.34, a + 0.34).strokePath();
+      }
+      this.sign.broken++;
+    }
   }
 
   // 击杀：分裂

@@ -86,6 +86,7 @@
   "check-how-number": 120,
   "check-relic-report": 80,
   "check-train-foes": 90,
+  "check-regen-sign": 40,
   "check-legend-flow": 100,
   "check-regalia-art": 20,
   "check-lab": 28,
