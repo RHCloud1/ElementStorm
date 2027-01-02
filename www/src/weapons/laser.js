@@ -107,7 +107,8 @@ export class Laser extends WeaponBase {
     const count = Math.min(MAX_BEAMS, 1 + this.mod('beamsAdd', 0));
     const pierce = this.mod('pierceAll', false) ? Infinity : Math.min(MAX_PIERCE, s.pierce + this.mod('pierceAdd', 0));
     const tick = this.dv('tick') * ps.cooldownMul; // T-083：纯光 0.1（伤害按间隔折算，每秒伤害不变）
-    const dmg = s.dps * tick * ps.damageMul;
+    const full = s.dps * this.dv('tick') * ps.damageMul; // 不算冷却缩短的一下：给按固定时间触发的效果用（吹飞落地、裂地、毒液、岩刺），不然冷却越短它们越弱
+    const dmg = full * ps.cooldownMul;
     const w = s.width * this.mod('widthMul', 1);
     const range = this.range;
     const keep2 = (range * 1.15) ** 2;
@@ -185,12 +186,12 @@ export class Laser extends WeaponBase {
         const take = this.gulpOn && i === 0 ? this.swallow(dmg * ramp * fullMul, tick, hits.length > 0) : 1; // 吞光：每一下先少打一点，攒着
         for (const e of hits) this.strike(e, dmg * take * gm * (e === t ? ramp * fullMul * (e.elite || e.boss ? vip : 1) : 1), px, py, ux, uy, tick);
         if (fullMul > 1 && hits.length) this.focusFullHits = (this.focusFullHits || 0) + 1; // 测试脚本读取
-        this.gust(b, hits, dmg, ux, uy, tick);
+        this.gust(b, hits, full, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
         this.bladeRing(b, t, dmg, tick);
-        this.faultLine(b, dmg, px, py, ux, uy, Math.min(len, dist + 60), tick);
-        this.toxDrop(b, t, dmg, tick);
-        this.rockBurst(b, t, dmg, tick, px, py);
+        this.faultLine(b, full, px, py, ux, uy, Math.min(len, dist + 60), tick);
+        this.toxDrop(b, t, full, tick);
+        this.rockBurst(b, t, full, tick, px, py);
         this.splash(t, dmg, px, py, tick);
         if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
         if (this.mod('pathSpread', false) && !this.gulpOn) this.spreadAlongPath(hits, px, py, ux, uy, len);
