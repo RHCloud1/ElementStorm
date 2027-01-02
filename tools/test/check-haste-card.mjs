@@ -62,6 +62,15 @@ try {
   await S.start([], { stage: 1, main: 'trail', seed: 3 });
   R.毒变慢 = await page.evaluate(async () => { const { nowNumber } = await import('./src/systems/skill-numbers.js'), { T } = window, a = nowNumber(T.g, T.w.mainInst).v; T.p.stats.cooldownMul *= 1.25; return +(nowNumber(T.g, T.w.mainInst).v / a).toFixed(3); });
   A(R.毒变慢 === 0.8, `毒被拖慢没有全算 ${R.毒变慢}`);
+  // 各滩毒的结算时刻要错开：哪一档冷却都不许挤在几个时刻（以前 28 帧一次时只有四个时刻，怪穿过去漏吃）
+  R.错开 = {};
+  for (const cd of [1, 0.92, 0.84, 0.76, 0.6]) {
+    await S.start([], { stage: 1, main: 'trail', seed: 3 });
+    const r = (R.错开[cd] = await page.evaluate((cd) => { const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; it.level = 5; p.invuln = 1e9; const base = p.stats.cooldownMul; let t = 0; g.inputCtl.getDirection = () => ({ x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) });
+      for (let i = 0; i < 480; i++) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; g.step(0, 1000 / 60); t += 1 / 60; }
+      const old = it.pool.active.filter((f) => !f.fresh), tick = Math.max(...old.map((f) => f.tickT)), at = old.map((f) => f.tickT).sort((a, b) => a - b); let gap = at[0] + tick - at[at.length - 1]; for (let i = 1; i < at.length; i++) gap = Math.max(gap, at[i] - at[i - 1]); return { 几滩: old.length, 最长空档: +(gap / tick).toFixed(3) }; }, cd));
+    A(r.几滩 > 25 && r.最长空档 < 0.12, `冷却 ${cd} 时各滩毒挤在一起结算 ${JSON.stringify(r)}`);
+  }
   // 融合以后也不能反而吃不到
   for (const [id, key] of [['laser', 'light+thunder'], ['laser', 'light+void'], ['laser', 'light+wind'], ['trail', 'poison+void']]) {
     const [a, b] = await pair(id, key) ; if (!a || !b) { A(false, `${key} 融不出来`); continue; }
