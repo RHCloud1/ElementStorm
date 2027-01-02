@@ -12,7 +12,7 @@
  * @completed pending
  */
 import { sandbox } from './lib/sandbox.js';
-const S = await sandbox(process.argv, { viewport: { width: 720, height: 1280 } }), { page, A } = S, R = {};
+const S = await sandbox(process.argv, { viewport: { width: 720, height: 1280 }, touch: true }), { page, A } = S, R = {};
 const cdp = await page.context().newCDPSession(page);
 const at = (x, y) => page.evaluate(([x, y]) => { const r = window.__ES.canvas.getBoundingClientRect(); return { x: r.left + (x * r.width) / 720, y: r.top + (y * r.height) / 1280, id: 1 }; }, [x, y]);
 const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [await at(x, y)] });
