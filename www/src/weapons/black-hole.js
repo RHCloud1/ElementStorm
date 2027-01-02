@@ -73,8 +73,13 @@ export class BlackHole {
   // 掉进黑球以后停在离中心多远：按出生编号分，均匀铺开，同一局重来也一样
   seat(e) { return e.boss ? 0 : this.full * this.core * SEAT * Math.sqrt((e.serial * 0.618034) % 1); }
 
-  // 吸一帧
+  // 吸一帧。帧太长就拆成 1/60 秒一步：一步跨太大，转着圈的怪会往外漂，30 帧要多花近一成时间才吸到位（T-187）
   suck(dt, pull) {
+    const n = Math.max(1, Math.round(dt * 60));
+    for (let i = 0; i < n; i++) this.step(dt / n, pull);
+  }
+
+  step(dt, pull) {
     const ball = this.full * this.core;
     for (const e of this.skill.ctx.grid.queryCircle(this.x, this.y, this.R, this._near)) {
       if (e.dead || e.airborne > 0 || e.dashing || (e.boss && !this.boss)) continue;
