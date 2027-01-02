@@ -87,7 +87,7 @@ export class BossDirector {
           this.spawnElite(ids[1]);
           if (this.press) this.press.stats.pairs++;
         } else this.spawnElite();
-        if (this.moreElites && (this.eliteN = (this.eliteN || 0) + 1) % this.moreElites === 0) { const x = this.spawnElite(); if (x) x.extra = true; } // 猎王徽记（ES-RELIC-02）：多带一只，不给额外奖励
+        if (this.moreElites && (this.eliteN = (this.eliteN || 0) + 1) % this.moreElites === 0) { const x = this.spawnElite(); if (x) { x.extra = true; this.extraN = (this.extraN || 0) + 1; } } // 猎王徽记（ES-RELIC-02）：多带一只，不给额外奖励
       }
     }
 

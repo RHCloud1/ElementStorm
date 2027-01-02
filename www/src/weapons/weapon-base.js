@@ -300,8 +300,10 @@ export class WeaponBase {
     return WeaponBase.HASTE_KEYS.some((k) => this[k] > 0);
   }
 
-  haste(sec) {
-    for (const k of WeaponBase.HASTE_KEYS) if (this[k] > 0) this[k] = Math.max(0, this[k] - sec);
+  haste(sec) { // 返回真省了多少秒（快好了的只省剩下那点，ES-RELIC-03 记账）
+    let cut = 0;
+    for (const k of WeaponBase.HASTE_KEYS) if (this[k] > 0) { cut = Math.max(cut, Math.min(this[k], sec)); this[k] = Math.max(0, this[k] - sec); }
+    return cut;
   }
 
   update() {}
