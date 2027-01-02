@@ -520,6 +520,6 @@ export class EnemyManager {
   }
 
   releaseAll() {
-    this.pool.releaseAll();
+    this.pool.forEachActive((e) => this.release(e)); // 一只只收：冰壳、光环、描边要一起藏掉
   }
 }
