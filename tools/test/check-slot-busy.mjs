@@ -33,12 +33,12 @@ const run = async (name, viewport, endless) => {
     await send('touchStart', [P]); await until(true); await send('touchMove', [[P[0] + 90, P[1] - 60]]); await until(false); await page.waitForTimeout(200); r.拖 = await see(); await send('touchEnd'); await page.waitForTimeout(200); const aft = await see();
     A(r.拖.stick > 50 && aft.finger === null && aft.uses === first.uses, `拖动不对 ${JSON.stringify([r.拖, aft])}`); same(aft, '拖动');
     // 一根手指走着，另一根按住技能格：不出说明（走路优先），格子不吃摇杆；再按主动按钮，照常放一次
-    await send('touchStart', [[300, 800, 1]]); await send('touchMove', [[380, 800, 1]]); await send('touchStart', [[380, 800, 1], [...P, 2]]); await page.waitForTimeout(700); r.两指 = await see(); await send('touchMove', [[380, 800, 1]]); /* 少给一根 = 抬起那一根 */ await page.waitForTimeout(100); await page.evaluate(() => { T.g.actives.cd = 0; });
+    await send('touchStart', [[300, 800, 1]]); await send('touchMove', [[380, 800, 1]]); await send('touchStart', [[380, 800, 1], [...P, 2]]); await page.waitForTimeout(700); r.两指 = await see(); await send('touchEnd'); await page.waitForTimeout(200); // 测试工具只能全部松开，不能单抬一根
     A(!r.两指.on && r.两指.stick > 50 && r.两指.uses === first.uses, `走路时第二根手指按格子不对 ${JSON.stringify(r.两指)}`);
-    await send('touchStart', [[380, 800, 1], [...r.格.act, 2]]); await send('touchMove', [[380, 800, 1]]); await page.waitForTimeout(300); r.走着放 = await see(); await send('touchEnd');
+    await send('touchStart', [[300, 800, 1]]); await send('touchMove', [[380, 800, 1]]); await page.waitForTimeout(200); await page.evaluate(() => { T.g.actives.cd = 0; }); await send('touchStart', [[380, 800, 1], [...r.格.act, 2]]); await page.waitForTimeout(400); r.走着放 = await see(); await send('touchEnd');
     A(r.走着放.uses === first.uses + 1 && r.走着放.stick > 50, `边走边按主动不对 ${JSON.stringify(r.走着放)}`);
     // 按住格子时第二根手指按主动：只放一次；不按就一次都不放
-    await page.evaluate(() => { T.g.actives.cd = 0; }); const u0 = (await see()).uses; await send('touchStart', [P]); await until(true); await page.waitForTimeout(600); A((await see()).uses === u0, '按住格子自己放出了主动'); await send('touchStart', [[...P, 1], [...r.格.act, 2]]); await send('touchMove', [[...P, 1]]); await page.waitForTimeout(300); A((await see()).uses === u0 + 1, '按住格子时按主动没放出来'); await send('touchEnd'); await until(false);
+    await page.evaluate(() => { T.g.actives.cd = 0; }); const u0 = (await see()).uses; await send('touchStart', [P]); await until(true); await page.waitForTimeout(600); A((await see()).uses === u0, '按住格子自己放出了主动'); await send('touchStart', [[...P, 1], [...r.格.act, 2]]); await page.waitForTimeout(300); A((await see()).uses === u0 + 1, '按住格子时按主动没放出来'); await send('touchEnd'); await until(false);
     // 系统取消触摸（来电、手势返回）
     await send('touchStart', [P]); await until(true); await send('touchCancel'); await until(false); await page.waitForTimeout(300); r.取消 = await see(); A(r.取消.finger === null && r.取消.stick === 0, `触摸取消后还按着 ${JSON.stringify(r.取消)}`);
     // 弹暂停、弹升级：马上收；手指一直没松，关掉以后主角不自己走，也不再冒出来挡着选卡
