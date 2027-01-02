@@ -22,7 +22,7 @@ const cast = (key, soft) => page.evaluate(([key, soft]) => {
   const top = {}, stun = {}; let ground = false; const hit = g.combat.hit, dmg = g.combat.damage;
   g.combat.hit = function (e, n, o) { ground = !!o.ground; try { return hit.call(this, e, n, o); } finally { ground = false; } };
   g.combat.damage = function (e, n, o) { if (ground && o && o.direct) { const k = e.typeId + ' ' + (o.element || o.fx); top[k] = Math.max(top[k] || 0, n); } return dmg.call(this, e, n, o); };
-  for (let t = 0; t < 480; t++) { for (const e of mobs) { e.hp = e.maxHp; e.x = e.keep[0]; e.y = e.keep[1]; if (e.typeId === 'skate') { e.high = false; e.alt = 0; } e.stun = 0; } g.snapT = 1e9; g.step(0, 1000 / 60); for (const e of mobs) if (e.stun > 0) stun[e.typeId] = (stun[e.typeId] || 0) + 1; }
+  for (let t = 0; t < 480; t++) { for (const e of mobs) { e.hp = e.maxHp; const off = id === 'earth+light' && e.typeId !== (t < 240 ? 'slime' : 'bat') ? 400 : 0; e.x = e.keep[0] + off; e.y = e.keep[1] + off; /* 光束只盯一只：先只放史莱姆，再只放蝙蝠 */ if (e.typeId === 'skate') { e.high = false; e.alt = 0; } e.stun = 0; } g.snapT = 1e9; g.step(0, 1000 / 60); for (const e of mobs) if (e.stun > 0) stun[e.typeId] = (stun[e.typeId] || 0) + 1; }
   delete g.combat.hit; delete g.combat.damage; return { top, stun };
 }, [key, soft]);
 try {
