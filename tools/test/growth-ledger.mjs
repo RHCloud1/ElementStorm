@@ -1,4 +1,4 @@
-// 三套账（大纲第 12 章「验收经济的办法」）：每天玩 15 / 30 / 60 分钟 × 只练一系 / 三系轮换 / 追七图每日，30 天里什么时候拿到什么、先缺什么、多出来什么
+// 三套账（大纲第 12 章「验收经济的办法」）：每天玩 15 / 30 / 60 分钟 × 只练一系 / 三系轮换 / 追七图每日，60 天里什么时候拿到什么、先缺什么、多出来什么
 // 价格、奖励、掉率全部读正式配置，不改数值；玩家怎么打是假设（ASSUME），结果是推算，不是玩家数据。
 // 用法：gh workflow run check.yml --ref 分支 -f only="growth-ledger"；改 ASSUME 重跑。核心掉哪种、哪一档是随机的，每格算 RUNS 遍取中间那个
 /**
@@ -13,7 +13,7 @@
  * @completed pending
  */
 import { sandbox } from './lib/sandbox.js';
-const S = await sandbox(process.argv), RUNS = 200, DAYS = 30;
+const S = await sandbox(process.argv), RUNS = 200, DAYS = 60;
 const ASSUME = {
   gap: 1,        // 两局之间选关、结算、整理多少分钟
   kills: 13,     // 每秒打死几只（机器人整局：6 分半左右 4800～5500 只）
@@ -29,7 +29,7 @@ const C = await S.page.evaluate(async () => {
   };
 });
 const sum = (L) => L.reduce((a, b) => a + b, 0), elites = (sec) => (sec < C.ELITE.firstAt ? 0 : 1 + Math.floor((sec - C.ELITE.firstAt) / ((C.ELITE.interval[0] + C.ELITE.interval[1]) / 2)));
-const goldRun = (s, win, first) => { const sec = s.sec * (win ? 1 : ASSUME.failShare); return sec * ASSUME.kills * C.G.dropChance + elites(sec) * C.G.eliteCoins * C.G.eliteValue + (win ? s.bosses : s.bosses - 1) * C.G.bossCoins * C.G.bossValue + Math.floor(sec / 60) * C.G.perMinute + (win ? s.reward * (first ? s.first : 1) : 0); };
+const goldRun = (s, win, first, kills = ASSUME.kills) => { const sec = s.sec * (win ? 1 : ASSUME.failShare); return sec * kills * C.G.dropChance + elites(sec) * C.G.eliteCoins * C.G.eliteValue + (win ? s.bosses : s.bosses - 1) * C.G.bossCoins * C.G.bossValue + Math.floor(sec / 60) * C.G.perMinute + (win ? s.reward * (first ? s.first : 1) : 0); };
 const shardRun = (s, mul) => (C.F.clear + (elites(s.sec) / 2) * C.F.elite + (s.bosses - 1) * C.F.boss) * s.mul * mul, shardClaim = (s) => C.F.clear * s.mul * C.F.freeMul;
 // 下一级要什么：{ gold, shard, essence, crystal }，到顶 = null
 const step = (lv, br) => (lv < 5 ? { gold: C.ST.costs[lv] } : lv === 5 && br < 1 ? { brk: 1, ...C.BR[0] } : lv < 10 ? { gold: C.T2.gold, shard: C.T2.shard[lv - 5] } : lv === 10 && br < 2 ? { brk: 1, ...C.BR[1] } : lv < 15 ? { gold: C.T3.gold, shard: C.T3.shard[lv - 10] } : null);
@@ -46,6 +46,8 @@ function play(min, plan, o, seed) {
   const next = () => want.map((el) => ({ el, s: step(p.lv[el] || 0, p.br[el] || 0) })).filter((x) => x.s).sort((a, b) => (p.lv[a.el] || 0) + (p.br[a.el] || 0) / 2 - (p.lv[b.el] || 0) - (p.br[b.el] || 0) / 2);
   const lack = (x) => { const out = {}; for (const k of ['gold', 'essence', 'crystal', 'heart']) if ((x.s[k] || 0) > p[k]) out[k] = x.s[k] - p[k]; if ((x.s.shard || 0) > (p.sh[x.el] || 0)) out.shard = x.s.shard - (p.sh[x.el] || 0); return out; };
   const spend = (d) => {
+    const gapCore = C.CORES.charFirstPrice - p.cores; // 会凝炼的人：第一系五级以后，招募差的晶核也拿金币换
+    if (!hit.char && o.melt && hit.lv5 && gapCore > 0 && p.gold >= gapCore * C.CORES.perCore) { p.gold -= gapCore * C.CORES.perCore; melted += gapCore * C.CORES.perCore; p.cores += gapCore; }
     if (!hit.char && p.cores >= C.CORES.charFirstPrice) { p.cores -= C.CORES.charFirstPrice; note('char', d); }
     for (;;) {
       const x = next()[0]; if (!x) { note('full', d); return; }
@@ -72,12 +74,12 @@ function play(min, plan, o, seed) {
       else if (!needMat) { const f = open.filter((k) => free.has(k.n)); s = plan === 'seven' && f.length ? f[0] : f.filter((k) => x && k.els.includes(x.el)).sort((a, b) => rate(b) - rate(a))[0] || (en >= C.EN.cost ? open.filter((k) => x && k.els.includes(x.el)).sort((a, b) => rate(b) - rate(a))[0] : null); }
       if (!s) { // 无尽
         const m = Math.min(o.live, left - ASSUME.gap); if (m < 3) break; endless++; runs++; left -= m + ASSUME.gap;
-        for (let k = 0; k < Math.floor(m); k++) p.gold += Math.min(C.EL.goldCap, C.EL.goldBase + C.EL.goldGrow * k); p.gold += m * 60 * ASSUME.kills * C.G.dropChance;
+        for (let k = 0; k < Math.floor(m); k++) p.gold += Math.min(C.EL.goldCap, C.EL.goldBase + C.EL.goldGrow * k); p.gold += m * 60 * o.kills * C.G.dropChance;
         for (let k = 1; k * C.every <= m; k++) { for (const [key, n] of Object.entries(C.tiers[k - 1])) p[key] += n; if (C.FIRST[k * C.every] && !firsts.has(k)) { firsts.add(k); p.cores += C.FIRST[k * C.every]; } } continue;
       }
       const win = !push || fails <= 0, t = (s.sec / 60) * (win ? 1 : ASSUME.failShare) + ASSUME.gap; if (left < t * 0.6) break; left -= t; runs++;
-      if (!win) { fails--; p.gold += goldRun(s, false); continue; }
-      clears++; p.gold += goldRun(s, true, push); let mul = 0;
+      if (!win) { fails--; p.gold += goldRun(s, false, false, o.kills); continue; }
+      clears++; p.gold += goldRun(s, true, push, o.kills); let mul = 0;
       if (free.has(s.n)) { free.delete(s.n); mul = C.F.freeMul; } else if (en >= C.EN.cost) { en -= C.EN.cost; mul = 1; }
       if (mul) give(s.els, shardRun(s, mul), 'fight'); if (push || mul === C.F.freeMul) drop(s.els, s.odds, 'fight', d);
       if (push) { p.best = s.n; fails = o.fails; p.cores += C.CORES.firstClear[s.n - 1] || 0; }
@@ -90,14 +92,15 @@ function play(min, plan, o, seed) {
   return { hit, short, from, core, runs, endless, melted, end: { gold: p.gold, cores: p.cores, essence: p.essence, crystal: p.crystal, lv: want.map((el) => p.lv[el] || 0) } };
 }
 const mid = (L) => { const a = L.map((x) => x ?? 999).sort((x, y) => x - y)[L.length >> 1]; return a === 999 ? null : a; }, day = (L) => { const m = mid(L); return m ? `第 ${m} 天` : `${DAYS} 天内没有`; }, avg = (L) => Math.round(sum(L) / L.length);
-const NAME = { gold: '金币', shard: '碎片', essence: '精华', crystal: '结晶' }, PLAN = { one: '只练一系', three: '三系轮换', seven: '追七图每日' }, rows = {}, base = { live: 8, fails: 1, claim: true, melt: false };
+const NAME = { gold: '金币', shard: '碎片', essence: '精华', crystal: '结晶' }, PLAN = { one: '只练一系', three: '三系轮换', seven: '追七图每日' }, rows = {}, base = { kills: ASSUME.kills, live: 8, fails: 1, claim: true, melt: false };
 const line = (min, plan, o = {}) => {
   const L = Array.from({ length: RUNS }, (_, i) => play(min, plan, { ...base, ...o }, i * 977 + 5)), of = (k) => L.map((r) => r.hit[k]), sh = ['fight', 'claim', 'scrap'].map((k) => avg(L.map((r) => r.from[k]))), tot = sum(sh), worst = Object.entries(L[0].short).sort((a, b) => b[1] - a[1])[0];
-  return { 七关: day(of('seven')), 首个角色: day(of('char')), 第一枚合用核心: day(of('rune')), 紫色以上: day(of('purple')), 第一系五级: day(of('lv5')), 第一次突破: day(of('brk1')), 第一系十级: day(of('lv10')), 第二次突破: day(of('brk2')), 第一系满级: day(of('lv15')), 全部十级: day(of('all10')), 先缺: L[0].hit.short ? `第 ${L[0].hit.short[0]} 天缺${NAME[L[0].hit.short[1]]}` : '没缺过', 卡得最久: worst ? `${NAME[worst[0]]}（${worst[1]} 天）` : '没有', 碎片来源: tot ? `打 ${Math.round((sh[0] / tot) * 100)}% 领 ${Math.round((sh[1] / tot) * 100)}% 拆 ${Math.round((sh[2] / tot) * 100)}%` : '', 核心: `打 ${avg(L.map((r) => r.core.fight))} 领 ${avg(L.map((r) => r.core.claim))} 任务 ${avg(L.map((r) => r.core.quest))}`, 月底剩: `金币 ${avg(L.map((r) => r.end.gold))}、晶核 ${avg(L.map((r) => r.end.cores))}、精华 ${avg(L.map((r) => r.end.essence))}`, 月底等级: L[0].end.lv.join('/'), 局数: `${L[0].runs}（无尽 ${L[0].endless}）`, 凝炼花掉: avg(L.map((r) => r.melted)) };
+  return { 七关: day(of('seven')), 首个角色: day(of('char')), 第一枚合用核心: day(of('rune')), 紫色以上: day(of('purple')), 第一系五级: day(of('lv5')), 第一次突破: day(of('brk1')), 第一系十级: day(of('lv10')), 第二次突破: day(of('brk2')), 第一系满级: day(of('lv15')), 全部十级: day(of('all10')), 全部满级: day(of('all15')), 先缺: L[0].hit.short ? `第 ${L[0].hit.short[0]} 天缺${NAME[L[0].hit.short[1]]}` : '没缺过', 卡得最久: worst ? `${NAME[worst[0]]}（${worst[1]} 天）` : '没有', 碎片来源: tot ? `打 ${Math.round((sh[0] / tot) * 100)}% 领 ${Math.round((sh[1] / tot) * 100)}% 拆 ${Math.round((sh[2] / tot) * 100)}%` : '', 核心: `打 ${avg(L.map((r) => r.core.fight))} 领 ${avg(L.map((r) => r.core.claim))} 任务 ${avg(L.map((r) => r.core.quest))}`, 月底剩: `金币 ${avg(L.map((r) => r.end.gold))}、晶核 ${avg(L.map((r) => r.end.cores))}、精华 ${avg(L.map((r) => r.end.essence))}`, 月底等级: L[0].end.lv.join('/'), 局数: `${L[0].runs}（无尽 ${L[0].endless}）`, 凝炼花掉: avg(L.map((r) => r.melted)) };
 };
 for (const min of [15, 30, 60]) for (const plan of ['one', 'three', 'seven']) rows[`${min} 分钟 ${PLAN[plan]}`] = line(min, plan);
-const VARY = { 照旧: {}, 无尽能撑十一分钟: { live: 11 }, 无尽只撑四分钟: { live: 4 }, 不领三星: { claim: false }, 新关先输三次: { fails: 3 }, 缺材料就拿金币凝炼来买: { melt: true }, 无尽只撑四分钟又凝炼: { live: 4, melt: true }, 只刷第一关: { only: 1 }, 只刷第一关又凝炼: { only: 1, melt: true } }, vary = {};
+const VARY = { 照旧: {}, 无尽能撑十一分钟: { live: 11 }, 无尽只撑四分钟: { live: 4 }, 不领三星: { claim: false }, 新关先输三次: { fails: 3 }, 缺材料就拿金币凝炼来买: { melt: true }, 无尽只撑四分钟又凝炼: { live: 4, melt: true }, 只刷第一关: { only: 1 }, 怪只打死两成: { kills: 2.6 }, 怪只打死两成又凝炼: { kills: 2.6, melt: true } }, vary = {};
 for (const min of [15, 30, 60]) for (const [k, o] of Object.entries(VARY)) vary[`${min} 分钟 一系 ${k}`] = line(min, 'one', o);
+for (const min of [15, 30, 60]) for (const plan of ['three', 'seven']) for (const k of ['无尽能撑十一分钟', '缺材料就拿金币凝炼来买']) vary[`${min} 分钟 ${PLAN[plan]} ${k}`] = line(min, plan, VARY[k]);
 // 每小时值多少：同一种玩法刷一小时
 const hour = Object.fromEntries(C.stages.map((s) => { const k = 60 / (s.sec / 60 + ASSUME.gap); return [`${s.n} ${s.title}`, { 一局几分钟: +(s.sec / 60).toFixed(1), 金币: Math.round(goldRun(s, true) * k), 花能量的碎片: Math.round(shardRun(s, 1) * 2 * k), 免费那次碎片: Math.round(shardRun(s, 2) * 2), 直接领碎片: Math.round(shardClaim(s) * 2) }]; }));
 for (const m of [5, 8, 11]) { const k = 60 / (m + ASSUME.gap); let g = m * 60 * ASSUME.kills * C.G.dropChance, e = 0; for (let i = 0; i < m; i++) g += Math.min(C.EL.goldCap, C.EL.goldBase + C.EL.goldGrow * i); for (let i = 1; i * C.every <= m; i++) e += C.tiers[i - 1].essence || 0; hour[`无尽撑 ${m} 分钟`] = { 金币: Math.round(g * k), 精华: Math.round(e * k) }; }
