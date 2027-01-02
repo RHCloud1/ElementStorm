@@ -15,7 +15,7 @@ const shot = async (el, kind) => {
       for (let i = 0; i < 26; i++) { const q = i * 2.399, d = 110 + (i * 37) % 260; T.mob(Math.cos(q) * d, Math.sin(q) * d); }
       Object.assign(D.d, { main: el, sub: el, trait: 'long', mode: 2 }); D.times = [1e9, 1e9, 1e9]; D.due = false; D.charge = 100;
       const hud = game.scene.getScene('Hud'); if (hud.banner) { hud.tweens.killTweensOf(hud.banner); hud.banner.destroy(); hud.banner = null; }
-      for (let k = 0; k < 4; k++) { T.go(0.7); g.sys.events.emit('postupdate'); } // 和 fire-ops 一样按固定步数走：两种画法停在同一时刻
+      for (let k = 0; k < 4; k++) { T.go(0.7); g.sys.events.emit('postupdate'); } // 和 check-halo 一样按固定步数走：两种画法停在同一时刻
       const at = D.act && D.act.s && D.act.s.t;
       const c = g.textures.get(kind === 'half' ? 'storm-celestial-Game-half' : 'storm-celestial-Game').getSourceImage(), w = c.width, h = c.height, flat = (sx, sy, sw, sh) => { const z = document.createElement('canvas'); z.width = sw; z.height = sh; const q = z.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#141020'; q.fillRect(0, 0, sw, sh); q.drawImage(c, -sx, -sy); return z; };
       const d = flat(0, 0, w, h).getContext('2d').getImageData(0, 0, w, h).data; let s = ''; for (let i = 0; i < d.length; i += 30000) s += String.fromCharCode(...d.subarray(i, i + 30000));

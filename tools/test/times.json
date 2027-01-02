@@ -91,6 +91,7 @@
   "check-slot-hold": 45,
   "check-pull-look": 30,
   "check-trail-step": 60,
+  "check-halo": 90,
   "check-legend-flow": 100,
   "check-regalia-art": 20,
   "check-lab": 28,

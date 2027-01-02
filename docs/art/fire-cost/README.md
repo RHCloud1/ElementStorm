@@ -1,4 +1,4 @@
-# 火领域耗时：光晕小图放进内存（T-181，待 Codex 审，没进 demo）
+# 火领域耗时：光晕小图放进内存（T-181，Codex 已审，T-186 合入七种领域）
 
 分支 `art/claude-fire-cost`。没有显卡的 GitHub 电脑、Chromium 软件绘制，**不是真机**，只能比相对快慢。
 
@@ -22,7 +22,7 @@
 - `glow()` 是共用的：光领域也快了（384 → 315、169 → 132、196 → 150），毒没有变化。水、冰、风、土没测耗时。
 
 ## 画面
-- 发给画布的绘图命令逐条相同：火、风、毒各对 4 个时刻（`fire-ops.mjs`）。
+- 发给画布的绘图命令逐条相同：火、风、毒各对 4 个时刻（`check-halo.mjs`）。
 - **不是逐像素相同**：换了一种上色方式，线条边缘的深浅略有变化。同一时刻铺在深色底上比，满分 255：
 
 | 领域 | 平均差 | 差超过 32 的像素 |
@@ -48,4 +48,4 @@
 ## 没验证
 真机能省多少；有显卡的电脑上快多少，可以用 `?halo=0` 自己对比。
 
-重跑：`gh workflow run check.yml --ref art/claude-fire-cost -f only="perf-fire"`（耗时）、`fire-shots`（截图和像素差）、`fire-ops`（绘图命令）。
+重跑：`gh workflow run check.yml --ref art/claude-fire-cost -f only="perf-fire"`（耗时）、`fire-shots`（截图和像素差）、`check-halo`（绘图命令）。
