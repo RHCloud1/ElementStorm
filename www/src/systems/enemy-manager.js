@@ -414,6 +414,7 @@ export class EnemyManager {
     const near = this._near;
     this.offscreen = off; // 性能面板读取
     const odd = this.frameNo & 1;
+    const apart = (1 - (1 - SEPARATION) ** (dt * 60)) * 0.5; // 按时间算，不按帧算：60 帧时就是 SEPARATION（T-187）
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (odd && !e.visible) continue; // 镜头外隔帧推挤
@@ -431,7 +432,7 @@ export class EnemyManager {
         const d2 = dx * dx + dy * dy;
         if (d2 >= min * min || d2 === 0) continue;
         const d = Math.sqrt(d2);
-        const push = ((min - d) / d) * SEPARATION * 0.5;
+        const push = ((min - d) / d) * apart;
         e.x += dx * push;
         e.y += dy * push;
         o.x -= dx * push;
