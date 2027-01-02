@@ -14,7 +14,7 @@
  * @evidence pending
  * @completed pending
  */
-import { WEAPONS } from '../config/weapons.js';
+import { WEAPONS, partCd } from '../config/weapons.js';
 import { ENEMIES, enemyHpMul } from '../config/enemies.js';
 import { num } from '../core/num.js';
 import { PLAYER_BASE } from '../config/game.js';
@@ -34,7 +34,7 @@ const PER_SEC = {
   laser: (L, o) => L.dps / o.cd, // 冷却短 = 照得勤，每下不变（ES-HASTE-01）
   vacuum: (L, o) => L.dps / o.cd,
   voidorb: (L, o) => ((L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick) * (L.near ?? o.near), // 每跳另加怪最大生命的 2%（voidorb.tickDamage）；黑球里的数，越往外越少
-  trail: (L, o) => L.damage / (o.tick * o.cd),
+  trail: (L, o) => L.damage / (o.tick * partCd(o.cd, o.gain ?? 1)), // 纯毒只吃一半冷却（ES-HASTE-03）
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   miasma: (L) => L.damage / L.tick,
@@ -44,11 +44,11 @@ const PER_SEC = {
 // inst 不写 = 还没学的技能（只有等级表）；cd = 再乘的冷却倍数（蓄能词缀预告用）
 function envOf(id, inst, cd = 1) {
   const d = WEAPONS[id], s = inst && inst.ctx.player.stats;
-  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, tickMul: 1, extra: 0, foePct: 0, near: dv(d, 'hurtNear') };
+  if (!inst) return { tick: dv(d, 'tick'), hitInterval: d.hitInterval, cd, gain: dv(d, 'hasteGain'), tickMul: 1, extra: 0, foePct: 0, near: dv(d, 'hurtNear') };
   const gs = inst.ctx.scene, dm = s.damageMul * (inst.affix && s !== inst._own ? inst.affix.dmg : 1);
   return {
     foePct: d.pct && gs && gs.run ? (foeHp(gs) * d.pct) / dm : 0, pctCap: inst.dv('pctCap'), // 按这一刻普通小怪的血；最后会再乘 dmgNow，先除掉伤害倍数
-    near: inst.dv('hurtNear'), tick: inst.dv('tick'), hitInterval: d.hitInterval, tickMul: inst.mod('tickMul', 1), extra: s.projectileBonus + inst.mod('countAdd', 0),
+    gain: inst.dv('hasteGain'), near: inst.dv('hurtNear'), tick: inst.dv('tick'), hitInterval: d.hitInterval, tickMul: inst.mod('tickMul', 1), extra: s.projectileBonus + inst.mod('countAdd', 0),
     cd: cd * s.cooldownMul * (inst.affix && s !== inst._own ? inst.affix.cd : 1),
   };
 }

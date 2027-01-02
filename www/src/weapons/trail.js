@@ -6,6 +6,7 @@ import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
 import { TRAITS } from '../config/elements.js';
+import { partCd } from '../config/weapons.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_PATCHES = 160;
@@ -113,7 +114,7 @@ export class Trail extends WeaponBase {
 
   updatePatches(dt) {
     const near = this._near;
-    const tick = this.def.tick * this.ctx.player.stats.cooldownMul; // 冷却缩短 = 毒得更勤，每一下不变（ES-HASTE-01，说明在 laser.js）；铺多密、留多久不变
+    const tick = this.def.tick * partCd(this.ctx.player.stats.cooldownMul, this.dv('hasteGain') ?? 1); // 纯毒只吃一半（ES-HASTE-03）。 冷却缩短 = 毒得更勤，每一下不变（ES-HASTE-01，说明在 laser.js）；铺多密、留多久不变
     const deep = this.mod('patchStack', 0) > 0;
     const one = this.dv('stack') === 'one'; // 纯毒 / 融合各用各的
     this.time = (this.time || 0) + dt;

@@ -24,6 +24,9 @@ const RAY = {
   seeker: { count: 2, range: 420, tick: 0.3, mul: 0.25 },
 };
 
+// 冷却缩短只吃一部分（k = 吃几成）：0.6 快 67%，吃一半 = 快 33%。变慢（诅咒、蓄能）照样全算
+export const partCd = (cd, k) => (cd < 1 ? 1 / (1 + (1 / cd - 1) * k) : cd);
+
 export const WEAPONS = {
   // 主武器：持续照射近处最近的敌人（单体为主），目标死了立刻转向下一个；光束末端停在怪身上。
   // 纯激光不穿透、不加目标（多重施法无效）；穿透/多目标/远射程来自融合（融合带穿透时光束射到屏幕边）。
@@ -285,7 +288,8 @@ export const WEAPONS = {
     // 纯毒用 one（ES-BAL-13，负责人 12-24：「满级毒元素怎么伤害这么高」→ 量过、同意改，docs/balance-single-elements.md）：
     // 原来 all，满级时首领平均同时踩着 19 团。融合（蚀魂毒沼）先不动，照旧 all。训练场的技能面板里可以换着比
     stack: 'all',
-    pure: { stack: 'one' },
+    // hasteGain：冷却缩短变快的那部分吃几成（ES-HASTE-03，负责人 01-02 同意减半：满级毒拿满冷却后清小怪比第二名火快三成多）。融合先不动，照旧全吃
+    pure: { stack: 'one', hasteGain: 0.5 },
     glow: 0.2,               // 发光层透明度（毒暗）
     levels: [
       { damage: 8,  radius: 38, duration: 2.5, desc: '走过的地方留下毒沼，踩到的敌人叠加中毒' },
