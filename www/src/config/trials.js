@@ -13,7 +13,7 @@ export const TRIALS = {
   land: { group: 'fight', name: '地上的机关', desc: '七张图各一样：草、水、地缝、冰面、雷柱、孢子、引力井', ready: true },
   night: { group: 'fight', name: '噩梦混地形', desc: '噩梦关草丛水洼挨着；噩梦 2 抢风眼，噩梦 3 自选规则', ready: true },
   golem: { group: 'fight', name: '首领新打法', desc: '七个首领都先画后打，一次只做一件事', ready: true },
-  kin: { group: 'fight', name: '元素生态', desc: '水浇火怪会熄火，火烤冰怪留下一滩水，电水蛭会一群一起停', ready: true },
+  kin: { group: 'fight', name: '元素生态', desc: '水浇火怪熄火，火烤冰怪化水，电水蛭一群一起停；精英的元素护盾能打碎', ready: true },
   mud: { group: 'build', name: '泥石流留泥', desc: '泥浪推过的路和脚边留三秒泥，减速掉血；出手先推开贴身的', ready: true },
   backflow: { group: 'feel', name: '真空射线倒流', desc: '光和弧线往回收，不往外射。只换样子，用来比较', ready: false }, // 12-29 藏起来：光暗换成日蚀，用不上了
   gulp: { group: 'feel', name: '真空射线吞吐', desc: '伤害先攒着，每 2.4 秒吐成光柱打整条线；不再扩散状态', ready: false }, // 同上

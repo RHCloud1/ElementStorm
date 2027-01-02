@@ -1,4 +1,4 @@
-// 元素生态（V3.1 第 11 章，数在 config/kin.js）：三种怪碰到克它的元素，改掉一个行为。
+// 元素生态（V3.1 第 11 章，数在 config/kin.js）：三种怪碰到克它的元素，改掉一个行为；精英的元素护盾能用被挡的那种元素硬打碎（ES-KIN-02）。
 /**
  * @module M05
  * @feature ES-KIN-01
@@ -10,7 +10,7 @@
  * @evidence pending
  * @completed pending
  */
-import { KIN, KIN_ELITE } from '../config/kin.js';
+import { KIN, KIN_ELITE, WARD_BREAK } from '../config/kin.js';
 import { ELEMENTS } from '../config/elements.js';
 import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
@@ -25,11 +25,12 @@ export class Kin {
     this.on = Trials.on(gs.run, 'kin');
     this.pools = [];      // 融水 { x, y, t, met:Set }
     this.told = new Set(); // 这一局说过的提示
-    this.stats = { douse: 0, thaw: 0, short: 0, wet: 0 };
+    this.stats = { douse: 0, thaw: 0, short: 0, wet: 0, ward: 0 };
     if (!this.on) return;
     this.g = gs.add.graphics().setDepth(DEPTH.shadow - 1);
     this._near = [];
     gs.combat.bus.on('hit', (ev) => this.hit(ev));
+    gs.combat.bus.on('damage', (ev) => this.wear(ev));
   }
 
   hit({ e, element, weapon: w }) {
@@ -43,6 +44,33 @@ export class Kin {
     this.stats[r.id]++;
     this.gs.combat.showReaction(e, r);
     if (!this.told.has(r.id)) { this.told.add(r.id); this.gs.onDiscover(r.tip); }
+  }
+
+  /**
+   * 精英的元素护盾：被挡的那种元素真打掉的血累计到最大生命的 WARD_BREAK.wear，护盾碎掉，头顶的名字跟着改
+   * @module M05
+   * @feature ES-KIN-02
+   * @owner Claude（规则 Codex 第 11 章，数值 REVIEW）
+   * @status REVIEW
+   * @contract 只有带「元素护盾」的精英；别的元素打的不算；碎了不再回来；没打开「元素生态」时护盾和原来一样一直在
+   * @depends systems/affixes.js（wardEl、affixName、labels）, systems/combat.js 的 damage 事件
+   * @verify tools/test/check-ward-break.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  wear({ e, element, eff }) {
+    if (!e.wardEl || element !== e.wardEl) return;
+    const { gs } = this, name = ELEMENTS[e.wardEl].name;
+    if (!this.told.has('ward')) { this.told.add('ward'); gs.onDiscover(WARD_BREAK.tip(name)); }
+    if (e.wearSerial !== e.serial) { e.wearSerial = e.serial; e.wardWear = 0; }
+    e.wardWear += eff;
+    if (e.wardWear < e.maxHp * WARD_BREAK.wear || e.hp <= 0) return;
+    e.wardEl = null;
+    this.stats.ward++;
+    e.affixName = e.affixName.replace(`元素护盾（${name}）`, '护盾已碎');
+    gs.bosses.affixes.labels.forEachActive((t) => { if (t.owner === e) t.setText(e.affixName); });
+    gs.combat.showReaction(e, WARD_BREAK);
+    gs.combat.burst(e.x, e.y - 8, 0xc9a6ff, 10, 'shard', { speed: 190, life: 420, scale: 0.5 });
   }
 
   // 水 → 火焰小鬼、爆裂虫：一阵子吐不出火、点不着
