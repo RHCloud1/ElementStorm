@@ -14,7 +14,7 @@ import { Regalia } from '../systems/regalia.js';
 import { specDef } from '../config/specs.js';
 import { SKILL_AFFIXES } from '../config/affixes.js';
 
-const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
+export const MULTICAST_IDS = new Set(['chain', 'nova', 'orbit', 'tornado', 'meteor']);
 
 export class WeaponBase {
   constructor(ctx, id) {

@@ -106,6 +106,7 @@ window.__esBack = () => {
   { const g = sm.getScene('Game'); if (g && g.storm && g.storm.panel && g.storm.back()) return true; } // 选元素领域（T-156）
   if (on('Lab')) { sm.getScene('Lab').close(); return true; }
   if (on('Debug')) { sm.getScene('Debug').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
+  if (on('Pause') && sm.getScene('Pause').howLayer) { sm.getScene('Pause').closeHow(); return true; } // 「伤害怎么来的」盖在上面：先关它
   if (on('Pause')) { sm.getScene('Pause').scene.stop(); sm.getScene('Game').scene.resume(); return true; }
   if (on('LevelUp')) {
     sm.getScene('LevelUp').back(); // 底部面板逐层返回（T-081）；手牌上不做事（必须选或跳过）
