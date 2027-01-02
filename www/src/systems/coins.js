@@ -6,6 +6,7 @@ import { DEPTH } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { Save } from './save.js';
 import { rand, fxRand } from '../core/rng.js';
+import { pullLook } from '../core/pull-look.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const COLLECT_R = 34;
@@ -38,10 +39,11 @@ export class CoinSystem {
       c.by = y + Math.sin(a) * d;
       c.value = value;
       c.t = 0;
+      c.pullT = 0;
       c.speed = this.auto ? this.auto.start : 0;
       c.seed = fxRand() * 6;
       c.glow.setVisible(true);
-      c.setPosition(c.bx, c.by).setScale(count > 3 ? 1.1 : 0.9);
+      c.setPosition(c.bx, c.by).setScale((c.size = count > 3 ? 1.1 : 0.9));
     }
   }
 
@@ -61,9 +63,11 @@ export class CoinSystem {
         c.bx += (dx / d) * step;
         c.by += (dy / d) * step;
       }
-      const hop = c.t < 0.35 ? Math.sin((c.t / 0.35) * Math.PI) * 18 : Math.sin(this.time * 4 + c.seed) * 3;
-      c.setPosition(c.bx, c.by - hop);
-      c.glow.setPosition(c.bx, c.by - hop).setScale(0.32).setAlpha(0.55);
+      let up = 0, k = 1; // 被吸住以后的样子（ES-PULL-02）
+      if (c.speed > 0) ({ up, k } = pullLook((c.pullT += dt), d));
+      const hop = up + (c.t < 0.35 ? Math.sin((c.t / 0.35) * Math.PI) * 18 : Math.sin(this.time * 4 + c.seed) * 3);
+      c.setPosition(c.bx, c.by - hop).setScale(c.size * k);
+      c.glow.setPosition(c.bx, c.by - hop).setScale(0.32 * k).setAlpha(0.55);
       if (p.alive && d < COLLECT_R) {
         this.run.gold += c.value;
         Sound.play('coin');
