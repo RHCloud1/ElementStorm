@@ -278,6 +278,26 @@ export class UpgradeSystem {
   }
 
   /**
+   * 这一局学过哪几种副元素：live 还在手上，used 融合用掉了。和 usedSlots 数的是同一批（大纲第 6 章「本局已学 6/6，点击能看到材料清单」）
+   * @module M02
+   * @feature ES-CAP-02
+   * @owner Claude（规则 Codex 第 6 章）
+   * @status REVIEW
+   * @contract 只读；两组加起来 = usedSlots()；主角元素不算
+   * @depends M02/usedSlots
+   * @verify tools/test/check-go-there.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  learned() {
+    const w = this.weapons, own = w.kept && elementOfSkill(w.kept.def);
+    return {
+      live: [...w.owned.values()].filter((i) => i.id !== w.starter && !i.locked).map((i) => elementOfSkill(i.def)),
+      used: [...w.consumed].filter((el) => el !== own),
+    };
+  }
+
+  /**
    * 起始技能的觉醒卡（满级后依次两档）。第一档有两条路线时出一张"二选一"卡（只占一个候选位），
    * 卡上预告两个形态，点开后在升级界面里原地选（LevelUpScene），确认后才消耗这次升级、锁定本局路线；
    * 第二档只出已选路线的下一档。

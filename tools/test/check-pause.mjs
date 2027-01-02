@@ -174,7 +174,8 @@ for (const view of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
         const ps = window.__ES.scene.getScene('Pause');
         const slot = ps.cells.find((c) => c.key.startsWith('slot:'));
         if (slot) ps.select(slot.key);
-        return { slot: slot && slot.key, title: ps.detail.title, desc: ps.detail.desc, why: ps.capInfo.why };
+        const u = window.__ES.scene.getScene('Game').upgrades, L = u.learned();
+        return { learned: [L.live.length, L.used.length, u.usedSlots()], slot: slot && slot.key, title: ps.detail.title, desc: ps.detail.desc, why: ps.capInfo.why };
       });
       // 超长说明：临时把火焰旋风的说明换成很长的一段
       r.long = await page.evaluate(() => {
@@ -230,6 +231,7 @@ A(R.freeze && R.freeze.active && R.freeze.clear && R.freeze.time, `暂停时主�
 A(R.abandon && R.abandon.asked && R.abandon.closed && R.abandon.paused && R.abandon.pauseActive && !R.abandon.over, '放弃本局要二次确认，取消后仍暂停、本局没结束');
 A(R.gesture && R.gesture.abandonSlide === false && R.gesture.continueSlide === true && R.gesture.continueTap === true, `手势保护：滑出不触发，正常点击触发（${JSON.stringify(R.gesture)}）`);
 A(R.resume && R.resume.before === R.resume.after && R.resume.fused, `保存并退出后继续：技能和融合都在（${R.resume && R.resume.after}）`);
+A(R.locked && R.locked.learned[0] + R.locked.learned[1] === R.locked.learned[2] && /(手上|融合用掉)：/.test(R.locked.desc), `锁定的格子列出学过哪些（${JSON.stringify(R.locked)}）`);
 A(R.locked && R.locked.slot && R.locked.title === '锁定的格子' && R.locked.why.includes('累计元素已满'), `累计 6/6：空格是锁并写原因（${JSON.stringify(R.locked)}）`);
 A(R.long && (R.long.truncated || R.long.size !== '24px') && R.long.bottom <= 1030, `超长说明缩字号 / 截断，不压按钮（${JSON.stringify(R.long)}）`);
 report.errors = errs;

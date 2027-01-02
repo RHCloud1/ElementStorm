@@ -34,3 +34,10 @@ export const lootMul = (n) => 1 + FARM.perStage * (n - 1);
 export function mapsFor(el) {
   return THEMES.filter((t) => (t.elementBias[el] || 1) > 1).map((t) => t.name);
 }
+
+// 掉得最多的那一关是第几关，只在打得开的里面挑；一张都没开 = 0（研修页「去打」用）
+export function bestStageFor(el, unlocked) {
+  let n = 0, most = 1;
+  THEMES.forEach((t, i) => { const m = t.elementBias[el] || 1; if (i < unlocked && m > most) { most = m; n = i + 1; } });
+  return n;
+}

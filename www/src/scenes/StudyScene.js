@@ -12,7 +12,7 @@ import { Sound } from '../systems/sound.js';
 import { Save } from '../systems/save.js';
 import { STUDY, STUDY_ELEMENTS, STUDY_MAX, studyLevel, studyBreaks, studyElBonus, studyNext, studyTraitMul, studyTraitText, studyPreview, STUDY_TRAITS } from '../config/study.js';
 import { MATERIALS, firstTierMinute } from '../config/endless.js';
-import { mapsFor } from '../config/farm.js';
+import { mapsFor, bestStageFor } from '../config/farm.js';
 import { shardTex } from '../systems/shard-art.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { WEAPONS } from '../config/weapons.js';
@@ -86,6 +86,25 @@ export class StudyScene extends Phaser.Scene {
     obj.on('pointerdown', (p) => { armed = p.downTime; });
     obj.on('pointerout', () => { armed = null; });
     obj.on('pointerup', (p) => { const ok = armed === p.downTime && !p.wasCanceled; armed = null; if (ok) fn(); });
+  }
+
+  /**
+   * 碎片来源旁边的「去打 ›」：直接打开那张图的出征页（大纲第 12 章「一次十五分钟的回访」）
+   * @module M08
+   * @feature ES-STUDY-06
+   * @owner Claude（规则 Codex 第 12 章）
+   * @status REVIEW
+   * @contract 只换页，不花东西、不开局；去打得开的图里掉这种碎片最多的那张，一张都没开就不出现
+   * @depends config/farm.js bestStageFor, scenes/MenuScene.js
+   * @verify tools/test/check-go-there.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  goShard(stage, el, x, y) {
+    const b = this.add.text(x, y, '去打 ›', { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#1a1206', backgroundColor: '#ffd27a', padding: { x: 14, y: 8 } }).setOrigin(0.5).setDepth(53).setInteractive({ useHandCursor: true });
+    this.press(b, () => { Sound.play('pick'); this.scene.start('Menu', { stage }); });
+    this.detailLayer.push(b);
+    this.detail.go = { stage, button: b };
   }
 
   resIcon(key, x, y, size) {
@@ -205,6 +224,8 @@ export class StudyScene extends Phaser.Scene {
     }
     for (const s of sources) {
       T(72, y, s.maps ? `${e.name}碎片：${s.maps.join('、')}，通关和打死精英、首领都给` : `${MATERIALS[s.key].name}：无尽挑战 ${s.minute} 分钟起按时长产出`, { fontSize: '19px', color: '#c9d4ee' });
+      const stage = s.maps ? bestStageFor(el, Save.unlocked) : 0;
+      if (stage) this.goShard(stage, el, GAME_WIDTH - 104, y); // 大纲第 12 章「从研修材料点进冰原」
       y += 32;
     }
     if (reason) T(72, Math.min(y + 8, top + h - 130), reason, { fontSize: '21px', color: '#ffb38a' });

@@ -348,10 +348,11 @@ export class PauseScene extends Phaser.Scene {
     }
     if (key.startsWith('slot:')) {
       const cap = gs.upgrades.capText(), st = cap.st;
-      const locked = st.blocked === 'elements';
+      const locked = st.blocked === 'elements', { live, used } = gs.upgrades.learned(), list = (L) => L.map(elName).join('、');
+      const had = [live.length ? `手上：${list(live)}` : '', used.length ? `融合用掉：${list(used)}` : ''].filter(Boolean).join('；');
       return locked
-        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: `${cap.why}。主角技能另算。\n${cap.next}`, none: '空着不影响已经学会的技能' }
-        : { title: '空格', tag: `在场 ${st.slots.join('/')}`, desc: `升级时可以学新的元素，这一局还能再学 ${st.elements[1] - st.elements[0]} 种。`, none: '空格' };
+        ? { title: '锁定的格子', tag: `累计元素 ${st.elements.join('/')}`, desc: `${cap.why}。主角技能另算。\n${had}。\n${cap.next}`, none: '空着不影响已经学会的技能' }
+        : { title: '空格', tag: `在场 ${st.slots.join('/')}`, desc: `升级时可以学新的元素，这一局还能再学 ${st.elements[1] - st.elements[0]} 种。${used.length ? `\n${had}。` : ''}`, none: '空格' };
     }
     const inst = key === 'starter' ? w.mainInst : w.owned.get(key);
     if (!inst) return { title: '—', tag: '', desc: '', none: '尚未学习' };
