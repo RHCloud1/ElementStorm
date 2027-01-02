@@ -309,6 +309,7 @@ tools/test/             ci.sh、check-*.mjs、vis-*.mjs、serve.py
 - 关卡在 `config/stages.js`：地面贴图、氛围粒子、刷怪表、倍率、Boss 时间表、`elementBias`。
 - 刷怪位置：`config/enemies.js SPAWN`——贴着屏幕边外 60 像素刷（精英 90、首领 150），走远了超过 320 像素就挪回边上（`Spawner.edgePoint` / `recycle`）。主角在跑的时候正前方留一条路，被甩掉的怪从身后或斜前方来，**不许再往主角前进方向上堆怪**（ES-SPAWN-02，[走位的空间](docs/design-spawn-kite.md)）。
 - 敌情（ES-INTEL-01，`config/intel.js`）：主线每一局开头 90 秒 + 中段一波换成同一类怪（虫潮 / 重甲 / 突袭），开战前写在主界面和关卡卡片上。`applyIntel(stage, id)` 只换刷怪表，每秒总经验和原来一样；这一局是哪一类存在 `run.intel`（续局沿用）。这几段出来的小怪「怕」`INTEL[id].fit` 里的元素（`e.fears`，`combat.damage` 里 × `weak`，怪自己的抗性不低于 1 再乘；精英、首领不吃）。各地图出什么怪在 `CAST`。改完跑 `check-intel` 和 `balance.yml -f groups=intel`；调数时在 ids 里写 `voidorb.armor@weak=1.5@thick=2`，不改代码就能并排比几组数。
+- 飞行怪的影子（ES-FLYER-01，`enemy-manager.drawShade`）：看 `config/enemies.js flying`，剪翼鳐在 `foes.js` 里自己画。测试 `check-flyer-shadow`。
 - 再生精英的提示（ES-REGEN-01，`systems/affixes.js drawHeal`）：准备 / 在回 / 被打断三种画法，共用一个 Graphics，只画不改数值；`sign` 是给测试读的计数。测试 `check-regen-sign`。
 - 怪潮（ES-WAVE-01，`config/intel.js applyTide / TIDE`）：主线关底首领前 75～45 秒，用这张图「虫潮」的怪，单只血 ×0.45、每秒总血量和经验 ×1.4，场上到 160 只先不来。第 1 关第一次通关前、无尽、每日、训练场都没有。机器人对照用 `@tide=0` 关掉。
 - **会突进的怪**（冲刺 / 瞬移贴脸 / 冲过来自爆）：任何模式开局 30 秒不出，90 秒内场上最多 1 只、隔 12 秒一只，精英也不用它们（`DASH`，`Spawner.draw`）。负责人要求，新增这类怪时 `behavior.type` 要写对，`isDasher` 才认得。

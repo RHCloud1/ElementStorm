@@ -512,7 +512,8 @@ export class EnemyManager {
     for (const e of this.pool.active) {
       if (!e.def.flying || e.typeId === 'skate' || e.covered || e.visible === false || !view.contains(e.x, e.y)) continue;
       const k = e.room < 1 ? Math.max(0, e.room) : 1, w = e.radius * 1.5 * k;
-      g.fillEllipse(e.x, e.y + e.radius + 16 + 3 * Math.sin(this.time * 3 + e.phase), w, w * 0.38, 14);
+      const low = Math.max(e.radius + 16, e.height * (e.texScale || 1) * e.sizeMul * 0.5 + 18); // 在尾巴、触手下面再隔一截
+      g.fillEllipse(e.x, e.y + low + 3 * Math.sin(this.time * 3 + e.phase), w, w * 0.38, 14);
       this.shades++;
     }
   }
