@@ -91,6 +91,7 @@
   "check-slot-hold": 45,
   "check-pull-look": 30,
   "check-trail-step": 60,
+  "check-knock-same": 30,
   "check-halo": 90,
   "check-slot-busy": 150,
   "check-ice-earth": 120,
