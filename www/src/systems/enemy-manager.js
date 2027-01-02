@@ -49,6 +49,7 @@ export class EnemyManager {
     // 血条：只给受过伤、在屏幕内的敌人画；所有血条用同一个 Graphics 每帧重画（约百来个小矩形，开销很小）
     this.bars = scene.add.graphics().setDepth(DEPTH.hpBar);
     this.showBars = true; // 以后设置里可关闭（低端机）
+    this.shade = scene.add.graphics().setDepth(DEPTH.shadow); // 飞行怪的影子
     this.onRecycle = null;   // (enemy) => void，由 spawner 设置，把敌人挪到玩家前方的屏幕边
     this.behaviors = null;   // systems/behaviors.js（GameScene 设置）：远程 / 自爆 / 冲刺 / 瞬移
     this.dashGuard = null;   // (e, x0, y0) 冲刺怪每帧移动后调用（土专精「磐心」截停，weapons/guard.js 设置）
@@ -454,6 +455,7 @@ export class EnemyManager {
       if (e.elite) e.rim.setPosition(e.x, e.y).setScale((e.radius * 3.8) / 128).setAlpha(0.8 + Math.sin(this.time * 4 + e.phase) * 0.15);
     }
     this.drawCrowns();
+    this.drawShade();
     const g = this.bars;
     g.clear();
     if (!this.showBars) return;
@@ -489,6 +491,29 @@ export class EnemyManager {
       g.fillRect(e.x - w / 2 - 1, e.y - e.radius - 5, w + 2, 5);
       g.fillStyle(HEX.ice, 1);
       g.fillRect(e.x - w / 2, e.y - e.radius - 4, w * Math.min(1, e.frost / e.frostMax), 3);
+    }
+  }
+
+  /**
+   * 飞行怪的影子落在脚下的地面上，和身子隔开一截：一眼看出它在飞，地形和地面机关管不着它。剪翼鳐自己会画，不重复。
+   * @module M05
+   * @feature ES-FLYER-01
+   * @owner Claude（设计 Codex 第 11 章「影子与地面分离」；外观 Codex）
+   * @status REVIEW
+   * @contract 只画，不改判定；哪些怪在飞只看 config/enemies.js flying；屏幕外、被黑洞吞着的不画；共用一个 Graphics
+   * @depends config/enemies.js flying
+   * @verify tools/test/check-flyer-shadow.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  drawShade() {
+    const g = this.shade.clear().fillStyle(0x02040a, 0.5), view = this.scene.cameras.main.worldView;
+    this.shades = 0; // 测试读
+    for (const e of this.pool.active) {
+      if (!e.def.flying || e.typeId === 'skate' || e.covered || e.visible === false || !view.contains(e.x, e.y)) continue;
+      const k = e.room < 1 ? Math.max(0, e.room) : 1, w = e.radius * 1.5 * k;
+      g.fillEllipse(e.x, e.y + e.radius + 16 + 3 * Math.sin(this.time * 3 + e.phase), w, w * 0.38, 14);
+      this.shades++;
     }
   }
 
