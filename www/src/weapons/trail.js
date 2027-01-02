@@ -26,11 +26,6 @@ export class Trail extends WeaponBase {
     this._near = [];
   }
 
-  // 按走过的距离铺毒、按固定时间结算，冷却缩短没有作用
-  get usesCooldown() {
-    return false;
-  }
-
   update(dt) {
     const { player } = this.ctx;
     // 按移动距离留下火焰
@@ -118,7 +113,7 @@ export class Trail extends WeaponBase {
 
   updatePatches(dt) {
     const near = this._near;
-    const tick = this.def.tick;
+    const tick = this.def.tick * this.ctx.player.stats.cooldownMul; // 冷却缩短 = 毒得更勤，每一下不变（ES-HASTE-01，说明在 laser.js）；铺多密、留多久不变
     const deep = this.mod('patchStack', 0) > 0;
     const one = this.dv('stack') === 'one'; // 纯毒 / 融合各用各的
     this.time = (this.time || 0) + dt;

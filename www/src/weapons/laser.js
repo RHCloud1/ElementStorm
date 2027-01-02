@@ -79,11 +79,6 @@ export class Laser extends WeaponBase {
     return (this.stats.range ?? this.def.range) * rm * this.reach;
   }
 
-  // 没融合的光：照得勤、每下就轻，每秒伤害一样；只有「截光」的拦弹间隔吃冷却。融合后打得勤、状态叠得快，算有用
-  get usesCooldown() {
-    return !!(this.fused || this.fusion) || this.mod('guardRange', 0) > 0;
-  }
-
   // 颜色随融合元素变化：变了才重新着色
   applyTint() {
     const pal = this.palette;
@@ -111,9 +106,21 @@ export class Laser extends WeaponBase {
     const ps = player.stats;
     const count = Math.min(MAX_BEAMS, 1 + this.mod('beamsAdd', 0));
     const pierce = this.mod('pierceAll', false) ? Infinity : Math.min(MAX_PIERCE, s.pierce + this.mod('pierceAdd', 0));
-    const tick = this.dv('tick') * ps.cooldownMul; // T-083：纯光 0.1（伤害按间隔折算，每秒伤害不变）
-    const full = s.dps * this.dv('tick') * ps.damageMul; // 不算冷却缩短的一下：给按固定时间触发的效果用（吹飞落地、裂地、毒液、岩刺），不然冷却越短它们越弱
-    const dmg = full * ps.cooldownMul;
+    /**
+     * 冷却缩短 = 照得更勤，每一下不变轻，和别的元素一样赚（负责人 2027-01-02 同意；以前每下跟着变轻，冷却对光没用）。
+     * 按固定时间触发的效果（吹飞落地、裂地、毒液、岩刺）次数不变、每次也不变。
+     * @module M03
+     * @feature ES-HASTE-01
+     * @owner Claude
+     * @status REVIEW
+     * @contract 没有冷却加成时伤害和原来一样；光（含各种射线融合）、毒沼都按 1 ÷ 冷却倍数变勤；每一下的伤害不变
+     * @depends M02（咏唱加速）, weapons/trail.js, systems/skill-numbers.js
+     * @verify tools/test/check-haste-card.mjs
+     * @evidence pending
+     * @completed pending
+     */
+    const tick = this.dv('tick') * ps.cooldownMul; // T-083：纯光 0.1
+    const dmg = s.dps * this.dv('tick') * ps.damageMul;
     const w = s.width * this.mod('widthMul', 1);
     const range = this.range;
     const keep2 = (range * 1.15) ** 2;
@@ -191,12 +198,12 @@ export class Laser extends WeaponBase {
         const take = this.gulpOn && i === 0 ? this.swallow(dmg * ramp * fullMul, tick, hits.length > 0) : 1; // 吞光：每一下先少打一点，攒着
         for (const e of hits) this.strike(e, dmg * take * gm * (e === t ? ramp * fullMul * (e.elite || e.boss ? vip : 1) : 1), px, py, ux, uy, tick);
         if (fullMul > 1 && hits.length) this.focusFullHits = (this.focusFullHits || 0) + 1; // 测试脚本读取
-        this.gust(b, hits, full, ux, uy, tick);
+        this.gust(b, hits, dmg, ux, uy, tick);
         this.infuse(b, hits, dmg, tick);
         this.bladeRing(b, t, dmg, tick);
-        this.faultLine(b, full, px, py, ux, uy, Math.min(len, dist + 60), tick);
-        this.toxDrop(b, t, full, tick);
-        this.rockBurst(b, t, full, tick, px, py);
+        this.faultLine(b, dmg, px, py, ux, uy, Math.min(len, dist + 60), tick);
+        this.toxDrop(b, t, dmg, tick);
+        this.rockBurst(b, t, dmg, tick, px, py);
         this.splash(t, dmg, px, py, tick);
         if (fireCone) this.coneHit(t, dmg, ux, uy, tick);
         if (this.mod('pathSpread', false) && !this.gulpOn) this.spreadAlongPath(hits, px, py, ux, uy, len);
@@ -484,7 +491,7 @@ export class Laser extends WeaponBase {
     }
     this.seekT -= dt;
     const beat = this.seekT <= 0;
-    if (beat) this.seekT = s.tick;
+    if (beat) this.seekT = s.tick * player.stats.cooldownMul;
     for (const k of this.seekers) {
       if (!k.e) continue;
       if (beat) this.hit(k.e, this.stats.dps * s.mul * s.tick * player.stats.damageMul, px, py, 0, { small: true, noTrait: true, pctHp: 0 });

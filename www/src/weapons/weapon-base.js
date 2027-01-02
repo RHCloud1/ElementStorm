@@ -289,7 +289,7 @@ export class WeaponBase {
     return this.castId;
   }
 
-  // 「咏唱加速」对这个技能有没有用（选卡用，ES-DRAFT-06）。每秒伤害不随冷却变、又没有别的计时的技能自己覆盖成 false
+  // 「咏唱加速」对这个技能有没有用（选卡用，ES-DRAFT-06）。现在每个技能都吃冷却；以后做了不吃的，自己覆盖成 false
   get usesCooldown() {
     return true;
   }

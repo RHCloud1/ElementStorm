@@ -24,10 +24,10 @@ const levelsOf = (d) => d.pureLevels || d.levels;
 
 // 一直在打的技能：每秒对一只怪打多少。o = 这个技能现在的间隔 / 冷却倍数 / 多出来的数量（envOf）
 const PER_SEC = {
-  laser: (L) => L.dps, // 间隔变短时每下也按比例变少，每秒不变
-  vacuum: (L) => L.dps,
+  laser: (L, o) => L.dps / o.cd, // 冷却短 = 照得勤，每下不变（ES-HASTE-01）
+  vacuum: (L, o) => L.dps / o.cd,
   voidorb: (L, o) => ((L.damage + Math.min(o.foePct, o.pctCap ? L.damage * o.pctCap : Infinity)) / o.tick) * (L.near ?? o.near), // 每跳另加怪最大生命的 2%（voidorb.tickDamage）；黑球里的数，越往外越少
-  trail: (L, o) => L.damage / o.tick,
+  trail: (L, o) => L.damage / (o.tick * o.cd),
   flame: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   aura: (L, o) => L.damage / (L.tick * o.cd * o.tickMul),
   miasma: (L) => L.damage / L.tick,

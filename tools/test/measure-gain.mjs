@@ -13,7 +13,7 @@
  */
 import { sandbox } from './lib/sandbox.js';
 const SEEDS = globalThis.SEEDS || [1, 2], SEC = 20, errs = [], R = {}, part = globalThis.PART || 0;
-const GAINS = [[null, 1], ['cooldownMul', 0.92], ['cooldownMul', 0.84], ['cooldownMul', 0.7], ['areaMul', 1.15], ['areaMul', 1.3], ['projectileBonus', 1], ['projectileBonus', 2]];
+const GAINS = globalThis.GAINS || [[null, 1], ['cooldownMul', 0.92], ['cooldownMul', 0.84], ['cooldownMul', 0.7], ['areaMul', 1.15], ['areaMul', 1.3], ['projectileBonus', 1], ['projectileBonus', 2]];
 const ELS = ['fire', 'wind', 'light', 'thunder', 'ice', 'void', 'poison', 'water', 'earth'];
 const MAIN = { fire: 'flame', wind: 'tornado', light: 'laser', thunder: 'chain', ice: 'orbit', void: 'voidorb', poison: 'trail', water: 'nova', earth: 'guard' };
 
@@ -24,12 +24,12 @@ const cell = async ([form, arena, gain, seed, sec]) => {
   if (form[0] === 'spec') { const list = u.candidates().filter((c) => c.kind === 'spec' && c.id === main.id); if (!list[form[2]]) return { skip: '没有这条觉醒' }; u.apply(list[form[2]]); }
   if (form[0] === 'fuse') { const [a, b] = form[1].split('+'); if (!T.learn(b) || !T.fuse(form[1])) return { skip: '融不出来' }; }
   p.stats.critChance = 0; g.combat.elementBias = null; T.Rng.seed(seed * 7919);
-  // kill：怪会死（1500 血），死一只就从外圈补一只，30 秒内场上一直 30 只，比打死多少（数 ×1000）
-  const die = arena === 'kill'; let kills = 0, born = 0;
+  // run：同 kill，主角走圈（毒要走着铺）。kill：怪会死（1500 血），死一只就从外圈补一只，30 秒内场上一直 30 只，比打死多少（数 ×1000）
+  const die = arena === 'kill' || arena === 'run'; let kills = 0, born = 0;
   const add = () => { const a = born++ * 2.399 + seed * 0.71, d = 380 + ((born * 37) % 80), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 1500 }); e.speed = e.def.speed; e.kbResist = 0; return e; };
   const mobs = []; if (die) for (let i = 0; i < 30; i++) mobs.push(add()); else for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399 + seed * 0.71, d = ((seed * 17) % 50) + (arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
   const base = { cooldownMul: p.stats.cooldownMul, areaMul: p.stats.areaMul, projectileBonus: p.stats.projectileBonus }, [what, v] = gain, fps = 60;
-  const x0 = p.x, y0 = p.y, dt = 1000 / fps; let t = 0, far = 0, held = 0, n = 0; g.inputCtl.getDirection = () => (arena === 'still' ? { x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) } : { x: 0, y: 0 });
+  const x0 = p.x, y0 = p.y, dt = 1000 / fps; let t = 0, far = 0, held = 0, n = 0; g.inputCtl.getDirection = () => (arena === 'still' || arena === 'run' ? { x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) } : { x: 0, y: 0 });
   for (let i = 0; i < sec * fps; i++) { g.snapT = 1e9; if (what) p.stats[what] = what === 'projectileBonus' ? base[what] + v : base[what] * v; p.hp = p.stats.maxHp; if (!die) for (const e of mobs) if (!e.dead) e.hp = e.maxHp; g.step(0, dt); if (die) for (let k = 0; k < mobs.length; k++) if (mobs[k].dead) { kills++; mobs[k] = add(); } t += dt / 1000; if (i % (fps / 10) === 0) for (const e of mobs) if (!e.dead) { far += Math.hypot(e.x - p.x, e.y - p.y); n++; } }
   const s = g.combat.ledger.summary(); return { dmg: die ? kills * 1000 : s.total, far: far / n, left: mobs.filter((e) => !e.dead).length, hits: [...g.combat.ledger.src.values()].reduce((a, r) => a + r.hits, 0), moved: Math.round(Math.hypot(p.x - x0, p.y - y0)) };
 };

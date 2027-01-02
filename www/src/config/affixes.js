@@ -20,7 +20,7 @@ export function affixCount(stageN) {
 // 规则是 Claude 定的试验版（REVIEW，等 Codex 改数值 / 定演出）。为了九个技能都能吃，只改技能共用的三个属性
 // （范围 areaMul / 伤害 damageMul / 冷却 cooldownMul，只对这一个技能生效）+ 命中计数，不用改每个技能的代码：
 //   巨大化 areaMul；蓄能 damageMul + cooldownMul；回响 每命中 every 次追加一次 echoMul 伤害（不叠元素效果）；
-//   复制 能多放一个的技能（countIds，且出卡时数量还没到上限）数量 +1，其余冷却 / 伤害间隔 ×copyCdMul；not：不出卡的技能（激光每跳伤害跟间隔成正比，缩间隔没用）。
+//   复制 能多放一个的技能（countIds，且出卡时数量还没到上限）数量 +1，其余冷却 / 伤害间隔 ×copyCdMul；not：不出卡的技能。
 //   暗球固定一个黑洞（Codex 12-21：保持单黑洞），走冷却，卡上写 descCdBy 里的说法
 export const SKILL_AFFIX = { perSkill: 1, weight: 1.5 }; // weight：每个满级技能所有词缀卡加起来的抽卡权重（技能升级卡是 3）
 export const SKILL_AFFIXES = {
