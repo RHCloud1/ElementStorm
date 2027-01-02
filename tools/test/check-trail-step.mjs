@@ -20,7 +20,7 @@ const walk = (fps, fused) => page.evaluate(([fps, fused]) => {
   const line = 4 * V, r = 150, pos = (t) => { if (t <= 4) return [V * t, 0]; if (t <= 8) { const a = ((t - 4) * V) / r; return [line + Math.sin(a) * r, r - Math.cos(a) * r]; } const a = (4 * V) / r, k = t - 8, n = Math.floor(k), s = [1, 0.5, 1.4, 0.8]; let far = 0; for (let i = 0; i < n; i++) far += s[i % 4]; far += s[n % 4] * (k - n); return [line + Math.sin(a) * r - far * V, r - Math.cos(a) * r]; };
   const mobs = []; for (let i = 0; i < 24; i++) { const [x, y] = pos(0.3 + i * 0.49); mobs.push(T.mob(x + ((i * 37) % 60) - 30, y + ((i * 53) % 60) - 30, { hp: 1e6 })); }
   let old = 0, acc = 0, last = [0, 0], line4 = 0; g.inputCtl.getDirection = () => ({ x: 0, y: 0 });
-  for (let i = 1; i <= 12 * fps; i++) { const q = pos(i * dt); p.x = x0 + q[0]; p.y = y0 + q[1]; g.snapT = 1e9; p.hp = p.stats.maxHp; for (const e of mobs) e.hp = e.maxHp; g.step(0, 1000 / fps); acc += Math.hypot(q[0] - last[0], q[1] - last[1]); last = q; if (acc >= it.def.step) { acc = 0; old++; } if (i === 4 * fps) line4 = at.length; }
+  for (let i = 1; i <= 12 * fps; i++) { const q = pos(i * dt); p.sprite.setPosition(x0 + q[0], y0 + q[1]); g.snapT = 1e9; p.hp = p.stats.maxHp; for (const e of mobs) e.hp = e.maxHp; g.step(0, 1000 / fps); acc += Math.hypot(q[0] - last[0], q[1] - last[1]); last = q; if (acc >= it.def.step) { acc = 0; old++; } if (i === 4 * fps) line4 = at.length; }
   const gaps = at.slice(1).map((q, i) => Math.hypot(q[0] - at[i][0], q[1] - at[i][1])), straight = gaps.slice(0, line4 - 1);
   return { 滩: at.length, 直走: line4, 旧算法: old, 直走最大偏差: +Math.max(...straight.map((d) => Math.abs(d - it.def.step))).toFixed(3), 全程间隔: [+Math.min(...gaps).toFixed(1), +Math.max(...gaps).toFixed(1)], 伤害: Math.round(g.combat.ledger.summary().total), 每下: it.def.tick };
 }, [fps, fused]);
@@ -37,12 +37,12 @@ try {
   R.别的 = await page.evaluate(() => {
     const { p, w } = T, it = w.mainInst, at = [], o = {}; it.drop = (x) => at.push(+(x).toFixed(2)); const n = () => { const k = at.length; at.length = 0; return k; };
     it.lastX = p.x; it.lastY = p.y; it.moved = 0; for (let i = 0; i < 120; i++) it.walk(p); o.站着 = n();
-    const x = p.x; p.x += 130; it.walk(p); o.一帧五段 = at.map((v) => Math.round(v - x)); n(); p.x += 2000; it.walk(p); o.传送 = n(); p.x += 10; it.walk(p); o.传送后走十像素 = n(); p.x += 16.5; it.walk(p); o.再走满 = n();
-    p.alive = false; p.x += 60; it.walk(p); o.倒下 = n(); p.alive = true; it.walk(p); o.复活 = n(); return o;
+    const x = p.x; p.sprite.x += 130; it.walk(p); o.一帧五段 = at.map((v) => Math.round(v - x)); n(); p.sprite.x += 2000; it.walk(p); o.传送 = n(); p.sprite.x += 10; it.walk(p); o.传送后走十像素 = n(); p.sprite.x += 16.5; it.walk(p); o.再走满 = n();
+    p.alive = false; p.sprite.x += 60; it.walk(p); o.倒下 = n(); p.alive = true; it.walk(p); o.复活 = n(); return o;
   });
   A(R.别的.站着 === 0 && R.别的.传送 === 0 && R.别的.传送后走十像素 === 0 && R.别的.再走满 === 1 && R.别的.倒下 === 0 && R.别的.复活 === 0 && R.别的.一帧五段.join() === '26,52,78,104,130', `站着 / 传送 / 倒下 / 长帧不对 ${JSON.stringify(R.别的)}`);
   // 整局里忽然换到远处，不凭空铺
-  R.换地方 = await page.evaluate(() => { const it = T.w.mainInst; it.pool.forEachActive((f) => it.release(f)); delete it.drop; T.p.x += 900; T.p.y += 700; T.go(0.1); return it.pool.active.length; });
+  R.换地方 = await page.evaluate(() => { const it = T.w.mainInst; it.pool.forEachActive((f) => it.release(f)); delete it.drop; T.p.sprite.x += 900; T.p.sprite.y += 700; T.go(0.1); return it.pool.active.length; });
   A(R.换地方 === 0, `挪了位置凭空铺了 ${R.换地方} 滩`);
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
