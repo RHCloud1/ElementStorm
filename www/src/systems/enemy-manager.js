@@ -13,6 +13,19 @@ import { HALF_W, HALF_H } from '../core/view.js';
 
 const KNOCKBACK_DECAY = 8;    // 击退速度衰减速度
 const SEPARATION = 0.5;       // 推开力度（0~1）
+/**
+ * 击退推多远按时间算，和帧率无关：以前每帧先走「速度 × 帧长」再衰减，帧越长走得越多（30 帧多推 7%，120 帧少推 3%）。
+ * @module M05
+ * @feature ES-KNOCK-01
+ * @owner Claude（任务 T-187）
+ * @status REVIEW
+ * @contract 60 帧时和以前一样远；只管推开的距离，击退的力气、衰减快慢、抗性都不动
+ * @depends M05/enemy-manager.update
+ * @verify tools/test/check-knock-same.mjs
+ * @evidence pending
+ * @completed pending
+ */
+const KB_STEP = 1 / 60 / (1 - Math.exp(-KNOCKBACK_DECAY / 60)); // 乘上它，60 帧时和以前一样
 const ADD = Phaser.BlendModes.ADD;
 // 待机动画：squash 软泥上下伸缩，flap 扇翅（横向缩放）
 const ANIM = {
@@ -281,6 +294,7 @@ export class EnemyManager {
 
     const list = this.pool.active;
     const decay = Math.exp(-KNOCKBACK_DECAY * dt);
+    const slide = (1 - decay) * KB_STEP; // 这一帧被推开多远：按时间算，不然 30 帧推得远、120 帧推得近（T-187）
     // 屏幕外降频（设计指导 v2 §15，ES-PERF-04）：镜头外（留 OFFSCREEN_MARGIN）的怪不绘制、不算待机动画，
     // 互相推开隔帧算一次。移动、行为、伤害照常每帧算（结果不变，只省绘制和推挤）。
     this.frameNo = (this.frameNo || 0) + 1;
@@ -348,8 +362,8 @@ export class EnemyManager {
           my = e.slipY;
         }
         if (e.def.alwaysWet || this.allWet) e.wet = Math.max(e.wet, 1); // 水蛭等：一直潮湿；allWet = 每周风暴「全城大雨」
-        e.x += mx * sp * dt + e.kbX * dt;
-        e.y += my * sp * dt + e.kbY * dt;
+        e.x += mx * sp * dt + e.kbX * slide;
+        e.y += my * sp * dt + e.kbY * slide;
         e.kbX *= decay;
         e.kbY *= decay;
         if (Math.abs(mx) > 0.05) e.facing = mx < 0 ? -1 : 1;
