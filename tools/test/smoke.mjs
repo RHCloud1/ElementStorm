@@ -70,8 +70,9 @@ async function pickIfLevelUp() {
     const card = await page.evaluate(() => {
       const s = window.__ES.scene.getScene('LevelUp');
       const c = s.children.list.find((o) => o.type === 'Container');
-      return { x: c.x, y: c.y };
+      return c ? { x: c.x, y: c.y } : null; // 刚好在关或者还没摆好：下一轮再看
     });
+    if (!card) { await sleep(300); continue; }
     await sleep(500);
     await tapGame(card.x, card.y);
     await sleep(600);
