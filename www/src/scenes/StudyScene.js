@@ -181,7 +181,8 @@ export class StudyScene extends Phaser.Scene {
     T(144, top + 40, `${e.name}　Lv ${lv}/${STUDY_MAX}`, { fontSize: '32px', fontStyle: 'bold', color: cssOf(e.color) });
     const trait = STUDY_TRAITS[el];
     T(144, top + 78, `伤害 +${Math.round(studyElBonus(lv) * 100)}%${trait ? `　·　${trait.name} ${studyTraitText(el, lv)}` : ''}`, { fontSize: '21px', color: CSS.uiText });
-    let y = top + 136;
+    T(144, top + 107, '融合后的技能，伤害加成取两种元素的平均', { fontSize: '19px', color: CSS.uiDim }); // 大纲第 12 章「双元素显示实际继承」
+    let y = top + 142;
     T(72, y, step.kind === 'max' ? '已全部完成' : `下一步：${step.kind === 'break' ? '' : '升到 '}${step.label}`, { fontSize: '25px', fontStyle: 'bold', color: CSS.uiAccent });
     y += 44;
     for (const ln of lines) {

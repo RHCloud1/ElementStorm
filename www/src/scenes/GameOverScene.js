@@ -286,7 +286,7 @@ export class GameOverScene extends Phaser.Scene {
     // 次要按钮：通关时"再打一次"，以及"主菜单"（选关、换主武器）
     let y2 = y0 + 125;
     if (data.victory && data.onEndless) {
-      this.endlessButton = this.smallButton(cx, y2, '无尽模式 · 继续坚持', () => data.onEndless(), openedAt); // ES-MODE-01
+      this.endlessButton = this.smallButton(cx, y2, '无尽模式 · 继续坚持', () => data.onEndless(), openedAt, '技能和遗物都带着，名额变多'); // ES-MODE-01；第二行写清带走什么（大纲第 13 章）
       y2 += 96;
     }
     if (data.victory && data.hasNext) {
@@ -459,11 +459,12 @@ export class GameOverScene extends Phaser.Scene {
     shade.on('pointerup', () => layer.forEach((o) => o.destroy()));
   }
 
-  smallButton(x, y, text, fn, openedAt) {
+  smallButton(x, y, text, fn, openedAt, sub = '') {
     const b2 = this.add.container(x, y);
     const bg2 = this.add.rectangle(0, 0, 320, 76, HEX.uiPanel, 0.9).setStrokeStyle(2, HEX.uiBorder, 1);
     const l2 = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '28px', color: CSS.uiDim }).setOrigin(0.5);
     b2.add([bg2, l2]);
+    if (sub) { l2.setY(-13).setFontSize(26); b2.add(this.add.text(0, 20, sub, { fontFamily: FONT, fontSize: '19px', color: CSS.uiDim }).setOrigin(0.5)); }
     b2.setSize(340, 84).setInteractive({ useHandCursor: true });
     let armed2 = false;
     b2.on('pointerover', () => bg2.setStrokeStyle(2, HEX.uiAccent, 1));

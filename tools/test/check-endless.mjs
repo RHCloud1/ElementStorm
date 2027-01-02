@@ -46,6 +46,8 @@ try {
   await page.waitForFunction(() => window.__ES.scene.getScene('GameOver')?.sys.isActive() && window.__ES.scene.getScene('GameOver').endlessButton, null, { timeout: 30000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/endless-victory.png` });
+  report.carry = await page.evaluate(() => window.__ES.scene.getScene('GameOver').endlessButton.list.map((o) => o.text).filter(Boolean));
+  if (!report.carry.some((t) => t.includes('技能和遗物都带着'))) errs.push(`ASSERT: 没写清无尽带走什么 ${report.carry}`);
   report.enter = await page.evaluate(() => {
     const gs = window.__ES.scene.getScene('Game');
     const ok = gs.startEndless();
