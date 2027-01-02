@@ -229,7 +229,7 @@ export class PauseScene extends Phaser.Scene {
     const inst = key === 'starter' ? gs.weapons.mainInst : gs.weapons.owned.get(key);
     if (d.how && inst) { // 伤害怎么来的（ES-NUM-03）：和这一行并排，不多占高度
       const b = keep(this.add.text(X0 + W / 2 + 84, y, '伤害怎么来的 ›', { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff', padding: { x: 14, y: 14 } }).setOrigin(0.5));
-      this.howBtn = this.tap(b, () => this.openHow(inst));
+      this.howBtn = this.tap(touchPad(b, 8, 16, 20), () => this.openHow(inst));
     }
     if (d.none) {
       keep(this.add.text(X0 + 30, y, d.none, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5));
