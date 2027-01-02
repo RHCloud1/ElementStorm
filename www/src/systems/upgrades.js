@@ -751,6 +751,7 @@ export class UpgradeSystem {
     for (const [id, def] of Object.entries(PASSIVES)) {
       const lv = this.passives.get(id) || 0;
       if (id === 'multicast' && !this.hasMulticastTarget(lv + 1)) continue;
+      if (id === 'haste' && !this.hasHasteTarget()) continue;
       if (id === 'magnet' && this.autoPickup) continue;
       if (lv >= PASSIVE_MAX_LEVEL) continue;
       out.push({
@@ -838,6 +839,23 @@ export class UpgradeSystem {
 
   unblockPair(key) {
     this.blockedPairs.delete(key);
+  }
+
+  /**
+   * 手上有没有吃冷却的技能（大纲第 6 章：对当前构筑完全无效的选项不占稀缺卡位）。一个都没有就不发「咏唱加速」，学了别的技能马上又会出现。
+   * @module M02
+   * @feature ES-DRAFT-06
+   * @owner Claude
+   * @status REVIEW
+   * @contract 只影响「咏唱加速」出不出现；已经拿到的等级照旧算
+   * @depends weapons/weapon-base.js usesCooldown
+   * @verify tools/test/check-haste-card.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  hasHasteTarget() {
+    for (const inst of this.weapons.live()) if (inst.usesCooldown) return true;
+    return false;
   }
 
   hasMulticastTarget(level) {

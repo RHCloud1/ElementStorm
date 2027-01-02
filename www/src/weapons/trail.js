@@ -26,6 +26,11 @@ export class Trail extends WeaponBase {
     this._near = [];
   }
 
+  // 按走过的距离铺毒、按固定时间结算，冷却缩短没有作用
+  get usesCooldown() {
+    return false;
+  }
+
   update(dt) {
     const { player } = this.ctx;
     // 按移动距离留下火焰

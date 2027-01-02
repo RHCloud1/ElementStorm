@@ -289,6 +289,11 @@ export class WeaponBase {
     return this.castId;
   }
 
+  // 「咏唱加速」对这个技能有没有用（选卡用，ES-DRAFT-06）。每秒伤害不随冷却变、又没有别的计时的技能自己覆盖成 false
+  get usesCooldown() {
+    return true;
+  }
+
   // 冷却缩短 sec 秒（遗物「永动核心」）：默认缩 HASTE_KEYS 里的计时器；冷却字段叫别的名字的技能自己覆盖这两个方法
   canHaste() {
     return WeaponBase.HASTE_KEYS.some((k) => this[k] > 0);

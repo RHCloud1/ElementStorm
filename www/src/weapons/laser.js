@@ -79,6 +79,11 @@ export class Laser extends WeaponBase {
     return (this.stats.range ?? this.def.range) * rm * this.reach;
   }
 
+  // 没融合的光：照得勤、每下就轻，每秒伤害一样；只有「截光」的拦弹间隔吃冷却。融合后打得勤、状态叠得快，算有用
+  get usesCooldown() {
+    return !!(this.fused || this.fusion) || this.mod('guardRange', 0) > 0;
+  }
+
   // 颜色随融合元素变化：变了才重新着色
   applyTint() {
     const pal = this.palette;
