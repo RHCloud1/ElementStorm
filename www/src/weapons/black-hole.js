@@ -75,7 +75,7 @@ export class BlackHole {
 
   // 吸一帧
   suck(dt, pull) {
-    const ball = this.full * this.core, still = 0.5 ** (dt * 60); // 抓住后击退每 1/60 秒减半，和帧率无关（T-187）
+    const ball = this.full * this.core;
     for (const e of this.skill.ctx.grid.queryCircle(this.x, this.y, this.R, this._near)) {
       if (e.dead || e.airborne > 0 || e.dashing || (e.boss && !this.boss)) continue;
       const dx = this.x - e.x;
@@ -104,7 +104,7 @@ export class BlackHole {
       if (mine) e.roomTo = 0; // 抓住的不占地方；没抓住的身子照旧
       e.covered = inside && this.cover;
       if (!held) continue;
-      const kb = inside && this.lock ? 0 : still;
+      const kb = inside && this.lock ? 0 : 0.5;
       e.kbX *= kb;
       e.kbY *= kb;
       if (!mine) continue;
