@@ -89,6 +89,7 @@
   "check-regen-sign": 40,
   "check-flyer-shadow": 30,
   "check-slot-hold": 45,
+  "check-pull-look": 30,
   "check-legend-flow": 100,
   "check-regalia-art": 20,
   "check-lab": 28,

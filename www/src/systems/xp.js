@@ -5,6 +5,7 @@ import { DEPTH, LIMITS, xpToNext, PACE, CHAIN } from '../config/game.js';
 import { HEX } from '../config/palette.js';
 import { rand } from '../core/rng.js';
 import { Trials } from './trials.js';
+import { pullLook } from '../core/pull-look.js';
 
 const PULL = { start: 180, accel: 1400, max: 1100 }; // 被吸住后的起步速度 / 加速度 / 最高速度
 
@@ -35,6 +36,8 @@ export class XpSystem {
     }
     g.setPosition(x, y);
     g.magnet = !!this.auto;
+    g.pullT = 0;
+    g.setOrigin(0.5, 0.5);
     g.speed = this.auto ? this.auto.start : 0;
     this.setValue(g, value, 0);
   }
@@ -45,6 +48,7 @@ export class XpSystem {
     if (g.value >= 10) g.setTint(HEX.gold).setScale(1.25);
     else if (g.value >= 4) g.clearTint().setScale(1.05);
     else g.clearTint().setScale(0.8);
+    g.size = g.scaleX;
   }
 
   // 把所有经验球吸过来（P3 宝箱/道具用）
@@ -112,6 +116,8 @@ export class XpSystem {
       const step = Math.min(d, g.speed * dt);
       g.x += (dx / d) * step;
       g.y += (dy / d) * step;
+      const look = pullLook((g.pullT += dt), d - step); // 只改样子
+      g.setScale(g.size * look.k).setOrigin(0.5, 0.5 + look.up / g.displayHeight);
     });
   }
 

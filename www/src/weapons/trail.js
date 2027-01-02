@@ -6,6 +6,7 @@ import { DEPTH } from '../config/game.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
 import { TRAITS } from '../config/elements.js';
+import { partCd } from '../config/weapons.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_PATCHES = 160;
@@ -91,6 +92,7 @@ export class Trail extends WeaponBase {
     f.life = s.duration * this.mod('lifeMul', 1);
     f.maxLife = f.life;
     f.tickT = 0;
+    f.fresh = true;
     f.dmg = s.damage * player.stats.damageMul;
     f.seed = fxRand() * 10;
     f.uid = this.patchSeq = (this.patchSeq || 0) + 1; // 毒专精「深蚀」：区分新毒斑
@@ -113,7 +115,7 @@ export class Trail extends WeaponBase {
 
   updatePatches(dt) {
     const near = this._near;
-    const tick = this.def.tick * this.ctx.player.stats.cooldownMul; // 冷却缩短 = 毒得更勤，每一下不变（ES-HASTE-01，说明在 laser.js）；铺多密、留多久不变
+    const tick = this.def.tick * partCd(this.ctx.player.stats.cooldownMul, this.dv('hasteGain') ?? 1); // 纯毒只吃一半（ES-HASTE-03）。 冷却缩短 = 毒得更勤，每一下不变（ES-HASTE-01，说明在 laser.js）；铺多密、留多久不变
     const deep = this.mod('patchStack', 0) > 0;
     const one = this.dv('stack') === 'one'; // 纯毒 / 融合各用各的
     this.time = (this.time || 0) + dt;
@@ -128,7 +130,12 @@ export class Trail extends WeaponBase {
       f.core.setAlpha(glow * 0.7 * fade * flick);
       if (fxRand() < 0.16) this.flames.emitParticleAt(f.x + (fxRand() - 0.5) * f.r * 1.4, f.y + (fxRand() - 0.5) * f.r * 0.8, 1);
       if (f.tickT <= 0) {
-        f.tickT = tick;
+        // 每滩毒的结算时刻错开（ES-HASTE-03）：走路每 7 帧铺一滩，间隔正好是 7 的倍数时（28 帧）几十滩会挤在四个时刻一起结算，
+        // 怪穿过去容易漏吃，拿了冷却反而杀得慢。铺下那一下马上打，之后按各自的时刻走；融合每滩各打各的，不用错
+        if (!one) f.tickT = tick;
+        else if (f.fresh) { const d = ((((f.uid * 0.618034) % 1) * tick - this.time) % tick + tick) % tick; f.tickT = d > 1e-3 ? d : tick; }
+        else { f.tickT += tick; if (f.tickT <= 0) f.tickT = tick; }
+        f.fresh = false;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {
           if (e.dead || e.high) continue;
           if (!one || this.oneDue(e, tick)) this.hit(e, f.dmg, f.x, f.y, 0, { small: true });

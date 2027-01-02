@@ -32,8 +32,9 @@ try {
     const one = await has(); A(one.power && one.haste, `${el} 起手不发「咏唱加速」 ${JSON.stringify(one)}`);
     const [a, b] = await pair(id); R[el] = { 平常: a, 冷却七折: b, 多打: `${Math.round((b.total / a.total - 1) * 100)}%` };
     if (el !== 'light' && el !== 'poison') continue;
-    A(b.total / a.total > 1.25 && b.total / a.total < 1.6, `${el} 冷却七折，伤害 ${a.total} → ${b.total}，该多四成左右`);
-    A(b.n > a.n * 1.25, `${el} 没有打得更勤 ${a.n} → ${b.n}`); A(Math.abs(b.card / a.card - 1 / 0.7) < 0.03, `${el} 卡上的每秒伤害没跟着变 ${a.card} → ${b.card}`);
+    const want = el === 'poison' ? 1 + (1 / 0.7 - 1) / 2 : 1 / 0.7, k = b.total / a.total; // 毒只吃一半（ES-HASTE-03）
+    A(k > want - 0.13 && k < want + 0.15, `${el} 冷却七折，伤害 ${a.total} → ${b.total}，该是 ${want.toFixed(2)} 倍左右`);
+    A(b.n > a.n * (want - 0.13), `${el} 没有打得更勤 ${a.n} → ${b.n}`); A(Math.abs(b.card / a.card - want) < 0.03, `${el} 卡上的每秒伤害没跟着变 ${a.card} → ${b.card}`);
   }
   // 冰：站着不动，一圈怪钉在冰棱的圈上。冷却六折要真的多打；推、寒冷、冻结的次数不超过 0.45 秒一次；不减冷却时每一下都是完整的
   const ring = async (cd) => { await S.start([], { stage: 1, main: 'orbit', seed: 3 }); return page.evaluate((cd) => {
@@ -57,6 +58,19 @@ try {
   A(w0.died === 6 && w1.died === 6 && w1.avg < w0.avg * 0.8, `冰站着打小怪，冷却六折没有明显更快 ${JSON.stringify(R.冰站着小怪)}`);
   A(w1.freezePerSec <= w0.freezePerSec * 1.15, `冰冻得更密了 ${JSON.stringify(R.冰站着小怪)}`);
   A(Math.abs(R.poison.冷却七折.one / R.poison.平常.one - 1) < 0.02, `毒每一下变了 ${JSON.stringify(R.poison)}`);
+  // 变慢照样全算：毒的卡上数字按整数比掉
+  await S.start([], { stage: 1, main: 'trail', seed: 3 });
+  R.毒变慢 = await page.evaluate(async () => { const { nowNumber } = await import('./src/systems/skill-numbers.js'), { T } = window, a = nowNumber(T.g, T.w.mainInst).v; T.p.stats.cooldownMul *= 1.25; return +(nowNumber(T.g, T.w.mainInst).v / a).toFixed(3); });
+  A(R.毒变慢 === 0.8, `毒被拖慢没有全算 ${R.毒变慢}`);
+  // 各滩毒的结算时刻要错开：哪一档冷却都不许挤在几个时刻（以前 28 帧一次时只有四个时刻，怪穿过去漏吃）
+  R.错开 = {};
+  for (const cd of [1, 0.92, 0.84, 0.76, 0.6]) {
+    await S.start([], { stage: 1, main: 'trail', seed: 3 });
+    const r = (R.错开[cd] = await page.evaluate((cd) => { const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; it.level = 5; p.invuln = 1e9; const base = p.stats.cooldownMul; let t = 0; g.inputCtl.getDirection = () => ({ x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) });
+      for (let i = 0; i < 480; i++) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; g.step(0, 1000 / 60); t += 1 / 60; }
+      const old = it.pool.active.filter((f) => !f.fresh), tick = Math.max(...old.map((f) => f.tickT)), at = old.map((f) => f.tickT).sort((a, b) => a - b); let gap = at[0] + tick - at[at.length - 1]; for (let i = 1; i < at.length; i++) gap = Math.max(gap, at[i] - at[i - 1]); return { 几滩: old.length, 最长空档: +(gap / tick).toFixed(3) }; }, cd));
+    A(r.几滩 > 25 && r.最长空档 < 0.12, `冷却 ${cd} 时各滩毒挤在一起结算 ${JSON.stringify(r)}`);
+  }
   // 融合以后也不能反而吃不到
   for (const [id, key] of [['laser', 'light+thunder'], ['laser', 'light+void'], ['laser', 'light+wind'], ['trail', 'poison+void']]) {
     const [a, b] = await pair(id, key) ; if (!a || !b) { A(false, `${key} 融不出来`); continue; }
