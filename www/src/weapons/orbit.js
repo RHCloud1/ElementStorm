@@ -15,7 +15,7 @@ const MAX_SHARDS = 10;
 /**
  * 冷却缩短时同一只怪也多挨几下（负责人 2027-01-02 同意；以前转得再快，同一只怪 0.45 秒也最多挨一下，满级站着打没有用）。
  * 完整的那一下照旧：0.45 秒一次，推、寒冷、冻结都不变。冷却缩短多少就按比例「欠」多少下，欠满一下，下一枚冰锥擦过时补上：
- * 只有伤害，不推、不冻、不叠寒冷、不触发反应、不加元素累积。满级打中会把怪冻在圈外一点点，所以补的这一下多够 EXTRA_REACH。
+ * 只有伤害，不推、不冻、不叠寒冷、不触发反应、不加元素累积。满级打中会把怪冻在圈外一点点，所以补的这一下多够 ICE_EXTRA.reach。
  * @module M03
  * @feature ES-HASTE-02
  * @owner Claude
@@ -27,7 +27,7 @@ const MAX_SHARDS = 10;
  * @completed pending
  */
 const ONLY_DMG = { noTrait: true, noReact: true, bare: true };
-const EXTRA_REACH = 34;   // 补的那一下比平常多够多远（冻结那一推大约就是这么远）
+export const ICE_EXTRA = { reach: 34 }; // 补的那一下比平常多够多远（冻结那一推大约就是这么远）；对照时改这里（T-190）
 const EXTRA_WITHIN = 1.2; // 完整的一下过后多少秒内可以补，走远了就不算
 const EXTRA_MAX = 2;      // 最多欠几下
 
@@ -135,7 +135,7 @@ export class Orbit extends WeaponBase {
       this.blockShots(x, y, hitR);
 
       const owe = 1 / ps.cooldownMul - 1; // 每挨一下完整的，欠几下（见 ONLY_DMG）
-      if (owe > 0) for (const e of grid.queryCircle(x, y, hitR + EXTRA_REACH, near)) {
+      if (owe > 0) for (const e of grid.queryCircle(x, y, hitR + ICE_EXTRA.reach, near)) {
         if (e.dead || !(e.orbitOwe >= 0.999) || this.time - e.orbitLast < this.def.hitInterval * ps.cooldownMul || this.time - e.orbitNext > EXTRA_WITHIN - this.def.hitInterval) continue;
         e.orbitOwe -= 1;
         e.orbitLast = this.time;

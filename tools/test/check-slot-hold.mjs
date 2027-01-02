@@ -31,7 +31,7 @@ try {
   await touch('touchStart', 472, 1204); await until(true); R.最右 = await page.evaluate(() => { const s = window.__ES.scene.getScene('Hud').slotHold; return { at: s.at, ...s.area }; }); await touch('touchEnd'); await until(false);
   // 2. 按下马上拖：走路
   const x0 = await page.evaluate(() => T.p.x);
-  await touch('touchStart', 244, 1204); await touch('touchMove', 320, 1204); await page.waitForFunction((x0) => T.p.x - x0 > 70, x0, { timeout: 15000, polling: 50 }).catch(() => {}); R.拖 = await see(); R.走了 = Math.round((await page.evaluate(() => T.p.x)) - x0); // 测试机慢时走得慢，等它走到 await touch('touchEnd');
+  await touch('touchStart', 244, 1204); await touch('touchMove', 320, 1204); await page.waitForFunction((x0) => T.p.x - x0 > 70, x0, { timeout: 15000, polling: 50 }).catch(() => {}); R.拖 = await see(); R.走了 = Math.round((await page.evaluate(() => T.p.x)) - x0); await touch('touchEnd'); // 测试机慢时走得慢，等它走到
   // 3. 出了说明再拖
   await touch('touchStart', 244, 1204); await until(true); await touch('touchMove', 320, 1204); await until(false); R.再拖 = await see(); await touch('touchEnd');
   // 4. 别处按住
