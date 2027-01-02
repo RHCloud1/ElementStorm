@@ -125,7 +125,7 @@ export class Eclipse extends WeaponBase {
     this.hole.cover = !s.vip;
     this.hole.at(s.x, s.y, reach, reach, vx, vy).suck(dt, d.pull);
     this.burn(s, dt, player.stats.damageMul);
-    this.sweep(s, player.stats.damageMul);
+    this.sweep(s, player.stats.damageMul, dt);
     if (s.age >= s.life) this.end();
     else this.art.draw(s, dt, s.R);
   }
@@ -141,14 +141,15 @@ export class Eclipse extends WeaponBase {
   }
 
   // 两道光：黑洞边到 arm，离中线 half 以内
-  sweep(s, mul) {
+  sweep(s, mul, dt) {
     const ux = Math.cos(s.a), uy = Math.sin(s.a), dmg = (this.def.sweep + this.mod('sweepAdd', 0)) * mul;
     for (const e of this.ctx.grid.queryCircle(s.x, s.y, s.arm + BIG, this._near)) {
       if (e.dead) continue;
       const ex = e.x - s.x, ey = e.y - s.y, along = Math.abs(ex * ux + ey * uy);
       if (along < s.R || along > s.arm + e.radius || Math.abs(ex * uy - ey * ux) > s.half + e.radius) continue;
-      if ((s.hit.get(e.serial) ?? -1) > s.age) continue;
-      s.hit.set(e.serial, s.age + this.def.again);
+      const last = s.hit.get(e.serial); // 上次照着它是什么时候；光还没离开它就不再打（一次扫过打一下，T-187）
+      s.hit.set(e.serial, s.age);
+      if (last !== undefined && s.age - last < dt * 1.5) continue;
       this.hit(e, dmg, s.x, s.y, 0);
       this.ctx.combat.burst(e.x, e.y, 0xffe9b0, 3, 'spark', { speed: 220, life: 220, scale: 0.7 });
     }
