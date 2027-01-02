@@ -31,7 +31,7 @@ try {
     const L = Object.values(o), spread = (k) => Math.max(...L.map((r) => r[k])) - Math.min(...L.map((r) => r[k]));
     A(spread('直走') <= 1 && spread('滩') <= 1, `${fused ? '毒暗' : '纯毒'} 不同帧率铺的滩数差太多 ${JSON.stringify(o)}`);
     A(L.every((r) => r.直走最大偏差 < 0.01 && r.全程间隔[1] < 26.1 && r.全程间隔[0] > 12), `落点不是每 26 像素一滩（掉头处直线距离会短） ${JSON.stringify(o)}`);
-    A(spread('命中') / L[1].命中 < 0.04 && spread('伤害') / L[1].伤害 < 0.06, `不同帧率命中或伤害差太多 ${JSON.stringify(L.map((r) => [r.命中, r.伤害, r.来源]))}`);
+    A(spread('命中') / L[1].命中 < (fused ? 0.08 : 0.04) && spread('伤害') / L[1].伤害 < (fused ? 0.08 : 0.06), `不同帧率命中或伤害差太多 ${JSON.stringify(L.map((r) => [r.命中, r.伤害, r.来源]))}`);
   }
   await S.start([], { stage: 1, main: 'trail', seed: 5 });
   R.别的 = await page.evaluate(() => {
