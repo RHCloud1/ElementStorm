@@ -3,7 +3,7 @@
 // 用法：gh workflow run check.yml --ref 分支 -f only="probe-storm-dodge"
 /**
  * @module M05
- * @feature ES-BOSS-MOVE.m
+ * @feature ES-MOVES-01.m
  * @owner Claude
  * @status REVIEW
  * @contract 只读游戏，不改代码
