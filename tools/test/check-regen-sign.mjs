@@ -12,10 +12,11 @@
  * @completed pending
  */
 import { sandbox } from './lib/sandbox.js';
-const S = await sandbox(process.argv), { page, A } = S, R = {};
+const S = await sandbox(process.argv, { viewport: { width: 720, height: 1280 } }), { page, A } = S, R = {};
 const run = (f) => page.evaluate(f);
 try {
   await S.start([], { stage: 1, main: 'flame' });
+  await page.waitForTimeout(4500); // 等开局的关卡标题消失，截图才看得清
   Object.assign(R, await run(() => {
     const { g } = T, X = g.bosses.affixes, say = () => ({ ...X.sign });
     T.still();
