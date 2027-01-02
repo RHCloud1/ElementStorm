@@ -18,7 +18,8 @@ const ELS = ['fire', 'wind', 'light', 'thunder', 'ice', 'void', 'poison', 'water
 const MAIN = { fire: 'flame', wind: 'tornado', light: 'laser', thunder: 'chain', ice: 'orbit', void: 'voidorb', poison: 'trail', water: 'nova', earth: 'guard' };
 
 // 页面里：做好这一样 → 布置怪 → 打 SEC 秒
-const cell = async ([form, arena, gain, seed, sec]) => {
+const HP = globalThis.MOB_HP || 1500;
+const cell = async ([form, arena, gain, seed, sec, hp]) => {
   const { T } = window, { g, p, w, u } = T, main = w.mainInst; T.enc && (T.enc.update = () => {}); g.xp.drop = () => {}; g.coins.drop = () => {}; g.onDiscover = () => {}; g.firstTips.enabled = false; g.combat.showNumber = () => {}; g.combat.showReaction = () => {};
   main.level = 5;
   if (form[0] === 'spec') { const list = u.candidates().filter((c) => c.kind === 'spec' && c.id === main.id); if (!list[form[2]]) return { skip: '没有这条觉醒' }; u.apply(list[form[2]]); }
@@ -26,7 +27,7 @@ const cell = async ([form, arena, gain, seed, sec]) => {
   p.stats.critChance = 0; g.combat.elementBias = null; T.Rng.seed(seed * 7919);
   // run：同 kill，主角走圈（毒要走着铺）。kill：怪会死（1500 血），死一只就从外圈补一只，30 秒内场上一直 30 只，比打死多少（数 ×1000）
   const die = arena === 'kill' || arena === 'run'; let kills = 0, born = 0;
-  const add = () => { const a = born++ * 2.399 + seed * 0.71, d = 380 + ((born * 37) % 80), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 1500 }); e.speed = e.def.speed; e.kbResist = 0; return e; };
+  const add = () => { const a = born++ * 2.399 + seed * 0.71, d = 380 + ((born * 37) % 80), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp }); e.speed = e.def.speed; e.kbResist = 0; return e; };
   const mobs = []; if (die) for (let i = 0; i < 30; i++) mobs.push(add()); else for (let i = 0; i < (arena === 'still' ? 24 : 30); i++) { const a = i * 2.399 + seed * 0.71, d = ((seed * 17) % 50) + (arena === 'still' ? 80 + (i * 53) % 300 : 340 + (i * 37) % 160), e = T.mob(Math.cos(a) * d, Math.sin(a) * d, { hp: 3000 }); if (arena === 'crowd') { e.speed = e.def.speed; e.kbResist = 0; } mobs.push(e); }
   const base = { cooldownMul: p.stats.cooldownMul, areaMul: p.stats.areaMul, projectileBonus: p.stats.projectileBonus }, [what, v] = gain, fps = 60;
   const x0 = p.x, y0 = p.y, dt = 1000 / fps; let t = 0, far = 0, held = 0, n = 0; g.inputCtl.getDirection = () => (arena === 'still' || arena === 'run' ? { x: Math.cos(t * 1.3), y: Math.sin(t * 1.3) } : { x: 0, y: 0 });
@@ -41,7 +42,7 @@ const work = async (S) => {
     const [form, arena, gain, seed] = jobs.shift(), name = `${form.join(' ')} ${arena}`;
     try {
       await S.start([], { stage: 1, main: MAIN[form[1].split('+')[0]], seed });
-      const r = await S.page.evaluate(cell, [form, arena, gain, seed, SEC]);
+      const r = await S.page.evaluate(cell, [form, arena, gain, seed, SEC, HP]);
       if (r.skip) { errs.push(`ASSERT: ${name} ${r.skip}`); for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i][0] === form) jobs.splice(i, 1); continue; }
       ((R[name] ||= {})[`${gain[0] || '不加'} ${gain[1]}`] ||= [])[SEEDS.indexOf(seed)] = r;
     } catch (e) { errs.push(`EXCEPTION: ${name} ${gain} ${String(e.message || e).slice(0, 200)}`); }

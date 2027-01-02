@@ -1,5 +1,5 @@
 // 九种元素拿满「咏唱加速」各多打死多少（ES-HASTE-01，手动跑，只量不判定）：站着打、走圈打，怪会死，每格 6 种站位
-// 四份分开派、同时跑（measure-haste、-b、-c、-d）：gh workflow run check.yml --ref 分支 -f only="measure-haste"。报告里「每秒」= 每秒打死的血 ÷ 1.5
+// 四份分开派、同时跑（measure-haste、-b、-c、-d）：gh workflow run check.yml --ref 分支 -f only="measure-haste"。怪 300 血。报告里「每秒」÷ 1000 = 每秒打死几只
 /**
  * @module M03
  * @feature ES-HASTE-01.m
@@ -12,6 +12,7 @@
  * @completed pending
  */
 globalThis.SEEDS = [1, 2, 3, 4, 5, 6];
+globalThis.MOB_HP = 300; // 1500 时好几种元素 20 秒一只都打不死，没法比
 globalThis.GAINS = [[null, 1], ['cooldownMul', 0.84], ['cooldownMul', 0.6]];
 globalThis.ARENAS = ['kill', 'run'];
 globalThis.ONLY = [
