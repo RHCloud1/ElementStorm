@@ -147,8 +147,8 @@ export class Trail extends WeaponBase {
       if (f.tickT <= 0) {
         // 每滩毒的结算时刻错开（ES-HASTE-03）：走路每 7 帧铺一滩，间隔正好是 7 的倍数时（28 帧）几十滩会挤在四个时刻一起结算，
         // 怪穿过去容易漏吃，拿了冷却反而杀得慢。铺下那一下马上打，之后按各自的时刻走；融合每滩各打各的，不用错
-        if (!one) f.tickT = tick;
-        else if (f.fresh) { const d = ((((f.uid * 0.618034) % 1) * tick - this.time) % tick + tick) % tick; f.tickT = d > 1e-3 ? d : tick; }
+        // 下一次从原定的时刻算，不从这一帧算：不然每次晚一点，30 帧时少吃一成（T-185）
+        if (one && f.fresh) { const d = ((((f.uid * 0.618034) % 1) * tick - this.time) % tick + tick) % tick; f.tickT = d > 1e-3 ? d : tick; }
         else { f.tickT += tick; if (f.tickT <= 0) f.tickT = tick; }
         f.fresh = false;
         for (const e of this.ctx.grid.queryCircle(f.x, f.y, f.r, near)) {
@@ -166,7 +166,8 @@ export class Trail extends WeaponBase {
     const m = this.nextHit || (this.nextHit = new Map());
     const k = m.get(e);
     if (k && k.serial === e.serial && this.time < k.at) return false;
-    m.set(e, { serial: e.serial, at: this.time + tick - 0.02 });
+    const on = k && k.serial === e.serial && this.time - k.at < tick; // 一直踩着：接着原来的时刻排（T-185）
+    m.set(e, { serial: e.serial, at: on ? k.at + tick : this.time + tick - 0.02 });
     return true;
   }
 
