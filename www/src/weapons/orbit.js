@@ -1,6 +1,6 @@
 // 冰 · 霜棱环：冰锥持续环绕玩家旋转（没有冷却），接触伤害并叠寒冷，叠满冻结（近身）。
 // 用户 12-12：冰有点弱 → 冰锥能挡住飞行道具（远程怪的弹、Boss 的弹幕碰到冰锥就碎掉），伤害 +15%。
-// 咏唱加速（冷却缩减）让冰锥转得更快；法术范围放大环绕半径和冰锥；多重施法加冰锥数量。
+// 咏唱加速（冷却缩减）让冰锥转得更快、对同一只怪多补几下伤害（ES-HASTE-02）；法术范围放大环绕半径和冰锥；多重施法加冰锥数量。
 // 外观：冰锥贴图(shard) 沿切线方向 + 光晕 + 偶尔掉落的冰晶，ADD 叠加；融合后换成融合元素色。
 // 毒冰棱（冰毒，mod toxMist；用户：毒直接没了，视觉很重要）：每根冰锥裹着黑绿毒雾（普通混合压暗 + 毒绿光），
 // 身后拖着毒雾尾巴、不断往上冒毒泡；冰锥扫过的一圈每 0.5 秒给圈上的敌人叠中毒。
@@ -13,19 +13,23 @@ import { fxRand } from '../core/rng.js';
 const ADD = Phaser.BlendModes.ADD;
 const MAX_SHARDS = 10;
 /**
- * 冷却缩短时同一只怪也挨得更勤（负责人 2027-01-02 同意；以前转得再快，同一只怪 0.45 秒也最多挨一下，满级站着打没有用）。
- * 超出「0.45 秒一下」的那几下只有伤害：不推、不叠寒冷、不冻，冰的控制还是原来的上限。
+ * 冷却缩短时同一只怪也多挨几下（负责人 2027-01-02 同意；以前转得再快，同一只怪 0.45 秒也最多挨一下，满级站着打没有用）。
+ * 完整的那一下照旧：0.45 秒一次，推、寒冷、冻结都不变。冷却缩短多少就按比例「欠」多少下，欠满一下，下一枚冰锥擦过时补上：
+ * 只有伤害，不推、不冻、不叠寒冷、不触发反应、不加元素累积。满级打中会把怪冻在圈外一点点，所以补的这一下多够 EXTRA_REACH。
  * @module M03
  * @feature ES-HASTE-02
  * @owner Claude
  * @status REVIEW
- * @contract 没有冷却加成时和原来一样；推、寒冷、冻结每只怪平均不超过 0.45 秒一次；霜棱环的融合一起吃到
- * @depends M02（咏唱加速）, systems/skill-numbers.js
+ * @contract 没有冷却加成时和原来完全一样；推、寒冷、冻结每只怪还是最多 0.45 秒一次；补的下数 = 完整的下数 ×（1/冷却 − 1）；冰的融合一起吃到
+ * @depends M02（咏唱加速）, systems/skill-numbers.js, systems/combat.js opts.bare
  * @verify tools/test/check-haste-card.mjs
  * @evidence pending
  * @completed pending
  */
-const ONLY_DMG = { noTrait: true };
+const ONLY_DMG = { noTrait: true, noReact: true, bare: true };
+const EXTRA_REACH = 34;   // 补的那一下比平常多够多远（冻结那一推大约就是这么远）
+const EXTRA_WITHIN = 1.2; // 完整的一下过后多少秒内可以补，走远了就不算
+const EXTRA_MAX = 2;      // 最多欠几下
 
 export class Orbit extends WeaponBase {
   // 技能词缀「复制」（ES-AFFIX-01）：冰棱还没到上限，数量 +1 才有用
@@ -130,15 +134,21 @@ export class Orbit extends WeaponBase {
       if (tox) this.drawTox(s, x, y, a, orbit, hitR);
       this.blockShots(x, y, hitR);
 
+      const owe = 1 / ps.cooldownMul - 1; // 每挨一下完整的，欠几下（见 ONLY_DMG）
+      if (owe > 0) for (const e of grid.queryCircle(x, y, hitR + EXTRA_REACH, near)) {
+        if (e.dead || !(e.orbitOwe >= 0.999) || this.time - e.orbitLast < this.def.hitInterval * ps.cooldownMul || this.time - e.orbitNext > EXTRA_WITHIN - this.def.hitInterval) continue;
+        e.orbitOwe -= 1;
+        e.orbitLast = this.time;
+        this.hit(e, dmg, player.x, player.y, 0, ONLY_DMG);
+      }
       grid.queryCircle(x, y, hitR, near);
       for (const e of near) {
         if (e.dead || this.time < e.orbitNext) continue;
-        const full = !(this.time < e.orbitFull); // 见 ONLY_DMG
-        e.orbitNext = this.time + this.def.hitInterval * ps.cooldownMul;
-        if (full) e.orbitFull = Math.max(e.orbitFull || 0, this.time - this.def.hitInterval) + this.def.hitInterval; // 零头留到下一次
+        e.orbitNext = this.time + this.def.hitInterval;
+        e.orbitLast = this.time;
+        if (owe > 0) e.orbitOwe = Math.min(EXTRA_MAX, (e.orbitOwe || 0) + owe);
         if (this.time - (this.lastImpact ?? -9) > 1.6) this.lastImpact = this.time; // 冰阵命中短亮（第六轮：每 1.6 秒最多亮一次）
-        this.hit(e, dmg, player.x, player.y, full ? this.mod('knockback', 60) : 0, full ? undefined : ONLY_DMG);
-        if (!full) continue;
+        this.hit(e, dmg, player.x, player.y, this.mod('knockback', 60));
         // 满级：被冰锥打中短暂冻结（带冻结特效）
         if (!e.dead && this.level >= this.def.levels.length) this.ctx.combat.status.freeze(e, this.def.maxFreeze);
         if (!e.dead && this.mod('frostEvery', 0) > 0) this.frostBranch(e);
