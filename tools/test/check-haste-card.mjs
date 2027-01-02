@@ -37,7 +37,7 @@ try {
   }
   // 冰：站着不动，一圈怪钉在冰棱的圈上。冷却六折要真的多打；推、寒冷、冻结的次数不超过 0.45 秒一次；不减冷却时每一下都是完整的
   const ring = async (cd) => { await S.start([], { stage: 1, main: 'orbit', seed: 3 }); return page.evaluate((cd) => {
-    const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; g.onDiscover = () => {}; g.combat.showNumber = () => {}; it.level = 5; p.invuln = 1e9; p.stats.critChance = 0; g.combat.elementBias = null; T.still();
+    const { T } = window, { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; g.onDiscover = () => {}; g.combat.showNumber = () => {}; it.level = 5; p.invuln = 1e9; p.stats.critChance = 0; g.combat.elementBias = null; g.inputCtl.getDirection = () => ({ x: 0, y: 0 });
     const base = p.stats.cooldownMul, r = it.stats.orbit * it.area, mobs = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, e = T.mob(Math.cos(a) * r, Math.sin(a) * r, { hp: 3000 }); e.kbResist = 1; mobs.push(e); }
     const hit = it.hit; let n = 0, full = 0; it.hit = (e, d, x, y, k, o) => { n++; if (!(o && o.noTrait)) full++; return hit.call(it, e, d, x, y, k, o); };
     for (let i = 0; i < 1200; i++) { g.snapT = 1e9; p.stats.cooldownMul = base * cd; for (const e of mobs) e.hp = e.maxHp; g.step(0, 1000 / 60); }
