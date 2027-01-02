@@ -34,7 +34,7 @@ try {
     R.批.push({ name: want.name, dps: Math.round(r.打), 近: r.换.近, hp: r.换.hp.join() });
     A(r.换.text === `敌人：${want.name} ›` && same(r.换.n, want.crowd) && r.换.hp.length === 1 && Math.abs(r.换.hp[0] - want.hp) <= 2 && (r.换.elite > 0) === want.elite && !r.换.affix && r.换.free && r.换.skills === 2 && r.换.dps === 0 && r.换.近 > 90, `${want.name} 和配置对不上 ${JSON.stringify(r.换)}`);
     A(same(r.补.n, want.crowd) && r.补.free && r.掉 === '0,0,0,0,1' && r.活, `${want.name} 打死以后没补满，或掉了东西 ${JSON.stringify([r.补.n, r.掉, r.活])}`);
-    if (want.name === '单个首领' || want.name === '精英') { await page.evaluate(() => window.__g.scene.resume()); await S.shot(want.elite ? 'train-elite' : 'train-boss', 900); await page.evaluate(() => window.__g.scene.pause()); }
+    if (want.name === '单个首领' || want.name === '精英') { await page.evaluate(() => { window.__g.scene.resume(); }); await S.shot(want.elite ? 'train-elite' : 'train-boss', 900); await page.evaluate(() => { window.__g.scene.pause(); }); }
   }
   A(R.批.every((b) => b.dps > 0), `有的批打不出伤害 ${JSON.stringify(R.批)}`);
   A(await page.evaluate(() => window.__save() === window.__was), '存档变了');
