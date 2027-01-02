@@ -869,8 +869,8 @@ export class Laser extends WeaponBase {
       const off = ex * uy - ey * ux; // 带符号：在光束哪一侧
       if (Math.abs(off) > W + e.radius) continue;
       const sgn = off >= 0 ? 1 : -1;
-      this.hit(e, dmg * this.mod('faultMul', 1), e.x - uy * sgn * 10, e.y + ux * sgn * 10, 0, { small: true, noTrait: true });
-      if (e.dead) continue;
+      this.hit(e, dmg * this.mod('faultMul', 1), e.x - uy * sgn * 10, e.y + ux * sgn * 10, 0, { small: true, noTrait: true, ground: true });
+      if (e.dead || combat.aloft(e)) continue;
       st.stun(e, this.mod('faultStun', 0.3));
       const push = this.mod('faultPush', 260) * (1 - (e.kbResist || 0));
       e.kbX += uy * sgn * push;
@@ -908,7 +908,7 @@ export class Laser extends WeaponBase {
     this.spikeDust.emitParticleAt(x, y, 6);
     Sound.play('rock');
     combat.shockwave(x, y, R, ELEMENTS.earth.color);
-    this.hit(t, dmg * this.mod('rockMul', 1.5), px, py, 0, { noTrait: true });
+    this.hit(t, dmg * this.mod('rockMul', 1.5), px, py, 0, { noTrait: true, ground: true });
     const push = this.mod('rockPush', 260);
     for (const e of grid.queryCircle(x, y, R, this._near)) {
       if (e.dead) continue;

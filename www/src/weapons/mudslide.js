@@ -16,7 +16,7 @@
 // 外观：前沿一排泥团（普通混合的深褐色压暗地面 + 水色反光 ADD）+ 飞溅的泥点和水珠，越往外越宽、末端淡出。
 import { Pool } from '../core/pool.js';
 import { DEPTH } from '../config/game.js';
-import { ELEMENTS } from '../config/elements.js';
+import { ELEMENTS, GROUND_ON_AIR } from '../config/elements.js';
 import { WeaponBase } from './weapon-base.js';
 import { fxRand } from '../core/rng.js';
 import { inView } from '../core/view.js';
@@ -155,7 +155,7 @@ export class Mudslide extends WeaponBase {
         if (Math.abs(da) > half) continue;
         if (!w.hit.has(e)) {
           w.hit.add(e);
-          this.hit(e, dmg, w.ox, w.oy, 120);
+          this.hit(e, dmg, w.ox, w.oy, 120, { ground: true });
           if (e.dead) continue;
           combat.status.wet(e);
           e.fieldSlow = Math.max(e.fieldSlow, d.slow);
@@ -241,7 +241,7 @@ export class Mudslide extends WeaponBase {
           this.lastMud.set(e, { serial: e.serial, at: this.bedT + m.tick - 0.02 });
           e.fieldSlow = Math.max(e.fieldSlow, m.slow);
           e.fieldSlowT = Math.max(e.fieldSlowT, m.tick + 0.1);
-          combat.damage(e, dmg, { fx: 'earth', small: true, weapon: this, color: ELEMENTS.earth.text });
+          combat.damage(e, combat.aloft(e) ? dmg * GROUND_ON_AIR : dmg, { fx: 'earth', small: true, weapon: this, color: ELEMENTS.earth.text });
         }
         combat.hitSrc = src;
       }

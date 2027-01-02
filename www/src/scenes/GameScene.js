@@ -198,6 +198,7 @@ export class GameScene extends Phaser.Scene {
     this.run.regalia = Regalia.begin(this.resumeSnap, Trials.on(this.run, 'regalia'), this.charArg || equippedChar(Save), this.mainWeapon); // 圣器（ES-REGALIA-01 试验）：开局时带的那件，决定主动按钮
     this.combat = new Combat(this, this.enemies, this.run, this.player);
     this.combat.elementBias = this.stage.elementBias;
+    this.combat.airSoft = Trials.on(this.run, 'air'); // 土打飞行减半（ES-AIR-01 试验）
     this.bus = this.combat.bus; // 战斗事件总线（systems/events.js；Phaser 自己的 this.events 是场景事件，别混用）
     this.spawner.table = this.stage.spawn;
     this.spawner.rateMul = this.stage.spawnMul * this.calamity.spawnMul;

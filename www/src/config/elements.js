@@ -52,6 +52,9 @@ export function reactionsBetween(a, b) {
 }
 
 // 各元素特性（trait）的数值：元素技能命中必定附带本元素特性，lv 为技能等级（融合按 Lv5 算）
+// 地面来源（地刺、岩脊、泥浪）打飞在空中的怪：土的那一份乘这个数，也不晕、不打断（ES-AIR-01，试验 air，REVIEW）
+export const GROUND_ON_AIR = 0.5;
+
 export const TRAITS = {
   fire:    { name: '灼烧', burnRatio: 0.25, burnPerLevel: 0.05, burnTime: 3, maxStacks: 5 },  // 每层 dps = 命中伤害 × (ratio + 每级加成)
   ice:     { name: '冰冻', stacks: 1 },                                   // 叠寒冷，3 层冻结（STATUS）

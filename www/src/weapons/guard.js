@@ -120,7 +120,7 @@ export class Guard extends WeaponBase {
    */
   interceptDash(e, x0, y0) {
     const { player, combat } = this.ctx;
-    if (e.boss || e.dashCut || !player.alive) return false;
+    if (e.boss || e.dashCut || !player.alive || combat.aloft(e)) return false;
     const R = this.mod('dashGuard', 110);
     const px = player.x, py = player.y;
     if (e.bX * (px - x0) + e.bY * (py - y0) <= 0) return false; // 背着玩家冲：不拦
@@ -328,7 +328,7 @@ export class Guard extends WeaponBase {
         e.quakeMark = this.quakeTag;
         kb = Math.max(0, reach - dist) * f * KB_PER_PX;
       }
-      this.hit(e, dmg, player.x, player.y, kb, { rawKnock: true, stunMul: 0.25 + 0.75 * f });
+      this.hit(e, dmg, player.x, player.y, kb, { rawKnock: true, stunMul: 0.25 + 0.75 * f, ground: true });
       // 重力震地（暗土）：被震到的敌人被重力压住减速
       const gs = this.mod('gravSlow', 0);
       if (gs > 0 && !e.dead) {
@@ -461,7 +461,7 @@ export class Guard extends WeaponBase {
       else this.ridgeHits = (this.ridgeHits || 0) + 1;
       // 沿岩脊方向往前推
       const elite = e.elite || e.boss;
-      this.hit(e, amount, e.x - cos * 30, e.y - sin * 30, kb, { rawKnock: true, stunMul: 0.6 });
+      this.hit(e, amount, e.x - cos * 30, e.y - sin * 30, kb, { rawKnock: true, stunMul: 0.6, ground: true });
       if (w.peak && elite && e.dead) this.peakEliteKills = (this.peakEliteKills || 0) + 1; // 图鉴形态印记：末峰击杀精英
     }
     // 外观（先做功能）：岩刺沿这一段冒出 + 冲击环；末峰更大、震屏

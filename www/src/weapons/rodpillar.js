@@ -80,8 +80,8 @@ export class Rodpillar extends WeaponBase {
     const dmg = this.stats.raiseDamage * player.stats.damageMul;
     for (const e of grid.queryCircle(p.x, p.y, R, this._near)) {
       if (e.dead || e.high) continue;
-      this.hit(e, dmg, p.x, p.y, 0, { noTrait: true });
-      if (!e.dead) combat.status.stun(e, d.stun);
+      this.hit(e, dmg, p.x, p.y, 0, { noTrait: true, ground: true });
+      if (!e.dead && !combat.aloft(e)) combat.status.stun(e, d.stun);
     }
     combat.shockwave(p.x, p.y, R, ELEMENTS.earth.color);
     combat.burst(p.x, p.y, ELEMENTS.earth.core, 14, 'ember', { speed: 260, life: 450, scale: 0.9 });

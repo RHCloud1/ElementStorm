@@ -7,7 +7,7 @@ import { Pool } from '../core/pool.js';
 import { Sound } from './sound.js';
 import { Lightning } from './lightning.js';
 import { DEPTH, LIMITS, FONT } from '../config/game.js';
-import { ELEMENTS, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS, MATERIALS } from '../config/elements.js';
+import { ELEMENTS, GROUND_ON_AIR, TRAITS, STATUS, BUILDUP, MAIN_ELEMENTS, LIGHT, REACTIONS, MATERIALS } from '../config/elements.js';
 import { HEX } from '../config/palette.js';
 import { StatusSystem } from './status.js';
 import { Reactions } from './reactions.js';
@@ -100,6 +100,7 @@ export class Combat {
   // 附带的元素 = 融合元素 ?? 技能自身元素（激光未融合时没有元素）；noTrait：不施加元素特性（连锁闪电自己处理）
   hit(e, amount, opts) {
     if (e.dead || amount <= 0) return;
+    const air = opts.ground && this.aloft(e); // 地面来源打到飞着的怪（ES-AIR-01）
     if (this.focus && opts.weapon.hasElement && !opts.weapon.hasElement(this.focus.el)) amount *= this.focus.mul; // 元素试验（T-122）进行中：别的元素伤害降低
     this.hitSeq++;
     const prevSrc = this.hitSrc;
@@ -118,7 +119,7 @@ export class Combat {
     o.fromX = opts.fromX;
     o.fromY = opts.fromY;
     o.knockback = (opts.knockback || 0) * (element && !opts.rawKnock ? this.traits.knockbackMul(element) : 1);
-    this.traits.stunMul = opts.stunMul ?? 1;
+    this.traits.stunMul = air ? 0 : opts.stunMul ?? 1;
     o.small = opts.small || false;
     o.blast = opts.blast || false;     // 爆心在怪身上的爆炸：不往主角这边推（ES-BLAST-01）
     o.noReact = opts.noReact || false; // 这一击不触发元素反应（极寒奇点外圈：潮湿的怪不会被冻在黑洞外面）
@@ -130,9 +131,9 @@ export class Combat {
     const y = e.y;
     // 融合 / 合成技能 = 双属性伤害（用户 12-12：都独立计算，保留原本属性的数字显示，颜色也对应）：
     // 伤害一半按融合元素（触发反应）、一半按另一个元素（只算抗性 / 弱点 / 地图环境，不重复触发反应），各自飘自己颜色的数字
-    const second = this.secondElement(w, o.fx);
+    const second = this.secondElement(w, o.fx), soft = (el) => (air && el === 'earth' ? GROUND_ON_AIR : 1); // 只减土的那一份
     if (second) {
-      this.damage(e, amount * 0.5, o);
+      this.damage(e, amount * 0.5 * soft(o.fx), o);
       if (!e.dead) {
         const o2 = this._opts2 || (this._opts2 = {});
         o2.element = null;
@@ -145,10 +146,10 @@ export class Combat {
         o2.fx = second;
         o2.fx2 = o.fx;
         o2.color = (ELEMENTS[second] || MAIN_ELEMENTS[second] || LIGHT).text;
-        this.damage(e, amount * 0.5, o2);
+        this.damage(e, amount * 0.5 * soft(second), o2);
       }
     } else {
-      this.damage(e, amount, o);
+      this.damage(e, amount * soft(o.fx), o);
     }
     // 暗的特色：最大生命百分比伤害（暗系融合 / 真空射线，mod pctHp；精英一半、Boss 四分之一）
     const pct = opts.pctHp ?? (w.mod ? w.mod('pctHp', 0) : 0);
@@ -166,7 +167,7 @@ export class Combat {
         if (!opts.noTrait) this.traits.apply(e, w.triEl, amount * 0.5, 5, x, y);
       }
       // 土的特殊效果：打断突进（冰狼蓄力 / 冲刺、爆裂虫引信、雷灵瞬移计时）；融合 / 合成的土系技能也有
-      if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('earth') && this.scene.behaviors) this.scene.behaviors.interrupt(e);
+      if (!e.dead && !air && e.def.behavior && w.hasElement && w.hasElement('earth') && this.scene.behaviors) this.scene.behaviors.interrupt(e);
       // 光的特殊效果：照住会瞬移的怪（ES-COUNTER-01，behaviors.expose）；融合后的光系技能也有
       if (!e.dead && e.def.behavior && w.hasElement && w.hasElement('light') && this.scene.behaviors) this.scene.behaviors.expose(e);
     }
@@ -175,6 +176,25 @@ export class Combat {
     this.traits.stunMul = 1;
     if (this.scene.terrain && !opts.echo) this.scene.terrain.onHit(x, y, e, element, second); // 元素地块（T-090）：只有技能直接命中会触发
     this.hitSrc = prevSrc;
+  }
+
+  /**
+   * 飞在空中、贴地的攻击只能擦到：蝙蝠、雷灵、小眼魔一直算；剪翼鳐高飞时本来就打不到，落下来算在地上；首领不算。试验没开 = 一律不算
+   * @module M03
+   * @feature ES-AIR-01
+   * @owner Claude（任务 T-188，设计 Codex 大纲第 11 章）
+   * @status REVIEW
+   * @contract 默认关；只减地面来源里土的那一份伤害，不晕、不打断、不截停；直接打击、反震、融合另一系、地形和领域都不动
+   * @depends config/elements.js GROUND_ON_AIR, config/enemies.js flying
+   * @verify tools/test/check-earth-air.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  aloft(e) {
+    if (!this.airSoft || !e.def.flying || e.boss || e.def.behavior?.type === 'swooper') return false;
+    const t = this.scene.training;
+    if (t && !t.airTold) { t.airTold = true; this.scene.scene.get('Hud')?.showDiscovery?.('飞在空中：地刺只伤一半，也晕不住'); }
+    return true;
   }
 
   // 融合技能的第二个元素（主体自己的元素 / 合成技能组合里的另一个元素）；不是融合技能返回 null

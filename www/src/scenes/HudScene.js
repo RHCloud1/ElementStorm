@@ -18,6 +18,7 @@ import { Weekly } from '../systems/weekly.js';
 import { CALAMITIES } from '../config/calamity.js';
 import { Nightmare } from '../systems/nightmare.js';
 import { Save } from '../systems/save.js';
+import { Trials } from '../systems/trials.js';
 import { shardTex } from '../systems/shard-art.js';
 import { BUILDUP_ELEMENTS } from '../systems/buildup.js';
 import { BUILDUP, METAL } from '../config/elements.js';
@@ -380,11 +381,17 @@ export class HudScene extends Phaser.Scene {
     for (const o of [this.xpTrack, this.xpFill, this.xpTip, this.levelText]) o.setAlpha(0);
     this.stageName = this.add.text(GAME_WIDTH / 2, 65 + T, '训练场 · 主角无敌', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#b7c4dd' }).setOrigin(0.5).setStroke(CSS.void, 2);
     // 换一批敌人（ES-TRAIN-02）
-    const fb = (this.foeBtn = this.add.container(GAME_WIDTH / 2, XP_Y + 66 + T)), bg = this.add.graphics();
+    const fb = (this.foeBtn = this.add.container(GAME_WIDTH / 2 - 125, XP_Y + 66 + T)), bg = this.add.graphics();
     bg.fillStyle(HEX.uiPanel2, 0.8).fillRoundedRect(-116, -23, 232, 46, 23).lineStyle(2, HEX.gold, 0.7).strokeRoundedRect(-116, -23, 232, 46, 23);
     this.foeText = this.add.text(0, 0, '敌人：混合 ›', { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
     fb.add([bg, this.foeText]);
-    this.bindTap(fb, { w: 250, h: 84 }, () => { const t = this.gs.training; t.nextFoes(); this.foeText.setText(`敌人：${t.set.name} ›`); Sound.play('pick'); }, this.foeText);
+    this.bindTap(fb, { w: 244, h: 84 }, () => { const t = this.gs.training; t.nextFoes(); this.foeText.setText(`敌人：${t.set.name} ›`); Sound.play('pick'); }, this.foeText);
+    // 土打飞行怪全额 / 减半（ES-AIR-01，试验 air）：只在这里开关，出去以后正式打也照这个算
+    const ab = (this.airBtn = this.add.container(GAME_WIDTH / 2 + 125, XP_Y + 66 + T)), ag = this.add.graphics(), say = () => `土打飞行：${this.gs.combat.airSoft ? '减半' : '全额'}`;
+    ag.fillStyle(HEX.uiPanel2, 0.8).fillRoundedRect(-116, -23, 232, 46, 23).lineStyle(2, HEX.gold, 0.7).strokeRoundedRect(-116, -23, 232, 46, 23);
+    this.airText = this.add.text(0, 0, say(), { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: CSS.gold }).setOrigin(0.5);
+    ab.add([ag, this.airText]);
+    this.bindTap(ab, { w: 244, h: 84 }, () => { this.gs.combat.airSoft = Trials.toggle('air'); this.airText.setText(say()); Sound.play('pick'); }, this.airText);
     this.dpsText = this.add.text(GAME_WIDTH / 2, XP_Y + 6 + T, '', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffd98a' }).setOrigin(0.5).setStroke(CSS.void, 4);
   }
 

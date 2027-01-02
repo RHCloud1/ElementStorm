@@ -259,6 +259,7 @@ export class WeaponBase {
     o.bare = extra?.bare || false;            // 只有伤害：不加元素累积、不挂状态（ES-HASTE-02）
     o.pctHp = extra?.pctHp;                   // 这一击的最大生命百分比伤害（不传 = 融合配方的 pctHp）
     o.rawKnock = extra?.rawKnock || false;   // 击退不再 × 元素击退倍率（岩盾按像素算好的击退）
+    o.ground = extra?.ground || false;        // 贴着地面打的（ES-AIR-01）：飞着的怪只吃一半
     o.stunMul = extra?.stunMul ?? 1;          // 土的眩晕时间倍数（越远眩晕越短）
     // ES-DRAFT-01.b 仅影响使用多重施法的武器，按基础命中结算一次。
     if (this.ctx.player.stats.multicastDamage && MULTICAST_IDS.has(this.id)) amount *= 1 + this.ctx.player.stats.multicastDamage;
