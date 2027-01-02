@@ -58,7 +58,9 @@ async function runSize(w, h) {
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.waitForTimeout(1200); await page.mouse.up();
     await frames();
     r.longPress = await state();
-    await page.waitForTimeout(500);
+    // 等长按那次的锁真的解开（机器慢时 0.5 秒不一定够，两下会都落在锁里），记下锁了多久
+    r.lock = await page.evaluate(() => { const s = window.__ES.scene.getScene('Study'); return Math.round(s.lockUntil - s.time.now); });
+    await page.waitForFunction(() => { const s = window.__ES.scene.getScene('Study'); return s.time.now >= s.lockUntil; }, null, { timeout: 20000, polling: 30 });
     // 快速连点两下：只扣一次（锁 0.4 秒）
     await page.mouse.click(c.x, c.y); await page.mouse.click(c.x, c.y);
     await frames();
@@ -116,6 +118,7 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   A(nd && nd.cost.length === 1 && nd.cost[0].need === 100 && nd.cost[0].have === 1000 && nd.cost[0].gap === 0 && nd.afford, `[${w}] 花费 100 金、持有 1000（${JSON.stringify(nd && nd.cost)}）`);
   A(r.slideOut && r.slideOut.gold === 1000 && r.slideOut.fire === 0, `[${w}] 按下滑出再抬起：不扣（${r.slideOut && r.slideOut.gold}）`);
   A(r.longPress && r.longPress.gold === 900 && r.longPress.fire === 1, `[${w}] 长按只扣一次（${r.longPress && r.longPress.gold} / Lv${r.longPress && r.longPress.fire}）`);
+  A(r.lock <= 400, `[${w}] 确认后最多锁 0.4 秒（还剩 ${r.lock}）`);
   A(r.doubleTap && r.doubleTap.gold === 700 && r.doubleTap.fire === 2, `[${w}] 快速连点两下只扣一次（${r.doubleTap && r.doubleTap.gold} / Lv${r.doubleTap && r.doubleTap.fire}）`);
   A(r.back && !r.back.open && r.back.active && r.back.gold === 700, `[${w}] 返回先关详情、不扣、不离开`);
   A(r.close && !r.close.open && r.close.gold === 700, `[${w}] 关闭按钮关详情`);
