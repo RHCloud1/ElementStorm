@@ -23,7 +23,6 @@ import { REGISTRY } from '../weapons/weapon-manager.js';
 import { pairByKey, elementOfSkill } from '../config/fusions.js';
 import { SPECS, specDef } from '../config/specs.js';
 
-const TOTAL = TRAINING.crowd.reduce((n, [, k]) => n + k, 0);
 const TURN = Math.PI * (3 - Math.sqrt(5)); // 黄金角：一圈圈铺开不扎堆
 const STEP = 0.5;                          // 每秒伤害多久记一次（秒）
 
@@ -36,6 +35,7 @@ export class Training {
     this.marks = [];    // 最近几秒的总伤害（每 STEP 秒一笔）
     this.markT = 0;
     this.dps = 0;       // 每秒伤害（HUD 读）
+    this.foe = 0;       // 现在是第几批敌人（TRAINING.foes）
     const off = () => {};
     gs.spawner.update = () => this.fill();
     gs.bosses.update = off;
@@ -54,12 +54,46 @@ export class Training {
     this.fill(true);
   }
 
+  // 现在这一批：{ name, crowd, hp, elite }；第一批没写的用原来那群
+  get set() { return { crowd: TRAINING.crowd, hp: TRAINING.hp, ...TRAINING.foes[this.foe] }; }
+
+  /**
+   * 换下一批敌人（大纲第 13 章「训练场随时验证一个问题，暂停、换敌、重播，不产生经济奖励」）
+   * @module M12
+   * @feature ES-TRAIN-02
+   * @owner Claude（设计 Codex 第 13 章）
+   * @status REVIEW
+   * @contract 只换训练场里的怪，技能、按钮不动；每秒伤害从头算；进来总是「混合」；这里的怪打死什么都不给
+   * @depends config/training.js foes, M05/enemy-manager, M05/bosses.makeElite
+   * @verify tools/test/check-train-foes.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  nextFoes() {
+    const { gs } = this;
+    this.foe = (this.foe + 1) % TRAINING.foes.length;
+    gs.enemies.releaseAll();
+    this.marks = [];
+    this.markT = 0;
+    this.dps = 0;
+    this.fill(true);
+  }
+
+  place(id, pt, set) {
+    const { enemies, bosses } = this.gs;
+    const e = set.elite ? bosses.makeElite(id, pt, []) : enemies.spawn(id, pt.x, pt.y, set.hp / ENEMIES[id].hp);
+    if (!e) return null;
+    if (set.elite) e.maxHp = e.hp = set.hp;
+    e.free = true; // 打死什么都不给
+    return e;
+  }
+
   // 每种少几只补几只。first：开局，直接铺在画面里
   fill(first = false) {
-    const { enemies, spawner, player } = this.gs;
+    const { enemies, spawner, player } = this.gs, set = this.set, total = set.crowd.reduce((n, [, k]) => n + k, 0);
     const have = {};
     for (const e of enemies.list) if (!e.dead) have[e.typeId] = (have[e.typeId] || 0) + 1;
-    const lack = TRAINING.crowd.map(([id, n]) => [id, n - (have[id] || 0)]);
+    const lack = set.crowd.map(([id, n]) => [id, n - (have[id] || 0)]);
     let i = 0;
     // 几种怪轮着放，别一种堆在一边
     for (let more = true; more;) {
@@ -68,8 +102,8 @@ export class Training {
         if (c[1] <= 0) continue;
         c[1]--;
         more = true;
-        const pt = first ? this.spot(i++, player) : spawner.ringPoint();
-        if (!enemies.spawn(c[0], pt.x, pt.y, TRAINING.hp / ENEMIES[c[0]].hp)) return;
+        const pt = first ? this.spot(i++, player, total) : spawner.ringPoint();
+        if (!this.place(c[0], pt, set)) return;
       }
     }
   }
@@ -103,8 +137,8 @@ export class Training {
     if (main) { actives.setMain(main); actives.cd = 0; }
   }
 
-  spot(i, p) {
-    const { near, far } = TRAINING, k = Math.sqrt((i + 0.5) / TOTAL), a = i * TURN;
+  spot(i, p, total) {
+    const { near, far } = TRAINING, k = Math.sqrt((i + 0.5) / total), a = i * TURN;
     return { x: p.x + Math.cos(a) * (near.x + (far.x - near.x) * k), y: p.y + Math.sin(a) * (near.y + (far.y - near.y) * k) };
   }
 
