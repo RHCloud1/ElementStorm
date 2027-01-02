@@ -17,7 +17,7 @@ try {
   for (const fps of [30, 45, 60, 120]) {
     await S.start([], { stage: 1, main: 'voidorb', seed: 2 });
     R[fps] = await page.evaluate((f) => {
-      const { g, p, w } = T, it = w.mainInst; T.still(); if (T.enc) T.enc.update = () => {}; it.level = 5; const e = T.mob(200, 0, { hp: 1e9 }); let b = null;
+      const { g, p, w } = T, it = w.mainInst; if (T.enc) T.enc.update = () => {}; it.level = 5; const e = T.mob(200, 0, { hp: 1e9 }); let b = null;
       const go = () => { g.snapT = 1e9; p.hp = p.stats.maxHp; e.hp = e.maxHp; if (b) { e.x = b.x; e.y = b.y; } g.step(0, 1000 / f); };
       for (let i = 0; i < 10 * f && !b; i++) { go(); it.pool.forEachActive((o) => { if (!o.flying) b = o; }); }
       if (!b) return { 没展开: true }; b.life = 1e3; b.vx = b.vy = 0; for (let i = 0; i < f; i++) go(); const n0 = it.ticks || 0; for (let i = 0; i < 30 * f; i++) go();
