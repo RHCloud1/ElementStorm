@@ -2,7 +2,7 @@
 // 用法（CI：tools/test/ci.sh）：node check-hole-tick.mjs [url] [outDir] → 打印 JSON（errors 为空即通过）
 /**
  * @module M03
- * @feature ES-HOLE-01.t
+ * @feature ES-HOLE-01.u
  * @owner Claude（任务 T-187）
  * @status REVIEW
  * @contract 只读游戏，不改代码
