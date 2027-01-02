@@ -17,6 +17,13 @@
 import { WEAPONS } from '../config/weapons.js';
 import { ENEMIES, enemyHpMul } from '../config/enemies.js';
 import { num } from '../core/num.js';
+import { PLAYER_BASE } from '../config/game.js';
+import { FUSION_DMG_MUL } from '../config/fusions.js';
+import { studyBonus } from '../config/study.js';
+import { MULTICAST_IDS } from '../weapons/weapon-base.js';
+import { Save } from './save.js';
+import { Runes } from './runes.js';
+import { Regalia } from './regalia.js';
 
 // 升级卡都是没融合的技能：优先读 pure / pureLevels（和 WeaponBase.dv / stats 一样）
 const dv = (d, k) => (d.pure && d.pure[k] !== undefined ? d.pure[k] : d[k]);
@@ -140,4 +147,43 @@ export function nowNumber(gs, inst, k) {
   const v = (f ? f(L, envOf(inst.id, inst, k ? k.cd || 1 : 1)) : L.damage) * inst.dmgNow * (k ? k.dmg || 1 : 1);
   if (!(v > 0)) return null;
   return { v, sec: !!f, text: `${dmgName(inst.id, !!f)} ${num(v)}`, kill: killText(foeHp(gs), v, !!f) };
+}
+
+const signed = (m) => { const n = Math.round((m - 1) * 100); return `${n < 0 ? '−' : '+'}${Math.abs(n)}%`; };
+
+/**
+ * 这个伤害是怎么来的（大纲第 15 章「统一记录一条命中从技能基础值……到实扣生命的每一步」；负责人：整体的数值系统没有概念）
+ * 返回 { rows: [{ name, how, v }], v, sec }：v = 算完这一步以后的数，最后一行就是 nowNumber。同一行里是相加的，行和行之间是相乘的；没变化的不列。
+ * @module M02
+ * @feature ES-NUM-03
+ * @owner Claude（设计 Codex 第 15 章）
+ * @status REVIEW
+ * @contract 只读；最后的数必须等于 nowNumber（暂停页写的那个）；会心、怕不怕这个元素、反应、易伤要看打在谁身上，不算进来，另写一句
+ * @depends M02/upgrades.modGroups, M03/WeaponBase.dmgNow
+ * @verify tools/test/check-how-number.mjs
+ * @evidence pending
+ * @completed pending
+ */
+export function howNumber(gs, inst) {
+  const now = nowNumber(gs, inst);
+  if (!now) return null;
+  const s = inst.ctx.player.stats, els = inst.fusion && inst.fusion.els ? inst.fusion.els : [inst.def.element || inst.def.mainElement || 'light'];
+  let v = now.v / inst.dmgNow;
+  const rows = [{ name: '技能本身', how: now.sec ? `${inst.level} 级，按现在的快慢算` : `${inst.level} 级`, v }];
+  const step = (name, mul, how = '') => { if (Math.abs(mul - 1) < 0.0005) return; v *= mul; rows.push({ name, how: how || signed(mul), v }); };
+  // 主角的伤害加成：一处一处套上去，看各加了多少（几处加在一起，再乘一次）
+  const base = { ...PLAYER_BASE }, parts = [];
+  for (const [name, mods] of gs.upgrades.modGroups()) { const was = base.damageMul; for (const fn of mods) fn(base); const d = base.damageMul - was; if (Math.abs(d) >= 0.005) parts.push(`${name} ${signed(1 + d)}`); }
+  step('主角加成', gs.player.stats.damageMul, parts.join('，'));
+  if (inst.affix) step('技能词缀', inst.affix.dmg);
+  if (inst.fused) step('融合', inst.fusion?.dmgMul ?? FUSION_DMG_MUL);
+  if (inst.triad) step('三元素', inst.triad.dmgMul);
+  step('觉醒', inst.awakenDmg * ((inst.spec && inst.spec.dmgMul) || 1));
+  step('融合后留在场上', inst.keptMul || 1);
+  step('元素共鸣', inst.resDmg || 1);
+  const grow = [['研修', studyBonus(Save, els)], ['核心', Runes.dmg(els)], ['圣器', Regalia.dmg(els)]].filter(([, x]) => Math.abs(x) >= 0.0005);
+  step('局外养成', inst.studyMul(), grow.map(([n, x]) => `${n} ${signed(1 + x)}`).join('，'));
+  if (s.multicastDamage && MULTICAST_IDS.has(inst.id)) step('多重施法', 1 + s.multicastDamage);
+  step('其他', now.v / v); // 前面没列到的（遗物寄生种子一类），保证最后的数对得上
+  return { rows, v: now.v, sec: now.sec, name: dmgName(inst.id, now.sec) };
 }

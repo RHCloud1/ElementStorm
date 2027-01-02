@@ -13,7 +13,26 @@
  */
 import { ENEMIES } from '../config/enemies.js';
 
-export const EXPLAIN = { share: 0.3, shots: 30, cuts: 8, window: 8, main: 0.45 }; // 占比、拦弹、截冲到多少才值得说；看倒下前几秒；一种来源占多少才算主因
+export const EXPLAIN = { share: 0.3, shots: 30, cuts: 8, window: 8, main: 0.45, spread: 4, times: 30 }; // 占比、拦弹、截冲到多少才值得说；看倒下前几秒；一种来源占多少才算主因；反应平均多打中几只、至少传了几次才值得说
+
+/**
+ * 反应帮着多打中了几只（大纲第 05 章「潮湿让这次电击多命中 6 个目标，数字取自日志」）
+ * @module M07
+ * @feature ES-REPORT-04
+ * @owner Claude（设计 Codex 第 05 章）
+ * @status REVIEW
+ * @contract 数字只来自 ledger.spread；平均数去掉零头（只少说不多说）；跟着试验 why；不改反应的结算
+ * @depends systems/reactions.js, M04/Ledger.spread
+ * @verify tools/test/check-why-spread.mjs
+ * @evidence pending
+ * @completed pending
+ */
+const SPREAD_SAY = {
+  conduct: (n) => `怪身上湿着，每次传导平均多电到 ${n} 只`,
+  swirl: (n) => `风把怪身上的状态吹开，平均每次沾到旁边 ${n} 只`,
+  toxic: (n) => `火点着怪身上的毒，平均每次炸到旁边 ${n} 只`,
+  overload: (n) => `火碰上电，平均每次炸到旁边 ${n} 只`,
+};
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
@@ -28,6 +47,10 @@ export function bestPart(gs) {
   const shots = gs.shotsBlocked || 0, cuts = (gs.behaviors.stats && gs.behaviors.stats.dashCut) || 0;
   if (shots >= EXPLAIN.shots) out.push([shots / EXPLAIN.shots, `一共拦下 ${shots} 发子弹`]);
   if (cuts >= EXPLAIN.cuts) out.push([cuts / EXPLAIN.cuts, `一共截停 ${cuts} 次突进`]);
+  for (const [id, r] of Object.entries(gs.combat.ledger.spread)) {
+    const avg = Math.floor(r.n / r.times);
+    if (r.times >= EXPLAIN.times && avg >= EXPLAIN.spread) out.push([avg / EXPLAIN.spread, SPREAD_SAY[id](avg)]);
+  }
   if (!out.length) return null;
   out.sort((a, b) => b[0] - a[0]);
   return pre + out[0][1];

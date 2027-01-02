@@ -33,7 +33,7 @@ import { GROW_MAX } from '../config/growth.js';
 import { awakenDef } from '../config/mains.js';
 import { ELEMENTS, MAIN_ELEMENTS } from '../config/elements.js';
 import { formatTime } from '../core/math.js';
-import { nowNumber, newAbility } from '../systems/skill-numbers.js';
+import { nowNumber, howNumber, newAbility } from '../systems/skill-numbers.js';
 import { num } from '../core/num.js';
 import { Runes } from '../systems/runes.js';
 import { Trials } from '../systems/trials.js';
@@ -61,6 +61,7 @@ export class PauseScene extends Phaser.Scene {
   create() {
     const cx = GAME_WIDTH / 2;
     const gs = (this.gs = this.scene.get('Game'));
+    this.howLayer = null;
     this.tabObjs = { skills: [], settings: [] };
     this.dyn = [];          // 选中格变化时重画的对象
     this.selected = null;   // 测试读取：当前展开的键
@@ -207,6 +208,7 @@ export class PauseScene extends Phaser.Scene {
       hl.fillStyle(0xf2cf8f, 0.08).fillRoundedRect(c.x - r, c.y - r, r * 2, r * 2, 14);
     }
     const d = (this.detail = this.describe(key));
+    this.howBtn = null;
     // 说明卡：标题 + 右上标签 + 正文（超长时缩字号，再不够截断）+ 贡献
     let y = this.panelBottom + 20;
     const cardTop = y;
@@ -224,6 +226,11 @@ export class PauseScene extends Phaser.Scene {
     y = body.y + body.height + 18;
     g.fillStyle(0x33405e, 1).fillRect(X0 + 30, y, W - 60, 1);
     y += 34;
+    const inst = key === 'starter' ? gs.weapons.mainInst : gs.weapons.owned.get(key);
+    if (d.how && inst) { // 伤害怎么来的（ES-NUM-03）：和这一行并排，不多占高度
+      const b = keep(this.add.text(X0 + W / 2 + 84, y, '伤害怎么来的 ›', { fontFamily: FONT, fontSize: '22px', color: '#8fe6ff', padding: { x: 14, y: 14 } }).setOrigin(0.5));
+      this.howBtn = this.tap(b, () => this.openHow(inst));
+    }
     if (d.none) {
       keep(this.add.text(X0 + 30, y, d.none, { fontFamily: FONT, fontSize: '24px', color: CSS.uiDim }).setOrigin(0, 0.5));
       y += 30;
@@ -397,8 +404,8 @@ export class PauseScene extends Phaser.Scene {
     // 本局贡献：记账里这个技能来源（融合后用融合名，融合前的贡献留在原来源）
     const sum = gs.combat && gs.combat.ledger ? gs.combat.ledger.summary() : { rows: [] };
     const row = sum.rows.find((r) => r.name === skillLabel(inst));
-    if (!row || !(row.eff > 0)) return { title, tag, desc, note, none: '尚未造成伤害', share: 0, kills: row ? row.kills || 0 : 0 };
-    return { title, tag, desc, note, share: row.share, kills: row.kills || 0, eff: row.eff };
+    if (!row || !(row.eff > 0)) return { title, tag, desc, note, how: !!now, none: '尚未造成伤害', share: 0, kills: row ? row.kills || 0 : 0 };
+    return { title, tag, desc, note, how: !!now, share: row.share, kills: row.kills || 0, eff: row.eff };
   }
 
   // ---------------- 战斗设置 ----------------
@@ -461,6 +468,38 @@ export class PauseScene extends Phaser.Scene {
   resumeGame() {
     this.scene.stop();
     this.gs.scene.resume();
+  }
+
+  // 伤害怎么来的（ES-NUM-03）：从技能本身开始，一步一步乘到现在这个数
+  openHow(inst) {
+    const h = howNumber(this.gs, inst);
+    if (!h || this.howLayer) return;
+    Sound.play('pick');
+    this.howInfo = h;
+    const cx = GAME_WIDTH / 2, rowH = 66, H = 360 + h.rows.length * rowH, top = (GAME_HEIGHT - H) / 2, L = 58, R = GAME_WIDTH - 58;
+    const layer = (this.howLayer = this.add.container(0, 0).setDepth(100)), box = this.add.graphics();
+    const T = (x, y, str, size, color, ox = 0, max = 0) => { const t = this.add.text(x, y, str, { fontFamily: FONT, fontSize: `${size}px`, color }).setOrigin(ox, 0.5); if (max && t.width > max) t.setScale(max / t.width); layer.add(t); return t; };
+    layer.add([this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x02050c, 0.84).setOrigin(0, 0).setInteractive(), box]);
+    this.panel(box, 34, top, GAME_WIDTH - 68, H, 0x101a30, 0x4f8fb0, 1);
+    T(cx, top + 48, `${h.name} ${num(h.v)} 怎么来的`, 32, '#fff4dc', 0.5, GAME_WIDTH - 130).setFontStyle('bold');
+    T(cx, top + 92, '从上往下一步步乘，右边是乘完以后的数', 21, '#a8b8d6', 0.5);
+    h.rows.forEach((r, i) => {
+      const y = top + 146 + i * rowH, last = i === h.rows.length - 1;
+      if (i % 2 === 0) box.fillStyle(0xffffff, 0.04).fillRect(46, y - rowH / 2, GAME_WIDTH - 92, rowH);
+      T(L, y, r.name, 24, '#dbe4f8');
+      T(L + 196, y, r.how, 22, '#8fe6ff', 0, R - L - 196 - 110);
+      T(R, y, num(r.v), 27, last ? GOLD : '#fff0c7', 1).setFontStyle('bold');
+    });
+    const s = this.gs.player.stats, y = top + 146 + h.rows.length * rowH - 6;
+    T(cx, y, `会心另算：${Math.round(s.critChance * 100)}% 的机会打出 ${Math.round(s.critMul * 100)}% 的伤害`, 21, '#a8b8d6', 0.5, GAME_WIDTH - 130);
+    T(cx, y + 36, '怪怕不怕这个元素、触发反应，打中时再算', 21, '#a8b8d6', 0.5, GAME_WIDTH - 130);
+    const c = T(cx, top + H - 52, '关闭', 30, '#f2f5ff', 0.5).setPadding(40, 16, 40, 16);
+    this.howClose = this.tap(c, () => this.closeHow());
+  }
+
+  closeHow() {
+    if (this.howLayer) this.howLayer.destroy();
+    this.howLayer = null;
   }
 
   askAbandon() {

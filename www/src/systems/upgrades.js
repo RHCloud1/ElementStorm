@@ -949,16 +949,19 @@ export class UpgradeSystem {
     if (this.onNote) this.onNote(kind);
   }
 
+  // 主角属性从哪几处来，按先后排：[名字, 修正函数们]（「伤害怎么来的」也照这份一处一处算，ES-NUM-03）
+  modGroups() {
+    return [
+      ['天赋', this.baseMods], ['角色', this.charMods ? this.charMods() : []],
+      ['被动', [...this.passives].map(([id, lv]) => (s) => PASSIVES[id].apply(s, lv))],
+      ['遗物', this.extraMods ? this.extraMods() : []],
+      ['诅咒', this.curseMods ? this.curseMods() : []], // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
+      ['核心', this.runeMods ? this.runeMods() : []], // 元素核心：学会这个元素以后的生命、减伤、移速、经验（ES-RUNE-01）
+      ['技能点', this.potionMods ? this.potionMods() : []], // 用技能点换的基础属性（ES-POTION-01，systems/potions.js）
+    ];
+  }
+
   recalcPlayer() {
-    const mods = [...this.baseMods, ...(this.charMods ? this.charMods() : [])];
-    for (const [id, lv] of this.passives) {
-      const def = PASSIVES[id];
-      mods.push((s) => def.apply(s, lv));
-    }
-    if (this.extraMods) mods.push(...this.extraMods());
-    if (this.curseMods) mods.push(...this.curseMods()); // 随机事件的诅咒（ES-EVENT-01，systems/encounters.js）
-    if (this.runeMods) mods.push(...this.runeMods()); // 元素核心：学会这个元素以后的生命、减伤、移速、经验（ES-RUNE-01）
-    if (this.potionMods) mods.push(...this.potionMods()); // 用技能点换的基础属性（ES-POTION-01，systems/potions.js）
-    this.player.recalc(mods);
+    this.player.recalc(this.modGroups().flatMap(([, mods]) => mods));
   }
 }
