@@ -10,6 +10,7 @@ import { partCd } from '../config/weapons.js';
 
 const ADD = Phaser.BlendModes.ADD;
 const MAX_PATCHES = 160;
+const JUMP = 6; // 一帧挪了这么多个 step 以上：不是走过去的（传送、读档），路上不铺
 
 export class Trail extends WeaponBase {
   constructor(ctx) {
@@ -29,18 +30,32 @@ export class Trail extends WeaponBase {
 
   update(dt) {
     const { player } = this.ctx;
-    // 按移动距离留下火焰
-    const dx = player.x - this.lastX;
-    const dy = player.y - this.lastY;
-    this.moved += Math.hypot(dx, dy);
-    this.lastX = player.x;
-    this.lastY = player.y;
-    if (player.alive && this.moved >= this.def.step) {
-      this.moved = 0;
-      this.drop(player.x, player.y + 18); // 脚下
-    }
+    this.walk(player);
     this.updatePatches(dt);
     if (this.mod('mireSlow', 0) > 0) this.updateMire(dt);
+  }
+
+  /**
+   * 沿着走过的路每 step 像素铺一滩：多走的零头留到下一滩，一帧跨过几段就补几滩，落点按走的路线排。
+   * 以前跨过 step 就清零，零头白丢，帧率越低丢得越多（30 帧每 8 像素一跳，26 像素要走满 31 像素才铺）。
+   * @module M03
+   * @feature ES-TRAIL-01
+   * @owner Claude（任务 T-185）
+   * @status REVIEW
+   * @contract 同一条路线 30 / 60 / 120 帧铺的滩数差不超过 1；站着不铺；倒下时、传送和读档挪的那一下不铺；每滩伤害和结算间隔不变
+   * @depends config/weapons.js trail.step
+   * @verify tools/test/check-trail-step.mjs
+   * @evidence pending
+   * @completed pending
+   */
+  walk(player) {
+    const { step } = this.def, x0 = this.lastX, y0 = this.lastY, dx = player.x - x0, dy = player.y - y0, d = Math.hypot(dx, dy);
+    this.lastX = player.x;
+    this.lastY = player.y;
+    if (!player.alive || d > step * JUMP || d === 0) return;
+    let at = step - this.moved; // 这一帧走到多远该铺下一滩
+    for (; at <= d; at += step) this.drop(x0 + (dx * at) / d, y0 + (dy * at) / d + 18); // 脚下
+    this.moved = Math.max(0, step - (at - d));
   }
 
   /**
