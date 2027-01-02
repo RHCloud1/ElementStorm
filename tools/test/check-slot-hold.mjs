@@ -28,6 +28,7 @@ try {
   await touch('touchStart', 244, 1204); await until(true); R.按住 = await see(); await S.shot('slot-hold', 100);
   await touch('touchEnd'); await until(false);
   await touch('touchStart', 132, 1204); await until(true); R.主角 = await see(); await touch('touchEnd'); await until(false);
+  await touch('touchStart', 472, 1204); await until(true); R.最右 = await page.evaluate(() => { const s = window.__ES.scene.getScene('Hud').slotHold; return { at: s.at, ...s.area }; }); await touch('touchEnd'); await until(false);
   // 2. 按下马上拖：走路
   const x0 = await page.evaluate(() => T.p.x);
   await touch('touchStart', 244, 1204); await touch('touchMove', 320, 1204); await page.waitForTimeout(900); R.拖 = await see(); R.走了 = Math.round((await page.evaluate(() => T.p.x)) - x0); await touch('touchEnd');
@@ -38,6 +39,7 @@ try {
   // 5. 按着的时候游戏停下
   await touch('touchStart', 244, 1204); await until(true); await page.evaluate(() => { T.g.scene.pause(); }); await until(false); R.停下 = true; await touch('touchEnd');
   A(R.按住.at === 0 && R.按住.on && R.主角.at === -1 && R.主角.title !== R.按住.title, `按住没出说明，或格子不对 ${JSON.stringify([R.按住, R.主角])}`);
+  A(R.最右.at === 3 && R.最右.x >= 16 && R.最右.x + R.最右.w <= 545, `最右一格的说明盖住了清场按钮 ${JSON.stringify(R.最右)}`);
   A(!R.拖.on && R.拖.stick > 50 && R.走了 > 60, `从底栏起手走不动，或出了说明 ${JSON.stringify([R.拖, R.走了])}`);
   A(!R.再拖.on && R.再拖.stick > 50 && !R.别处.on, `再拖没收起，或别处也出 ${JSON.stringify([R.再拖, R.别处])}`);
   // 6. 写的字
