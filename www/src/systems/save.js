@@ -42,7 +42,6 @@ function fresh() {
     weekly: null,         // 每周风暴（ES-WEEK-01，systems/weekly.js）：{ key, ver, best, wins, last, plays, pals, worn }；旧档没有 = 没玩过
     night: null,          // 噩梦 3 自选规则（ES-NIGHT-03，systems/nightmare.js）：{ picks, won: { 规则: 通关次数 }, clears, worn }；旧档没有 = 没打过
     fell: {},             // 上次怎么倒在每种怪手里（ES-CODEX-02，systems/atlas.js）：{ 怪: { t, stage, sec, main, kind, pct, n } }
-    mapSeen: {},          // 每张图从头打过几次，只记到两次（ES-HALL-02，systems/map-notes.js）；旧档没有 = 都没去过
     feats: {},            // 角色履历（ES-CHAR-03，systems/feats.js）：{ 角色: { n, runs, wins, maps, deep, solo, entry, side } }；旧档没有 = 都没练过
     quiz: {},             // 试炼题最快用时（ES-QUIZ-01）
     builds: [],           // 收藏的构筑（ES-BOOK-01，systems/book.js）；旧档没有 = 一套都没有

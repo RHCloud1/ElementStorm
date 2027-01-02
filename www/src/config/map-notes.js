@@ -1,4 +1,5 @@
-// 每张图的两句话（大纲第 2 章「首次进入地图给一句可利用的自然规律，击败首领后补一段区域变化，第三次来不再强制读字」）；试验玩法 hall，系统 systems/map-notes.js。
+// 每张图的两句话（大纲第 2 章「一句可利用的自然规律，击败首领后补一段区域变化」）；试验玩法 hall，在圣所里点开一张图看，系统 systems/map-notes.js。
+// 不在战斗里弹：开局横幅已经写了元素环境和倍率，再说一遍是多余的。
 // why 只写原因，「哪几种元素更强、哪几种弱」由系统按 config/stages.js 的 elementBias 现拼，改了倍率字也跟着对。文字 REVIEW
 export const MAP_NOTES = {
   meadow: { why: '草原上风没有遮挡', after: '石巨人倒下的地方长出了新草，风又能一路吹过去' },
@@ -9,5 +10,3 @@ export const MAP_NOTES = {
   blight: { why: '林子里毒气沾火就着', after: '毒母没了，孢子落得慢了，树根边冒出绿芽' },
   abyss: { why: '这里的光和影都特别重', after: '眼睛闭上以后，碎石不再往一处飞，看得清远处的路' },
 };
-export const NOTE_TIMES = 2;  // 头几次进这张图才说
-export const NOTE_AT = 3200;  // 开局多少毫秒后说（等关卡名收起来）

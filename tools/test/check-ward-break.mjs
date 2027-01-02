@@ -37,6 +37,6 @@ try {
   // 看一眼：碎的那一下
   await S.start(['kin'], { stage: 1, main: 'flame' });
   await page.evaluate(() => { const { T } = window, { g } = T, X = g.bosses.affixes; T.still(); g.enemies.releaseAll(); const mk = (x) => { const e = T.mob(x, -160, { hp: 2000, elite: true, type: 'beetle' }); X.apply(e, ['warded']); return e; }; mk(-150); const b = mk(150); T.go(0.1); while (b.wardEl) g.combat.damage(b, 50, { fx: b.wardEl }); T.go(0.1); });
-  await S.shot('ward-break', 300);
+  await S.shot('ward-break', 4500); // 等开局横幅收起来
 } catch (e) { S.errs.push('EXCEPTION: ' + (e.stack || e)); }
 await S.finish(R);
